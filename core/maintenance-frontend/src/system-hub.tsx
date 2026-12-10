@@ -7,14 +7,12 @@ import {
 import {
   SystemActionsSlot,
   SystemTabIds,
-  SystemTabSectionsSlot,
+  defineSystemTabSection,
   type System,
   type SystemActionState,
   type SystemSituation,
-  type SystemTabState,
-  type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { pluginMetadata, maintenanceAccess } from "@checkstack/maintenance-common";
+import { pluginMetadata } from "@checkstack/maintenance-common";
 import { MaintenanceApi } from "./api";
 import {
   maintenanceSectionState,
@@ -25,19 +23,6 @@ import {
 
 const ext = extensionScope(pluginMetadata);
 
-
-/** Section badge: the same query (and key) the section body issues. */
-function useMaintenanceSectionState({
-  systemId,
-}: SystemTabStateInput): SystemTabState {
-  const { data, isLoading } = useAllMaintenances({
-    filters: systemMaintenancesQueryInput({ systemId }),
-  });
-  return maintenanceSectionState({
-    maintenances: data?.items,
-    loading: isLoading,
-  });
-}
 
 /** Banner primary: "Open maintenance" while a window is in progress. */
 function useOpenMaintenanceAction({
@@ -74,19 +59,26 @@ function useScheduleMaintenanceAction({
 
 /** Every system hub contribution of the maintenance plugin. */
 export const maintenanceSystemHubExtensions = [
-  ext.slot(SystemTabSectionsSlot, {
-    id: "system-tab-section.maintenance",
+  // Section badge: the same query (and key) the section body issues.
+  defineSystemTabSection({
+    scope: ext,
+    extensionId: "system-tab-section.maintenance",
+    tabId: SystemTabIds.incidents,
+    order: 20,
+    title: "Maintenance",
+    source: {
+      access: MaintenanceApi.contract.listMaintenances,
+      useData: ({ systemId }) =>
+        useAllMaintenances({
+          filters: systemMaintenancesQueryInput({ systemId }),
+        }),
+      state: ({ data, loading }) =>
+        maintenanceSectionState({ maintenances: data?.items, loading }),
+    },
     load: () =>
       import("./components/SystemMaintenanceSection").then((m) => ({
         default: m.SystemMaintenanceSection,
       })),
-    metadata: {
-      tabId: SystemTabIds.incidents,
-      order: 20,
-      title: "Maintenance",
-      readAccess: maintenanceAccess.maintenance.read,
-      useSectionState: useMaintenanceSectionState,
-    },
   }),
   ext.metadata(SystemActionsSlot, {
     id: "system-action.open-maintenance",

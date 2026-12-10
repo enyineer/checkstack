@@ -9,11 +9,9 @@ import {
   SystemActionsSlot,
   SystemOverviewCardsSlot,
   SystemTabIds,
-  SystemTabsSlot,
+  defineSystemTab,
   type SystemActionState,
   type SystemSituation,
-  type SystemTabStateInput,
-  type SystemTabState,
   type System,
 } from "@checkstack/catalog-common";
 import { pluginMetadata, incidentAccess, incidentRoutes } from "@checkstack/incident-common";
@@ -29,16 +27,6 @@ import {
 const ext = extensionScope(pluginMetadata);
 
 
-
-/** Incidents tab badge: the same query (and key) the tab body issues. */
-function useIncidentsTabState({
-  systemId,
-}: SystemTabStateInput): SystemTabState {
-  const { data, isLoading } = useAllIncidents({
-    filters: systemIncidentsQueryInput({ systemId }),
-  });
-  return incidentsTabState({ incidents: data?.items, loading: isLoading });
-}
 
 /** Banner primary: "Open INC-208" while an incident is open for the system. */
 function useOpenIncidentAction({
@@ -95,25 +83,32 @@ function useDeclareIncidentMenu({
 
 /** Every system hub contribution of the incident plugin. */
 export const incidentSystemHubExtensions = [
-  ext.slot(SystemTabsSlot, {
-    id: "system-tab.incidents",
+  defineSystemTab({
+    scope: ext,
+    extensionId: "system-tab.incidents",
+    id: SystemTabIds.incidents,
+    label: "Incidents",
+    order: 40,
+    configurable: true,
+    // Badge: the same query (and key) the tab body issues. The list is read
+    // page by page, so the data comes from a hook; the gate still derives from
+    // the procedure it reads.
+    source: {
+      access: IncidentApi.contract.listIncidents,
+      useData: ({ systemId }) =>
+        useAllIncidents({ filters: systemIncidentsQueryInput({ systemId }) }),
+      state: ({ data, loading }) =>
+        incidentsTabState({ incidents: data?.items, loading }),
+    },
     load: () =>
       import("./components/SystemIncidentsTab").then((m) => ({
         default: m.SystemIncidentsTab,
       })),
-    metadata: {
-      id: SystemTabIds.incidents,
-      label: "Incidents",
-      order: 40,
-      readAccess: incidentAccess.incident.read,
-      configurable: true,
-      useTabState: useIncidentsTabState,
-      globalLink: ({ systemId }) => ({
-        href: `${resolveRoute(incidentRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
-        label: "All incidents",
-        accessRule: incidentAccess.incident.read,
-      }),
-    },
+    globalLink: ({ systemId }) => ({
+      href: `${resolveRoute(incidentRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
+      label: "All incidents",
+      accessRule: incidentAccess.incident.read,
+    }),
   }),
   ext.slot(SystemOverviewCardsSlot, {
     id: "system-overview.open-incidents",

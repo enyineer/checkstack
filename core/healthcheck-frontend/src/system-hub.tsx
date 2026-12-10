@@ -2,19 +2,16 @@ import {
   accessApiRef,
   extensionScope,
   useApi,
-  usePluginClient,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   SystemActionsSlot,
   SystemOverviewCardsSlot,
   SystemTabIds,
-  SystemTabsSlot,
+  defineSystemTab,
   type System,
   type SystemActionState,
   type SystemSituation,
-  type SystemTabState,
-  type SystemTabStateInput,
 } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
@@ -26,15 +23,6 @@ import { addHealthCheckHref, checksTabState } from "./system-hub.logic";
 
 const ext = extensionScope(pluginMetadata);
 
-
-/** Checks tab badge: the same query (and key) the tab body issues. */
-function useChecksTabState({ systemId }: SystemTabStateInput): SystemTabState {
-  const client = usePluginClient(HealthCheckApi);
-  const { data, isLoading } = client.getSystemHealthOverview.useQuery({
-    systemId,
-  });
-  return checksTabState({ checks: data?.checks, loading: isLoading });
-}
 
 /** Header menu: "Add health check" for who may author one. */
 function useAddHealthCheckAction({
@@ -66,32 +54,37 @@ const addCheckAction = ext.metadata(SystemActionsSlot, {
 
 /** Every system hub contribution of the health check plugin. */
 export const healthCheckSystemHubExtensions = [
-  ext.slot(SystemTabsSlot, {
-    id: "system-tab.checks",
+  defineSystemTab({
+    scope: ext,
+    extensionId: "system-tab.checks",
+    id: SystemTabIds.checks,
+    label: "Checks",
+    order: 10,
+    configurable: true,
+    emptyState: {
+      title: "No health checks yet",
+      description:
+        "Health checks probe this system on a schedule and report whether it is up. Add the first one to start monitoring it.",
+      action: addCheckAction,
+    },
+    // Badge: the same query (and key) the tab body issues.
+    source: {
+      api: HealthCheckApi,
+      procedure: "getSystemHealthOverview",
+      input: ({ systemId }) => ({ systemId }),
+      state: ({ data, loading }) =>
+        checksTabState({ checks: data?.checks, loading }),
+    },
     // Heavy (drawer pulls the chart kit + history table): lazy.
     load: () =>
       import("./components/HealthCheckSystemOverview").then((m) => ({
         default: m.HealthCheckSystemOverview,
       })),
-    metadata: {
-      id: SystemTabIds.checks,
-      label: "Checks",
-      order: 10,
-      readAccess: healthCheckAccess.status,
-      configurable: true,
-      emptyState: {
-        title: "No health checks yet",
-        description:
-          "Health checks probe this system on a schedule and report whether it is up. Add the first one to start monitoring it.",
-        action: addCheckAction,
-      },
-      useTabState: useChecksTabState,
-      globalLink: ({ systemId }) => ({
-        href: `${resolveRoute(healthcheckRoutes.routes.config)}?system=${encodeURIComponent(systemId)}`,
-        label: "All health checks",
-        accessRule: healthCheckAccess.configuration.read,
-      }),
-    },
+    globalLink: ({ systemId }) => ({
+      href: `${resolveRoute(healthcheckRoutes.routes.config)}?system=${encodeURIComponent(systemId)}`,
+      label: "All health checks",
+      accessRule: healthCheckAccess.configuration.read,
+    }),
   }),
   ext.slot(SystemOverviewCardsSlot, {
     id: "system-overview.checks",

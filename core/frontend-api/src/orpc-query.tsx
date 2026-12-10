@@ -584,3 +584,39 @@ function createProcedureHook<TInput, TOutput>(
     call: (input) => proc.call(input),
   };
 }
+
+// =============================================================================
+// TYPED PROCEDURE SELECTION
+// =============================================================================
+
+/** The wrapped (hook-bearing) client type of a plugin's client definition. */
+export type PluginClient<T extends ClientDefinition> = WrappedClient<
+  NonNullable<T["__contractType"]>,
+  InferClient<T>
+>;
+
+/** Names of the query procedures (those with `useQuery`) of a plugin client. */
+export type QueryProcedureName<T extends ClientDefinition> = {
+  [K in keyof PluginClient<T>]: PluginClient<T>[K] extends {
+    useGatedQuery: unknown;
+  }
+    ? K
+    : never;
+}[keyof PluginClient<T>] &
+  string;
+
+/** Input type of the query procedure `K` of plugin client `T`. */
+export type QueryProcedureInput<
+  T extends ClientDefinition,
+  K extends QueryProcedureName<T>,
+> = PluginClient<T>[K] extends QueryProcedure<infer I, infer _O> ? I : never;
+
+/** Output type of the query procedure `K` of plugin client `T`. */
+export type QueryProcedureOutput<
+  T extends ClientDefinition,
+  K extends QueryProcedureName<T>,
+> = PluginClient<T>[K] extends QueryProcedure<infer _I, infer O> ? O : never;
+
+/** Result of a gate-fused query, as `useGatedQuery` returns it. */
+export type GatedQueryResult<TOutput> = UseQueryResult<TOutput, Error> &
+  GateVerdict;
