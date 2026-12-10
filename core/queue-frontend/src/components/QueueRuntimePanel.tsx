@@ -22,6 +22,7 @@ import {
   EmptyState,
   QueryErrorState,
   formatRelativeTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
 import { JobStatePill } from "./JobStatePill";
@@ -78,29 +79,46 @@ const JobsTable = ({ state }: JobsTableProps) => {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const { data, isLoading, error, refetch } = queueClient.listJobs.useQuery(
+  const jobsQuery = queueClient.listJobs.useQuery(
     { state, offset, limit: PAGE_SIZE },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
 
-  if (error) {
-    return (
-      <QueryErrorState
-        error={error}
-        onRetry={() => {
-          void refetch();
-        }}
-        resource="jobs"
-      />
-    );
-  }
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
-  }
-  if (!data || data.items.length === 0) {
-    return <EmptyState title={`No ${state} jobs.`} />;
-  }
+  return (
+    <QueryBoundary
+      query={jobsQuery}
+      resource="jobs"
+      loading={<p className="text-sm text-muted-foreground">Loading…</p>}
+      isEmpty={(data) => data.items.length === 0}
+      empty={<EmptyState title={`No ${state} jobs.`} />}
+    >
+      {(data) => (
+        <JobsTableBody
+          data={data}
+          state={state}
+          page={page}
+          onPageChange={setPage}
+        />
+      )}
+    </QueryBoundary>
+  );
+};
 
+const JobsTableBody = ({
+  data,
+  state,
+  page,
+  onPageChange: setPage,
+}: {
+  data: NonNullable<
+    ReturnType<
+      ReturnType<typeof usePluginClient<typeof QueueApi>>["listJobs"]["useQuery"]
+    >["data"]
+  >;
+  state: JobStateDto;
+  page: number;
+  onPageChange: (page: number) => void;
+}) => {
   const showFinished = state === "completed" || state === "failed";
   const showError = state === "failed";
   const showState = state === "pending";
