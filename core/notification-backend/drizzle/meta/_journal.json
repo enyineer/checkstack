@@ -71,6 +71,13 @@
       "when": 1796834272491,
       "tag": "0009_gigantic_texas_twister",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796889086930,
+      "tag": "0010_kind_firebrand",
+      "breakpoints": true
     }
   ]
 }

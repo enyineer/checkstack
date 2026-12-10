@@ -48,7 +48,8 @@ import {
   notificationTriggers,
 } from "./automations";
 import { notificationHooks } from "./hooks";
-import { digestFlushJob } from "./jobs";
+import { digestFlushJob, retentionPurgeJob } from "./jobs";
+import { runRetentionPurge } from "./retention";
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
@@ -210,6 +211,7 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         auth: coreServices.auth,
         rpcClientAsUser: coreServices.rpcClientAsUser,
+        settings: coreServices.settings,
       },
       init: async ({
         logger,
@@ -221,6 +223,7 @@ export default createBackendPlugin({
         cacheManager,
         auth,
         rpcClientAsUser,
+        settings,
       }) => {
         // ─── Automation Platform: triggers + artifact type ─────────────────
         const automationTriggers = env.getExtensionPoint(
@@ -320,6 +323,19 @@ export default createBackendPlugin({
           }),
           "/interactions",
         );
+
+        // Retention: once a day ONE pod deletes notifications older than the
+        // configured window, when retention is enabled (default: off).
+        env.registerJob({
+          ...retentionPurgeJob,
+          run: async ({ logger: jobLogger }) => {
+            await runRetentionPurge({
+              db: database,
+              settings,
+              logger: jobLogger,
+            });
+          },
+        });
 
         // Digest flush: every minute ONE pod (competing consumers) claims the
         // due held notifications and delivers one digest per (user, channel).

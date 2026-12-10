@@ -1,19 +1,19 @@
 ---
 "@checkstack/common": minor
-"@checkstack/backend-api": minor
+"@checkstack/backend-api": major
 "@checkstack/backend": minor
 "@checkstack/ui": minor
-"@checkstack/auth-common": minor
+"@checkstack/auth-common": major
 "@checkstack/auth-backend": minor
 "@checkstack/auth-frontend": minor
-"@checkstack/notification-common": minor
+"@checkstack/notification-common": major
 "@checkstack/notification-backend": minor
 "@checkstack/notification-frontend": minor
-"@checkstack/healthcheck-common": minor
-"@checkstack/healthcheck-backend": minor
-"@checkstack/script-packages-backend": minor
-"@checkstack/secrets-backend": minor
-"@checkstack/secrets-backend-vault": minor
+"@checkstack/healthcheck-common": major
+"@checkstack/healthcheck-backend": major
+"@checkstack/script-packages-backend": major
+"@checkstack/secrets-backend": major
+"@checkstack/secrets-backend-vault": major
 ---
 
 The remaining fixed-id settings pairs move to `defineSettings`: notification retention, platform registration, MCP OAuth, the health-check notification defaults, the global sandbox default, the secrets backend and Vault configs, and the active queue and cache pointers. Persisted config ids, versions and encrypted secrets are unchanged, so every stored row keeps loading (`scripts/settings-stored-rows.test.ts` loads an old-shape row for each set). Raw `ConfigService` stays only for rows addressed by a dynamic id (per strategy, user or connection).

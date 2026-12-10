@@ -15,3 +15,19 @@ export const digestFlushJob = {
     jobId: "notification-digest-flush",
   },
 } satisfies JobSpec;
+
+/**
+ * Retention purge: once a day ONE pod deletes notifications older than the
+ * configured retention window (when enabled). Persisted strings: queue and
+ * recurring-job key `notification-retention-purge`, consumer group
+ * `notification-retention-purge-worker`. Pinned by `scripts/persisted-ids.test.ts`.
+ */
+export const retentionPurgeJob = {
+  id: "retention-purge",
+  cron: "41 3 * * *",
+  names: {
+    queue: "notification-retention-purge",
+    group: "notification-retention-purge-worker",
+    jobId: "notification-retention-purge",
+  },
+} satisfies JobSpec;

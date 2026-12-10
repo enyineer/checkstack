@@ -1,5 +1,6 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
+  asc,
   eq,
   and,
   count,
@@ -357,30 +358,53 @@ export async function unsubscribeFromGroup(
     );
 }
 
+/** Rows deleted per statement, so a large backlog never holds a long lock. */
+export const RETENTION_PURGE_BATCH_SIZE = 1000;
+
 /**
- * Purge old notifications based on retention policy.
- * Retention settings (`retentionSettings`) should be read through `coreServices.settings` and passed in.
+ * Purge notifications older than the retention window, in batches.
+ *
+ * Each batch selects the oldest expired ids through the `created_at` index and
+ * deletes just those, so no statement scans or locks the whole table. Returns
+ * the number of rows deleted. Does nothing when retention is disabled.
  */
 export async function purgeOldNotifications({
   db,
   enabled,
   retentionDays,
+  now = new Date(),
+  batchSize = RETENTION_PURGE_BATCH_SIZE,
 }: {
   db: SafeDatabase<typeof schema>;
   enabled: boolean;
   retentionDays: number;
+  now?: Date;
+  batchSize?: number;
 }): Promise<number> {
   if (!enabled) {
     return 0;
   }
 
-  const cutoffDate = new Date();
-  cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
+  const cutoffDate = new Date(now.getTime() - retentionDays * 86_400_000);
+  let total = 0;
+  let batch: { id: string }[];
+  do {
+    batch = await db
+      .select({ id: schema.notifications.id })
+      .from(schema.notifications)
+      .where(lt(schema.notifications.createdAt, cutoffDate))
+      .orderBy(asc(schema.notifications.createdAt))
+      .limit(batchSize);
+    if (batch.length > 0) {
+      await db.delete(schema.notifications).where(
+        inArray(
+          schema.notifications.id,
+          batch.map((row) => row.id),
+        ),
+      );
+      total += batch.length;
+    }
+  } while (batch.length >= batchSize);
 
-  const result = await db
-    .delete(schema.notifications)
-    .where(lt(schema.notifications.createdAt, cutoffDate))
-    .returning({ id: schema.notifications.id });
-
-  return result.length;
+  return total;
 }

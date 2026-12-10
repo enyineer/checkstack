@@ -54,6 +54,8 @@ export const notifications = pgTable(
       t.userId,
       t.createdAt,
     ),
+    // Backs the retention purge (range scan on created_at across all users).
+    createdIdx: index("notifications_created_idx").on(t.createdAt),
   }),
 );
 

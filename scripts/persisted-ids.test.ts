@@ -9,7 +9,7 @@ import {
 import { HEALTH_CHECK_QUEUE } from "../core/healthcheck-common/src/index";
 import { findabilitySweepJob } from "../core/navigation-backend/src/jobs";
 import { stateSweepJob } from "../core/triage-backend/src/jobs";
-import { digestFlushJob } from "../core/notification-backend/src/jobs";
+import { digestFlushJob, retentionPurgeJob } from "../core/notification-backend/src/jobs";
 import { statusTransitionJob } from "../core/maintenance-backend/src/jobs";
 import { dailyReportJob } from "../core/usage-reporting-backend/src/jobs";
 import {
@@ -98,6 +98,15 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     group: "notification-digest-flush-worker",
     jobId: "notification-digest-flush",
     schedule: "cron:* * * * *",
+    retries: 0,
+  },
+  {
+    pluginId: "notification",
+    spec: retentionPurgeJob,
+    queue: "notification-retention-purge",
+    group: "notification-retention-purge-worker",
+    jobId: "notification-retention-purge",
+    schedule: "cron:41 3 * * *",
     retries: 0,
   },
   {
