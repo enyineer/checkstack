@@ -12,6 +12,7 @@ import {
   uninstallPreviewSchema,
   installedPluginSchema,
   installEventSchema,
+  extensionPointListingSchema,
 } from "./schemas";
 
 // Confirmation tokens: the UI must echo back a typed phrase before destructive
@@ -35,6 +36,23 @@ const pluginNameSchema = z
   .describe("Package name of the plugin, as listed by pluginmanager.list.");
 
 export const pluginManagerContract = {
+  /**
+   * Every extension point on this instance and what each plugin registered on
+   * it (strategies, actions, widgets, providers, ...).
+   */
+  listExtensionPoints: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the extension points of this instance (health check strategies, automation actions, status page widgets, integration providers, and so on) with the plugin that offers each and every definition registered on it. Use it to see which parts are available on THIS instance instead of guessing.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [pluginManagerAccess.view],
+  })
+    .input(z.void())
+    .output(z.object({ extensionPoints: z.array(extensionPointListingSchema) })),
+
   /**
    * List all installed plugins (local monorepo + runtime-installed).
    */

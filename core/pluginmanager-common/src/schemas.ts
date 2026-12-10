@@ -121,3 +121,41 @@ export const installEventSchema = z.object({
   createdAt: z.string(),
 });
 export type InstallEvent = z.infer<typeof installEventSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Extension points and what is registered on them (this instance).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const extensionPointListingSchema = z.object({
+  id: z
+    .string()
+    .max(200)
+    .describe("Extension point id, e.g. `automation.action` or `healthcheck.strategy`."),
+  owner: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Plugin id that offers it (`core` for the platform itself)."),
+  singleContributor: z
+    .boolean()
+    .describe("True when only ONE plugin may contribute to it."),
+  contributors: z
+    .array(
+      z.object({
+        pluginId: z.string().max(200),
+        contributions: z
+          .array(
+            z.object({
+              method: z.string().max(200),
+              id: z.string().max(500).optional(),
+            }),
+          )
+          .max(5000),
+      }),
+    )
+    .max(1000)
+    .describe("Every plugin that contributed, with what it registered."),
+});
+export type ExtensionPointListingDto = z.infer<
+  typeof extensionPointListingSchema
+>;

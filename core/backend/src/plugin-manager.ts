@@ -21,6 +21,7 @@ import {
   ServiceRef,
   ExtensionPoint,
   type ExtensionPointFactory,
+  type ExtensionPointListing,
   coreServices,
   coreHooks,
   HookUnsubscribe,
@@ -397,13 +398,18 @@ export class PluginManager {
     return this.wsStore;
   }
 
+  /** Every extension point and what each plugin registered on it. */
+  listExtensionPoints(): ExtensionPointListing[] {
+    return this.extensionPointManager.list();
+  }
+
   /**
    * Offer a HOST-owned extension point (one the platform itself owns, e.g. the
    * public-host resolver registry). `create` builds the handle for one
    * contributing plugin.
    */
   registerExtensionPoint<T>(ref: ExtensionPoint<T>, create: ExtensionPointFactory<T>) {
-    this.extensionPointManager.registerExtensionPoint({ ref, create });
+    this.extensionPointManager.registerExtensionPoint({ ref, create, owner: "core" });
   }
 
   /** The handle of `ref` bound to `plugin` (what `env.getExtensionPoint` returns inside a plugin). */
@@ -1144,7 +1150,7 @@ export class PluginManager {
         getService: <T>(ref: ServiceRef<T>) =>
           this.registry.get(ref, backendPlugin.metadata),
         registerExtensionPoint: (ref, create) => {
-          this.extensionPointManager.registerExtensionPoint({ ref, create });
+          this.extensionPointManager.registerExtensionPoint({ ref, create, owner: metaPluginId });
         },
         registerCleanup: (cleanup) => {
           const handlers = this.cleanupHandlers.get(metaPluginId) || [];

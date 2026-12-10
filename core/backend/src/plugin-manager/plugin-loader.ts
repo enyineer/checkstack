@@ -251,7 +251,7 @@ export function registerPlugin({
     getService: <T>(ref: ServiceRef<T>): Promise<T> =>
       deps.registry.get(ref, { pluginId }),
     registerExtensionPoint: (ref, create) => {
-      deps.extensionPointManager.registerExtensionPoint({ ref, create });
+      deps.extensionPointManager.registerExtensionPoint({ ref, create, owner: pluginId });
     },
     getExtensionPoint: (ref) => {
       if (registering) {

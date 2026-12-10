@@ -109,6 +109,10 @@ export function createPluginManagerRouter({
   const impl = implementContract(pluginManagerContract);
 
   return impl.router({
+    listExtensionPoints: impl.listExtensionPoints.handler(() => ({
+      extensionPoints: pluginManager.listExtensionPoints(),
+    })),
+
     list: impl.list.handler(async () => {
       const rows = await db
         .select()

@@ -1,7 +1,10 @@
 import type {
   ExtensionPoint,
+  ExtensionPointContribution,
   ExtensionPointFactory,
+  ExtensionPointListing,
 } from "@checkstack/backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { rootLogger } from "../logger";
 
@@ -15,6 +18,8 @@ interface Binding {
   readonly buffer: Array<{ method: string | symbol; args: unknown[] }>;
   /** The owner's handle for this plugin; set once the owner registered. */
   implementation?: AnyMethods;
+  /** Everything this plugin contributed, in call order (for listing). */
+  readonly contributions: ExtensionPointContribution[];
 }
 
 interface Point {
@@ -22,6 +27,55 @@ interface Point {
   create?: ExtensionPointFactory<unknown>;
   /** pluginId -> that plugin's binding. */
   readonly bindings: Map<string, Binding>;
+  /** The plugin that offers the point (set when it registers it). */
+  owner?: string;
+  /** Only one plugin may contribute. */
+  singleContributor: boolean;
+}
+
+/** The `id` of a contributed definition, for the listing. */
+function contributedId(args: unknown[]): string | undefined {
+  const first = args[0];
+  if (typeof first === "string") return first;
+  if (typeof first !== "object" || first === null) return undefined;
+  const record = first as Record<string, unknown>;
+  const id = record.qualifiedId ?? record.id;
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * Run one contribution so a failure names the CONTRIBUTING plugin and the
+ * extension point (an invalid definition is that plugin's bug, not the
+ * owner's), for synchronous throws and rejected promises alike.
+ */
+function attributed({
+  plugin,
+  point,
+  method,
+  run,
+}: {
+  plugin: PluginMetadata;
+  point: string;
+  method: string | symbol;
+  run: () => unknown;
+}): unknown {
+  const wrap = (error: unknown): Error =>
+    new Error(
+      `Plugin '${plugin.pluginId}' failed contributing to extension point '${point}' ` +
+        `(${String(method)}): ${extractErrorMessage(error)}`,
+      { cause: error },
+    );
+  try {
+    const result = run();
+    if (result instanceof Promise) {
+      return result.catch((error: unknown) => {
+        throw wrap(error);
+      });
+    }
+    return result;
+  } catch (error) {
+    throw wrap(error);
+  }
 }
 
 /**
@@ -43,7 +97,7 @@ export function createExtensionPointManager() {
   function pointFor(id: string): Point {
     let point = points.get(id);
     if (!point) {
-      point = { bindings: new Map() };
+      point = { bindings: new Map(), singleContributor: false };
       points.set(id, point);
     }
     return point;
@@ -51,17 +105,28 @@ export function createExtensionPointManager() {
 
   function attach({
     point,
+    pointId,
     binding,
   }: {
     point: Point;
+    pointId: string;
     binding: Binding;
   }): void {
     if (!point.create) return;
-    binding.implementation = point.create({
+    const implementation = attributed({
       plugin: binding.plugin,
+      point: pointId,
+      method: "create",
+      run: () => point.create?.({ plugin: binding.plugin }),
     }) as AnyMethods;
+    binding.implementation = implementation;
     for (const call of binding.buffer) {
-      binding.implementation[call.method](...call.args);
+      attributed({
+        plugin: binding.plugin,
+        point: pointId,
+        method: call.method,
+        run: () => implementation[call.method](...call.args),
+      });
     }
     binding.buffer.length = 0;
   }
@@ -78,21 +143,40 @@ export function createExtensionPointManager() {
     plugin: PluginMetadata;
   }): T {
     const point = pointFor(ref.id);
+    if (ref.singleContributor) point.singleContributor = true;
     const existing = point.bindings.get(plugin.pluginId);
     if (existing) return existing.handle as T;
+    if (point.singleContributor && point.bindings.size > 0) {
+      const first = [...point.bindings.keys()][0];
+      throw new Error(
+        `Extension point '${ref.id}' accepts a single contributor: plugin '${first}' ` +
+          `already contributes to it, so plugin '${plugin.pluginId}' cannot.`,
+      );
+    }
 
     const buffer: Binding["buffer"] = [];
     // The binding must exist before the proxy so the trap can close over it.
     const binding: Binding = {
       plugin,
       buffer,
+      contributions: [],
       handle: new Proxy(
         {},
         {
           get: (_target, prop) => {
             return (...args: unknown[]) => {
-              if (binding.implementation) {
-                return binding.implementation[prop](...args);
+              binding.contributions.push({
+                method: String(prop),
+                id: contributedId(args),
+              });
+              const implementation = binding.implementation;
+              if (implementation) {
+                return attributed({
+                  plugin,
+                  point: ref.id,
+                  method: prop,
+                  run: () => implementation[prop](...args),
+                });
               }
               buffer.push({ method: prop, args });
               return;
@@ -102,7 +186,7 @@ export function createExtensionPointManager() {
       ),
     };
     point.bindings.set(plugin.pluginId, binding);
-    attach({ point, binding });
+    attach({ point, pointId: ref.id, binding });
     return binding.handle as T;
   }
 
@@ -113,21 +197,50 @@ export function createExtensionPointManager() {
   function registerExtensionPoint<T>({
     ref,
     create,
+    owner,
   }: {
     ref: ExtensionPoint<T>;
     create: ExtensionPointFactory<T>;
+    /** The plugin offering the point (`"core"` for the host itself). */
+    owner?: string;
   }): void {
     const point = pointFor(ref.id);
+    if (point.create && point.owner && owner && point.owner !== owner) {
+      throw new Error(
+        `Extension point '${ref.id}' is already offered by plugin '${point.owner}'; ` +
+          `plugin '${owner}' cannot offer it too.`,
+      );
+    }
     point.create = create as ExtensionPointFactory<unknown>;
+    point.owner = owner ?? point.owner;
+    if (ref.singleContributor) point.singleContributor = true;
     for (const binding of point.bindings.values()) {
-      attach({ point, binding });
+      attach({ point, pointId: ref.id, binding });
     }
     rootLogger.debug(`   -> Registered extension point '${ref.id}'`);
+  }
+
+  /** Every extension point and what each plugin contributed to it. */
+  function list(): ExtensionPointListing[] {
+    return [...points.entries()]
+      .map(([id, point]) => ({
+        id,
+        owner: point.owner,
+        singleContributor: point.singleContributor,
+        contributors: [...point.bindings.values()]
+          .filter((binding) => binding.contributions.length > 0)
+          .map((binding) => ({
+            pluginId: binding.plugin.pluginId,
+            contributions: [...binding.contributions],
+          })),
+      }))
+      .toSorted((a, b) => a.id.localeCompare(b.id));
   }
 
   return {
     getExtensionPoint,
     registerExtensionPoint,
+    list,
   };
 }
 

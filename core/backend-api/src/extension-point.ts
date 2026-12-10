@@ -9,6 +9,12 @@ import type { PluginMetadata } from "@checkstack/common";
  */
 export interface ExtensionPoint<T> {
   id: string;
+  /**
+   * Set by {@link createSingleOwnerExtensionPoint}: exactly ONE plugin may
+   * contribute (a slot such as "the storage backend"); a second contributor
+   * fails its plugin's boot naming both plugins.
+   */
+  singleContributor?: boolean;
   T: T; // phantom type for type safety
 }
 
@@ -24,4 +30,37 @@ export type ExtensionPointFactory<T> = (args: { plugin: PluginMetadata }) => T;
  */
 export function createExtensionPoint<T>(id: string): ExtensionPoint<T> {
   return { id } as ExtensionPoint<T>;
+}
+
+/**
+ * Creates a reference to a SINGLE-OWNER extension point: only one plugin may
+ * contribute to it. The host throws, naming both plugins, when a second one
+ * asks for the handle. Use it where two contributors cannot coexist (the active
+ * backend of a kind, a default); use {@link createExtensionPoint} for registries
+ * that many plugins add to.
+ */
+export function createSingleOwnerExtensionPoint<T>(
+  id: string,
+): ExtensionPoint<T> {
+  return { id, singleContributor: true } as ExtensionPoint<T>;
+}
+
+/** What one plugin contributed to an extension point, as listed by the host. */
+export interface ExtensionPointContribution {
+  /** The handle method the plugin called (`register`, `addStrategy`, ...). */
+  method: string;
+  /** The `id` (or `qualifiedId`) of the first argument, when it has one. */
+  id?: string;
+}
+
+/** One extension point and everything registered on it on this instance. */
+export interface ExtensionPointListing {
+  id: string;
+  /** The plugin that offers it (`undefined` while nobody has registered it). */
+  owner?: string;
+  singleContributor: boolean;
+  contributors: Array<{
+    pluginId: string;
+    contributions: ExtensionPointContribution[];
+  }>;
 }
