@@ -64,6 +64,51 @@ reads or stores the client IP.
    read them. Repository secrets of the same names also work. Add protection
    rules to the environment if wanted.
 
+## Read the data
+
+Three ways, from least to most detail:
+
+- **Public aggregates:** `https://usage.checkstack.dev/` (HTML) and
+  `https://usage.checkstack.dev/v1/stats` (JSON). Buckets under 5 installations
+  are folded into `other`, and the response is cached for an hour.
+- **Cloudflare dashboard:** Storage & Databases, D1, `checkstack-usage`,
+  Console. Runs any SQL below in the browser.
+- **wrangler** (signed in with `bunx wrangler login`), from `core/usage-ingest`:
+
+  ```bash
+  bunx wrangler d1 execute checkstack-usage --remote --command "SELECT day, value AS installs FROM daily_stats WHERE metric = 'active_installations' ORDER BY day DESC LIMIT 90"
+  ```
+
+  Add `--json` for machine-readable output.
+
+Raw reports are kept for 90 days; `daily_stats` keeps the daily aggregates for
+good. Useful queries:
+
+```sql
+-- Active installations in the last 30 days, by version and deployment.
+SELECT version, deployment, count(DISTINCT installation_id) AS installs
+FROM reports WHERE period_start >= date('now', '-30 days')
+GROUP BY version, deployment ORDER BY installs DESC;
+
+-- Most used features (level "usage" and above), last 30 days.
+SELECT f.key AS feature, count(DISTINCT r.installation_id) AS installs, sum(f.value) AS total
+FROM reports r, json_each(r.payload, '$.usage.features') f
+WHERE r.period_start >= date('now', '-30 days')
+GROUP BY f.key ORDER BY installs DESC LIMIT 30;
+
+-- Error fingerprints (level "errors"), last 7 days. locationHash is
+-- sha256("file:function") of the top in-repo frame, 16 hex characters.
+SELECT e.value ->> 'pluginId' AS plugin, e.value ->> 'errorClass' AS error,
+       e.value ->> 'locationHash' AS location,
+       sum(e.value ->> 'count') AS occurrences, count(DISTINCT r.installation_id) AS installs
+FROM reports r, json_each(r.payload, '$.errors.fingerprints') e
+WHERE r.period_start >= date('now', '-7 days')
+GROUP BY plugin, error, location ORDER BY installs DESC, occurrences DESC LIMIT 30;
+
+-- Daily trend of any snapshot metric (see aggregate.ts for the metric names).
+SELECT day, key, value FROM daily_stats WHERE metric = 'active_installations' ORDER BY day DESC;
+```
+
 ## Local development
 
 ```bash
