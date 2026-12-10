@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";
-import { installBundleFromArtifacts } from "./install-from-tarball";
+import { installBundleFromArtifacts, installFromArtifact } from "./install-from-tarball";
 
 async function shellTar(args: {
   cwd: string;
@@ -116,6 +116,48 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           "package.json",
         );
         expect(await fs.exists(pkgJsonPath)).toBe(true);
+      }
+    }, 60_000);
+  
+
+    it("installs a single package into a runtime dir that sits under another package.json", async () => {
+      // The Docker image keeps runtime plugins in /app/runtime_plugins below
+      // /app/package.json, and the monorepo keeps them in
+      // core/backend/runtime_plugins. An in-place `bun install --cwd` there
+      // installs into the PARENT project instead, so the plugin never shows
+      // up under the runtime dir.
+      const parent = await fs.mkdtemp(path.join(os.tmpdir(), "nested-runtime-"));
+      try {
+        await fs.writeFile(
+          path.join(parent, "package.json"),
+          JSON.stringify({ name: "host-app", version: "1.0.0", private: true }),
+        );
+        const nestedRuntime = path.join(parent, "runtime_plugins");
+        const single = await buildTarball({
+          name: "@cstest/solo",
+          version: "0.0.1",
+          description: "single-package test plugin",
+          author: "test",
+          license: "Elastic-2.0",
+          exports: {
+            "./common": "./index.js",
+            "./backend": "./index.js",
+            "./frontend": "./index.js",
+          },
+          checkstack: { type: "plugin" },
+        });
+
+        const installed = await installFromArtifact({
+          tarball: single,
+          pluginName: "@cstest/solo",
+          runtimeDir: nestedRuntime,
+        });
+
+        expect(installed.path).toBe(path.join(nestedRuntime, "node_modules", "@cstest/solo"));
+        expect(await fs.exists(path.join(installed.path, "package.json"))).toBe(true);
+        expect(await fs.exists(path.join(parent, "node_modules", "@cstest/solo"))).toBe(false);
+      } finally {
+        await fs.rm(parent, { recursive: true, force: true });
       }
     }, 60_000);
   },
