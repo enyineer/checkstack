@@ -1,9 +1,8 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { isRuleGranted } from "@checkstack/common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   USAGE_REPORTING_MANAGE_RULE_ID,
@@ -46,10 +45,7 @@ export const createUsageReportingRouter = ({
   service: UsageReportingService;
   recorder: Pick<UsageRecorder, "recordUiEvents" | "recordClientErrors">;
 }) => {
-  const os = implement(usageReportingContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(usageReportingContract);
 
   return os.router({
     getStatus: os.getStatus.handler(({ context }) =>

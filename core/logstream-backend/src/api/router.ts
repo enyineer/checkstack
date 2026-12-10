@@ -1,10 +1,8 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
   resolveActor,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   logstreamAccess,
@@ -44,10 +42,7 @@ export function createLogstreamRouter({
   /** Reads a pattern's existing alerts AS the caller (their health-check access). */
   findPatternAlerts: CallerPatternAlertFinder;
 }) {
-  const os = implement(logstreamContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(logstreamContract);
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────

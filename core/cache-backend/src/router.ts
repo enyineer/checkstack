@@ -1,18 +1,13 @@
 import {
   toJsonSchema,
   ConfigService,
-  RpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  implementContract,
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { extractErrorMessage } from "@checkstack/common";
 
-const os = implement(cacheContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(cacheContract);
 
 export const createCacheRouter = (configService: ConfigService) => {
   return os.router({

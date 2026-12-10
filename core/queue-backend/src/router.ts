@@ -1,9 +1,7 @@
 import {
   toJsonSchema,
   ConfigService,
-  RpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   queueContract,
@@ -11,13 +9,10 @@ import {
   type QueueLagThresholds,
   type LagSeverity,
 } from "@checkstack/queue-common";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { extractErrorMessage } from "@checkstack/common";
 
-const os = implement(queueContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(queueContract);
 
 // Config key for lag thresholds
 const LAG_THRESHOLDS_KEY = "queue:lag-thresholds";

@@ -1,8 +1,6 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   aiContract,
@@ -164,10 +162,7 @@ export function createAiRouter({
   integrations,
   internalUrl,
 }: AiRouterDeps) {
-  const os = implement(aiContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(aiContract);
 
   return os.router({
     listTools: os.listTools.handler(async ({ context }) => {

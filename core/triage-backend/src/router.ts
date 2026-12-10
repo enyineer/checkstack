@@ -1,10 +1,9 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type AuthUser,
   type RealUser,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import { triageContract } from "@checkstack/triage-common";
 import {
@@ -91,10 +90,7 @@ export function createTriageRouter({
   now?: () => Date;
 }) {
   const trustedProxyHops = trustedProxyHopsFromEnv();
-  const os = implement(triageContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(triageContract);
 
   return os.router({
     getIssues: os.getIssues.handler(async ({ input, context }) =>

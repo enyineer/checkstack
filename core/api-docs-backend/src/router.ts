@@ -1,9 +1,7 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type ContractRegistry,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   apiDocsContract,
@@ -93,10 +91,7 @@ export function createApiDocsService({
 }
 
 export function createApiDocsRouter({ service }: { service: ApiDocsService }) {
-  const os = implement(apiDocsContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(apiDocsContract);
 
   return os.router({
     getOverview: os.getOverview.handler(() => service.getOverview()),

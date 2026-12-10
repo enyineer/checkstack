@@ -1,9 +1,6 @@
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type RealUser,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   resolveStoredUiPreferences,
@@ -53,10 +50,7 @@ export const buildUiPreferencesChanges = ({
  */
 export const createThemeRouter = (db: SafeDatabase<typeof schema>) => {
   // Create contract implementer with context type AND auto auth middleware
-  const os = implement(themeContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(themeContract);
 
   return os.router({
     getTheme: os.getTheme.handler(async ({ context }) => {

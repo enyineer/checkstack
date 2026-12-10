@@ -1,14 +1,12 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
   satelliteContract,
   SATELLITE_STATUS_CHANGED,
   SATELLITE_CONFIG_CHANGED,
 } from "@checkstack/satellite-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type Logger,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
@@ -32,10 +30,7 @@ export function createSatelliteRouter(props: {
 }) {
   const { service, signalService, logger, livenessCache } = props;
 
-  const os = implement(satelliteContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(satelliteContract);
 
   return os.router({
     listSatellites: os.listSatellites.handler(async () => {

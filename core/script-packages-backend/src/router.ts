@@ -1,11 +1,9 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   resolveActor,
   type Logger,
-  type RpcContext,
   type SafeDatabase,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { RegistryTokenStore } from "./registry-token";
 import {
@@ -99,10 +97,7 @@ export function createScriptPackagesRouter({
   const blobGcState = createBlobGcStateStore(db);
   const auditStore = createAuditStore(db);
 
-  const os = implement(scriptPackagesContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(scriptPackagesContract);
 
   return os.router({
     // ─── Allowlist ────────────────────────────────────────────────────────

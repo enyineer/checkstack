@@ -1,9 +1,6 @@
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import { telemetryContract } from "@checkstack/telemetry-common";
 import type { TelemetryService } from "./service";
@@ -25,10 +22,7 @@ export function createTelemetryRouter({
 }: {
   service: TelemetryService;
 }) {
-  const os = implement(telemetryContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(telemetryContract);
 
   return os.router({
     listSourceTypes: os.listSourceTypes.handler(async ({ input }) =>

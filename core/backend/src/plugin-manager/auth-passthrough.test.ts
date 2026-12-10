@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { proc } from "@checkstack/common";
-import { coreServices, autoAuthMiddleware, correlationMiddleware, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
+import { coreServices, implementContract, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { ServiceRegistry } from "../services/service-registry";
 import { createApiRouteHandler, registerApiRoute } from "./api-router";
@@ -77,10 +77,7 @@ const server = { baseUrl: "" };
 // ─── Routers ──────────────────────────────────────────────────────────────
 
 function buildTargetRouter() {
-  const os = implement(targetContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(targetContract);
   return os.router({
     whoami: os.whoami.handler(async ({ context }) => {
       // autoAuthMiddleware already rejected an unauthenticated caller; this guard
@@ -97,10 +94,7 @@ function buildTargetRouter() {
 }
 
 function buildCallerRouter() {
-  const os = implement(callerContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(callerContract);
   return os.router({
     run: os.run.handler(async ({ context }) => {
       // EXACTLY the proposeTool/applyTool pattern: forward the caller's own auth

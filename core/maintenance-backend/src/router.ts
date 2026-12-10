@@ -1,16 +1,14 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
   maintenanceAccess,
   maintenanceContract,
   MAINTENANCE_UPDATED,
   ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
   Logger,
   resolveActor,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import type { SignalService } from "@checkstack/signal-common";
@@ -235,10 +233,7 @@ export function createRouter({
     return "deleted";
   }
 
-  const os = implement(maintenanceContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(maintenanceContract);
 
   return os.router({
     listMaintenances: os.listMaintenances.handler(async ({ input: rawInput, context }) => {

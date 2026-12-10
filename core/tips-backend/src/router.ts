@@ -1,10 +1,7 @@
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type RealUser,
   type SafeDatabase,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   buildTourSearch,
@@ -53,10 +50,7 @@ export const createTipsRouter = (
       team: await tour.teamFetchersFor({ userId: user.id }),
     });
 
-  const os = implement(tipsContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(tipsContract);
 
   return os.router({
     listDismissed: os.listDismissed.handler(async ({ context }) => {

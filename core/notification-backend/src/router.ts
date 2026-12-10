@@ -1,9 +1,7 @@
 import { summarizeAttemptCounts } from "./delivery-attempts";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type RpcContext,
   type RealUser,
   type ConfigService,
@@ -14,6 +12,7 @@ import {
   type NotificationSendContext,
   Logger,
   signOAuthState,
+  implementContract,
 } from "@checkstack/backend-api";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
@@ -484,10 +483,7 @@ export const createNotificationRouter = ({
   };
 
   // Create contract implementer with context type AND auto auth middleware
-  const os = implement(notificationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(notificationContract);
 
   return os.router({
     // ==========================================================================

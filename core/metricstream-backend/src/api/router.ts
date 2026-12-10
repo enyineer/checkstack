@@ -1,9 +1,6 @@
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   metricstreamAccess,
@@ -44,10 +41,7 @@ export function createMetricstreamRouter({
    */
   assertLinkedSystemsReadable: SystemLinksReadableAuthorizer;
 }) {
-  const os = implement(metricstreamContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(metricstreamContract);
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────

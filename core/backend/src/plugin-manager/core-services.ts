@@ -12,6 +12,7 @@ import {
   createAdvisoryLockService,
   ResourceResolverRegistry,
   createVersionedRpcClient,
+  implementContract,
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { ServiceRegistry } from "../services/service-registry";
@@ -657,6 +658,7 @@ export function registerCoreServices({
           `   -> Registered oRPC router and contract for '${pluginId}' at '/api/${pluginId}/v${version}' (alias: '/api/${pluginId}' for v1)`,
         );
       },
+      implement: implementContract,
       registerHttpHandler: (
         handler: (req: Request) => Promise<Response>,
         path = "/",

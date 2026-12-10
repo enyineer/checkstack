@@ -1,10 +1,9 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { catalogHooks } from "./hooks";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   catalogContract,
@@ -55,10 +54,7 @@ import { resolveSystemEnvironmentNames } from "./system-hub/environment-names";
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
-const os = implement(catalogContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(catalogContract);
 
 export interface CatalogRouterDeps {
   database: SafeDatabase<typeof schema>;

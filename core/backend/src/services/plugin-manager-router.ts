@@ -1,11 +1,9 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { desc } from "drizzle-orm";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   coreServices,
-  type RpcContext,
   type SafeDatabase,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   pluginManagerContract,
@@ -108,10 +106,7 @@ export function createPluginManagerRouter({
   // procedures need to resolve services on demand.
   void coreServices;
 
-  const impl = implement(pluginManagerContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const impl = implementContract(pluginManagerContract);
 
   return impl.router({
     list: impl.list.handler(async () => {

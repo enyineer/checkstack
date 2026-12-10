@@ -6,16 +6,15 @@
  * `autoAuthMiddleware` driven by the contract's `meta.userType` /
  * `meta.access`.
  */
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
   readScopeSql,
   resolveActor,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import { AuthApi, isApplicationBindable } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
@@ -155,6 +154,33 @@ function mapArtifactRow(
 }
 
 
+/**
+ * Newly referenced `${{ secrets.* }}` (action configs, script `secretEnv`)
+ * need global automation manage or `secrets.secret-reference.operate`. See
+ * write-access.ts.
+ */
+function assertSecretReferencesAllowed({
+  context,
+  previous,
+  next,
+}: {
+  context: RpcContext;
+  previous: unknown;
+  next: unknown;
+}): void {
+  const verdict = resolveAutomationSecretReferenceAccess({
+    user: context.user,
+    previous,
+    next,
+  });
+  if (!verdict.allowed) {
+    throw new ORPCError("FORBIDDEN", {
+      message: verdict.message,
+      data: { secretNames: verdict.secretNames },
+    });
+  }
+}
+
 export function createAutomationRouter(deps: RouterDeps) {
   const {
     db,
@@ -168,10 +194,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     logger,
   } = deps;
 
-  const os = implement(automationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(automationContract);
 
   /**
    * Enforce bind authority: the caller may only set an automation's `runAs`
@@ -207,33 +230,6 @@ export function createAutomationRouter(deps: RouterDeps) {
     ) {
       throw new ORPCError("FORBIDDEN", {
         message: `You are not allowed to run an automation as "${enriched.name}": it holds access rules you do not have.`,
-      });
-    }
-  }
-
-  /**
-   * Newly referenced `${{ secrets.* }}` (action configs, script `secretEnv`)
-   * need global automation manage or `secrets.secret-reference.operate`. See
-   * write-access.ts.
-   */
-  function assertSecretReferencesAllowed({
-    context,
-    previous,
-    next,
-  }: {
-    context: RpcContext;
-    previous: unknown;
-    next: unknown;
-  }): void {
-    const verdict = resolveAutomationSecretReferenceAccess({
-      user: context.user,
-      previous,
-      next,
-    });
-    if (!verdict.allowed) {
-      throw new ORPCError("FORBIDDEN", {
-        message: verdict.message,
-        data: { secretNames: verdict.secretNames },
       });
     }
   }
