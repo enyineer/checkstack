@@ -107,7 +107,7 @@ A category is a whole new kind of data in the report, not another counter. Addin
 
 1. Add a NEW schema next to the old one in `core/usage-reporting-common/src/report.ts`: `UsageReportSchemaV2` (never edit a released version), point `UsageReportSchema` at it, and add the section to `USAGE_REPORT_CATEGORIES`, which the consent dialog and settings page render from.
 2. Bump `SCHEMA_VERSION` and register the new schema in `usageReportSchemas` and in `AnyUsageReportSchema`. Instances that opted in at an earlier schema version have `acknowledgedSchemaVersion < SCHEMA_VERSION`, so their administrator is asked again. Reports keep following the earlier choice until they answer.
-3. The Worker (`core/usage-ingest`) validates each report with the schema of the `schemaVersion` it declares and keeps accepting every registered older version, because instances that have not upgraded keep sending them; stored reports of any version are aggregated. It rejects only unknown or future versions with 400. Deploy the Worker BEFORE releasing the platform change that sends the new version.
+3. The Worker (`core/usage-ingest`) validates each report with the schema of the `schemaVersion` it declares and keeps accepting every registered older version, because instances that have not upgraded keep sending them; stored reports of any version are aggregated. It rejects only unknown or future versions with 400. The release that adds the version also deploys the Worker that accepts it, next to the image build, so it is live before instances upgrade.
 4. Update the user page and the field table in [Usage reporting](/checkstack/user-guide/reference/usage-reporting/).
 
 ## Consent rules
@@ -163,7 +163,7 @@ const ErrorFingerprintSchema = z.object({
 
 ## Deploy the ingest Worker
 
-The Worker lives in `core/usage-ingest` and is deployed by `.github/workflows/deploy-usage-ingest.yml`. It runs on every push to `main` that touches `core/usage-ingest/**`, `core/usage-reporting-common/src/report.ts` or the workflow, and on manual dispatch. In the protected `usage-ingest` environment it runs the package tests, applies D1 migrations with `wrangler d1 migrations apply checkstack-usage --remote`, and runs `wrangler deploy`. Migrations are append-only, like every database in this repository.
+The Worker lives in `core/usage-ingest` and is deployed by `.github/workflows/deploy-usage-ingest.yml`. It deploys stable releases only: `release.yml` calls it when changesets published a release. A release candidate (`release-candidate.yml`) never deploys it, and neither does a merge without a release. A manual dispatch redeploys the current `main`. In the protected `usage-ingest` environment it runs the package tests, applies D1 migrations with `wrangler d1 migrations apply checkstack-usage --remote`, and runs `wrangler deploy`. Migrations are append-only, like every database in this repository.
 
 ```bash
 cd core/usage-ingest

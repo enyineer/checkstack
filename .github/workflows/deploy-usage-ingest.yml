@@ -1,18 +1,19 @@
 name: Deploy usage ingest
 
 # Deploys the Cloudflare Worker + D1 behind usage.checkstack.dev (opt-in
-# anonymous usage reporting). The Worker validates reports with the shared zod
-# schema, so a change to it redeploys the Worker too. One-time setup (D1
-# database, custom domain, API token): core/usage-ingest/README.md.
+# anonymous usage reporting). Runs only for a stable release: release.yml calls
+# it after changesets published the packages. Release candidates
+# (release-candidate.yml) never deploy it. A manual dispatch redeploys the
+# current Worker when needed. One-time setup (D1 database, custom domain, API
+# token): core/usage-ingest/README.md.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "core/usage-ingest/**"
-      - "core/usage-reporting-common/src/report.ts"
-      - ".github/workflows/deploy-usage-ingest.yml"
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
   workflow_dispatch:
 
 # One deployment at a time; a newer push waits instead of cancelling a deploy

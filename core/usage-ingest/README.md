@@ -24,8 +24,9 @@ The report schema is versioned (`SCHEMA_VERSION` in
 new `UsageReportSchemaV<N>` and registers it in `usageReportSchemas`; the Worker
 validates each report with the schema of the version it declares and keeps accepting
 every older version, because instances that have not upgraded keep sending them.
-Aggregation reads stored reports of any accepted version. Deploy the Worker with
-the new schema BEFORE releasing the Checkstack version that sends it.
+Aggregation reads stored reports of any accepted version. The release that adds
+a schema version also deploys the Worker that accepts it (see "Deploy"), next to
+the image build, so it is live before instances upgrade.
 
 ## Abuse and rate limiting
 
@@ -76,9 +77,13 @@ run the real migrations against an in-memory SQLite that stands in for D1.
 
 ## Deploy
 
-`.github/workflows/deploy-usage-ingest.yml` runs on every push to `main` that
-touches this package or `core/usage-reporting-common/src/report.ts`, and on
-manual dispatch. It tests, applies migrations with
+`.github/workflows/deploy-usage-ingest.yml` deploys stable releases only:
+`release.yml` calls it when changesets published a release. Release candidates
+(`release-candidate.yml`, `v*-rc.*` tags) never deploy it, and neither does a
+merge without a release. A manual dispatch redeploys the current `main` when
+needed. The workflow tests, applies migrations with
 `wrangler d1 migrations apply checkstack-usage --remote`, then runs
-`wrangler deploy`. Migrations are append-only, as for every database in this
-repository: add a new numbered file, never edit an applied one.
+`wrangler deploy`, in the `usage-ingest` environment with the
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Migrations are
+append-only, as for every database in this repository: add a new numbered file,
+never edit an applied one.

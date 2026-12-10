@@ -250,6 +250,20 @@ jobs:
       - name: Inspect image
         run: docker buildx imagetools inspect "${IMAGE}:${VERSION}"
 
+  # The usage-report Worker ships with stable releases only (never with a
+  # release candidate). It runs next to the image build, so the Worker that
+  # accepts a new report schema is live before instances upgrade to it.
+  deploy-usage-ingest:
+    name: Deploy usage ingest
+    needs: [release]
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-usage-ingest.yml
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   create-github-release:
     name: Create GitHub Release
     needs: [release, docker-merge]
