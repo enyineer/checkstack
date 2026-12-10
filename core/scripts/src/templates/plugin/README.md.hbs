@@ -41,6 +41,22 @@ bun run test
 The common and backend tests run first, then the frontend tests (they need a
 DOM, so they run in their own process).
 
+`src/frontend/gates.test.ts` pins which dev persona (`admin`, `editor`,
+`viewer`, `guest`) may open each page, without a browser. The expectation lives
+in `src/frontend/route-audiences.ts`; change it when you change a route's
+`gate`.
+
+### Persona end-to-end tests
+
+```bash
+bun run dev          # in one terminal: the dev server (add --as viewer to start as a persona)
+bun run test:e2e     # in another: Playwright, signed in as each persona
+```
+
+`e2e/personas.e2e.ts` signs the browser in as a persona through the real
+dev-auth path (`test.use({ persona: "viewer" })`, `asPersona(...)` to switch
+mid-test) and checks the same `route-audiences.ts` against the running app.
+
 ## Pack
 
 ```bash

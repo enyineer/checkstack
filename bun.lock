@@ -2955,6 +2955,9 @@
         "@playwright/test": "^1.60.0",
         "react": "19.2.7",
       },
+      "optionalPeers": [
+        "@playwright/test",
+      ],
     },
     "core/theme-backend": {
       "name": "@checkstack/theme-backend",

@@ -5,10 +5,13 @@ import {
   DEV_PERSONA_TEAM,
   DEV_PERSONA_USERS,
   buildDevPersonaSeed,
+  devPersonaPrincipal,
   devPersonaSchema,
   identityOfPersona,
   personaFromCookieHeader,
 } from "./dev-personas";
+import { defineAccessRule } from "./access-utils";
+import { evaluateGate } from "./gate";
 
 describe("devPersonaSchema", () => {
   it("accepts the four personas and nothing else", () => {
@@ -97,5 +100,90 @@ describe("buildDevPersonaSeed", () => {
 
   it("never grants an admin role", () => {
     expect(seed.userRoles.some((r) => r.roleId === "admin")).toBe(false);
+  });
+});
+
+describe("devPersonaPrincipal", () => {
+  const meta = { pluginId: "widgets" };
+  const read = defineAccessRule(meta, {
+    resource: "widget",
+    level: "read",
+    description: "View",
+  });
+  const manage = defineAccessRule(meta, {
+    resource: "widget",
+    level: "manage",
+    description: "Edit",
+  });
+  const board = defineAccessRule(meta, {
+    resource: "board",
+    level: "read",
+    description: "Board",
+    isPublic: true,
+  });
+  const rules = [read, manage, board];
+  const principal = (persona: Parameters<typeof devPersonaPrincipal>[0]["persona"]) =>
+    devPersonaPrincipal({
+      persona,
+      rules,
+      createCapableTypes: ["widgets.widget"],
+    });
+
+  it("the admin holds the wildcard and no team", () => {
+    expect(principal("admin")).toMatchObject({
+      isAuthenticated: true,
+      accessRules: ["*"],
+      isInAnyTeam: false,
+    });
+    expect(
+      evaluateGate({ gate: { anyRule: [manage] }, principal: principal("admin") }),
+    ).toBe(true);
+  });
+
+  it("the viewer holds every read rule, no manage rule, no team", () => {
+    const viewer = principal("viewer");
+    expect(viewer.isAuthenticated).toBe(true);
+    expect([...viewer.accessRules].toSorted()).toEqual([
+      "widgets.board.read",
+      "widgets.widget.read",
+    ]);
+    expect(viewer.isInAnyTeam).toBe(false);
+    expect(viewer.manageableTypes.size).toBe(0);
+  });
+
+  it("the editor is a (non-managing) team member holding the creator grants", () => {
+    const editor = principal("editor");
+    expect(editor.isInAnyTeam).toBe(true);
+    expect(editor.managesAnyTeam).toBe(false);
+    expect([...editor.manageableTypes]).toEqual(["widgets.widget"]);
+    expect(editor.accessRules).toEqual(principal("viewer").accessRules);
+  });
+
+  it("the guest is signed out and holds only the public rules", () => {
+    const guest = principal("guest");
+    expect(guest.isAuthenticated).toBe(false);
+    expect(guest.accessRules).toEqual(["widgets.board.read"]);
+    expect(guest.isInAnyTeam).toBe(false);
+  });
+
+  it("takes the viewer and guest rule sets from the caller when given", () => {
+    const custom = devPersonaPrincipal({
+      persona: "viewer",
+      rules,
+      createCapableTypes: [],
+      viewerRules: ["widgets.widget.read", "widgets.widget.operate"],
+    });
+    expect(custom.accessRules).toEqual([
+      "widgets.widget.read",
+      "widgets.widget.operate",
+    ]);
+    expect(
+      devPersonaPrincipal({
+        persona: "guest",
+        rules,
+        createCapableTypes: [],
+        guestRules: [],
+      }).accessRules,
+    ).toEqual([]);
   });
 });

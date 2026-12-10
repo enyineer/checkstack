@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { AccessRule } from "./access-utils";
+import type { GatePrincipal } from "./gate";
 
 /**
  * Dev personas: the identities `checkstack-dev --as <persona>` can run as.
@@ -152,5 +154,101 @@ export function buildDevPersonaSeed({
       subjectType: "team" as const,
       subjectId: DEV_PERSONA_TEAM.id,
     })),
+  };
+}
+
+/** Id of the built-in Viewer role every seeded persona holds (`auth-common`). */
+const SEEDED_VIEWER_ROLE_ID = "viewer";
+
+/**
+ * The caller facts (`GatePrincipal`) a persona is evaluated against, derived
+ * from the SAME seed the dev server writes (`buildDevPersonaSeed`), so a gate
+ * test and `checkstack-dev --as <persona>` cannot disagree about who a persona
+ * is:
+ *
+ * - `admin`: signed in, the `*` wildcard, no team.
+ * - `editor`: signed in, the Viewer role (every `read` rule), a member (not a
+ *   manager) of the seeded team, which holds a `creator` grant on every
+ *   `createCapableTypes` entry (those types are the editor's
+ *   `manageableTypes`, what `auth.myManageableTypes` answers).
+ * - `viewer`: signed in, the Viewer role, no team.
+ * - `guest`: not signed in; holds only the rules the Anonymous role grants
+ *   (the `isPublic` ones).
+ *
+ * The Viewer role of an instance is the cumulative `view` capability preset;
+ * with the default capabilities of `defineResource` that is every `read` rule.
+ * A plugin that declares its own capabilities passes `viewerRules` to say
+ * exactly which rules its Viewer preset holds.
+ */
+export function devPersonaPrincipal({
+  persona,
+  rules,
+  createCapableTypes,
+  viewerRules,
+  guestRules,
+}: {
+  persona: DevPersona;
+  /** Every access rule the surface under test knows (the rule universe). */
+  rules: readonly AccessRule[];
+  /** Resource types the editor's team may create (`creator` grants). */
+  createCapableTypes: readonly string[];
+  /** Override the Viewer preset (qualified rule ids). Default: every `read` rule. */
+  viewerRules?: readonly string[];
+  /** Override the Anonymous role (qualified rule ids). Default: every `isPublic` rule. */
+  guestRules?: readonly string[];
+}): GatePrincipal {
+  const identity = identityOfPersona({ persona });
+  if (!identity) {
+    return {
+      isAuthenticated: false,
+      accessRules: guestRules ?? [
+        ...new Set(
+          rules.filter((rule) => rule.isPublic).map((rule) => rule.qualifiedId),
+        ),
+      ],
+      isInAnyTeam: false,
+      managesAnyTeam: false,
+      manageableTypes: new Set(),
+    };
+  }
+  if (persona === "admin") {
+    return {
+      isAuthenticated: true,
+      accessRules: ["*"],
+      isInAnyTeam: false,
+      managesAnyTeam: false,
+      manageableTypes: new Set(),
+    };
+  }
+  const seed = buildDevPersonaSeed({
+    createCapableTypes,
+    viewerRoleId: SEEDED_VIEWER_ROLE_ID,
+  });
+  const holdsViewer = seed.userRoles.some(
+    (row) => row.userId === identity.id && row.roleId === SEEDED_VIEWER_ROLE_ID,
+  );
+  const teamIds = new Set(
+    seed.userTeams
+      .filter((row) => row.userId === identity.id)
+      .map((row) => row.teamId),
+  );
+  return {
+    isAuthenticated: true,
+    accessRules: holdsViewer
+      ? (viewerRules ?? [
+          ...new Set(
+            rules
+              .filter((rule) => rule.level === "read")
+              .map((rule) => rule.qualifiedId),
+          ),
+        ])
+      : [],
+    isInAnyTeam: teamIds.size > 0,
+    managesAnyTeam: false,
+    manageableTypes: new Set(
+      seed.tuples
+        .filter((tuple) => teamIds.has(tuple.subjectId))
+        .map((tuple) => tuple.objectType),
+    ),
   };
 }

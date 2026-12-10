@@ -1,0 +1,41 @@
+import {
+  asPersona,
+  expect,
+  expectRoutePersonas,
+  test,
+  type Page,
+} from "@checkstack/test-utils-frontend/playwright";
+import { resolveRoute } from "@checkstack/common";
+import { {{pluginNameCamel}}Routes } from "{{commonImport}}";
+import { routeAudiences } from "../src/route-audiences";
+
+/**
+ * Persona tests run against a dev server (`bun run dev`, which serves the app
+ * on http://localhost:5173). Each persona is a REAL seeded user signed in
+ * through the dev-auth path: nothing is mocked.
+ */
+const home = {{pluginNameCamel}}Routes.routes.home;
+const heading = (page: Page) =>
+  page.getByRole("heading", { name: "{{pluginNamePascal}}" });
+
+test.describe("as a viewer", () => {
+  test.use({ persona: "viewer" });
+
+  test("opens the page, then is turned away once signed out", async ({ page }) => {
+    await page.goto(resolveRoute(home));
+    await expect(heading(page)).toBeVisible();
+
+    await asPersona({ page, persona: "guest" });
+    await expect(page.getByText("Access denied", { exact: true })).toBeVisible();
+  });
+});
+
+test("every persona sees the pages route-audiences.ts says it does", async ({
+  page,
+}) => {
+  await expectRoutePersonas({
+    page,
+    routes: [{ route: home, ready: heading }],
+    expected: routeAudiences,
+  });
+});

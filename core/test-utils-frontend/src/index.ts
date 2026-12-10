@@ -64,6 +64,20 @@ export {
   userPersona,
   type Persona,
 } from "./persona";
+// Which dev persona may open which page, evaluated without a browser.
+export {
+  audiencePersonas,
+  buildGateMatrix,
+  diffGateMatrix,
+  expectGateMatrix,
+  navEntriesOfPersona,
+  personasOfRoute,
+  type BuildGateMatrixOptions,
+  type GateMatrix,
+  type GateMatrixAudience,
+  type GateMatrixExpectation,
+  type GateMatrixRow,
+} from "./gate-matrix";
 export {
   createMockRpcApi,
   mockApi,
