@@ -657,7 +657,7 @@ Run on the merged branch after waves 5 and 6. Everything below is fixed and comm
 Opt-in usage reporting (levels off/basic/usage/errors, consent on first admin login, ingest Worker at usage.checkstack.dev) and opt-in guest access through the Anonymous role.
 
 Open items reported by the subagents:
-- **Ingest Worker not deployed.** Needs the manual Cloudflare setup in `core/usage-ingest/README.md` (D1 database id in `wrangler.toml`, API token, `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets, `usage-ingest` environment). `compatibility_date`, the D1 rate-limit `INSERT ... ON CONFLICT ... RETURNING` and `db.batch` are only tested on `bun:sqlite`, not real D1.
+- **Ingest Worker deployed (2026-12-10).** D1 `checkstack-usage` created and migrated, Worker live on `usage.checkstack.dev` with the daily 06:00 UTC cron; `/v1/stats`, `/`, the 400/415/404 paths and TLS checked live. Still to do by the maintainer for CI deploys: the scoped API token as `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and the `usage-ingest` GitHub environment; optionally the WAF rate-limit rule from the README.
 - **Ingest scale.** `/v1/stats` and `/` parse every report of the last 30 days per uncached request; move to `daily_stats` or the Cache API before volume grows. Anonymous, unauthenticated reports can fake 5 installations to surface a made-up key (bounded by top-25 and key regexes).
 - **Pinned versions.** `wrangler` 4.171.0 and `@cloudflare/workers-types` 5.20261203.1 (minimum-release-age blocked newer).
 - **Deploy workflow test step** runs `bun test --timeout 30000 core/usage-ingest/` because `bun run test <path>` ignored the path filter.

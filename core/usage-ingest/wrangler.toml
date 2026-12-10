@@ -12,8 +12,7 @@ routes = [{ pattern = "usage.checkstack.dev", custom_domain = true }]
 [[d1_databases]]
 binding = "DB"
 database_name = "checkstack-usage"
-# PLACEHOLDER: replace with the id printed by `wrangler d1 create checkstack-usage`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "a9d3cd0e-6b36-44e7-84b7-a182ebf244b1"
 migrations_dir = "migrations"
 
 # Daily snapshot and retention, 06:00 UTC: after instances send the previous
