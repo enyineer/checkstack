@@ -33,10 +33,22 @@ the image build, so it is live before instances upgrade.
 The per-installation limit (2 reports per UTC day) is keyed by the installation id
 the report itself carries, so it stops accidental loops but NOT a client that sends
 random ids. The aggregates tolerate that (the active-installation count can be
-inflated by a determined sender, nothing more), but you should add a Cloudflare WAF
-rate-limiting rule on `POST /v1/report` per IP (for example 30 requests per minute),
-and one on `GET /` and `GET /v1/stats` if you see scraping. The Worker itself never
-reads or stores the client IP.
+inflated by a determined sender, nothing more).
+
+A Cloudflare rate-limiting rule in front of the Worker blocks floods per IP
+address: more than 10 `POST /v1/report` requests in 10 seconds from one address
+are blocked for 10 seconds (the limits the Free plan allows). The rule is code,
+in `edge/rate-limits.ts`; the deploy workflow applies it with
+`edge/apply-rate-limits.ts` after `wrangler deploy`. Change the file and release,
+never the dashboard: the next deploy puts the values from the file back. The
+script only touches rules whose description starts with `[usage-ingest] `; other
+rate-limiting rules in the zone are kept. Preview a change without writing it:
+
+```bash
+CLOUDFLARE_API_TOKEN=... bun core/usage-ingest/edge/apply-rate-limits.ts --check
+```
+
+The Worker itself never reads or stores the client IP.
 
 ## One-time setup
 
@@ -55,8 +67,9 @@ reads or stores the client IP.
    `checkstack.dev` zone must be on the same Cloudflare account; the first
    `wrangler deploy` creates the DNS record and certificate.
 5. Create an API token (Cloudflare dashboard, My Profile, API Tokens) scoped to
-   exactly: Account / Workers Scripts / Edit, Account / D1 / Edit, Zone /
-   Workers Routes / Edit on the `checkstack.dev` zone. Add DNS edit on that zone
+   exactly: Account / Workers Scripts / Edit, Account / D1 / Edit, and on the
+   `checkstack.dev` zone Zone / Workers Routes / Edit and Zone / WAF / Edit (for
+   the rate-limiting rules). Add DNS edit on that zone
    only if the first custom-domain deploy reports a missing DNS permission.
 6. In GitHub, create the environment `usage-ingest` (Settings, Environments)
    and add the secrets `CLOUDFLARE_API_TOKEN` (the token) and
