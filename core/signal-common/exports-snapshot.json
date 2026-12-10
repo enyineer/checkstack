@@ -10,10 +10,13 @@
       "SIGNAL_SCOPE_META_KEY": "const",
       "ServerToClientMessage": "type",
       "Signal": "interface",
+      "SignalAccessRule": "type",
       "SignalChannel": "type",
       "SignalMessage": "interface",
+      "SignalScope": "type",
       "SignalService": "interface",
       "createSignal": "function",
+      "emitsSignal": "function",
       "signalScopeMeta": "const"
     }
   },

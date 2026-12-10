@@ -125,14 +125,14 @@ export function extractExportSnapshots({
         }
       }
       entryPoints[entry.subpath] = Object.fromEntries(
-        Object.entries(names).sort(([a], [b]) => compareCodeUnits(a, b)),
+        Object.entries(names).toSorted(([a], [b]) => compareCodeUnits(a, b)),
       );
     }
     snapshots.set(pkg.name, {
       package: pkg.name,
       hasExportsMap: pkg.hasExportsMap,
       entryPoints: Object.fromEntries(
-        Object.entries(entryPoints).sort(([a], [b]) => compareCodeUnits(a, b)),
+        Object.entries(entryPoints).toSorted(([a], [b]) => compareCodeUnits(a, b)),
       ),
       patterns: pkg.patterns,
     });

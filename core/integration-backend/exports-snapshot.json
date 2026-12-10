@@ -13,8 +13,7 @@
       "TestConnectionResult": "interface",
       "connectionStoreRef": "const",
       "default": "const",
-      "integrationProviderExtensionPoint": "const",
-      "providerExtensionPoint": "const"
+      "integrationProviderExtensionPoint": "const"
     }
   },
   "patterns": []

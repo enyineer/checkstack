@@ -3,8 +3,17 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "DashboardBuildingBlocksExtensionPoint": "interface",
-      "dashboardBuildingBlocksExtensionPoint": "const",
+      "DashboardBlockDefinition": "type",
+      "DashboardBlockExtensionPoint": "interface",
+      "DashboardDataSourceBlock": "type",
+      "DashboardSnapshotReadArgs": "interface",
+      "DashboardSnapshotReader": "interface",
+      "DashboardSnapshotResult": "type",
+      "DashboardWidgetBlock": "type",
+      "DashboardWidgetSnapshotReadArgs": "interface",
+      "DashboardWidgetSnapshotReader": "interface",
+      "DashboardWidgetSnapshotResult": "type",
+      "dashboardBlockExtensionPoint": "const",
       "default": "const"
     }
   },

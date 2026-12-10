@@ -39,7 +39,7 @@ function matchesPattern({
 }): boolean {
   const escaped = pattern
     .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`))
     .join(".+");
   return new RegExp(`^${escaped}$`).test(subpath);
 }
@@ -155,6 +155,6 @@ export function checkCompat({
     checkedNames,
     packages: [...seenPackages]
       .map(([packageName, hasSnapshot]) => ({ packageName, hasSnapshot }))
-      .sort((a, b) => (a.packageName < b.packageName ? -1 : 1)),
+      .toSorted((a, b) => (a.packageName < b.packageName ? -1 : 1)),
   };
 }

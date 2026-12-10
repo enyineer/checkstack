@@ -3,7 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "default": "const"
+      "default": "const",
+      "githubConfigV2": "const"
     }
   },
   "patterns": []

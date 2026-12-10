@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/api-docs-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "buildApiDocsGuidance": "function",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

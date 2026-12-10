@@ -159,7 +159,8 @@ export function scanImports({
       const declarationTypeOnly = clause?.isTypeOnly ?? false;
       if (!clause) {
         push({ specifier, node, kind: "side-effect" });
-      } else {
+      }
+      if (clause) {
         if (clause.name) {
           push({
             specifier,

@@ -3,7 +3,12 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "default": "const"
+      "TelegramBotLike": "interface",
+      "createTelegramStrategy": "function",
+      "default": "const",
+      "telegramConfigSchemaV1": "const",
+      "telegramStrategy": "const",
+      "telegramUserConfigSchema": "const"
     },
     "./plugin-metadata": {
       "pluginMetadata": "const"

@@ -3,7 +3,14 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "default": "const"
+      "AssistantContextBlock": "interface",
+      "AssistantRequest": "interface",
+      "SystemMemoryButtonProps": "interface",
+      "clearAssistantRequest": "function",
+      "default": "const",
+      "getPendingAssistantRequest": "function",
+      "loadSystemMemoryButton": "const",
+      "useOpenAssistant": "function"
     }
   },
   "patterns": []

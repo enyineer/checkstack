@@ -10,16 +10,19 @@
       "NotificationSubscriptionsManager": "function",
       "NotificationSubscriptionsManagerProps": "interface",
       "ResolvedInheritance": "interface",
+      "SubjectKindMetadata": "interface",
       "SubjectKindRenderer": "interface",
+      "SubjectKindSlot": "const",
       "SubscriptionRow": "function",
       "SubscriptionRowProps": "interface",
       "SubscriptionSubControlsComponent": "type",
-      "getSubjectKindRenderer": "function",
-      "getSubscriptionSubControls": "function",
+      "SubscriptionSubControlsMetadata": "interface",
+      "SubscriptionSubControlsSlot": "const",
       "notificationPlugin": "const",
-      "registerSubjectKind": "function",
-      "registerSubscriptionSubControls": "function",
-      "useBulkSubscriptionStatusOptional": "function"
+      "subscriptionSubControls": "function",
+      "useBulkSubscriptionStatusOptional": "function",
+      "useSubjectKindRenderer": "function",
+      "useSubscriptionSubControls": "function"
     }
   },
   "patterns": []

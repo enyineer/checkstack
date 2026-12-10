@@ -1,6 +1,6 @@
 {
   "package": "@checkstack/cache-utils",
-  "hasExportsMap": false,
+  "hasExportsMap": true,
   "entryPoints": {
     ".": {
       "CachedScope": "interface",

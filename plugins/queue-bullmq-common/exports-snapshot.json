@@ -3,8 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "queueBullmqAccess": "const",
-      "queueBullmqAccessRules": "const"
+      "queueBullmqPluginId": "const"
     }
   },
   "patterns": []

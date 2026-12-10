@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { extractErrorMessage } from "@checkstack/common";
 import { formatCompatReport, runCompat } from "../compat/run";
 
 const USAGE = `Usage: checkstack-scripts compat [options]
@@ -47,7 +48,7 @@ export function runCompatCommand({ argv }: { argv: string[] }): number {
     );
     return report.errors > 0 ? 1 : 0;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(extractErrorMessage(error));
     return 2;
   }
 }

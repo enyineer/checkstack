@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/navigation-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "hrefForTarget": "function",
+      "navigationPlugin": "const",
+      "targetForPage": "function"
+    }
+  },
+  "patterns": []
+}

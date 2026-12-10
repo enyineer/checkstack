@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "CreateTelemetrySource": "type",
+      "SignalsScopeNotice": "function",
       "SourceBinding": "type",
       "SourceMode": "type",
       "SourceTypeDescriptor": "type",
@@ -15,10 +16,8 @@
       "TestSourceConfig": "type",
       "TestSourceConfigResult": "type",
       "UpdateTelemetrySource": "type",
-      "UseLinkedStreamSignalsOptions": "interface",
       "WebhookInfo": "type",
-      "default": "const",
-      "useLinkedStreamSignals": "function"
+      "default": "const"
     }
   },
   "patterns": []

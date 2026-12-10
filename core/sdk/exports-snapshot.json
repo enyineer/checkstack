@@ -5,6 +5,7 @@
     ".": {
       "AnnouncementApi": "const",
       "AnomalyApi": "const",
+      "ApiDocsApi": "const",
       "AuthApi": "const",
       "AutomationApi": "const",
       "CacheApi": "const",
@@ -33,6 +34,7 @@
       "SloApi": "const",
       "ThemeApi": "const",
       "TipsApi": "const",
+      "TriageApi": "const",
       "createCheckstackClient": "function",
       "defineHealthCheck": "function",
       "defineIntegration": "function"

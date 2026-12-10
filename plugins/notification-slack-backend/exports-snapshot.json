@@ -3,14 +3,16 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "SlackBlockOptions": "interface",
+      "SLACK_LIMITS": "const",
       "SlackConfig": "type",
       "SlackPayload": "interface",
       "SlackUserConfig": "type",
+      "buildSlackDigestPayload": "function",
       "buildSlackPayload": "function",
       "createSlackStrategy": "function",
       "default": "const",
       "slackConfigSchemaV1": "const",
+      "slackInteractionHandler": "const",
       "slackStrategy": "const",
       "slackUserConfigSchema": "const"
     },

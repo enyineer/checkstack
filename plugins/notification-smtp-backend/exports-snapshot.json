@@ -3,7 +3,13 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "default": "const"
+      "SmtpMailOptions": "interface",
+      "SmtpTransportLike": "interface",
+      "createSmtpStrategy": "function",
+      "default": "const",
+      "smtpConfigSchemaV1": "const",
+      "smtpLayoutConfigSchemaV1": "const",
+      "smtpStrategy": "const"
     }
   },
   "patterns": []

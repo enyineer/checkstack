@@ -23,14 +23,16 @@
       "installEventPhaseEnum": "const",
       "installEventSchema": "const",
       "installEventStatusEnum": "const",
+      "installEventStatusToKind": "function",
       "installPreviewSchema": "const",
       "installedPluginSchema": "const",
       "pluginManagerAccess": "const",
-      "pluginManagerAccessRules": "const",
       "pluginManagerContract": "const",
       "pluginManagerRoutes": "const",
+      "pluginManagerSettingsPage": "const",
       "pluginMetadata": "const",
       "pluginSourceSchema": "const",
+      "pluginmanagerCapabilities": "const",
       "uninstallPreviewSchema": "const"
     }
   },

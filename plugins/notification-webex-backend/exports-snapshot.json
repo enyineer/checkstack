@@ -3,7 +3,9 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "default": "const"
+      "default": "const",
+      "webexConfigSchemaV1": "const",
+      "webexUserConfigSchema": "const"
     },
     "./plugin-metadata": {
       "pluginMetadata": "const"

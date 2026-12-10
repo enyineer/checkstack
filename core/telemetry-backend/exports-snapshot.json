@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "BoundTelemetrySink": "interface",
+      "EnvironmentValidator": "type",
       "ListStreams": "type",
       "PUSH_SEEN_STAMP_THROTTLE_MS": "const",
       "PushTokenLookupResult": "interface",
@@ -19,7 +20,7 @@
       "TelemetryEmitResult": "interface",
       "TelemetryListenerContext": "interface",
       "TelemetryPullContext": "interface",
-      "TelemetryPushTokenInvalidatedPayload": "interface",
+      "TelemetryPushTokenInvalidatedPayload": "type",
       "TelemetrySinkContribution": "interface",
       "TelemetrySinkExtensionPoint": "interface",
       "TelemetrySinkRegistry": "interface",
@@ -31,6 +32,8 @@
       "TelemetrySourceTypeDefinition": "interface",
       "TelemetryWebhookContext": "interface",
       "WebhookSignatureDescriptor": "interface",
+      "acceptAnyEnvironment": "const",
+      "createEnvironmentValidator": "function",
       "createPushTokenLookup": "function",
       "createPushTokenVerifier": "function",
       "createStreamBindAuthorizer": "function",

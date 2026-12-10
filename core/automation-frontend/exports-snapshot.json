@@ -5,7 +5,10 @@
     ".": {
       "GenerateAutomationContextTypesInput": "interface",
       "GenerateAutomationContextTypesResult": "interface",
+      "RunStatusPill": "const",
+      "automationsForSystemHref": "function",
       "default": "const",
+      "formatDuration": "function",
       "generateAutomationContextTypes": "function",
       "generateSecretEnvTypes": "function",
       "secretEnvEnvNames": "function"

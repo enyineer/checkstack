@@ -6,11 +6,14 @@
       "Tip": "const",
       "TipBanner": "const",
       "TipBannerProps": "interface",
+      "TipGate": "type",
       "TipProps": "interface",
       "UseResetAllTipsResult": "interface",
       "UseTipStateOptions": "interface",
       "UseTipStateResult": "interface",
       "tipsPlugin": "const",
+      "tourAnchor": "function",
+      "useOpenTour": "function",
       "useResetAllTips": "const",
       "useTipState": "const"
     }

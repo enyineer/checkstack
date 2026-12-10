@@ -3,7 +3,9 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "themePlugin": "const"
+      "UseUiPreferencesResult": "interface",
+      "themePlugin": "const",
+      "useUiPreferences": "const"
     }
   },
   "patterns": []

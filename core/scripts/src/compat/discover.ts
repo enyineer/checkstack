@@ -1,6 +1,7 @@
 import { Glob } from "bun";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { extractErrorMessage } from "@checkstack/common";
 import { z } from "zod";
 import {
   EXPORT_SNAPSHOT_FILE,
@@ -70,7 +71,7 @@ export function discoverPluginPackages({
   if (found.size === 0 && root.name) {
     found.set(root.name, { name: root.name, dir: rootDir });
   }
-  return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+  return [...found.values()].toSorted((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 /** Lists the source files of a package (no `node_modules`, build output or `.d.ts`). */
@@ -89,7 +90,7 @@ export function listSourceFiles({ dir }: { dir: string }): string[] {
     }
   };
   walk(dir);
-  return out.sort();
+  return out.toSorted();
 }
 
 export interface SnapshotLoadResult {
@@ -109,7 +110,7 @@ function readSnapshot({
       ? { snapshot: parsed.data }
       : { reason: parsed.error.issues[0]?.message ?? "invalid snapshot" };
   } catch (error) {
-    return { reason: error instanceof Error ? error.message : String(error) };
+    return { reason: extractErrorMessage(error) };
   }
 }
 

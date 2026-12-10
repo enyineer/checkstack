@@ -26,9 +26,11 @@
       "UpdateAnnouncementInput": "type",
       "UpdateAnnouncementInputSchema": "const",
       "announcementAccess": "const",
-      "announcementAccessRules": "const",
+      "announcementCapabilities": "const",
       "announcementContract": "const",
       "announcementRoutes": "const",
+      "announcementSettingsPage": "const",
+      "announcementSeverityToKind": "function",
       "pluginMetadata": "const"
     }
   },

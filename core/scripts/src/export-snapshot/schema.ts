@@ -31,7 +31,7 @@ export type ExportKind = (typeof EXPORT_KINDS)[number];
 export const exportKindSchema = z
   .string()
   .regex(
-    new RegExp(`^(${EXPORT_KINDS.join("|")})(\\+type)?$`),
+    new RegExp(String.raw`^(${EXPORT_KINDS.join("|")})(\+type)?$`),
     "export kind must be one of the known kinds, optionally suffixed with +type",
   );
 

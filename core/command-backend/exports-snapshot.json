@@ -8,10 +8,15 @@
       "FilterAccessibleIds": "type",
       "RegisterSearchProviderOptions": "interface",
       "SearchContext": "interface",
+      "SearchProviderExtensionPoint": "interface",
       "clearRegistry": "function",
+      "collectGateResourceTypes": "function",
       "createFilterAccessibleIds": "function",
       "default": "const",
-      "registerSearchProvider": "function",
+      "findVisibleSettings": "function",
+      "getResolvedSettingsPages": "function",
+      "searchProviderExtensionPoint": "const",
+      "settingsSearchResults": "function",
       "unregisterSearchProvider": "function"
     }
   },

@@ -3,9 +3,10 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "AdaptiveCardOptions": "interface",
+      "TEAMS_LIMITS": "const",
       "TeamsConfig": "type",
       "buildAdaptiveCard": "function",
+      "buildDigestCard": "function",
       "default": "const",
       "teamsConfigSchemaV1": "const"
     },

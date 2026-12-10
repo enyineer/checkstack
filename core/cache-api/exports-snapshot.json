@@ -1,12 +1,11 @@
 {
   "package": "@checkstack/cache-api",
-  "hasExportsMap": false,
+  "hasExportsMap": true,
   "entryPoints": {
     ".": {
       "CacheEntrySummary": "interface",
       "CacheManager": "interface",
       "CachePlugin": "interface",
-      "CachePluginRegistry": "interface",
       "CacheProvider": "interface",
       "CacheStats": "interface",
       "ListEntriesOptions": "interface",

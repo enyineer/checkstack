@@ -22,8 +22,9 @@
       "UpdateCacheConfiguration": "type",
       "UpdateCacheConfigurationSchema": "const",
       "cacheAccess": "const",
-      "cacheAccessRules": "const",
+      "cacheCapabilities": "const",
       "cacheContract": "const",
+      "cacheSettingsSection": "const",
       "pluginMetadata": "const"
     }
   },

@@ -10,7 +10,7 @@
       "JiraProject": "type",
       "JiraProjectSchema": "const",
       "jiraAccess": "const",
-      "jiraAccessRules": "const",
+      "jiraCapabilities": "const",
       "pluginMetadata": "const"
     }
   },

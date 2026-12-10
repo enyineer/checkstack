@@ -14,6 +14,8 @@
       "LinkedStreamsCard": "function",
       "LinkedStreamsCardProps": "interface",
       "PreviewSystem": "interface",
+      "StreamEnvironmentField": "const",
+      "StreamEnvironmentFieldProps": "interface",
       "StreamSystemLinksEditor": "function",
       "StreamSystemLinksEditorProps": "interface",
       "StreamSystemLinksSettingsCard": "function",
@@ -28,7 +30,8 @@
       "findSelectedEnvironment": "function",
       "resolveCatalogEntryActions": "const",
       "toPreviewOptions": "function",
-      "useCatalogEntryActions": "const"
+      "useCatalogEntryActions": "const",
+      "useStreamEnvironmentColumn": "function"
     }
   },
   "patterns": []

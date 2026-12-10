@@ -3,10 +3,11 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "Command": "type",
       "CommandApi": "const",
       "CommandContract": "type",
-      "CommandSchema": "const",
+      "FoundSettingsPage": "type",
+      "FoundSettingsPageSchema": "const",
+      "FoundSettingsSectionSchema": "const",
       "SearchResult": "type",
       "SearchResultSchema": "const",
       "commandContract": "const",

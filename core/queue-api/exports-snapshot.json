@@ -13,7 +13,6 @@
       "QueueJob": "interface",
       "QueueManager": "interface",
       "QueuePlugin": "interface",
-      "QueuePluginRegistry": "interface",
       "QueueStats": "interface",
       "ReconcileRecurringJobsResult": "interface",
       "RecurringJobDetails": "type",

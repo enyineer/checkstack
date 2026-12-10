@@ -6,9 +6,14 @@
       "EntityKindDefinition": "interface",
       "EntityKindExtensionDefinition": "interface",
       "EntityKindRegistry": "interface",
+      "InternalEntityKindRegistry": "type",
+      "KindDocsProblem": "interface",
       "ReconcileContext": "interface",
+      "createEntityKindRegistry": "function",
       "default": "const",
-      "entityKindExtensionPoint": "const"
+      "entityKindExtensionPoint": "const",
+      "gitopsHooks": "const",
+      "validateKindDocs": "function"
     }
   },
   "patterns": []

@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "AboutSectionsSlot": "const",
+      "aboutRoutes": "const",
       "pluginMetadata": "const"
     }
   },
