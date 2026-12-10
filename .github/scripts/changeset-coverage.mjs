@@ -14,6 +14,7 @@
  * Imported from `actions/github-script` in `.github/workflows/pr-checks.yml`.
  */
 import { execFileSync } from "node:child_process";
+import process from "node:process";
 
 const MARKER = "<!-- changeset-coverage -->";
 
