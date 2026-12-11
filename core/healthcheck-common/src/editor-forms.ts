@@ -1,6 +1,6 @@
 /**
  * The health check editor's own fields, declared once from the create
- * contract so the editor, the quick start dialog, the AI propose tool and
+ * contract so the editor, the AI propose tool and
  * GitOps read the same labels, bounds and presets.
  */
 import { defineForm } from "@checkstack/common";

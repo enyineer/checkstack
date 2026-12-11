@@ -99,7 +99,6 @@ import {
 import {
   applyType,
   draftFromConfiguration,
-  draftFromQuickStart,
   emptyDraft,
   findTemplate,
   persistedDraft,
@@ -209,7 +208,7 @@ const HealthCheckEditorPageContent = () => {
   const accessApi = useApi(accessApiRef);
 
   const [prefill] = React.useState(() =>
-    routeConfigId ? {} : resolveCreatePrefill({ search: searchParams, state: location.state }),
+    routeConfigId ? {} : resolveCreatePrefill({ search: searchParams }),
   );
   const [handoff] = React.useState(() => peekEditorHandoff(routeConfigId));
   React.useEffect(() => clearEditorHandoff(routeConfigId), [routeConfigId]);
@@ -435,19 +434,12 @@ const HealthCheckEditorPageContent = () => {
     [strategies, collectorsLoaded, availableCollectors, healthCheckClient, setForm],
   );
 
-  // Create prefill: the quick start's draft, or a type picked elsewhere (`?strategy=`).
+  // Create prefill: a type picked elsewhere (`?strategy=`).
   const prefillApplied = React.useRef(false);
   React.useEffect(() => {
     if (prefillApplied.current || mode !== "create" || !strategiesLoaded) return;
     prefillApplied.current = true;
-    const { quickStart, strategyId } = prefill;
-    if (quickStart) {
-      void healthCheckClient.getCollectors.call({ strategyId: quickStart.strategyId }).then((collectorDefs) => {
-        setForm(withDerivedName(draftFromQuickStart({ quickStart, collectorDefs, newId: () => crypto.randomUUID() })));
-        setExpanded(["what", "where"]);
-      });
-      return;
-    }
+    const { strategyId } = prefill;
     if (strategyId) {
       const first = choices.find((choice) => choice.strategyId === strategyId);
       if (first) void pickType(first);

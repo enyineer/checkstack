@@ -113,7 +113,7 @@ export default createFrontendPlugin({
     {
       route: healthcheckRoutes.routes.create,
       // The one-page editor for a new check (type chips first; `?strategy=`,
-      // `?system=` and the quick start's router state prefill it).
+      // `?system=` prefill it; onboarding and empty states link here).
       load: () =>
         import("./pages/HealthCheckEditorPage").then((m) => ({
           default: m.HealthCheckEditorPage,

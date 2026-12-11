@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import {
   usePluginClient,
@@ -30,7 +30,6 @@ import {
   healthCheckSystemControl,
   selectedSystemId,
 } from "../components/healthCheckFacets";
-import { FirstCheckWizard } from "../components/FirstCheckWizard";
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
 import {
   Button,
@@ -43,7 +42,7 @@ import {
   QueryBoundary,
   type QueryBoundaryQuery,
 } from "@checkstack/ui";
-import { Plus, ExternalLink, Sparkles } from "lucide-react";
+import { Plus, ExternalLink } from "lucide-react";
 import {
   APP_DOC_SLUGS,
   SYSTEM_FILTER_ALIAS_PARAM,
@@ -417,10 +416,6 @@ const HealthChecksPageContent = ({
     if (confirmed) deleteMutation.mutate({ id });
   };
 
-  // The quick start: a type, its essential fields and an optional system,
-  // then the full editor (or create and start right away).
-  const [isWizardOpen, setIsWizardOpen] = useState(false);
-
   const pausedIds = useMemo(
     () => new Set(configurations.filter((c) => c.paused).map((c) => c.id)),
     [configurations],
@@ -438,17 +433,6 @@ const HealthChecksPageContent = ({
           <FollowButton everything alertType={healthStatusAlertType} />
           {tab === "checks" && (
           <>
-            {canManage && (
-              // The shorter path, kept quiet next to the one primary
-              // "Create check" so the two do not read as duplicates.
-              <Button
-                variant="ghost"
-                onClick={() => setIsWizardOpen(true)}
-                title="The shorter way: pick what to check and the essentials, then open the editor or create and start it"
-              >
-                <Sparkles className="mr-2 h-4 w-4" /> Quick start
-              </Button>
-            )}
             {canManage && (
               <Tip
                 plugin={healthcheckPluginMetadata}
@@ -527,17 +511,12 @@ const HealthChecksPageContent = ({
         empty={
         <ListEmptyState
           resource="health checks"
-          description="Create your first check with the quick start: pick what to check and fill in only the essentials. Then fine-tune it in the editor, or pick a system and create and start it right away."
+          description="Create your first check: pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away."
           actions={
             canManage ? (
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setIsWizardOpen(true)}>
-                  <Sparkles className="mr-2 h-4 w-4" /> Create your first check
-                </Button>
-                <Button variant="ghost" onClick={handleCreate}>
-                  Open the full editor
-                </Button>
-              </div>
+              <Button onClick={handleCreate}>
+                <Plus className="mr-2 h-4 w-4" /> Create your first check
+              </Button>
             ) : undefined
           }
         />
@@ -582,7 +561,6 @@ const HealthChecksPageContent = ({
       </QueryBoundary>
       </TabPanel>
 
-      <FirstCheckWizard open={isWizardOpen} onOpenChange={setIsWizardOpen} />
     </PageLayout>
   );
 };

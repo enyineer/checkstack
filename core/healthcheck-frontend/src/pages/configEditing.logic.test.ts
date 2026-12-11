@@ -6,30 +6,13 @@ import {
 
 describe("resolveCreatePrefill", () => {
   it("reads the type and system from the query", () => {
-    expect(resolveCreatePrefill({ search: new URLSearchParams(), state: null })).toEqual({});
-    expect(resolveCreatePrefill({ search: new URLSearchParams("strategy=&systemId="), state: undefined })).toEqual({});
+    expect(resolveCreatePrefill({ search: new URLSearchParams() })).toEqual({});
+    expect(resolveCreatePrefill({ search: new URLSearchParams("strategy=&systemId=") })).toEqual({});
     expect(
-      resolveCreatePrefill({ search: new URLSearchParams("strategy=http&systemId=s1"), state: undefined }),
+      resolveCreatePrefill({ search: new URLSearchParams("strategy=http&systemId=s1") }),
     ).toEqual({ strategyId: "http", systemId: "s1" });
   });
 
-  it("prefers the quick start draft from router state", () => {
-    const quickStartDraft = {
-      strategyId: "tcp",
-      config: { host: "db" },
-      collectors: [{ collectorId: "tcp.connect", config: {} }],
-      systemId: "s2",
-    };
-    expect(
-      resolveCreatePrefill({ search: new URLSearchParams("strategy=http&systemId=s1"), state: { quickStartDraft } }),
-    ).toEqual({ strategyId: "tcp", systemId: "s2", quickStart: quickStartDraft });
-  });
-
-  it("ignores router state that is not a quick start draft", () => {
-    expect(
-      resolveCreatePrefill({ search: new URLSearchParams(), state: { quickStartDraft: { strategyId: 3 } } }),
-    ).toEqual({});
-  });
 });
 
 describe("resolvePersistedConfigId", () => {

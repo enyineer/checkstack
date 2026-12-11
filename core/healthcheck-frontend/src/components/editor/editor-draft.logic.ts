@@ -1,6 +1,6 @@
 /**
  * The health check editor's draft model (pure, DOM-free): what the page
- * edits, how it is seeded (a strategy template, a quick-start draft, a saved
+ * edits, how it is seeded (a strategy template, a saved
  * check), how changing the check type keeps compatible check items, and the
  * name derived from the target. See `editor-draft.logic.test.ts`.
  */
@@ -158,40 +158,6 @@ export function applyType({
       strategyConfig: { ...baseConfig, ...template?.config },
       collectors: [...kept, ...added],
     },
-  };
-}
-
-/** The structural shape of a quick-start draft (see `quick-start-draft.ts`). */
-export interface QuickStartDraftInput {
-  strategyId: string;
-  templateId?: string;
-  name?: string;
-  config: Record<string, unknown>;
-  collectors: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }>;
-  systemId?: string;
-}
-
-/** The create draft a quick start ("Continue in editor") hands over. */
-export function draftFromQuickStart({
-  quickStart,
-  collectorDefs,
-  newId,
-}: {
-  quickStart: QuickStartDraftInput;
-  collectorDefs: ReadonlyArray<CollectorDto>;
-  newId: () => string;
-}): EditorDraft {
-  const name = quickStart.name?.trim() ?? "";
-  return {
-    ...emptyDraft(),
-    name,
-    nameEdited: name !== "",
-    strategyId: quickStart.strategyId,
-    templateId: quickStart.templateId,
-    strategyConfig: { ...quickStart.config },
-    collectors: quickStart.collectors.map((item) =>
-      seedEntry({ collectorId: item.collectorId, config: item.config, collectorDefs, newId }),
-    ),
   };
 }
 
