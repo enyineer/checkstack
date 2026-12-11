@@ -488,6 +488,7 @@ const StateBody: React.FC<{
       </div>
       <div className="flex items-center gap-2">
         <Toggle
+          aria-label="Require held for a minimum duration"
           checked={hasDwell}
           onCheckedChange={(checked) =>
             patch({ for: checked ? { minutes: 30 } : undefined })

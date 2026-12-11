@@ -100,6 +100,7 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
     expect(firstSteps?.levels[0]?.steps.map((s) => s.id)).toEqual([
       "add-system",
       "attach-check",
+      "enable-channel",
       "connect-channel",
     ]);
   });
@@ -121,6 +122,18 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
     const ids = await stepIds();
     expect(ids).toContain("add-system");
     expect(ids).toContain("connect-channel");
+  });
+
+  it("a notification admin is first sent to turn a channel on (channels ship switched off)", async () => {
+    // Regression (UX critic H7): "Connect a notification channel" was a dead
+    // end on a fresh install, because every channel ships disabled.
+    harness.hold(["*"]);
+    expect(await stepIds()).toEqual([
+      "add-system",
+      "attach-check",
+      "enable-channel",
+      "connect-channel",
+    ]);
   });
 
   it("no grant: only the personal step, so a viewer still has somewhere to start", async () => {

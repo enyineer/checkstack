@@ -154,9 +154,10 @@ test.describe("auth profile, password & strategies", () => {
     // The built-in credential strategy ("Email & password") must be listed.
     await expect(page.getByText("Email & password")).toBeVisible();
 
-    // The reload control confirms we landed on the strategies section.
+    // Its switch confirms we landed on the strategies section (changes apply
+    // at once, so there is no separate reload control).
     await expect(
-      page.getByRole("button", { name: "Reload sign-in" }),
+      page.getByRole("switch", { name: "Email & password enabled" }),
     ).toBeVisible();
   });
 

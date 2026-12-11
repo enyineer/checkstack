@@ -16,3 +16,19 @@ export function useHasConnectedChannel(): boolean | undefined {
   if (isError) return false;
   return (data ?? []).some((channel) => channel.enabled && channel.isConfigured);
 }
+
+/**
+ * Done detection of the admin-only "Turn on a delivery channel" First steps
+ * step: at least one delivery strategy is enabled for everyone. `undefined`
+ * while unknown.
+ */
+export function useHasEnabledDeliveryChannel(): boolean | undefined {
+  const client = usePluginClient(NotificationApi);
+  const { data, isLoading, isError } = client.getDeliveryStrategies.useQuery(
+    undefined,
+    { staleTime: 60_000 },
+  );
+  if (isLoading) return undefined;
+  if (isError) return false;
+  return (data ?? []).some((strategy) => strategy.enabled);
+}

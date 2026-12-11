@@ -190,6 +190,7 @@ export function SourceInstanceList({
               <div className="flex shrink-0 items-center gap-1">
                 {manageable ? (
                   <Toggle
+                    aria-label={`${source.name} enabled`}
                     checked={source.enabled}
                     disabled={toggleMutation.isPending}
                     onCheckedChange={(checked) =>

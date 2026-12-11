@@ -289,6 +289,7 @@ export const StopActionBody: React.FC<{
     <div className="flex items-center justify-between gap-3">
       <Label className="text-xs">Mark run as failed</Label>
       <Toggle
+        aria-label="Mark run as failed"
         checked={value.stop.error === true}
         onCheckedChange={(error) =>
           onChange({ ...value, stop: { ...value.stop, error } })
@@ -813,6 +814,7 @@ export const WaitUntilActionBody: React.FC<{
           Continue on timeout (off = fail the run on timeout)
         </Label>
         <Toggle
+          aria-label="Continue on timeout"
           checked={wu.continue_on_timeout ?? true}
           onCheckedChange={(checked) => patch({ continue_on_timeout: checked })}
           disabled={disabled}

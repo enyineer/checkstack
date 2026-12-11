@@ -14,7 +14,7 @@ import { TeamDetailSectionsSlot } from "@checkstack/auth-frontend";
 import {
   FIRST_STEPS_CHAPTER_ID,
 } from "@checkstack/tips-common";
-import { useHasConnectedChannel } from "./first-steps-done";
+import { useHasConnectedChannel, useHasEnabledDeliveryChannel } from "./first-steps-done";
 import { notificationTourContribution } from "@checkstack/notification-common";
 
 const ext = extensionScope(pluginMetadata);
@@ -81,6 +81,8 @@ export const notificationPlugin = createFrontendPlugin({
   tour: {
     contribution: notificationTourContribution,
         stepDone: {
+          [`${FIRST_STEPS_CHAPTER_ID}/enable-channel`]:
+            useHasEnabledDeliveryChannel,
           [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel,
         },
   },
