@@ -7,6 +7,16 @@ import {
 } from "@checkstack/catalog-backend";
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { catalogSystemResource } from "@checkstack/catalog-common";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  buildTraceSpikeDispatch,
+  linkedSystemIds,
+  loadTraceStream,
+  traceSpikeProblemReport,
+  withSpikeProblems,
+} from "./problems";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
   createBackendPlugin,
@@ -22,6 +32,8 @@ import {
   tracesDataSourceSpec,
   TRACESTREAM_IMPORTANT_EVENT,
   tracestreamSettingsSection,
+  traceErrorSpikeProblem,
+  tracestreamAlertType,
 } from "@checkstack/tracestream-common";
 import { tracesSnapshotReader } from "./dashboard-snapshot-readers";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
@@ -73,8 +85,10 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(tracestreamCapabilities));
+
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
@@ -91,6 +105,7 @@ export default createBackendPlugin({
         sourceLifecycle: telemetrySourceLifecycleRef,
       },
       init: async ({
+        clients: { notification: notificationClient },
         database,
         rpc,
         logger,
@@ -145,10 +160,41 @@ export default createBackendPlugin({
           signals: [TRACESTREAM_IMPORTANT_EVENT],
           notifier: triageNotifier,
         });
-        const recorder = createImportantEventRecorder({
-          store: storage.importantEvents,
-          signalService: recorderSignals,
-          logger,
+        // Problems: "Trace error spike". Every recorded error spike reports `bad`;
+        // the problem closes after 15 min without one (`clear: "quiet"`). Its
+        // messages go to followers of the systems the stream is linked to.
+        // Registered in init (contributions are not allowed from register()).
+        const spikeProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(traceErrorSpikeProblem, {
+            notify: async (context) => {
+              const dispatch = buildTraceSpikeDispatch({
+                context,
+                systemIds: await linkedSystemIds({ db, streamId: context.problem.key.streamId }),
+              });
+              if (dispatch) await notificationClient.notifyFollowers(dispatch);
+            },
+          });
+        env
+          .getExtensionPoint(notificationFollowExtensionPoint)
+          .registerAlertType(tracestreamAlertType);
+        const recorder = withSpikeProblems({
+          recorder: createImportantEventRecorder({
+            store: storage.importantEvents,
+            signalService: recorderSignals,
+            logger,
+          }),
+          onSpike: async (event) => {
+            try {
+              const stream = await loadTraceStream({ db, streamId: event.streamId });
+              const report = stream ? traceSpikeProblemReport({ event, stream }) : null;
+              if (report) await spikeProblems.report(report);
+            } catch (error) {
+              logger.warn(
+                `tracestream: failed to report the error-spike problem of ${event.streamId}: ${String(error)}`,
+              );
+            }
+          },
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
@@ -234,6 +280,9 @@ export default createBackendPlugin({
           eventBus,
           logger,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+          onStreamDeleted: async ({ streamId }) => {
+            await spikeProblems.deleteForSubject({ streamId });
+          },
         });
 
         for (const job of createMaintenanceJobs({ storage, recorder })) {

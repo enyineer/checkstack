@@ -1,3 +1,4 @@
+import { traceErrorSpikeEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -50,6 +51,7 @@ export default createFrontendPlugin({
   // before querying and self-hides when the id resolves to no readable trace.
   tour: { contribution: tracestreamTourContribution },
   extensions: [
+    traceErrorSpikeEvidence,
     // The Traces tab of Explore > Signals (multi-stream reads).
     // "N trace streams" on the Explore > Signals landing card.
     ext.slot(IaLandingStatSlot, {

@@ -281,6 +281,17 @@ async function recordScrapeFailingEvent({
   });
 }
 
+/** One scrape-health edge reported to the "Metric scrape failing" problem. */
+export interface ScrapeHealthEvent {
+  condition: "failing" | "recovered";
+  streamId: string;
+  sourceId: string;
+  sourceName: string;
+  consecutiveFailures: number;
+  error: string | null;
+  at: Date;
+}
+
 /**
  * Build the "prometheus-scrape" source type definition. `secretResolver` is
  * closed over so the pull execute can resolve a `${{ secrets.NAME }}` bearer
@@ -291,11 +302,18 @@ async function recordScrapeFailingEvent({
 export function createPrometheusScrapeSourceType({
   secretResolver,
   recorder,
+  onScrapeHealth,
   now = () => new Date(),
 }: {
   secretResolver: Pick<SecretResolverService, "resolveForRun">;
   recorder: ImportantEventRecorder;
   now?: () => Date;
+  /**
+   * Scrape health for the "Metric scrape failing" problem: `failing` on every
+   * failure at or past {@link SCRAPE_FAILING_THRESHOLD}, `recovered` on the
+   * first success after failures. Only sources bound to a metrics stream report.
+   */
+  onScrapeHealth?: (event: ScrapeHealthEvent) => Promise<void>;
   logger?: Logger;
 }): TelemetrySourceTypeDefinition<PrometheusScrapeConfig> {
   return defineTelemetrySourceType({
@@ -313,9 +331,9 @@ export function createPrometheusScrapeSourceType({
       defaultIntervalSeconds: 60,
       minIntervalSeconds: MIN_SCRAPE_INTERVAL_SECONDS,
       execute: (ctx) => executePrometheusPull({ ctx, secretResolver }),
-      // Record the `scrape_failing` event exactly on the threshold crossing.
-      // NO onRunRecovery: the pre-telemetry reconciler emitted no recovery
-      // event, so parity means not adding one here.
+      // Record the `scrape_failing` important event exactly on the threshold
+      // crossing (once per outage, for the stream timeline) and report every
+      // failure at or past it to the "Metric scrape failing" problem.
       onRunFailure: async ({
         sourceId,
         sourceName,
@@ -323,14 +341,43 @@ export function createPrometheusScrapeSourceType({
         consecutiveFailures,
         bindings,
       }) => {
-        if (consecutiveFailures !== SCRAPE_FAILING_THRESHOLD) return;
-        await recordScrapeFailingEvent({
-          recorder,
+        if (consecutiveFailures < SCRAPE_FAILING_THRESHOLD) return;
+        const streamId = bindings.find((b) => b.signal === "metrics")?.streamId;
+        if (consecutiveFailures === SCRAPE_FAILING_THRESHOLD) {
+          await recordScrapeFailingEvent({
+            recorder,
+            sourceId,
+            sourceName,
+            error,
+            bindings,
+            now,
+          });
+        }
+        if (streamId && onScrapeHealth) {
+          await onScrapeHealth({
+            condition: "failing",
+            streamId,
+            sourceId,
+            sourceName,
+            consecutiveFailures,
+            error,
+            at: now(),
+          });
+        }
+      },
+      // The first success after failures closes the problem (after its
+      // recovery time). The stream timeline records no recovery event.
+      onRunRecovery: async ({ sourceId, sourceName, bindings }) => {
+        const streamId = bindings.find((b) => b.signal === "metrics")?.streamId;
+        if (!streamId || !onScrapeHealth) return;
+        await onScrapeHealth({
+          condition: "recovered",
+          streamId,
           sourceId,
           sourceName,
-          error,
-          bindings,
-          now,
+          consecutiveFailures: 0,
+          error: null,
+          at: now(),
         });
       },
     },

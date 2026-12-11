@@ -23,10 +23,13 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
     "@checkstack/otlp-wire": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",

@@ -5,13 +5,22 @@
   ],
   "references": [
     {
+      "path": "../catalog-common"
+    },
+    {
       "path": "../common"
     },
     {
       "path": "../dashboards-common"
     },
     {
+      "path": "../notification-common"
+    },
+    {
       "path": "../otlp-wire"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../signal-common"

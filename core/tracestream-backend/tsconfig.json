@@ -50,7 +50,19 @@
       "path": "../ingest-utils"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
       "path": "../otlp-wire"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../queue-api"
