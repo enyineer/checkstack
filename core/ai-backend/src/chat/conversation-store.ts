@@ -112,13 +112,6 @@ export interface AiConversationStore {
    * was stamped, false otherwise (wrong owner / already archived / missing).
    */
   archiveConversation(args: { id: string; userId: string }): Promise<boolean>;
-
-  /**
-   * HARD-delete a conversation (cascades to messages) IF it belongs to the user.
-   * NOT exposed to the user-facing delete action (that archives); retained only
-   * for non-user callers such as a retention sweep.
-   */
-  deleteConversation(args: { id: string; userId: string }): Promise<boolean>;
 }
 
 export function createAiConversationStore({
@@ -278,19 +271,6 @@ export function createAiConversationStore({
         )
         .returning({ id: schema.aiConversations.id });
       return archived.length > 0;
-    },
-
-    async deleteConversation({ id, userId }) {
-      const deleted = await db
-        .delete(schema.aiConversations)
-        .where(
-          and(
-            eq(schema.aiConversations.id, id),
-            eq(schema.aiConversations.userId, userId),
-          ),
-        )
-        .returning({ id: schema.aiConversations.id });
-      return deleted.length > 0;
     },
   };
 }

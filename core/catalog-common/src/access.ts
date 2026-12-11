@@ -1,4 +1,4 @@
-import { defineAccessRule, defineResource } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -55,26 +55,11 @@ export const catalogEnvironmentResource = defineResource(
   },
 );
 
-/** Saved views: global and user-only, not team-scopable (plain rules). */
-export const catalogViewRules = {
-  read: defineAccessRule(pluginMetadata, {
-    resource: "view",
-    level: "read",
-    description: "View saved views",
-  }),
-  manage: defineAccessRule(pluginMetadata, {
-    resource: "view",
-    level: "manage",
-    description: "Manage saved views",
-  }),
-};
-
 /** Rules by name, for `proc({ access: [...] })`. */
 export const catalogAccess = {
   system: catalogSystemResource.rules,
   group: catalogGroupResource.rules,
   environment: catalogEnvironmentResource.rules,
-  view: catalogViewRules,
 };
 
 /** Resource types by name, for capability call sites (`useCanAccessType`, ...). */

@@ -355,20 +355,6 @@ export function createAiRouter({
       },
     ),
 
-    deleteConversation: os.deleteConversation.handler(
-      async ({ context, input }) => {
-        const principal = context.user;
-        if (!principal || principal.type !== "user") {
-          throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
-        }
-        const deleted = await conversations.deleteConversation({
-          id: input.id,
-          userId: principal.id,
-        });
-        return { deleted };
-      },
-    ),
-
     listMemories: os.listMemories.handler(async ({ context, input }) => {
       const principal = context.user;
       if (!principal || principal.type !== "user") {

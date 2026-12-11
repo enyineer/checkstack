@@ -5,7 +5,6 @@ import { linkUrlSchema } from "./link-url";
 import {
   SystemSchema,
   GroupSchema,
-  ViewSchema,
   SystemContactSchema,
   ContactTypeSchema,
   SystemLinkSchema,
@@ -105,16 +104,6 @@ const UpdateGroupInputSchema = z.object({
       .optional()
       .describe("New metadata (replaces the old one), or null to clear it."),
   }),
-});
-
-const CreateViewInputSchema = z.object({
-  name: NameSchema.describe("Name of the saved view."),
-  description: DescriptionSchema.optional().describe(
-    "What the view shows.",
-  ),
-  configuration: z
-    .unknown()
-    .describe("The view's filter configuration, stored as given."),
 });
 
 /**
@@ -1141,58 +1130,8 @@ export const catalogContract = {
     .output(z.array(EnvironmentSchema)),
 
   // ==========================================================================
-  // VIEW MANAGEMENT (userType: "user")
-  // ==========================================================================
-
-  listViews: proc({
-    ai: {
-      effect: "read",
-      description:
-        "List the caller's saved catalog views (named dashboard filters).",
-    },
-    userType: "user",
-    access: [catalogAccess.view.read],
-  }).output(z.array(ViewSchema)),
-
-  createView: proc({
-    docs: {
-      summary: "Save a custom catalog view",
-      sideEffects: [
-        "Stores the view and invalidates the cached view list.",
-      ],
-      idempotent: false,
-    },
-    ai: {
-      effect: "mutate",
-      description:
-        "Save a catalog view (a named configuration) for the caller.",
-    },
-    userType: "user",
-    access: [catalogAccess.view.manage],
-  })
-    .input(CreateViewInputSchema)
-    .output(ViewSchema),
-
-  // ==========================================================================
   // SERVICE INTERFACE (userType: "service" - backend-to-backend only)
   // ==========================================================================
-
-  /**
-   * Get the catalog group IDs that contain a specific system.
-   * Returns raw group IDs (not namespaced with notification prefix).
-   * Used by the dependency plugin for batched notification deduplication.
-   */
-  getSystemGroupIds: proc({
-    docs: {
-      summary: "List the group ids a system belongs to (service only)",
-      description: "Backend-to-backend read used by plugins such as dependency for batched notification deduplication.",
-    },
-    operationType: "query",
-    userType: "service",
-    access: [],
-  })
-    .input(SystemIdInputSchema)
-    .output(z.object({ groupIds: z.array(z.string()) })),
 
   /**
    * Service-grade read of a system's current environments (id + name +

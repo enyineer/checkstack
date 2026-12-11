@@ -64,12 +64,6 @@ type NewEnvironment = {
   metadata?: Record<string, unknown>;
 };
 
-type NewView = {
-  name: string;
-  type: string;
-  config: Record<string, unknown>;
-};
-
 /**
  * Case-insensitive substring match on `column` (SQL `ILIKE`). `%`, `_` and `\`
  * in the user's query are escaped so they match literally. Returns undefined
@@ -831,26 +825,5 @@ export class EntityService {
         ids: changed,
       });
     }
-  }
-
-  // Views
-  async getViews() {
-    return this.database.select().from(schema.views);
-  }
-
-  async getView(id: string) {
-    const result = await this.database
-      .select()
-      .from(schema.views)
-      .where(eq(schema.views.id, id));
-    return result[0];
-  }
-
-  async createView(data: NewView) {
-    const result = await this.database
-      .insert(schema.views)
-      .values({ id: uuidv4(), ...data })
-      .returning();
-    return result[0];
   }
 }

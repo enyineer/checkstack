@@ -428,47 +428,6 @@
         "type": "object"
       }
     },
-    "createView": {
-      "input": {
-        "properties": {
-          "configuration": {},
-          "name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "configuration"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "configuration": {},
-          "createdAt": {},
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "updatedAt": {}
-        },
-        "required": [
-          "id",
-          "name",
-          "description",
-          "configuration",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      }
-    },
     "deleteEnvironment": {
       "input": {
         "properties": {
@@ -918,37 +877,6 @@
         "required": [
           "items",
           "coverage"
-        ],
-        "type": "object"
-      }
-    },
-    "getSystemGroupIds": {
-      "input": {
-        "properties": {
-          "systemId": {
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "systemId"
-        ],
-        "type": "object"
-      },
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "groupIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "groupIds"
         ],
         "type": "object"
       }
@@ -1873,36 +1801,6 @@
           "systems"
         ],
         "type": "object"
-      }
-    },
-    "listViews": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "items": {
-          "additionalProperties": false,
-          "properties": {
-            "configuration": {},
-            "createdAt": {},
-            "id": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            },
-            "updatedAt": {}
-          },
-          "required": [
-            "id",
-            "name",
-            "description",
-            "configuration",
-            "createdAt",
-            "updatedAt"
-          ],
-          "type": "object"
-        },
-        "type": "array"
       }
     },
     "removeSystemContact": {

@@ -105,14 +105,13 @@ ai.createConversation({ integrationId, model });
 ai.getConversation({ id }); // conversation + full transcript
 ai.updateConversation({ id, title, model });
 ai.archiveConversation({ id }); // soft delete: the user-facing "Delete" action
-ai.deleteConversation({ id }); // hard delete (cascades); not the user action
 ```
 
 ## Deleting a chat is a soft archive
 
 The user-facing "Delete" action in the sidebar does NOT remove the row. It calls `archiveConversation`, which stamps an `archived_at` timestamp on the `ai_conversations` row. `listConversations` filters `archived_at IS NULL`, so an archived chat disappears from the sidebar, but the conversation and its messages are RETAINED in Postgres for later abuse introspection. The archive is owner-scoped, so a user can only archive their own chats, and a repeat archive of an already-archived row is a no-op.
 
-The frontend confirms the action through a modal (labeled "Delete"), then archives, lets the owning plugin's query invalidation refresh the list, and clears the view back to the empty state if the archived chat was the open one. The hard `deleteConversation` method is retained for non-user callers (such as a retention sweep) but is never wired to the sidebar, so nothing the user clicks ever hard-deletes a transcript.
+The frontend confirms the action through a modal (labeled "Delete"), then archives, lets the owning plugin's query invalidation refresh the list, and clears the view back to the empty state if the archived chat was the open one. There is no hard-delete procedure, so nothing a user or API client calls ever hard-deletes a transcript.
 
 ```ts
 archiveConversation({ id, userId }); // stamps archived_at = now, owner-scoped

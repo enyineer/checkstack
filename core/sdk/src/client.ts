@@ -836,7 +836,7 @@ export interface CheckstackClient {
      */
     updateConfiguration: InferClient<typeof CacheApi>["updateConfiguration"];
   };
-  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "createEnvironment" | "createGroup" | "createSystem" | "createView" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemGroupIds" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "listViews" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
+  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "createEnvironment" | "createGroup" | "createSystem" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
     /**
      * Add a user or mailbox contact to a system.
      * Side effects: Stores the contact and invalidates the system's cached contacts.
@@ -867,11 +867,6 @@ export interface CheckstackClient {
      * Side effects: Creates the system and writes an owning-team grant for the creator's team (the optional `teamId`). Fires the catalog created trigger for automations. Registers the system as a notification resource so users can follow it, and links it to its groups so their followers are covered. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
      */
     createSystem: InferClient<typeof CatalogApi>["createSystem"];
-    /**
-     * Save a custom catalog view.
-     * Side effects: Stores the view and invalidates the cached view list.
-     */
-    createView: InferClient<typeof CatalogApi>["createView"];
     /**
      * Delete an environment and detach it from systems.
      * Side effects: Deletes the environment; its system memberships are removed with it. Emits the `catalog.environment.removed` hook so the log, metric and trace streams clear any reference to it. Removes the environment's team grants. Broadcasts a realtime `catalog.changed` signal.
@@ -904,10 +899,6 @@ export interface CheckstackClient {
      */
     getSystemActivity: InferClient<typeof CatalogApi>["getSystemActivity"];
     /**
-     * List the group ids a system belongs to (service only).
-     */
-    getSystemGroupIds: InferClient<typeof CatalogApi>["getSystemGroupIds"];
-    /**
      * Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last….
      */
     getSystemSituation: InferClient<typeof CatalogApi>["getSystemSituation"];
@@ -939,10 +930,6 @@ export interface CheckstackClient {
      * List the systems (services and resources) with their ids and names.
      */
     listSystems: InferClient<typeof CatalogApi>["listSystems"];
-    /**
-     * List the caller's saved catalog views (named dashboard filters).
-     */
-    listViews: InferClient<typeof CatalogApi>["listViews"];
     /**
      * Remove a contact from a system.
      * Side effects: Deletes the contact and invalidates the system's cached contacts.

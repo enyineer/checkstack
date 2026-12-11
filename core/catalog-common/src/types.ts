@@ -139,12 +139,3 @@ export type SetDefaultEnvironmentOutput = z.infer<
 >;
 export type UpdateEnvironment = z.infer<typeof UpdateEnvironmentSchema>;
 
-export const ViewSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  configuration: z.unknown(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-});
-export type View = z.infer<typeof ViewSchema>;

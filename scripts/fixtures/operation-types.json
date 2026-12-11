@@ -19,11 +19,6 @@
     "userType": "authenticated",
     "ai": "effect:mutate"
   },
-  "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteConversation": {
-    "operationType": "mutation",
-    "userType": "authenticated",
-    "ai": "exclude"
-  },
   "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteMemory": {
     "operationType": "mutation",
     "userType": "authenticated",
@@ -894,11 +889,6 @@
     "userType": "authenticated",
     "ai": "coveredBy"
   },
-  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.createView": {
-    "operationType": "mutation",
-    "userType": "user",
-    "ai": "effect:mutate"
-  },
   "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.deleteEnvironment": {
     "operationType": "mutation",
     "userType": "authenticated",
@@ -933,11 +923,6 @@
     "operationType": "query",
     "userType": "public",
     "ai": "effect:read"
-  },
-  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getSystemGroupIds": {
-    "operationType": "query",
-    "userType": "service",
-    "ai": "none"
   },
   "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getSystemSituation": {
     "operationType": "query",
@@ -977,11 +962,6 @@
   "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listSystems": {
     "operationType": "query",
     "userType": "public",
-    "ai": "effect:read"
-  },
-  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listViews": {
-    "operationType": "query",
-    "userType": "user",
     "ai": "effect:read"
   },
   "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.removeSystemContact": {
