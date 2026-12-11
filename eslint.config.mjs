@@ -137,17 +137,16 @@ export default tseslint.config(
       // detecting that set by grepping each TEST file for `mock.module` / global
       // assignment / `spyOn(global*)`. That detection is defeated if such a call
       // hides in an importable NON-test module, so this rule forbids those calls
-      // outside `*.test.*` files (the sanctioned `test-preload.ts` aside). Test
+      // outside `*.test.*` files (the bunfig.toml test preloads aside). Test
       // files themselves are unaffected (they are in the top-level `ignores` and
       // are isolated by the runner). Severity is `error`: the codebase already
       // conforms and a violation silently breaks the runner's partition, leaking
       // a mock into unrelated suites - a correctness risk, not a style nit.
       "checkstack/no-shared-process-test-pollution": "error",
       // Reactive automation engine backstop (plan §6.4, §15.6). Severity is
-      // intentionally `warn` and MUST NOT be escalated to `error`: it informs
-      // authors that entity state should flow through `defineEntity`, it does
-      // not block CI (see .claude/rules/code-style-guide.md). The entity hooks
-      // it flags are removed in the migration phase (plan §9).
+      // intentionally `warn`: it informs authors that entity state should flow
+      // through `defineEntity`; a hook id that only looks like an entity
+      // change may be a legitimate lifecycle signal.
       "checkstack/no-unmanaged-entity-state": [
         "warn",
         {
@@ -179,15 +178,6 @@ export default tseslint.config(
             // declared non-reactive bookkeeping, not queryable entity state.
             "integration-jira.issue.changed",
           ],
-          // Migrated-domain former state columns to flag direct writes to.
-          // EMPTY at this phase — no domain is migrated yet (plan §16 step 4
-          // populates this as each domain moves to defineEntity), so part (b)
-          // matches nothing on the current codebase.
-          deniedColumns: [],
-          // Tables declared non-reactive via declareNonReactiveState (plan §5).
-          // Mirror each runtime declaration here so part (b)'s matches on that
-          // table are suppressed. EMPTY until a denylisted column exists.
-          allowedTables: [],
         },
       ],
       // Horizontal-scale safety tripwire (.claude/rules/state-and-scale.md). A
@@ -195,22 +185,11 @@ export default tseslint.config(
       // write on pod A is visible on pod B. Severity is intentionally `warn`
       // and MUST NOT be escalated to `error`: it is a single-file forcing
       // function at the `defineEntity` boundary, not a sound cross-module
-      // analysis (the deterministic check is the cross-pod IT test). See
-      // .claude/rules/code-style-guide.md ("do NOT escalate warnings to errors").
-      "checkstack/no-pod-local-entity-state": [
-        "warn",
-        {
-          // Entity kinds exempt from the durable-read check (none today).
-          allowedKinds: [],
-          // Durable-accessor function names that resolve to shared storage but
-          // don't match the built-in name shapes (createXEntityRead / getMany*
-          // / *EntityStates). Empty: every real site matches a built-in shape.
-          durableAccessors: [],
-        },
-      ],
+      // analysis (the deterministic check is the cross-pod IT test).
+      "checkstack/no-pod-local-entity-state": "warn",
     },
   },
-  // Performance degradation tripwire (.agent/rules/performance.md): animation /
+  // Performance degradation tripwire (.claude/rules/performance.md): animation /
   // backdrop-blur classes must be gated behind usePerformance().isLowPower.
   // Scoped to frontend source ONLY (the rule is a no-op elsewhere anyway, but
   // scoping keeps the intent explicit). Storybook stories and test files are
@@ -218,7 +197,7 @@ export default tseslint.config(
   // is already in the top-level `ignores`. Severity is intentionally `warn` and
   // MUST NOT be escalated to `error` (nor forced green via --max-warnings 0):
   // a sound static proof of a runtime guard is impossible, so this informs
-  // authors rather than blocking CI (see .agent/rules/code-style-guide.md).
+  // authors rather than blocking CI.
   {
     files: [
       "core/*-frontend/src/**/*.{ts,tsx}",
@@ -227,16 +206,7 @@ export default tseslint.config(
     ],
     ignores: ["core/ui/stories/**"],
     rules: {
-      "checkstack/no-unguarded-animation": [
-        "warn",
-        {
-          // Cheap/always-on tokens that never need a guard. Empty by default;
-          // add single-frame entry tokens here only with a measured reason.
-          allowedClasses: [],
-          // Extra guard identifier names beyond the built-in `isLowPower`.
-          additionalGuardIdentifiers: [],
-        },
-      ],
+      "checkstack/no-unguarded-animation": "warn",
       // Form-stability tripwire: a `useEffect` that seeds local state from one
       // of its dependencies re-fires on every dependency change - including
       // background query refetches driven by realtime signals - and wipes the
@@ -246,7 +216,7 @@ export default tseslint.config(
       // intentionally `warn` and MUST NOT be escalated to `error` (nor forced
       // green via `--max-warnings 0`): the rule cannot see whether a given
       // parent passes a referentially-stable prop today, so it informs authors
-      // rather than blocking CI (see .claude/rules/code-style-guide.md).
+      // rather than blocking CI.
       "checkstack/no-state-seed-in-effect": "warn",
     },
   },
@@ -288,7 +258,7 @@ export default tseslint.config(
   // intentionally `warn` and MUST NOT be escalated to `error`: a syntactic rule
   // cannot tell a fusable single-instance mutation from a legitimately-ungated
   // one (global/admin action, or a per-row mutation gated as an array), so it
-  // informs rather than blocks (see .claude/rules/code-style-guide.md).
+  // informs rather than blocks.
   {
     files: ["core/automation-frontend/src/pages/**/*.{ts,tsx}"],
     rules: {
@@ -307,10 +277,9 @@ export default tseslint.config(
     ignores: [
       // The store IS the sanctioned writer; access-rule-sync is the one
       // sanctioned BOOT-TIME seeder (cold cache, see its header). Tests are
-      // exempt (mock DBs / IT setup).
+      // in the top-level ignores.
       "core/auth-backend/src/role-membership-store.ts",
       "core/auth-backend/src/access-rule-sync.ts",
-      "**/*.test.ts",
     ],
     rules: {
       "checkstack/no-direct-role-membership-writes": [
@@ -329,10 +298,9 @@ export default tseslint.config(
   //    detect a transition.
   //  - Every run INSERT goes through the executor or service ingest writer, which
   //    weld the write to `cache.reconcile` / invalidation. Exempt: those two files.
-  // Tests are exempt (mock DBs / stub caches).
+  // Tests are in the top-level ignores.
   {
     files: ["core/healthcheck-backend/src/**/*.ts"],
-    ignores: ["**/*.test.ts"],
     rules: {
       "checkstack/no-direct-system-status-read": [
         "error",
@@ -361,7 +329,6 @@ export default tseslint.config(
     ignores: [
       "core/healthcheck-backend/src/queue-executor.ts",
       "core/healthcheck-backend/src/service.ts",
-      "**/*.test.ts",
     ],
     rules: {
       "checkstack/no-direct-health-run-insert": [
@@ -377,23 +344,12 @@ export default tseslint.config(
       "plugins/*-frontend/src/**/*.{ts,tsx}",
     ],
     ignores: [
-      "**/logger-api.ts",
-      "**/plugin-loader.ts",
-      "**/plugin-registry.ts",
       "**/SignalProvider.tsx",
       // The tour error boundary logs the failure it hides.
       "**/TourErrorBoundary.tsx",
-      "**/runtime-config.tsx",
     ],
     rules: {
       "no-console": "error",
-    },
-  },
-  // Standalone scripts: exempt from instanceof Error ban (can't import workspace packages)
-  {
-    files: ["scripts/**/*.ts"],
-    rules: {
-      "no-restricted-syntax": "off",
     },
   },
   // Standalone satellite agent: not a platform plugin, exempt from metadata requirement

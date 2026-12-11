@@ -53,8 +53,7 @@
  * Severity is intentionally `warn` and MUST NOT be escalated to `error` (nor
  * forced green via `--max-warnings 0`): the rule cannot see whether the parent
  * happens to pass a referentially-stable prop today (which would make a given
- * site safe-but-fragile), so it informs authors rather than blocking CI. See
- * .claude/rules/code-style-guide.md ("do NOT escalate warnings to errors").
+ * site safe-but-fragile), so it informs authors rather than blocking CI.
  */
 
 const EFFECT_HOOKS = new Set(["useEffect", "useLayoutEffect"]);

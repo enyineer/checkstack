@@ -114,7 +114,6 @@ false positives:
 > [!NOTE]
 > The rule is `warn`-only and MUST NOT be escalated to `error` (nor forced
 > green via `--max-warnings 0`). It informs authors; it does not block CI.
-> See `.agent/rules/code-style-guide.md`.
 
 ### Options
 

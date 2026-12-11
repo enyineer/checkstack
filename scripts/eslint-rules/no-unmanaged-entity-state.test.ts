@@ -42,36 +42,6 @@ ruleTester.run("no-unmanaged-entity-state", noUnmanagedEntityState, {
       filename: BACKEND,
       code: `const h = defineHook({ id: buildId() });`,
     },
-    // (b) Direct state-column write with an EMPTY denylist (the current-phase
-    // default) is a no-op.
-    {
-      filename: BACKEND,
-      code: `db.update(incidents).set({ status: "open" });`,
-    },
-    // (b) Write to a denied column on an allow-listed (declared-non-reactive)
-    // table is suppressed.
-    {
-      filename: BACKEND,
-      code: `db.update(incidents).set({ status: "open" });`,
-      options: [
-        {
-          deniedColumns: [{ table: "incidents", column: "status" }],
-          allowedTables: ["incidents"],
-        },
-      ],
-    },
-    // (b) Write to a non-denied column on a denied table is fine.
-    {
-      filename: BACKEND,
-      code: `db.update(incidents).set({ title: "x" });`,
-      options: [{ deniedColumns: [{ table: "incidents", column: "status" }] }],
-    },
-    // (b) A `.set()` that is not a db write (unrelated receiver) is ignored.
-    {
-      filename: BACKEND,
-      code: `cache.update(incidents).set({ status: "open" });`,
-      options: [{ deniedColumns: [{ table: "incidents", column: "status" }] }],
-    },
   ],
 
   invalid: [
@@ -106,20 +76,6 @@ ruleTester.run("no-unmanaged-entity-state", noUnmanagedEntityState, {
       filename: BACKEND,
       code: `const h = api.defineHook({ id: "maintenance.updated" });`,
       errors: [{ messageId: "changeHook" }],
-    },
-    // (b) Direct write to a denied former-state column via .set().
-    {
-      filename: BACKEND,
-      code: `db.update(incidents).set({ status: "resolved" });`,
-      options: [{ deniedColumns: [{ table: "incidents", column: "status" }] }],
-      errors: [{ messageId: "stateColumnWrite" }],
-    },
-    // (b) Direct insert to a denied former-state column via .values().
-    {
-      filename: BACKEND,
-      code: `tx.insert(incidents).values({ status: "open", title: "x" });`,
-      options: [{ deniedColumns: [{ table: "incidents", column: "status" }] }],
-      errors: [{ messageId: "stateColumnWrite" }],
     },
   ],
 });

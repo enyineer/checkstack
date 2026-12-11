@@ -14,11 +14,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { $ } from "bun";
 import semver from "semver";
-function extractErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  return "An error occurred";
-}
+import { extractErrorMessage } from "../core/common/src/error-utils.ts";
 
 export interface PackageJson {
   name: string;
