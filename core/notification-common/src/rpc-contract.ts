@@ -32,6 +32,7 @@ import {
   FollowSubjectSchema,
   MyFollowSchema,
 } from "./follows";
+import { teamChannelProcedures } from "./team-channels";
 
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
@@ -1113,6 +1114,11 @@ export const notificationContract = {
         error: z.string().optional(),
       })
     ),
+
+  // ==========================================================================
+  // TEAM CHANNELS (handler-enforced: team managers and notification admins)
+  // ==========================================================================
+  ...teamChannelProcedures,
 };
 
 // Export contract type

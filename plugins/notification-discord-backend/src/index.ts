@@ -409,7 +409,7 @@ function createDiscordStrategy({
   egress = {},
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<DiscordConfig, DiscordUserConfig> {
+} = {}): NotificationStrategy<DiscordConfig, DiscordUserConfig, undefined, DiscordUserConfig> {
   type Logger = NotificationSendContext<DiscordConfig, DiscordUserConfig>["logger"];
 
   /**
@@ -517,6 +517,15 @@ function createDiscordStrategy({
 
     adminInstructions,
     userInstructions,
+
+    // A team channel: a webhook of the team's Discord channel.
+    team: {
+      address: new Versioned({ version: 1, schema: discordUserConfigSchema }),
+      describe: () => "Discord channel webhook",
+      toRecipient: ({ address }) => ({ contact: address.webhookUrl, userConfig: address }),
+      instructions:
+        "In the team's Discord channel open Edit Channel > Integrations > Webhooks, create a webhook and paste its URL. The verification code is posted to the channel.",
+    },
 
     interactions: discordInteractionHandler,
 

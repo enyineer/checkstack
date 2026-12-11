@@ -205,7 +205,7 @@ function createTelegramStrategy({
   createBot = (token: string) => new Bot(token) as unknown as TelegramBotLike,
 }: {
   createBot?: (token: string) => TelegramBotLike;
-} = {}): NotificationStrategy<TelegramConfig, TelegramUserConfig> {
+} = {}): NotificationStrategy<TelegramConfig, TelegramUserConfig, undefined, TelegramUserConfig> {
   return {
     id: "telegram",
     label: "Telegram",
@@ -227,6 +227,20 @@ function createTelegramStrategy({
 
     adminInstructions,
     userInstructions,
+
+    // A team channel: a Telegram group the bot was added to.
+    team: {
+      address: new Versioned({
+        version: 1,
+        schema: z.object({
+          chatId: z.string().min(1).max(128).describe("Chat ID of the team's Telegram group"),
+        }),
+      }),
+      describe: ({ address }) => `Telegram chat ${address.chatId}`,
+      toRecipient: ({ address }) => ({ contact: address.chatId, userConfig: address }),
+      instructions:
+        "Add the Checkstack bot to the team's Telegram group and enter the group's chat ID (it starts with -100). The verification code is posted to the group.",
+    },
 
     async send(
       context: NotificationSendContext<TelegramConfig, TelegramUserConfig>,

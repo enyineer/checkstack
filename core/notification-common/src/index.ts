@@ -11,6 +11,7 @@ export * from "./subject-render";
 export * from "./notification-urls";
 export * from "./targets";
 export * from "./follows";
+export * from "./team-channels";
 export { notificationRoutes } from "./routes";
 export * from "./status-kind";
 export * from "./settings";

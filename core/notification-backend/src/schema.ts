@@ -251,6 +251,11 @@ export const alertTypes = pgTable("notification_alert_types", {
   displayDescription: text("display_description").notNull(),
   displayIconName: text("display_icon_name"),
   aboutTargetTypeIds: text("about_target_type_ids").array().notNull(),
+  /** Qualified rules a recipient must also hold (see `AlertTypeRecord.readRuleIds`). */
+  readRuleIds: text("read_rule_ids")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   registeredAt: timestamp("registered_at").defaultNow().notNull(),
 });
 
@@ -522,6 +527,124 @@ export const notificationInteractionReplays = pgTable(
   (t) => ({
     expiresIdx: index("notification_interaction_replays_expires_idx").on(
       t.expiresAt,
+    ),
+  }),
+);
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Team channels: a team's shared destinations and what the team follows
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * A team's destination on one channel (a Slack channel webhook, a mailing
+ * list, a Backstage group). Managers of the team (and notification admins)
+ * configure it; nothing is delivered until a code sent there was typed back
+ * (`verified_at`). Changing the address clears the verification.
+ *
+ * `team_id` is an auth team id (no FK: another plugin's table). Deleting the
+ * team removes its rows (see the `teamGrantsChanged` listener).
+ */
+export const notificationTeamChannels = pgTable(
+  "notification_team_channels",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamId: text("team_id").notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    name: text("name").notNull(),
+    /** The strategy's versioned team address (`{ version, data }`). */
+    address: jsonb("address").$type<{ version: number; data: unknown }>().notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    verifiedAt: timestamp("verified_at"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    lastDeliveredAt: timestamp("last_delivered_at"),
+    /** Last failed send, already passed through `extractErrorMessage`. */
+    lastError: text("last_error"),
+  },
+  (t) => ({
+    teamIdx: index("notification_team_channels_team_idx").on(t.teamId),
+  }),
+);
+
+/** What a team follows or muted: the same shape as `notification_follows`. */
+export const notificationTeamFollows = pgTable(
+  "notification_team_follows",
+  {
+    teamId: text("team_id").notNull(),
+    targetTypeId: text("target_type_id").notNull(),
+    resourceKey: text("resource_key").notNull(),
+    mode: text("mode").$type<"follow" | "mute">().notNull(),
+    alertTypeIds: text("alert_type_ids").array(),
+    minImportance: text("min_importance")
+      .$type<"info" | "warning" | "critical">()
+      .notNull()
+      .default("info"),
+    environmentIds: text("environment_ids").array(),
+    includeUnscoped: boolean("include_unscoped").notNull().default(true),
+    label: text("label"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.teamId, t.targetTypeId, t.resourceKey] }),
+    resourceIdx: index("notification_team_follows_resource_idx").on(
+      t.targetTypeId,
+      t.resourceKey,
+    ),
+  }),
+);
+
+/** Thread roots of team channels: one per (thread, team channel). */
+export const notificationTeamThreadMessages = pgTable(
+  "notification_team_thread_messages",
+  {
+    threadKey: text("thread_key").notNull(),
+    teamChannelId: uuid("team_channel_id")
+      .notNull()
+      .references(() => notificationTeamChannels.id, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    externalMeta: jsonb("external_meta").$type<Record<string, string>>(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.threadKey, t.teamChannelId] }),
+    updatedIdx: index("notification_team_thread_messages_updated_idx").on(
+      t.updatedAt,
+    ),
+  }),
+);
+
+/**
+ * One send to a team channel. With an idempotency key (a retried dispatch) the
+ * unique index makes a second send of the same notification to the same
+ * channel a no-op: the row is claimed BEFORE sending.
+ */
+export const notificationTeamDeliveries = pgTable(
+  "notification_team_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teamChannelId: uuid("team_channel_id")
+      .notNull()
+      .references(() => notificationTeamChannels.id, { onDelete: "cascade" }),
+    idempotencyKey: text("idempotency_key"),
+    alertTypeId: text("alert_type_id").notNull(),
+    title: text("title").notNull(),
+    status: notificationDeliveryStatusEnum("status").notNull(),
+    errorMessage: text("error_message"),
+    attemptedAt: timestamp("attempted_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    dedupe: uniqueIndex("notification_team_deliveries_dedupe_idx")
+      .on(t.teamChannelId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} IS NOT NULL`),
+    channelAttemptedIdx: index(
+      "notification_team_deliveries_channel_attempted_idx",
+    ).on(t.teamChannelId, t.attemptedAt),
+    attemptedIdx: index("notification_team_deliveries_attempted_idx").on(
+      t.attemptedAt,
     ),
   }),
 );

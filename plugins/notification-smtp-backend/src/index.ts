@@ -59,6 +59,12 @@ const smtpConfigSchemaV1 = z.object({
   fromName: configString({}).max(256).optional().describe("Sender display name"),
 });
 
+/** A team's shared mailbox or mailing list. */
+const smtpTeamAddressSchema = z.object({
+  email: z.string().email().max(320).describe("The team's shared mailbox or mailing list"),
+});
+type SmtpTeamAddress = z.infer<typeof smtpTeamAddressSchema>;
+
 type SmtpConfig = z.infer<typeof smtpConfigSchemaV1>;
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -209,7 +215,7 @@ function createSmtpStrategy({
   createTransportFor = defaultTransportFactory,
 }: {
   createTransportFor?: SmtpTransportFactory;
-} = {}): NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig> {
+} = {}): NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig, SmtpTeamAddress> {
   return {
     id: "smtp",
     label: "Email (SMTP)",
@@ -227,6 +233,15 @@ function createSmtpStrategy({
     }),
 
     contactResolution: { type: "auth-email" },
+
+    // A team channel: a shared mailbox or mailing list.
+    team: {
+      address: new Versioned({ version: 1, schema: smtpTeamAddressSchema }),
+      describe: ({ address }) => address.email,
+      toRecipient: ({ address }) => ({ contact: address.email, userConfig: undefined }),
+      instructions:
+        "Enter the team's shared mailbox or mailing list address. The verification code is emailed there.",
+    },
 
   adminInstructions: `
 ## SMTP Configuration

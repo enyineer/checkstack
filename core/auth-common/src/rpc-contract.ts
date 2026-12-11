@@ -2881,7 +2881,14 @@ export const authContract = {
         teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
       }),
     )
-    .output(z.object({ isManager: z.boolean(), teamExists: z.boolean() })),
+    .output(
+      z.object({
+        isManager: z.boolean(),
+        teamExists: z.boolean(),
+        /** The team's name, when it exists (for messages naming the team). */
+        teamName: z.string().optional(),
+      }),
+    ),
 
   // What may a TEAM (not a person) read? The team principal behind team
   // notification channels: its own grants (direct, or inherited through the

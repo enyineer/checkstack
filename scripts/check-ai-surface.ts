@@ -105,6 +105,7 @@ import { pluginMetadata as problemsMetadata } from "../core/problems-common/src/
 import { buildProblemsGuidance } from "../core/problems-backend/src/guidance.ts";
 import { pluginMetadata as notificationMetadata } from "../core/notification-common/src/plugin-metadata.ts";
 import { buildNotificationGuidance } from "../core/notification-backend/src/guidance.ts";
+import { createProposeTeamChannelTool } from "../core/notification-backend/src/team-channel-propose-tool.ts";
 import { pluginMetadata as navigationMetadata } from "../core/navigation-common/src/plugin-metadata.ts";
 import { buildNavigationGuidance } from "../core/navigation-backend/src/ai/guidance.ts";
 import { pluginMetadata as authMetadata } from "../core/auth-common/src/plugin-metadata.ts";
@@ -334,6 +335,14 @@ function registerHandAuthored({
   registerTools({
     tools: [createProposeRoleTool()],
     metadata: authMetadata,
+  });
+  registerTools({
+    tools: [
+      createProposeTeamChannelTool({
+        teamChannels: stub<Parameters<typeof createProposeTeamChannelTool>[0]["teamChannels"]>(),
+      }),
+    ],
+    metadata: notificationMetadata,
   });
   const dashboardBlocks = createBuildingBlocksRegistry();
   registerTools({

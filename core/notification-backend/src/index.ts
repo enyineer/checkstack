@@ -18,7 +18,7 @@ import { resolveRoute, type AccessRule } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
 
 import * as schema from "./schema";
 import { createNotificationRouter } from "./router";
@@ -60,7 +60,9 @@ import {
   createThreadStore,
 } from "./delivery-stores";
 import { createInteractionStore } from "./interaction-stores";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
+import { createTeamChannelService, TEAM_DELIVERY_RETENTION_MS } from "./team-channels";
+import { createProposeTeamChannelTool } from "./team-channel-propose-tool";
 import { createExternalDelivery } from "./external-delivery";
 import { createInteractionsHandler } from "./interactions-handler";
 import { flushDueDigests, pruneDeliveryState } from "./digest-flush";
@@ -76,8 +78,8 @@ export interface NotificationStrategyExtensionPoint {
    * Register a notification strategy.
    * The strategy will be namespaced by the plugin's ID automatically.
    */
-  register<TConfig, TUserConfig, TLayoutConfig>(
-    strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
+  register<TConfig, TUserConfig, TLayoutConfig, TTeamAddress = undefined>(
+    strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress>,
   ): void;
 }
 
@@ -129,11 +131,18 @@ export type {
 
 // Resource read-access for notification groups (contributed by the plugin that
 // owns a notification target type, e.g. catalog for systems/groups).
-export { notificationResourceAccessExtensionPoint } from "./resource-access";
+export {
+  notificationResourceAccessExtensionPoint,
+  principalKey,
+  createRuleGatedAccessResolver,
+} from "./resource-access";
 export type {
   NotificationReadPrincipal,
+  NotificationUserReadPrincipal,
+  NotificationTeamReadPrincipal,
   NotificationResourceAccessResolver,
   NotificationResourceAccessExtensionPoint,
+  RuleGatedAuthClient,
 } from "./resource-access";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -292,6 +301,23 @@ export default createBackendPlugin({
         });
 
         // Create and register the notification router with strategy registry
+        // Team channels: a team's shared destinations (see team-channels.ts).
+        const teamChannels = createTeamChannelService({
+          database: db,
+          logger,
+          strategyRegistry,
+          strategyService,
+          configService: config,
+          authClient: rpcClient.forPlugin(AuthApi),
+          verification,
+          cacheScope: cache.scope,
+          getResourceAccessResolver: (targetTypeId) =>
+            resourceAccessRegistry.get(targetTypeId),
+        });
+        env
+          .getExtensionPoint(aiToolExtensionPoint)
+          .register(createProposeTeamChannelTool({ teamChannels }));
+
         const router = createNotificationRouter({
           database: db,
           configService: config,
@@ -311,6 +337,7 @@ export default createBackendPlugin({
           acknowledgeActions,
           externalDelivery,
           verification,
+          teamChannels,
         });
         // The retention get / update procedures are served by the platform.
         env.registerSettings(retentionSettings);
@@ -381,6 +408,9 @@ export default createBackendPlugin({
               threads: threadStore,
               now,
             });
+            await teamChannels.prune({
+              before: new Date(now.getTime() - TEAM_DELIVERY_RETENTION_MS),
+            });
           },
         });
 
@@ -422,16 +452,27 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Notification Backend initialized.");
-        return { strategyService, dispatchHookSinkRef };
+        return { strategyService, dispatchHookSinkRef, teamChannels };
       },
       afterPluginsReady: async ({
         database,
         logger,
         onHook,
         emitHook,
-        initResult: { strategyService, dispatchHookSinkRef },
+        initResult: { strategyService, dispatchHookSinkRef, teamChannels },
       }) => {
         const db = database;
+
+        // A deleted team takes its channels and follows with it. One pod
+        // claims each change (work-queue); auth stays ignorant of the listener.
+        onHook(
+          authGrantHooks.teamGrantsChanged,
+          async (change) => {
+            if (change.objectType !== undefined) return;
+            await teamChannels.removeDeletedTeams({ teamIds: change.teamIds });
+          },
+          { mode: "work-queue", workerGroup: "notification-team-channel-cleanup" },
+        );
 
         // Populate the late-bound dispatch hook sink. After this
         // point every external delivery attempt also fires the

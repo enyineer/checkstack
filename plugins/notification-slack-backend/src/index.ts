@@ -357,7 +357,7 @@ function createSlackStrategy({
   egress?: WebhookEgressOptions;
   /** Test seam for the Slack Web API (bot mode); production uses global fetch. */
   apiFetch?: typeof fetch;
-} = {}): NotificationStrategy<SlackConfig, SlackUserConfig> {
+} = {}): NotificationStrategy<SlackConfig, SlackUserConfig, undefined, SlackUserConfig> {
   /** Deliver through the user's incoming webhook (SSRF guarded). */
   const sendViaWebhook = async ({
     webhookUrl,
@@ -495,6 +495,17 @@ function createSlackStrategy({
 
     adminInstructions,
     userInstructions,
+
+    // A team channel: an incoming webhook of the team's Slack channel (and
+    // its channel id for threads). `send` reads both from `userConfig`.
+    team: {
+      address: new Versioned({ version: 1, schema: slackUserConfigSchema }),
+      describe: ({ address }) =>
+        address.channelId ? `Slack channel ${address.channelId}` : "Slack incoming webhook",
+      toRecipient: ({ address }) => ({ contact: address.webhookUrl, userConfig: address }),
+      instructions:
+        "Create an incoming webhook for the team's Slack channel (Slack app > Incoming Webhooks > Add New Webhook) and paste its URL. Add the channel ID to get incident updates as one thread. The verification code is posted to the channel.",
+    },
 
     interactions: slackInteractionHandler,
 

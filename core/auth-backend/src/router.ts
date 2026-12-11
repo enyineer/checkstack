@@ -2888,8 +2888,12 @@ export const createAuthRouter = (
   };
 
   const isManagerOfTeam = os.isManagerOfTeam.handler(async ({ input }) => {
-    const exists = await teamExists(input.teamId);
-    if (!exists) return { isManager: false, teamExists: false };
+    const [team] = await internalDb
+      .select({ name: schema.team.name })
+      .from(schema.team)
+      .where(eq(schema.team.id, input.teamId))
+      .limit(1);
+    if (!team) return { isManager: false, teamExists: false };
     const [row] = await internalDb
       .select({ teamId: schema.teamManager.teamId })
       .from(schema.teamManager)
@@ -2900,7 +2904,7 @@ export const createAuthRouter = (
         ),
       )
       .limit(1);
-    return { isManager: !!row, teamExists: true };
+    return { isManager: !!row, teamExists: true, teamName: team.name };
   });
 
   // The team principal (see `team-principal.ts`). The team's own read set is
