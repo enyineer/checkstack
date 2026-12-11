@@ -41,7 +41,27 @@ describe("healthChecksIndexLegacyTarget", () => {
 });
 
 describe("healthcheckLegacyRedirects", () => {
-  const [redirect] = healthcheckLegacyRedirects;
+  const byFrom = (from: string) => {
+    const found = healthcheckLegacyRedirects.find((candidate) => candidate.from === from);
+    if (!found) throw new Error(`no legacy redirect from ${from}`);
+    return found;
+  };
+  const redirect = byFrom("/healthcheck/config");
+
+  it("moves a check's run history under Monitors > Health checks (N6)", () => {
+    expect(
+      byFrom("/systems/:systemId/health-checks/:configurationId").to({
+        params: { systemId: "s1", configurationId: "c1" },
+        search: new URLSearchParams(""),
+      }),
+    ).toBe("/health-checks/c1/systems/s1");
+    expect(
+      byFrom("/systems/:systemId/health-checks/:configurationId/runs/:runId").to({
+        params: { systemId: "s1", configurationId: "c1", runId: "r1" },
+        search: new URLSearchParams(""),
+      }),
+    ).toBe("/health-checks/c1/systems/s1/runs/r1");
+  });
   it("keeps the pre-IA index URL and its query", () => {
     expect(redirect.from).toBe("/healthcheck/config");
     expect(redirect.to({ params: {}, search: new URLSearchParams("action=create") })).toBe(

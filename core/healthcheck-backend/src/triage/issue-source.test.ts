@@ -67,7 +67,7 @@ describe("deriveHealthcheckTriageDrafts", () => {
     expect(drafts[0]).toMatchObject({
       systemId: "s1",
       kind: "check",
-      href: "/systems/s1/health-checks/c1",
+      href: "/health-checks/c1/systems/s1",
       accessRule: "healthcheck.healthcheck.manage",
     });
   });
