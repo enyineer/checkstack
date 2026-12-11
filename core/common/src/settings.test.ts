@@ -400,7 +400,7 @@ describe("searchSettings", () => {
       "/settings/secrets/list#field-rotate-every-days",
     );
     expect(field[0].entry.breadcrumb).toBe(
-      "Settings > Organization > Secrets > Secrets > Rotation interval",
+      "Settings > Organization > Secrets > Rotation interval",
     );
 
     const description = searchSettings({ index, query: "kept" });

@@ -68,6 +68,10 @@ export function buildPageIndex({
     });
     for (const section of ia.sections ?? []) {
       const sectionLabel = resolveText(section.label);
+      // A section named like its page is the page itself: one row, not two.
+      if (sectionLabel.trim().toLowerCase() === pageLabel.trim().toLowerCase()) {
+        continue;
+      }
       entries.push({
         id: `page:${route.id}#${section.id}`,
         title: sectionLabel,

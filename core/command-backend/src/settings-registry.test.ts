@@ -305,7 +305,7 @@ describe("settingsSearchResults", () => {
       type: "setting",
       category: "Settings",
       route: "/settings/secrets/list#field-rotate-every-days",
-      subtitle: "Settings > Organization > Secrets > Secrets > Rotation interval",
+      subtitle: "Settings > Organization > Secrets > Rotation interval",
     });
   });
 });
