@@ -39,7 +39,9 @@ afterAll(() => {
   mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
 });
 
-const { DashboardWelcomeSection } = await import("./DashboardWelcomeSection");
+const { DashboardWelcomeSection, HomeTopNotices } = await import(
+  "./DashboardWelcomeSection"
+);
 
 const MANAGE = `${catalogAccess.system.manage.pluginId}.${catalogAccess.system.manage.id}`;
 
@@ -71,6 +73,21 @@ describe("Home welcome banner only pushes 'add a system' to people who can", () 
     const { queryByText } = renderSection();
     expect(queryByText("Open systems")).toBeNull();
     expect(queryByText(/add a system in the/i)).toBeNull();
-    expect(queryByText(/surfaces only the systems that need/i)).not.toBeNull();
+    expect(queryByText(/lists only the systems that need/i)).not.toBeNull();
+  });
+});
+
+describe("the top of Home", () => {
+  beforeEach(() => harness.reset());
+
+  it("never shows the welcome tip (the tour card greets new users there)", () => {
+    harness.hold([MANAGE]);
+    const { queryByText } = render(
+      <MemoryRouter>
+        <HomeTopNotices />
+      </MemoryRouter>,
+    );
+    expect(queryByText("Welcome to Checkstack")).toBeNull();
+    expect(queryByText("Open systems")).toBeNull();
   });
 });

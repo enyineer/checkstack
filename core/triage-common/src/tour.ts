@@ -25,7 +25,7 @@ export const triageTourContribution = defineTourContribution({
       {
         id: "home",
         title: "Start on home",
-        text: "Home lists the systems that have problems, worst first. Everything healthy stays out of your way.",
+        text: "Home lists the systems that have problems in one table, worst first. Click a count above it to show only critical, degraded or watch systems; everything healthy stays out of your way.",
         anchor: navAnchor(IaNodes.home),
       },
       {
@@ -44,7 +44,7 @@ export const triageTourContribution = defineTourContribution({
 {
         id: "acknowledge",
         title: "Acknowledge an issue",
-        text: "Acknowledge a system to tell the team you are looking at it. Snooze it when you know about it and need quiet for a while.",
+        text: "Open a row to see its issues, then acknowledge the system to tell the team you are looking at it. Snooze it when you know about it and need quiet for a while.",
         anchor: navAnchor(IaNodes.home),
       },
 {

@@ -123,7 +123,9 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 ### dashboards
 
 - **Access** System dashboards follow their system. A team role on the system reads its dashboards, and a dashboard of a private system is hidden from callers without a team role on it. Holding the global system read permission is no longer required to see a system dashboard (the dashboard permissions decide), and an owning team is optional when you create one.
-- **Access** The organization-wide home dashboard needs the new `dashboards.home.manage` rule instead of `dashboards.dashboard.manage`. Choosing your own home needs only sign-in. `listDashboards` and `getDashboard` answer team-grant-only callers. New `getPublicAccessGaps` and a warning in the editor when a public dashboard has a data source guests cannot use.
+- **Behavior** Home has no Dashboard view and no built-in home dashboard any more. Users pin any number of dashboards below the triage list; Home shows none by default. Your saved home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first default pin for everyone without their own.
+- **API** `getHomeDashboard`, `setMyHomeDashboard`, `resetMyHomeDashboard` and `setGlobalHomeDashboard` are removed. Use `getHomePins`, `setMyHomePins` (the complete ordered list), `resetMyHomePins` and `setGlobalHomePins`.
+- **Access** The default pins for everyone need the new `dashboards.home.manage` rule instead of `dashboards.dashboard.manage`. Pinning your own needs only sign-in. `listDashboards` and `getDashboard` answer team-grant-only callers. New `getPublicAccessGaps` and a warning in the editor when a public dashboard has a data source guests cannot use.
 - **API** Dashboard, system and team ids in inputs are limited to 255 characters.
 - **Ops** Dashboards use the shell's global time range; the dashboard page no longer renders its own time controls.
 
@@ -186,7 +188,7 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 
 ### navigation, triage and theme
 
-- **Access** `triage.acknowledgement.manage` is replaced by `triage.issues.operate` (acknowledge issues; read access to the system is enough). `getIssues` and `getIssueCount` are public: a guest whose Anonymous role holds "View issues" sees the triage Home view with current issues of non-private systems, without detail text, owners, acknowledgements or snoozes. Guests without it keep the sign-in card.
+- **Access** `triage.acknowledgement.manage` is replaced by `triage.issues.operate` (acknowledge issues; read access to the system is enough). `getIssues` and `getIssueCount` are public: a guest whose Anonymous role holds "View issues" sees Home's "Needs attention" list with current issues of non-private systems, without detail text, owners, acknowledgements or snoozes. Guests without it keep the sign-in card.
 - **API** `navigation.clearFindabilityData` returns `deletedRows` as an integer 0 or more (shape unchanged); `star`, `unstar`, `reorderStarred` and `setPreferences` inputs gained descriptions only.
 - **API** `triage.searchWallLinkSystems` defaults `limit` to 25 and `offset` to 0 and caps `offset` at 100000; system, environment, team and link ids are limited to 255 characters.
 

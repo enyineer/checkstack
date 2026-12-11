@@ -26,7 +26,7 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
 | `IaBadgeSlot` | context `{ mode }`, metadata `{ node }` | A live badge on a level-1 entry. The triage plugin fills it for Home (unacknowledged systems in the user's scope). |
 | `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
-| `HomeViewSlot` | context `{ viewSwitch }`, metadata `{ id, title, order?, accessRule? }` | A view of Home (`/`), switchable with `?view=<id>`. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
+| `HomeSectionSlot` | metadata `{ id, order?, accessRule? }` | A section of Home (`/`). Every allowed section renders, stacked by `order`. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
 | `NavItemDecoratorSlot` | context `{ resourceType, resourceId, siblingIds }`, metadata `{ resourceType }` | A status glyph before a Starred / Recent resource. `siblingIds` lists every item of that type in the band, so a decorator issues one shared bulk read instead of one per row. The health-check plugin fills it for `catalog.system`. |
 | `BreadcrumbActionsSlot` | none | Small actions at the end of the breadcrumb row. |
 | `IaLandingStatSlot` | context `{ routeId }`, metadata `{ routeIds }` | A count on a landing page card. |

@@ -6,7 +6,7 @@ import {
   notifyUserAction,
 } from "../../core/automation-backend/src/builtin-actions";
 import { registerBuiltinDeriveSourceTypes } from "../../core/telemetry-backend/src/derive-sources";
-import { CORE_HOME_WIDGETS } from "../../core/dashboards-backend/src/building-blocks";
+import { CORE_DASHBOARD_WIDGETS } from "../../core/dashboards-backend/src/building-blocks";
 
 /** The registry entries the platform seeds itself, with their config versions. */
 export async function captureBuiltins(): Promise<
@@ -42,7 +42,7 @@ export async function captureBuiltins(): Promise<
       (action) => ({ id: action.id, version: action.config.version }),
     ),
     "telemetry.derive-sources": sources.map((source) => ({ id: source.id })),
-    "dashboards.core-home-widgets": CORE_HOME_WIDGETS.map((widget) => ({
+    "dashboards.core-home-widgets": CORE_DASHBOARD_WIDGETS.map((widget) => ({
       id: widget.widgetId,
     })),
   };

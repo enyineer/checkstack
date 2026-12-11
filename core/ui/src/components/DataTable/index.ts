@@ -30,3 +30,8 @@ export {
   type DataTableFacetOption,
   type DataTableFilterState,
 } from "./facets.logic";
+export {
+  FLEX_COLUMN_MIN,
+  tableMinWidth,
+  type MinWidthColumn,
+} from "./table-min-width";

@@ -83,7 +83,7 @@ export function createTriageRouter({
   probes: WallLinkProbeStore;
   /** What a link's creator can see now (re-checked on every public read). */
   resolveCreatorView: (args: { userId: string }) => Promise<WallLinkCreatorView>;
-  /** Per-user Home view / scope (a user only reaches their own row). */
+  /** Per-user Home scope (a user only reaches their own row). */
   homePreferences: HomePreferencesStore;
   /** The provider serving a non-Home wall-link view (`dashboard`), if installed. */
   wallViews?: (view: string) => TriageWallViewProvider | undefined;

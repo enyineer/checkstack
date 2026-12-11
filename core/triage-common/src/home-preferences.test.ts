@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  GetHomePreferencesOutputSchema,
   SetHomePreferencesInputSchema,
   planHomePreferencesImport,
   resolveEffectiveHomePreferences,
@@ -7,35 +8,30 @@ import {
 } from "./home-preferences";
 
 describe("resolveStoredHomePreferences", () => {
-  it("reports nothing saved for empty columns", () => {
-    expect(resolveStoredHomePreferences({ view: null, scope: null })).toEqual({
-      view: null,
+  it("reports nothing saved for an empty column", () => {
+    expect(resolveStoredHomePreferences({ scope: null })).toEqual({
       scope: null,
       saved: false,
     });
   });
 
-  it("returns saved values", () => {
-    expect(
-      resolveStoredHomePreferences({ view: "dashboard", scope: "teams" }),
-    ).toEqual({ view: "dashboard", scope: "teams", saved: true });
+  it("returns the saved scope", () => {
+    expect(resolveStoredHomePreferences({ scope: "teams" })).toEqual({
+      scope: "teams",
+      saved: true,
+    });
   });
 
   it("treats a malformed stored value as not chosen", () => {
-    expect(
-      resolveStoredHomePreferences({ view: "Bad View!", scope: "everything" }),
-    ).toEqual({ view: null, scope: null, saved: false });
-    expect(
-      resolveStoredHomePreferences({ view: "triage", scope: "nope" }),
-    ).toEqual({ view: "triage", scope: null, saved: true });
+    expect(resolveStoredHomePreferences({ scope: "everything" })).toEqual({
+      scope: null,
+      saved: false,
+    });
   });
 });
 
-describe("SetHomePreferencesInputSchema", () => {
-  it("accepts a partial update", () => {
-    expect(SetHomePreferencesInputSchema.safeParse({ view: "triage" }).success).toBe(
-      true,
-    );
+describe("Home preferences schemas", () => {
+  it("accepts a scope update", () => {
     expect(SetHomePreferencesInputSchema.safeParse({ scope: "all" }).success).toBe(
       true,
     );
@@ -46,95 +42,75 @@ describe("SetHomePreferencesInputSchema", () => {
     expect(SetHomePreferencesInputSchema.safeParse({ scope: "mine" }).success).toBe(
       false,
     );
-    expect(SetHomePreferencesInputSchema.safeParse({ view: "A b" }).success).toBe(
-      false,
-    );
+  });
+
+  it("no longer carries a Home view (Home stacks its sections)", () => {
+    expect(Object.keys(GetHomePreferencesOutputSchema.shape).toSorted()).toEqual([
+      "saved",
+      "scope",
+    ]);
   });
 });
 
 describe("resolveEffectiveHomePreferences", () => {
-  const saved = { view: "dashboard", scope: "all" as const };
+  const saved = { scope: "all" as const };
 
-  it("uses the saved values without a URL override", () => {
-    expect(
-      resolveEffectiveHomePreferences({ saved, urlView: null, urlScope: null }),
-    ).toEqual({ view: "dashboard", scope: "all" });
+  it("uses the saved scope without a URL override", () => {
+    expect(resolveEffectiveHomePreferences({ saved, urlScope: null })).toEqual({
+      scope: "all",
+    });
   });
 
   it("lets a valid URL value win for the visit", () => {
     expect(
-      resolveEffectiveHomePreferences({
-        saved,
-        urlView: "triage",
-        urlScope: "starred",
-      }),
-    ).toEqual({ view: "triage", scope: "starred" });
+      resolveEffectiveHomePreferences({ saved, urlScope: "starred" }),
+    ).toEqual({ scope: "starred" });
   });
 
   it("ignores an invalid URL value", () => {
-    expect(
-      resolveEffectiveHomePreferences({
-        saved,
-        urlView: "",
-        urlScope: "bogus",
-      }),
-    ).toEqual({ view: "dashboard", scope: "all" });
+    expect(resolveEffectiveHomePreferences({ saved, urlScope: "bogus" })).toEqual(
+      { scope: "all" },
+    );
   });
 
   it("has no choice when nothing is saved or given", () => {
     expect(
       resolveEffectiveHomePreferences({
-        saved: { view: null, scope: null },
-        urlView: undefined,
+        saved: { scope: null },
         urlScope: undefined,
       }),
-    ).toEqual({ view: undefined, scope: undefined });
+    ).toEqual({ scope: undefined });
     expect(
-      resolveEffectiveHomePreferences({
-        saved: undefined,
-        urlView: null,
-        urlScope: "teams",
-      }),
-    ).toEqual({ view: undefined, scope: "teams" });
+      resolveEffectiveHomePreferences({ saved: undefined, urlScope: "teams" }),
+    ).toEqual({ scope: "teams" });
   });
 });
 
 describe("planHomePreferencesImport", () => {
-  it("imports valid legacy values once when the server has nothing", () => {
+  it("imports a valid legacy scope once when the server has nothing", () => {
     expect(
       planHomePreferencesImport({
         server: { saved: false },
-        legacyView: "dashboard",
         legacyScope: "teams",
         alreadyImported: false,
       }),
-    ).toEqual({ view: "dashboard", scope: "teams" });
+    ).toEqual({ scope: "teams" });
   });
 
-  it("imports only the values that parse", () => {
+  it("ignores a legacy value that does not parse", () => {
     expect(
       planHomePreferencesImport({
         server: { saved: false },
-        legacyView: null,
-        legacyScope: "starred",
-        alreadyImported: false,
-      }),
-    ).toEqual({ scope: "starred" });
-    expect(
-      planHomePreferencesImport({
-        server: { saved: false },
-        legacyView: "triage",
         legacyScope: "junk",
         alreadyImported: false,
       }),
-    ).toEqual({ view: "triage" });
+    ).toBeUndefined();
   });
 
   it("never imports over a saved server preference", () => {
     expect(
       planHomePreferencesImport({
         server: { saved: true },
-        legacyView: "dashboard",
         legacyScope: "all",
         alreadyImported: false,
       }),
@@ -145,18 +121,16 @@ describe("planHomePreferencesImport", () => {
     expect(
       planHomePreferencesImport({
         server: { saved: false },
-        legacyView: "dashboard",
         legacyScope: "all",
         alreadyImported: true,
       }),
     ).toBeUndefined();
   });
 
-  it("has nothing to import without legacy values", () => {
+  it("has nothing to import without a legacy value", () => {
     expect(
       planHomePreferencesImport({
         server: { saved: false },
-        legacyView: null,
         legacyScope: null,
         alreadyImported: false,
       }),

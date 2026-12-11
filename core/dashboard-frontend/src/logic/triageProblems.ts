@@ -1,7 +1,9 @@
 import type { IconName, StatusKind } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
 import {
+  countTones,
   severityToTone,
+  type TriageToneCounts,
   type TriageGroup,
   type TriageIssue,
   type TriageIssueKind,
@@ -107,17 +109,15 @@ export function problemsFromGroups({
   });
 }
 
-export interface SeverityCounts {
-  error: number;
-  warn: number;
-  info: number;
-}
+/** Problem systems per tone (the shared triage health buckets). */
+export type SeverityCounts = TriageToneCounts;
 
-/** PURE: count problem systems by their worst tone (each system counted once). */
+/**
+ * PURE: count problem systems by their worst tone (each system counted once).
+ * Same buckets as Home's summary strip (`countTones` in triage-common).
+ */
 export function countByTone(problems: readonly ProblemSystem[]): SeverityCounts {
-  const counts: SeverityCounts = { error: 0, warn: 0, info: 0 };
-  for (const problem of problems) counts[problem.worstTone] += 1;
-  return counts;
+  return countTones({ tones: problems.map((problem) => problem.worstTone) });
 }
 
 /**

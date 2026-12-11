@@ -39,8 +39,8 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [frontend-api](/checkstack/developer-guide/reference/extension-catalog/frontend-api/)
 
-- `core.home-view` (`@checkstack/frontend-api`): A view of the home page (`/`).
-- `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), above the active view.
+- `core.home-section` (`@checkstack/frontend-api`): A section of the home page (`/`).
+- `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), above its sections.
 - `core.layout.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.
 - `core.layout.navbar.user-menu.items` (`@checkstack/frontend-api`): The user menu's single item slot, rendered below the profile header and its divider.
 - `core.settings.shell` (`@checkstack/frontend-api`): The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate.
@@ -107,6 +107,9 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [triage](/checkstack/developer-guide/reference/extension-catalog/triage/)
 
+- `triage.home.groupActions` (`@checkstack/triage-common`): Extra actions of one system in Home's table, next to Acknowledge and Snooze in the EXPANDED row.
+- `triage.home.groupDetail` (`@checkstack/triage-common`): Extra content at the bottom of an EXPANDED row of Home's table, below the system's issue list (a runbook link, a recent deploy, an on-call name).
+- `triage.home.summary` (`@checkstack/triage-common`): Extra items in the summary strip above Home's "Needs attention" table, after the Critical / Degraded / Watch / Healthy counts.
 - `triage.wallLink.environmentPicker` (`@checkstack/triage-common`): The environment picker of the create-wall-link dialog.
 - `triage.wallLink.view` (`@checkstack/triage-common`): Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker.
 

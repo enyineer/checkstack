@@ -11,7 +11,7 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three sec
 
 | Area | Pages |
 | --- | --- |
-| **Home** | What needs attention right now (triage), with a Dashboard view |
+| **Home** | What needs attention right now (triage), then the dashboards you pinned |
 | **Systems** | Systems, Dependency map, Groups, Environments |
 | **Monitors** | Health checks, SLOs, Anomalies |
 | **Incidents** | Incidents, Maintenance, Status pages |
@@ -29,7 +29,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 
 | Old group: entry | Where it is now |
 | --- | --- |
-| Dashboard (home page) | **Home**. The old overview is Home's **Dashboard** view (`/?view=dashboard`) |
+| Dashboard (home page) | **Home**. What needs attention is listed first; pin any dashboard below it. `/?view=dashboard` opens Home |
 | Workspace: Catalog | **Systems** |
 | Workspace: Catalog management, "Manage systems" | **Systems**, **Configure** mode (`/systems?configure=1`) |
 | Workspace: Dependency map | **Systems > Dependency map** |

@@ -1,19 +1,31 @@
 import React from "react";
 import { Link } from "react-router";
 import { formatDistanceToNow } from "date-fns";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, Pin, PinOff } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { dashboardsRoutes, type DashboardSummary } from "@checkstack/dashboards-common";
-import { Badge, cn, usePerformance } from "@checkstack/ui";
+import { Badge, Button, Tooltip, cn, usePerformance } from "@checkstack/ui";
 
-/** A dashboard tile for list pages. */
-export const DashboardCard: React.FC<{ dashboard: DashboardSummary }> = ({ dashboard }) => {
+/** Pin / unpin a dashboard to the viewer's Home, from its tile. */
+export interface DashboardCardPin {
+  pinned: boolean;
+  onToggle: () => void;
+}
+
+/** A dashboard tile for list pages, with an optional Home pin toggle. */
+export const DashboardCard: React.FC<{
+  dashboard: DashboardSummary;
+  pin?: DashboardCardPin;
+}> = ({ dashboard, pin }) => {
   const { isLowPower } = usePerformance();
+  const label = pin?.pinned ? "Unpin from home" : "Pin to home";
   return (
+    <div className="relative">
     <Link
       to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}
       className={cn(
-        "group flex flex-col gap-2 rounded-lg border border-border bg-card p-4 no-underline hover:border-border-strong hover:bg-hover",
+        "group flex h-full flex-col gap-2 rounded-lg border border-border bg-card p-4 no-underline hover:border-border-strong hover:bg-hover",
+        pin && "pr-12",
         !isLowPower && "transition-colors",
       )}
     >
@@ -43,5 +55,20 @@ export const DashboardCard: React.FC<{ dashboard: DashboardSummary }> = ({ dashb
         ))}
       </div>
     </Link>
+    {pin && (
+      <Tooltip content={label}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn("absolute right-2 top-2", pin.pinned && "text-primary")}
+          aria-label={`${label}: ${dashboard.title}`}
+          aria-pressed={pin.pinned}
+          onClick={pin.onToggle}
+        >
+          {pin.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+        </Button>
+      </Tooltip>
+    )}
+    </div>
   );
 };

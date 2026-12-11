@@ -222,24 +222,52 @@ export async function filterDashboardsForCaller<T extends VisibleRow>({
 }
 
 /**
- * Pick the caller's home dashboard: their own choice when they can still view
- * it, else the organization-wide one when viewable, else none (the built-in
- * default). `readable` holds the subset of the two choices that passed
- * {@link filterDashboardsForCaller}. Pinned by `read-access.test.ts`.
+ * The dashboards on the caller's Home, in pin order: their own list when they
+ * have one (an EMPTY own list wins too: they unpinned everything, so Home
+ * shows no dashboard rather than the default), else the organization's
+ * default pins, else none. `readable` holds the pinned dashboards that passed
+ * {@link filterDashboardsForCaller}; any other pin is skipped. Pinned by
+ * `read-access.test.ts`.
  */
-export function resolveHomeDashboard<T extends { id: string }>({
-  userChoiceId,
-  globalChoiceId,
+export function resolveHomePins<T extends { id: string }>({
+  userList,
+  globalIds,
   readable,
 }: {
-  userChoiceId: string | null;
-  globalChoiceId: string | null;
-  readable: T[];
-}): { source: "user" | "global" | "default"; dashboard: T | null } {
+  /** The user's own ordered pins; null when they never made a list. */
+  userList: readonly string[] | null;
+  /** The organization's default pins, ordered. */
+  globalIds: readonly string[];
+  readable: readonly T[];
+}): { source: "user" | "global" | "none"; dashboards: T[]; globalDashboards: T[] } {
   const byId = new Map(readable.map((d) => [d.id, d]));
-  const mine = userChoiceId ? byId.get(userChoiceId) : undefined;
-  if (mine) return { source: "user", dashboard: mine };
-  const org = globalChoiceId ? byId.get(globalChoiceId) : undefined;
-  if (org) return { source: "global", dashboard: org };
-  return { source: "default", dashboard: null };
+  const pick = (ids: readonly string[]): T[] =>
+    ids.flatMap((id) => {
+      const dashboard = byId.get(id);
+      return dashboard ? [dashboard] : [];
+    });
+  const globalDashboards = pick(globalIds);
+  if (userList !== null) {
+    return { source: "user", dashboards: pick(userList), globalDashboards };
+  }
+  if (globalDashboards.length > 0) {
+    return { source: "global", dashboards: globalDashboards, globalDashboards };
+  }
+  return { source: "none", dashboards: [], globalDashboards };
+}
+
+/**
+ * The requested pin ids the caller may NOT pin: missing or not viewable
+ * (`readable` is the subset that passed {@link filterDashboardsForCaller}).
+ * Empty means the whole list may be pinned.
+ */
+export function unpinnableDashboardIds({
+  requestedIds,
+  readable,
+}: {
+  requestedIds: readonly string[];
+  readable: readonly { id: string }[];
+}): string[] {
+  const ok = new Set(readable.map((d) => d.id));
+  return [...new Set(requestedIds)].filter((id) => !ok.has(id));
 }

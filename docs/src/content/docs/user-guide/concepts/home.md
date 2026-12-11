@@ -1,21 +1,39 @@
 ---
 title: Home
-description: Home lists what needs attention right now, grouped by system and worst first, with Acknowledge, Snooze, a strip of your follow-ups, maintenance and on-call, and a dashboard view.
+description: Home lists what needs attention right now in one table, a row per system and worst first, with filters, Acknowledge, Snooze and a strip of your tasks.
 ---
 
-Home (`/`, titled **Needs attention**) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and groups them by system, worst first. Systems that are fine fold into a single line at the bottom.
+Home (`/`, titled **Needs attention**) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first. Systems that are fine fold into a single line at the bottom.
 
 ## Reading the list
 
-Each system with a problem gets one card:
+Above the table, a summary strip counts the systems in each health bucket, for example "3 critical · 0 degraded · 1 watch · 18 healthy". A system counts once, in the bucket of its worst problem: **critical** for a critical or failing problem, **degraded** for a warning, **watch** for a notice such as a minor incident.
 
-- The card header shows the system's status glyph and name, the state ("Down for 34 min") and the owning team. A coloured rule along the top repeats the worst status. An incident issue starts with its reference, for example "INC-208 Elevated 5xx", and a failing check shows how long it has been failing, taken from its run history.
-- Each row is one issue: its kind (Check, Incident, SLO, Anomaly, Log pattern, ...), its title, how much is folded into it and how long it has been going on.
-- **Folded counts** keep the list short. While a system has an open incident, its failing checks fold into the incident row ("3 checks · 18 alerts"). A system whose only problem is that it depends on another failing system is listed under that system ("Also affects 2 downstream systems") instead of as its own card, and its own rows say "downstream of checkout-api".
-- During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
-- The main action opens the system's incident when there is one (**Open incident**), otherwise the system page (**Open system**).
+- Click a count to show only the systems in that bucket. A line under the strip says how many rows the filter hides; click the count again or **Show all** to clear it.
+- Click the **healthy** count to open the Systems list.
 
-Under the cards, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems healthy**. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
+The table has one row per system with a problem, worst first:
+
+| Column | Shows |
+| --- | --- |
+| **Status** | The status glyph and word (Down, Degraded, ...), or the severity for a system whose problems carry no status. |
+| **System** | The system's name; click it to open the system. |
+| **Issues** | Up to three issue titles, then "+N" for the rest. An incident starts with its reference, for example "INC-208 Elevated 5xx". "+2 downstream" means two other systems fail only because of this one. |
+| **Since** | How long the oldest problem has been going on ("34m", "3h", "2d"). |
+| **Owner** | The owning team, and "Acked by Nico" when someone acknowledged the system. |
+
+Click a row, or the chevron at its end, to expand it in place. The expanded row shows:
+
+- The actions: **Open incident** when the system has an open incident (otherwise **Open system**), **Acknowledge** and **Snooze**.
+- "Also affects 2 downstream systems" when other systems depend on this one and have no problem of their own.
+- Every issue: its kind (Check, Incident, SLO, Anomaly, Log pattern, ...), its title, how much is folded into it and how long it has been going on. A failing check shows how long it has been failing, taken from its run history.
+- Who acknowledged or snoozed the system, and when.
+
+When only one or two systems need attention, their rows start expanded. On a phone the rows become compact stacked cards that expand the same way.
+
+**Folded counts** keep the table short. While a system has an open incident, its failing checks fold into the incident ("3 checks · 18 alerts"). A system whose only problem is that it depends on another failing system is listed under that system instead of as its own row, and its own issues say "downstream of checkout-api". During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
+
+Under the table, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems healthy**. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
 
 ## Scope and environment
 
@@ -33,14 +51,14 @@ The **Environment** picker in the top bar applies too: with an environment selec
 
 ## Acknowledge and snooze
 
-- **Acknowledge** tells everyone that someone is on it: the card shows "Acknowledged by Nico · 12m ago" and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people with the **Acknowledge issues** capability (the Responder role and above, or an owning team) who can see the system get the button.
+- **Acknowledge** tells everyone that someone is on it: the row shows "Acked by Nico" (the expanded row adds when) and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people with the **Acknowledge issues** capability (the Responder role and above, or an owning team) who can see the system get the button.
 - **Snooze** hides a system from your own Home and badge for 1 hour, 4 hours, 24 hours or until tomorrow at 9:00. Nobody else's Home changes. A snoozed system comes back early if it gets worse. Home tells you how many systems you snoozed and lets you show them again.
 
 Expired snoozes and acknowledgements are cleaned up in the background every 15 minutes, and a deleted system takes its acknowledgement and snoozes with it.
 
 ## Your tasks
 
-Above the cards, Home shows a strip of things waiting for you, in the same scope as the list below (Starred, My teams or All):
+Above the table, Home shows a strip of things waiting for you, in the same scope as the list below (Starred, My teams or All):
 
 - **Your follow-up**: a system you acknowledged, or one you snoozed that has not come back yet. It links to the system. It goes away as soon as the system recovers, you remove the acknowledgement or the snooze ends (a background sweep every 15 minutes is the backstop).
 - **Maintenance in 2 h**: a maintenance you can manage that starts within a day, soonest first. This is the "needs action" entry.
@@ -52,7 +70,7 @@ The strip follows the Home scope and the top bar's **Environment**: with an envi
 
 Checkstack has no "assigned to you" concept. Triage does not assign problems to people, so the strip has no assigned items; use **Acknowledge** to say you are on something and the follow-up entry keeps it in front of you.
 
-The strip is hidden when there is nothing to do. Each system card also names its owning team in the header ("Down for 34 min · Payments"), taken from the team that owns the system.
+The strip is hidden when there is nothing to do. Each row also names the system's owning team in the **Owner** column.
 
 ## The badge and the tab icon
 
@@ -62,9 +80,9 @@ The **Home** entry in the sidebar shows how many systems in your saved scope hav
 
 Home updates by itself when a problem starts, ends, or is acknowledged, and re-checks every minute as a safety net.
 
-## Switch to your dashboard
+## Pin dashboards below the list
 
-Home has a second view: your configurable home dashboard. Use the **Triage | Dashboard** switch in the header, or open `/?view=dashboard`. Your choice is saved to your account and follows you to other devices; a `?view=` link only changes that visit. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard) for how to customize it.
+Dashboards you pin show below the list on Home, so the charts you check every day sit right under what needs attention. See [system dashboards](/checkstack/user-guide/concepts/system-dashboards/) for how to pin one.
 
 ## Wall screen
 
@@ -76,7 +94,7 @@ The wall shows:
 - A row of counts: how many systems are down, degraded, in maintenance, up and without data.
 - One tile per system, problems first. Each tile shows the status glyph, the name, the state ("Down for 34 min", "Down for 34 min · INC-208", "Maintenance in 2h", "Downstream of checkout-api") and a heartbeat strip of the last 6 hours in 10-minute buckets. Maintenance windows are hatched in the strip.
 
-The wall refreshes every 30 seconds (or at the interval set in the global scope) and keeps refreshing while the tab is in the background. It shows at most 200 systems; a larger scope shows the 200 that need attention most. The Dashboard view has its own wall layout: open `/?kiosk&view=dashboard`.
+The wall refreshes every 30 seconds (or at the interval set in the global scope) and keeps refreshing while the tab is in the background. It shows at most 200 systems; a larger scope shows the 200 that need attention most.
 
 If your session expires, the wall says **Session expired** instead of showing stale data. For a screen that should not stay signed in, use a wall link.
 

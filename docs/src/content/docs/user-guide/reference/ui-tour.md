@@ -13,7 +13,7 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 
 | Area | Pages | URLs |
 |---------|-------|------|
-| **Home** | Triage, with a Dashboard view | `/`, `/?view=dashboard` |
+| **Home** | What needs attention, then your pinned dashboards | `/` |
 | **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
 | **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
@@ -37,11 +37,11 @@ Each feature has a single entry and a single page. **Systems**, **Incidents**, *
 
 ### Triage
 
-The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - grouped by system, worst first, and folds every healthy system into one line. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
+The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - in one table, a row per system, worst first, and folds every healthy system into one line. Click a count above the table to filter it, and a row to expand its issues and actions. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
 
-### Dashboard view
+### Pinned dashboards
 
-**Triage | Dashboard** in the header (or `/?view=dashboard`) switches Home to your configurable home dashboard: widgets such as System health, Upcoming maintenance and Recent activity. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
+Dashboards you pin show below the list on Home. See [system dashboards](/checkstack/user-guide/concepts/system-dashboards/).
 
 ## Systems
 

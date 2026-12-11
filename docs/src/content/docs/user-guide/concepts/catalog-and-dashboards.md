@@ -44,13 +44,13 @@ When you ask the assistant "what is wrong?", its `system_issues` tool reads the 
 
 Dashboards are grids of panels you build for the things you want to watch over time: latency and success rate, SLO budgets, metric, log and trace panels. Build them under **Explore > Dashboards** (`/dashboards`), or attach one to a system as its **Dashboards** tab. See [System dashboards](/checkstack/user-guide/concepts/system-dashboards/).
 
-Home has a second view, **Dashboard** (`/?view=dashboard`), which shows your home dashboard. Its default sections are widgets you can rearrange:
+Below what needs attention, Home shows the dashboards you pinned. Nothing is pinned by default. See [Pin dashboards to Home](/checkstack/user-guide/concepts/system-dashboards/#pin-dashboards-to-home).
+
+The sections of the start page are also available as widgets you can place on any dashboard:
 
 - **System health**, the same triage groups as the Home list, as problem cards.
 - **Upcoming maintenance**, the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows that have not started yet. A scheduled window is not an issue (nothing is broken yet), so this widget is the forward-looking companion to the active-maintenance issues.
 - **Welcome**, **Announcements** and **Recent activity**, a feed of the latest health-check runs.
-
-You can make any dashboard your own home dashboard. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
 
 ## Who can see and change a dependency
 

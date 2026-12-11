@@ -7,32 +7,23 @@ Slots and extension points owned by `@checkstack/frontend-api`. This page is gen
 
 ## Frontend slots
 
-### `core.home-view`
+### `core.home-section`
 
-A view of the home page (`/`). The shell renders ONE view at a time: the one named by `?view=<id>`, else the user's saved choice (stored on the server, per user), else the view with the lowest `order`, among the views whose `accessRule` the visitor holds. The triage plugin contributes the triage queue (`triage`, order 0); the dashboards plugin contributes the configurable home dashboard (`dashboard`, order 10). With no view at all, `/` renders the `DashboardSlot` sections stacked.
+A section of the home page (`/`). Home renders EVERY section the visitor may see, stacked by `order`, under `HomeTopSlot`. The triage plugin contributes what needs attention (`triage`, order 0); the dashboards plugin contributes the dashboards the user pinned (`pinned-dashboards`, order 100). With no section at all, `/` renders the `DashboardSlot` sections stacked.
 
-- Export: `HomeViewSlot` from `@checkstack/frontend-api`
+- Export: `HomeSectionSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
-- Context: `HomeViewContext`
-- Metadata: `HomeViewMetadata`
+- Context: `undefined`
+- Metadata: `HomeSectionMetadata`
 
-Context (`HomeViewContext`):
-
-```ts
-/** The view switch ("Triage | Dashboard"), or `null` when only one view is installed. Render it in your page header, next to your own actions, so the user can always get to the other views. */
-viewSwitch: React.ReactNode;
-```
-
-Metadata (`HomeViewMetadata`):
+Metadata (`HomeSectionMetadata`):
 
 ```ts
-/** Stable view id, used in the URL (`/?view=<id>`) and to remember the user's last choice. Lowercase, e.g. `triage` or `dashboard`. */
+/** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
 id: string;
-/** Label in Home's view switch, e.g. "Triage". */
-title: Text;
-/** Position in the view switch (lower first). The lowest is the default view. */
+/** Position on Home (lower first). The triage list is `0`; the pinned dashboards are `100`. Leave room between sections for others. */
 order?: number;
-/** The rule a visitor needs to see this view. Views the visitor lacks it for are left out of the switch and never chosen, so anonymous visitors fall through to a view they can see. Omit it for a view everyone may open. */
+/** The rule a visitor needs to see this section. Sections the visitor lacks it for are left out, so a guest without the triage rule still gets the sections they may see. Omit it for a section everyone may see. */
 accessRule?: AccessRule;
 ```
 
@@ -40,19 +31,19 @@ Usage:
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";
-import { HomeViewSlot } from "@checkstack/frontend-api";
+import { HomeSectionSlot } from "@checkstack/frontend-api";
 
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HomeViewSlot, {
+createSlotExtension(HomeSectionSlot, {
   id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: HomeViewContext
-  metadata: { /* HomeViewMetadata */ },
+  component: MyComponent, // renders without props
+  metadata: { /* HomeSectionMetadata */ },
 });
 ```
 
 ### `core.home.top`
 
-Content rendered at the top of Home (`/`), above the active view. Used for one-time, dismissable cards such as the welcome tour. A filler renders nothing when it has nothing to say.
+Content rendered at the top of Home (`/`), above its sections. Used for one-time, dismissable cards such as the welcome tour. A filler renders nothing when it has nothing to say.
 
 - Export: `HomeTopSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`

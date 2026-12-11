@@ -5,7 +5,7 @@ import {
   type WallPanelSnapshot,
 } from "@checkstack/dashboards-common";
 import { fitLayout } from "./fit-layout";
-import { rowsForHeight, widgetHeightMode } from "./home";
+import { rowsForHeight, widgetHeightMode } from "./widget-panels";
 
 /**
  * Pure layout math of the wall view. The wall draws the SAME grid as the app

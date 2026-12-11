@@ -21,20 +21,18 @@ import {
 } from "@checkstack/dashboards-common";
 import { EmptyState, PageLayout } from "@checkstack/ui";
 import { DashboardView, type DashboardViewProps } from "../components/DashboardView";
-import { HomeMenu } from "../components/HomeMenu";
+import { HomePinMenu } from "../components/HomePinMenu";
 
 /**
  * A stored dashboard with its save/delete wired to the contract's gated
  * mutations (the verdicts come from the procedures' instanceAccess modes).
  */
 export const StoredDashboardView: React.FC<
-  Pick<DashboardViewProps, "dashboard" | "systemName" | "variant" | "titleBadge"> & {
+  Pick<DashboardViewProps, "dashboard" | "systemName" | "variant"> & {
     /** Where to go after deleting it. */
     onDeleted?: () => void;
-    /** Extra header actions before the home menu (Home's view switch). */
-    leadingActions?: React.ReactNode;
   }
-> = ({ dashboard, systemName, variant, titleBadge, onDeleted, leadingActions }) => {
+> = ({ dashboard, systemName, variant, onDeleted }) => {
   const client = usePluginClient(DashboardsApi);
   const updateMutation = client.updateDashboard.useGatedMutation({
     toast: { ok: "Dashboard saved", fail: "Failed to save dashboard" },
@@ -95,17 +93,11 @@ export const StoredDashboardView: React.FC<
       dashboard={dashboard}
       systemName={systemName}
       variant={variant}
-      titleBadge={titleBadge}
       canEdit={updateMutation.allowed}
       saving={updateMutation.isPending}
       onSave={save}
       onDelete={deleteMutation.allowed ? () => deleteMutation.mutate({ id: dashboard.id }) : undefined}
-      extraActions={
-        <>
-          {leadingActions}
-          <HomeMenu dashboardId={dashboard.id} />
-        </>
-      }
+      extraActions={<HomePinMenu dashboardId={dashboard.id} />}
     />
     </>
   );

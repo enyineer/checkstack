@@ -1,6 +1,7 @@
 import {
   createFrontendPlugin,
   extensionScope,
+  HomeTopSlot,
 } from "@checkstack/frontend-api";
 import {
   announcementRoutes,
@@ -33,6 +34,13 @@ export default createFrontendPlugin({
     ],
   },
   extensions: [
+    // "Dashboard" announcements show as cards at the top of Home, above what
+    // needs attention (Home no longer has a built-in dashboard). The same
+    // cards stay available as a widget for any dashboard.
+    ext.slot(HomeTopSlot, {
+      id: "home.cards",
+      component: DashboardAnnouncements,
+    }),
     ext.dashboardWidget({
       id: "dashboard.cards",
       priority: 5,

@@ -1,6 +1,61 @@
 import type React from "react";
 import { createSlot } from "@checkstack/frontend-api";
+import type { TriageGroup, TriageScope } from "./schemas";
 import type { WallLinkView, WallViewPayload } from "./wall";
+
+// --- Home's "Needs attention" table (filled by any plugin) ------------------
+
+/** Context of a {@link TriageSummarySlot} filler. */
+export interface TriageSummaryContext {
+  /** The scope Home shows (Starred / My teams / All). */
+  scope: TriageScope;
+  /** The top bar's environment; `undefined` = every environment. */
+  environmentId: string | undefined;
+}
+
+/**
+ * Extra items in the summary strip above Home's "Needs attention" table, after
+ * the Critical / Degraded / Watch / Healthy counts. A filler renders one
+ * compact inline item (a count, a link) or nothing. The context only changes
+ * when the scope or the environment does.
+ *
+ * To add PROBLEMS to the table, do not use this slot: contribute an issue
+ * source through the backend `triageIssuesExtensionPoint` instead.
+ */
+export const TriageSummarySlot = createSlot<TriageSummaryContext>(
+  "triage.home.summary",
+);
+
+/** Context of a {@link TriageGroupActionsSlot} or {@link TriageGroupDetailSlot} filler. */
+export interface TriageGroupContext {
+  /**
+   * The system's group as `triage.getIssues` returned it. The same object
+   * reference while the group is unchanged, so fillers re-render only when it
+   * does.
+   */
+  group: TriageGroup;
+}
+
+/**
+ * Extra actions of one system in Home's table, next to Acknowledge and Snooze
+ * in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and
+ * gates itself on its own contract (`useGatedMutation`). Mounted only for
+ * expanded rows, so it costs nothing for collapsed ones; keep it lean anyway
+ * (no per-row queries; see the performance rule on per-row slot fillers).
+ */
+export const TriageGroupActionsSlot = createSlot<TriageGroupContext>(
+  "triage.home.groupActions",
+);
+
+/**
+ * Extra content at the bottom of an EXPANDED row of Home's table, below the
+ * system's issue list (a runbook link, a recent deploy, an on-call name). A
+ * filler renders nothing when it has nothing to say. Mounted only for expanded
+ * rows.
+ */
+export const TriageGroupDetailSlot = createSlot<TriageGroupContext>(
+  "triage.home.groupDetail",
+);
 
 /**
  * Frontend extension points of the wall-link pages. Triage is a platform

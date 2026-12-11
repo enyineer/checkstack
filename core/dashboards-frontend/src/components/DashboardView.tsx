@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useIsFetching } from "@tanstack/react-query";
 import {
   LayoutDashboard,
@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   DASHBOARD_MAX_PANELS,
@@ -39,7 +40,7 @@ import {
   newPanelId,
   replacePanel,
 } from "../lib/layout";
-import { widgetPanel } from "../lib/home";
+import { widgetPanel } from "../lib/widget-panels";
 import { readUrlState } from "../lib/url-state";
 import {
   BUILTIN_VISUALIZATION_IDS,
@@ -61,22 +62,22 @@ export interface DashboardViewProps {
   systemName?: string;
   /**
    * `page`: the dashboard's own page (breadcrumbs, full chrome).
-   * `home`: the start page (compact header, no breadcrumbs).
+   * `pinned`: pinned to Home: read-only, the grid only (the Home section
+   *   renders the title and actions), its own time range from the
+   *   dashboard's settings; opening a panel goes to the dashboard's page.
    * `public`: read-only, for visitors of a public dashboard.
    * `kiosk`: wall mode (`?kiosk`): read-only, title only, no toolbar - the
    *   time range and refresh come from the URL / global scope.
    */
-  variant: "page" | "home" | "public" | "kiosk";
+  variant: "page" | "pinned" | "public" | "kiosk";
   canEdit: boolean;
   saving: boolean;
   /** Persist the draft; resolving leaves edit mode. */
   onSave: (draft: Dashboard) => Promise<void>;
   /** Present when the caller may delete it; called after confirmation. */
   onDelete?: () => void;
-  /** Extra toolbar actions (e.g. the home menu). */
+  /** Extra toolbar actions (e.g. the Home pin menu). */
   extraActions?: React.ReactNode;
-  /** Shown next to the title on the home variant. */
-  titleBadge?: React.ReactNode;
 }
 
 /** The full dashboard: toolbar, grid, panel/widget editors and viewer. */
@@ -89,15 +90,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSave,
   onDelete,
   extraActions,
-  titleBadge,
 }) => {
   const [params, setParams] = useSearchParams();
   const dataSources = useDataSources();
   const visualizations = useVisualizations();
   const widgets = useDashboardWidgets();
-  const time = useDashboardTime({ defaults: dashboard.settings });
+  const pinned = variant === "pinned";
+  // Several dashboards can be pinned on Home: each keeps its own range.
+  const time = useDashboardTime({ defaults: dashboard.settings, standalone: pinned });
+  const navigate = useNavigate();
   const fetching = useIsFetching() > 0;
-  const readOnly = variant === "public" || variant === "kiosk";
+  const readOnly = variant === "public" || variant === "kiosk" || pinned;
   const canEdit = canEditProp && !readOnly;
 
   // Edit mode works on a draft copy; view mode renders the saved dashboard.
@@ -155,7 +158,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     if (confirmed) exitEditing();
   };
 
-  const viewPanelId = readUrlState({ params }).viewPanel;
+  const viewPanelId = pinned ? undefined : readUrlState({ params }).viewPanel;
   const viewPanel =
     current.panels.find(
       (p) => p.id === viewPanelId && p.type !== DASHBOARD_WIDGET_PANEL_TYPE,
@@ -190,13 +193,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     void onSave(draft).then(() => exitEditing());
   };
 
-  const openViewer = (panelId: string | null) =>
+  const openViewer = (panelId: string | null) => {
+    // Home holds several dashboards (panel ids repeat across them): open the
+    // panel on its own dashboard's page instead.
+    if (pinned) {
+      if (panelId) {
+        void navigate(
+          `${resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}?viewPanel=${encodeURIComponent(panelId)}`,
+        );
+      }
+      return;
+    }
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (panelId) next.set("viewPanel", panelId);
       else next.delete("viewPanel");
       return next;
     });
+  };
 
   const handleAddPanel = () => {
     // Works from view mode too ("Add your first panel" enters edit mode).
@@ -286,9 +300,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Two groups that wrap as whole units, so a narrow screen gets one clean
   // row of time controls and one of edit actions instead of a ragged mix.
   // On the dashboard's own page the shell's top bar carries the time range
-  // (route `scope.time`); home and public views keep their own controls.
-  const timeControls = variant !== "page" &&
-    variant !== "kiosk" &&
+  // (route `scope.time`); public views keep their own controls. A pinned
+  // dashboard shows its saved range and has no toolbar.
+  const timeControls = variant === "public" &&
     (hasQueryPanels || editing) && (
     <div className="flex items-center gap-2">
       <TimeRangePicker
@@ -357,7 +371,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={startEditing}
         >
           <Pencil className="h-4 w-4" />
-          {variant === "home" ? "Customize" : "Edit"}
+          Edit
         </Button>
       )}
     </div>
@@ -371,7 +385,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const body = (
     <>
-      {variant !== "home" && variant !== "kiosk" && current.tags.length > 0 && (
+      {!pinned && variant !== "kiosk" && current.tags.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {current.tags.map((tag) => (
             <Badge key={tag} variant="secondary">
@@ -527,22 +541,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   }
 
-  if (variant === "home") {
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-lg font-semibold text-foreground">
-              {current.title}
-            </h1>
-            {titleBadge}
-          </div>
-          {actions}
-        </div>
-        {body}
-      </div>
-    );
-  }
+  if (pinned) return body;
 
   return (
     <PageLayout

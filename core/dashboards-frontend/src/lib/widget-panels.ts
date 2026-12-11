@@ -1,7 +1,5 @@
 import {
-  DASHBOARD_GRID_COLUMNS,
   DASHBOARD_WIDGET_PANEL_TYPE,
-  type Dashboard,
   type Panel,
 } from "@checkstack/dashboards-common";
 
@@ -28,58 +26,6 @@ export function widgetPanel({
     gridPos,
     queries: [],
     options: { widgetId: widget.id },
-  };
-}
-
-/**
- * The built-in home layout: every widget full-width (or its default width),
- * stacked top to bottom in priority order - what the start page showed before
- * it became configurable.
- */
-export function buildDefaultHomePanels({
-  widgets,
-}: {
-  widgets: WidgetInfo[];
-}): Panel[] {
-  let y = 0;
-  return widgets.map((widget, index) => {
-    const w = Math.min(
-      DASHBOARD_GRID_COLUMNS,
-      Math.max(2, widget.defaultSize.w),
-    );
-    const h = Math.max(2, widget.defaultSize.h);
-    const panel = widgetPanel({
-      widget,
-      id: `widget-${index + 1}`,
-      gridPos: { x: 0, y, w, h },
-    });
-    y += h;
-    return panel;
-  });
-}
-
-/** Sentinel id of the unsaved built-in home dashboard. */
-export const DEFAULT_HOME_ID = "";
-
-/** The built-in home dashboard (not stored until someone customizes it). */
-export function buildDefaultHomeDashboard({
-  widgets,
-}: {
-  widgets: WidgetInfo[];
-}): Dashboard {
-  return {
-    id: DEFAULT_HOME_ID,
-    systemId: null,
-    title: "Home",
-    description: null,
-    tags: [],
-    visibility: "authenticated",
-    visibleRoleIds: [],
-    panels: buildDefaultHomePanels({ widgets }),
-    settings: { timeRange: { from: "now-6h", to: "now" }, refreshSeconds: 0 },
-    createdBy: null,
-    createdAt: new Date(0),
-    updatedAt: new Date(0),
   };
 }
 

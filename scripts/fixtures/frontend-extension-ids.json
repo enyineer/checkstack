@@ -10,6 +10,9 @@
     ]
   },
   "announcement": {
+    "core.home.top": [
+      "announcement.home.cards"
+    ],
     "dashboard": [
       "announcement.dashboard.cards"
     ],
@@ -131,6 +134,9 @@
     ]
   },
   "dashboard": {
+    "core.home.top": [
+      "dashboard.home.notices"
+    ],
     "dashboard": [
       "dashboard.recent-activity",
       "dashboard.system-health",
@@ -141,8 +147,8 @@
     ]
   },
   "dashboards": {
-    "core.home-view": [
-      "dashboards.home-view"
+    "core.home-section": [
+      "dashboards.pinned-dashboards"
     ],
     "core.shell.landing.stat": [
       "dashboards.landing-stat"
@@ -473,8 +479,8 @@
     ]
   },
   "triage": {
-    "core.home-view": [
-      "triage.home-view"
+    "core.home-section": [
+      "triage.home-section"
     ],
     "core.layout.app-status": [
       "triage.app-status.favicon"

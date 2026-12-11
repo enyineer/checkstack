@@ -131,12 +131,11 @@ async function openNotificationBell(page: Page): Promise<void> {
 export function buildShots(refs: SeedRefs): Shot[] {
   return [
     // ── Overview ──────────────────────────────────────────────────────────
-    { name: "dashboard", route: "/?view=dashboard", preActions: dismissTips },
-    // Home's triage view with the task strip filled (follow-ups, maintenance,
-    // on-call). `scope=all` so every seeded system shows.
+    // Home: the triage list with the task strip filled (follow-ups,
+    // maintenance, on-call). `scope=all` so every seeded system shows.
     {
       name: "home-triage",
-      route: "/?view=triage&scope=all",
+      route: "/?scope=all",
       preActions: dismissTips,
       settleMs: 1500,
     },

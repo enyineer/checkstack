@@ -95,7 +95,7 @@ A maintenance follows the systems it affects. A team with a role on **any** affe
 
 A maintenance is visible from several places depending on its status:
 
-- **Home's Dashboard view** can show the **Upcoming maintenance** widget, listing the soonest scheduled (not-yet-started) maintenance windows (up to a small cap, soonest first). Each row deep-links into the maintenance's detail page. The widget renders nothing when there is no upcoming work. In-progress windows show on Home's triage list instead, and a window on your systems that starts within a day appears under **Your tasks** on Home.
+- **Dashboards** can show the **Upcoming maintenance** widget (pin such a dashboard to Home to see it there), listing the soonest scheduled (not-yet-started) maintenance windows (up to a small cap, soonest first). Each row deep-links into the maintenance's detail page. The widget renders nothing when there is no upcoming work. In-progress windows show on Home's triage list instead, and a window on your systems that starts within a day appears under **Your tasks** on Home.
 - **The system page** lists upcoming and active maintenances on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`).
 - **Incidents > Maintenance** (`/maintenance`) shows every window, past and future, with status filtering.
 
@@ -127,7 +127,7 @@ qualified (already completed/cancelled, deleted, or not yours to manage).
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Home** | Active windows on the system cards, and windows starting within a day under **Your tasks**. The Dashboard view's **Upcoming maintenance** widget lists the soonest scheduled ones. |
+| **Home** | Active windows in the system's row, and windows starting within a day under **Your tasks**. The **Upcoming maintenance** dashboard widget lists the soonest scheduled ones. |
 | **Maintenance** (`/maintenance`) | One list for everyone: status, title, systems and the window with its length. Filter by status, show completed windows, or add `?system=<id>` to list one system's windows. If you may manage maintenance you also get **Create maintenance**, the row actions and the checkboxes for mass complete / mass delete. The old `/maintenance/config` URL redirects here. |
 | **Create maintenance** | Create one. Pick the time window, attach systems, decide on suppression. |
 | **Maintenance page** (`/maintenance/<id>`) | Complete, post updates, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, schedule, affected systems). |

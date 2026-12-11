@@ -132,23 +132,24 @@ export function createBuildingBlocksRegistry(): BuildingBlocksRegistry {
 }
 
 /**
- * The home-page sections of the built-in home layout (rendered by the core
- * `dashboard-frontend` package, which has no backend of its own). Plugins with
+ * The core widgets (`DashboardSlot` sections rendered by the core
+ * `dashboard-frontend` package, which has no backend of its own). Nothing
+ * places them automatically: anyone may add them to a dashboard. Plugins with
  * a backend register their own widgets through the extension point.
  */
-export const CORE_HOME_WIDGETS: DashboardWidgetSpec[] = [
+export const CORE_DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
   {
     widgetId: "dashboard.welcome",
     title: "Welcome",
     description:
-      "Welcome tip, queue-lag alert and the getting-started checklist. Best as the first, full-width row of a home dashboard.",
+      "Welcome tip, queue-lag alert and the getting-started checklist. Best as the first, full-width row of a global dashboard.",
     defaultSize: { w: 24, h: 6 },
   },
   {
     widgetId: "dashboard.system-health",
     title: "System health",
     description:
-      "Fleet health overview of every system the viewer can see, with the systems that need attention. The core of a home dashboard.",
+      "Fleet health overview of every system the viewer can see, with the systems that need attention. Suits a global overview dashboard.",
     defaultSize: { w: 24, h: 14 },
   },
   {

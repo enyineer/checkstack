@@ -17,6 +17,9 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../tips-common"
     },
     {

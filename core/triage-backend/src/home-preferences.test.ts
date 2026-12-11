@@ -12,21 +12,16 @@ import {
 } from "./home-preferences-store";
 import { createTriageRouter } from "./router";
 
-/** In-memory store keyed by user id, with the real store's partial-update rule. */
+/** In-memory store keyed by user id, with the real store's update rule. */
 const createFakeStore = () => {
-  const rows = new Map<string, { view: string | null; scope: string | null }>();
+  const rows = new Map<string, { scope: string | null }>();
   const store: HomePreferencesStore = {
     async get({ userId }) {
-      const row = rows.get(userId);
-      return resolveStoredHomePreferences({ view: row?.view, scope: row?.scope });
+      return resolveStoredHomePreferences({ scope: rows.get(userId)?.scope });
     },
     async update({ userId, changes, now = new Date() }) {
       const columns = buildHomePreferencesChanges({ changes, now });
-      const row = rows.get(userId) ?? { view: null, scope: null };
-      const next = {
-        view: columns.view ?? row.view,
-        scope: columns.scope ?? row.scope,
-      };
+      const next = { scope: columns.scope };
       rows.set(userId, next);
       return resolveStoredHomePreferences(next);
     },
@@ -62,21 +57,10 @@ const setup = () => {
 describe("buildHomePreferencesChanges", () => {
   const now = new Date("2026-01-01T00:00:00Z");
 
-  it("includes only the fields passed", () => {
-    expect(buildHomePreferencesChanges({ changes: { view: "triage" }, now })).toEqual({
-      view: "triage",
-      updatedAt: now,
-    });
-    expect(buildHomePreferencesChanges({ changes: { scope: "all" }, now })).toEqual({
-      scope: "all",
-      updatedAt: now,
-    });
-  });
-
-  it("includes both fields when both are passed", () => {
-    const changes: SetHomePreferencesInput = { view: "dashboard", scope: "teams" };
+  it("writes the scope and the touched timestamp", () => {
+    const changes: SetHomePreferencesInput = { scope: "teams" };
     expect(buildHomePreferencesChanges({ changes, now })).toEqual({
-      ...changes,
+      scope: "teams",
       updatedAt: now,
     });
   });
@@ -89,42 +73,38 @@ describe("triage router: home preferences", () => {
       await call(router.getHomePreferences, undefined, {
         context: contextFor("alice"),
       }),
-    ).toEqual({ view: null, scope: null, saved: false });
+    ).toEqual({ scope: null, saved: false });
   });
 
   it("stores and reads back the user's own preferences", async () => {
     const { router, contextFor } = setup();
     const written = await call(
       router.setHomePreferences,
-      { view: "dashboard", scope: "teams" },
+      { scope: "teams" },
       { context: contextFor("alice") },
     );
-    expect(written).toEqual({ view: "dashboard", scope: "teams", saved: true });
+    expect(written).toEqual({ scope: "teams", saved: true });
     expect(
       await call(router.getHomePreferences, undefined, {
         context: contextFor("alice"),
       }),
-    ).toEqual({ view: "dashboard", scope: "teams", saved: true });
+    ).toEqual({ scope: "teams", saved: true });
   });
 
-  it("a partial update leaves the other field unchanged", async () => {
+  it("a later update replaces the scope", async () => {
     const { router, contextFor } = setup();
     const context = contextFor("alice");
-    await call(
-      router.setHomePreferences,
-      { view: "dashboard", scope: "all" },
-      { context },
-    );
+    await call(router.setHomePreferences, { scope: "all" }, { context });
     expect(
       await call(router.setHomePreferences, { scope: "starred" }, { context }),
-    ).toEqual({ view: "dashboard", scope: "starred", saved: true });
+    ).toEqual({ scope: "starred", saved: true });
   });
 
   it("never reads or writes another user's row", async () => {
     const { router, rows, contextFor } = setup();
     await call(
       router.setHomePreferences,
-      { view: "dashboard", scope: "all" },
+      { scope: "all" },
       { context: contextFor("alice") },
     );
 
@@ -133,7 +113,7 @@ describe("triage router: home preferences", () => {
       await call(router.getHomePreferences, undefined, {
         context: contextFor("bob"),
       }),
-    ).toEqual({ view: null, scope: null, saved: false });
+    ).toEqual({ scope: null, saved: false });
 
     // Bob's write lands on Bob's row only.
     await call(
@@ -141,8 +121,8 @@ describe("triage router: home preferences", () => {
       { scope: "starred" },
       { context: contextFor("bob") },
     );
-    expect(rows.get("alice")).toEqual({ view: "dashboard", scope: "all" });
-    expect(rows.get("bob")).toEqual({ view: null, scope: "starred" });
+    expect(rows.get("alice")).toEqual({ scope: "all" });
+    expect(rows.get("bob")).toEqual({ scope: "starred" });
   });
 
   it("rejects a caller that is not a signed-in user", async () => {
@@ -158,11 +138,11 @@ describe("triage router: home preferences", () => {
     ).rejects.toThrow();
   });
 
-  it("rejects an empty or invalid update", async () => {
+  it("rejects an empty, invalid or view update (Home has no saved view)", async () => {
     const { router, contextFor } = setup();
     const context = contextFor("alice");
     await expect(
-      call(router.setHomePreferences, {}, { context }),
+      call(router.setHomePreferences, {} as never, { context }),
     ).rejects.toThrow();
     await expect(
       call(
@@ -170,6 +150,11 @@ describe("triage router: home preferences", () => {
         { scope: "everyone" } as never,
         { context },
       ),
+    ).rejects.toThrow();
+    await expect(
+      call(router.setHomePreferences, { view: "dashboard" } as never, {
+        context,
+      }),
     ).rejects.toThrow();
   });
 });

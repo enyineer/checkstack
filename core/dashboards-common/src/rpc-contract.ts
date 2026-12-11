@@ -7,7 +7,8 @@ import {
   CreateDashboardInputSchema,
   DashboardSchema,
   DashboardSummarySchema,
-  HomeDashboardSchema,
+  HomePinsSchema,
+  SetHomePinsInputSchema,
   UpdateDashboardInputSchema,
 } from "./schemas";
 import { dashboardsAiTools } from "./ai-tools";
@@ -214,74 +215,116 @@ export const dashboardsContract = {
     .output(z.object({ success: z.boolean() })),
 
   /**
-   * The caller's home dashboard: their personal choice, else the
-   * organization-wide default, else none (the built-in layout).
+   * The dashboards pinned to the caller's Home, below the triage list: their
+   * own list (even an empty one), else the organization's default pins, else
+   * none. Personal state of a signed-in user: no rule is needed, and every
+   * returned dashboard is one the caller can open.
    */
-  getHomeDashboard: proc({
+  getHomePins: proc({
+    docs: {
+      summary: "The dashboards pinned to your Home",
+      notes: [
+        "`source` is `user` when you have your own pin list (an empty list included), `global` when Home shows the organization's default pins, and `none` when there is nothing to show.",
+      ],
+    },
     ai: {
       effect: "read",
       description:
-        "Get your home dashboard: the dashboard shown on the start page, and whether it is your own choice or the organization-wide default.",
-    },
-    userType: "authenticated",
-    access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { by: "type" },
-    accessNote: {
-      summary:
-        "resolves only a dashboard the caller can read (dashboard and its catalog system); an unreadable choice falls through to the next level.",
-    },
-  }).output(HomeDashboardSchema),
-
-  /** Pin a dashboard the caller can read as their own home dashboard. */
-  setMyHomeDashboard: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Use a dashboard as your own home dashboard. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
+        "List the dashboards pinned to your Home page (start page), in order, and whether they are your own pins or the pins set for everyone. Also returns the organization's default home page dashboards.",
     },
     userType: "user",
-    // Personal state: any signed-in user. The handler only lets them pin a
-    // dashboard they can already view, so no rule is needed (and a team viewer
-    // without the global read rule can use it).
+    // Personal state: any signed-in user. The handler only returns dashboards
+    // the caller can view, so no rule is needed.
     access: [],
     accessNote: {
-      summary: "only a dashboard the caller can view (`canViewDashboard`) can be pinned.",
+      summary:
+        "returns only pinned dashboards the caller can view (`canViewDashboard` and a readable catalog system); unreadable pins are skipped.",
     },
-  })
-    .input(z.object({ dashboardId: ResourceIdSchema.describe("Id of the dashboard.") }))
-    .output(z.object({ success: z.boolean() })),
+  }).output(HomePinsSchema),
 
-  /** Drop the caller's personal home choice (back to the organization default). */
-  resetMyHomeDashboard: proc({
+  /** Replace the caller's own pin list (ordered). */
+  setMyHomePins: proc({
+    docs: {
+      summary: "Pin dashboards to your Home",
+      sideEffects: [
+        "Replaces your own pin list. From then on your Home shows your list, not the organization's default pins, even when it is empty.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "A dashboard does not exist or you cannot view it." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Stop using a personal home dashboard and go back to the organization-wide default.",
+        "Pin dashboards to your Home page, below what needs attention. Pass the complete ordered list of dashboard ids (it replaces your pins); to add one, read your pins with {{tool:dashboards.getHomePins}} first and append it. Find dashboard ids with {{tool:dashboards.listDashboards}}.",
+      preview: {
+        summary: "Pin {input.dashboardIds.length} dashboard(s) to your Home, in the given order.",
+      },
     },
     userType: "user",
-    // Personal state: only ever touches the caller's own preference row.
+    // Personal state: only ever touches the caller's own pins. The handler
+    // only lets them pin dashboards they can already view.
+    access: [],
+    accessNote: {
+      summary: "only dashboards the caller can view (`canViewDashboard`) can be pinned.",
+    },
+  })
+    .input(SetHomePinsInputSchema)
+    .output(z.object({ success: z.boolean() })),
+
+  /** Drop the caller's own pin list: their Home follows the organization default again. */
+  resetMyHomePins: proc({
+    docs: {
+      summary: "Reset your Home to the default pins",
+      sideEffects: ["Deletes your own pin list."],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Reset your Home page to the dashboards pinned for everyone: drops your own pinned dashboards.",
+      preview: {
+        summary: "Drop your own Home pins and show the pins set for everyone.",
+      },
+    },
+    userType: "user",
+    // Personal state: only ever touches the caller's own pins.
     access: [],
   }).output(z.object({ success: z.boolean() })),
 
   /**
-   * Set (or clear, with null) the organization-wide home dashboard. An admin
-   * setting (its own rule): deliberately global-only, not team-scoped.
+   * Replace the organization's default pins: what users without their own pin
+   * list see on Home. An admin setting (its own rule): deliberately
+   * global-only, not team-scoped.
    */
-  setGlobalHomeDashboard: proc({
+  setGlobalHomePins: proc({
+    docs: {
+      summary: "Pin dashboards to Home for everyone",
+      sideEffects: [
+        "Replaces the default pins shown to every user who has not pinned their own dashboards.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "A dashboard does not exist or you cannot view it." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Set the home dashboard everyone sees unless they picked their own, or pass null to go back to the built-in layout. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
+        "Pin dashboards to the Home page for everyone: the default home page dashboards of users who have not pinned their own. Pass the complete ordered list (it replaces the default pins; an empty list removes them). Read the current ones with {{tool:dashboards.getHomePins}} and find dashboard ids with {{tool:dashboards.listDashboards}}.",
+      preview: {
+        summary: "Pin {input.dashboardIds.length} dashboard(s) to Home for everyone who has not pinned their own.",
+      },
     },
     userType: "authenticated",
     access: [dashboardsAccess.home],
     instanceAccess: { by: "global" },
+    accessNote: {
+      summary: "only dashboards the caller can view (`canViewDashboard`) can be pinned.",
+    },
   })
-    .input(z.object({
-      dashboardId: ResourceIdSchema.nullable().describe(
-        "Id of the dashboard, or null to clear it.",
-      ),
-    }))
+    .input(SetHomePinsInputSchema)
     .output(z.object({ success: z.boolean() })),
 };
 

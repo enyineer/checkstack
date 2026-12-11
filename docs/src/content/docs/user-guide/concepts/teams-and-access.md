@@ -69,7 +69,7 @@ Manage it under **Settings > Organization > Teams and access > Guest access** (`
 
 The page marks the current preset and lists what a guest sees today, by area. If none of the presets fits, choose capabilities yourself: the matrix then offers only guest-safe capabilities. To **preview as guest**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.
 
-A guest whose Anonymous role holds **View issues** sees the triage Home view with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
+A guest whose Anonymous role holds **View issues** sees Home's "Needs attention" list with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
 
 ## Teams own systems
 

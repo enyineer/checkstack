@@ -8,7 +8,8 @@ import type { DashboardVisibility } from "@checkstack/dashboards-common";
 import {
   canViewDashboard,
   filterDashboardsForCaller,
-  resolveHomeDashboard,
+  resolveHomePins,
+  unpinnableDashboardIds,
   type DashboardViewer,
 } from "./read-access";
 
@@ -215,28 +216,50 @@ describe("filterDashboardsForCaller", () => {
   });
 });
 
-describe("resolveHomeDashboard", () => {
-  const mine = { id: "mine" };
+describe("resolveHomePins", () => {
+  const a = { id: "a" };
+  const b = { id: "b" };
   const org = { id: "org" };
 
-  it("prefers the caller's own viewable choice", () => {
+  it("shows the caller's own list in their order, skipping unreadable pins", () => {
     expect(
-      resolveHomeDashboard({ userChoiceId: "mine", globalChoiceId: "org", readable: [mine, org] }),
-    ).toEqual({ source: "user", dashboard: mine });
+      resolveHomePins({ userList: ["b", "gone", "a"], globalIds: ["org"], readable: [a, b, org] }),
+    ).toEqual({ source: "user", dashboards: [b, a], globalDashboards: [org] });
   });
 
-  it("falls back to the organization home when the own choice is not viewable", () => {
+  it("an EMPTY own list wins: no fallback to the default pins", () => {
     expect(
-      resolveHomeDashboard({ userChoiceId: "mine", globalChoiceId: "org", readable: [org] }),
-    ).toEqual({ source: "global", dashboard: org });
+      resolveHomePins({ userList: [], globalIds: ["org"], readable: [org] }),
+    ).toEqual({ source: "user", dashboards: [], globalDashboards: [org] });
   });
 
-  it("falls back to the built-in default when nothing is viewable", () => {
+  it("an own list whose pins are all unreadable stays the user's (empty)", () => {
     expect(
-      resolveHomeDashboard({ userChoiceId: "mine", globalChoiceId: "org", readable: [] }),
-    ).toEqual({ source: "default", dashboard: null });
+      resolveHomePins({ userList: ["a"], globalIds: ["org"], readable: [org] }),
+    ).toEqual({ source: "user", dashboards: [], globalDashboards: [org] });
+  });
+
+  it("without an own list, shows the readable default pins", () => {
     expect(
-      resolveHomeDashboard({ userChoiceId: null, globalChoiceId: null, readable: [] }),
-    ).toEqual({ source: "default", dashboard: null });
+      resolveHomePins({ userList: null, globalIds: ["org", "a"], readable: [a, org] }),
+    ).toEqual({ source: "global", dashboards: [org, a], globalDashboards: [org, a] });
+  });
+
+  it("shows nothing when there are no readable pins at all", () => {
+    expect(resolveHomePins({ userList: null, globalIds: ["org"], readable: [] })).toEqual({
+      source: "none",
+      dashboards: [],
+      globalDashboards: [],
+    });
+    expect(resolveHomePins({ userList: null, globalIds: [], readable: [] }).source).toBe("none");
+  });
+});
+
+describe("unpinnableDashboardIds", () => {
+  it("names every requested id that is missing or unreadable, once", () => {
+    expect(
+      unpinnableDashboardIds({ requestedIds: ["a", "x", "b", "x"], readable: [{ id: "a" }, { id: "b" }] }),
+    ).toEqual(["x"]);
+    expect(unpinnableDashboardIds({ requestedIds: [], readable: [] })).toEqual([]);
   });
 });

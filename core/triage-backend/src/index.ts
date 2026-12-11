@@ -58,7 +58,7 @@ const SIGNAL_DEBOUNCE_MS = 1000;
 //   multi-pod deployment) for 15 s and evicted when a source reports a change.
 // - Acknowledgements and snoozes: Postgres (`triage_acknowledgements`,
 //   `triage_snoozes`), so every pod returns the same answer.
-// - Home preferences (view, scope): Postgres (`triage_home_preferences`), one
+// - Home preferences (scope): Postgres (`triage_home_preferences`), one
 //   row per user, so the choice follows the user across devices and the badge
 //   and favicon agree everywhere.
 // - Wall links: Postgres (`triage_wall_links`). The per-link read rate limit

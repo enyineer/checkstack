@@ -33,7 +33,7 @@ import {
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
 import { DashboardService } from "./service";
 import {
-  CORE_HOME_WIDGETS,
+  CORE_DASHBOARD_WIDGETS,
   createBuildingBlocksRegistry,
   dashboardBlockExtensionPoint,
   eraseDataSourceBlock,
@@ -72,7 +72,7 @@ export default createBackendPlugin({
     // Data sources and widgets, contributed by their owning plugins, so AI
     // agents can discover them and drafted dashboards are validated.
     const buildingBlocks = createBuildingBlocksRegistry();
-    for (const widget of CORE_HOME_WIDGETS) buildingBlocks.registerWidget(widget);
+    for (const widget of CORE_DASHBOARD_WIDGETS) buildingBlocks.registerWidget(widget);
     // Server-side snapshot readers, contributed WITH the block they serve, so a
     // wall link to a dashboard can serve their panels. The core system-health
     // widget is read here; plugins that own a block contribute theirs.
@@ -291,6 +291,12 @@ dashboardRegistration.linksChanged();
             `Could not read replaced roles: ${extractErrorMessage(error)}`,
           );
         }
+        // A deleted user's Home pins go with them, so a recycled user id never
+        // inherits another user's pins.
+        env.onUserDeleted(async ({ userId }) => {
+          await service.deleteHomePinsForUser({ userId });
+          logger.debug(`Removed Home pins of deleted user ${userId}`);
+        });
         // A deleted system takes its dashboards with it. `work-queue` delivery
         // runs the cleanup exactly once per cluster, not once per pod.
         onEntityChanged({

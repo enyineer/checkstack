@@ -7,12 +7,12 @@ Dashboards are extended entirely through two frontend slots in `@checkstack/dash
 
 ## Architecture
 
-- `@checkstack/dashboards-backend` stores dashboard **layouts only** (`plugin_dashboards.dashboards`: title, tags, panels, settings and visibility). It never queries domain data. Home-dashboard choices live in `plugin_dashboards.home_dashboards`, keyed `global` or `user:<id>`, and cascade when a dashboard is deleted.
+- `@checkstack/dashboards-backend` stores dashboard **layouts only** (`plugin_dashboards.dashboards`: title, tags, panels, settings and visibility). It never queries domain data. Home pins live in `plugin_dashboards.home_dashboard_pins` (`scope`, `dashboard_id`, `position`), keyed `global` (the default pins for everyone) or `user:<id>`, and cascade when a dashboard is deleted. `plugin_dashboards.home_pin_lists` holds one row per user who has their own list, so an empty own list is told apart from "never pinned" (which follows the default pins). A deleted user's pins are removed through `env.onUserDeleted`.
 - Panel data is fetched **in the browser**, by the contributing plugin's own RPC client. Queries therefore run with the viewing user's permissions, through the same authorization as the plugin's own pages.
 - Built-in visualizations (time series, stat, gauge, bar gauge, table, logs, status, text) register through the same slot third-party plugins use.
 - A dashboard either belongs to a catalog system or is **global** (`systemId: null`). The backend deletes a system's dashboards when the system is deleted (an `onEntityChanged` subscription on the catalog system entity).
 - On a global dashboard each query names its own system (`PanelQuery.systemId`). The panel resolves the query context's `systemId` from the query first, then the dashboard, so data sources keep receiving one system id.
-- Home's **Dashboard** view is a dashboard too: the plugin fills `HomeViewSlot` (view id `dashboard`, order 10, so `/?view=dashboard`) and renders the caller's home dashboard, or the built-in layout made of widgets (see below). It shows the shell's view switch next to the home menu. The default Home view is the triage queue (see [triage](/checkstack/developer-guide/backend/triage/)).
+- Home shows the caller's pinned dashboards below the triage list (see [triage](/checkstack/developer-guide/backend/triage/)): the plugin fills `HomeSectionSlot` with the `pinned-dashboards` section (order 100), which renders each pin inline with `DashboardView` in the `pinned` variant. Guests see nothing from it. There is no built-in home layout: Home shows no dashboard until the user (or an admin, for everyone) pins one.
 
 ## Widgets
 
@@ -47,7 +47,7 @@ Visibility is decided by one pure function, `canViewDashboard`, pinned by `read-
 | `roles` | Signed-in users with the read rule and one of `visibleRoleIds` |
 | `public` | Everyone above, plus visitors who are not signed in (needs `dashboards.published.read` on the anonymous role, granted by default; panel data needs the anonymous role to hold each panel's read rule, which it does not by default) |
 
-`filterDashboardsForCaller` applies it to every read (`listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getHomeDashboard`) and additionally requires read access to the dashboard's system, if it has one. Public dashboards are served to anonymous visitors by `getPublishedDashboard` at `/dashboards/public/<id>`, without the app chrome. Panels still load with the viewer's own permissions, so an anonymous visitor only sees panel data the anonymous role may read.
+`filterDashboardsForCaller` applies it to every read (`listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getHomePins`) and additionally requires read access to the dashboard's system, if it has one. Public dashboards are served to anonymous visitors by `getPublishedDashboard` at `/dashboards/public/<id>`, without the app chrome. Panels still load with the viewer's own permissions, so an anonymous visitor only sees panel data the anonymous role may read.
 
 ## Data frames
 
@@ -257,22 +257,22 @@ const href = buildExploreQueryHref({
 
 ## Kiosk variant
 
-`DashboardView` has four variants: `page`, `home`, `public` and `kiosk`. `DashboardPage` renders `kiosk` when `useKioskMode().active` (the view route declares `kiosk: true`): read-only, the title only, no toolbar, no edit or panel actions. The time range comes from the URL through the global scope.
+`DashboardView` has four variants: `page`, `pinned`, `public` and `kiosk`. `pinned` is read-only and renders the grid only (the Home section draws the title and actions); it keeps its own time range from the dashboard's settings, so several pinned dashboards can share Home, and opening a panel goes to the dashboard's page. `DashboardPage` renders `kiosk` when `useKioskMode().active` (the view route declares `kiosk: true`): read-only, the title only, no toolbar, no edit or panel actions. The time range comes from the URL through the global scope.
 
 ## Contracts and access
 
-The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getPublishedDashboard`, `createDashboard`, `updateDashboard`, `deleteDashboard`, and the home procedures `getHomeDashboard`, `setMyHomeDashboard`, `resetMyHomeDashboard` and `setGlobalHomeDashboard`. Access rules:
+The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboardsForSystem`, `getDashboard`, `getPublishedDashboard`, `createDashboard`, `updateDashboard`, `deleteDashboard`, and the Home pin procedures `getHomePins`, `setMyHomePins`, `resetMyHomePins` and `setGlobalHomePins`. Access rules:
 
 | Rule | Default | Grants |
 |------|---------|--------|
 | `dashboards.dashboard.read` | Yes | View dashboards shared with signed-in users or your roles |
 | `dashboards.dashboard.manage` | No | Create, edit and delete any dashboard |
-| `dashboards.home.manage` | No | Set the organization-wide home dashboard (an admin setting, separate from building dashboards) |
+| `dashboards.home.manage` | No | Pin dashboards to Home for everyone (an admin setting, separate from building dashboards) |
 | `dashboards.published.read` | Yes (also anonymous) | View public dashboards without signing in |
 
 `createDashboard` is parent-gated on `catalog.system`: a team that manages the system may create a dashboard for it, and the chosen team becomes the owner. A global dashboard (no `systemId`) needs the global manage rule or a dashboards create grant. `updateDashboard` and `deleteDashboard` use `idParam`, so a team grant on the dashboard is enough.
 
-`getHomeDashboard` resolves the caller's own choice, else the organization-wide one, else `null` (the built-in layout), skipping any choice the caller cannot view (`resolveHomeDashboard`). `setGlobalHomeDashboard` is deliberately global-only and needs `dashboards.home.manage`; choosing or resetting your own home (`setMyHomeDashboard`, `resetMyHomeDashboard`) needs only a signed-in account. `listDashboards` and `getDashboard` also answer team-grant-only callers (post-filtered to the dashboards their team may see). `getPublicAccessGaps` reports the data sources of a dashboard that a guest cannot use because the Anonymous role lacks a capability; the editor and the `propose` dry run show it as a warning. Every data source spec declares `requiredCapabilities` explicitly (no inference).
+`getHomePins` resolves the caller's own list when they have one (an empty list included), else the default pins, else none (`resolveHomePins`), skipping any dashboard the caller cannot view. `setMyHomePins` and `setGlobalHomePins` take the complete ordered list (at most `HOME_MAX_PINS`, 20) and reject it, naming every id, when the caller cannot view one. `setGlobalHomePins` is deliberately global-only and needs `dashboards.home.manage`; pinning or resetting your own (`getHomePins`, `setMyHomePins`, `resetMyHomePins`) needs only a signed-in account (`userType: "user"`, no rule). `listDashboards` and `getDashboard` also answer team-grant-only callers (post-filtered to the dashboards their team may see). `getPublicAccessGaps` reports the data sources of a dashboard that a guest cannot use because the Anonymous role lacks a capability; the editor and the `propose` dry run show it as a warning. Every data source spec declares `requiredCapabilities` explicitly (no inference).
 
 ```ts
 createDashboard: proc({

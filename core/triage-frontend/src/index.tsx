@@ -1,6 +1,6 @@
 import {
   AppStatusSlot,
-  HomeViewSlot,
+  HomeSectionSlot,
   IaBadgeSlot,
   createFrontendPlugin,
   extensionScope,
@@ -16,13 +16,14 @@ import { triageTourContribution } from "@checkstack/triage-common";
 
 const ext = extensionScope(pluginMetadata);
 
-
 /**
  * Home (`/`): the triage queue, the Home sidebar badge and the live favicon.
  * Triage is a platform plugin: everything it shows comes from
  * `triage.getIssues` / `getIssueCount` / `getMyTasks`, which domain plugins
- * feed on the backend. The shell renders Home's views from `HomeViewSlot`;
- * triage's own routes are the wall-link pages (Settings > Organization > Wall
+ * feed on the backend. Triage contributes Home's first section ("Needs
+ * attention", `HomeSectionSlot` order 0), which plugins extend through the
+ * `TriageSummarySlot` / `TriageGroupActionsSlot` / `TriageGroupDetailSlot`
+ * slots of `@checkstack/triage-common`; triage's own routes are the wall-link pages (Settings > Organization > Wall
  * links, and the anonymous wall a link opens). Live updates come from the plugin's own
  * `TRIAGE_ISSUES_CHANGED` signal (auto-invalidates `[[triage]]` queries).
  */
@@ -56,11 +57,10 @@ export const triagePlugin = createFrontendPlugin({
   },
   tour: { contribution: triageTourContribution },
   extensions: [
-    ext.slot(HomeViewSlot, {
-      id: "home-view",
+    ext.slot(HomeSectionSlot, {
+      id: "home-section",
       metadata: {
         id: "triage",
-        title: "Triage",
         order: 0,
         accessRule: triageAccess.issues,
       },

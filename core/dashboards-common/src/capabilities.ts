@@ -16,9 +16,10 @@ import { catalogCapabilities } from "@checkstack/catalog-common";
  *   Not public-safe: the signed-in list and the per-dashboard visibility
  *   (team, signed-in, roles) are enforced on top.
  * - `build` (edit): create, edit and delete dashboards (team-scopable).
- * - `setHome` (admin): choose the organization-wide home dashboard everybody
- *   sees. Personal state (`setMyHomeDashboard`, `resetMyHomeDashboard`) needs no
- *   rule: any signed-in user may pin a dashboard they can already view.
+ * - `setHome` (admin): pin dashboards to Home for everyone (the default pins
+ *   of users without their own). Personal pins (`setMyHomePins`,
+ *   `resetMyHomePins`) need no rule: any signed-in user may pin dashboards
+ *   they can already view.
  */
 export const dashboardsCapabilities = defineCapabilities(pluginMetadata, {
   viewPublished: {
@@ -49,9 +50,9 @@ export const dashboardsCapabilities = defineCapabilities(pluginMetadata, {
     scopedBy: { type: "catalog.system", via: "systemId" },
   },
   setHome: {
-    title: "Set the home dashboard",
+    title: "Pin dashboards for everyone",
     description:
-      "Choose the dashboard everyone sees on Home unless they pick their own.",
+      "Choose the dashboards everyone sees on Home unless they pinned their own.",
     level: "admin",
     rules: [dashboardsAccess.home],
     requires: ["build"],

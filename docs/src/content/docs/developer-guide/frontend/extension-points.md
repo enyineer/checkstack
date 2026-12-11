@@ -490,7 +490,7 @@ headless components on `ShellHeadlessSlot` and top bar controls on
 
 ##### Start-page sections are dashboard widgets
 
-A `DashboardSlot` extension is a section of the start page. The dashboards plugin also offers every such section as a **widget** that users place on any dashboard, including their home dashboard. Describe the section in its metadata so the widget picker can label it; all fields are optional:
+A `DashboardSlot` extension is a section of the start page. The dashboards plugin also offers every such section as a **widget** that users place on any dashboard, including the ones they pin to Home. Describe the section in its metadata so the widget picker can label it; all fields are optional:
 
 ```typescript
 ext.dashboardWidget({
@@ -506,34 +506,30 @@ ext.dashboardWidget({
 
 A widget is sized to its content on view, so render nothing (return `null`) when there is nothing to show and it takes no space.
 
-##### Home views
+##### Home sections
 
-Home (`/`) shows one **view** at a time, contributed through `HomeViewSlot` (`@checkstack/frontend-api`). The triage plugin contributes the triage queue (`triage`, order 0) and the dashboards plugin the configurable home dashboard (`dashboard`, order 10).
+Home (`/`) is a stack of **sections**, contributed through `HomeSectionSlot` (`@checkstack/frontend-api`). Home renders every section the visitor may see, ordered by `order`, under the `HomeTopSlot` cards. The triage plugin contributes what needs attention (`triage`, order 0) and the dashboards plugin the dashboards the user pinned (`pinned-dashboards`, order 100).
 
 ```typescript
-import { extensionScope, HomeViewSlot } from "@checkstack/frontend-api";
+import { extensionScope, HomeSectionSlot } from "@checkstack/frontend-api";
 
 const ext = extensionScope(pluginMetadata);
 
-ext.slot(HomeViewSlot, {
-  id: "home-view",
-  // `id` goes into the URL (`/?view=board`); lower `order` comes first.
-  // `accessRule` (optional) hides the view from visitors who lack it.
-  metadata: { id: "board", title: "Board", order: 20, accessRule: myAccess.board.read },
-  load: () => import("./BoardHome").then((m) => ({ default: m.BoardHome })),
+ext.slot(HomeSectionSlot, {
+  id: "home.on-call",
+  // Lower `order` comes first; leave room between sections.
+  // `accessRule` (optional) hides the section from visitors who lack it.
+  metadata: { id: "on-call", order: 50, accessRule: myAccess.rota.read },
+  load: () => import("./OnCallSection").then((m) => ({ default: m.OnCallSection })),
 });
-
-// The view receives the "Triage | Dashboard | Board" switch as `viewSwitch`
-// (null when only one view is installed) and renders it in its header.
-export const BoardHome: React.FC<SlotContext<typeof HomeViewSlot>> = ({ viewSwitch }) => (
-  <PageLayout title="Board" actions={viewSwitch}>...</PageLayout>
-);
 ```
 
-The shell only offers the views the visitor may see: a view with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). Among those, it picks the view from `?view=<id>`, else the view the user saved on the server (`triage.getHomePreferences`, per user), else the lowest `order`. The triage view declares `triage.issues.read`, so a guest without it gets the Dashboard view. Choosing a view in the switch calls `triage.setHomePreferences`; a `?view=` link never overwrites the saved choice. With no view installed, `/` renders the `DashboardSlot` sections stacked by priority.
+A section renders its own heading and returns `null` when it has nothing to show, so it takes no space. A section with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
+
+To add rows, chips or actions to the triage list itself, use the triage slots and the backend issue sources described in [Triage](/checkstack/developer-guide/backend/triage/).
 
 > [!WARNING]
-> `HomePageSlot` was removed. A plugin that still fills it no longer compiles; contribute a `HomeViewSlot` view instead.
+> `HomeViewSlot` and the Home view switch (`?view=`) were removed. Contribute a `HomeSectionSlot` section instead. `HomePageSlot` was removed earlier.
 
 #### Plugin-Defined Slots
 
@@ -569,6 +565,36 @@ export const CatalogSystemActionsSlot = createSlot<{
 > example the health-check count badge). Fetch a bulk endpoint keyed on the whole
 > array from each row; because every row passes the same ids, the queries dedupe
 > to a single request rather than fanning out one request per system.
+
+##### Triage Home table slots
+
+Home's "Needs attention" table is extended from `@checkstack/triage-common`, so a plugin adds to it without triage importing the plugin:
+
+| Slot | Id | Context | Renders |
+| --- | --- | --- | --- |
+| `TriageSummarySlot` | `triage.home.summary` | `TriageSummaryContext`: `{ scope, environmentId }` | Extra items in the summary strip, after the Critical / Degraded / Watch / Healthy counts. |
+| `TriageGroupActionsSlot` | `triage.home.groupActions` | `TriageGroupContext`: `{ group }` | Extra buttons in an EXPANDED row, next to Acknowledge and Snooze. |
+| `TriageGroupDetailSlot` | `triage.home.groupDetail` | `TriageGroupContext`: `{ group }` | Extra content at the bottom of an EXPANDED row. |
+
+```typescript
+import { createSlotExtension } from "@checkstack/frontend-api";
+import {
+  TriageGroupDetailSlot,
+  type TriageGroupContext,
+} from "@checkstack/triage-common";
+
+const Runbook = ({ group }: TriageGroupContext) =>
+  group.systemHref ? (
+    <p className="px-3.5 py-2 text-sm">Runbook for {group.systemName}</p>
+  ) : null;
+
+createSlotExtension(TriageGroupDetailSlot, {
+  id: "runbooks.home-row",
+  component: Runbook,
+});
+```
+
+The row slots mount only for expanded rows and get one memoized context per group, so a filler re-renders only when its group changes. Keep them lean: gate actions on your own contract (`useGatedMutation`) and never fetch per row. To add problems to the table, contribute a backend issue source (`triageIssuesExtensionPoint`, see [Triage](/checkstack/developer-guide/backend/triage/)) instead of a slot.
 
 ##### `CatalogBrowseHealthSlot` (bulk health rollup)
 

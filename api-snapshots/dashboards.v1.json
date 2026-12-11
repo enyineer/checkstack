@@ -641,249 +641,155 @@
         ]
       }
     },
-    "getHomeDashboard": {
+    "getHomePins": {
       "input": null,
       "operationType": "query",
       "output": {
         "additionalProperties": false,
         "properties": {
-          "dashboard": {
-            "anyOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "createdAt": {},
-                  "createdBy": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "id": {
-                    "type": "string"
-                  },
-                  "panels": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "gridPos": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "h": {
-                              "maximum": 60,
-                              "minimum": 1,
-                              "type": "integer"
-                            },
-                            "w": {
-                              "maximum": 24,
-                              "minimum": 1,
-                              "type": "integer"
-                            },
-                            "x": {
-                              "maximum": 23,
-                              "minimum": 0,
-                              "type": "integer"
-                            },
-                            "y": {
-                              "maximum": 10000,
-                              "minimum": 0,
-                              "type": "integer"
-                            }
-                          },
-                          "required": [
-                            "x",
-                            "y",
-                            "w",
-                            "h"
-                          ],
-                          "type": "object"
-                        },
-                        "id": {
-                          "maxLength": 64,
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        "options": {
-                          "additionalProperties": {},
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "type": "object"
-                        },
-                        "queries": {
-                          "items": {
-                            "additionalProperties": false,
-                            "properties": {
-                              "dataSourceId": {
-                                "maxLength": 255,
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "hidden": {
-                                "type": "boolean"
-                              },
-                              "legend": {
-                                "maxLength": 200,
-                                "type": "string"
-                              },
-                              "query": {
-                                "additionalProperties": {},
-                                "propertyNames": {
-                                  "type": "string"
-                                },
-                                "type": "object"
-                              },
-                              "refId": {
-                                "maxLength": 16,
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "systemId": {
-                                "maxLength": 255,
-                                "minLength": 1,
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "refId",
-                              "dataSourceId",
-                              "query",
-                              "hidden"
-                            ],
-                            "type": "object"
-                          },
-                          "maxItems": 10,
-                          "type": "array"
-                        },
-                        "type": {
-                          "maxLength": 128,
-                          "minLength": 1,
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "type",
-                        "title",
-                        "gridPos",
-                        "queries",
-                        "options"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  "settings": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "refreshSeconds": {
-                        "maximum": 86400,
-                        "minimum": 0,
-                        "type": "integer"
-                      },
-                      "timeRange": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "from": {
-                            "maxLength": 64,
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "to": {
-                            "maxLength": 64,
-                            "minLength": 1,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "from",
-                          "to"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "timeRange",
-                      "refreshSeconds"
-                    ],
-                    "type": "object"
-                  },
-                  "systemId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "tags": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "updatedAt": {},
-                  "visibility": {
-                    "enum": [
-                      "team",
-                      "authenticated",
-                      "roles",
-                      "public"
-                    ],
-                    "type": "string"
-                  },
-                  "visibleRoleIds": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  }
+          "dashboards": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "createdBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
-                "required": [
-                  "id",
-                  "systemId",
-                  "title",
-                  "description",
-                  "tags",
-                  "visibility",
-                  "visibleRoleIds",
-                  "createdBy",
-                  "createdAt",
-                  "updatedAt",
-                  "panels",
-                  "settings"
-                ],
-                "type": "object"
+                "id": {
+                  "type": "string"
+                },
+                "panelCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {},
+                "visibility": {
+                  "enum": [
+                    "team",
+                    "authenticated",
+                    "roles",
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "visibleRoleIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
               },
-              {
-                "type": "null"
-              }
-            ]
+              "required": [
+                "id",
+                "systemId",
+                "title",
+                "description",
+                "tags",
+                "visibility",
+                "visibleRoleIds",
+                "panelCount",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
-          "globalDashboardId": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "globalDashboards": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "createdBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "panelCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {},
+                "visibility": {
+                  "enum": [
+                    "team",
+                    "authenticated",
+                    "roles",
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "visibleRoleIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "systemId",
+                "title",
+                "description",
+                "tags",
+                "visibility",
+                "visibleRoleIds",
+                "panelCount",
+                "createdBy",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "source": {
             "enum": [
               "user",
               "global",
-              "default"
+              "none"
             ],
             "type": "string"
-          },
-          "userDashboardId": {
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [
           "source",
-          "userDashboardId",
-          "globalDashboardId",
-          "dashboard"
+          "dashboards",
+          "globalDashboards"
         ],
         "type": "object"
       }
@@ -1352,7 +1258,7 @@
         "type": "object"
       }
     },
-    "resetMyHomeDashboard": {
+    "resetMyHomePins": {
       "input": null,
       "operationType": "mutation",
       "output": {
@@ -1368,24 +1274,21 @@
         "type": "object"
       }
     },
-    "setGlobalHomeDashboard": {
+    "setGlobalHomePins": {
       "input": {
         "properties": {
-          "dashboardId": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "dashboardIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
           }
         },
         "required": [
-          "dashboardId"
+          "dashboardIds"
         ],
         "type": "object"
       },
@@ -1403,17 +1306,21 @@
         "type": "object"
       }
     },
-    "setMyHomeDashboard": {
+    "setMyHomePins": {
       "input": {
         "properties": {
-          "dashboardId": {
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
+          "dashboardIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
           }
         },
         "required": [
-          "dashboardId"
+          "dashboardIds"
         ],
         "type": "object"
       },

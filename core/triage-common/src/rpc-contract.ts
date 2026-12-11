@@ -191,7 +191,7 @@ export const triageContract = {
     ai: {
       effect: "read",
       description:
-        "Get the current user's Home preferences: which Home view they chose (triage or dashboard) and which triage scope (starred, teams for My teams, or all). Null means nothing was chosen yet. Each user only ever reads their own.",
+        "Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all). Null means nothing was chosen yet. Each user only ever reads their own.",
     },
   }).output(GetHomePreferencesOutputSchema),
 
@@ -201,7 +201,7 @@ export const triageContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change the current user's Home preferences: the Home view (triage or dashboard) and/or the triage scope (starred, teams for My teams, or all). Only the fields you pass change. It decides what the Home page, the Home badge and the browser tab icon show for this user on every device. Read the current values with {{tool:triage.getHomePreferences}}.",
+        "Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all). It decides what the Home page, the Home badge and the browser tab icon show for this user on every device. Read the current values with {{tool:triage.getHomePreferences}}.",
     },
   })
     .input(SetHomePreferencesInputSchema)

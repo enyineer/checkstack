@@ -166,7 +166,7 @@ Every part of the view lives in the URL, so a filtered view is a shareable link:
 Systems has no separate management page: management is a mode of the landing page. If you can edit at least one system, through a global rule or a team grant, Checkstack shows you these entry points:
 
 - **Systems page header.** **Configure** switches the page to configure mode, with bulk actions, edit, clone and delete per row and the environment chips; **Done** switches back. If you can also create systems, **Add system** opens the create dialog directly.
-- **Home, Dashboard view.** The **System health** widget links to the same configure mode. On an empty install, **Add your first system** takes you straight to the create dialog.
+- **System health widget.** On any dashboard, the **System health** widget links to the same configure mode. On an empty install, **Add your first system** takes you straight to the create dialog.
 - **System page.** If you can edit the system, its **Settings** tab edits the name, description and custom fields (**Edit system**), contacts, links, team access and notifications. Systems managed by GitOps show a lock banner instead, because they are edited in Git.
 
 Read-only viewers see none of these buttons. To get edit access to a team's systems, ask a team admin for a grant (see [Teams and access](/checkstack/user-guide/concepts/teams-and-access/)).

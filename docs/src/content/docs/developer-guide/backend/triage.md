@@ -11,7 +11,7 @@ Triage is the platform plugin that answers "what needs attention right now" acro
 | --- | --- |
 | `@checkstack/triage-common` | The RPC contract (`triageContract`, `TriageApi`), zod schemas, severity helpers, access rules, the `TRIAGE_ISSUES_CHANGED` signal and the AI result projection. |
 | `@checkstack/triage-backend` | The plugin, the three extension points, the aggregation rules, the per-source gate, acknowledgement/snooze storage and helpers for contributors (`withTriageNotify`, `filterAccessibleIds`, `createLinkedStreamTriageSource`, `signalToDraft`). |
-| `@checkstack/triage-frontend` | Home's default view (the triage queue, a `HomeViewSlot` filler, and the wall screen in kiosk mode), the Home sidebar badge (`IaBadgeSlot`), the live favicon source (`AppStatusSlot`), Settings > Organization > Wall links and the anonymous wall page (`/triage/wall`). |
+| `@checkstack/triage-frontend` | Home's first section ("Needs attention", a `HomeSectionSlot` filler at order 0, and the wall screen in kiosk mode), the Home sidebar badge (`IaBadgeSlot`), the live favicon source (`AppStatusSlot`), Settings > Organization > Wall links and the anonymous wall page (`/triage/wall`). |
 
 ## Contribute an issue source
 
@@ -155,14 +155,43 @@ Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes
 
 | Piece | Reads | Notes |
 | --- | --- | --- |
-| `HomeTriagePage` (`HomeViewSlot`, view `triage`, order 0) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks` | Scope from `?scope=` (this visit only), else the saved scope (`getHomePreferences`), else the server default. Renders a skeleton until the saved scope resolves, and the scope switch only once the first answer lists the available scopes. Environment from `useGlobalScope()`. |
+| `HomeTriagePage` (`HomeSectionSlot`, section `triage`, order 0) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks` | Scope from `?scope=` (this visit only), else the saved scope (`getHomePreferences`), else the server default. Renders a skeleton until the saved scope resolves, and the scope switch only once the first answer lists the available scopes. Environment from `useGlobalScope()`. |
 | `HomeIssueBadge` (`IaBadgeSlot`, node `home`) | `getIssueCount({ scope })` | Unacknowledged, not snoozed systems; glyph in the worst status. The scope is the SAVED one, never the URL's, and the query waits for it. |
 | `TriageFaviconStatusSource` (`AppStatusSlot`) | the same `getIssueCount` query | Reports `worstStatus` under source id `triage`. |
-| `HomePreferencesSynchronizer` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences` | Imports this browser's old localStorage choices once. |
+| `HomePreferencesSynchronizer` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences` | Imports this browser's old localStorage scope once. |
 
 - **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's gate admits (operate rule plus read access to the system). **Snooze** is hidden for anonymous visitors. **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
 - Every query belongs to the triage plugin, so `TRIAGE_ISSUES_CHANGED` invalidates them through the signal auto-invalidator; the page also refetches every 60 s as a safety net.
-- The page has no animations, so it needs no `isLowPower` fallback.
+- The problems render as ONE table (`TriageTable`): a row per group, worst first, with Status, System, Issues (up to three issue chips, then "+N", and "+N downstream"), Since and Owner (owning team, "Acked by X"). A row or its chevron (a `<button aria-expanded aria-controls>`) expands it inline into `TriageGroupDetails`: actions, downstream note, the issue list. With one or two groups the rows start expanded (`isRowExpanded`); the expanded state is local UI state keyed by system id. Below `md` the rows render as stacked cards.
+- The summary strip (`TriageSummaryStrip`) counts the groups by worst tone in the shared buckets of `@checkstack/triage-common` (`TRIAGE_TONE_BUCKETS`, `countGroupsByTone`: error = critical, warn = degraded, info = watch), the same buckets the `dashboard.system-health` widget reads. Each count toggles a filter on the rows; the healthy count links to the Systems area.
+- Column widths are data (`TRIAGE_TABLE_COLUMNS`), and the table gets a `min-width` from `tableMinWidth`, so it scrolls sideways instead of squeezing columns. The chevron rotation is the only transition and is off when `isLowPower`.
+
+### Extend the Home table
+
+Plugins extend the table from the frontend through three slots of `@checkstack/triage-common`, without triage knowing them:
+
+| Slot | Context | Renders |
+| --- | --- | --- |
+| `TriageSummarySlot` (`triage.home.summary`) | `{ scope, environmentId }` | Extra items in the summary strip, after the counts. |
+| `TriageGroupActionsSlot` (`triage.home.groupActions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
+| `TriageGroupDetailSlot` (`triage.home.groupDetail`) | `{ group }` | Extra content at the bottom of an expanded row. |
+
+The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssuesExtensionPoint` (above), or a task through `triageTasksExtensionPoint`.
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TriageGroupActionsSlot, type TriageGroupContext } from "@checkstack/triage-common";
+import { Button } from "@checkstack/ui";
+
+const PageOnCall = ({ group }: TriageGroupContext) => (
+  <Button variant="secondary" size="sm">Page on-call for {group.systemName}</Button>
+);
+
+createSlotExtension(TriageGroupActionsSlot, {
+  id: "oncall.page-from-home",
+  component: PageOnCall,
+});
+```
 
 ```tsx
 const { data } = client.getIssues.useQuery(
@@ -173,21 +202,24 @@ const { data } = client.getIssues.useQuery(
 
 ## Home preferences
 
-The Home view (`triage` or `dashboard`) and the triage scope are saved per user, so they follow the user across browsers and the badge and favicon agree on every device.
+The triage scope is saved per user, so it follows the user across browsers and the badge and favicon agree on every device. Home has no saved view: it stacks every `HomeSectionSlot` section, so the former `view` field, `HomeViewIdSchema` and the `triage_home_preferences.view` column are gone.
 
 ```ts
-// getHomePreferences (query) and setHomePreferences (partial mutation)
+// getHomePreferences (query) and setHomePreferences (mutation)
 interface HomePreferences {
-  view: string | null;                          // a HomeViewSlot id, null = never chosen
   scope: "starred" | "teams" | "all" | null;    // null = the server default applies
   saved: boolean;                               // false = nothing chosen yet
 }
+// setHomePreferences input
+interface SetHomePreferencesInput {
+  scope: "starred" | "teams" | "all";
+}
 ```
 
-- Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behaviour is pinned by `home-preferences.test.ts` (own versus another user, partial update, non-user callers).
-- Storage is `triage_home_preferences` (one Postgres row per user, nullable columns), removed with the user (`userDeleted`).
-- Precedence on Home is a valid `?view=` / `?scope=` for that visit, else the saved value, else the default (`resolveEffectiveHomePreferences`). Only the switch saves; a link never does.
-- The first signed-in load imports the old `checkstack.home.view` and `checkstack.home.scope` localStorage values once when the server has nothing saved (`planHomePreferencesImport`, flag `checkstack.home.preferences-imported`), then removes them. localStorage is not read afterwards.
+- Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behaviour is pinned by `home-preferences.test.ts` (own versus another user, non-user callers).
+- Storage is `triage_home_preferences` (one Postgres row per user, nullable `scope`), removed with the user (`userDeleted`).
+- Precedence on Home is a valid `?scope=` for that visit, else the saved value, else the default (`resolveEffectiveHomePreferences`). Only the scope switch saves; a link never does.
+- The first signed-in load imports the old `checkstack.home.scope` localStorage value once when the server has nothing saved (`planHomePreferencesImport`, flag `checkstack.home.preferences-imported`), then removes it. localStorage is not read afterwards.
 - Anonymous visitors have no saved preference; their choice lives in the URL.
 
 ## Wall screen and timelines

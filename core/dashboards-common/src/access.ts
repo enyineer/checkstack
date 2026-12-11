@@ -11,15 +11,15 @@ export const dashboardsResource = defineResource(pluginMetadata, "dashboard", {
 });
 
 /**
- * The organization-wide home dashboard (everyone's start page unless they pick
- * their own). A different noun than `dashboard`: changing what every user sees
- * on Home is a settings decision (admin), not dashboard building (edit).
- * Global-only.
+ * The organization's default Home pins (the dashboards everyone sees on Home
+ * unless they pinned their own). A different noun than `dashboard`: changing
+ * what every user sees on Home is a settings decision (admin), not dashboard
+ * building (edit). Global-only.
  */
 export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
   resource: "home",
   level: "manage",
-  description: "Set the organization-wide home dashboard",
+  description: "Pin dashboards to Home for everyone",
 });
 
 /**

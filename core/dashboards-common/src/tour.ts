@@ -25,14 +25,14 @@ export const dashboardsTourContribution = defineTourContribution({
       {
         id: "list",
         title: "Open dashboards",
-        text: "Explore, Dashboards lists the dashboards you can see. Open one to read its charts, and pick one as your Home view if you like.",
+        text: "Explore, Dashboards lists the dashboards you can see. Open one to read its charts, and pin the ones you check often to your Home.",
         anchor: navAnchor(dashboardsRoutes.routes.list),
         route: dashboardsRoutes.routes.list,
       },
       {
         id: "home",
-        title: "Use one as home",
-        text: "On Home, switch to a dashboard view to see your own layout instead of the triage list.",
+        title: "Pin your dashboards",
+        text: "Home shows what needs attention first. Below it, add the dashboards you want to see every day, in the order you like.",
         anchor: navAnchor(IaNodes.home),
       },
       ],
@@ -53,7 +53,7 @@ export const dashboardsTourContribution = defineTourContribution({
       {
         id: "share",
         title: "Share it",
-        text: "Publish a dashboard to the people who should see it, or set it as the Home view for everyone.",
+        text: "Publish a dashboard to the people who should see it, or pin it to Home for everyone.",
         anchor: navAnchor(dashboardsRoutes.routes.list),
       },
       ],

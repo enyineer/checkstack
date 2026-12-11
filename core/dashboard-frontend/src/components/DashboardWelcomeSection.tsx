@@ -12,13 +12,27 @@ import { showGuestSignInCard } from "./guest-home.logic";
 import { Lightbulb, LogIn } from "lucide-react";
 
 /**
- * Dashboard section: welcome banner and queue-lag alert. The first-run
+ * Top of Home (and the "Welcome" dashboard widget): welcome banner,
+ * queue-lag alert and the guest sign-in card. The first-run
  * "getting started" guidance lives in the welcome tour (the "First steps"
  * chapter), not here.
  *
  * Registered as a DashboardSlot extension with priority 0 so it renders first.
  */
-export const DashboardWelcomeSection: React.FC = () => {
+export const DashboardWelcomeSection: React.FC = () => (
+  <HomeNotices showWelcomeTip />
+);
+
+/**
+ * The top of Home: the queue-lag alert and, for a guest who cannot see the
+ * triage list, the sign-in card. The welcome tip is left out there because
+ * the welcome tour card on Home already greets new users.
+ */
+export const HomeTopNotices: React.FC = () => <HomeNotices showWelcomeTip={false} />;
+
+const HomeNotices: React.FC<{ showWelcomeTip: boolean }> = ({
+  showWelcomeTip,
+}) => {
   const navigate = useNavigate();
   // The welcome tip talks to someone setting Checkstack up ("add a system in
   // the Catalog"); an anonymous visitor cannot act on it.
@@ -35,7 +49,7 @@ export const DashboardWelcomeSection: React.FC = () => {
       {/*
         Guests see only what an admin granted to the Anonymous role (nothing by
         default), so Home would otherwise be an empty page with no way forward.
-        A guest who may View issues gets the triage Home view instead.
+        A guest who may View issues sees the triage list instead.
       */}
       {showGuestSignInCard({
         sessionLoading,
@@ -56,7 +70,7 @@ export const DashboardWelcomeSection: React.FC = () => {
         />
       )}
 
-      {isAuthenticated && (
+      {isAuthenticated && showWelcomeTip && (
       <TipBanner
         plugin={dashboardTipMetadata}
         id="welcome"
@@ -67,17 +81,17 @@ export const DashboardWelcomeSection: React.FC = () => {
         readOnly={{
           description: (
             <>
-              This is your dashboard. It surfaces only the systems that need
-              attention right now - everything healthy stays out of your way.
+              This is Home. It lists only the systems that need attention
+              right now - everything healthy stays out of your way.
             </>
           ),
         }}
         title="Welcome to Checkstack"
         description={
           <>
-            This is your dashboard. It surfaces only the systems that need
-            attention right now - everything healthy stays out of your way. To
-            bring it to life, add a system in the <strong>Catalog</strong>,
+            This is Home. It lists only the systems that need attention right
+            now - everything healthy stays out of your way. To bring it to
+            life, add a system in the <strong>Catalog</strong>,
             then attach a health check to it.
           </>
         }

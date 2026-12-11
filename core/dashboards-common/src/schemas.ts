@@ -141,7 +141,7 @@ export const CreateDashboardInputSchema = z.object({
     .max(200)
     .optional()
     .describe(
-      "The catalog system the dashboard belongs to. Omit for a global dashboard (for example a home dashboard) whose panels each pick their own system.",
+      "The catalog system the dashboard belongs to. Omit for a global dashboard (for example an overview pinned to Home) whose panels each pick their own system.",
     ),
   title: TitleSchema.describe("Dashboard title"),
   description: DescriptionSchema.optional().describe("What the dashboard shows"),
@@ -230,26 +230,41 @@ export function toDashboardExport({
 }
 
 // =============================================================================
-// HOME DASHBOARD
+// HOME PINS
 // =============================================================================
 
-/**
- * Where the caller's home dashboard came from: their own choice, the
- * organization-wide default, or neither (the built-in default layout).
- */
-export const HomeDashboardSourceSchema = z.enum(["user", "global", "default"]);
-export type HomeDashboardSource = z.infer<typeof HomeDashboardSourceSchema>;
+/** Hard cap on dashboards pinned to Home per list (yours or the default). */
+export const HOME_MAX_PINS = 20;
 
-export const HomeDashboardSchema = z.object({
-  source: HomeDashboardSourceSchema,
-  /** The caller's personal choice, if any (even when it is not readable). */
-  userDashboardId: z.string().nullable(),
-  /** The organization-wide home dashboard, if any. */
-  globalDashboardId: z.string().nullable(),
-  /** The resolved, readable home dashboard; null means the built-in default. */
-  dashboard: DashboardSchema.nullable(),
+/**
+ * Where the dashboards on the caller's Home come from: their own pin list
+ * (even an empty one), the organization's default pins (they never made their
+ * own), or neither (Home shows no dashboard).
+ */
+export const HomePinsSourceSchema = z.enum(["user", "global", "none"]);
+export type HomePinsSource = z.infer<typeof HomePinsSourceSchema>;
+
+export const HomePinsSchema = z.object({
+  source: HomePinsSourceSchema,
+  /**
+   * The dashboards Home shows below the triage list, in order. Pins the caller
+   * cannot open (any more) are left out.
+   */
+  dashboards: z.array(DashboardSummarySchema),
+  /** The organization's default pins the caller can open, in order. */
+  globalDashboards: z.array(DashboardSummarySchema),
 });
-export type HomeDashboard = z.infer<typeof HomeDashboardSchema>;
+export type HomePins = z.infer<typeof HomePinsSchema>;
+
+export const SetHomePinsInputSchema = z.object({
+  dashboardIds: z
+    .array(ResourceIdSchema)
+    .max(HOME_MAX_PINS)
+    .describe(
+      "Ids of the dashboards to pin, in the order Home shows them. Replaces the whole list; an empty list pins nothing.",
+    ),
+});
+export type SetHomePinsInput = z.infer<typeof SetHomePinsInputSchema>;
 
 // =============================================================================
 // WIDGET PANELS

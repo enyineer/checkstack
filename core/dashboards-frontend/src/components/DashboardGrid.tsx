@@ -21,7 +21,7 @@ import {
   rowsForHeight,
   setWidgetHeightMode,
   widgetHeightMode,
-} from "../lib/home";
+} from "../lib/widget-panels";
 import { collapsedPanelIds, fitLayout } from "../lib/fit-layout";
 import { DashboardPanel, PANEL_DRAG_HANDLE } from "./DashboardPanel";
 import { WidgetPanel, widgetForPanel } from "./WidgetPanel";

@@ -31,7 +31,6 @@ export function useHomeScope(): {
   const urlScope = searchParams.get(SCOPE_PARAM);
   const { scope: requested } = resolveEffectiveHomePreferences({
     saved: preferences,
-    urlView: undefined,
     urlScope,
   });
 

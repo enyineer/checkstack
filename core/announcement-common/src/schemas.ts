@@ -21,7 +21,7 @@ export type AnnouncementVisibility = z.infer<typeof AnnouncementVisibilityEnum>;
 /**
  * Controls where the announcement is displayed.
  * - banner: Global strip above the navbar on every page
- * - dashboard: Card in the dashboard Overview section
+ * - dashboard: Card at the top of Home (and in the Announcements dashboard widget)
  * - both: Displayed in both locations
  */
 export const AnnouncementDisplayModeEnum = z.enum([

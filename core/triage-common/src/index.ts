@@ -15,3 +15,4 @@ export * from "./system-status";
 export * from "./system-signal";
 export * from "./slots";
 export * from "./tour";
+export * from "./health-buckets";

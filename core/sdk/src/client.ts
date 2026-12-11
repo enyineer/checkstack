@@ -2051,7 +2051,7 @@ export interface CheckstackClient {
      */
     createWallLink: InferClient<typeof TriageApi>["createWallLink"];
     /**
-     * Get the current user's Home preferences: which Home view they chose (triage or dashboard) and which triage scope (starred, teams for My teams, or all).
+     * Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all).
      */
     getHomePreferences: InferClient<typeof TriageApi>["getHomePreferences"];
     /**
@@ -2088,7 +2088,7 @@ export interface CheckstackClient {
      */
     searchWallLinkSystems: InferClient<typeof TriageApi>["searchWallLinkSystems"];
     /**
-     * Change the current user's Home preferences: the Home view (triage or dashboard) and/or the triage scope (starred, teams for My teams, or all).
+     * Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all).
      * Side effects: Writes data.
      */
     setHomePreferences: InferClient<typeof TriageApi>["setHomePreferences"];

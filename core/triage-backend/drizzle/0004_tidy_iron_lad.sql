@@ -1,0 +1,1 @@
+ALTER TABLE "triage_home_preferences" DROP COLUMN "view";

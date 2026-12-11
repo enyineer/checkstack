@@ -7,6 +7,92 @@ Slots and extension points owned by `@checkstack/triage-backend`, `@checkstack/t
 
 ## Frontend slots
 
+### `triage.home.groupActions`
+
+Extra actions of one system in Home's table, next to Acknowledge and Snooze in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and gates itself on its own contract (`useGatedMutation`). Mounted only for expanded rows, so it costs nothing for collapsed ones; keep it lean anyway (no per-row queries; see the performance rule on per-row slot fillers).
+
+- Export: `TriageGroupActionsSlot` from `@checkstack/triage-common`
+- Defined in: `core/triage-common/src/slots.ts`
+- Context: `TriageGroupContext`
+
+Context (`TriageGroupContext`):
+
+```ts
+/** The system's group as `triage.getIssues` returned it. The same object reference while the group is unchanged, so fillers re-render only when it does. */
+group: TriageGroup;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TriageGroupActionsSlot } from "@checkstack/triage-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TriageGroupActionsSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: TriageGroupContext
+});
+```
+
+### `triage.home.groupDetail`
+
+Extra content at the bottom of an EXPANDED row of Home's table, below the system's issue list (a runbook link, a recent deploy, an on-call name). A filler renders nothing when it has nothing to say. Mounted only for expanded rows.
+
+- Export: `TriageGroupDetailSlot` from `@checkstack/triage-common`
+- Defined in: `core/triage-common/src/slots.ts`
+- Context: `TriageGroupContext`
+
+Context (`TriageGroupContext`):
+
+```ts
+/** The system's group as `triage.getIssues` returned it. The same object reference while the group is unchanged, so fillers re-render only when it does. */
+group: TriageGroup;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TriageGroupDetailSlot } from "@checkstack/triage-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TriageGroupDetailSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: TriageGroupContext
+});
+```
+
+### `triage.home.summary`
+
+Extra items in the summary strip above Home's "Needs attention" table, after the Critical / Degraded / Watch / Healthy counts. A filler renders one compact inline item (a count, a link) or nothing. The context only changes when the scope or the environment does.
+
+- Export: `TriageSummarySlot` from `@checkstack/triage-common`
+- Defined in: `core/triage-common/src/slots.ts`
+- Context: `TriageSummaryContext`
+
+Context (`TriageSummaryContext`):
+
+```ts
+/** The scope Home shows (Starred / My teams / All). */
+scope: TriageScope;
+/** The top bar's environment; `undefined` = every environment. */
+environmentId: string | undefined;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TriageSummarySlot } from "@checkstack/triage-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TriageSummarySlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: TriageSummaryContext
+});
+```
+
 ### `triage.wallLink.environmentPicker`
 
 The environment picker of the create-wall-link dialog. The catalog fills it (it owns environments); with no filler the dialog shows no picker and the link covers every environment.

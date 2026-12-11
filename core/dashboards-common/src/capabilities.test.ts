@@ -55,31 +55,28 @@ describe("dashboards capabilities", () => {
     ).toEqual(["dashboards.viewPublished"]);
   });
 
-  test("the organization home dashboard is an admin capability", () => {
+  test("pinning dashboards for everyone is an admin capability", () => {
     expect(dashboardsCapabilities.setHome.level).toBe("admin");
     expect(dashboardsCapabilities.build.level).toBe("edit");
   });
 });
 
 describe("dashboards contract honours team grants", () => {
-  test("list, get and home reads are type-scoped, not global-only", () => {
-    for (const name of [
-      "listDashboards",
-      "getDashboard",
-      "getHomeDashboard",
-    ] as const) {
+  test("list and get reads are type-scoped, not global-only", () => {
+    for (const name of ["listDashboards", "getDashboard"] as const) {
       const ia = metaOf(name).instanceAccess;
       expect(ia?.by).toBe("type");
     }
   });
 
-  test("personal home state needs no rule (any signed-in user)", () => {
-    expect(metaOf("setMyHomeDashboard").access).toEqual([]);
-    expect(metaOf("resetMyHomeDashboard").access).toEqual([]);
+  test("personal home pins need no rule (any signed-in user)", () => {
+    expect(metaOf("getHomePins").access).toEqual([]);
+    expect(metaOf("setMyHomePins").access).toEqual([]);
+    expect(metaOf("resetMyHomePins").access).toEqual([]);
   });
 
-  test("the organization home dashboard is global-only under its own rule", () => {
-    const meta = metaOf("setGlobalHomeDashboard");
+  test("the organization's default pins are global-only under their own rule", () => {
+    const meta = metaOf("setGlobalHomePins");
     expect(meta.access?.[0]?.resource).toBe("home");
     expect(meta.instanceAccess).toEqual({ by: "global" });
   });

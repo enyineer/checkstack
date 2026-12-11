@@ -110,15 +110,11 @@ test.describe("announcements (boot-once)", () => {
     await expect(row.getByText("Active")).toBeVisible();
   });
 
-  test("surfaces the active announcement on the dashboard", async ({
-    page,
-  }) => {
-    // Home opens on the triage view; announcements cards live on the
-    // Dashboard view.
-    await page.goto("/?view=dashboard", { waitUntil: "domcontentloaded" });
+  test("surfaces the active announcement on Home", async ({ page }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    // The dashboard renders active dashboard/both-mode announcements as
-    // compact cards under an "Announcements" section.
+    // Home renders active dashboard/both-mode announcements as compact cards
+    // at the top of the page.
     const card = page.getByRole("button", { name: new RegExp(TITLE) });
     await expect(card).toBeVisible({ timeout: 30_000 });
 

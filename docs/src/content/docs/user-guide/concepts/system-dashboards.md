@@ -86,16 +86,28 @@ If the assistant or your AI client also has a browser and can read images, it ca
 
 Choose **No system (global dashboard)** when you create a dashboard to build one view across systems, for example a team overview or a wall display. Creating a global dashboard needs the global dashboard manage permission (or a team create grant for dashboards).
 
-## Your home dashboard
+## Pin dashboards to Home
 
-[Home](/checkstack/user-guide/concepts/home/) has a **Dashboard** view next to the triage list: switch with **Triage | Dashboard** in its header or open `/?view=dashboard`, and Home remembers the view you picked. Out of the box the Dashboard view shows the built-in layout of widgets. Use the **Home** menu on any dashboard to:
+[Home](/checkstack/user-guide/concepts/home/) shows what needs attention first. Below it, under **Your dashboards**, it shows the dashboards you pinned, in your order. Out of the box nothing is pinned, so Home shows no dashboard until you add one.
 
-- **Use as my home**: show this dashboard in Home's Dashboard view.
-- **Use as home for everyone**: make it the organization-wide home dashboard (needs the global dashboard manage permission).
-- **Choose home dashboard**: pick any dashboard you can view, for you or for everyone.
-- **Reset my home** or **Reset everyone to the built-in home**.
+To pin a dashboard:
 
-Your own choice wins over the organization-wide one. If you lose access to a chosen dashboard, the Dashboard view falls back to the next level. Admins can click **Customize** on the built-in layout to rearrange, remove or add widgets and panels; saving stores it as a global dashboard and makes it everyone's home.
+- On Home, click **Add dashboard** (or **Add another dashboard**) and pick one or more dashboards you can view.
+- On a dashboard's page, open **Pin** and choose **Pin to home**.
+- In **Explore > Dashboards**, click the pin on a dashboard's tile.
+
+Each pinned dashboard shows its title, **Open** (its own page), arrows to move it up or down, and **Unpin**. A pinned dashboard on Home is read only and shows the time range saved with it; open it to edit it or change the range. You can pin up to 20 dashboards.
+
+### Pins for everyone
+
+Admins with the **Pin dashboards for everyone** permission (`dashboards.home.manage`) set the default pins: what users who have not pinned their own dashboards see. Use **Pin for everyone...** on Home to add, order and remove them, or **Pin for everyone** in a dashboard's **Pin** menu.
+
+When your Home shows these default pins, it says "Pinned for everyone by your admins". As soon as you add, move or unpin one, Home saves the result as your own list, and later changes to the default pins no longer apply to you. Click **Reset to the default** to drop your own list and follow the default pins again. Unpinning everything keeps an empty list of your own, so Home then shows no dashboard.
+
+If you lose access to a pinned dashboard, Home leaves it out. Deleting a dashboard removes it from every Home.
+
+> [!NOTE]
+> Before 1.0, Home had a **Dashboard** view with one home dashboard. On upgrade, your own home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first pin for everyone. The built-in default layout is gone; its widgets (Welcome, System health, Recent activity, ...) stay available for any dashboard.
 
 ## Who can view a dashboard
 

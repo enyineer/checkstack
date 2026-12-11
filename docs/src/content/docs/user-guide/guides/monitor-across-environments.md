@@ -129,7 +129,7 @@ This matters because the two are genuinely different situations: a service that 
 
 ### How the fan-out is counted on Home
 
-Home's triage list and the **System health** widget (on Home's Dashboard view, `/?view=dashboard`) report **one issue per failing check and environment**, not one per probe. A check that fans out to three environments where one environment is failing shows one row, for that environment, and the row's environment filter works as you expect. If two environments fail, you see two rows for the check.
+Home's triage list and the **System health** dashboard widget report **one issue per failing check and environment**, not one per probe. A check that fans out to three environments where one environment is failing shows one row, for that environment, and the row's environment filter works as you expect. If two environments fail, you see two rows for the check.
 
 Locations collapse inside an environment. One environment probed from the core and from one satellite is two probes (slices) but at most one row: when only the satellite fails, the row reads **"Unhealthy from EU West (1 of 2 locations)"**. A check with no environments that runs only on the core is one row with no location detail.
 

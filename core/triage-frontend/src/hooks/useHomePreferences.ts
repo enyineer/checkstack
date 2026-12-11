@@ -3,7 +3,7 @@ import { authApiRef } from "@checkstack/auth-frontend/api";
 import { TriageApi } from "@checkstack/triage-common";
 
 /**
- * The signed-in user's saved Home preferences (view and scope), read from the
+ * The signed-in user's saved Home preferences (the triage scope), read from the
  * server. Shared by Home, the sidebar badge and the favicon through one
  * react-query entry, so every surface agrees and a change anywhere (or on
  * another device, after a refetch) reaches all of them.

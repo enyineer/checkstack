@@ -117,46 +117,33 @@ export interface DashboardSectionMetadata {
   defaultSize?: { w: number; h: number };
 }
 
-/** Metadata of a {@link HomeViewSlot} extension. */
-export interface HomeViewMetadata {
-  /**
-   * Stable view id, used in the URL (`/?view=<id>`) and to remember the
-   * user's last choice. Lowercase, e.g. `triage` or `dashboard`.
-   */
+/** Metadata of a {@link HomeSectionSlot} extension. */
+export interface HomeSectionMetadata {
+  /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
   id: string;
-  /** Label in Home's view switch, e.g. "Triage". */
-  title: Text;
-  /** Position in the view switch (lower first). The lowest is the default view. */
+  /**
+   * Position on Home (lower first). The triage list is `0`; the pinned
+   * dashboards are `100`. Leave room between sections for others.
+   */
   order?: number;
   /**
-   * The rule a visitor needs to see this view. Views the visitor lacks it for
-   * are left out of the switch and never chosen, so anonymous visitors fall
-   * through to a view they can see. Omit it for a view everyone may open.
+   * The rule a visitor needs to see this section. Sections the visitor lacks
+   * it for are left out, so a guest without the triage rule still gets the
+   * sections they may see. Omit it for a section everyone may see.
    */
   accessRule?: AccessRule;
 }
 
-/** Context of a {@link HomeViewSlot} extension. */
-export interface HomeViewContext {
-  /**
-   * The view switch ("Triage | Dashboard"), or `null` when only one view is
-   * installed. Render it in your page header, next to your own actions, so
-   * the user can always get to the other views.
-   */
-  viewSwitch: React.ReactNode;
-}
-
 /**
- * A view of the home page (`/`). The shell renders ONE view at a time: the
- * one named by `?view=<id>`, else the user's saved choice (stored on the server, per user),
- * else the view with the lowest `order`, among the views whose `accessRule`
- * the visitor holds. The triage plugin contributes the
- * triage queue (`triage`, order 0); the dashboards plugin contributes the
- * configurable home dashboard (`dashboard`, order 10). With no view at all,
- * `/` renders the {@link DashboardSlot} sections stacked.
+ * A section of the home page (`/`). Home renders EVERY section the visitor
+ * may see, stacked by `order`, under {@link HomeTopSlot}. The triage plugin
+ * contributes what needs attention (`triage`, order 0); the dashboards plugin
+ * contributes the dashboards the user pinned (`pinned-dashboards`, order 100).
+ * With no section at all, `/` renders the {@link DashboardSlot} sections
+ * stacked.
  */
-export const HomeViewSlot = createSlot<HomeViewContext, HomeViewMetadata>(
-  "core.home-view",
+export const HomeSectionSlot = createSlot<undefined, HomeSectionMetadata>(
+  "core.home-section",
 );
 
 /**
@@ -219,7 +206,7 @@ export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
 );
 
 /**
- * Content rendered at the top of Home (`/`), above the active view. Used for
+ * Content rendered at the top of Home (`/`), above its sections. Used for
  * one-time, dismissable cards such as the welcome tour. A filler renders
  * nothing when it has nothing to say.
  */

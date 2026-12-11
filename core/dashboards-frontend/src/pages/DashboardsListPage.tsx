@@ -3,10 +3,12 @@ import { LayoutDashboard, Plus, Search } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { DashboardsApi } from "@checkstack/dashboards-common";
-import { Button, EmptyState, Input, PageLayout } from "@checkstack/ui";
+import { Button, EmptyState, Input, PageLayout, toastSuccess, useToast } from "@checkstack/ui";
 import { DashboardCard } from "../components/DashboardCard";
 import { CreateDashboardDialog } from "../components/CreateDashboardDialog";
 import { groupDashboards } from "../lib/group";
+import { useHomePins } from "../hooks/useHomePins";
+import { addPins, canAddPins, removePin } from "../lib/home-pins";
 
 export const DashboardsListPage: React.FC = () => {
   const client = usePluginClient(DashboardsApi);
@@ -21,6 +23,22 @@ export const DashboardsListPage: React.FC = () => {
   const { data: systemsData } = catalogClient.listSystems.useQuery({});
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const systemNames = useMemo(() => new Map(systems.map((s) => [s.id, s.name])), [systems]);
+
+  // One pins query for the whole page; every tile gets a plain toggle.
+  const home = useHomePins();
+  const toast = useToast();
+  const togglePin = (id: string) => {
+    if (home.pending) return;
+    const pinned = home.pinnedIds.includes(id);
+    if (!pinned && !canAddPins({ ids: home.pinnedIds })) return;
+    const next = pinned
+      ? removePin({ ids: home.pinnedIds, id })
+      : addPins({ ids: home.pinnedIds, add: [id] });
+    void home.saveMine(next).then(
+      () => toastSuccess(toast, pinned ? "Unpinned from your Home" : "Pinned to your Home"),
+      () => {},
+    );
+  };
 
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -79,7 +97,18 @@ export const DashboardsListPage: React.FC = () => {
                 <h2 className="text-sm font-semibold text-muted-foreground">{group.systemName}</h2>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {group.dashboards.map((d) => (
-                    <DashboardCard key={d.id} dashboard={d} />
+                    <DashboardCard
+                      key={d.id}
+                      dashboard={d}
+                      pin={
+                        home.signedIn && !home.loading
+                          ? {
+                              pinned: home.pinnedIds.includes(d.id),
+                              onToggle: () => togglePin(d.id),
+                            }
+                          : undefined
+                      }
+                    />
                   ))}
                 </div>
               </section>

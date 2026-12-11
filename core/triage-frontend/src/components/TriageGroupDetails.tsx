@@ -1,31 +1,25 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router";
-import type { StatusOrNeutral } from "@checkstack/common";
-import type { TriageGroup, TriageIssue } from "@checkstack/triage-common";
-import { Button, StatusGlyph, cn } from "@checkstack/ui";
+import { ExtensionSlot } from "@checkstack/frontend-api";
+import {
+  TriageGroupActionsSlot,
+  TriageGroupDetailSlot,
+  type TriageGroup,
+  type TriageGroupContext,
+  type TriageIssue,
+} from "@checkstack/triage-common";
+import { Button, cn } from "@checkstack/ui";
 import {
   KIND_LABEL,
   acknowledgementText,
   ageText,
   downstreamText,
-  groupMetaText,
   isQualifiedRuleGranted,
   issueFoldText,
   primaryAction,
 } from "../logic/group.logic";
 import { snoozedUntilText } from "../logic/snooze.logic";
 import { AcknowledgeButton, SnoozeMenu } from "./GroupActions";
-
-/** Top rule of a group card in its worst status colour (structure, not fill). */
-const TOP_BORDER_CLASSES: Readonly<Record<StatusOrNeutral, string>> = {
-  up: "border-t-status-up",
-  degraded: "border-t-status-degraded",
-  down: "border-t-status-down",
-  maintenance: "border-t-status-maintenance",
-  nodata: "border-t-status-nodata",
-  paused: "border-t-border-strong",
-  neutral: "border-t-border-strong",
-};
 
 const IssueTitle: React.FC<{ issue: TriageIssue; canOpen: boolean }> = ({
   issue,
@@ -92,60 +86,42 @@ const IssueRow: React.FC<{
 };
 
 /**
- * One system on Home: glyph + name + state, the group's actions, then its
- * issues (kind, title, folded count, age). Opaque card (`bg-card`) with a top
- * rule in the worst status colour.
+ * The expanded state of one system on Home: who has it (acknowledgement,
+ * snooze), its actions (primary action, Acknowledge, Snooze, then
+ * {@link TriageGroupActionsSlot} fillers), "Also affects N downstream
+ * systems", every issue (kind, title, folded count, age), then
+ * {@link TriageGroupDetailSlot} fillers. Opaque (`bg-card`) so it reads the
+ * same in the table and in a phone card.
  */
-export const TriageGroupCard: React.FC<{
+export const TriageGroupDetails: React.FC<{
   group: TriageGroup;
   systemNames: ReadonlyMap<string, string>;
   grantedRules: readonly string[];
   now: Date;
-}> = ({ group, systemNames, grantedRules, now }) => {
-  const status: StatusOrNeutral = group.status ?? "neutral";
+  className?: string;
+}> = ({ group, systemNames, grantedRules, now, className }) => {
   const action = primaryAction({ group });
   const downstream = downstreamText({ group });
-  const headingId = `triage-group-${group.systemId}`;
+  // One context object per group reference: the slot's memo bail-out keeps
+  // the fillers from re-rendering while the group is unchanged.
+  const slotContext = useMemo<TriageGroupContext>(() => ({ group }), [group]);
+  const stateNotes = [
+    group.acknowledgement
+      ? acknowledgementText({ acknowledgement: group.acknowledgement, now })
+      : null,
+    group.snoozedUntil
+      ? snoozedUntilText({ until: new Date(group.snoozedUntil), now })
+      : null,
+  ].filter((note): note is string => note !== null);
+
   return (
-    <section
-      aria-labelledby={headingId}
-      className={cn(
-        "rounded-md border border-t-[3px] border-border bg-card",
-        TOP_BORDER_CLASSES[status],
-      )}
-    >
+    <div className={cn("bg-card", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          {status !== "neutral" && <StatusGlyph status={status} size={10} />}
-          <h2 id={headingId} className="text-lg font-semibold">
-            {group.systemHref ? (
-              <Link
-                to={group.systemHref}
-                className="rounded-sm text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {group.systemName}
-              </Link>
-            ) : (
-              group.systemName
-            )}
-          </h2>
+        {stateNotes.length > 0 && (
           <span className="text-sm text-muted-foreground">
-            {groupMetaText({ group, now })}
+            {stateNotes.join(" · ")}
           </span>
-          {group.acknowledgement && (
-            <span className="text-sm text-muted-foreground">
-              {acknowledgementText({
-                acknowledgement: group.acknowledgement,
-                now,
-              })}
-            </span>
-          )}
-          {group.snoozedUntil && (
-            <span className="text-sm text-muted-foreground">
-              {snoozedUntilText({ until: new Date(group.snoozedUntil), now })}
-            </span>
-          )}
-        </div>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {action && (
             <Button asChild variant="secondary" size="sm">
@@ -161,6 +137,7 @@ export const TriageGroupCard: React.FC<{
             systemName={group.systemName}
             snoozed={group.snoozedUntil !== null}
           />
+          <ExtensionSlot slot={TriageGroupActionsSlot} context={slotContext} />
         </div>
       </div>
       {downstream && (
@@ -179,6 +156,7 @@ export const TriageGroupCard: React.FC<{
           />
         ))}
       </ul>
-    </section>
+      <ExtensionSlot slot={TriageGroupDetailSlot} context={slotContext} />
+    </div>
   );
 };

@@ -1,5 +1,5 @@
 import {
-  HomeViewSlot,
+  HomeSectionSlot,
   IaLandingStatSlot,
   createFrontendPlugin,
   extensionScope,
@@ -78,14 +78,16 @@ export default createFrontendPlugin({
           default: m.DashboardsLandingStat,
         })),
     }),
-    // Home's "Dashboard" view: the configurable home dashboard. The triage
-    // queue (triage plugin) is the default view; users switch with
-    // `/?view=dashboard` or the view switch.
-    ext.slot(HomeViewSlot, {
-      id: "home-view",
-      metadata: { id: "dashboard", title: "Dashboard", order: 10 },
+    // Home's "Your dashboards" section, below the triage list: the
+    // dashboards the user pinned (or the ones pinned for everyone). Every
+    // signed-in user may pin; guests see nothing from it.
+    ext.slot(HomeSectionSlot, {
+      id: "pinned-dashboards",
+      metadata: { id: "pinned-dashboards", order: 100 },
       load: () =>
-        import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
+        import("./components/PinnedDashboardsSection").then((m) => ({
+          default: m.PinnedDashboardsSection,
+        })),
     }),
     // Wall links to a dashboard: the create dialog's picker and the kiosk
     // renderer of the anonymous wall page (triage owns the slot).

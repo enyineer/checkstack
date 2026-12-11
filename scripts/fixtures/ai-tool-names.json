@@ -312,6 +312,9 @@
     "automation_getAutomation": {
       "effect": "read"
     },
+    "automation_getAutomationTemplate": {
+      "effect": "read"
+    },
     "automation_getCapabilitySchema": {
       "effect": "read"
     },
@@ -321,10 +324,16 @@
     "automation_getRun": {
       "effect": "read"
     },
+    "automation_getRunRetentionSettings": {
+      "effect": "read"
+    },
     "automation_getRunScopeForReplay": {
       "effect": "read"
     },
     "automation_getScriptContext": {
+      "effect": "read"
+    },
+    "automation_listArtifacts": {
       "effect": "read"
     },
     "automation_listAutomationGroups": {
@@ -357,6 +366,9 @@
     "automation_manualRun": {
       "effect": "mutate"
     },
+    "automation_previewTarget": {
+      "effect": "read"
+    },
     "automation_propose": {
       "effect": "mutate"
     },
@@ -365,6 +377,12 @@
     },
     "automation_resolveActionOptions": {
       "effect": "read"
+    },
+    "automation_searchTargetOptions": {
+      "effect": "read"
+    },
+    "automation_setRunRetentionSettings": {
+      "effect": "mutate"
     },
     "automation_testScript": {
       "effect": "read"
@@ -507,7 +525,7 @@
     "dashboards_getDashboard": {
       "effect": "read"
     },
-    "dashboards_getHomeDashboard": {
+    "dashboards_getHomePins": {
       "effect": "read"
     },
     "dashboards_getPublicAccessGaps": {
@@ -528,13 +546,13 @@
     "dashboards_propose": {
       "effect": "mutate"
     },
-    "dashboards_resetMyHomeDashboard": {
+    "dashboards_resetMyHomePins": {
       "effect": "mutate"
     },
-    "dashboards_setGlobalHomeDashboard": {
+    "dashboards_setGlobalHomePins": {
       "effect": "mutate"
     },
-    "dashboards_setMyHomeDashboard": {
+    "dashboards_setMyHomePins": {
       "effect": "mutate"
     },
     "dependency_createDependency": {
@@ -1642,20 +1660,27 @@
     "automation.deleteAutomation": "automation_delete",
     "automation.explainRun": "automation_explainRun",
     "automation.getAutomation": "automation_getAutomation",
+    "automation.getAutomationTemplate": "automation_getAutomationTemplate",
     "automation.getExampleScope": "automation_getExampleScope",
     "automation.getRun": "automation_getRun",
+    "automation.getRunRetentionSettings": "automation_getRunRetentionSettings",
     "automation.getRunScopeForReplay": "automation_getRunScopeForReplay",
     "automation.listActions": "automation_listCapabilities",
+    "automation.listArtifacts": "automation_listArtifacts",
     "automation.listArtifactTypes": "automation_listCapabilities",
     "automation.listAutomationGroups": "automation_listAutomationGroups",
     "automation.listAutomations": "automation_listAutomations",
     "automation.listAutomationTemplates": "automation_listAutomationTemplates",
     "automation.listMigrationFailures": "automation_listMigrationFailures",
+    "automation.listOutcomes": "automation_listCapabilities",
     "automation.listRuns": "automation_listRuns",
     "automation.listRunsForSystem": "automation_listRunsForSystem",
     "automation.listTriggers": "automation_listCapabilities",
     "automation.manualRun": "automation_manualRun",
+    "automation.previewTarget": "automation_previewTarget",
     "automation.renderTemplate": "automation_renderTemplate",
+    "automation.searchTargetOptions": "automation_searchTargetOptions",
+    "automation.setRunRetentionSettings": "automation_setRunRetentionSettings",
     "automation.testStep": "automation_testStep",
     "automation.toggleAutomation": "automation_toggleAutomation",
     "automation.updateAutomation": "automation_update",
@@ -1667,8 +1692,14 @@
     "cache.updateConfiguration": "cache_updateConfiguration",
     "catalog.addSystemContact": "catalog_addSystemContact",
     "catalog.addSystemLink": "catalog_addSystemLink",
+    "catalog.addSystemToGroup": "catalog_addSystemToGroup",
+    "catalog.createEnvironment": "catalog_createEnvironment",
+    "catalog.createGroup": "catalog_createGroup",
+    "catalog.createSystem": "catalog_createSystem",
     "catalog.createView": "catalog_createView",
     "catalog.deleteEnvironment": "catalog_deleteEnvironment",
+    "catalog.deleteGroup": "catalog_deleteGroup",
+    "catalog.deleteSystem": "catalog_deleteSystem",
     "catalog.getEntities": "catalog_getEntities",
     "catalog.getEnvironment": "catalog_getEnvironment",
     "catalog.getSystem": "catalog_getSystem",
@@ -1683,23 +1714,27 @@
     "catalog.listSystems": "catalog_listSystems",
     "catalog.listViews": "catalog_listViews",
     "catalog.removeSystemContact": "catalog_removeSystemContact",
+    "catalog.removeSystemFromGroup": "catalog_removeSystemFromGroup",
     "catalog.removeSystemLink": "catalog_removeSystemLink",
     "catalog.reorderGroups": "catalog_reorderGroups",
     "catalog.setDefaultEnvironment": "catalog_setDefaultEnvironment",
+    "catalog.setSystemEnvironments": "catalog_setSystemEnvironments",
     "catalog.updateEnvironment": "catalog_updateEnvironment",
+    "catalog.updateGroup": "catalog_updateGroup",
+    "catalog.updateSystem": "catalog_updateSystem",
     "catalog.updateSystemLink": "catalog_updateSystemLink",
     "command.findSettings": "command_findSettings",
     "dashboards.createDashboard": "dashboards_propose",
     "dashboards.deleteDashboard": "dashboards_deleteDashboard",
     "dashboards.getDashboard": "dashboards_getDashboard",
-    "dashboards.getHomeDashboard": "dashboards_getHomeDashboard",
+    "dashboards.getHomePins": "dashboards_getHomePins",
     "dashboards.getPublicAccessGaps": "dashboards_getPublicAccessGaps",
     "dashboards.getPublishedDashboard": "dashboards_getPublishedDashboard",
     "dashboards.listDashboards": "dashboards_listDashboards",
     "dashboards.listDashboardsForSystem": "dashboards_listDashboardsForSystem",
-    "dashboards.resetMyHomeDashboard": "dashboards_resetMyHomeDashboard",
-    "dashboards.setGlobalHomeDashboard": "dashboards_setGlobalHomeDashboard",
-    "dashboards.setMyHomeDashboard": "dashboards_setMyHomeDashboard",
+    "dashboards.resetMyHomePins": "dashboards_resetMyHomePins",
+    "dashboards.setGlobalHomePins": "dashboards_setGlobalHomePins",
+    "dashboards.setMyHomePins": "dashboards_setMyHomePins",
     "dashboards.updateDashboard": "dashboards_propose",
     "dependency.createDependency": "dependency_createDependency",
     "dependency.deleteDependency": "dependency_deleteDependency",
@@ -1758,16 +1793,20 @@
     "healthcheck.updateConfiguration": "healthcheck_update",
     "healthcheck.updateRetentionConfig": "healthcheck_updateRetentionConfig",
     "healthcheck.validateConfiguration": "healthcheck_validateConfiguration",
+    "incident.addLink": "incident_addLink",
+    "incident.addUpdate": "incident_addUpdate",
     "incident.bulkDeleteIncidents": "incident_bulkDeleteIncidents",
     "incident.bulkResolveIncidents": "incident_bulkResolveIncidents",
     "incident.createIncident": "incident_create",
     "incident.deleteIncident": "incident_delete",
+    "incident.deleteUpdate": "incident_deleteUpdate",
     "incident.editUpdate": "incident_editUpdate",
     "incident.getBulkIncidentsForSystems": "incident_getBulkIncidentsForSystems",
     "incident.getBulkIncidentUpdates": "incident_getBulkIncidentUpdates",
     "incident.getIncident": "incident_get",
     "incident.getIncidentsForSystem": "incident_getIncidentsForSystem",
     "incident.listIncidents": "incident_list",
+    "incident.removeLink": "incident_removeLink",
     "incident.resolveIncident": "incident_resolve",
     "incident.updateIncident": "incident_update",
     "incident.updateLink": "incident_updateLink",
@@ -1812,11 +1851,14 @@
     "logstream.setSystemLinks": "logstream_setSystemLinks",
     "logstream.testPattern": "logstream_testPattern",
     "logstream.updateStream": "logstream_updateStream",
+    "maintenance.addLink": "maintenance_addLink",
+    "maintenance.addUpdate": "maintenance_addUpdate",
     "maintenance.bulkCloseMaintenances": "maintenance_bulkCloseMaintenances",
     "maintenance.bulkDeleteMaintenances": "maintenance_bulkDeleteMaintenances",
     "maintenance.closeMaintenance": "maintenance_close",
     "maintenance.createMaintenance": "maintenance_create",
     "maintenance.deleteMaintenance": "maintenance_delete",
+    "maintenance.deleteUpdate": "maintenance_deleteUpdate",
     "maintenance.editUpdate": "maintenance_editUpdate",
     "maintenance.getBulkMaintenancesForSystems": "maintenance_getBulkMaintenancesForSystems",
     "maintenance.getBulkMaintenanceUpdates": "maintenance_getBulkMaintenanceUpdates",
@@ -1824,6 +1866,7 @@
     "maintenance.getMaintenancesForSystem": "maintenance_getMaintenancesForSystem",
     "maintenance.getMaintenanceWindowsForRange": "maintenance_getMaintenanceWindowsForRange",
     "maintenance.listMaintenances": "maintenance_list",
+    "maintenance.removeLink": "maintenance_removeLink",
     "maintenance.updateLink": "maintenance_updateLink",
     "maintenance.updateMaintenance": "maintenance_update",
     "metricstream.countSeriesAcrossStreams": "metricstream_countSeriesAcrossStreams",

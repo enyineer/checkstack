@@ -47,11 +47,15 @@ export const DASHBOARD_BUILDING_INSTRUCTION =
   "To edit a dashboard, find it with {{tool:dashboards.listDashboards}}, read " +
   "it with {{tool:dashboards.getDashboard}}, change the panel list and pass " +
   "dashboardId with the complete new panel list, keeping the ids of panels you " +
-  "did not change. A system dashboard sets systemId once; a global or home " +
+  "did not change. A system dashboard sets systemId once; a global " +
   "dashboard omits it and sets systemId on each query, and may use widgets " +
-  "(type dashboards.widget). To make a dashboard the start page use " +
-  "{{tool:dashboards.setMyHomeDashboard}} (just for the operator) or " +
-  "{{tool:dashboards.setGlobalHomeDashboard}} (for everyone). " +
+  "(type dashboards.widget). Home shows no dashboard by default: to show " +
+  "dashboards on the start page below what needs attention, pin them. Read " +
+  "the current pins with {{tool:dashboards.getHomePins}}, then pass the " +
+  "complete ordered list to {{tool:dashboards.setMyHomePins}} (just for the " +
+  "operator) or {{tool:dashboards.setGlobalHomePins}} (the default for everyone " +
+  "who has not pinned their own); both replace the list, so keep the pins " +
+  "you did not mean to remove. " +
   "Before you publish a dashboard publicly (visibility public), run " +
   "{{tool:dashboards.getPublicAccessGaps}} with the data source ids its panels " +
   "use: panels are queried as the visitor, so a data source the Anonymous role " +

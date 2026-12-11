@@ -1,5 +1,9 @@
 import { HeartPulse, Sparkles, Terminal } from "lucide-react";
-import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  extensionScope,
+  HomeTopSlot,
+} from "@checkstack/frontend-api";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./pluginMetadata";
 import { CatalogBrowseBadgeDataFiller } from "./components/CatalogBrowseBadgeDataFiller";
@@ -10,6 +14,16 @@ const ext = extensionScope(pluginMetadata);
 export const dashboardPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
+    // The queue-lag alert and the guest sign-in card sit at the top of Home
+    // (it no longer has a built-in dashboard). Together with the welcome tip
+    // they stay placeable as the "Welcome" widget.
+    ext.slot(HomeTopSlot, {
+      id: "home.notices",
+      load: () =>
+        import("./components/DashboardWelcomeSection").then((m) => ({
+          default: m.HomeTopNotices,
+        })),
+    }),
     ext.dashboardWidget({
       id: "welcome",
       priority: 0,

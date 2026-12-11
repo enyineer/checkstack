@@ -91,14 +91,23 @@ function useStandaloneTime({
  */
 export function useDashboardTime({
   defaults,
+  standalone: forceStandalone = false,
 }: {
   defaults: { timeRange: TimeRange; refreshSeconds: number };
+  /**
+   * Keep this dashboard's own clock even inside the shell: for dashboards
+   * pinned to Home, where several dashboards share one page and each shows
+   * its saved range. Registers no page defaults.
+   */
+  standalone?: boolean;
 }): DashboardTime {
-  const scope = useGlobalScopeOptional();
-  useGlobalScopeDefaults({
-    timeRange: defaults.timeRange,
-    refreshSeconds: defaults.refreshSeconds,
-  });
+  const globalScope = useGlobalScopeOptional();
+  const scope = forceStandalone ? undefined : globalScope;
+  useGlobalScopeDefaults(
+    forceStandalone
+      ? {}
+      : { timeRange: defaults.timeRange, refreshSeconds: defaults.refreshSeconds },
+  );
   const standalone = useStandaloneTime({ defaults, enabled: !scope });
 
   const setRange = useCallback(

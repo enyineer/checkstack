@@ -11,7 +11,7 @@ Level-1 nodes are the places a user goes to do something. Each has a landing URL
 
 | Node (`IaNodes.*`) | Label | Landing | What lives there |
 |--------------------|-------|---------|------------------|
-| `home` | Home | `/` | The triage list (`HomeViewSlot` views, e.g. the Dashboard view at `/?view=dashboard`) |
+| `home` | Home | `/` | The triage list and the user's pinned dashboards (`HomeSectionSlot` sections) |
 | `systems` | Systems | `/systems` | The Systems table, the system page and its tabs, dependency map, groups, environments |
 | `monitors` | Monitors | `/monitors` | Health checks, SLOs, anomalies |
 | `incidents` | Incidents | `/incidents` | Incidents, maintenance, status pages |

@@ -1,5 +1,6 @@
 import type { StatusOrNeutral } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
+import { TRIAGE_TONE_BUCKETS } from "@checkstack/triage-common";
 
 /**
  * How a system's worst signal tone reads on the dashboard: the Porcelain
@@ -15,12 +16,13 @@ export interface ProblemToneStyle {
   label: string;
 }
 
-export const problemToneStyles: Record<SystemSignalTone, ProblemToneStyle> = {
-  error: { status: "down", label: "Critical" },
-  warn: { status: "degraded", label: "Degraded" },
-  // "Watch" is not a status: it reads neutral (word only, no glyph).
-  info: { status: "neutral", label: "Watch" },
-};
+/**
+ * The shared triage health buckets (`TRIAGE_TONE_BUCKETS`): Home's summary
+ * strip reads the same Critical / Degraded / Watch words and statuses.
+ */
+export const problemToneStyles: Readonly<
+  Record<SystemSignalTone, ProblemToneStyle>
+> = TRIAGE_TONE_BUCKETS;
 
 /** Pick the tone style set for a system's worst tone. */
 export function resolveProblemToneStyle(

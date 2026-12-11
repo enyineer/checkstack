@@ -7,8 +7,6 @@ import {
   useGlobalScope,
   useKioskMode,
   usePluginClient,
-  type HomeViewSlot,
-  type SlotContext,
 } from "@checkstack/frontend-api";
 import { useAccessRules } from "@checkstack/auth-frontend";
 import {
@@ -16,6 +14,7 @@ import {
   triageAccess,
   type GetIssuesOutput,
   type TriageScope,
+  type TriageSummaryContext,
 } from "@checkstack/triage-common";
 import {
   Button,
@@ -27,11 +26,11 @@ import {
   useNow,
 } from "@checkstack/ui";
 import { useHomeScope } from "../hooks/useHomeScope";
-import { healthyText, summaryText, systemNameMap } from "../logic/group.logic";
+import { healthyText, summaryText } from "../logic/group.logic";
 import { scopeOptions, scopeSuffix } from "../logic/scope.logic";
 import { sourceTitles } from "../logic/source-labels.logic";
 import { MyTasksPanel } from "../components/MyTasksPanel";
-import { TriageGroupCard } from "../components/TriageGroupCard";
+import { TriageQueue } from "../components/TriageQueue";
 import { SignedInWall } from "../components/SignedInWall";
 
 /** The Systems area (an IA constant: triage imports no catalog package). */
@@ -100,24 +99,21 @@ const AllHealthy: React.FC<{
 };
 
 /**
- * Home's default view: the triage queue, or the wall screen in kiosk mode
+ * Home's triage section ("Needs attention"), or the wall screen in kiosk mode
  * (`/?kiosk`, PLAN.md P5g).
  */
-export const HomeTriagePage: React.FC<SlotContext<typeof HomeViewSlot>> = (
-  props,
-) => {
+export const HomeTriagePage: React.FC = () => {
   const kiosk = useKioskMode();
-  return kiosk.active ? <SignedInWall /> : <HomeTriageQueue {...props} />;
+  return kiosk.active ? <SignedInWall /> : <HomeTriageQueue />;
 };
 
 /**
- * The triage queue. Current problems grouped by system, worst first, in the
- * chosen scope (Starred / My teams / All) and the top bar's environment. Live
- * via `TRIAGE_ISSUES_CHANGED`.
+ * The triage queue. Current problems as ONE table, a row per system, worst
+ * first, in the chosen scope (Starred / My teams / All) and the top bar's
+ * environment. The summary strip's counts filter the rows; a row expands
+ * inline into its issues and actions. Live via `TRIAGE_ISSUES_CHANGED`.
  */
-const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
-  viewSwitch,
-}) => {
+const HomeTriageQueue: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     triageAccess.issues,
@@ -154,14 +150,16 @@ const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
       }),
     [data?.availableScopes, shownScope],
   );
-  const systemNames = useMemo(
-    () => systemNameMap({ groups: data?.groups ?? [] }),
-    [data?.groups],
+  const summaryContext = useMemo<TriageSummaryContext | undefined>(
+    () =>
+      shownScope
+        ? { scope: shownScope, environmentId: globalScope.environmentId }
+        : undefined,
+    [shownScope, globalScope.environmentId],
   );
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
-      {viewSwitch}
       {data && shownScope ? (
         <SegmentedControl
           ariaLabel="Scope"
@@ -208,15 +206,15 @@ const HomeTriageQueue: React.FC<SlotContext<typeof HomeViewSlot>> = ({
             <AllHealthy data={data} onShowAll={() => setScope("all")} />
           ) : (
             <>
-              {data.groups.map((group) => (
-                <TriageGroupCard
-                  key={group.systemId}
-                  group={group}
-                  systemNames={systemNames}
+              {summaryContext && (
+                <TriageQueue
+                  data={data}
                   grantedRules={accessRules}
                   now={now}
+                  systemsHref={SYSTEMS_HREF}
+                  summaryContext={summaryContext}
                 />
-              ))}
+              )}
               {healthy && (
                 <div className={SURFACE_ROW_CLASSES}>
                   <StatusGlyph status="up" size={10} />
