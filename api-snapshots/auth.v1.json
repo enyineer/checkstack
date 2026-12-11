@@ -114,6 +114,67 @@
         "type": "object"
       }
     },
+    "bindLinkIntent": {
+      "input": {
+        "properties": {
+          "cookieHeader": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "providerId",
+          "cookieHeader"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "binding": {
+                "type": "string"
+              },
+              "outcome": {
+                "const": "bound",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "binding"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "outcome": {
+                "const": "refused",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
     "canCreate": {
       "input": {
         "properties": {
@@ -842,7 +903,8 @@
                     "not-found",
                     "not-pending",
                     "expired",
-                    "identity-owned-by-other-user"
+                    "identity-owned-by-other-user",
+                    "forbidden"
                   ],
                   "type": "string"
                 }
@@ -1991,7 +2053,9 @@
                     "linked-invited-user",
                     "password-login-re-enabled",
                     "link-request-approved-by-owner",
-                    "link-request-reported-not-me"
+                    "link-request-reported-not-me",
+                    "admin-set-password-removed",
+                    "email-deduplicated"
                   ],
                   "type": "string"
                 },
@@ -4273,7 +4337,8 @@
                     "verified",
                     "already-verified",
                     "placeholder",
-                    "not-found"
+                    "not-found",
+                    "forbidden"
                   ],
                   "type": "string"
                 },
@@ -5791,9 +5856,23 @@
             "type": "boolean"
           },
           "linkIntent": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
+            "properties": {
+              "binding": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "token": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "token",
+              "binding"
+            ],
+            "type": "object"
           },
           "managedRoleIds": {
             "items": {

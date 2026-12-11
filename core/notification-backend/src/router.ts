@@ -19,6 +19,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   CHAT_LINK_PURPOSE,
+  CHAT_LINK_TTL_MS,
   clickerPrincipalFromParam,
   parseChatLinkContext,
 } from "./chat-link";
@@ -26,6 +27,7 @@ import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
   type ChatLinkRequest,
+  type ClaimChatLinkResult,
   type ConfirmChatLinkResult,
   type DeliverySchedule,
   NOTIFICATION_RECEIVED,
@@ -2054,11 +2056,52 @@ export const createNotificationRouter = ({
       },
     ),
 
+    claimChatLink: os.claimChatLink.handler(
+      async ({ input, context }): Promise<ClaimChatLinkResult> => {
+        const userId = (context.user as RealUser).id;
+        // The link names a challenge bound to the clicking chat account; it
+        // must still be live and name the same account as the URL.
+        const challenge = await verification.inspect({
+          userId: clickerPrincipalFromParam(input.clicker),
+          purpose: CHAT_LINK_PURPOSE,
+          challengeId: input.id,
+        });
+        if (!challenge || challenge.status === "not-yours") {
+          return { status: "expired" };
+        }
+        const link = parseChatLinkContext(challenge.context);
+        if (
+          !link ||
+          input.clicker !== `${link.strategyId}:${link.externalUserId}`
+        ) {
+          return { status: "expired" };
+        }
+        await interactionStore.claimChatLink({
+          strategyQualifiedId: link.strategyId,
+          externalUserId: link.externalUserId,
+          userId,
+          expiresAt: new Date(Date.now() + CHAT_LINK_TTL_MS),
+        });
+        return {
+          status: "claimed",
+          channelName:
+            resolveOptionalText(
+              strategyRegistry.getStrategy(link.strategyId)?.label,
+            ) ?? link.strategyId,
+        };
+      },
+    ),
+
     confirmChatLink: os.confirmChatLink.handler(
       async ({ input, context }): Promise<ConfirmChatLinkResult> => {
         const userId = (context.user as RealUser).id;
+        // A team channel link carries no code: its chat account is claimed
+        // first and then gets a code bound to the CLAIMING user (redeemed
+        // below without `clicker`). Never let a clicker-bound challenge link
+        // whoever happens to be signed in.
+        if (input.clicker) return { status: "expired" };
         const confirmed = await verification.confirm({
-          userId: input.clicker ? clickerPrincipalFromParam(input.clicker) : userId,
+          userId,
           purpose: CHAT_LINK_PURPOSE,
           challengeId: input.id,
           code: input.code,
@@ -2084,14 +2127,6 @@ export const createNotificationRouter = ({
         }
         const link = parseChatLinkContext(confirmed.context);
         if (!link) return { status: "expired" };
-        // A clicker-bound code links exactly the chat account it was issued
-        // for (the URL value must name the same account as the challenge).
-        if (
-          input.clicker &&
-          input.clicker !== `${link.strategyId}:${link.externalUserId}`
-        ) {
-          return { status: "expired" };
-        }
         const linked = await interactionStore.linkIdentity({
           strategyQualifiedId: link.strategyId,
           externalUserId: link.externalUserId,

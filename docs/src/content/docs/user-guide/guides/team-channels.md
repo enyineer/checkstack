@@ -68,7 +68,7 @@ The team's managers and notification admins edit the channels and what the team 
 
 ## Acknowledge from a team channel
 
-A click on **Acknowledge** in a shared channel acts as the Checkstack user linked to the clicking chat account, with that person's own permissions. The first time, the button replies privately with a link and a code. Open the link signed in to Checkstack and enter the code: the chat account is linked to you, and later clicks act as you. Each chat account has its own code limit, so one person clicking repeatedly never blocks the others in the channel.
+A click on **Acknowledge** in a shared channel acts as the Checkstack user linked to the clicking chat account, with that person's own permissions. The first time, the button replies privately with a link. Open it signed in to Checkstack and confirm the chat account is yours, then click the button again: the reply names you and shows a code that only your account can enter. Enter it, and later clicks act as you (see [Acknowledge from chat](/checkstack/user-guide/guides/acknowledge-from-chat/)). Each chat account has its own code limit, so one person clicking repeatedly never blocks the others in the channel.
 
 ## Troubleshooting
 

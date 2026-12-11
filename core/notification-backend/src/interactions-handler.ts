@@ -247,8 +247,37 @@ export function createInteractionsHandler(
         externalUserId: parsed.actor.externalUserId,
       });
       if (!identity && teamChannelIdOfRecipient(handle.recipientUserId) !== undefined) {
-        // A team channel button: no single recipient. The code is bound to
-        // the clicking chat account; whoever types it links it to themselves.
+        // A team channel button: no single recipient. If someone signed in
+        // already claimed this chat account from an earlier click's link, the
+        // code is bound to THEM and the reply names them, so the chat account
+        // sees whom it would act as and only that user can redeem the code.
+        const claimedBy = await interactions.takeChatLinkClaim({
+          strategyQualifiedId: qualifiedId,
+          externalUserId: parsed.actor.externalUserId,
+          now,
+        });
+        const claimant = claimedBy ? await getUser({ userId: claimedBy }) : undefined;
+        if (claimedBy && claimant) {
+          let linkUrl = "";
+          const started = await startChatLink({
+            verification,
+            recipient: { userId: claimedBy, ...claimant },
+            channelName: resolveText(strategy.label),
+            actor: parsed.actor,
+            strategyId: qualifiedId,
+            claimed: true,
+            buildLinkUrl: ({ challengeId }) => {
+              linkUrl = buildLinkUrl({ baseUrl: getBaseUrl(), challengeId });
+              return linkUrl;
+            },
+          });
+          if (!started.ok) {
+            return finish({ status: "failed", message: started.message });
+          }
+          return finish({ status: "unlinked", message: started.message, linkUrl });
+        }
+        // Nobody claimed it yet: a link (no code) for the clicker to open
+        // signed in and claim the account.
         let linkUrl = "";
         const started = await startClickerChatLink({
           verification,

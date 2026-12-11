@@ -5,6 +5,7 @@ import {
   resolveAcsLinkIntent,
   SAML_LINK_BINDING_COOKIE,
   samlLinkBindingCookieHeader,
+  withSamlLinkBindingCleared,
 } from "./helpers";
 
 const binding = "b".repeat(43);
@@ -23,6 +24,20 @@ describe("SAML Connect binding cookie", () => {
 
   it("is cleared after use", () => {
     expect(clearSamlLinkBindingCookieHeader()).toContain("Max-Age=0");
+  });
+
+  it("every ACS response clears it and keeps its own status and cookies", async () => {
+    const original = new Response("x", {
+      status: 302,
+      headers: { location: "/", "set-cookie": "session=1; Path=/" },
+    });
+    const cleared = withSamlLinkBindingCleared({ response: original });
+    expect(cleared.status).toBe(302);
+    expect(cleared.headers.get("location")).toBe("/");
+    const cookies = cleared.headers.getSetCookie();
+    expect(cookies).toContain("session=1; Path=/");
+    expect(cookies.some((c) => c.startsWith(`${SAML_LINK_BINDING_COOKIE}=;`) && c.includes("Max-Age=0"))).toBe(true);
+    expect(await cleared.text()).toBe("x");
   });
 
   it("reads only a well-formed binding of its own name", () => {

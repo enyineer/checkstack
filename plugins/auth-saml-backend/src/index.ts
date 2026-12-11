@@ -30,7 +30,7 @@ import {
   extractAttribute,
   extractGroups,
   fetchIdpMetadata,
-  clearSamlLinkBindingCookieHeader,
+  withSamlLinkBindingCleared,
   linkIntentFromRelayState,
   linkIntentRelayState,
   readSamlLinkBinding,
@@ -665,15 +665,6 @@ export default createBackendPlugin({
         }, "saml/login");
 
         // The Connect binding is single-use: every ACS answer clears it.
-        const clearingBinding = (response: Response): Response => {
-          const headers = new Headers(response.headers);
-          headers.append("Set-Cookie", clearSamlLinkBindingCookieHeader());
-          return new Response(response.body, {
-            status: response.status,
-            headers,
-          });
-        };
-
         // Assertion Consumer Service: /saml/acs
         const handleAcs = async (req: Request): Promise<Response> => {
           try {
@@ -830,7 +821,8 @@ export default createBackendPlugin({
           }
         };
         rpc.registerHttpHandler(
-          async (req: Request) => clearingBinding(await handleAcs(req)),
+          async (req: Request) =>
+            withSamlLinkBindingCleared({ response: await handleAcs(req) }),
           "saml/acs",
         );
 

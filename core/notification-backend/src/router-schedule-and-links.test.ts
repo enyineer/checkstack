@@ -135,17 +135,44 @@ describe("chat account linking from a team channel button (clicker-bound)", () =
     return issued;
   }
 
-  it("whoever opens the link signed in and types the code links that chat account to themselves", async () => {
+  it("L4: a team link carries no usable code; the signed-in person can only CLAIM the account", async () => {
     const { router, interactionStore, verification } = buildWithConfig();
     const { challengeId: id, code } = await issueClickerLink({ verification });
     const clicker = `${SLACK}:U7`;
     expect(
       await call(router.getChatLinkRequest, { id, clicker }, { context: ctx("ada") }),
     ).toMatchObject({ status: "pending", externalUserId: "U7" });
+    // A code typed into whichever session opened the link never links.
     expect(
       (await call(router.confirmChatLink, { id, code, clicker }, { context: ctx("ada") })).status,
-    ).toBe("linked");
-    expect(interactionStore.identities[0]).toMatchObject({ userId: "ada", externalUserId: "U7" });
+    ).toBe("expired");
+    expect(interactionStore.identities).toHaveLength(0);
+    // Claiming records who says this chat account is theirs; nothing is linked yet.
+    expect(
+      await call(router.claimChatLink, { id, clicker }, { context: ctx("ada") }),
+    ).toEqual({ status: "claimed", channelName: "Slack" });
+    expect(interactionStore.claims.get(clicker)?.userId).toBe("ada");
+    expect(interactionStore.identities).toHaveLength(0);
+  });
+
+  it("L4: a claim needs the live link of the same chat account", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id } = await issueClickerLink({ verification });
+    expect(
+      await call(
+        router.claimChatLink,
+        { id, clicker: `${SLACK}:U-OTHER` },
+        { context: ctx("ada") },
+      ),
+    ).toEqual({ status: "expired" });
+    expect(
+      await call(
+        router.claimChatLink,
+        { id: "00000000-0000-4000-8000-000000000000", clicker: `${SLACK}:U7` },
+        { context: ctx("ada") },
+      ),
+    ).toEqual({ status: "expired" });
+    expect(interactionStore.claims.size).toBe(0);
   });
 
   it("without the clicker, or with another clicker, the challenge is not found", async () => {
@@ -162,7 +189,7 @@ describe("chat account linking from a team channel button (clicker-bound)", () =
           { context: ctx("ada") },
         )
       ).status,
-    ).toBe("other-user");
+    ).toBe("expired");
     expect(interactionStore.identities).toHaveLength(0);
   });
 });

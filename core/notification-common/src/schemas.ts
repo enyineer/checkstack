@@ -295,6 +295,15 @@ export const ChatLinkRequestSchema = z.discriminatedUnion("status", [
 ]);
 export type ChatLinkRequest = z.infer<typeof ChatLinkRequestSchema>;
 
+/** Result of claiming a team channel click's chat account. */
+export const ClaimChatLinkResultSchema = z.discriminatedUnion("status", [
+  /** Claimed: click the button in chat again to get a code bound to you. */
+  z.object({ status: z.literal("claimed"), channelName: z.string() }),
+  /** Unknown, used or expired: click the button again for a new link. */
+  z.object({ status: z.literal("expired") }),
+]);
+export type ClaimChatLinkResult = z.infer<typeof ClaimChatLinkResultSchema>;
+
 export const ConfirmChatLinkResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("linked") }),
   z.object({

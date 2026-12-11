@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { eq, inArray } from "drizzle-orm";
 import {
+  isRuleGranted,
   resolveProcedureGate,
   type AccessLevel,
   type CapabilityDefinition,
@@ -47,6 +48,82 @@ function guestPresetTitlesFor({
 }
 
 type Db = SafeDatabase<typeof schema>;
+
+/** Which of `ids` (of `objectType`) the CALLER may read; names only for those. */
+export type CallerReadableIds = (args: {
+  objectType: string;
+  ids: string[];
+}) => Promise<ReadonlySet<string>>;
+
+/**
+ * How an explanation may refer to an object and its attached systems. It
+ * names only what the CALLER can read: explaining another principal's access
+ * must never reveal the names of objects (or the ids of attached systems) the
+ * caller could not look up themselves. An unreadable object keeps the id the
+ * caller typed; an unreadable attached system becomes an anonymous
+ * "hidden system N" with no id.
+ */
+export function objectNamesForCaller({
+  objectId,
+  parentIds,
+  readable,
+  objectNames,
+  parentNames,
+}: {
+  objectId: string;
+  parentIds: string[];
+  /** Readable object ids and readable parent ids (two sets). */
+  readable: { object: ReadonlySet<string>; parents: ReadonlySet<string> };
+  objectNames: ReadonlyMap<string, string>;
+  parentNames: ReadonlyMap<string, string>;
+}): { objectName: string; parents: Array<{ id: string; name: string }> } {
+  const objectName = readable.object.has(objectId)
+    ? (objectNames.get(objectId) ?? objectId)
+    : objectId;
+  let hidden = 0;
+  const parents = parentIds.map((id) => {
+    if (readable.parents.has(id)) {
+      return { id, name: parentNames.get(id) ?? id };
+    }
+    hidden += 1;
+    return { id: "", name: `hidden system ${hidden}` };
+  });
+  return { objectName, parents };
+}
+
+/**
+ * The caller's read verdict over ids, from the same decision the RPC
+ * middleware makes (global read rule OR a team grant, private objects team
+ * only). A service caller reads everything.
+ */
+export function createCallerReadableIds({
+  tupleStore,
+  caller,
+  callerTeamIds,
+}: {
+  tupleStore: Pick<RelationTupleStore, "listAccessibleObjectIds">;
+  caller: AuthUser | undefined;
+  callerTeamIds: string[];
+}): CallerReadableIds {
+  return async ({ objectType, ids }) => {
+    if (ids.length === 0) return new Set();
+    if (caller?.type === "service") return new Set(ids);
+    if (!caller) return new Set();
+    const hasGlobalAccess = isRuleGranted({
+      granted: caller.accessRules ?? [],
+      rule: `${objectType}.read`,
+    });
+    return new Set(
+      await tupleStore.listAccessibleObjectIds({
+        objectType,
+        candidateIds: ids,
+        userTeamIds: callerTeamIds,
+        action: "read",
+        hasGlobalAccess,
+      }),
+    );
+  };
+}
 
 /** Where the procedure metadata of every plugin contract comes from. */
 export type ProcedureResolver = (args: {
@@ -232,6 +309,27 @@ export function createExplainAccess({
     }
   };
 
+  /** The caller's own teams (from the principal, else the membership tables). */
+  const callerTeamIdsOf = async ({
+    caller,
+  }: {
+    caller: AuthUser | undefined;
+  }): Promise<string[]> => {
+    if (!caller || caller.type === "service") return [];
+    if (caller.teamIds) return caller.teamIds;
+    const rows =
+      caller.type === "user"
+        ? await db
+            .select({ teamId: schema.userTeam.teamId })
+            .from(schema.userTeam)
+            .where(eq(schema.userTeam.userId, caller.id))
+        : await db
+            .select({ teamId: schema.applicationTeam.teamId })
+            .from(schema.applicationTeam)
+            .where(eq(schema.applicationTeam.applicationId, caller.id));
+    return rows.map((r) => r.teamId);
+  };
+
   /** The capability (and guest goals) that include a rule, for advice wording. */
   const ruleContextFor = ({ ruleId }: { ruleId: string }): RuleContext => {
     const capability = getCapabilities().find((c) =>
@@ -253,8 +351,10 @@ export function createExplainAccess({
 
   const makeLoaders = ({
     principal,
+    callerReadableIds,
   }: {
     principal: ExplainedPrincipal;
+    callerReadableIds: CallerReadableIds;
   }): ExplainLoaders => {
     const teamIds = principal.teams.map((t) => t.id);
     return {
@@ -275,17 +375,30 @@ export function createExplainAccess({
           objectId,
           userTeamIds: teamIds,
         });
-        const names = await nameOf({ objectType, ids: [objectId] });
+        const parentIds =
+          facts.inherited?.parents.flatMap((p) => (p.id ? [p.id] : [])) ?? [];
+        const [readableObject, readableParents] = await Promise.all([
+          callerReadableIds({ objectType, ids: [objectId] }),
+          facts.parentType
+            ? callerReadableIds({ objectType: facts.parentType, ids: parentIds })
+            : Promise.resolve(new Set<string>()),
+        ]);
+        const [objectNames, parentNames] = await Promise.all([
+          nameOf({ objectType, ids: [...readableObject] }),
+          facts.parentType
+            ? nameOf({ objectType: facts.parentType, ids: [...readableParents] })
+            : Promise.resolve(new Map<string, string>()),
+        ]);
+        const named = objectNamesForCaller({
+          objectId,
+          parentIds,
+          readable: { object: readableObject, parents: readableParents },
+          objectNames,
+          parentNames,
+        });
+        const namedParents = new Map(parentIds.map((id, i) => [id, named.parents[i]!]));
         const kind = getResourceKindLabel?.(objectType) ?? objectType;
-        const label = `${kind.toLowerCase()} "${names.get(objectId) ?? objectId}"`;
-        const parentNames = facts.parentType
-          ? await nameOf({
-              objectType: facts.parentType,
-              ids:
-                facts.inherited?.parents.flatMap((p) => (p.id ? [p.id] : [])) ??
-                [],
-            })
-          : new Map<string, string>();
+        const label = `${kind.toLowerCase()} "${named.objectName}"`;
         const tupleTeamIds = new Set<string>();
         const collect = (tuples: readonly ObjectTuple[]) => {
           for (const t of tuples) {
@@ -307,11 +420,14 @@ export function createExplainAccess({
           inherited: facts.inherited
             ? {
                 kind: facts.inherited.kind,
-                parents: facts.inherited.parents.map((p) => ({
-                  id: p.id ?? "",
-                  name: parentNames.get(p.id ?? "") ?? p.id ?? "system",
-                  tuples: [...p.tuples],
-                })),
+                parents: facts.inherited.parents.map((p) => {
+                  const shown = p.id ? namedParents.get(p.id) : undefined;
+                  return {
+                    id: shown?.id ?? "",
+                    name: shown?.name ?? "system",
+                    tuples: [...p.tuples],
+                  };
+                }),
               }
             : undefined,
         };
@@ -421,7 +537,14 @@ export function createExplainAccess({
       });
     }
 
-    const loaders = makeLoaders({ principal });
+    const loaders = makeLoaders({
+      principal,
+      callerReadableIds: createCallerReadableIds({
+        tupleStore,
+        caller,
+        callerTeamIds: await callerTeamIdsOf({ caller }),
+      }),
+    });
     if ("procedure" in target) {
       const facts = procedureFacts({
         name: target.procedure,

@@ -1,6 +1,62 @@
 {
   "pluginId": "notification",
   "procedures": {
+    "claimChatLink": {
+      "input": {
+        "properties": {
+          "clicker": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "clicker"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "channelName": {
+                "type": "string"
+              },
+              "status": {
+                "const": "claimed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "channelName"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "expired",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
     "confirmChannelIdentityCode": {
       "input": {
         "properties": {

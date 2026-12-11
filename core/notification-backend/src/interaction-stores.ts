@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, gt, lt } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 
@@ -59,6 +59,23 @@ export interface InteractionStore {
   }): Promise<void>;
   deleteIdentitiesOfUser(args: { userId: string }): Promise<void>;
 
+  /**
+   * Record that `userId` claims the chat account of a team channel click (a
+   * later claim replaces an earlier one). See `notificationChatLinkClaims`.
+   */
+  claimChatLink(args: {
+    strategyQualifiedId: string;
+    externalUserId: string;
+    userId: string;
+    expiresAt: Date;
+  }): Promise<void>;
+  /** Spend the live claim on a chat account; returns the claiming user. */
+  takeChatLinkClaim(args: {
+    strategyQualifiedId: string;
+    externalUserId: string;
+    now: Date;
+  }): Promise<string | undefined>;
+
   /** Drop expired actions and replay keys. */
   pruneExpired(args: { now: Date }): Promise<void>;
 }
@@ -67,6 +84,7 @@ export function createInteractionStore({ db }: { db: Db }): InteractionStore {
   const actions = schema.notificationInteractionActions;
   const identities = schema.notificationChannelIdentities;
   const replays = schema.notificationInteractionReplays;
+  const claims = schema.notificationChatLinkClaims;
 
   return {
     async createActions({
@@ -184,10 +202,36 @@ export function createInteractionStore({ db }: { db: Db }): InteractionStore {
         .where(eq(actions.recipientUserId, userId));
     },
 
+    async claimChatLink({ strategyQualifiedId, externalUserId, userId, expiresAt }) {
+      await db
+        .insert(claims)
+        .values({ strategyQualifiedId, externalUserId, userId, expiresAt })
+        .onConflictDoUpdate({
+          target: [claims.strategyQualifiedId, claims.externalUserId],
+          set: { userId, expiresAt, createdAt: new Date() },
+        });
+    },
+
+    async takeChatLinkClaim({ strategyQualifiedId, externalUserId, now }) {
+      // Delete-returning: two pods handling two clicks cannot both spend it.
+      const [row] = await db
+        .delete(claims)
+        .where(
+          and(
+            eq(claims.strategyQualifiedId, strategyQualifiedId),
+            eq(claims.externalUserId, externalUserId),
+            gt(claims.expiresAt, now),
+          ),
+        )
+        .returning({ userId: claims.userId });
+      return row?.userId;
+    },
+
     async pruneExpired({ now }) {
       await Promise.all([
         db.delete(actions).where(lt(actions.expiresAt, now)),
         db.delete(replays).where(lt(replays.expiresAt, now)),
+        db.delete(claims).where(lt(claims.expiresAt, now)),
       ]);
     },
   };

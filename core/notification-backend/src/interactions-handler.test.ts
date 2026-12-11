@@ -374,6 +374,63 @@ describe("team channel buttons (no single recipient)", () => {
     );
   });
 
+  it("L4: the first reply carries a link but NO code", async () => {
+    const { handler, interactions, verification } = setup();
+    const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });
+    const result = await outcome(await click({ handler, action: handle }));
+    const [issued] = verification.issued;
+    const message = (result as { message: string }).message;
+    expect(message).not.toContain(issued!.code);
+    expect(message).not.toContain(`${issued!.code.slice(0, 3)} ${issued!.code.slice(3)}`);
+  });
+
+  it("L4: after a claim, the next click gets a code bound to the CLAIMING user, naming them", async () => {
+    const { handler, interactions, verification, executed } = setup({
+      knownUsers: { ada: { name: "Ada Admin", email: "ada@acme.com" } },
+    });
+    const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });
+    await interactions.claimChatLink({
+      strategyQualifiedId: QID,
+      externalUserId: "U-SLACK-1",
+      userId: "ada",
+      expiresAt: new Date(NOW.getTime() + 60_000),
+    });
+    const result = await outcome(await click({ handler, action: handle, id: "evt-2" }));
+    expect(result.status).toBe("unlinked");
+    expect(executed).toHaveLength(0);
+    const issued = verification.issued.at(-1);
+    // Bound to the claimant: only Ada's session can redeem it.
+    expect(issued?.input.userId).toBe("ada");
+    expect(issued?.input.subject).toBe(`${QID}:U-SLACK-1`);
+    const message = (result as { message: string }).message;
+    // The chat account sees whom it would act as, and the code.
+    expect(message).toContain("Ada Admin (ada@acme.com)");
+    expect(message).toContain(`${issued!.code.slice(0, 3)} ${issued!.code.slice(3)}`);
+    // A personal link (no clicker): the confirm goes through Ada's own check.
+    expect((result as { linkUrl: string }).linkUrl).toBe(
+      buildLinkUrl({ baseUrl: "https://cs.example.com/", challengeId: issued!.challengeId }),
+    );
+    // The claim is spent.
+    expect(interactions.claims.size).toBe(0);
+  });
+
+  it("L4: an expired claim falls back to a fresh claim link", async () => {
+    const { handler, interactions, verification } = setup({
+      knownUsers: { ada: { name: "Ada Admin" } },
+    });
+    const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });
+    await interactions.claimChatLink({
+      strategyQualifiedId: QID,
+      externalUserId: "U-SLACK-1",
+      userId: "ada",
+      expiresAt: new Date(NOW.getTime() - 1),
+    });
+    await click({ handler, action: handle });
+    expect(verification.issued.at(-1)?.input.userId).toBe(
+      clickerPrincipalId({ strategyId: QID, externalUserId: "U-SLACK-1" }),
+    );
+  });
+
   it("the link-code budget is per clicker: one busy clicker never blocks another", async () => {
     const { handler, interactions } = setup({ issueLimitPerUser: 2 });
     const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });

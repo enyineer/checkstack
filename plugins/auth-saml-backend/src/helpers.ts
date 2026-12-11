@@ -68,6 +68,20 @@ export const samlLinkBindingCookieHeader = ({
 export const clearSamlLinkBindingCookieHeader = (): string =>
   samlLinkBindingCookieHeader({ binding: "", maxAgeSeconds: 0 });
 
+/**
+ * The ACS response with the binding cookie cleared: every ACS answer (signed
+ * in, linked, refused or failed) spends the binding, so it is single use.
+ */
+export const withSamlLinkBindingCleared = ({
+  response,
+}: {
+  response: Response;
+}): Response => {
+  const headers = new Headers(response.headers);
+  headers.append("Set-Cookie", clearSamlLinkBindingCookieHeader());
+  return new Response(response.body, { status: response.status, headers });
+};
+
 /** The Connect binding from a `Cookie` request header, if present. */
 export const readSamlLinkBinding = ({
   cookieHeader,
