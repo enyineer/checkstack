@@ -272,8 +272,10 @@ export function MarkdownBlock({
     p: ({ children }) => <p className="mb-4 last:mb-0">{children}</p>,
 
     // Headers
+    // Markdown renders inside a page whose title is the page's one h1, so a
+    // "# heading" in content is an h2 that looks like a top-level heading.
     h1: ({ children }) => (
-      <h1 className="text-2xl font-bold mb-4 text-foreground">{children}</h1>
+      <h2 className="text-2xl font-bold mb-4 text-foreground">{children}</h2>
     ),
     h2: ({ children }) => (
       <h2 className="text-xl font-semibold mb-3 text-foreground">{children}</h2>

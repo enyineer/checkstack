@@ -61,10 +61,6 @@ export default createBackendPlugin({
 
   register(env) {
     env.registerCapabilities(Object.values(problemsCapabilities));
-    // Welcome-tour chapter. Registered on the backend too, so the tour baseline
-    // stores a progress row for it and a brand-new user is not later told
-    // "New for you: Problems".
-    env.getExtensionPoint(tourChapterExtensionPoint).register(problemsTourContribution);
     const registry = createProblemsRegistry();
     const service = createProblemsService({ registry });
     const systemDeletionSubscribers: Array<
@@ -101,6 +97,10 @@ export default createBackendPlugin({
         auth: coreServices.auth,
       },
       init: async ({ clients: { auth: authClient }, logger, database, rpc, settings, auth }) => {
+        // Welcome-tour chapter. Registered on the backend too, so the tour
+        // baseline stores a progress row for it and a brand-new user is not
+        // later told "New for you: Problems".
+        env.getExtensionPoint(tourChapterExtensionPoint).register(problemsTourContribution);
         const db = database as SafeDatabase<typeof schema>;
         const store = createProblemStore({ db });
         const outbox = createOutboxStore({ db });

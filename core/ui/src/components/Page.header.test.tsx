@@ -23,7 +23,7 @@ function renderHeader() {
       }
     />,
   );
-  const title = container.querySelector("h2");
+  const title = container.querySelector("h1");
   const titleBlock = title?.parentElement?.parentElement;
   const row = titleBlock?.parentElement;
   const actionsBox = container.querySelector(
@@ -75,5 +75,16 @@ describe("PageHeader leading slot", () => {
     expect(container.querySelector("svg")).toBeNull();
     expect(container.querySelector("linearGradient")).toBeNull();
     expect(container.innerHTML).not.toMatch(/aurora|gradient/);
+  });
+});
+
+describe("PageHeader heading", () => {
+  it("renders the page title as the page's one h1", () => {
+    // Regression (UX critic M12): no page had an h1, so screen-reader heading
+    // navigation had no page title.
+    const { container } = render(<PageHeader title="Systems" />);
+    const headings = container.querySelectorAll("h1");
+    expect(headings).toHaveLength(1);
+    expect(headings[0]?.textContent).toBe("Systems");
   });
 });
