@@ -84,7 +84,10 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3Username: configString({})
     .max(MAX_IDENTIFIER_CHARS)
     .optional()
-    .describe("SNMPv3 security user name"),
+    .describe(
+      "SNMPv3 user name",
+    )
+    .meta({ title: "Username" }),
   v3SecurityLevel: field
     .enum(SNMP_SECURITY_LEVELS, {
       label: "Security level",
@@ -113,7 +116,10 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3AuthKey: secret({ id: "v3AuthKey" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
-    .describe("SNMPv3 authentication key / password"),
+    .describe(
+      "SNMPv3 authentication key (password)",
+    )
+    .meta({ title: "Authentication key" }),
   v3PrivProtocol: field
     .enum(SNMP_PRIV_PROTOCOLS, {
       label: "Privacy protocol",
@@ -129,7 +135,10 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3PrivKey: secret({ id: "v3PrivKey" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
-    .describe("SNMPv3 privacy key / password"),
+    .describe(
+      "SNMPv3 privacy (encryption) key (password)",
+    )
+    .meta({ title: "Privacy key" }),
 });
 
 export type SnmpConfig = z.infer<typeof snmpConfigSchema>;

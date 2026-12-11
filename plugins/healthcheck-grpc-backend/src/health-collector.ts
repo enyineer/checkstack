@@ -146,8 +146,8 @@ export class HealthCollector implements CollectorStrategy<
   typeof healthAggregatedFields
 > {
   id = "health";
-  label = "gRPC Health Check";
-  description = "Check gRPC service health status";
+  label = "gRPC health";
+  description = "Ask a gRPC service for its health status";
 
   supportedPlugins = [grpcTransportPlugin];
 

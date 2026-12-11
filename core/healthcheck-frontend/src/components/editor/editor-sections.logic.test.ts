@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { emptyDraft } from "./editor-draft.logic";
 import {
+  activeSectionAt,
   anchorScrollBlock,
   editorIssues,
   editorShortcut,
@@ -8,6 +9,8 @@ import {
   issuesBySection,
   type EditorIssueInput,
   resolveEditorDeepLink,
+  saveButtonState,
+  shortenAtWord,
 } from "./editor-sections.logic";
 
 const base: EditorIssueInput = {
@@ -151,5 +154,52 @@ describe("anchorScrollBlock", () => {
   it("centres a field but aligns a tall section's top so its heading stays visible", () => {
     expect(anchorScrollBlock({ elementHeight: 40, viewportHeight: 900 })).toBe("center");
     expect(anchorScrollBlock({ elementHeight: 1400, viewportHeight: 900 })).toBe("start");
+  });
+});
+
+describe("saveButtonState", () => {
+  it("says No changes and disables Save on a clean edit", () => {
+    expect(saveButtonState({ mode: "edit", dirty: false, failedCount: 0, systemCount: 1 })).toEqual({
+      label: "No changes",
+      enabled: false,
+    });
+    expect(saveButtonState({ mode: "edit", dirty: true, failedCount: 0, systemCount: 1 })).toEqual({
+      label: "Save",
+      enabled: true,
+    });
+    expect(saveButtonState({ mode: "edit", dirty: false, failedCount: 1, systemCount: 1 }).label).toBe("Retry");
+  });
+
+  it("names what a create save does", () => {
+    expect(saveButtonState({ mode: "create", dirty: true, failedCount: 0, systemCount: 0 }).label).toBe(
+      "Save without running",
+    );
+    expect(saveButtonState({ mode: "create", dirty: true, failedCount: 0, systemCount: 2 }).label).toBe("Save and start");
+  });
+});
+
+describe("shortenAtWord", () => {
+  it("keeps short text and cuts long text at a word boundary", () => {
+    expect(shortenAtWord({ text: "Short line.", max: 40 })).toBe("Short line.");
+    expect(shortenAtWord({ text: "Shop runs an HTTP or HTTPS check every minute", max: 20 })).toBe("Shop runs an HTTP...");
+  });
+});
+
+describe("activeSectionAt", () => {
+  const tops = (what: number, rules: number, more: number) => [
+    { id: "what", top: what },
+    { id: "rules", top: rules },
+    { id: "more", top: more },
+  ];
+  it("marks the last section that scrolled past the offset", () => {
+    expect(activeSectionAt({ tops: tops(-800, 40, 900), offset: 120 })).toBe("rules");
+    expect(activeSectionAt({ tops: tops(-2000, -900, 100), offset: 120 })).toBe("more");
+  });
+  it("marks the first section at the top of the page", () => {
+    expect(activeSectionAt({ tops: tops(300, 900, 1500), offset: 120 })).toBe("what");
+    expect(activeSectionAt({ tops: [], offset: 120 })).toBeUndefined();
+  });
+  it("marks the last section once the page is scrolled to its end", () => {
+    expect(activeSectionAt({ tops: tops(-1500, -300, 400), offset: 120, atBottom: true })).toBe("more");
   });
 });

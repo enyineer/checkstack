@@ -219,7 +219,8 @@ export const CreateHealthCheckConfigurationSchema = z.object({
   // failed at insert (the column is a 32-bit int). 1 second .. 30 days.
   intervalSeconds: field.duration({
     label: "How often",
-    description: "Run interval in seconds (1 second to 30 days).",
+    // The stored unit (seconds) is served by the duration hint (`storedAs`).
+    description: "How often the check runs (1 second to 30 days).",
     storedAs: "s",
     integer: true,
     presets: ["30s", "1m", "5m", "15m", "1h"],

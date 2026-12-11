@@ -79,18 +79,21 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("Database password"),
-  ssl: configBoolean({}).default(false).describe("Use SSL connection"),
+  ssl: configBoolean({}).default(false).describe("Use SSL connection")
+    .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
     .default(false)
     .describe(
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default for backwards compatibility; turn it on to reject self-signed / untrusted certificates.",
-    ),
+    )
+    .meta({ title: "Verify the server certificate" }),
   sslCa: configString({ "x-editor-types": ["raw"] })
     .max(MAX_PEM_CHARS)
     .optional()
     .describe(
       "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
-    ),
+    )
+    .meta({ title: "CA certificate" }),
 });
 
 export type PostgresConfig = z.infer<typeof postgresConfigSchema>;
@@ -268,8 +271,8 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "postgres";
   transport = postgresTransportPlugin;
-  label = "PostgreSQL health check";
-  description = "PostgreSQL database connectivity and query health check";
+  label = "PostgreSQL";
+  description = "Connect to a PostgreSQL database and run a query";
   category = StrategyCategory.DATABASE;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

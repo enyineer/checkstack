@@ -43,14 +43,20 @@ const pingConfigSchema = z.object({
     .min(1)
     .max(10)
     .default(3)
-    .describe("Number of ping packets"),
+    .describe(
+      "Number of ping packets to send",
+    )
+    .meta({ title: "Packets" }),
   timeout: z
     .number()
     .int()
     .min(100)
     .max(MAX_TIMEOUT_MS)
     .default(5000)
-    .describe("Timeout in milliseconds (100 to 600000)"),
+    .describe(
+      "How long to wait for the replies, in milliseconds (100 to 600000)",
+    )
+    .meta({ title: "Ping timeout" }),
 });
 
 export type PingConfig = z.infer<typeof pingConfigSchema>;

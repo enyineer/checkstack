@@ -156,13 +156,13 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     },
     {
       id: "strategy",
-      header: "Strategy",
+      header: "Type",
       sortValue: (config) => getStrategyName(config.strategyId),
       // Options come from the strategy registry, so a newly installed strategy
       // appears without a second list to maintain.
       filterValue: (config) => config.strategyId,
       filterOptions: strategyFilterOptions({ strategies }),
-      filterAnyLabel: "All strategies",
+      filterAnyLabel: "All types",
       cellClassName: "text-muted-foreground",
       cell: (config) => getStrategyName(config.strategyId),
     },
@@ -272,7 +272,7 @@ export const HealthCheckListSkeleton: React.FC<
             <TableRow>
               <TableHead>Status</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead>Strategy</TableHead>
+              <TableHead>Type</TableHead>
               <TableHead>Schedule</TableHead>
               <TableHead className="text-right" />
             </TableRow>

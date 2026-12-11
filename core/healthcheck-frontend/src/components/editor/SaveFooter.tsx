@@ -1,7 +1,7 @@
 import React from "react";
 import { Button, cn } from "@checkstack/ui";
 import { AlertTriangle, Check, RotateCcw, X } from "lucide-react";
-import type { EditorIssue } from "./editor-sections.logic";
+import { saveButtonState, shortenAtWord, type EditorIssue } from "./editor-sections.logic";
 import type { SaveStepResult } from "./save-plan.logic";
 
 export interface SaveFooterProps {
@@ -22,6 +22,10 @@ export interface SaveFooterProps {
   onSave: () => void;
   onDiscard: () => void;
   onJump: (anchor: string) => void;
+  /** The test drawer's toggle (narrow screens), kept in reach in this sticky footer. */
+  testToggle?: React.ReactNode;
+  /** Stick this far above the bottom (the open test drawer's height). */
+  bottomOffset?: string;
 }
 
 /**
@@ -42,19 +46,17 @@ export function SaveFooter({
   onSave,
   onDiscard,
   onJump,
+  testToggle,
+  bottomOffset,
 }: SaveFooterProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
   const failed = results.filter((result) => !result.ok);
-  const label =
-    mode === "edit"
-      ? failed.length > 0
-        ? "Retry"
-        : "Save"
-      : systemCount === 0
-        ? "Save without running"
-        : "Save and start";
+  const button = saveButtonState({ mode, dirty, failedCount: failed.length, systemCount });
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4 py-3">
+    <div
+      className="sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4 py-3"
+      style={bottomOffset ? { bottom: bottomOffset } : undefined}
+    >
       {results.length > 0 && (
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Save results">
           {results.map((result) => (
@@ -86,12 +88,23 @@ export function SaveFooter({
           ))}
         </div>
       )}
+      {expanded && (
+        <ul id="hc-save-summary" className="mb-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+          {summary.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 text-sm">
           {mode === "create" && systemCount === 0 ? (
             <p className="text-warning">This check will not run until you assign a system.</p>
           ) : (
-            <p className="truncate text-muted-foreground">{summary[0] ?? ""}</p>
+            !expanded && (
+              <p className="text-muted-foreground" title={summary[0]}>
+                {shortenAtWord({ text: summary[0] ?? "", max: 110 })}
+              </p>
+            )
           )}
           {verdictLine && <p className="text-xs text-muted-foreground">{verdictLine}</p>}
           {summary.length > 1 && (
@@ -99,19 +112,14 @@ export function SaveFooter({
               type="button"
               className="text-xs text-muted-foreground underline underline-offset-2"
               aria-expanded={expanded}
+              aria-controls="hc-save-summary"
               onClick={() => setExpanded((value) => !value)}
             >
               {expanded ? "Hide summary" : "Show summary"}
             </button>
           )}
-          {expanded && (
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
-              {summary.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
         </div>
+        {testToggle}
         {readOnlyReason && <span className="text-xs text-muted-foreground">{readOnlyReason}</span>}
         {dirty && (
           <Button variant="ghost" onClick={onDiscard} disabled={saving}>
@@ -119,8 +127,12 @@ export function SaveFooter({
             Discard
           </Button>
         )}
-        <Button onClick={onSave} disabled={saving || readOnlyReason !== undefined} title="Ctrl or Cmd + S">
-          {saving ? "Saving..." : label}
+        <Button
+          onClick={onSave}
+          disabled={saving || readOnlyReason !== undefined || !button.enabled}
+          title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
+        >
+          {saving ? "Saving..." : button.label}
         </Button>
       </div>
     </div>

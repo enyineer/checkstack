@@ -33,6 +33,7 @@ import { useCollectors } from "../hooks/useCollectors";
 import {
   buildCreateAndAssignInput,
   buildQuickStartDraft,
+  createAndStartBlocker,
   quickStartChoices,
   quickStartFieldsSchema,
   quickStartProblems,
@@ -294,6 +295,7 @@ export function FirstCheckWizard({ open, onOpenChange }: FirstCheckWizardProps) 
   };
 
   const fieldsReady = !starter || starterDef !== undefined;
+  const blocker = createAndStartBlocker({ hasType: choice !== undefined, systemId });
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -301,8 +303,9 @@ export function FirstCheckWizard({ open, onOpenChange }: FirstCheckWizardProps) 
         <DialogHeader>
           <DialogTitle>Quick start</DialogTitle>
           <DialogDescription>
-            Pick what to check and fill in the essentials. Continue in the editor
-            to fine-tune rules and alerting, or create and start it right away.
+            The shorter way to a health check: pick what to check and fill in
+            only the essentials. Continue in the editor to fine-tune rules and
+            alerting, or pick a system and create and start it right away.
           </DialogDescription>
         </DialogHeader>
 
@@ -332,16 +335,22 @@ export function FirstCheckWizard({ open, onOpenChange }: FirstCheckWizardProps) 
         />
 
         <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-end">
-          {choice && systemId && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void createAndStart(choice.strategy)}
-              disabled={createAndAssign.isPending}
-            >
-              {createAndAssign.isPending ? "Creating..." : "Create and start"}
-            </Button>
+          {blocker && (
+            <p id="quick-start-create-hint" className="mr-auto text-sm text-muted-foreground">
+              {blocker}
+            </p>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (choice) void createAndStart(choice.strategy);
+            }}
+            disabled={blocker !== undefined || createAndAssign.isPending}
+            aria-describedby={blocker ? "quick-start-create-hint" : undefined}
+          >
+            {createAndAssign.isPending ? "Creating..." : "Create and start"}
+          </Button>
           <Button
             type="button"
             onClick={continueInEditor}

@@ -143,6 +143,12 @@ export const ResultRuleOutcomeSchema = z.object({
   message: z.string().optional(),
   /** Label of the result field, e.g. "Response time". */
   label: z.string().optional(),
+  /** Unit of the result field, e.g. "ms". */
+  unit: z.string().optional(),
+  /** How a multi-value JSONPath is matched, so the sentence says "every value of ...". */
+  match: z.enum(["every", "any", "none", "index"]).optional(),
+  /** The item a `match: "index"` rule reads. */
+  index: z.number().int().min(0).optional(),
   /** Item (collector entry) the rule belongs to, when a result has several. */
   itemId: z.string().optional(),
   itemLabel: z.string().optional(),

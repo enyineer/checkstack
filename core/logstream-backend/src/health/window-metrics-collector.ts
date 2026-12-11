@@ -269,7 +269,7 @@ export class WindowMetricsCollector
   id = WINDOW_METRICS_COLLECTOR_ID;
   label = "Window metrics";
   description =
-    "Windowed log severity + pattern metrics for a stream (assertable)";
+    "Windowed log severity + pattern metrics for a stream";
 
   supportedPlugins = [logstreamTransportPlugin];
 

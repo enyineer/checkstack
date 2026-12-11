@@ -132,18 +132,21 @@ const inlineScriptConfigSchema = z.object({
   })
     .max(MAX_SCRIPT_CHARS)
     .describe(
-      'TypeScript/JavaScript module. Use `import { ... } from "node:os"` to pull in Node built-ins. The recommended pattern is `export default defineHealthCheck({ success, message?, value? })` — `defineHealthCheck` is provided by `@checkstack/sdk/healthcheck` and asserts the return shape at the type level. Throwing also signals failure.',
+      'TypeScript or JavaScript module that runs on every check. Return the result with `export default defineHealthCheck({ success, message?, value? })` (from `@checkstack/sdk/healthcheck`, which also type-checks the shape); throwing an error fails the run too. Node built-ins are available, e.g. `import os from "node:os"`.',
     ),
   secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
     "x-secret-env": true,
   })
     .optional()
     .describe(
-      'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',
-    ),
-  timeout: requestTimeoutMs().describe(
-    "Maximum execution time in milliseconds",
-  ),
+      'Secrets passed to the script as environment variables, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are read, for this run only (process.env.API_TOKEN / $API_TOKEN); a satellite receives them over its encrypted channel and never stores them. Their values are hidden in the run output.',
+    )
+    .meta({ title: "Secret environment variables" }),
+  timeout: requestTimeoutMs()
+    .describe(
+      "How long the script may run before it is stopped and the run fails, in milliseconds",
+    )
+    .meta({ title: "Script timeout" }),
 });
 
 export type InlineScriptConfig = z.infer<typeof inlineScriptConfigSchema>;
@@ -325,7 +328,7 @@ export class InlineScriptCollector implements CollectorStrategy<
 > {
   id = "inline-script";
   label = "Inline script";
-  description = "Execute TypeScript/JavaScript code for health checking";
+  description = "Run TypeScript or JavaScript code and check what it returns";
 
   supportedPlugins = [scriptTransportPlugin];
 

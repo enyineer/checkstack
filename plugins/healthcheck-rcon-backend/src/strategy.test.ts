@@ -193,7 +193,7 @@ describe("RconHealthCheckStrategy", () => {
       const strategy = new RconHealthCheckStrategy();
 
       expect(strategy.id).toBe("rcon");
-      expect(strategy.label).toBe("RCON health check");
+      expect(strategy.label).toBe("Game server (RCON)");
     });
   });
 });

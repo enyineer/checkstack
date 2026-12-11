@@ -73,7 +73,10 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
     .max(255)
     .default(0)
     .describe("Redis database number (0 to 255)"),
-  tls: configBoolean({}).default(false).describe("Use TLS connection"),
+  tls: configBoolean({}).default(false).describe(
+      "Connect with TLS (encrypted)",
+    )
+    .meta({ title: "Use TLS" }),
 });
 
 export type RedisConfig = z.infer<typeof redisConfigSchema>;
@@ -245,8 +248,8 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "redis";
   transport = redisTransportPlugin;
-  label = "Redis health check";
-  description = "Redis server connectivity and health monitoring";
+  label = "Redis";
+  description = "Connect to a Redis server and run a command";
   category = StrategyCategory.DATABASE;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

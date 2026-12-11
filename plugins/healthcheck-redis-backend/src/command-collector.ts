@@ -49,7 +49,8 @@ const commandConfigSchema = z.object({
     .optional()
     .describe(
       "Command argument (section for INFO, key for GET). Supports templating, e.g. {{ environment.key }}",
-    ),
+    )
+    .meta({ title: "Argument" }),
 });
 
 export type CommandConfig = z.infer<typeof commandConfigSchema>;

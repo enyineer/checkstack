@@ -97,7 +97,7 @@ test.describe("health checks", () => {
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(row.getByText("HTTP/HTTPS Health Check")).toBeVisible();
+    await expect(row.getByText("HTTP or HTTPS", { exact: true })).toBeVisible();
   });
 
   test("opening the editor seeds the saved values", async ({ page }) => {

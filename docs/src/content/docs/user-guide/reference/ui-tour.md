@@ -190,7 +190,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Usage reporting and Findability
 
-**Settings > Platform > Health checks** (`/settings/health-checks`): the notification defaults every health check assignment inherits unless it sets its own. Admins only.
+**Settings > Platform > Health checks** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Unhealthy after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 
 **Settings > Platform > Usage reporting** (`/settings/usage-reporting`): choose what anonymous usage data this instance shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
 

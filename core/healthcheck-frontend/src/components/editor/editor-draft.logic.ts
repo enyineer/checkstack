@@ -277,7 +277,32 @@ export function runsPerDay(intervalSeconds: number): number {
 }
 
 /**
- * "About 8,640 runs a day (3 environments x 2 locations)". `slices` is the
+ * The run volume of the assigned systems: runs a day over every environment
+ * slice and location of each system, and how that breaks down ("3
+ * environments x 2 locations"). `undefined` without systems. The ONE figure
+ * both "Where it runs" and the save summary show.
+ */
+export function runCost({
+  intervalSeconds,
+  systems,
+}: {
+  intervalSeconds: number;
+  systems: ReadonlyArray<{ environmentSlices: number; locations: number }>;
+}): { runsPerDay: number; breakdown: string } | undefined {
+  if (systems.length === 0) return undefined;
+  const perSlice = runsPerDay(intervalSeconds);
+  const total = systems.reduce((sum, system) => sum + system.environmentSlices * system.locations, 0) * perSlice;
+  const environments = systems.reduce((sum, system) => sum + system.environmentSlices, 0);
+  const locationCounts = new Set(systems.map((system) => system.locations));
+  const breakdown =
+    locationCounts.size === 1
+      ? `${plural(environments, "environment")} x ${plural([...locationCounts][0] ?? 0, "location")}`
+      : `across ${plural(systems.length, "system")}`;
+  return { runsPerDay: total, breakdown };
+}
+
+/**
+ * "About 8,640 runs a day (3 environments x 2 locations)". `systems` is the
  * environment slices and locations each assigned system runs; without systems
  * the line is per environment and location.
  */
@@ -288,16 +313,7 @@ export function describeRunCost({
   intervalSeconds: number;
   systems: ReadonlyArray<{ environmentSlices: number; locations: number }>;
 }): string {
-  const perSlice = runsPerDay(intervalSeconds);
-  if (systems.length === 0) {
-    return `About ${formatCount(perSlice)} runs a day per environment and location.`;
-  }
-  const total = systems.reduce((sum, system) => sum + system.environmentSlices * system.locations, 0) * perSlice;
-  const environments = systems.reduce((sum, system) => sum + system.environmentSlices, 0);
-  const locationCounts = new Set(systems.map((system) => system.locations));
-  const breakdown =
-    locationCounts.size === 1
-      ? `${plural(environments, "environment")} x ${plural([...locationCounts][0] ?? 0, "location")}`
-      : `across ${plural(systems.length, "system")}`;
-  return `About ${formatCount(total)} runs a day (${breakdown}).`;
+  const cost = runCost({ intervalSeconds, systems });
+  if (!cost) return `About ${formatCount(runsPerDay(intervalSeconds))} runs a day per environment and location.`;
+  return `About ${formatCount(cost.runsPerDay)} runs a day (${cost.breakdown}).`;
 }

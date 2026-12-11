@@ -3,7 +3,10 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { useStrategySchemas } from "@checkstack/healthcheck-frontend";
 
-import { anomalyFieldsFromResultSchema } from "./anomalyFields.logic";
+import {
+  anomalyFieldsFromResultSchema,
+  type AnomalyCollectorInfo,
+} from "./anomalyFields.logic";
 
 export type { AnomalyFieldMeta } from "./fieldOverrideRow.logic";
 
@@ -26,10 +29,34 @@ export function useAnomalyFields({
     { enabled: !!configurationId && !strategyId }
   );
 
-  const { schemas } = useStrategySchemas(strategyId ?? hcConfig?.strategyId ?? "");
+  const effectiveStrategyId = strategyId ?? hcConfig?.strategyId ?? "";
+  const { schemas } = useStrategySchemas(effectiveStrategyId);
+  // Same query (and cache entry) `useStrategySchemas` reads: the check items'
+  // names and declared field labels, so rows read "Status code" (HTTP
+  // request), not a raw result path.
+  const { data: collectorDtos } = healthCheckClient.getCollectors.useQuery(
+    { strategyId: effectiveStrategyId },
+    { enabled: !!effectiveStrategyId },
+  );
+
+  const collectors = useMemo(() => {
+    const out: Record<string, AnomalyCollectorInfo> = {};
+    for (const dto of collectorDtos ?? []) {
+      out[dto.id] = {
+        displayName: dto.displayName,
+        fieldLabels: Object.fromEntries(
+          dto.result.assertable.map((field) => [field.field, field.label]),
+        ),
+      };
+    }
+    return out;
+  }, [collectorDtos]);
 
   return useMemo(
-    () => (schemas?.resultSchema ? anomalyFieldsFromResultSchema({ schema: schemas.resultSchema }) : []),
-    [schemas],
+    () =>
+      schemas?.resultSchema
+        ? anomalyFieldsFromResultSchema({ schema: schemas.resultSchema, collectors })
+        : [],
+    [schemas, collectors],
   );
 }

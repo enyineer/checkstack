@@ -95,6 +95,8 @@ interface ScopedResourcePickerBaseProps extends PickResourcesSourceArgs {
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
+  /** Accessible name of the search field, when no `<label>` names it. */
+  "aria-label"?: string;
   "aria-describedby"?: string;
   onBlur?: () => void;
 }
@@ -130,6 +132,7 @@ export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props)
     placeholder: rest.placeholder,
     disabled: rest.disabled,
     invalid: rest.invalid,
+    "aria-label": rest["aria-label"],
     "aria-describedby": rest["aria-describedby"],
     onBlur: rest.onBlur,
     search: source.search,

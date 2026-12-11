@@ -129,7 +129,7 @@ export class MetricStreamHealthStrategy
   id = METRICSTREAM_STRATEGY_ID;
   transport = metricstreamTransportPlugin;
   label = "Metric stream";
-  description = "Assert on windowed metrics derived from a metric stream";
+  description = "Check metrics computed from a metric stream over a time window";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
   // endpoint validates its output against StrategyCategorySchema, and a
   // non-enum string 500s the whole strategy picker (the v1 category regression).

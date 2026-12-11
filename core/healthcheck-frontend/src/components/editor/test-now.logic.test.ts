@@ -7,7 +7,6 @@ import {
   ruleFromPick,
   splitPickPath,
   suggestRuleForValue,
-  scriptTestPickForEntry,
 } from "./test-now.logic";
 
 describe("draftViewerKinds", () => {
@@ -99,14 +98,55 @@ describe("ruleFromPick ids and operators", () => {
   });
 
   it("suits the operator and compare-as type to the picked value", () => {
-    expect(suggestRuleForValue(503)).toEqual({ operator: "equals", expectedType: "number", withValue: true });
-    expect(suggestRuleForValue("200")).toEqual({ operator: "equals", withValue: true });
-    expect(suggestRuleForValue("up")).toEqual({ operator: "equals", expectedType: "string", withValue: true });
-    expect(suggestRuleForValue("x".repeat(500))).toEqual({ operator: "isNotEmpty", withValue: false });
-    expect(suggestRuleForValue(false)).toEqual({ operator: "isFalse", withValue: false });
-    expect(suggestRuleForValue(null)).toEqual({ operator: "isNull", withValue: false });
-    expect(suggestRuleForValue([])).toEqual({ operator: "isEmpty", withValue: false });
-    expect(suggestRuleForValue({ a: 1 })).toEqual({ operator: "exists", withValue: false });
+    expect(suggestRuleForValue({ value: 503 })).toEqual({ operator: "equals", expectedType: "number", value: 503 });
+    expect(suggestRuleForValue({ value: "200" })).toEqual({ operator: "equals", value: "200" });
+    expect(suggestRuleForValue({ value: "up" })).toEqual({ operator: "equals", expectedType: "string", value: "up" });
+    expect(suggestRuleForValue({ value: "x".repeat(500) })).toEqual({ operator: "isNotEmpty" });
+    expect(suggestRuleForValue({ value: false })).toEqual({ operator: "isFalse" });
+    expect(suggestRuleForValue({ value: null })).toEqual({ operator: "isNull" });
+    expect(suggestRuleForValue({ value: [] })).toEqual({ operator: "isEmpty" });
+    expect(suggestRuleForValue({ value: { a: 1 } })).toEqual({ operator: "exists" });
+  });
+
+  it("bounds a measurement with headroom instead of pinning one reading", () => {
+    expect(suggestRuleForValue({ value: 22, field: { kind: "duration", unit: "ms" } })).toEqual({
+      operator: "lessThan",
+      expectedType: "number",
+      value: 60,
+    });
+    expect(suggestRuleForValue({ value: 2048, field: { kind: "number", unit: "rows" } })).toEqual({
+      operator: "lessThan",
+      expectedType: "number",
+      value: 6000,
+    });
+    // A code (no unit) stays an equality.
+    expect(suggestRuleForValue({ value: 503, field: { kind: "number" } })).toEqual({
+      operator: "equals",
+      expectedType: "number",
+      value: 503,
+    });
+    const timed: AssertableFieldDto[] = [{ field: "executionTimeMs", label: "Execution time", kind: "duration", unit: "ms" }];
+    const pick = { sectionId: "e1", path: "$.executionTimeMs", value: 22 };
+    expect(ruleFromPick({ pick, entryIds, ruleId: "rule-1", assertableOf: () => timed })?.rule).toEqual({
+      id: "rule-1",
+      field: "executionTimeMs",
+      operator: "lessThan",
+      value: 60,
+      expectedType: "number",
+      severity: "unhealthy",
+    });
+    expect(describePickedRule({ pick, entryIds, assertableOf: () => timed })).toBe("Execution time is less than 60 ms");
+  });
+
+  it("names a body path as a field, not raw JSONPath", () => {
+    const body: AssertableFieldDto[] = [{ field: "body", label: "Response body", kind: "json" }];
+    expect(
+      describePickedRule({
+        pick: { sectionId: "e1:body", path: "$.completed", value: false },
+        entryIds,
+        assertableOf: () => body,
+      }),
+    ).toBe("Field completed in the response body is false");
   });
 
   it("falls back to an operator the declared field kind offers", () => {
@@ -153,23 +193,5 @@ describe("ruleFromPick ids and operators", () => {
     expect(
       describePickedRule({ pick: { sectionId: "nope", path: "$.x", value: 1 }, entryIds, assertableOf: () => assertable }),
     ).toBeUndefined();
-  });
-});
-
-describe("scriptTestPickForEntry", () => {
-  it("aims a script test pick at its check item, so it becomes a rule there", () => {
-    const pick = scriptTestPickForEntry({
-      pick: { sectionId: "result", path: "$.exitCode", value: 0 },
-      entryId: "e1",
-    });
-    expect(pick.sectionId).toBe("e1");
-    const made = ruleFromPick({ pick, entryIds: ["e1"] });
-    expect(made?.entryId).toBe("e1");
-    expect(made?.rule.field).toBe("exitCode");
-  });
-
-  it("leaves a pick of another section alone", () => {
-    const pick = { sectionId: "e2:body", path: "$.a", value: 1 };
-    expect(scriptTestPickForEntry({ pick, entryId: "e1" })).toBe(pick);
   });
 });

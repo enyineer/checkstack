@@ -4,7 +4,7 @@ import { healthCheckContract } from "./rpc-contract";
 
 /**
  * Settings > Platform > Health checks (`/settings/health-checks`): the
- * platform-wide defaults every health check assignment inherits. One
+ * platform-wide defaults every check uses unless it sets its own. One
  * definition shared by the settings UI, the command palette and
  * `command.findSettings`.
  *
@@ -17,7 +17,7 @@ export const healthCheckSettingsPage = defineSettingsPage({
   id: "health-checks",
   group: "platform",
   label: "Health checks",
-  description: "Platform-wide defaults that every health check assignment inherits.",
+  description: "Defaults every health check uses unless it sets its own.",
   icon: "Activity",
   keywords: [
     "health checks",
@@ -25,6 +25,8 @@ export const healthCheckSettingsPage = defineSettingsPage({
     "health check notifications",
     "de-escalation",
     "defaults",
+    "retention",
+    "thresholds",
   ],
   order: 21,
   sections: [
@@ -32,7 +34,7 @@ export const healthCheckSettingsPage = defineSettingsPage({
       id: "notification-defaults",
       label: "Notification defaults",
       description:
-        "Applies to every health check assignment set to use the platform defaults. Assignments with their own settings are unaffected.",
+        "Every check uses these unless it sets its own. A check or system with its own settings is unaffected.",
       keywords: ["notification defaults", "notifications", "de-escalation", "suppress"],
       gate: { procedure: healthCheckContract.setPlatformNotificationDefaults },
       fields: [

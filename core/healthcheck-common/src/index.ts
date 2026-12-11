@@ -5,6 +5,7 @@ export * from "./capabilities";
 export * from "./schemas";
 export * from "./editor-forms";
 export * from "./draft-summary";
+export * from "./platform-defaults";
 export * from "./notification-defaults-settings";
 export * from "./settings";
 export * from "./run-timing-phases";

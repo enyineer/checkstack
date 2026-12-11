@@ -157,7 +157,7 @@ describe("system writes", () => {
     expect(payments?.kind === "associate" && payments.body.inherit).not.toContain("retention");
     expect(describeStagedSystems({ server, staged })).toEqual([
       "Remove Billing.",
-      "Change the settings of Payments.",
+      "Change the settings of Payments: own data retention.",
       "Add Search.",
     ]);
   });
@@ -174,5 +174,33 @@ describe("cost inputs", () => {
     expect(environmentSlices({ environmentIds: [], systemEnvironmentIds: ["a"] })).toBe(1);
     expect(environmentSlices({ environmentIds: ["a", "x"], systemEnvironmentIds: ["a", "b"] })).toBe(1);
     expect(locationCount({ includeLocal: true, satelliteIds: ["s"] })).toBe(2);
+  });
+});
+
+describe("describeStagedSystems", () => {
+  it("names each system's own settings, so the summary matches what is saved", () => {
+    const added = stageAdd({ staged: NO_STAGED_SYSTEMS, server, systemId: "s3", systemName: "Test 2" });
+    const own = setInherited({ row: added.rows.s3!, field: "thresholds", inherit: false, defaults: {} });
+    const row: AssignmentRow = {
+      ...own,
+      stateThresholds: { mode: "consecutive", degraded: { minFailureCount: 3 }, unhealthy: { minFailureCount: 6 } },
+    };
+    const staged = stageRow({ staged: added, server, row });
+    expect(describeStagedSystems({ server, staged, intervalSeconds: 60 })).toEqual([
+      "Add Test 2: own alerting (Degraded after 3 failed runs in a row, about 3 minutes; Unhealthy after 6, about 6 minutes).",
+    ]);
+  });
+
+  it("says when an added system is paused or runs from its own locations", () => {
+    const added = stageAdd({ staged: NO_STAGED_SYSTEMS, server, systemId: "s3", systemName: "Test 2" });
+    const own = setInherited({ row: added.rows.s3!, field: "locations", inherit: false, defaults: {} });
+    const staged = stageRow({
+      staged: added,
+      server,
+      row: { ...own, enabled: false, includeLocal: false, satelliteIds: ["sat"] },
+    });
+    expect(describeStagedSystems({ server, staged, satelliteName: () => "Frankfurt" })).toEqual([
+      "Add Test 2: paused; runs from Frankfurt.",
+    ]);
   });
 });

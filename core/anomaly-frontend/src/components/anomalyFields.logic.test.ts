@@ -29,6 +29,43 @@ describe("anomalyFieldsFromResultSchema", () => {
     expect(field).toMatchObject({ type: "number", unit: "ms", defaultDirection: "lower-is-better", defaultEnabled: true });
   });
 
+  it("names a field by its label and check item, keeping the path secondary", () => {
+    // Regression: rows read "collectors / healthcheck-http / request · statusCode".
+    const nested = {
+      type: "object",
+      properties: {
+        collectors: {
+          type: "object",
+          properties: {
+            "healthcheck-http.request": {
+              type: "object",
+              properties: {
+                statusCode: { type: "integer", "x-chart-label": "HTTP status" },
+                responseTimeMs: { type: "number", "x-chart-label": "Response time" },
+                bodyLength: { type: "number" },
+              },
+            },
+          },
+        },
+        connectionTimeMs: { type: "number", title: "Connect time" },
+      },
+    };
+    const fields = anomalyFieldsFromResultSchema({
+      schema: nested,
+      collectors: {
+        "healthcheck-http.request": { displayName: "HTTP request", fieldLabels: { statusCode: "Status code" } },
+      },
+    });
+    expect(fields.map(({ path, label, source }) => ({ path, label, source }))).toEqual([
+      // The item's declared label wins over the chart label.
+      { path: "collectors.healthcheck-http.request.statusCode", label: "Status code", source: "HTTP request" },
+      { path: "collectors.healthcheck-http.request.responseTimeMs", label: "Response time", source: "HTTP request" },
+      // No label anywhere: the humanized key, never the raw camelCase key.
+      { path: "collectors.healthcheck-http.request.bodyLength", label: "Body length", source: "HTTP request" },
+      { path: "connectionTimeMs", label: "Connect time", source: undefined },
+    ]);
+  });
+
   it("ignores an invalid direction and a missing schema", () => {
     const bad = { properties: { x: { type: "number", "x-anomaly-direction": "sideways" } } };
     expect(anomalyFieldsFromResultSchema({ schema: bad })[0]?.defaultDirection).toBeUndefined();

@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import type {
   ResultEnvelope,
+  ResultGroupOutcome,
   ResultRuleOutcome,
   ResultStage,
   ResultTimings,
   ResultVerdict,
 } from "@checkstack/common";
-import { OPERATOR_PHRASES } from "@checkstack/common";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,11 +19,12 @@ import {
 import { cn } from "../../utils";
 import { Button } from "../Button";
 import {
-  formatExpectedValue,
   orderRuleBlocks,
+  outcomePresentation,
+  outcomeSentence,
   ruleCounts,
   ruleDomId,
-  typeWord,
+  type OutcomePresentation,
   VERDICT_LABELS,
   verdictSentence,
 } from "./highlights.logic";
@@ -189,11 +190,12 @@ function ErrorBlock({ text }: { text: string }) {
   );
 }
 
-const STATE_STYLE: Record<ResultRuleOutcome["state"], string> = {
+const STATE_STYLE: Record<OutcomePresentation["tone"], string> = {
   fail: "text-status-down-text",
   error: "text-status-degraded-text",
   pass: "text-status-up-text",
   skipped: "text-muted-foreground",
+  neutral: "text-muted-foreground",
 };
 
 const STATE_LABEL: Record<ResultRuleOutcome["state"], string> = {
@@ -205,47 +207,43 @@ const STATE_LABEL: Record<ResultRuleOutcome["state"], string> = {
 
 const MODE_LABEL = { all: "All of", any: "Any of", none: "None of" } as const;
 
-function ruleSubject(rule: ResultRuleOutcome): string {
-  return rule.label ?? rule.jsonPath ?? rule.field;
-}
-
 function RuleRow({
   rule,
+  group,
   viewerId,
   decided,
   onJump,
 }: {
   rule: ResultRuleOutcome;
+  /** The group the rule is a member of: decides how its own result reads. */
+  group?: Pick<ResultGroupOutcome, "mode" | "state">;
   viewerId: string;
   decided: boolean;
   onJump?: (rule: ResultRuleOutcome) => void;
 }) {
-  const phrase = OPERATOR_PHRASES[rule.operator] ?? rule.operator;
-  const expected = formatExpectedValue(rule.value);
+  const sentence = outcomeSentence(rule);
+  const shown = outcomePresentation({ rule, ...(group ? { group } : {}) });
   const jumpable = rule.location !== undefined && onJump !== undefined;
-  const sentence = `${ruleSubject(rule)} should ${phrase}${expected ? ` ${expected}` : ""}`;
   return (
     <li
       id={ruleDomId({ viewerId, ruleId: rule.ruleId })}
       className={cn(
-        "flex flex-col gap-0.5 rounded border px-2 py-1.5",
-        rule.state === "pass" || rule.state === "skipped"
-          ? "border-border bg-card"
-          : "border-status-down bg-card",
+        "flex flex-col gap-0.5 rounded border bg-card px-2 py-1.5",
+        shown.flagged ? "border-status-down" : "border-border",
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className={cn("font-medium", STATE_STYLE[rule.state])}>{STATE_LABEL[rule.state]}</span>
+        <span className={cn("font-medium", STATE_STYLE[shown.tone])}>{shown.label}</span>
         {jumpable ? (
           <button
             type="button"
             onClick={() => onJump(rule)}
-            className="text-left font-mono text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid"
+            className="text-left text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid"
           >
             {sentence}
           </button>
         ) : (
-          <span className="font-mono text-foreground">{sentence}</span>
+          <span className="text-foreground">{sentence}</span>
         )}
         {rule.severity === "degraded" && <span className="text-muted-foreground">(degrades)</span>}
         {decided && (
@@ -254,21 +252,7 @@ function RuleRow({
           </span>
         )}
       </div>
-      {rule.state === "skipped" ? (
-        <p className="text-xs text-muted-foreground">skipped: field not present</p>
-      ) : rule.state === "pass" ? undefined : (
-        <p className="text-xs text-muted-foreground">
-          Expected {expected || phrase}
-          {rule.actual !== undefined && (
-            <>
-              , got <span className="font-mono text-foreground">{rule.actual}</span>
-              {typeWord(rule.actualType) && ` (${typeWord(rule.actualType)})`}
-            </>
-          )}
-          {rule.reason ? `. ${rule.reason}` : ""}
-          {rule.message ? ` ${rule.message}` : ""}
-        </p>
-      )}
+      {shown.detail && <p className="text-xs text-muted-foreground">{shown.detail}</p>}
     </li>
   );
 }
@@ -327,6 +311,7 @@ export function RulesPanel({
                   <RuleRow
                     key={rule.ruleId}
                     rule={rule}
+                    group={block.group}
                     viewerId={viewerId}
                     decided={decided.has(rule.ruleId)}
                     onJump={onJump}

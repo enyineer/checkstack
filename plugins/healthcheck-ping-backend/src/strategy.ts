@@ -209,8 +209,8 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "ping";
   transport = pingTransportPlugin;
-  label = "Ping health check";
-  description = "ICMP ping check for network reachability and latency";
+  label = "Ping";
+  description = "Ping a host (ICMP) to check it is reachable and how fast it answers";
   category = StrategyCategory.NETWORKING;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

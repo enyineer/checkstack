@@ -12,6 +12,7 @@ import {
   isValuelessOperator,
   type AssertableFieldDto,
   type AssertionVerdict,
+  type GroupMode,
   type RuleOutcome,
   type RuleState,
 } from "@checkstack/common";
@@ -32,6 +33,12 @@ export interface ItemVerdict {
   detail?: string;
   /** Full explanation (the evaluator's message) for the tooltip / description. */
   message?: string;
+  /**
+   * A group member whose own result does not count against the run by
+   * itself (a None of member, a miss inside a passing Any of group): shown
+   * neutral, never as a plain pass / fail.
+   */
+  neutral?: boolean;
 }
 
 export interface DraftVerdicts {
@@ -47,6 +54,32 @@ export const VERDICT_STATE_LABELS: Record<RuleState, string> = {
   skipped: "Skipped",
   error: "Rule error",
 };
+
+/**
+ * The chip word of a group member. Inside "None of" a member that holds is
+ * a match that counts against the group and one that does not hold is
+ * fine; inside a passing "Any of" a member that does not hold is fine too.
+ * A missing field or a rule error reads as usual (it fails the group).
+ */
+export function memberVerdictLabel({
+  state,
+  reason,
+  mode,
+  groupState,
+}: {
+  state: RuleState;
+  reason?: string;
+  mode: GroupMode;
+  groupState: RuleState;
+}): { label: string; neutral: boolean } {
+  if (mode === "none" && reason !== "notFound" && (state === "pass" || state === "fail")) {
+    return state === "pass"
+      ? { label: "Matches (counts against)", neutral: true }
+      : { label: "Does not match", neutral: true };
+  }
+  if (mode === "any" && groupState === "pass" && state === "fail") return { label: "Does not hold", neutral: true };
+  return { label: VERDICT_STATE_LABELS[state], neutral: false };
+}
 
 /** Whether a rule is complete enough to evaluate (a field, and a value when one is needed). */
 export function isEvaluable({
@@ -105,6 +138,7 @@ export function evaluateDraft({
   const evaluation = evaluateAssertionSet({ set: subset, result: values, describeField });
 
   const keyById = new Map<string, string>();
+  const groupOfRule = new Map<string, { mode: GroupMode; id: string }>();
   const unitById = new Map<string, string | undefined>();
   for (const index of keep) {
     const item = checkable[index]!;
@@ -112,6 +146,7 @@ export function evaluateDraft({
     if (isAssertionGroup(item)) {
       for (const [member, rule] of item.rules.entries()) {
         keyById.set(rule.id, locationKey({ index, member }));
+        groupOfRule.set(rule.id, { mode: item.mode, id: item.id });
         unitById.set(rule.id, rule.jsonPath?.trim() ? undefined : describeField(rule.field)?.unit);
       }
     } else {
@@ -119,14 +154,25 @@ export function evaluateDraft({
     }
   }
 
+  const groupStates = new Map(evaluation.groups.map((group) => [group.groupId, group.state]));
   const out = new Map<string, ItemVerdict>();
   for (const outcome of evaluation.rules) {
     const key = keyById.get(outcome.ruleId);
     if (key === undefined) continue;
     const detail = ruleDetail({ outcome, unit: unitById.get(outcome.ruleId) });
+    const group = groupOfRule.get(outcome.ruleId);
+    const shown = group
+      ? memberVerdictLabel({
+          state: outcome.state,
+          ...(outcome.reason ? { reason: outcome.reason } : {}),
+          mode: group.mode,
+          groupState: groupStates.get(group.id) ?? "pass",
+        })
+      : { label: VERDICT_STATE_LABELS[outcome.state], neutral: false };
     out.set(key, {
       state: outcome.state,
-      label: VERDICT_STATE_LABELS[outcome.state],
+      label: shown.label,
+      ...(shown.neutral ? { neutral: true } : {}),
       ...(detail ? { detail } : {}),
       ...(outcome.message ? { message: outcome.message } : {}),
     });

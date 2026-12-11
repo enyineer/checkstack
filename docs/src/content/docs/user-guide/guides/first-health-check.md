@@ -38,7 +38,7 @@ The new system appears in the Systems table with the status **No data**. It stay
 You land on the health check editor: one page with the sections **What to check**, **Rules**, **Where it runs**, **Alerting** and **More**, a test panel and one **Save**. Nothing is written until you save.
 
 > [!TIP]
-> For a common check you can take a shortcut: click **Quick start** next to **Create check**, pick a type (for example **Website or API**), fill in the few fields it needs (such as the URL) and optionally pick a system. **Continue in editor** opens the editor with that draft filled in; with a system picked, **Create and start** creates the check, assigns it and starts it in one step.
+> For a common check you can take a shortcut: click **Quick start** next to **Create check**, pick a type (for example **Website or API**), fill in the few fields it needs (such as the URL) and optionally pick a system. **Continue in editor** opens the editor with that draft filled in. **Create and start** creates the check, assigns it and starts it in one step; it stays disabled, with a hint, until you pick a system.
 
 ## 4. Pick what to check
 
@@ -53,11 +53,11 @@ Under **What to check**, click the **Website or API** chip. It sets up an HTTP c
 
 The HTTP type's settings apply to every request of the check. Leave the defaults unless you have specific timeout requirements. **Setup guide** explains them.
 
-If the endpoint requires authentication, pick a scheme in the **Auth type** dropdown:
+If the endpoint requires authentication, pick a scheme in the **Authentication** dropdown:
 
-- **none** (default) - no `Authorization` header is sent.
-- **basic** - enter a username and password; requests carry `Authorization: Basic <base64(username:password)>`.
-- **token** - enter a token; requests carry `Authorization: Bearer <token>`.
+- **None** (default) - no `Authorization` header is sent.
+- **Basic** - enter a **Username** and **Password**; requests carry `Authorization: Basic <base64(username:password)>`.
+- **Bearer token** - enter the **Bearer token**; requests carry `Authorization: Bearer <token>`.
 
 Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A check item that sets its own `Authorization` header takes precedence over the type-level setting.
 
@@ -67,7 +67,7 @@ A check item is one probe the check runs (a "collector" in the developer docs). 
 
 - **URL** - the endpoint to call, for example `https://api.example.com/healthz`.
 - **Method** - `GET` for most health checks.
-- **Timeout** - the HTTP timeout in milliseconds. Defaults work for most cases.
+- **Request timeout** - how long to wait for the response, in milliseconds. The type's **Check timeout** caps the whole check. Defaults work for most cases.
 
 The **Name** follows the URL until you type your own, for example `Payments API root`. **Also check** adds another check item.
 

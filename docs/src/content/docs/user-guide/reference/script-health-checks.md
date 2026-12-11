@@ -312,13 +312,14 @@ The configuration UI uses a VS Code-powered code editor with full TypeScript Int
 - `process.env` is typed with the secret env names you mapped in
   `secretEnv`, so `process.env.API_TOKEN` autocompletes as a `string`.
 - When you open an empty script field, the editor is pre-seeded with a
-  runnable starter. While the script is empty or still an unchanged
-  starter, **Start from a template** next to the language picker switches
-  between the starters: for inline scripts **Return success**, **Fetch a
-  URL and check JSON** and **Read a value**; for shell scripts **Check an
-  exit code**, **Fetch a URL** (with `curl -f`) and **Read a value**. Once
-  you edit the script the menu goes away, so it never overwrites your
-  work.
+  runnable starter. **Start from a template...** next to the language
+  picker replaces the script with another starter: for inline scripts
+  **Return success**, **Fetch a URL and check JSON** and **Read a value**;
+  for shell scripts **Check an exit code**, **Fetch a URL** (with
+  `curl -f`) and **Read a value**. When it replaces a script you wrote, an
+  **Undo** link below the menu brings your script back until you edit the
+  new one. The field's explanation (how to return a result, what
+  is available) is folded under **How scripts work** below its label.
 - The expand icon in the editor's top-right corner opens the same editor
   in a large full-screen overlay (with identical IntelliSense and
   completions) so you can comfortably edit longer scripts. Edits made in
@@ -333,24 +334,21 @@ shell editor extends its list with the event-injected vars (`EVENT_ID`,
 
 ### Test a script in the editor
 
-**Test script** below the editor runs the script once on the central
-server against an editable sample context (the item's config plus a
-placeholder check, system and environment) and shows:
+**Test now** in the health check editor's test panel runs the whole draft
+once, script included, with the real context of the system and environment
+you pick under **Test as**. It shows:
 
-- the verdict line: the exit code for shell (`Exited with code 3, a result
-  your rules grade`), the returned `success` and message for inline
-  scripts, or why the run could not complete (crash or timeout);
-- a **Result** section with the fields a real run records (`exitCode`,
-  `success`, `message`, `value`, `executionTimeMs`, `timedOut`), plus the
-  raw **Returned value** for inline scripts;
+- **Request completed** when the script ran (a non-zero shell exit code is
+  a completed run), or **Request failed** with the reason when it could not
+  complete (crash or timeout);
+- the fields a real run records (`exitCode`, `success`, `message`, `value`,
+  `executionTimeMs`, `timedOut`), graded by your current rules;
 - stdout and stderr as separate sections, and the duration.
 
-The shell `env`, `cwd` and `secretEnv` of the item are applied as in a
-real run (secrets as `__SECRET_<NAME>__` placeholders unless you type a
-test value, never your real secret). The test is capped at 30 seconds.
-When the editor offers picking, click a value in **Result** to add a rule
-for it. See
-[Test scripts in the editor](/checkstack/user-guide/guides/test-scripts-in-the-ui/)
+The item's environment variables, working directory and secret environment
+variables are applied as in a real run. Click a value in the result to add a
+rule for it. See
+[Test scripts in the editor](/checkstack/user-guide/guides/test-scripts-in-the-ui/#test-a-health-check-script)
 for the full walkthrough.
 
 ### Logging

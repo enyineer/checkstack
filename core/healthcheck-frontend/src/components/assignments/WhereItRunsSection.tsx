@@ -15,8 +15,7 @@ import { EnvironmentsEditor, LocationsEditor, type SatelliteOption } from "./Set
 import { SystemOverridesSheet } from "./SystemOverridesSheet";
 import { SystemsTable } from "./SystemsTable";
 import {
-  environmentSlices,
-  locationCount,
+  costSystems,
   type AssignmentRow,
   type SystemRowView,
 } from "./staged-systems.logic";
@@ -108,16 +107,9 @@ export function WhereItRunsSection({
     [satellites],
   );
   const openView = rows.find((view) => view.row.systemId === openSystemId);
-  const enabledRows = rows.filter((view) => view.row.enabled);
   const cost = describeRunCost({
     intervalSeconds,
-    systems: enabledRows.map(({ row }) => ({
-      environmentSlices: environmentSlices({
-        environmentIds: row.environmentIds,
-        systemEnvironmentIds: systemEnvironmentIds(row.systemId),
-      }),
-      locations: locationCount(row),
-    })),
+    systems: costSystems({ rows: rows.map((view) => view.row), systemEnvironmentIds }),
   });
 
   return (
@@ -135,6 +127,7 @@ export function WhereItRunsSection({
                 action="manage"
                 noun="system"
                 placeholder="Add a system"
+                aria-label="Add a system to this check"
                 value={undefined}
                 excludeIds={rows.map((view) => view.row.systemId)}
                 onChange={(id) => {

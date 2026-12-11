@@ -27,7 +27,7 @@ export interface AnomalySettingsFormProps {
   ) => void;
   availableFields: AnomalyFieldMeta[];
   isLocked?: boolean;
-  /** Copy variant — template defaults vs assignment overrides. */
+  /** Copy variant: the check's defaults vs one system's own settings. */
   variant: "template" | "assignment";
   /** Per-field problems of the last save attempt. */
   fieldErrors?: FieldOverrideErrors;
@@ -37,21 +37,21 @@ const COPY = {
   template: {
     enabledLabel: "Enable anomaly detection by default",
     enabledDescription:
-      "Run background analysis to detect deviations from expected behavior across all systems using this template.",
-    fieldOverridesTitle: "Field-level defaults",
+      "Watch every system this check runs on for results that differ from their usual behavior.",
+    fieldOverridesTitle: "Per-metric settings",
     fieldOverridesDescription:
-      "Tune anomaly detection for specific metrics. Each field uses the plugin's tuned defaults until you override it here.",
+      "Tune anomaly detection for specific metrics. Each metric uses its recommended settings until you change it here.",
     notifyLabel: "Send notifications on confirmed anomalies",
     notifyDescription:
       "Notify the followers of the system when an anomaly transitions to confirmed.",
   },
   assignment: {
-    enabledLabel: "Enable assignment exceptions",
+    enabledLabel: "Use different settings on this system",
     enabledDescription:
-      "Run background analysis for this specific system assignment.",
-    fieldOverridesTitle: "Field-level overrides",
+      "Watch this check's results on this one system with its own settings.",
+    fieldOverridesTitle: "Per-metric settings on this system",
     fieldOverridesDescription:
-      "Override anomaly settings for specific metrics on this system. Other systems using the same template are unaffected.",
+      "Change anomaly settings for specific metrics on this system only. Other systems that run this check are unaffected.",
     notifyLabel: "Send notifications on confirmed anomalies",
     notifyDescription:
       "Notify the followers of this system when an anomaly transitions to confirmed.",

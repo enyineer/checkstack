@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
+  applyStarterChoice,
+  codeFieldDescriptionMode,
   canOfferStarterChoices,
   matchingStarterId,
   pickStarterForEmptyField,
@@ -42,12 +44,40 @@ describe("named starter choices", () => {
     expect(matchingStarterId({ value: "edited", choices: CHOICES })).toBeUndefined();
   });
 
-  it("offers the menu only when switching cannot lose work", () => {
+  it("offers the menu whenever a starter differs from the editor content", () => {
     expect(canOfferStarterChoices({ value: "", choices: CHOICES })).toBe(true);
     expect(canOfferStarterChoices({ value: CHOICES[0]!.content, choices: CHOICES })).toBe(true);
-    expect(canOfferStarterChoices({ value: "my own script", choices: CHOICES })).toBe(false);
-    // One choice is nothing to pick from.
-    expect(canOfferStarterChoices({ value: "", choices: CHOICES.slice(0, 1) })).toBe(false);
+    // A custom script can be replaced too: picking hands back an undo.
+    expect(canOfferStarterChoices({ value: "my own script", choices: CHOICES })).toBe(true);
+    expect(
+      canOfferStarterChoices({ value: "my own script", choices: CHOICES.slice(0, 1) }),
+    ).toBe(true);
+    // The only starter is already in the editor: nothing to pick.
+    expect(
+      canOfferStarterChoices({ value: CHOICES[0]!.content, choices: CHOICES.slice(0, 1) }),
+    ).toBe(false);
+    expect(canOfferStarterChoices({ value: "", choices: [] })).toBe(false);
+  });
+
+  it("returns an undo only when picking a starter discards the user's script", () => {
+    // Regression: picking a starter on a saved custom script silently
+    // overwrote it.
+    expect(
+      applyStarterChoice({ value: "my own script", choices: CHOICES, choiceId: "fetch" }),
+    ).toEqual({ content: CHOICES[1]!.content, label: "Fetch a URL", undoValue: "my own script" });
+    // Swapping one untouched starter for another loses nothing.
+    expect(
+      applyStarterChoice({ value: CHOICES[0]!.content, choices: CHOICES, choiceId: "fetch" }),
+    ).toEqual({ content: CHOICES[1]!.content, label: "Fetch a URL" });
+    expect(applyStarterChoice({ value: "", choices: CHOICES, choiceId: "success" })).toEqual({
+      content: CHOICES[0]!.content,
+      label: "Return success",
+    });
+    // The same starter again, or an unknown id: nothing to do.
+    expect(
+      applyStarterChoice({ value: CHOICES[1]!.content, choices: CHOICES, choiceId: "fetch" }),
+    ).toBeUndefined();
+    expect(applyStarterChoice({ value: "", choices: CHOICES, choiceId: "nope" })).toBeUndefined();
   });
 });
 
@@ -141,5 +171,17 @@ describe("pickStarterForEmptyField", () => {
         starterTemplates: { typescript: "" },
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("codeFieldDescriptionMode", () => {
+  it("folds a script's how-to description and keeps other helper lines inline", () => {
+    // Regression: the inline-script SDK prose with raw backticks crowded the
+    // code editor.
+    expect(codeFieldDescriptionMode({ selectedType: "typescript" })).toBe("collapsed");
+    expect(codeFieldDescriptionMode({ selectedType: "javascript" })).toBe("collapsed");
+    expect(codeFieldDescriptionMode({ selectedType: "shell" })).toBe("collapsed");
+    expect(codeFieldDescriptionMode({ selectedType: "json" })).toBe("inline");
+    expect(codeFieldDescriptionMode({ selectedType: "raw" })).toBe("inline");
   });
 });

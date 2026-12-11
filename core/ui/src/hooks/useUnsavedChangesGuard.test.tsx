@@ -1,6 +1,7 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { Link, MemoryRouter, useLocation } from "react-router";
 import { ConfirmProvider } from "../components/ConfirmProvider";
 import {
   useUnsavedChangesGuard,
@@ -47,5 +48,55 @@ describe("useUnsavedChangesGuard", () => {
     });
     fireEvent.click(view.getByRole("button", { name: "Keep editing" }));
     expect(await result).toBe(false);
+  });
+});
+
+describe("useUnsavedChangesGuard in-app navigation", () => {
+  function mountRouted({ dirty }: { dirty: boolean }) {
+    const Page = () => {
+      useUnsavedChangesGuard({ dirty });
+      const location = useLocation();
+      return (
+        <>
+          <span data-testid="where">{location.pathname + location.search}</span>
+          <Link to="/elsewhere">leave</Link>
+          <Link to="/editor?tab=2">same page</Link>
+        </>
+      );
+    };
+    return render(
+      <MemoryRouter initialEntries={["/editor"]}>
+        <ConfirmProvider>
+          <Page />
+        </ConfirmProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("holds a link to another page while dirty and leaves on Discard", async () => {
+    const view = mountRouted({ dirty: true });
+    fireEvent.click(view.getByText("leave"));
+    expect(view.getByTestId("where").textContent).toBe("/editor");
+    expect(await view.findByText("Discard changes?")).toBeDefined();
+    fireEvent.click(view.getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(view.getByTestId("where").textContent).toBe("/elsewhere"));
+  });
+
+  it("stays on the page on Keep editing", async () => {
+    const view = mountRouted({ dirty: true });
+    fireEvent.click(view.getByText("leave"));
+    fireEvent.click(await view.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(view.queryByText("Discard changes?")).toBeNull());
+    expect(view.getByTestId("where").textContent).toBe("/editor");
+  });
+
+  it("lets same-page changes and clean forms through", () => {
+    const dirty = mountRouted({ dirty: true });
+    fireEvent.click(dirty.getByText("same page"));
+    expect(dirty.getByTestId("where").textContent).toBe("/editor?tab=2");
+    dirty.unmount();
+    const clean = mountRouted({ dirty: false });
+    fireEvent.click(clean.getByText("leave"));
+    expect(clean.getByTestId("where").textContent).toBe("/elsewhere");
   });
 });

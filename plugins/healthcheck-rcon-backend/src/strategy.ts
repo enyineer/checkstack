@@ -215,9 +215,9 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "rcon";
   transport = rconTransportPlugin;
-  label = "RCON health check";
+  label = "Game server (RCON)";
   description =
-    "Game server connectivity via RCON protocol (Minecraft, CS:GO, etc.)";
+    "Connect to a game server over RCON (Minecraft, CS:GO and others) and run commands";
   category = StrategyCategory.GAMING;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

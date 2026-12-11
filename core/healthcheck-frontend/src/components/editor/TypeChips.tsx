@@ -12,7 +12,7 @@ import {
   cn,
 } from "@checkstack/ui";
 import { Activity, LayoutGrid, Search } from "lucide-react";
-import { featuredChoices, groupedChoices, type TypeChoice } from "./type-choices.logic";
+import { featuredChoices, groupedChoices, rovingChipIndex, type TypeChoice } from "./type-choices.logic";
 
 function ChoiceIcon({ icon }: { icon: string | undefined }): React.ReactElement {
   const parsed = lucideIconSchema.safeParse(icon);
@@ -44,19 +44,42 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
   // A picked type that is not featured still shows as a chip.
   const picked = choices.find((choice) => choice.key === selectedKey);
   const chips = picked && !featured.some((choice) => choice.key === picked.key) ? [...featured, picked] : featured;
+  // Roving tabindex: ONE tab stop (the picked chip, else the first); arrows move.
+  const selectedIndex = chips.findIndex((choice) => choice.key === selectedKey);
+  const [focusIndex, setFocusIndex] = React.useState(Math.max(0, selectedIndex));
+  const tabStop = Math.min(focusIndex, Math.max(0, chips.length - 1));
+  const chipRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const idPrefix = React.useId();
+  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const next = rovingChipIndex({ key: event.key, current: index, count: chips.length });
+    if (next === undefined) return;
+    event.preventDefault();
+    setFocusIndex(next);
+    chipRefs.current[next]?.focus();
+  };
   return (
     <div className="space-y-2">
-      <div role="radiogroup" aria-label="Check type" className="flex flex-wrap gap-2">
-        {chips.map((choice) => {
+      <div role="radiogroup" aria-label="Check type" className="flex flex-wrap items-center gap-2">
+        {chips.map((choice, index) => {
           const selected = choice.key === selectedKey;
+          const descriptionId = `${idPrefix}-${index}-description`;
           return (
             <button
               key={choice.key}
+              ref={(element) => {
+                chipRefs.current[index] = element;
+              }}
               type="button"
               role="radio"
               aria-checked={selected}
+              // The accessible name is the visible label; the description describes it.
+              aria-label={choice.label}
+              {...(choice.description ? { "aria-describedby": descriptionId } : {})}
+              tabIndex={index === tabStop ? 0 : -1}
               disabled={disabled}
               title={choice.description}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              onFocus={() => setFocusIndex(index)}
               onClick={() => onPick(choice)}
               className={cn(
                 "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors disabled:opacity-50",
@@ -67,14 +90,20 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
             >
               <ChoiceIcon icon={choice.icon} />
               {choice.label}
+              {choice.description && (
+                <span id={descriptionId} hidden>
+                  {choice.description}
+                </span>
+              )}
             </button>
           );
         })}
-        <Button variant="outline" onClick={() => setMoreOpen(true)} disabled={disabled}>
-          <LayoutGrid className="mr-2 h-4 w-4" aria-hidden />
-          More types
-        </Button>
       </div>
+      {/* Quiet, outside the radio group: the featured types come first. */}
+      <Button variant="link" size="sm" className="h-auto px-0" onClick={() => setMoreOpen(true)} disabled={disabled}>
+        <LayoutGrid className="mr-1.5 h-4 w-4" aria-hidden />
+        More types
+      </Button>
       <MoreTypesDialog
         open={moreOpen}
         onOpenChange={setMoreOpen}

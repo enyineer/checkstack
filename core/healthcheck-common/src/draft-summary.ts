@@ -7,11 +7,12 @@ import {
   OPERATOR_LABELS,
   formatDuration,
   isAssertionGroup,
-  isValuelessOperator,
   normalizeAssertionSet,
+  ruleSentence,
   type AssertableFieldDto,
   type AssertionSet,
   type GroupMode,
+  type RuleExpectedType,
   type RuleMatchMode,
   type RuleSeverity,
 } from "@checkstack/common";
@@ -26,20 +27,10 @@ export interface SentenceRule {
   value?: unknown;
   match?: RuleMatchMode;
   index?: number;
+  expectedType?: RuleExpectedType;
 }
 
-const MATCH_PREFIX: Record<RuleMatchMode, string> = {
-  every: "every",
-  any: "any",
-  none: "no",
-  index: "item",
-};
-
-function quoteValue(value: unknown): string {
-  return typeof value === "string" ? JSON.stringify(value) : String(value);
-}
-
-/** "Status code is 200", "every Body at $.items[*].ok is true". */
+/** "Status code is 200", "Every value of field items[*].ok in the response body is true". */
 export function describeRule({
   rule,
   assertable,
@@ -48,20 +39,16 @@ export function describeRule({
   assertable: ReadonlyArray<AssertableFieldDto>;
 }): string {
   const field = assertable.find((candidate) => candidate.field === rule.field);
-  const label = field?.label ?? rule.field;
-  const subject = `${label}${rule.jsonPath ? ` at ${rule.jsonPath}` : ""}`;
-  const quantified =
-    rule.match === "index"
-      ? `${subject} item #${rule.index ?? 0}`
-      : rule.match
-        ? `${MATCH_PREFIX[rule.match]} value of ${subject}`
-        : subject;
-  const value =
-    rule.value === undefined || isValuelessOperator(rule.operator)
-      ? ""
-      : ` ${quoteValue(rule.value)}${field?.unit ? ` ${field.unit}` : ""}`;
-  const sentence = `${quantified} ${OPERATOR_LABELS[rule.operator]}${value}`;
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  return ruleSentence({
+    label: field?.label ?? rule.field,
+    ...(rule.jsonPath ? { jsonPath: rule.jsonPath } : {}),
+    operator: rule.operator,
+    ...(rule.value === undefined ? {} : { value: rule.value }),
+    ...(field?.unit ? { unit: field.unit } : {}),
+    ...(rule.expectedType ? { expectedType: rule.expectedType } : {}),
+    ...(rule.match ? { match: rule.match } : {}),
+    ...(rule.index === undefined ? {} : { index: rule.index }),
+  });
 }
 
 const GROUP_JOIN: Record<GroupMode, string> = {
@@ -91,11 +78,12 @@ export function describeAssertionSet({
   return out;
 }
 
-const MID_SENTENCE_QUANTIFIER = /^(Every|Any|No) value of /;
+/** Sentence starts that are not a field label, so they are lowercased mid-sentence. */
+const MID_SENTENCE_LEAD = /^(Every value of|Any value of|No value of|Field|Item \d+ of) /;
 
 /**
  * A rule as a clause inside a summary sentence ("... unless X, and Y"): a
- * leading quantifier is not capitalized mid-sentence ("and any value of ..."),
+ * leading quantifier or "field ..." is not capitalized mid-sentence ("and any value of ..."),
  * and an Optional rule says so, since it does not fail on a missing field.
  */
 function describeClause({
@@ -106,7 +94,7 @@ function describeClause({
   assertable: ReadonlyArray<AssertableFieldDto>;
 }): string {
   const sentence = describeRule({ rule, assertable });
-  const clause = MID_SENTENCE_QUANTIFIER.test(sentence)
+  const clause = MID_SENTENCE_LEAD.test(sentence)
     ? sentence.charAt(0).toLowerCase() + sentence.slice(1)
     : sentence;
   return rule.optional ? `${clause} (optional: skipped when missing)` : clause;
@@ -149,6 +137,12 @@ export interface DescribeDraftInput {
   systemNames?: ReadonlyArray<string>;
   /** Satellite id -> name, for the locations line. */
   satelliteName?: (id: string) => string | undefined;
+  /**
+   * The run volume over the assigned systems' environments and locations,
+   * when the caller knows them (the editor). Without it the first line says
+   * the runs a day per environment and location.
+   */
+  runVolume?: { runsPerDay: number; breakdown: string };
 }
 
 /**
@@ -160,9 +154,28 @@ export function checkKind(strategyLabel: string): string {
   const words = strategyLabel.split(" ").filter((word) => word !== "");
   if (words.at(-1)?.toLowerCase() === "check") words.pop();
   if (words.at(-1)?.toLowerCase() === "health") words.pop();
+  // Sentence-case type names ("Script", "Ping") read lowercase mid-sentence;
+  // acronyms ("HTTP or HTTPS", "SSH"), mixed case ("MySQL", "gRPC") and
+  // product names keep their spelling.
+  const first = words[0];
+  if (first !== undefined && /^[A-Z][a-z]+$/.test(first) && !PROPER_NOUNS.has(first)) {
+    words[0] = first.toLowerCase();
+  }
   const base = words.join(" ") || "health";
   const article = /^([aeiou]|(http|ssh|sql|smtp|rcon|mqtt|ftp|html|snmp)\b)/i.test(base) ? "an" : "a";
   return `${article} ${base} check`;
+}
+
+/** Product names that stay capitalized mid-sentence. */
+const PROPER_NOUNS = new Set(["Redis", "Jenkins", "Minecraft", "Docker", "Podman", "Kubernetes"]);
+
+/**
+ * "every 5 minutes", but "every minute" rather than "every 1 minute".
+ */
+export function everyInterval(intervalSeconds: number): string {
+  const duration = formatDuration({ ms: intervalSeconds * 1000 });
+  const single = /^1 ([a-z]+)$/.exec(duration);
+  return single ? `every ${single[1]}` : `every ${duration}`;
 }
 
 function runsPerDay(intervalSeconds: number): number {
@@ -175,17 +188,20 @@ function runsPerDay(intervalSeconds: number): number {
  */
 export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
   const lines: string[] = [];
-  const every = formatDuration({ ms: input.intervalSeconds * 1000 });
+  const every = everyInterval(input.intervalSeconds);
   const defaults = input.assignmentDefaults ?? {};
   const locations: string[] = [];
   if (defaults.includeLocal !== false) locations.push("the Checkstack server");
   for (const id of defaults.satelliteIds ?? []) {
     locations.push(input.satelliteName?.(id) ?? "a satellite");
   }
+  const volume = input.runVolume
+    ? `about ${input.runVolume.runsPerDay.toLocaleString("en-US")} runs a day, ${input.runVolume.breakdown}`
+    : `about ${runsPerDay(input.intervalSeconds).toLocaleString("en-US")} runs a day per environment and location`;
   lines.push(
-    `${input.name || "This check"} runs ${checkKind(input.strategyLabel)} every ${every} from ${
+    `${input.name || "This check"} runs ${checkKind(input.strategyLabel)} ${every} from ${
       locations.length > 0 ? locations.join(", ") : "no location"
-    } (about ${runsPerDay(input.intervalSeconds).toLocaleString("en-US")} runs a day per environment and location).`,
+    } (${volume}).`,
   );
 
   if (input.systemNames !== undefined) {

@@ -80,9 +80,24 @@ describe("ResultViewer", () => {
     expect(status.getAttribute("aria-posinset")).toBe("1");
     // Failing value is linked to its rule sentence.
     const describedBy = status.getAttribute("aria-describedby")!;
-    expect(document.getElementById(describedBy)?.textContent).toContain("should be");
+    expect(document.getElementById(describedBy)?.textContent).toContain("Field data.status in the body is");
     // Exactly one row is a tab stop (roving tabindex).
     expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it("leads a labelled field with its label and keeps the key secondary", () => {
+    // Regression: rows read "statusCode (Status code)", camelCase first.
+    const metrics: ResultEnvelope = {
+      verdict: "passed",
+      summary: "Status code is 200",
+      sections: [
+        { kind: "value", id: "metrics", label: "Metrics", value: { statusCode: 200 } },
+      ],
+      assertable: [{ field: "statusCode", label: "Status code", kind: "number", sectionId: "metrics" }],
+    };
+    const { getAllByRole } = render(<ResultViewer result={metrics} />);
+    const row = getAllByRole("treeitem").find((item) => item.dataset.path === "$.statusCode")!;
+    expect(row.textContent).toMatch(/^Status code\s*\(statusCode\): 200$/);
   });
 
   it("collapses and expands with the arrow keys", () => {
@@ -103,7 +118,7 @@ describe("ResultViewer", () => {
     fireEvent.click(value);
     expect(onPick).not.toHaveBeenCalled();
     expect(value.getAttribute("aria-expanded")).toBe("true");
-    expect(getByText('$.data.status is "down"')).toBeTruthy();
+    expect(getByText('Field data.status is "down"')).toBeTruthy();
     fireEvent.click(getByRole("button", { name: "Add rule" }));
     expect(onPick).toHaveBeenCalledWith({
       sectionId: "body",

@@ -14,7 +14,12 @@ import {
  * declared default, else nothing (the engine default applies).
  */
 export interface AnomalyFieldMeta {
+  /** The stored field path (`collectors.<item id>.<field>`), shown secondary. */
   path: string;
+  /** What a person calls the field ("Status code"). */
+  label: string;
+  /** The check item it belongs to ("HTTP request"), when it belongs to one. */
+  source?: string;
   type: string;
   unit?: string;
   defaultEnabled: boolean;

@@ -4,8 +4,10 @@
  * on the right collector entry. See `test-now.logic.test.ts`.
  */
 import {
+  isMeasuredField,
   operatorsForKind,
   RuleValueSchema,
+  suggestMeasuredBound,
   type AssertableFieldDto,
   type RuleExpectedType,
   type RuleOperator,
@@ -56,27 +58,44 @@ export const MAX_PICKED_TEXT = 200;
 const NUMERIC_TEXT = /^\s*-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/;
 
 /**
- * Operator and "compare as" type that suit a picked value: numbers compare
- * as numbers, text as text (numeric-looking text stays lenient so a header
- * "200" still equals 200), booleans with is true / is false, null with is
- * null, lists by emptiness and objects by existence.
+ * Operator, "compare as" type and value that suit a picked value: a
+ * measurement (a duration, size, percentage or any number with a unit) gets
+ * a headroom bound ("is less than 60 ms" for a 22 ms reading), since equality
+ * with one reading would fail the next run; other numbers compare as numbers,
+ * text as text (numeric-looking text stays lenient so a header "200" still
+ * equals 200), booleans with is true / is false, null with is null, lists by
+ * emptiness and objects by existence.
  */
-export function suggestRuleForValue(value: unknown): {
+export function suggestRuleForValue({
+  value,
+  field,
+}: {
+  value: unknown;
+  /** The field the value was read from directly (not through a JSONPath). */
+  field?: Pick<AssertableFieldDto, "kind" | "unit">;
+}): {
   operator: RuleOperator;
   expectedType?: RuleExpectedType;
-  withValue: boolean;
+  /** Undefined: the rule takes no value. */
+  value?: unknown;
 } {
-  if (value === null) return { operator: "isNull", withValue: false };
-  if (typeof value === "boolean") return { operator: value ? "isTrue" : "isFalse", withValue: false };
-  if (typeof value === "number") return { operator: "equals", expectedType: "number", withValue: true };
-  if (typeof value === "string") {
-    if (value.length > MAX_PICKED_TEXT) return { operator: "isNotEmpty", withValue: false };
-    return NUMERIC_TEXT.test(value)
-      ? { operator: "equals", withValue: true }
-      : { operator: "equals", expectedType: "string", withValue: true };
+  if (value === null) return { operator: "isNull" };
+  if (typeof value === "boolean") return { operator: value ? "isTrue" : "isFalse" };
+  if (typeof value === "number") {
+    if (field && isMeasuredField(field)) {
+      const bound = suggestMeasuredBound({ value, kind: field.kind });
+      return { operator: bound.operator, expectedType: "number", value: bound.value };
+    }
+    return { operator: "equals", expectedType: "number", value };
   }
-  if (Array.isArray(value)) return { operator: value.length === 0 ? "isEmpty" : "isNotEmpty", withValue: false };
-  return { operator: "exists", withValue: false };
+  if (typeof value === "string") {
+    if (value.length > MAX_PICKED_TEXT) return { operator: "isNotEmpty" };
+    return NUMERIC_TEXT.test(value)
+      ? { operator: "equals", value }
+      : { operator: "equals", expectedType: "string", value };
+  }
+  if (Array.isArray(value)) return { operator: value.length === 0 ? "isEmpty" : "isNotEmpty" };
+  return { operator: "exists" };
 }
 
 /** Where a pick lands: the entry and the field / JSONPath it reads. */
@@ -126,20 +145,20 @@ export function ruleFromPick({
 }): { entryId: string; rule: RuleInput } | undefined {
   const target = pickTarget({ pick, entryIds });
   if (!target) return undefined;
-  const suggestion = suggestRuleForValue(pick.value);
-  let operator = suggestion.operator;
   // A rule straight on a declared field must use an operator its kind offers.
   const declared = target.jsonPath
     ? undefined
     : assertableOf?.(target.entryId).find((field) => field.field === target.field);
+  const suggestion = suggestRuleForValue({ value: pick.value, ...(declared ? { field: declared } : {}) });
+  let operator = suggestion.operator;
   if (declared) {
     const allowed = operatorsForKind(declared.kind);
     if (!allowed.includes(operator)) {
       operator = pick.suggestedOperator && allowed.includes(pick.suggestedOperator) ? pick.suggestedOperator : allowed[0]!;
     }
   }
-  const value = RuleValueSchema.safeParse(pick.value);
-  const keepsValue = suggestion.withValue && operator === suggestion.operator && value.success;
+  const value = RuleValueSchema.safeParse(suggestion.value);
+  const keepsValue = suggestion.value !== undefined && operator === suggestion.operator && value.success;
   const rule: RuleInput = {
     id: ruleId ?? uniqueId({ items: itemsOf?.(target.entryId) ?? [], prefix: "rule" }),
     field: target.field,
@@ -168,19 +187,4 @@ export function describePickedRule({
   const made = ruleFromPick({ pick, entryIds, ruleId: "preview", assertableOf });
   if (!made) return undefined;
   return describeRule({ rule: made.rule, assertable: assertableOf(made.entryId) });
-}
-
-/**
- * A pick from a check item's script test panel, aimed at that item. The
- * panel names its section "result" (it knows no entry id); the editor
- * re-targets it to the item so {@link ruleFromPick} adds the rule there.
- */
-export function scriptTestPickForEntry<Pick extends { sectionId: string }>({
-  pick,
-  entryId,
-}: {
-  pick: Pick;
-  entryId: string;
-}): Pick {
-  return pick.sectionId === "result" ? { ...pick, sectionId: entryId } : pick;
 }

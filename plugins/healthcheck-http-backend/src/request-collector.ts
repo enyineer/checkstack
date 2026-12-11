@@ -68,7 +68,8 @@ const requestConfigSchema = z.object({
     .max(MAX_URL_CHARS)
     .describe(
       "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
-    ),
+    )
+    .meta({ title: "URL" }),
   method: field
     .enum(["GET", "POST", "PUT", "DELETE", "HEAD"], {
       label: "Method",
@@ -107,7 +108,10 @@ const requestConfigSchema = z.object({
     .min(100)
     .max(MAX_TIMEOUT_MS)
     .default(30_000)
-    .describe("Timeout in milliseconds (100 to 600000)"),
+    .describe(
+      "How long to wait for this request's response before it counts as failed, in milliseconds (100 to 600000)",
+    )
+    .meta({ title: "Request timeout" }),
   // Default-ON with opt-out: emit a fresh W3C `traceparent` header on every
   // request so a traced backend can correlate the probe with its server-side
   // spans. Unchecking it stops emission. Additive + defaulted: stored configs
@@ -118,8 +122,9 @@ const requestConfigSchema = z.object({
     .boolean()
     .default(true)
     .describe(
-      "Emit a W3C traceparent header so a traced backend can correlate this probe with its server-side spans",
-    ),
+      "Send a trace header (W3C traceparent) with each request, so a backend with tracing can link this request to its own traces",
+    )
+    .meta({ title: "Send a trace header" }),
 });
 
 /**

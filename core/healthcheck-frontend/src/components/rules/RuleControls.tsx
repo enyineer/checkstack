@@ -246,12 +246,12 @@ export function VerdictChip({
   verdict: ItemVerdict;
   stale: boolean;
 }): React.ReactElement {
-  const Icon = VERDICT_ICON[verdict.state];
+  const Icon = verdict.neutral ? MinusCircle : VERDICT_ICON[verdict.state];
   return (
     <span
       className={cn(
         "inline-flex max-w-64 items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs",
-        stale ? "text-muted-foreground opacity-70" : VERDICT_CLASS[verdict.state],
+        stale ? "text-muted-foreground opacity-70" : verdict.neutral ? "text-muted-foreground" : VERDICT_CLASS[verdict.state],
       )}
       title={verdict.message ?? verdict.detail}
       data-verdict={verdict.state}

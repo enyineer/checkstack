@@ -86,6 +86,19 @@ describe("validation timing", () => {
     expect(isIssueVisible({ issue: formatIssue, rule: empty, showAllIssues: true, blurred: new Set() })).toBe(true);
   });
 
+  it("keeps a row added after the latest attempt neutral until its control is left", () => {
+    const empty = { id: "a", field: "statusCode", operator: "lessThan" as const };
+    const missing = { location: { index: 0 }, key: "0", control: "value" as const, message: "Enter the expected value." };
+    expect(isIssueVisible({ issue: missing, rule: empty, showAllIssues: true, blurred: new Set(), fresh: true })).toBe(false);
+    // Leaving the empty value of a fresh row still does not flag a MISSING value...
+    const blurred = new Set([blurKey({ ruleId: "a", control: "value" })]);
+    expect(isIssueVisible({ issue: missing, rule: empty, showAllIssues: true, blurred, fresh: true })).toBe(false);
+    // ...but a format error of what was typed shows once left.
+    expect(isIssueVisible({ issue: formatIssue, rule, showAllIssues: true, blurred, fresh: true })).toBe(true);
+    // Not fresh (the next attempt): everything shows.
+    expect(isIssueVisible({ issue: missing, rule: empty, showAllIssues: true, blurred: new Set(), fresh: false })).toBe(true);
+  });
+
   it("knows which controls hold typed input", () => {
     expect(controlHasInput({ rule: { ...rule, jsonPath: " " }, control: "jsonPath" })).toBe(false);
     expect(controlHasInput({ rule: { ...rule, jsonPath: "$.a" }, control: "jsonPath" })).toBe(true);

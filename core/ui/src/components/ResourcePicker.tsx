@@ -4,6 +4,7 @@ import { extractErrorMessage } from "@checkstack/common";
 
 import { cn, focusRing } from "../utils";
 import { Input } from "./Input";
+import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
 import {
   appendPage,
   nextValue,
@@ -42,6 +43,8 @@ export interface ResourcePickerProps {
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
+  /** Accessible name of the search field, when no `<label>` names it. */
+  "aria-label"?: string;
   "aria-describedby"?: string;
   onBlur?: () => void;
 }
@@ -54,7 +57,10 @@ const SEARCH_DEBOUNCE_MS = 250;
  * it scales to any number of resources and only offers what the person may
  * use; an existing selection the person lost access to stays visible.
  *
- * Plain list, no animation or blur: nothing to gate on `usePerformance`.
+ * The list renders in a portal anchored to the search field, so a dialog's
+ * scroll area or an `overflow: hidden` card never clips it. Plain list, no
+ * animation or blur of its own (the popover's entry animation is already
+ * gated on `usePerformance`).
  */
 export const ResourcePicker: React.FC<ResourcePickerProps> = ({
   id,
@@ -80,6 +86,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
   const [active, setActive] = React.useState(0);
   const [selected, setSelected] = React.useState<SelectedResource[]>([]);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const requestRef = React.useRef(0);
 
   const ids = selectedIds(value);
@@ -140,7 +147,10 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
 
   // Close when focus leaves the whole picker.
   const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (containerRef.current?.contains(event.relatedTarget as Node | null)) return;
+    const next = event.relatedTarget as Node | null;
+    // The list is portaled out of the container: focus moving into it
+    // (e.g. "Show more") is still inside the picker.
+    if (containerRef.current?.contains(next) || listRef.current?.contains(next)) return;
     setOpen(false);
     onBlur?.();
   };
@@ -201,6 +211,13 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
           ))}
         </ul>
       )}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setOpen(false);
+        }}
+      >
+      <PopoverAnchor asChild>
       <Input
         id={id}
         role="combobox"
@@ -208,6 +225,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={activeId}
+        aria-label={rest["aria-label"]}
         aria-describedby={rest["aria-describedby"]}
         autoComplete="off"
         value={query}
@@ -224,9 +242,20 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
         }}
         onKeyDown={onKeyDown}
       />
+      </PopoverAnchor>
       {open && (
-        <div
-          className="absolute left-0 right-0 z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-border-strong bg-card p-1"
+        <PopoverContent
+          ref={listRef}
+          align="start"
+          sideOffset={4}
+          // Focus stays in the search field (aria-activedescendant drives the
+          // list), and a click back into the field is not "outside".
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => {
+            if (containerRef.current?.contains(event.target as Node | null)) event.preventDefault();
+          }}
+          className="max-h-64 w-[var(--radix-popover-trigger-width)] overflow-y-auto border-border-strong bg-card p-1"
         >
           <ul id={listId} role="listbox" aria-multiselectable={multiple || undefined}>
             {items.map((item, index) => {
@@ -273,8 +302,9 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
               Show more
             </button>
           )}
-        </div>
+        </PopoverContent>
       )}
+      </Popover>
     </div>
   );
 };

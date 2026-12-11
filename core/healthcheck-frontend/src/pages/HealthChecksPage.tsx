@@ -430,7 +430,13 @@ const HealthChecksPageContent = ({
           {tab === "checks" && (
           <>
             {canManage && (
-              <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
+              // The shorter path, kept quiet next to the one primary
+              // "Create check" so the two do not read as duplicates.
+              <Button
+                variant="ghost"
+                onClick={() => setIsWizardOpen(true)}
+                title="The shorter way: pick what to check and the essentials, then open the editor or create and start it"
+              >
                 <Sparkles className="mr-2 h-4 w-4" /> Quick start
               </Button>
             )}
@@ -512,12 +518,17 @@ const HealthChecksPageContent = ({
         empty={
         <ListEmptyState
           resource="health checks"
-          description="The quickest way to start is the quick start: pick what to check, fill in the essentials and continue in the editor, or create and start it right away."
+          description="Create your first check with the quick start: pick what to check and fill in only the essentials. Then fine-tune it in the editor, or pick a system and create and start it right away."
           actions={
             canManage ? (
-              <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" /> Create your first check
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => setIsWizardOpen(true)}>
+                  <Sparkles className="mr-2 h-4 w-4" /> Create your first check
+                </Button>
+                <Button variant="ghost" onClick={handleCreate}>
+                  Open the full editor
+                </Button>
+              </div>
             ) : undefined
           }
         />

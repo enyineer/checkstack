@@ -54,7 +54,20 @@ export interface RuleEditorProps {
   onChange: (next: AssertionItemInput[]) => void;
   /** false on a fresh form; true after the first Save or Test attempt (then validation is live). */
   showAllIssues: boolean;
+  /**
+   * Number of Save / Test attempts so far. A rule or group added after the
+   * latest attempt stays neutral (fresh-form timing) until its controls are
+   * left or the next attempt bumps this count.
+   */
+  attemptCount?: number;
+  /** Every issue, shown or not: false blocks Save. */
   onValidChange?: (valid: boolean) => void;
+  /**
+   * Whether no issue is SHOWN right now. Drive issue counts and the "Fix
+   * before saving" list from this, so a just-added empty rule is not counted
+   * before the user had a chance to fill it in.
+   */
+  onShownValidChange?: (valid: boolean) => void;
   sample?: RuleEditorSample;
   readOnly?: boolean;
   /** Scroll to and briefly highlight this rule (just added by a pick). */
@@ -68,6 +81,7 @@ export type { AssertionItemInput } from "./rule-tree.logic";
 
 const HIGHLIGHT_MS = 2000;
 const EMPTY_ISSUES: ReadonlyMap<RuleControl, string> = new Map();
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 /** Id of the rule / group at a location (a fallback for legacy items without one). */
 function rowIdOf({ items, location }: { items: ReadonlyArray<AssertionItemInput>; location: RuleLocation }): string {
@@ -88,7 +102,9 @@ export function RuleEditor({
   value,
   onChange,
   showAllIssues,
+  attemptCount = 0,
   onValidChange,
+  onShownValidChange,
   sample,
   readOnly = false,
   highlightRuleId,
@@ -100,6 +116,18 @@ export function RuleEditor({
   const [moreOpen, setMoreOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [undo, setUndo] = useState<{ snapshot: AssertionItemInput[]; message: string } | undefined>();
   const [flashId, setFlashId] = useState<string | undefined>();
+  /** Rows added since the latest Save / Test attempt (neutral until visited or the next attempt). */
+  const [fresh, setFresh] = useState<{ attempt: number; ids: ReadonlySet<string> }>(() => ({
+    attempt: attemptCount,
+    ids: new Set(),
+  }));
+  // A new attempt reveals every fresh row (derived during render, no effect).
+  const freshIds = fresh.attempt === attemptCount ? fresh.ids : EMPTY_IDS;
+  const markFresh = (ids: ReadonlyArray<string>) =>
+    setFresh((current) => ({
+      attempt: attemptCount,
+      ids: new Set([...(current.attempt === attemptCount ? current.ids : []), ...ids]),
+    }));
   const controls = useRef(new Map<string, HTMLElement>());
   const pendingFocus = useRef<string[] | undefined>(undefined);
 
@@ -138,15 +166,27 @@ export function RuleEditor({
     onValidChange?.(valid);
   }, [valid, onValidChange]);
 
-  const visibleIssues = useMemo(
+  const shownIssues = useMemo(
     () =>
-      indexIssues(
-        issues.filter((issue) =>
-          isIssueVisible({ issue, rule: ruleAt({ items: value, location: issue.location }), showAllIssues, blurred }),
-        ),
-      ),
-    [issues, value, showAllIssues, blurred],
+      issues.filter((issue) => {
+        const rowId = rowIdOf({ items: value, location: issue.location });
+        // A member of a fresh group is fresh too.
+        const groupId = issue.location.member === undefined ? undefined : rowIdOf({ items: value, location: { index: issue.location.index } });
+        return isIssueVisible({
+          issue,
+          rule: ruleAt({ items: value, location: issue.location }),
+          showAllIssues,
+          blurred,
+          fresh: freshIds.has(rowId) || (groupId !== undefined && freshIds.has(groupId)),
+        });
+      }),
+    [issues, value, showAllIssues, blurred, freshIds],
   );
+  const visibleIssues = useMemo(() => indexIssues(shownIssues), [shownIssues]);
+  const shownValid = shownIssues.length === 0;
+  useEffect(() => {
+    onShownValidChange?.(shownValid);
+  }, [shownValid, onShownValidChange]);
 
   const verdicts = useMemo(
     () => (sample ? evaluateDraft({ items: value, assertable, values: sample.values }) : undefined),
@@ -181,7 +221,8 @@ export function RuleEditor({
   const addRule = () => {
     const items = ensureIds(value);
     const rule = freshRule(items);
-    if (!rule) return;
+    if (!rule?.id) return;
+    markFresh([rule.id]);
     commit(appendRule({ items, rule }), { focus: [`${rule.id}:field`] });
   };
 
@@ -190,13 +231,16 @@ export function RuleEditor({
     const rule = freshRule(items);
     if (!rule) return;
     const next = appendGroup({ items, rule });
-    commit(next, { focus: [`${rowIdOf({ items: next, location: { index: next.length - 1 } })}:mode`] });
+    const groupId = rowIdOf({ items: next, location: { index: next.length - 1 } });
+    markFresh([groupId, ...(rule.id ? [rule.id] : [])]);
+    commit(next, { focus: [`${groupId}:mode`] });
   };
 
   const addMember = (index: number) => {
     const items = ensureIds(value);
     const rule = freshRule(items);
-    if (!rule) return;
+    if (!rule?.id) return;
+    markFresh([rule.id]);
     commit(appendMember({ items, index, rule }), { focus: [`${rule.id}:field`] });
   };
 

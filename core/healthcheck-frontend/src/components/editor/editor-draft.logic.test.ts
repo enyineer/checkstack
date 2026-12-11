@@ -8,6 +8,7 @@ import {
   applyType,
   deriveCheckName,
   describeRunCost,
+  runCost,
   draftFromConfiguration,
   draftFromQuickStart,
   emptyDraft,
@@ -201,6 +202,13 @@ describe("deriveCheckName", () => {
 });
 
 describe("run cost", () => {
+  it("gives the one multiplied figure the save summary also shows", () => {
+    expect(runCost({ intervalSeconds: 300, systems: [] })).toBeUndefined();
+    expect(
+      runCost({ intervalSeconds: 300, systems: [{ environmentSlices: 2, locations: 1 }] }),
+    ).toEqual({ runsPerDay: 576, breakdown: "2 environments x 1 location" });
+  });
+
   it("multiplies runs a day out over environments and locations", () => {
     expect(runsPerDay(60)).toBe(1440);
     expect(runsPerDay(0)).toBe(0);

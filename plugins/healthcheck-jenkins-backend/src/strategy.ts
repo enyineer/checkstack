@@ -53,7 +53,8 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_URL_CHARS)
     .describe(
       "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
-    ),
+    )
+    .meta({ title: "Jenkins URL" }),
   username: configString({})
     .max(MAX_IDENTIFIER_CHARS)
     .describe("Jenkins username for API authentication"),
@@ -61,7 +62,8 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_CREDENTIAL_CHARS)
     .describe(
       "Jenkins API token (generate from User > Configure > API Token)",
-    ),
+    )
+    .meta({ title: "API token" }),
 });
 
 /**
@@ -160,8 +162,8 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "jenkins";
   transport = jenkinsTransportPlugin;
-  label = "Jenkins health check";
-  description = "Monitor Jenkins CI/CD server health and job status";
+  label = "Jenkins";
+  description = "Check a Jenkins server, its jobs, build queue and nodes";
   category = StrategyCategory.INTEGRATION;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

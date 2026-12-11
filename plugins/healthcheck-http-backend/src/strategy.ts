@@ -129,8 +129,9 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .max(MAX_LIST_ENTRIES)
       .optional()
       .describe(
-        "Extra CIDR ranges to deny for outbound requests (added on top of the always-on cloud-metadata/link-local block).",
-      ),
+        "Extra IP ranges (CIDR notation, e.g. 10.0.0.0/8) this check must never connect to. Cloud metadata and link-local addresses are always blocked; these ranges are added on top.",
+      )
+      .meta({ title: "Blocked IP ranges" }),
     authType: field
       .enum(HTTP_AUTH_TYPES, {
         label: "Authentication",
@@ -147,45 +148,51 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
     })
       .max(MAX_IDENTIFIER_CHARS)
       .optional()
-      .describe("Username for Basic authentication"),
+      .describe("Username for Basic authentication")
+      .meta({ title: "Username" }),
     authPassword: secret({
       id: "authPassword",
       "x-hidden-when": { authType: ["none", "token", ""] },
     })
       .max(MAX_CREDENTIAL_CHARS)
       .optional()
-      .describe("Password for Basic authentication"),
+      .describe("Password for Basic authentication")
+      .meta({ title: "Password" }),
     authToken: secret({
       id: "authToken",
       "x-hidden-when": { authType: ["none", "basic", ""] },
     })
       .max(MAX_CREDENTIAL_CHARS)
       .optional()
-      .describe("Bearer token for Token authentication"),
+      .describe("Token sent as Authorization: Bearer <token>")
+      .meta({ title: "Bearer token" }),
     // Templatable so a proxy can vary per environment (a staging proxy vs a
     // production one) from a single check configuration.
     proxyUrl: configString({ "x-templatable": true, "x-destination": true })
       .max(MAX_URL_CHARS)
       .optional()
       .describe(
-        "Route requests through an HTTP proxy, e.g. http://proxy.internal:3128. " +
-          "The proxy becomes the egress policy boundary for this check: the SSRF " +
-          "denylist is applied to the PROXY host, and the target host is resolved " +
-          "by the proxy rather than by Checkstack. Leave empty to connect directly.",
-      ),
+        "Send requests through an HTTP proxy, e.g. http://proxy.internal:3128. " +
+          "Checkstack then connects only to the proxy: the blocked address ranges " +
+          "apply to the proxy's address, and the proxy looks up and reaches the " +
+          "target. Leave empty to connect directly.",
+      )
+      .meta({ title: "Proxy URL" }),
     proxyUsername: configString({
       "x-hidden-when": { proxyUrl: [""] },
     })
       .max(MAX_IDENTIFIER_CHARS)
       .optional()
-      .describe("Username for proxy authentication (optional)"),
+      .describe("Username for the proxy, if it requires one")
+      .meta({ title: "Proxy username" }),
     proxyPassword: secret({
       id: "proxyPassword",
       "x-hidden-when": { proxyUrl: [""] },
     })
       .max(MAX_CREDENTIAL_CHARS)
       .optional()
-      .describe("Password for proxy authentication (optional)"),
+      .describe("Password for the proxy, if it requires one")
+      .meta({ title: "Proxy password" }),
   })
   .superRefine((data, ctx) => {
     if (data.proxyUrl !== undefined && data.proxyUrl.trim().length > 0) {
@@ -361,8 +368,8 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "http";
   transport = httpTransportPlugin;
-  label = "HTTP/HTTPS Health Check";
-  description = "HTTP endpoint health monitoring";
+  label = "HTTP or HTTPS";
+  description = "Request a URL and check the response";
   category = StrategyCategory.NETWORKING;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

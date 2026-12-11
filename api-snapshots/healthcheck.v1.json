@@ -8378,6 +8378,11 @@
                 "groupId": {
                   "type": "string"
                 },
+                "index": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "itemId": {
                   "type": "string"
                 },
@@ -8405,6 +8410,15 @@
                     "path"
                   ],
                   "type": "object"
+                },
+                "match": {
+                  "enum": [
+                    "every",
+                    "any",
+                    "none",
+                    "index"
+                  ],
+                  "type": "string"
                 },
                 "message": {
                   "type": "string"
@@ -8459,6 +8473,9 @@
                     "skipped",
                     "error"
                   ],
+                  "type": "string"
+                },
+                "unit": {
                   "type": "string"
                 },
                 "value": {

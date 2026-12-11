@@ -297,8 +297,8 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "script";
   transport = scriptTransportPlugin;
-  label = "Script health check";
-  description = "Execute local scripts or commands for health checking";
+  label = "Script";
+  description = "Run a script or command and check its result";
   category = StrategyCategory.INFRASTRUCTURE;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

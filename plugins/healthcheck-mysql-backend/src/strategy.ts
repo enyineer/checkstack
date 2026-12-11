@@ -80,18 +80,21 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("Database password"),
-  ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection"),
+  ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection")
+    .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
     .default(false)
     .describe(
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default; turn it on to reject self-signed / untrusted certificates.",
-    ),
+    )
+    .meta({ title: "Verify the server certificate" }),
   sslCa: configString({ "x-editor-types": ["raw"] })
     .max(MAX_PEM_CHARS)
     .optional()
     .describe(
       "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
-    ),
+    )
+    .meta({ title: "CA certificate" }),
 });
 
 export type MysqlConfig = z.infer<typeof mysqlConfigSchema>;
@@ -290,8 +293,8 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "mysql";
   transport = mysqlTransportPlugin;
-  label = "MySQL health check";
-  description = "MySQL database connectivity and query health check";
+  label = "MySQL";
+  description = "Connect to a MySQL database and run a query";
   category = StrategyCategory.DATABASE;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

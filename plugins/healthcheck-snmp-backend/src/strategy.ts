@@ -42,8 +42,8 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "snmp";
   transport = snmpTransportPlugin;
-  label = "SNMP health check";
-  description = "Query an SNMP agent OID and assert on the returned value";
+  label = "SNMP";
+  description = "Read a value from an SNMP agent and check it";
   category = StrategyCategory.NETWORKING;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

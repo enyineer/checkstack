@@ -1,18 +1,23 @@
 import { SettingsForm, SettingsPageLayout, SettingsSection } from "@checkstack/ui";
 import { usePluginClient, useSettingsSectionShown } from "@checkstack/frontend-api";
-import { notificationDefaultsSettings } from "@checkstack/healthcheck-common";
+import {
+  builtInHealthCheckDefaults,
+  notificationDefaultsSettings,
+} from "@checkstack/healthcheck-common";
 import { HealthCheckApi } from "../api";
 
 /**
- * Settings > Platform > Health checks: the platform-wide defaults every
- * assignment inherits unless it overrides them. The settings shell gates each
- * section from `healthCheckSettingsPage`.
+ * Settings > Platform > Health checks: the defaults every check uses unless
+ * it sets its own. The settings shell gates each section from
+ * `healthCheckSettingsPage`; the built-in defaults are shown read-only next to
+ * the notification defaults (same audience), because the editor refers to them.
  */
 export function HealthCheckSettingsPage() {
   const showNotificationDefaults = useSettingsSectionShown("notification-defaults");
   return (
     <SettingsPageLayout title="Health checks">
       {showNotificationDefaults && <NotificationDefaultsSection />}
+      {showNotificationDefaults && <BuiltInDefaultsSection />}
     </SettingsPageLayout>
   );
 }
@@ -34,7 +39,7 @@ function NotificationDefaultsSection() {
     <SettingsSection
       id="notification-defaults"
       title="Notification defaults"
-      description="Applies to every health check assignment set to use the platform defaults. Assignments with their own settings are unaffected."
+      description="Every check uses these unless it sets its own. A check or system with its own settings is unaffected."
     >
       {save.allowed && (
         <SettingsForm
@@ -45,6 +50,33 @@ function NotificationDefaultsSection() {
           saveLabel="Save defaults"
         />
       )}
+    </SettingsSection>
+  );
+}
+
+/**
+ * The built-in thresholds and run-history retention. They are fixed in
+ * Checkstack (not stored settings), so they are listed, not edited, with
+ * where a check sets its own.
+ */
+function BuiltInDefaultsSection() {
+  return (
+    <SettingsSection
+      id="built-in-defaults"
+      title="Built-in defaults"
+      description="Every check uses these unless it sets its own. They are fixed in Checkstack and cannot be changed here."
+    >
+      <dl className="divide-y divide-border">
+        {builtInHealthCheckDefaults().map((line) => (
+          <div key={line.id} className="grid gap-1 px-4 py-3 sm:grid-cols-[12rem_1fr]">
+            <dt className="text-sm font-medium text-foreground">{line.label}</dt>
+            <dd className="space-y-0.5">
+              <p className="text-sm text-foreground">{line.value}</p>
+              <p className="text-xs text-muted-foreground">{line.whereToChange}</p>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </SettingsSection>
   );
 }

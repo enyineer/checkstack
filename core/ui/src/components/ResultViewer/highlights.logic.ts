@@ -3,8 +3,9 @@
  * and the plain-language verdict line.
  */
 import {
-  isValuelessOperator,
-  OPERATOR_LABELS,
+  readableJsonPath,
+  ruleSentence,
+  suggestMeasuredBound,
   type ResultEnvelope,
   type ResultGroupOutcome,
   type ResultRuleOutcome,
@@ -171,15 +172,98 @@ export function typeWord(type: string | undefined): string | undefined {
   return type ? TYPE_WORDS[type] : undefined;
 }
 
-/** Display the expected value of a rule with its type. */
-export function formatExpectedValue(value: ResultRuleOutcome["value"]): string {
-  if (value === undefined) return "";
-  if (typeof value === "string") return JSON.stringify(value);
-  return String(value);
+/** The rule of an outcome as one sentence, in the editor's words. */
+export function outcomeSentence(rule: ResultRuleOutcome): string {
+  return ruleSentence({
+    label: rule.label ?? rule.field,
+    ...(rule.jsonPath ? { jsonPath: rule.jsonPath } : {}),
+    operator: rule.operator,
+    ...(rule.value === undefined ? {} : { value: rule.value }),
+    ...(rule.unit ? { unit: rule.unit } : {}),
+    ...(rule.match ? { match: rule.match } : {}),
+    ...(rule.index === undefined ? {} : { index: rule.index }),
+  });
 }
 
-/** Operator to suggest for a picked value (the host may override). */
-export function suggestOperator(value: unknown): RuleOperator {
+/** How one rule outcome is shown: its state word, its tone and one detail line. */
+export interface OutcomePresentation {
+  label: string;
+  /** `neutral`: a group member whose own result does not count against the run. */
+  tone: ResultRuleOutcome["state"] | "neutral";
+  /** Draw the row as a problem (red edge). */
+  flagged: boolean;
+  /** One clear sentence of what was seen, or nothing. */
+  detail?: string;
+}
+
+/** The observed value as text with its type ("200 (number)"). */
+function observed(rule: ResultRuleOutcome): string | undefined {
+  if (rule.actual === undefined) return undefined;
+  const type = typeWord(rule.actualType);
+  return `${rule.actual}${type ? ` (${type})` : ""}`;
+}
+
+/**
+ * The state word, tone and detail of a rule outcome. Inside a "None of"
+ * group a member that holds is a MATCH that counts against the group, and
+ * one that does not hold is fine, so neither is shown as a plain
+ * pass / fail; a member that did not hold inside a passing "Any of" group
+ * is not a problem either. Everything else says what was seen in one
+ * sentence ("Got 200 (number).") instead of repeating the rule.
+ */
+export function outcomePresentation({
+  rule,
+  group,
+}: {
+  rule: ResultRuleOutcome;
+  group?: Pick<ResultGroupOutcome, "mode" | "state">;
+}): OutcomePresentation {
+  const seen = observed(rule);
+  const missing = rule.reason === "notFound";
+  if (group?.mode === "none" && !missing && (rule.state === "pass" || rule.state === "fail")) {
+    return rule.state === "pass"
+      ? { label: "Matched (counts against)", tone: "neutral", flagged: false, ...(seen ? { detail: `Got ${seen}.` } : {}) }
+      : { label: "Did not match", tone: "neutral", flagged: false };
+  }
+  if (group?.mode === "any" && group.state === "pass" && rule.state === "fail") {
+    return { label: "Did not hold", tone: "neutral", flagged: false, ...(seen ? { detail: `Got ${seen}.` } : {}) };
+  }
+  switch (rule.state) {
+    case "pass": {
+      return { label: "Passed", tone: "pass", flagged: false };
+    }
+    case "skipped": {
+      return { label: "Skipped", tone: "skipped", flagged: false, detail: "Field not present, so the rule was skipped." };
+    }
+    case "error": {
+      return { label: "Error", tone: "error", flagged: true, detail: rule.message ?? "The rule could not be checked." };
+    }
+    case "fail": {
+      if (missing) return { label: "Failed", tone: "fail", flagged: true, detail: "Field not present in the result." };
+      if (seen && rule.reason === "wrongType") {
+        return { label: "Failed", tone: "fail", flagged: true, detail: `Got ${seen}, a different type than the rule compares.` };
+      }
+      if (seen) return { label: "Failed", tone: "fail", flagged: true, detail: `Got ${seen}.` };
+      return { label: "Failed", tone: "fail", flagged: true, ...(rule.message ? { detail: rule.message } : {}) };
+    }
+  }
+}
+
+/** The headroom bound for a number read with a unit (a measurement), else undefined. */
+function measuredBound({ value, unit }: { value: unknown; unit?: string }) {
+  return unit && typeof value === "number"
+    ? suggestMeasuredBound({ value, kind: unit === "%" ? "percent" : "duration" })
+    : undefined;
+}
+
+/**
+ * Operator to suggest for a picked value (the host may override). A number
+ * with a unit is a measurement: it gets a bound ("is less than"), not
+ * equality with one reading.
+ */
+export function suggestOperator(value: unknown, unit?: string): RuleOperator {
+  const measured = measuredBound({ value, unit });
+  if (measured) return measured.operator;
   if (value === null) return "isNull";
   if (typeof value === "boolean") return value ? "isTrue" : "isFalse";
   if (Array.isArray(value)) return value.length === 0 ? "isEmpty" : "isNotEmpty";
@@ -189,8 +273,11 @@ export function suggestOperator(value: unknown): RuleOperator {
 
 /**
  * The rule sentence the pick popover suggests when the host gives no
- * `describePick`: "<label> <operator> <value>", e.g. `Status code is 503`
- * or `$.data.ok is true`.
+ * `describePick`, in the same words as every other rule sentence
+ * (`ruleSentence`): `Status code is 503`, `Field data.ok is true`. A number
+ * with a unit is a measurement and gets a headroom bound
+ * (`Response time is less than 300 ms` for 120 ms), not equality with one
+ * reading.
  */
 export function defaultPickSentence({
   path,
@@ -205,13 +292,16 @@ export function defaultPickSentence({
   unit?: string;
   suggestedOperator?: RuleOperator;
 }): string {
-  const operator = suggestedOperator ?? suggestOperator(value);
-  const subject = label ?? path;
-  if (isValuelessOperator(operator)) return `${subject} ${OPERATOR_LABELS[operator]}`;
-  const shown = typeof value === "string" ? JSON.stringify(value) : (JSON.stringify(value) ?? String(value));
-  const clipped = shown.length > 60 ? `${shown.slice(0, 59)}…` : shown;
-  const withUnit = unit && typeof value === "number" ? `${clipped} ${unit}` : clipped;
-  return `${subject} ${OPERATOR_LABELS[operator]} ${withUnit}`;
+  const bound = measuredBound({ value, unit });
+  const operator = suggestedOperator ?? suggestOperator(value, unit);
+  const measured = bound && bound.operator === operator ? bound : undefined;
+  const readable = readableJsonPath(path);
+  return ruleSentence({
+    label: label ?? (readable ? `field ${readable}` : "value"),
+    operator,
+    value: measured?.value ?? value,
+    ...(unit ? { unit } : {}),
+  });
 }
 
 /** Accessible name of a pickable value button. */

@@ -105,7 +105,7 @@ check, every system you added, changed or removed, and every plugin section
 
 | Section | What you set there |
 |---------|--------------------|
-| **What to check** | The type (pick a chip, or **More types** for the full list), the type's settings with its setup guide, the name (it follows the target until you type one) and the check items. **Also check** adds another check item. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
+| **What to check** | The type (pick a chip, or **More types** for the full list), the name (it follows the target until you type one), then only the fields you must fill (for a website, the URL) and the check items. Every optional setting of the type and of each check item is under one **More options**, grouped by **Check settings** and check item. Collapsed, it names what you changed, and it opens by itself when a value differs from its default. **Also check** adds another check item. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
 | **Rules** | When a run is healthy, per check item. See [Rules](#rules-when-is-a-run-healthy). |
 | **Where it runs** | The systems the check runs on, the locations and environments **For all systems**, and how often it runs, with the runs a day that adds up to. Select a system to override a setting for it alone (**Use check default** or **Override**). |
 | **Alerting** | How many failed runs change the state, the recovery time and who is notified. Notifications follow the **Platform defaults** until you override them. |
@@ -113,17 +113,28 @@ check, every system you added, changed or removed, and every plugin section
 
 The editor opens the sections that matter: a new check starts with **What to
 check**; an existing one also opens every section that holds a non-default
-value. Collapsed sections show a one-line summary.
+value. Collapsed sections show a one-line summary. From 1440 px wide a section
+index beside the page marks the section you are reading; clicking an entry
+opens that section and scrolls to it. A link to a section
+(`/health-checks/<configId>#hc-section-more`) opens it the same way.
 
-The footer sums up what Save will do. Save is never greyed out for a problem in
-the draft: pressing it lists every problem, each a link to the field to fix.
-On a new check Save reads **Save without running** until you add a system, and
-**Save and start** after. When a part fails (for example one system's
+The footer sums up what Save will do, including the runs a day over every
+system's environments and locations and what each added or changed system sets
+for itself. Save is never greyed out for a problem in the draft: pressing it
+lists every problem, each a link to the field to fix. A rule you just added
+counts as a problem only once you leave it or press Save or Test. On a new
+check Save reads **Save without running** until you add a system, and **Save
+and start** after. On an existing check with nothing changed it reads **No
+changes**. When a part fails (for example one system's
 settings), the others are saved, the footer shows which part failed and
 **Retry** saves only what is left. Retrying never creates a second check.
-`Ctrl`/`Cmd` + `S` saves, and leaving with unsaved changes asks first.
+`Ctrl`/`Cmd` + `S` saves. Leaving with unsaved changes asks first, whether you
+close the tab or follow a link in the app, on a new check as soon as you pick
+a type.
 
-**Pause** and **Resume** in the header apply right away, not with Save.
+**Pause** and **Resume** in the header apply right away, not with Save. Pausing
+asks first; resuming does not, and a paused check also offers **Resume** in its
+banner.
 
 The page is read-only where you cannot change it: a check managed in Git shows
 a banner and reads as-is, a system managed in Git reads as-is in its row, and a
@@ -330,11 +341,11 @@ assertion over time so you can see how a specific check has been behaving.
 
 ## Test a draft before saving
 
-**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections on a wide screen and opens as a drawer from **Test** on a narrow one; `Ctrl`/`Cmd` + `Enter` runs it. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
+**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
 
 - The draft is validated first, with every issue listed at once.
 - Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
-- The result shows the verdict (passed, degraded, failed, transport failure) and the transport stage it stopped at.
+- The panel grades the sample with your rules as they are now, the same way the rule editor does, so the verdict, the rule list and the footer's **Last test** line always agree with the rules you see. What the check itself did is shown apart: **Request completed**, or **Request failed** with the transport stage it stopped at (rules do not apply then).
 - You need permission to change the check you edit and to read the system you test against.
 - Each user can test 10 times per minute. Past that the editor tells you how long to wait.
 - The result is a sample, not a schema: a later run can return other values. Once you change the draft, the result is marked as from before your latest changes.
@@ -452,24 +463,26 @@ masked (`****`) in stored run results and error messages.
 Each check item has its own rules, edited in the health check editor's **Rules** section. The top level reads **All of these must hold**: every rule and group there must pass. With no rules, a run is healthy as long as the check completes; **Use the recommended rules** adds the check item's default rules.
 
 - **A rule** reads as a sentence: a field, a condition and a value, for example `Response time is less than 500 ms`. The conditions offered fit the field (numbers can be compared, text can contain or match a pattern, lists can include a value).
-- **A group** combines rules: **All of these**, **Any of these** (at least one) or **None of these**. Groups hold rules only (one level), and can have a name.
+- **A group** combines rules: **All of these**, **Any of these** (at least one) or **None of these**. Groups hold rules only (one level), and can have a name. Inside **None of these**, a rule that holds is shown as **Matches (counts against)** and one that does not as **Does not match**, since a match is what fails the group.
 - **Severity**: a failing rule makes the run **Unhealthy** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
 - **Optional**: under **More**, an optional rule is skipped when its field is missing from the result. Otherwise a missing field fails the rule.
 - **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.
 - **Reorder** with the arrow buttons or Alt+Up / Alt+Down; a rule moves into a group from **More**, and out of one by moving it past the group's first or last rule. A deleted rule can be restored with **Undo**.
 
-After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are greyed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly.
+After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are greyed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
 
-Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. The server checks the same rules on save.
+Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. A rule or group you add after that stays neutral (not counted in the section and Save issues) until you leave its fields or try to save or test again. The server checks the same rules on save.
 
 ### Rules on JSON response bodies
 
 For a field that holds JSON (for example the HTTP response body), a rule can read a value inside it with a JSONPath. The path field suggests the paths seen in the last test. Leave the path empty to compare the whole value, for example to check that the body contains a word.
 
-- **A key equals a value**: `Response body at $.status is "ok"`.
-- **No errors reported**: `Response body at $.errors is empty`.
-- **A list has entries**: `Response body at $.items is not empty`, or `has more items than 0`.
-- **Every item of a list**: a path that can match several values, such as `$.items[*].status`, asks which values must hold: **every value** (the default), **at least one value**, **no value** or **the item at index**.
+A JSONPath rule reads as a field of the body: the path `$.status` on the response body reads `Field status in the response body`.
+
+- **A key equals a value**: `Field status in the response body is "ok"`.
+- **No errors reported**: `Field errors in the response body is empty`.
+- **A list has entries**: `Field items in the response body is not empty`, or `has more items than 0`.
+- **Every item of a list**: a path that can match several values, such as `$.items[*].status`, asks which values must hold: **every value** (the default), **at least one value**, **no value** or **the item at index**. The rule sentence always says which, for example `Every value of field items[*].status in the response body is "up"`.
 
 > [!NOTE]
 > The test result is one sample response, a hint and not a schema. Values change between runs and fields can disappear; a rule that reads a missing field fails unless it is optional. A body that is not valid JSON fails a JSONPath rule (the run detail shows why), not the collection itself.
@@ -509,7 +522,7 @@ Health checks live under **Monitors > Health checks** (`/health-checks`). The pa
 
 The **Monitors** landing page shows how many checks are failing (down on at least one system).
 
-**Quick start** in the page header opens a small dialog: pick a type (the same type chips as the editor), fill in only the fields that type cannot work without, and optionally pick a system. **Continue in editor** opens the editor with that draft; with a system picked, **Create and start** creates, assigns and starts the check in one step.
+**Create check** opens the full editor. **Quick start** next to it is the shorter way: a small dialog where you pick a type (the same type chips as the editor), fill in only the fields that type cannot work without, and optionally pick a system. **Continue in editor** opens the editor with that draft. **Create and start** creates, assigns and starts the check in one step; it stays disabled, with a hint, until you pick a system. With no checks yet, the empty page opens the quick start with **Create your first check** and the editor with **Open the full editor**.
 
 The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health checks** (`/settings/health-checks`), shown only to users with the global health check manage permission. The old `/health-checks?tab=configure` address redirects there.
 

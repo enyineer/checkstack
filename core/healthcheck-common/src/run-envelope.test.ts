@@ -58,6 +58,41 @@ describe("runToResultEnvelope", () => {
     expect(envelope.assertable?.find((field) => field.field === "body")?.sectionId).toBe("e1:body");
   });
 
+  it("restores the value's type and carries unit and match for the rule sentence", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "unhealthy",
+        metadata: {
+          collectors: {
+            e1: {
+              statusCode: 500,
+              _assertions: [
+                { key: "a", field: "statusCode", operator: "lessThan", value: "400", valueType: "number", passed: false, state: "fail" },
+                { key: "b", field: "body", jsonPath: "$.items[*].ok", operator: "isTrue", match: "any", passed: true, state: "pass" },
+                { key: "c", field: "timeMs", operator: "lessThan", value: "60", passed: true, state: "pass" },
+              ],
+            },
+          },
+        },
+      },
+      collectors: [
+        {
+          entryId: "e1",
+          label: "HTTP request",
+          contract: {
+            ...contract,
+            assertable: [...contract.assertable, { field: "timeMs", label: "Time", kind: "duration" as const, unit: "ms" }],
+          },
+        },
+      ],
+    });
+    expect(ResultEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    expect(envelope.rules?.[0]?.value).toBe(400);
+    expect(envelope.rules?.[1]?.match).toBe("any");
+    // Recorded before valueType existed: the text stays.
+    expect(envelope.rules?.[2]).toMatchObject({ value: "60", unit: "ms" });
+  });
+
   it("marks a transport failure with its stage", () => {
     const envelope = runToResultEnvelope({
       run: {

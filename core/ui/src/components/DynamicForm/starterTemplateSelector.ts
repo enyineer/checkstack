@@ -71,9 +71,10 @@ export function matchingStarterId({
 }
 
 /**
- * Whether to offer the "Start from" menu: there is more than one choice,
- * and switching cannot lose work (the field is empty or still holds an
- * unchanged starter).
+ * Whether to offer the "Start from a template..." menu: at least one
+ * starter differs from what the editor holds now. Replacing a script the
+ * user wrote is allowed, because `applyStarterChoice` hands back an undo
+ * for it (see the inline Undo notice in `MultiTypeEditorField`).
  */
 export function canOfferStarterChoices({
   value,
@@ -82,7 +83,68 @@ export function canOfferStarterChoices({
   value: string | undefined;
   choices: ReadonlyArray<StarterTemplateChoice>;
 }): boolean {
-  if (choices.length < 2) return false;
-  if ((value ?? "").trim().length === 0) return true;
-  return matchingStarterId({ value, choices }) !== undefined;
+  const trimmed = (value ?? "").trim();
+  return choices.some((choice) => choice.content.trim() !== trimmed);
+}
+
+/** What picking a starter does to the editor. */
+export interface StarterApplication {
+  /** The new editor content. */
+  content: string;
+  /** The picked starter's label, for the notice. */
+  label: string;
+  /**
+   * The content to restore on Undo. Present only when the replacement
+   * discarded work: the editor held text that is not itself an unchanged
+   * starter. Swapping one untouched starter for another loses nothing.
+   */
+  undoValue?: string;
+}
+
+/**
+ * Pure decision for picking a starter from the menu. Returns `undefined`
+ * for an unknown id or when the starter is already what the editor holds.
+ */
+export function applyStarterChoice({
+  value,
+  choices,
+  choiceId,
+}: {
+  value: string | undefined;
+  choices: ReadonlyArray<StarterTemplateChoice>;
+  choiceId: string;
+}): StarterApplication | undefined {
+  const choice = choices.find((c) => c.id === choiceId);
+  if (!choice) return undefined;
+  const previous = value ?? "";
+  if (previous.trim() === choice.content.trim()) return undefined;
+  const discardsWork =
+    previous.trim().length > 0 &&
+    matchingStarterId({ value: previous, choices }) === undefined;
+  return {
+    content: choice.content,
+    label: choice.label,
+    ...(discardsWork ? { undoValue: previous } : {}),
+  };
+}
+
+/** Languages whose field is a script: its description is a how-to. */
+const SCRIPT_EDITOR_TYPES: ReadonlySet<EditorType> = new Set([
+  "typescript",
+  "javascript",
+  "shell",
+]);
+
+/**
+ * How a code field shows its description: a script's description is a
+ * developer how-to (SDK calls, markdown backticks), so it folds into a
+ * collapsed "How scripts work" rendered as markdown, and the editor keeps the
+ * room. Other editors keep the short helper line under the label.
+ */
+export function codeFieldDescriptionMode({
+  selectedType,
+}: {
+  selectedType: EditorType;
+}): "inline" | "collapsed" {
+  return SCRIPT_EDITOR_TYPES.has(selectedType) ? "collapsed" : "inline";
 }

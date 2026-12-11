@@ -259,8 +259,8 @@ export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
   typeof tcpAggregatedFields
 > {
   id = "tcp";
-  label = "TCP health check";
-  description = "TCP port connectivity check with optional banner grab";
+  label = "TCP port";
+  description = "Check that a TCP port accepts connections, and optionally read its greeting";
   category = StrategyCategory.NETWORKING;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

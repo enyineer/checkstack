@@ -5,6 +5,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import {
   buildCreateAndAssignInput,
+  createAndStartBlocker,
   buildQuickStartDraft,
   quickStartChoices,
   quickStartFieldsSchema,
@@ -173,6 +174,20 @@ describe("quickStartProblems", () => {
     });
     const problems = quickStartProblems({ draft, strategy: tcpStrategy, collectorDefs: [] });
     expect(problems.map((problem) => `${problem.part}:${problem.path}`)).toEqual(["strategy:port"]);
+  });
+});
+
+describe("createAndStartBlocker", () => {
+  it("says what is missing until a type and a system are picked", () => {
+    // Regression: the button only appeared after a system pick, although the
+    // intro promised "create and start it right away".
+    expect(createAndStartBlocker({ hasType: false, systemId: undefined })).toBe(
+      "Pick what to check first.",
+    );
+    expect(createAndStartBlocker({ hasType: true, systemId: undefined })).toBe(
+      "Pick a system to create and start the check on it.",
+    );
+    expect(createAndStartBlocker({ hasType: true, systemId: "sys-1" })).toBeUndefined();
   });
 });
 

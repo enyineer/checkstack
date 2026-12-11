@@ -186,19 +186,27 @@ export function blurKey({ ruleId, control }: { ruleId: string; control: RuleCont
  * issue shows (live). Before it, only a FORMAT error does: one about what was
  * typed into a control the user already left. A missing value never shows
  * early.
+ *
+ * A FRESH row (added after the latest Save / Test attempt) follows the
+ * fresh-form timing even when `showAllIssues` is on: a rule just added with
+ * "Add rule" / "Add group" is not red before the user had a chance to fill
+ * it in. The next attempt reveals it.
  */
 export function isIssueVisible({
   issue,
   rule,
   showAllIssues,
   blurred,
+  fresh = false,
 }: {
   issue: RuleIssue;
   rule: AnyRuleInput | undefined;
   showAllIssues: boolean;
   blurred: ReadonlySet<string>;
+  /** The row was added after the latest Save / Test attempt. */
+  fresh?: boolean;
 }): boolean {
-  if (showAllIssues) return true;
+  if (showAllIssues && !fresh) return true;
   const ruleId = rule?.id ?? draftIdOf({ location: issue.location });
   if (!blurred.has(blurKey({ ruleId, control: issue.control }))) return false;
   return controlHasInput({ rule, control: issue.control });

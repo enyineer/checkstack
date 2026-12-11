@@ -236,7 +236,7 @@ export class TraceWindowCollector
   id = TRACE_WINDOW_COLLECTOR_ID;
   label = "Window metrics";
   description =
-    "Windowed trace span + error metrics for a stream (assertable)";
+    "Windowed trace span + error metrics for a stream";
 
   supportedPlugins = [tracestreamTransportPlugin];
 

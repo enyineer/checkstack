@@ -304,6 +304,14 @@ export interface DynamicFormProps {
   keepExistingSecretFields?: string[];
   /** Prefix of field DOM ids. Set it when a page shows several forms. */
   idPrefix?: string;
+  /**
+   * Render only one part of the form: `essential` (required fields without
+   * a default) or `rest` (everything else, flat). A page that splits a form
+   * renders it twice with the same value and `onChange`; validity
+   * (`onValidChange`) always covers the WHOLE schema, so wire it on one.
+   * Omit for the whole form.
+   */
+  part?: "essential" | "rest";
 }
 
 /** Props for the FormField component */

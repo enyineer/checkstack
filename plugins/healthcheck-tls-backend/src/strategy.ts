@@ -58,8 +58,9 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Server name for SNI (defaults to host). Supports templating, e.g. {{ environment.host }}",
-    ),
+      "Server name sent in the TLS handshake (SNI); defaults to the host. Supports templating, e.g. {{ environment.host }}",
+    )
+    .meta({ title: "Server name (SNI)" }),
   minDaysUntilExpiry: z
     .number()
     .int()
@@ -67,12 +68,16 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
     .max(3650)
     .default(30)
     .describe(
-      "Minimum days before certificate expiry to consider healthy (0 to 3650)",
-    ),
+      "Fail when the certificate expires in fewer days than this (0 to 3650)",
+    )
+    .meta({ title: "Minimum days before expiry" }),
   rejectUnauthorized: z
     .boolean()
     .default(true)
-    .describe("Reject invalid/self-signed certificates"),
+    .describe(
+      "Fail when the certificate is invalid or self-signed",
+    )
+    .meta({ title: "Reject untrusted certificates" }),
 });
 
 export type TlsConfig = z.infer<typeof tlsConfigSchema>;
@@ -350,8 +355,8 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "tls";
   transport = tlsTransportPlugin;
-  label = "TLS/SSL Health Check";
-  description = "SSL/TLS certificate validation and expiry monitoring";
+  label = "TLS certificate";
+  description = "Check a TLS (SSL) certificate is valid and not about to expire";
   category = StrategyCategory.NETWORKING;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

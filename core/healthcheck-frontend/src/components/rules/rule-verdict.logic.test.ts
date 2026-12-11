@@ -60,6 +60,31 @@ describe("evaluateDraft", () => {
     expect(items.get("0")?.state).toBe("pass");
     expect(items.get("0.0")?.state).toBe("fail");
     expect(items.get("0.1")?.state).toBe("pass");
+    // A miss inside a passing Any of is not a problem.
+    expect(items.get("0.0")).toMatchObject({ label: "Does not hold", neutral: true });
+    expect(items.get("0.1")).toMatchObject({ label: "Passes" });
+  });
+
+  it("shows None of members neutrally: a match counts against, a miss is fine", () => {
+    const { items } = evaluateDraft({
+      items: [
+        {
+          kind: "group",
+          id: "g",
+          mode: "none",
+          rules: [
+            { id: "m1", field: "statusCode", operator: "equals", value: 500 },
+            { id: "m2", field: "statusCode", operator: "equals", value: 503 },
+            { id: "m3", field: "body", jsonPath: "$.nope", operator: "exists" },
+          ],
+        },
+      ],
+      assertable,
+      values,
+    });
+    expect(items.get("0")?.state).toBe("fail");
+    expect(items.get("0.0")).toMatchObject({ state: "fail", label: "Does not match", neutral: true });
+    expect(items.get("0.1")).toMatchObject({ state: "pass", label: "Matches (counts against)", neutral: true });
   });
 
   it("leaves incomplete rules (and groups holding one) without a verdict", () => {

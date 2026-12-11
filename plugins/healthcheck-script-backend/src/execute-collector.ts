@@ -169,8 +169,9 @@ const executeConfigSchemaV2 = z.object({
     .max(MAX_PATH_CHARS)
     .optional()
     .describe(
-      "Working directory for the script (defaults to the satellite's CWD). Supports templating, e.g. {{ environment.workdir }}",
-    ),
+      "Folder the script runs in (defaults to the folder Checkstack or the satellite runs in). Supports templating, e.g. {{ environment.workdir }}",
+    )
+    .meta({ title: "Working directory" }),
   env: maxEntries({
     schema: z.record(
       z
@@ -183,22 +184,27 @@ const executeConfigSchemaV2 = z.object({
   })
     .optional()
     .describe(
-      "Extra environment variables to expose to the script. Merged on top of the safe-vars whitelist (PATH, HOME, ...).",
-    ),
+      "Extra environment variables for the script. Added on top of the few safe variables every script gets (PATH, HOME, ...); the rest of the server's environment is not passed on.",
+    )
+    .meta({ title: "Environment variables" }),
   secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
     "x-secret-env": true,
   })
     .optional()
     .describe(
-      'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',
-    ),
+      'Secrets passed to the script as environment variables, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are read, for this run only (process.env.API_TOKEN / $API_TOKEN); a satellite receives them over its encrypted channel and never stores them. Their values are hidden in the run output.',
+    )
+    .meta({ title: "Secret environment variables" }),
   timeout: z
     .number()
     .int()
     .min(100)
     .max(300_000)
     .default(30_000)
-    .describe("Maximum execution time in milliseconds"),
+    .describe(
+      "How long the script may run before it is stopped and the run fails, in milliseconds",
+    )
+    .meta({ title: "Script timeout" }),
 });
 
 export type ExecuteConfig = z.infer<typeof executeConfigSchemaV2>;
@@ -366,7 +372,7 @@ export class ExecuteCollector implements CollectorStrategy<
   id = "execute";
   label = "Shell script";
   description =
-    "Run a shell script and expose its exit code as an assertable metric";
+    "Run a shell script and check its exit code and output";
 
   supportedPlugins = [scriptTransportPlugin];
 

@@ -95,3 +95,40 @@ export function groupedChoices({
       choices: list.toSorted((a, b) => a.label.localeCompare(b.label)),
     }));
 }
+
+/**
+ * Roving focus in the type chips (a radio group): the arrow keys move to
+ * the previous / next chip (wrapping), Home / End to the first / last.
+ * `undefined` for any other key. Moving does not pick: picking a type
+ * reshapes the draft, so it stays an explicit Space / Enter / click.
+ */
+export function rovingChipIndex({
+  key,
+  current,
+  count,
+}: {
+  key: string;
+  current: number;
+  count: number;
+}): number | undefined {
+  if (count === 0) return undefined;
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown": {
+      return (current + 1) % count;
+    }
+    case "ArrowLeft":
+    case "ArrowUp": {
+      return (current - 1 + count) % count;
+    }
+    case "Home": {
+      return 0;
+    }
+    case "End": {
+      return count - 1;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}

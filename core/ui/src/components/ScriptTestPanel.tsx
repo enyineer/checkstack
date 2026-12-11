@@ -102,7 +102,7 @@ export interface ScriptTestPanelProps {
 }
 
 const DEFAULT_NOTE =
-  "Runs on the central backend. Real satellite runs may differ.";
+  "Runs on the Checkstack server. A check that runs on a satellite may get a different result there.";
 
 /**
  * Inline script test panel: a Run button plus the result in the shared

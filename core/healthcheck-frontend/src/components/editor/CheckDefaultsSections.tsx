@@ -114,7 +114,7 @@ export function AlertingSection({
           <p className="text-sm text-muted-foreground">
             {describePolicy(platformPolicy)}{" "}
             <Link
-              to={resolveRoute(healthcheckRoutes.routes.healthChecks)}
+              to={resolveRoute(healthcheckRoutes.routes.healthChecksSection, { section: "notification-defaults" })}
               className="underline underline-offset-2 hover:no-underline"
             >
               Change the platform defaults

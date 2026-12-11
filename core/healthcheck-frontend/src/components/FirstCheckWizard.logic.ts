@@ -189,6 +189,24 @@ export function quickStartProblems({
 }
 
 /**
+ * Why "Create and start" cannot run yet, in words for the button's hint, or
+ * `undefined` when it can. The button is always shown (the dialog's intro
+ * promises it), so it says what is missing instead of appearing later.
+ * Invalid fields are not a reason here: clicking lists every problem.
+ */
+export function createAndStartBlocker({
+  hasType,
+  systemId,
+}: {
+  hasType: boolean;
+  systemId: string | undefined;
+}): string | undefined {
+  if (!hasType) return "Pick what to check first.";
+  if (!systemId) return "Pick a system to create and start the check on it.";
+  return undefined;
+}
+
+/**
  * The `createAndAssign` input for "Create and start": the draft's check with
  * each check item's declared default rules, named after its target.
  */

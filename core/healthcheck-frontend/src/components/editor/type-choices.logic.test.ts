@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
-import { featuredChoices, groupedChoices, typeChoices } from "./type-choices.logic";
+import { featuredChoices, groupedChoices, rovingChipIndex, typeChoices } from "./type-choices.logic";
 
 const strategies: HealthCheckStrategyDto[] = [
   {
@@ -43,5 +43,19 @@ describe("type choices", () => {
     expect(groups.map((group) => group.label)).toEqual(["Networking", "Databases"]);
     expect(groupedChoices({ choices: typeChoices({ strategies }), query: "postgres" })).toHaveLength(1);
     expect(groupedChoices({ choices: typeChoices({ strategies }), query: "nothing" })).toEqual([]);
+  });
+});
+
+describe("rovingChipIndex", () => {
+  it("moves with the arrows, wrapping, and jumps with Home / End", () => {
+    expect(rovingChipIndex({ key: "ArrowRight", current: 0, count: 3 })).toBe(1);
+    expect(rovingChipIndex({ key: "ArrowDown", current: 2, count: 3 })).toBe(0);
+    expect(rovingChipIndex({ key: "ArrowLeft", current: 0, count: 3 })).toBe(2);
+    expect(rovingChipIndex({ key: "Home", current: 2, count: 3 })).toBe(0);
+    expect(rovingChipIndex({ key: "End", current: 0, count: 3 })).toBe(2);
+  });
+  it("ignores other keys and an empty group", () => {
+    expect(rovingChipIndex({ key: "Enter", current: 0, count: 3 })).toBeUndefined();
+    expect(rovingChipIndex({ key: "ArrowRight", current: 0, count: 0 })).toBeUndefined();
   });
 });

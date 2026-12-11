@@ -162,7 +162,7 @@ export class ContainerHealthCheckStrategy
   transport = containerTransportPlugin;
   label = "Container";
   description =
-    "Monitor a Docker or Podman container via a read-only socket-proxy (no raw socket exposure)";
+    "Check a Docker or Podman container through a read-only socket proxy (the raw socket is never exposed)";
   category = StrategyCategory.CONTAINERIZATION;
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [

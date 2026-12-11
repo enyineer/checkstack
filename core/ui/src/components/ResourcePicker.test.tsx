@@ -55,6 +55,25 @@ describe("ResourcePicker", () => {
     expect(utils.getByTestId("value").textContent).toBe('"s2"');
   });
 
+  it("renders the list in a portal so a clipping parent cannot cut it off", async () => {
+    // Regression: the quick start's system list was clipped by the dialog's
+    // scroll area because it was an absolutely positioned child.
+    const utils = render(
+      <div data-testid="clip" style={{ overflow: "hidden", height: 40 }}>
+        <Harness initial={undefined} />
+      </div>,
+    );
+    act(() => {
+      fireEvent.focus(utils.getByRole("combobox"));
+    });
+    await waitFor(() => expect(utils.getByText("Checkout")).toBeTruthy());
+    const listbox = utils.getByRole("listbox");
+    expect(utils.getByTestId("clip").contains(listbox)).toBe(false);
+    // Picking from the portaled list still works.
+    fireEvent.click(utils.getByText("Checkout"));
+    expect(utils.getByTestId("value").textContent).toBe('"s1"');
+  });
+
   it("keeps a selection the person lost access to, labelled", async () => {
     const utils = render(<Harness initial={["s1", "gone"]} multiple />);
     await waitFor(() => expect(utils.getByText("(No longer accessible)")).toBeTruthy());

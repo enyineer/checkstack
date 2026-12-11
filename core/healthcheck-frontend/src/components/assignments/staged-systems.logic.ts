@@ -15,6 +15,7 @@ import {
   DEFAULT_STATE_THRESHOLDS,
   INHERITABLE_ASSIGNMENT_FIELDS,
   applyInheritedValues,
+  describeThresholds,
   type AssignmentDefaults,
   type AssociateHealthCheck,
   type InheritableAssignmentField,
@@ -368,21 +369,95 @@ export function systemWrites({
   return writes;
 }
 
-/** Plain-language lines of the staged system changes, by name (review summary). */
+/**
+ * What a system sets for itself instead of the check's defaults, in plain
+ * words ("own alerting (Degraded after 3 failed runs in a row ...)"), in
+ * field order. Empty when it follows every default.
+ */
+export function describeOverrides({
+  row,
+  intervalSeconds,
+  satelliteName,
+}: {
+  row: AssignmentRow;
+  intervalSeconds: number;
+  satelliteName?: (id: string) => string | undefined;
+}): string[] {
+  const out: string[] = [];
+  for (const field of INHERITABLE_ASSIGNMENT_FIELDS) {
+    if (row.inherited.includes(field)) continue;
+    switch (field) {
+      case "thresholds": {
+        out.push(`own alerting (${describeThresholds({ thresholds: row.stateThresholds, intervalSeconds })})`);
+        break;
+      }
+      case "recovery": {
+        out.push("own recovery time");
+        break;
+      }
+      case "locations": {
+        const names = [
+          ...(row.includeLocal ? ["the Checkstack server"] : []),
+          ...row.satelliteIds.map((id) => satelliteName?.(id) ?? "a satellite"),
+        ];
+        out.push(names.length > 0 ? `runs from ${names.join(", ")}` : "runs from no location");
+        break;
+      }
+      case "environments": {
+        out.push(
+          row.environmentIds === null
+            ? "every environment"
+            : row.environmentIds.length === 0
+              ? "no environment"
+              : `${row.environmentIds.length} chosen environment${row.environmentIds.length === 1 ? "" : "s"}`,
+        );
+        break;
+      }
+      case "notifications": {
+        out.push("own notifications");
+        break;
+      }
+      case "retention": {
+        out.push("own data retention");
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Plain-language lines of the staged system changes, by name (review
+ * summary), with what each added or changed system sets for itself.
+ */
 export function describeStagedSystems({
   server,
   staged,
+  intervalSeconds = 0,
+  satelliteName,
 }: {
   server: ReadonlyArray<AssignmentRow>;
   staged: StagedSystems;
+  intervalSeconds?: number;
+  satelliteName?: (id: string) => string | undefined;
 }): string[] {
   const lines: string[] = [];
   for (const write of systemWrites({ server, staged, configurationId: "" })) {
-    if (write.kind === "disassociate") lines.push(`Remove ${write.systemName}.`);
-    else if (write.kind === "associate") {
-      const isNew = !server.some((row) => row.systemId === write.systemId);
-      lines.push(isNew ? `Add ${write.systemName}.` : `Change the settings of ${write.systemName}.`);
+    if (write.kind === "disassociate") {
+      lines.push(`Remove ${write.systemName}.`);
+      continue;
     }
+    if (write.kind !== "associate") continue;
+    const isNew = !server.some((row) => row.systemId === write.systemId);
+    const row = staged.rows[write.systemId];
+    const details = row
+      ? [
+          ...(row.enabled ? [] : ["paused"]),
+          ...describeOverrides({ row, intervalSeconds, ...(satelliteName ? { satelliteName } : {}) }),
+        ]
+      : [];
+    const head = isNew ? `Add ${write.systemName}` : `Change the settings of ${write.systemName}`;
+    lines.push(details.length > 0 ? `${head}: ${details.join("; ")}.` : `${head}.`);
   }
   return lines;
 }
@@ -405,4 +480,26 @@ export function environmentSlices({
 /** Locations one row runs from. */
 export function locationCount(row: Pick<AssignmentRow, "includeLocal" | "satelliteIds">): number {
   return (row.includeLocal ? 1 : 0) + row.satelliteIds.length;
+}
+
+/**
+ * The cost inputs of the systems a check runs on (enabled rows only): each
+ * system's environment slices and locations, for `runCost`.
+ */
+export function costSystems({
+  rows,
+  systemEnvironmentIds,
+}: {
+  rows: ReadonlyArray<Pick<AssignmentRow, "systemId" | "enabled" | "environmentIds" | "includeLocal" | "satelliteIds">>;
+  systemEnvironmentIds: (systemId: string) => ReadonlyArray<string>;
+}): Array<{ environmentSlices: number; locations: number }> {
+  return rows
+    .filter((row) => row.enabled)
+    .map((row) => ({
+      environmentSlices: environmentSlices({
+        environmentIds: row.environmentIds,
+        systemEnvironmentIds: systemEnvironmentIds(row.systemId),
+      }),
+      locations: locationCount(row),
+    }));
 }

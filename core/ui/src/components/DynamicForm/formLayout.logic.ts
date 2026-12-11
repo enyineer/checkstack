@@ -1,5 +1,6 @@
 import type { JsonSchema, JsonSchemaProperty } from "./types";
-import { fieldLabel, isFieldHiddenByCondition } from "./utils";
+import { fieldLabel, isFieldHiddenByCondition, isFieldRequired } from "./utils";
+import { deriveClientFieldErrors } from "./validation.logic";
 
 /** One field placed in the layout. */
 export interface LaidOutField {
@@ -15,6 +16,29 @@ export interface LaidOutSection {
   description: string | undefined;
   fields: LaidOutField[];
   advanced: LaidOutField[];
+}
+
+/**
+ * A part of a form, for a page that splits one schema across places:
+ * `essential` = the fields the user must fill (required, no default);
+ * `rest` = every other field, flat (no nested "More options"). Omit for
+ * the whole form.
+ */
+export type FormPart = "essential" | "rest";
+
+/** Whether a field belongs to a form part. */
+export function isInFormPart({
+  key,
+  schema,
+  part,
+}: {
+  key: string;
+  schema: JsonSchema;
+  part: FormPart | undefined;
+}): boolean {
+  if (part === undefined) return true;
+  const essential = isFieldRequired({ key, required: schema.required, propSchema: schema.properties?.[key] });
+  return part === "essential" ? essential : !essential;
 }
 
 /** Whether a field is shown for the current values. */
@@ -42,9 +66,12 @@ export function isFieldVisible({
 export function layoutForm({
   schema,
   values,
+  part,
 }: {
   schema: JsonSchema;
   values: Record<string, unknown>;
+  /** Only this part of the form (see {@link FormPart}). */
+  part?: FormPart;
 }): LaidOutSection[] {
   const declared = schema["x-sections"] ?? [];
   const known = new Set(declared.map((section) => section.id));
@@ -71,10 +98,12 @@ export function layoutForm({
 
   for (const { key, propSchema } of entries) {
     if (!isFieldVisible({ propSchema, values })) continue;
+    if (!isInFormPart({ key, schema, part })) continue;
     const sectionId = propSchema["x-section"];
     const section = byId.get(sectionId !== undefined && known.has(sectionId) ? sectionId : undefined);
     if (!section) continue;
-    (propSchema["x-advanced"] ? section.advanced : section.fields).push({ key, propSchema });
+    // The rest part is itself the page's "More options": no nested one.
+    (propSchema["x-advanced"] && part !== "rest" ? section.advanced : section.fields).push({ key, propSchema });
   }
   return sections.filter((section) => section.fields.length > 0 || section.advanced.length > 0);
 }
@@ -134,4 +163,30 @@ export function errorForField({
   if (errors[key] !== undefined) return errors[key];
   const nested = Object.keys(errors).find((path) => path.startsWith(`${key}.`));
   return nested === undefined ? undefined : errors[nested];
+}
+
+/**
+ * What a part of a form holds right now, for a page's own "More options"
+ * around it: how many fields it shows, the labels of values changed from
+ * their defaults (named while collapsed) and whether any of its fields is
+ * invalid (so it opens by itself after a save attempt).
+ */
+export function describeFormPart({
+  schema,
+  values,
+  part,
+  keepExistingSecretFields,
+}: {
+  schema: JsonSchema;
+  values: Record<string, unknown>;
+  part: FormPart;
+  keepExistingSecretFields?: string[];
+}): { fieldCount: number; changed: string[]; hasErrors: boolean } {
+  const fields = layoutForm({ schema, values, part }).flatMap((section) => [...section.fields, ...section.advanced]);
+  const errors = deriveClientFieldErrors({ schema, value: values, keepExistingSecretFields });
+  return {
+    fieldCount: fields.length,
+    changed: changedAdvancedLabels({ advanced: fields, values }),
+    hasErrors: hasErrorIn({ fields, errors }),
+  };
 }

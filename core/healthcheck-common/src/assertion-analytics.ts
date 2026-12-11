@@ -37,6 +37,12 @@ export const AssertionOutcomeSchema = z.object({
   operator: z.string(),
   /** Expected value as a string (absent for value-less operators). */
   value: z.string().optional(),
+  /** JSON type of the configured value, so a display restores 400 (not "400"). */
+  valueType: z.enum(["number", "boolean", "string"]).optional(),
+  /** How a multi-value JSONPath is matched (every / any / none / index). */
+  match: z.enum(["every", "any", "none", "index"]).optional(),
+  /** The item a `match: "index"` rule reads. */
+  index: z.number().int().min(0).optional(),
   /** True only for `state: "pass"` (skipped and errored rules are not passes). */
   passed: z.boolean(),
   /** Observed value, display text (strings JSON-quoted), truncated. */
