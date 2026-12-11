@@ -1,0 +1,380 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import { useState, type ReactNode } from "react";
+import type { ResultEnvelope } from "@checkstack/common";
+import { ResultViewer, ResultVerdictLine, type ResultPick } from "../src/components/ResultViewer";
+
+const meta: Meta<typeof ResultViewer> = {
+  title: "Components/Data/ResultViewer",
+  component: ResultViewer,
+  tags: ["autodocs"],
+};
+
+export default meta;
+type Story = StoryObj<typeof ResultViewer>;
+
+const jsonBody = JSON.stringify({
+  data: {
+    status: "degraded",
+    version: "4.2.1",
+    uptimeSeconds: 864_000,
+    regions: [
+      { id: "eu-west", healthy: true, latencyMs: 41 },
+      { id: "us-east", healthy: false, latencyMs: 812 },
+    ],
+    note: "x".repeat(700),
+  },
+});
+
+const httpResult: ResultEnvelope = {
+  verdict: "failed",
+  summary: 'status should be "ok", got "degraded"',
+  durationMs: 312,
+  location: { label: "Local" },
+  environment: { id: "prod", label: "Production" },
+  stage: {
+    steps: [
+      { id: "dns", label: "DNS", status: "ok", durationMs: 4 },
+      { id: "connect", label: "Connect", status: "ok", durationMs: 18 },
+      { id: "tls", label: "TLS", status: "ok", durationMs: 36 },
+      { id: "request", label: "Request", status: "ok", durationMs: 1 },
+      { id: "response", label: "Response", status: "ok", durationMs: 253 },
+    ],
+  },
+  timings: {
+    phases: [
+      { id: "dns", label: "DNS", ms: 4 },
+      { id: "connect", label: "Connect", ms: 18 },
+      { id: "tls", label: "TLS", ms: 36 },
+      { id: "ttfb", label: "Waiting", ms: 240 },
+      { id: "download", label: "Download", ms: 14 },
+    ],
+    totalMs: 312,
+  },
+  sections: [
+    {
+      kind: "body",
+      id: "body",
+      label: "Body",
+      contentType: "application/json",
+      text: jsonBody,
+      byteLength: jsonBody.length,
+    },
+    {
+      kind: "headers",
+      id: "headers",
+      label: "Headers",
+      entries: [
+        ["Content-Type", "application/json"],
+        ["Cache-Control", "no-store"],
+        ["Set-Cookie", "****"],
+      ],
+      masked: ["set-cookie"],
+    },
+  ],
+  rules: [
+    {
+      ruleId: "status-code",
+      field: "statusCode",
+      label: "Status code",
+      operator: "equals",
+      value: 200,
+      state: "pass",
+      actual: "200",
+      actualType: "number",
+    },
+    {
+      ruleId: "status",
+      field: "body",
+      jsonPath: "$.data.status",
+      operator: "equals",
+      value: "ok",
+      state: "fail",
+      actual: '"degraded"',
+      actualType: "string",
+      location: { sectionId: "body", path: "$.data.status" },
+    },
+    {
+      ruleId: "us-latency",
+      groupId: "regions",
+      field: "body",
+      jsonPath: "$.data.regions[1].latencyMs",
+      operator: "lessThan",
+      value: 500,
+      state: "fail",
+      actual: "812",
+      actualType: "number",
+      location: { sectionId: "body", path: "$.data.regions[1].latencyMs" },
+    },
+    {
+      ruleId: "eu-latency",
+      groupId: "regions",
+      field: "body",
+      jsonPath: "$.data.regions[0].latencyMs",
+      operator: "lessThan",
+      value: 500,
+      state: "pass",
+      actual: "41",
+      actualType: "number",
+      location: { sectionId: "body", path: "$.data.regions[0].latencyMs" },
+    },
+    {
+      ruleId: "build",
+      field: "body",
+      jsonPath: "$.data.build",
+      operator: "exists",
+      state: "skipped",
+    },
+  ],
+  groups: [
+    { groupId: "regions", mode: "all", label: "Region latency", severity: "degraded", state: "fail" },
+  ],
+  decidedBy: ["status"],
+};
+
+const Frame = ({ children }: { children: ReactNode }) => (
+  <div className="max-w-4xl">{children}</div>
+);
+
+export const Json: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer result={httpResult} onRunAgain={() => {}} />
+    </Frame>
+  ),
+};
+
+const xmlBody = `<?xml version="1.0"?>
+<health version="2">
+  <component name="db"><status>UP</status><latency unit="ms">12</latency></component>
+  <component name="cache"><status>DOWN</status></component>
+</health>`;
+
+export const Xml: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer
+        result={{
+          verdict: "passed",
+          summary: "All rules passed",
+          durationMs: 88,
+          sections: [
+            {
+              kind: "body",
+              id: "body",
+              label: "Body",
+              contentType: "application/xml",
+              text: xmlBody,
+              byteLength: xmlBody.length,
+            },
+          ],
+        }}
+      />
+    </Frame>
+  ),
+};
+
+function hugeBody(): string {
+  const items = Array.from({ length: 40_000 }, (_, index) => ({
+    id: index,
+    name: `item-${index}`,
+    tags: ["a", "b", "c"],
+    ok: index % 7 !== 0,
+  }));
+  return JSON.stringify({ items });
+}
+
+export const Huge: Story = {
+  render: () => {
+    const text = hugeBody();
+    return (
+      <Frame>
+        <ResultViewer
+          result={{
+            verdict: "passed",
+            summary: "Large response",
+            durationMs: 2140,
+            sections: [
+              {
+                kind: "body",
+                id: "body",
+                label: "Body",
+                contentType: "application/json",
+                text,
+                byteLength: 18.2 * 1024 * 1024,
+                truncatedAt: text.length,
+              },
+            ],
+          }}
+        />
+      </Frame>
+    );
+  },
+};
+
+const pngBase64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+export const Binary: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer
+        result={{
+          verdict: "passed",
+          summary: "Image served",
+          sections: [
+            {
+              kind: "body",
+              id: "body",
+              label: "Body",
+              contentType: "image/png",
+              text: pngBase64,
+              byteLength: 70,
+              binary: true,
+            },
+          ],
+        }}
+      />
+    </Frame>
+  ),
+};
+
+const transportFailure: ResultEnvelope = {
+  verdict: "transportFailure",
+  summary: "Could not connect to db.internal:5432",
+  durationMs: 3004,
+  stage: {
+    steps: [
+      { id: "dns", label: "DNS", status: "ok", durationMs: 3 },
+      { id: "connect", label: "Connect", status: "failed", durationMs: 3001 },
+      { id: "tls", label: "TLS", status: "notReached" },
+      { id: "request", label: "Request", status: "notReached" },
+      { id: "response", label: "Response", status: "notReached" },
+    ],
+    rawError: "connect ECONNREFUSED 10.0.4.12:5432",
+  },
+  sections: [],
+};
+
+export const TransportFailure: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer result={transportFailure} onRunAgain={() => {}} />
+    </Frame>
+  ),
+};
+
+export const ScriptOutput: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer
+        result={{
+          verdict: "passed",
+          summary: "Script returned success",
+          durationMs: 512,
+          sections: [
+            { kind: "value", id: "result", label: "Result", value: { success: true, value: 42, checked: ["a", "b"] } },
+            {
+              kind: "stream",
+              id: "stdout",
+              label: "stdout",
+              stream: "stdout",
+              text: "\u001B[32m✔\u001B[0m connected\n\u001B[33mwarn\u001B[0m slow query (812 ms)\ndone",
+            },
+            { kind: "stream", id: "stderr", label: "stderr", stream: "stderr", text: "" },
+          ],
+        }}
+      />
+    </Frame>
+  ),
+};
+
+export const RuleHighlights: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer result={httpResult} density="compact" />
+    </Frame>
+  ),
+};
+
+function PickDemo() {
+  const [picks, setPicks] = useState<ResultPick[]>([]);
+  return (
+    <Frame>
+      <ResultViewer result={httpResult} mode="pick" onPick={(pick) => setPicks((all) => [...all, pick])} />
+      <pre className="mt-2 rounded border border-border bg-card p-2 text-xs">
+        {picks.length === 0 ? "Click a value to add a rule" : JSON.stringify(picks, null, 2)}
+      </pre>
+    </Frame>
+  );
+}
+
+export const PickMode: Story = {
+  render: () => <PickDemo />,
+};
+
+const lastHealthy: ResultEnvelope = {
+  ...httpResult,
+  verdict: "passed",
+  summary: "All rules passed",
+  durationMs: 140,
+  timings: {
+    phases: [
+      { id: "dns", label: "DNS", ms: 4 },
+      { id: "connect", label: "Connect", ms: 17 },
+      { id: "tls", label: "TLS", ms: 35 },
+      { id: "ttfb", label: "Waiting", ms: 75 },
+      { id: "download", label: "Download", ms: 9 },
+    ],
+  },
+  sections: [
+    {
+      kind: "body",
+      id: "body",
+      label: "Body",
+      contentType: "application/json",
+      text: jsonBody.replace('"degraded"', '"ok"').replace("812", "60"),
+      byteLength: jsonBody.length,
+    },
+    {
+      kind: "headers",
+      id: "headers",
+      label: "Headers",
+      entries: [
+        ["Content-Type", "application/json"],
+        ["Cache-Control", "max-age=60"],
+      ],
+    },
+  ],
+  rules: httpResult.rules?.map((rule) => ({ ...rule, state: rule.state === "skipped" ? "skipped" : "pass" })),
+  decidedBy: [],
+};
+
+export const CompareToLastHealthy: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer result={httpResult} compareTo={lastHealthy} compareLabel="the last healthy run" />
+    </Frame>
+  ),
+};
+
+export const CustomViewFallback: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer
+        result={httpResult}
+        renderCustomView={() => {
+          throw new Error("custom viewer crashed");
+        }}
+      />
+    </Frame>
+  ),
+};
+
+export const VerdictLine: Story = {
+  render: () => (
+    <div className="flex max-w-md flex-col gap-4">
+      <ResultVerdictLine result={{ verdict: "passed", summary: "Connected", durationMs: 312 }} />
+      <ResultVerdictLine result={transportFailure} />
+    </div>
+  ),
+};
