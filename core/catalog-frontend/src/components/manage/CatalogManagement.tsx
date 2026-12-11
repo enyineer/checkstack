@@ -328,21 +328,18 @@ export const CatalogManagement = ({
     metadata?: Record<string, string>;
   }) => {
     // A clone has an `editingSystem` (its source) but must CREATE.
-    if (systemEditorMode === "edit" && editingSystem) {
-      // mutateAsync so a failed update is shown inline in the editor.
-      await updateSystemMutation.mutateAsync({
-        id: editingSystem.id,
-        data: {
-          name: data.name,
-          description: data.description,
-          metadata: data.metadata,
-        },
-      });
-    } else {
-      // mutateAsync so errors propagate to SystemEditor's catch block, which
-      // routes team-create errors inline to the TeamOwnershipPicker.
-      await createSystemMutation.mutateAsync(data);
-    }
+    // mutateAsync so a failure propagates to SystemEditor's catch block, which
+    // shows it inline (team-create errors at the TeamOwnershipPicker).
+    await (systemEditorMode === "edit" && editingSystem
+      ? updateSystemMutation.mutateAsync({
+          id: editingSystem.id,
+          data: {
+            name: data.name,
+            description: data.description,
+            metadata: data.metadata,
+          },
+        })
+      : createSystemMutation.mutateAsync(data));
   };
 
   const handleSaveGroup = async (data: { name: string; teamId?: string }) => {

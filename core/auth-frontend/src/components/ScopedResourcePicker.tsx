@@ -182,15 +182,15 @@ export function useResourceNames({
     queryFn: () =>
       resolveNamesInChunks({
         ids: unique,
-        resolve: async (chunk) =>
-          (
-            await client.pickResources.call({
-              resourceType,
-              action: "read",
-              limit: 1,
-              selectedIds: chunk,
-            })
-          ).selected,
+        resolve: async (chunk) => {
+          const page = await client.pickResources.call({
+            resourceType,
+            action: "read",
+            limit: 1,
+            selectedIds: chunk,
+          });
+          return page.selected;
+        },
       }),
   });
   return { names: data ?? EMPTY_NAMES, isLoading: unique.length > 0 && isLoading };
