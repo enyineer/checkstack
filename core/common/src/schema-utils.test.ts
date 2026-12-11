@@ -129,3 +129,22 @@ describe("toInputJsonSchema", () => {
     expect(json.properties.secret?.["x-secret"]).toBe(true);
   });
 });
+
+describe("toJsonSchema through .prefault()", () => {
+  // A nested settings object is often `.prefault({})` (so an omitted object
+  // still gets its per-field defaults). Its hints and its fields' hints must
+  // survive the wrapper; they were silently dropped before.
+  test("keeps the wrapped field's and its nested fields' hints", () => {
+    const inner = z.object({
+      timeoutMs: withConfigMeta(z.number(), { "x-duration": { storedAs: "ms" } }).default(1000),
+    });
+    const schema = z.object({
+      policy: withConfigMeta(inner.clone(), { "x-field-kind": "demo.policy" }).prefault({}),
+    });
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { "x-field-kind"?: string; properties: Record<string, Record<string, unknown>> }>;
+    };
+    expect(json.properties.policy?.["x-field-kind"]).toBe("demo.policy");
+    expect(json.properties.policy?.properties.timeoutMs?.["x-duration"]).toEqual({ storedAs: "ms" });
+  });
+});

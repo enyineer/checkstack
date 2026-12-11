@@ -96,6 +96,8 @@ export * from "./api";
 // The shared settings form of the log, metric and trace streams.
 export { StreamSettingsSchemaForm } from "./components/StreamSettingsSchemaForm";
 export type { StreamSettingsSchemaFormProps } from "./components/StreamSettingsSchemaForm";
+export { CreateStreamForm } from "./components/CreateStreamForm";
+export type { CreateStreamFormProps, CreateStreamInput } from "./components/CreateStreamForm";
 // Sample rate input (fraction stored, percent shown) for bespoke stream editors.
 export { SampleRateInput } from "./components/SampleRateField";
 export type { SampleRateInputProps } from "./components/SampleRateField";

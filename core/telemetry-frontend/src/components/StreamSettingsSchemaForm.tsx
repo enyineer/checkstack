@@ -9,16 +9,18 @@ import {
 } from "@checkstack/telemetry-common";
 import { SchemaForm, useEditorForm } from "@checkstack/ui";
 
-export interface StreamSettingsSchemaFormProps<C extends object> {
+export interface StreamSettingsSchemaFormProps<C extends object, CIn> {
   /** The stream kind's settings form (declared once in its `*-common`). */
   form: FormDefinition<z.ZodObject>;
+  /** The kind's config update schema; the edited config is parsed with it. */
+  configInputSchema: z.ZodType<CIn>;
   stream: StreamSettingsSource<C> & { id: string };
   /** The config keys the form edits; only those are sent on save. */
   configKeys: readonly (keyof C & string)[];
   /** False for read-only viewers: every control is disabled. */
   canManage: boolean;
   /** Save the update; throw to keep the form as is (the mutation toasts the reason). */
-  onSave: (update: StreamSettingsUpdate) => Promise<unknown>;
+  onSave: (update: Omit<StreamSettingsUpdate, "config"> & { config: CIn }) => Promise<unknown>;
 }
 
 /**
@@ -28,13 +30,14 @@ export interface StreamSettingsSchemaFormProps<C extends object> {
  * form is seeded once per stream id, so a background refetch never overwrites
  * edits in progress.
  */
-export function StreamSettingsSchemaForm<C extends object>({
+export function StreamSettingsSchemaForm<C extends object, CIn>({
   form,
+  configInputSchema,
   stream,
   configKeys,
   canManage,
   onSave,
-}: StreamSettingsSchemaFormProps<C>) {
+}: StreamSettingsSchemaFormProps<C, CIn>) {
   const toValue = (source: StreamSettingsSource<C>) =>
     streamToSettingsValue({ stream: source, configKeys });
   const { form: value, setForm } = useEditorForm({
@@ -60,13 +63,9 @@ export function StreamSettingsSchemaForm<C extends object>({
         onDiscard={() => setForm(initialValue)}
         idPrefix={`stream-${stream.id}`}
         submitLabel="Save changes"
-        onSubmit={async (parsed) => {
-          await onSave(
-            settingsValueToStreamUpdate({
-              value: parsed as Record<string, unknown>,
-              configKeys,
-            }),
-          );
+        onSubmit={async (parsed: Record<string, unknown>) => {
+          const update = settingsValueToStreamUpdate({ value: parsed, configKeys });
+          await onSave({ ...update, config: configInputSchema.parse(update.config) });
         }}
       />
     </fieldset>

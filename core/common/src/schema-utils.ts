@@ -102,8 +102,8 @@ function addSchemaMetadata(
     return;
   }
 
-  // Handle default - unwrap and recurse
-  if (zodSchema instanceof z.ZodDefault) {
+  // Handle default / prefault - unwrap and recurse
+  if (zodSchema instanceof z.ZodDefault || zodSchema instanceof z.ZodPrefault) {
     const innerSchema = zodSchema.def.innerType as z.ZodTypeAny;
     addSchemaMetadata(innerSchema, jsonSchema);
     return;
