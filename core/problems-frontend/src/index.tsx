@@ -40,4 +40,8 @@ export default createFrontendPlugin({
 });
 
 // Reusable in other plugins' pages (a system's Problems tab, incidents).
-export { ProblemsList, type ProblemsListProps } from "./components/ProblemsList";
+export { ProblemsList, type ProblemsListProps } from "./components/ProblemsList";export {
+  EvidenceFacts,
+  type EvidenceFact,
+  type EvidenceFactsProps,
+} from "./components/EvidenceFacts";

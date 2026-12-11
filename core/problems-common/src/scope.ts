@@ -1,11 +1,12 @@
 import {
   readScopeAllows,
   isEmptyReadScope,
+  EMPTY_READ_SCOPE,
   type AccessRule,
   type ReadScope,
   type ResourceType,
 } from "@checkstack/common";
-import type { ProblemGate } from "./kind";
+import type { ProblemGate, ProblemKey } from "./kind";
 
 /**
  * What a caller is, for evaluating problem gates. Resolved ONCE per request:
@@ -134,4 +135,45 @@ export function canReadRef({
   facts: ProblemGateFacts;
 }): boolean {
   return admissionAllows({ admission: evaluateProblemGate({ gate, facts }), gateId });
+}
+
+/**
+ * Facts for a caller described by hand: the global rules it holds and its read
+ * scope per resource type (a type not listed reads nothing). For per-kind
+ * read-leak tests in the owning plugin:
+ *
+ * ```ts
+ * const facts = staticGateFacts({ rules: [catalogAccess.system.read] });
+ * expect(canReadProblemOfKind({ kind: myKind, key, facts })).toBe(false);
+ * ```
+ */
+export function staticGateFacts({
+  isService = false,
+  rules = [],
+  scopes = [],
+}: {
+  isService?: boolean;
+  rules?: readonly AccessRule[];
+  scopes?: ReadonlyArray<{ resourceType: ResourceType; scope: ReadScope }>;
+}): ProblemGateFacts {
+  const held = new Set(rules.map((rule) => rule.qualifiedId));
+  return {
+    isService,
+    hasRule: (rule) => held.has(rule.qualifiedId),
+    scopeOf: (resourceType) =>
+      scopes.find((entry) => entry.resourceType === resourceType)?.scope ?? EMPTY_READ_SCOPE,
+  };
+}
+
+/** Whether a caller (facts) may read the problem of `key` of `kind`. */
+export function canReadProblemOfKind<TKey extends ProblemKey>({
+  kind,
+  key,
+  facts,
+}: {
+  kind: { gate: ProblemGate; gateId: (key: TKey) => string };
+  key: TKey;
+  facts: ProblemGateFacts;
+}): boolean {
+  return canReadRef({ gate: kind.gate, gateId: kind.gateId(key), facts });
 }
