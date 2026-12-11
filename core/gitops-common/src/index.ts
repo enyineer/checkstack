@@ -62,3 +62,4 @@ export * from "./tour";
 
 // Problems: "GitOps sync failing" kind + its follow target and alert type.
 export * from "./problems";
+export { toGitOpsSpec, type GitOpsSpec, type GitOpsSpecField, type GitOpsSpecShape, type GitOpsFormValue } from "./form-spec";

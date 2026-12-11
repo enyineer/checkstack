@@ -1,15 +1,15 @@
-import { z } from "zod";
+import type { z } from "zod";
 import {
   CHECKSTACK_API_VERSION,
-  entityRefSchema,
+  toGitOpsSpec,
   type EntityKindDefinition,
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
 import {
-  DependencyExclusionModeSchema,
   BurnRateThresholdsSchema,
-  SloWindowDaysSchema,
+  sloObjectiveForm,
+  sloObjectiveFormSchema,
 } from "@checkstack/slo-common";
 import type { SloService } from "./service";
 import { sloKindDocs } from "./slo-gitops-docs";
@@ -22,82 +22,61 @@ interface SloGitOpsKindsDeps {
 // ─── SLO Spec Schema ───────────────────────────────────────────────────────
 
 /**
- * GitOps spec for `kind: SLO`.
+ * GitOps spec for `kind: SLO`, DERIVED from the editor form (`sloObjectiveForm`)
+ * so the kind, the form and the AI propose tool share one definition. The
+ * form's resource pickers become entity references:
  *
- * An SLO targets a specific system (required) and may optionally narrow to a
- * single healthcheck on that system. When `healthcheckRef` is omitted the SLO
- * covers the system's aggregate availability across all of its healthchecks.
+ * - `systemId` -> `systemRef` (required, fixed at create),
+ * - `healthCheckConfigurationId` -> `healthcheckRef` (optional; omit it to
+ *   cover the system's aggregate availability),
+ * - `excludedDependencyIds` -> `excludedDependencyRefs`.
+ *
+ * Fields with a form default are optional in the spec: an omitted field keeps
+ * its current value on update and takes the form default on create.
  */
-const sloSpecSchema = z.object({
-  systemRef: entityRefSchema.describe(
-    "The system the SLO is for: { kind: System, name: <metadata.name> }. Fixed when the SLO is created.",
-  ),
-  healthcheckRef: entityRefSchema
-    .optional()
-    .describe(
-      "Narrow the SLO to one health check on the system: { kind: Healthcheck, name }. Omit to cover the system's overall availability. Fixed when the SLO is created.",
-    ),
-  target: z
-    .number()
-    .min(0)
-    .max(100)
-    .describe("Availability target in percent, for example 99.9."),
-  windowDays: SloWindowDaysSchema.describe(
-    "Rolling window in days the target is measured over (1 to 3650).",
-  ),
-  dependencyExclusion: DependencyExclusionModeSchema.optional().describe(
-    "strict (default) counts all downtime; self-only ignores downtime attributed to upstream dependencies.",
-  ),
-  excludedDependencyRefs: z
-    .array(entityRefSchema)
-    .optional()
-    .describe(
-      "Upstream systems whose downtime is never counted against this SLO: [{ kind: System, name }].",
-    ),
-  excludeMaintenanceWindows: z
-    .boolean()
-    .optional()
-    .describe("Subtract downtime inside planned maintenance windows (default false)."),
-  burnRateThresholds: BurnRateThresholdsSchema.extend({
-    warningPercent: BurnRateThresholdsSchema.shape.warningPercent.describe(
-      "Percent of the error budget spent at which the SLO warns (default 50).",
-    ),
-    criticalPercent: BurnRateThresholdsSchema.shape.criticalPercent.describe(
-      "Percent of the error budget spent at which the SLO is critical (default 80).",
-    ),
-    fastBurnMultiplier: BurnRateThresholdsSchema.shape.fastBurnMultiplier.describe(
-      "A burn rate this many times faster than sustainable counts as a fast burn (default 5).",
-    ),
-  })
-    .optional()
-    .describe("When the SLO warns about spending its error budget."),
+export const sloSpec = toGitOpsSpec({
+  form: sloObjectiveForm,
+  refs: {
+    systemId: {
+      as: "systemRef",
+      kind: "System",
+      description:
+        "The system the SLO is for: { kind: System, name: <metadata.name> }. Fixed when the SLO is created.",
+    },
+    healthCheckConfigurationId: {
+      as: "healthcheckRef",
+      kind: "Healthcheck",
+      description:
+        "Narrow the SLO to one health check on the system: { kind: Healthcheck, name }. Omit to cover the system's overall availability. Fixed when the SLO is created.",
+    },
+    excludedDependencyIds: {
+      as: "excludedDependencyRefs",
+      kind: "System",
+      description:
+        "Upstream systems whose downtime is never counted against this SLO: [{ kind: System, name }].",
+    },
+  },
+  describe: {
+    target: "Availability target in percent, for example 99.9.",
+    windowDays: "Rolling window in days the target is measured over (1 to 3650).",
+    dependencyExclusion:
+      "strict (default) counts all downtime; self-only ignores downtime attributed to upstream dependencies.",
+    excludeMaintenanceWindows:
+      "Subtract downtime inside planned maintenance windows (default false).",
+  },
 });
 
 /** The SLO spec as authored (defaults not yet applied). */
-type SloSpecInput = z.input<typeof sloSpecSchema>;
+type SloSpecInput = z.input<typeof sloSpec.specSchema>;
 
 // ─── Kind builder ───────────────────────────────────────────────────────────
 
-const resolveRequiredRef = async ({
-  context,
-  ref,
-  refKindLabel,
-}: {
-  context: ReconcileContext;
-  ref: { kind: string; name: string };
-  refKindLabel: string;
-}): Promise<string> => {
-  const id = await context.resolveEntityRef({
-    kind: ref.kind,
-    entityName: ref.name,
-  });
-  if (!id) {
-    throw new Error(
-      `Cannot resolve ${refKindLabel} ref "${ref.name}" (kind: ${ref.kind}) — ensure the entity exists`,
-    );
-  }
-  return id;
-};
+/** Partial thresholds in a spec get the per-field defaults (as before). */
+function burnRateThresholds(
+  value: z.input<typeof BurnRateThresholdsSchema> | undefined,
+): z.output<typeof BurnRateThresholdsSchema> | undefined {
+  return value === undefined ? undefined : BurnRateThresholdsSchema.parse(value);
+}
 
 export function buildSloKind(
   deps: SloGitOpsKindsDeps,
@@ -105,52 +84,29 @@ export function buildSloKind(
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "SLO",
-    specSchema: sloSpecSchema,
+    specSchema: sloSpec.specSchema,
     docs: sloKindDocs,
 
     reconcile: async ({ entity, existingEntityId, context }) => {
-      // The spec arrives as authored; parse it so partial burn-rate thresholds
-      // get their defaults instead of reaching the service half-filled.
-      const spec = sloSpecSchema.parse(entity.spec);
       const service = deps.getService();
-
-      const systemId = await resolveRequiredRef({
-        context,
-        ref: spec.systemRef,
-        refKindLabel: "system",
+      // Refs resolve to ids; the result is the form's value as authored.
+      const value = await sloSpec.toFormValue({
+        spec: entity.spec,
+        resolveRef: (ref) =>
+          context.resolveEntityRef({ kind: ref.kind, entityName: ref.name }),
       });
-
-      let healthCheckConfigurationId: string | undefined;
-      if (spec.healthcheckRef) {
-        healthCheckConfigurationId = await resolveRequiredRef({
-          context,
-          ref: spec.healthcheckRef,
-          refKindLabel: "healthcheck",
-        });
-      }
-
-      const excludedDependencyIds = spec.excludedDependencyRefs
-        ? await Promise.all(
-            spec.excludedDependencyRefs.map((ref) =>
-              resolveRequiredRef({
-                context,
-                ref,
-                refKindLabel: "excluded dependency",
-              }),
-            ),
-          )
-        : [];
+      const excludedDependencyIds = value.excludedDependencyIds ?? [];
 
       if (existingEntityId && !existingEntityId.startsWith("pending-")) {
         await service.updateObjective({
           input: {
             id: existingEntityId,
-            target: spec.target,
-            windowDays: spec.windowDays,
-            dependencyExclusion: spec.dependencyExclusion,
+            target: value.target,
+            windowDays: value.windowDays,
+            dependencyExclusion: value.dependencyExclusion,
             excludedDependencyIds,
-            excludeMaintenanceWindows: spec.excludeMaintenanceWindows,
-            burnRateThresholds: spec.burnRateThresholds,
+            excludeMaintenanceWindows: value.excludeMaintenanceWindows,
+            burnRateThresholds: burnRateThresholds(value.burnRateThresholds),
           },
         });
         context.logger.info(
@@ -159,21 +115,9 @@ export function buildSloKind(
         return { entityId: existingEntityId };
       }
 
+      // Create applies the form defaults to whatever the spec left out.
       const created = await service.createObjective({
-        input: {
-          systemId,
-          healthCheckConfigurationId,
-          target: spec.target,
-          windowDays: spec.windowDays,
-          dependencyExclusion: spec.dependencyExclusion ?? "strict",
-          excludedDependencyIds,
-          excludeMaintenanceWindows: spec.excludeMaintenanceWindows ?? false,
-          burnRateThresholds: spec.burnRateThresholds ?? {
-            warningPercent: 50,
-            criticalPercent: 80,
-            fastBurnMultiplier: 5,
-          },
-        },
+        input: sloObjectiveFormSchema.parse(value),
       });
       context.logger.info(
         `GitOps: created SLO "${entity.metadata.name}" (id: ${created.id})`,
