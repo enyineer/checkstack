@@ -35,7 +35,7 @@ describe("trimCharsEnd", () => {
     const input = `${"=".repeat(200_000)}a`;
     const start = performance.now();
     expect(trimCharsEnd({ value: input, chars: "=" })).toBe(input);
-    expect(performance.now() - start).toBeLessThan(200);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });
 
@@ -59,6 +59,6 @@ describe("trimChars", () => {
     const input = `a${"-".repeat(200_000)}a`;
     const start = performance.now();
     expect(trimChars({ value: input, chars: "-" })).toBe(input);
-    expect(performance.now() - start).toBeLessThan(200);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

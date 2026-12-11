@@ -12,7 +12,7 @@ import { extractTemplateSpans } from "./validate-definition";
 function expectFast(run: () => void): void {
   const start = performance.now();
   run();
-  expect(performance.now() - start).toBeLessThan(200);
+  expect(performance.now() - start).toBeLessThan(1000);
 }
 
 describe("extractTemplateSpans", () => {

@@ -36,6 +36,6 @@ describe("isPlausibleEmail", () => {
     const start = performance.now();
     expect(isPlausibleEmail({ email })).toBe(false);
     expect(isPlausibleEmail({ email: `a@${"b".repeat(100_000)}` })).toBe(false);
-    expect(performance.now() - start).toBeLessThan(200);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

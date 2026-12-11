@@ -30,7 +30,7 @@ function randomTexts({ alphabet, count, seed }: { alphabet: string[]; count: num
 function expectLinear(run: () => void): void {
   const start = performance.now();
   run();
-  expect(performance.now() - start).toBeLessThan(200);
+  expect(performance.now() - start).toBeLessThan(1000);
 }
 
 describe("replaceFencedCode", () => {

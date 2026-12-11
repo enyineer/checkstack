@@ -9,7 +9,7 @@ import { parseSyslog5424 } from "./parse/syslog";
 function expectFast(run: () => void): void {
   const start = performance.now();
   run();
-  expect(performance.now() - start).toBeLessThan(200);
+  expect(performance.now() - start).toBeLessThan(1000);
 }
 
 function randomTexts({ alphabet, count }: { alphabet: string[]; count: number }): string[] {

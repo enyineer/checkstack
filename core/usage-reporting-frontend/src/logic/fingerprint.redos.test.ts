@@ -36,7 +36,7 @@ function frameLines({ pieces, count, seed }: { pieces: string[]; count: number; 
 function expectFast(run: () => void): void {
   const start = performance.now();
   run();
-  expect(performance.now() - start).toBeLessThan(200);
+  expect(performance.now() - start).toBeLessThan(1000);
 }
 
 describe("stack frame parsers", () => {

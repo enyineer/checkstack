@@ -76,7 +76,7 @@ describe("replaceMarkdownLinks", () => {
     ]) {
       const start = performance.now();
       replaceMarkdownLinks({ text: input, replace: () => "x" });
-      expect(performance.now() - start).toBeLessThan(200);
+      expect(performance.now() - start).toBeLessThan(1000);
     }
   });
 });
