@@ -79,7 +79,9 @@ export const provenance = pgTable("provenance", {
   /**
    * One OWNER per (kind, name) across all providers: only one row may hold a
    * real object id. A second provider declaring the same name gets a
-   * `pending-` placeholder row with a conflict error, never the object.
+   * `pending-` placeholder row with a conflict error, never the object. A
+   * `claimed-` row (a name claimed before its object is created) counts as
+   * the owner too.
    */
   ownerKindNameUnique: uniqueIndex("provenance_owner_kind_name_unique")
     .on(t.kind, t.entityName)

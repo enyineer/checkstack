@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { hasObjectId } from "../sync/provenance-event.logic";
 import { toJsonSchema } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { collectSecretNames } from "@checkstack/secrets-common";
@@ -396,7 +397,7 @@ export async function validateManifest(
         kindRegistry,
         entity,
         existingEntityId:
-          existing && !existing.entityId.startsWith("pending-")
+          existing && hasObjectId(existing.entityId)
             ? existing.entityId
             : undefined,
       });

@@ -25,7 +25,11 @@ describe("GitOps reconciler: kind warnings", () => {
       insert: () => chain,
       values: (row: Record<string, unknown>) => {
         written.push(row);
-        return Promise.resolve([]);
+        // Awaited directly, or upserted (the claim of a new name).
+        return {
+          onConflictDoUpdate: async () => [],
+          then: (resolve: (rows: unknown[]) => unknown) => resolve([]),
+        };
       },
       delete: () => chain,
       transaction: async (cb: (tx: unknown) => unknown) => cb(chain),

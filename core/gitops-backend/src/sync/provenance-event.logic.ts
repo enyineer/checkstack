@@ -23,6 +23,25 @@ export function isPendingEntityId(entityId: string): boolean {
 }
 
 /**
+ * Prefix of a CLAIM: the provenance row a provider writes, under the short
+ * claim lock, before it creates the object of a (kind, name) it does not own
+ * yet. Unlike a `pending-` placeholder it counts as the owner in the
+ * one-owner-per-name index, so no other provider can create the same name
+ * while (or after) this one reconciles, but it names no object yet.
+ */
+export const CLAIM_ENTITY_ID_PREFIX = "claimed-";
+
+/** Whether an entity id is a claim (owned name, object not created yet). */
+export function isClaimEntityId(entityId: string): boolean {
+  return entityId.startsWith(CLAIM_ENTITY_ID_PREFIX);
+}
+
+/** Whether a provenance entity id names a real platform object. */
+export function hasObjectId(entityId: string): boolean {
+  return !isPendingEntityId(entityId) && !isClaimEntityId(entityId);
+}
+
+/**
  * Decide which sync-history event (if any) a reconcile result produces.
  *
  * - Successful reconcile: `created` the first time an entity really exists
@@ -46,12 +65,12 @@ export function decideProvenanceEvent({
     | { status: "error"; hash: string; errorMessage: string; entityId: string };
 }): ProvenanceEventOutcome | undefined {
   if (next.status === "synced") {
-    if (!previous || isPendingEntityId(previous.entityId)) return "created";
+    if (!previous || !hasObjectId(previous.entityId)) return "created";
     if (previous.hash !== next.hash) return "updated";
     if (previous.status !== "synced") return "updated";
     return undefined;
   }
-  if (isPendingEntityId(next.entityId)) return undefined;
+  if (!hasObjectId(next.entityId)) return undefined;
   if (
     previous &&
     previous.status === "error" &&

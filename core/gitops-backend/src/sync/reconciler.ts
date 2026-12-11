@@ -14,7 +14,9 @@ import * as schema from "../schema";
 import { eq, and, ne, notLike } from "drizzle-orm";
 import type { SyncLocks } from "./sync-locks";
 import {
+  CLAIM_ENTITY_ID_PREFIX,
   decideProvenanceEvent,
+  hasObjectId,
   isPendingEntityId,
   previousHashOf,
 } from "./provenance-event.logic";
@@ -242,8 +244,10 @@ async function reconcileEntity(params: {
           eq(schema.provenance.entityName, refParams.entityName),
           eq(schema.provenance.status, "synced"),
           // Only the OWNER row holds a real object id (a conflicting
-          // provider's row is a `pending-` placeholder), so this is unique.
+          // provider's row is a `pending-` placeholder, a claim has no
+          // object yet), so this is unique.
           notLike(schema.provenance.entityId, "pending-%"),
+          notLike(schema.provenance.entityId, `${CLAIM_ENTITY_ID_PREFIX}%`),
         ),
       );
     return rows[0]?.entityId;
@@ -327,13 +331,14 @@ async function reconcileEntity(params: {
     return;
   }
 
+  // This provider owns the name once its row is a claim or names an object.
+  const ownsName =
+    existing !== undefined && !isPendingEntityId(existing.entityId);
   const ownedEntityId =
-    existing && !isPendingEntityId(existing.entityId)
-      ? existing.entityId
-      : undefined;
+    existing && hasObjectId(existing.entityId) ? existing.entityId : undefined;
 
-  const applyEntity = async (): Promise<void> => {
-  if (ownedEntityId === undefined) {
+  if (!ownsName) {
+    // Fail fast with the owner's details (re-checked under the claim lock).
     await assertNotOwnedByAnotherProvider({
       db,
       providerId,
@@ -355,6 +360,20 @@ async function reconcileEntity(params: {
         .map((i) => (i.path ? `${i.path}: ${i.message}` : i.message))
         .join("; ")}`,
     );
+  }
+
+  if (!ownsName) {
+    // Claim the name BEFORE creating anything. Only the claim (a provenance
+    // row that counts as the owner) runs under the short cross-provider claim
+    // lock, never the reconcile: a lock held across a long reconcile would be
+    // aborted by the lock pool's idle-in-transaction timeout. Once claimed,
+    // no other provider can create the name, and a failed reconcile leaves
+    // the claim for the next sync to retry, never an object it cannot track.
+    const claim = () =>
+      claimName({ db, providerId, entity, file, secretRefs });
+    await (withClaim
+      ? withClaim({ kind: entity.kind, entityName: entity.metadata.name, fn: claim })
+      : claim());
   }
 
   // Call base kind reconciler with raw spec (secrets NOT pre-resolved).
@@ -399,25 +418,78 @@ async function reconcileEntity(params: {
     warnings: reconcileWarnings,
   });
 
-  if (existing) {
-    result.updated++;
-  } else {
+  if (ownedEntityId === undefined) {
     result.created++;
+  } else {
+    result.updated++;
   }
-  };
+}
 
-  if (ownedEntityId !== undefined || !withClaim) {
-    await applyEntity();
-    return;
-  }
-  // Not ours yet: claim the name under the cross-provider claim lock, so a
-  // second provider declaring the same new name concurrently sees this one's
-  // provenance and reports a conflict instead of creating a duplicate.
-  await withClaim({
+/**
+ * Claim (kind, name) for this provider: re-check that no other provider owns
+ * it, then turn this provider's row (inserted, or its `pending-` placeholder)
+ * into a claim. Runs under the claim lock; the one-owner index is the
+ * backstop, so a racing second claim fails instead of creating a duplicate.
+ */
+async function claimName({
+  db,
+  providerId,
+  entity,
+  file,
+  secretRefs,
+}: {
+  db: Db;
+  providerId: string;
+  entity: EntityEnvelope;
+  file: DiscoveredFile;
+  secretRefs: string[];
+}): Promise<void> {
+  await assertNotOwnedByAnotherProvider({
+    db,
+    providerId,
     kind: entity.kind,
     entityName: entity.metadata.name,
-    fn: applyEntity,
   });
+  const claimId = `${CLAIM_ENTITY_ID_PREFIX}${uuidv4()}`;
+  const claimMessage =
+    "Claimed by this provider: the object is created by this sync.";
+  try {
+    await db
+      .insert(schema.provenance)
+      .values({
+        id: uuidv4(),
+        apiVersion: entity.apiVersion,
+        kind: entity.kind,
+        entityName: entity.metadata.name,
+        entityId: claimId,
+        providerId,
+        repository: file.repository,
+        filePath: file.filePath,
+        // Never the content hash: the fast path must not skip a claim.
+        lastSyncHash: "",
+        secretRefs,
+        status: "error",
+        errorMessage: claimMessage,
+      })
+      .onConflictDoUpdate({
+        target: [
+          schema.provenance.providerId,
+          schema.provenance.kind,
+          schema.provenance.entityName,
+        ],
+        set: { entityId: claimId, lastSyncHash: "", errorMessage: claimMessage },
+      });
+  } catch (error) {
+    // Another provider claimed it in between (the one-owner index): report
+    // that owner, never a raw constraint error.
+    await assertNotOwnedByAnotherProvider({
+      db,
+      providerId,
+      kind: entity.kind,
+      entityName: entity.metadata.name,
+    });
+    throw error;
+  }
 }
 
 /** This provider's provenance row for one (kind, name), if any. */
@@ -528,7 +600,7 @@ async function detectOrphans(params: {
         });
 
         // Do not call delete reconciler if it's a pending error record
-        if (kindDef?.delete && !prov.entityId.startsWith("pending-")) {
+        if (kindDef?.delete && hasObjectId(prov.entityId)) {
           try {
             await kindDef.delete({
               entityName: prov.entityName,
@@ -779,7 +851,7 @@ export async function recordDeletion({
   provenance: typeof schema.provenance.$inferSelect;
   logger?: Pick<Logger, "warn">;
 }): Promise<void> {
-  if (isPendingEntityId(provenance.entityId)) return;
+  if (!hasObjectId(provenance.entityId)) return;
   await appendEventBestEffort({
     db,
     logger,

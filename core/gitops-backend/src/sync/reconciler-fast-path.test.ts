@@ -34,7 +34,11 @@ describe("GitOps reconciler fast-path retry logic", () => {
       update: () => mockDb,
       set: () => mockDb,
       insert: () => mockDb,
-      values: async () => [],
+      // An insert is awaited directly or upserts (a claim).
+      values: () => ({
+        onConflictDoUpdate: async () => [],
+        then: (resolve: (rows: unknown[]) => unknown) => resolve([]),
+      }),
       delete: () => mockDb,
       // Scoped-db contract: run a batched select+upsert group against the same
       // stubbed chains (mirrors withTransactionMock in test-utils-backend).
@@ -99,7 +103,11 @@ describe("GitOps reconciler fast-path retry logic", () => {
       update: () => mockDb,
       set: () => mockDb,
       insert: () => mockDb,
-      values: async () => [],
+      // An insert is awaited directly or upserts (a claim).
+      values: () => ({
+        onConflictDoUpdate: async () => [],
+        then: (resolve: (rows: unknown[]) => unknown) => resolve([]),
+      }),
       delete: () => mockDb,
       // Scoped-db contract: run a batched select+upsert group against the same
       // stubbed chains (mirrors withTransactionMock in test-utils-backend).
@@ -135,9 +143,10 @@ describe("GitOps reconciler fast-path retry logic", () => {
       },
     });
 
-    // Should retry because status is error, even if hash matches
+    // Should retry because status is error, even if hash matches. The
+    // `pending-` placeholder never had an object, so the retry creates it.
     expect(result.unchanged).toBe(0);
-    expect(result.updated).toBe(1);
+    expect(result.created).toBe(1);
     expect(reconcileMock).toHaveBeenCalledTimes(1);
   });
 });

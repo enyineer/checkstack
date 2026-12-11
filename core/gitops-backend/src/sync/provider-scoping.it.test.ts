@@ -50,7 +50,16 @@ metadata:
 spec: {}`;
 
 /** An in-memory "System" store standing in for the owning plugin's service. */
-function buildWorld() {
+function buildWorld({
+  createLatencyMs = 20,
+  failCreates = 0,
+}: {
+  /** How long creating an object takes. */
+  createLatencyMs?: number;
+  /** How many creates fail (after the latency) before they succeed. */
+  failCreates?: number;
+} = {}) {
+  let failuresLeft = failCreates;
   const objects = new Map<string, string>();
   const created: string[] = [];
   const deleted: string[] = [];
@@ -65,7 +74,11 @@ function buildWorld() {
         return { entityId: existingEntityId };
       }
       // A little latency so concurrent claims really overlap.
-      await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, createLatencyMs));
+      if (failuresLeft > 0) {
+        failuresLeft--;
+        throw new Error("the owning service is unavailable");
+      }
       const id = crypto.randomUUID();
       objects.set(id, entity.metadata.name);
       created.push(id);
@@ -194,6 +207,89 @@ describe.skipIf(!isIntegrationEnabled())(
         "SELECT provider_id FROM provenance WHERE entity_name = 'shared' AND entity_id NOT LIKE 'pending-%'",
       );
       expect(owners.rows).toHaveLength(1);
+    });
+
+    it("N5: a reconcile longer than the lock pool's idle-in-transaction timeout completes and stays tracked", async () => {
+      const world = buildWorld({ createLatencyMs: 900 });
+      // The production lock pool aborts a lock transaction idle for longer
+      // than DATABASE_LOCK_IDLE_TX_TIMEOUT_MS; this one does so after 250 ms.
+      const lockPool = testDb.openPool({ max: 4 });
+      lockPool.pool.on("connect", (client) => {
+        void client.query("SET idle_in_transaction_session_timeout = 250");
+      });
+      const locks = createSyncLocks({
+        advisoryLock: createAdvisoryLockService(lockPool.pool),
+      });
+      const result = await sync({
+        world,
+        providerId: "prov-a",
+        names: ["slow"],
+        withClaim: locks.withClaim,
+      });
+      expect(result).toMatchObject({ created: 1, errors: 0 });
+      expect(world.created).toHaveLength(1);
+      const [row] = await rowsOf("prov-a");
+      expect(row).toMatchObject({ status: "synced", entityId: world.created[0] });
+    });
+
+    it("N5: a reconcile that fails after the claim keeps the name claimed, never an untracked object", async () => {
+      const world = buildWorld({ failCreates: 1 });
+      const lockPool = testDb.openPool({ max: 4 });
+      const locks = createSyncLocks({
+        advisoryLock: createAdvisoryLockService(lockPool.pool),
+      });
+      const first = await sync({
+        world,
+        providerId: "prov-a",
+        names: ["flaky"],
+        withClaim: locks.withClaim,
+      });
+      expect(first.errors).toBe(1);
+      expect(world.created).toEqual([]);
+      const [claimed] = await rowsOf("prov-a");
+      expect(claimed?.entityId.startsWith("claimed-")).toBe(true);
+      expect(claimed?.status).toBe("error");
+
+      // The claim holds the name: another provider cannot create it meanwhile.
+      const other = await sync({
+        world,
+        providerId: "prov-b",
+        names: ["flaky"],
+        withClaim: locks.withClaim,
+      });
+      expect(other.errors).toBe(1);
+      const [rowB] = await rowsOf("prov-b");
+      expect(rowB?.errorMessage).toContain("already managed by another GitOps provider");
+      expect(world.created).toEqual([]);
+
+      // The claimant's next sync creates and tracks the object.
+      const retry = await sync({
+        world,
+        providerId: "prov-a",
+        names: ["flaky"],
+        withClaim: locks.withClaim,
+      });
+      expect(retry).toMatchObject({ created: 1, errors: 0 });
+      const [owned] = await rowsOf("prov-a");
+      expect(owned).toMatchObject({ status: "synced", entityId: world.created[0] });
+
+      // A claim names no object: dropping the file deletes nothing it does not own.
+      await sync({ world, providerId: "prov-b", names: [] });
+      expect(world.deleted).toEqual([]);
+    });
+
+    it("N5: without the lock the one-owner index still lets only one concurrent claim through", async () => {
+      const world = buildWorld();
+      const [a, b] = await Promise.all([
+        sync({ world, providerId: "prov-a", names: ["raced"] }),
+        sync({ world, providerId: "prov-b", names: ["raced"] }),
+      ]);
+      expect(world.created).toHaveLength(1);
+      expect(a.errors + b.errors).toBe(1);
+      const loser = a.errors === 1 ? "prov-a" : "prov-b";
+      const [row] = await rowsOf(loser);
+      expect(row?.entityId.startsWith("pending-")).toBe(true);
+      expect(row?.errorMessage).toContain("already managed by another GitOps provider");
     });
 
     it("holds the provider sync lock across pods (two pools)", async () => {
