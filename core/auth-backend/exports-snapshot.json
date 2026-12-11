@@ -12,7 +12,6 @@
       "LivePrincipal": "interface",
       "RateLimitResult": "interface",
       "SCOPE_BUNDLE": "const",
-      "ScopeBundle": "type",
       "TRUSTED_PROXY_HOPS_ENV": "const",
       "authHooks": "const",
       "authStrategyExtensionPoint": "const",

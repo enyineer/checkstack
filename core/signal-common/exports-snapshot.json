@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "ClientToServerMessage": "type",
       "PLUGIN_DEREGISTERED": "const",
       "PLUGIN_INSTALLED": "const",
       "PLUGIN_SIGNAL_SCOPE": "const",
@@ -11,7 +10,6 @@
       "ServerToClientMessage": "type",
       "Signal": "interface",
       "SignalAccessRule": "type",
-      "SignalChannel": "type",
       "SignalMessage": "interface",
       "SignalScope": "type",
       "SignalService": "interface",

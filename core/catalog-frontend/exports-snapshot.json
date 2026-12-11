@@ -23,7 +23,6 @@
       "StreamSystemSuggestions": "interface",
       "System": "type",
       "SystemPreviewPicker": "const",
-      "View": "type",
       "catalogManageHref": "const",
       "catalogPlugin": "const",
       "environmentToPreviewFields": "function",

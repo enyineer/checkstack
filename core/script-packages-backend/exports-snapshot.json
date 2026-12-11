@@ -89,7 +89,6 @@
       "resolvePackageTypeClosure": "function",
       "resolveRegistryRequestConfig": "function",
       "resolveResolutionRoot": "function",
-      "resolveResolutionRootForHost": "function",
       "resolveResolutionRootFromStore": "function",
       "resolveScriptPackagesDir": "function",
       "resumeCrashedMigration": "function",
