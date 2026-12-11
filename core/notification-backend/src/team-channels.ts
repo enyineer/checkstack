@@ -837,6 +837,9 @@ export function createTeamChannelService({
         ? {
             thread: {
               event: root ? (thread.event === "start" ? "update" : thread.event) : "start",
+              // Channels that update one entry in place (Backstage `scope`)
+              // key it by the thread, the same for every message.
+              key: thread.key,
               ...(root
                 ? {
                     root: {

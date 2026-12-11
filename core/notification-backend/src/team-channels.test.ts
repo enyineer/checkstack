@@ -392,6 +392,26 @@ describe("team channel delivery", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("passes the thread key so channels that update one entry in place (Backstage scope) can key it", async () => {
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamFollows, [follow]],
+      [schema.notificationTeamChannels, [channelRow()]],
+    ]);
+    const { service, sent } = await setup({ rows });
+    await service.dispatch({
+      alertTypeId: "healthcheck.status",
+      readRuleIds: [],
+      about: [{ targetTypeId: "catalog.system", resourceKey: "sys-a" }],
+      importance: "critical",
+      environmentId: null,
+      idempotencyKey: undefined,
+      payload: { ...payload, alertType: "healthcheck.status" },
+      thread: { key: "healthcheck.status.sys-a", event: "start" },
+    });
+    expect(sent[0]?.notification.thread?.key).toBe("healthcheck.status.sys-a");
+    expect(sent[0]?.notification.alertType).toBe("healthcheck.status");
+  });
+
   it("sends nothing when the team cannot read the system", async () => {
     const rows = new Map<unknown, Row[]>([
       [schema.notificationTeamFollows, [follow]],

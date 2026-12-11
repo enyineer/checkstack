@@ -448,7 +448,7 @@
    "send": 1
   },
   "notification-backstage": {
-   "backstage": 1
+   "backstage": 2
   },
   "notification-discord": {
    "discord": 1

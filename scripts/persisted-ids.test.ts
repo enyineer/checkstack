@@ -15,7 +15,12 @@ import {
   sweepJob as problemsSweepJob,
   timerWorker as problemsTimerWorker,
 } from "../core/problems-backend/src/jobs";
-import { digestFlushJob, retentionPurgeJob } from "../core/notification-backend/src/jobs";
+import {
+  digestFlushJob,
+  identitySyncJob,
+  identitySyncWorker,
+  retentionPurgeJob,
+} from "../core/notification-backend/src/jobs";
 import { statusTransitionJob } from "../core/maintenance-backend/src/jobs";
 import { dailyReportJob } from "../core/usage-reporting-backend/src/jobs";
 import {
@@ -140,6 +145,23 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     jobId: "notification-digest-flush",
     schedule: "cron:* * * * *",
     retries: 0,
+  },
+  {
+    pluginId: "notification",
+    spec: identitySyncJob,
+    queue: "notification-identity-sync",
+    group: "notification-identity-sync-worker",
+    jobId: "notification-identity-sync",
+    schedule: "cron:17 4 * * *",
+    retries: 0,
+  },
+  {
+    pluginId: "notification",
+    spec: identitySyncWorker,
+    queue: "notification-identity-sync-run",
+    group: "notification-identity-sync-run-worker",
+    jobId: "notification-identity-sync-run",
+    retries: 5,
   },
   {
     pluginId: "notification",

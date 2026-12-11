@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LoadingSpinner,
   SettingsPageLayout,
@@ -6,6 +6,12 @@ import {
   useToast,
   toastSuccess,
 } from "@checkstack/ui";
+import { AuthApi } from "@checkstack/auth-common";
+import {
+  emailNotice,
+  readIdentityReturn,
+  stripIdentityReturn,
+} from "../components/channelIdentity.logic";
 import {
   usePluginClient,
   useSettingsSectionShown,
@@ -66,6 +72,30 @@ function UserChannelsSection() {
     data: userChannels = [],
     isLoading: channelsLoading,
   } = notificationClient.getUserDeliveryChannels.useQuery({});
+  const { data: identities = [] } =
+    notificationClient.getMyChannelIdentities.useQuery({});
+  const identityByStrategy = useMemo(
+    () => new Map(identities.map((identity) => [identity.strategyId, identity])),
+    [identities],
+  );
+  const { data: profile } = usePluginClient(AuthApi).getCurrentUserProfile.useQuery({});
+  const accountEmailNotice = profile ? emailNotice(profile) : undefined;
+
+  // Back from "Sign in with <channel>": say what happened, then clean the URL.
+  useEffect(() => {
+    const result = readIdentityReturn({ search: globalThis.location.search });
+    if (!result) return;
+    if (result.kind === "error") {
+      toast.error(result.message);
+    } else if (result.kind === "connected") {
+      toastSuccess(toast, result.address ? `Connected as ${result.address}` : "Connected");
+    }
+    globalThis.history.replaceState(
+      null,
+      "",
+      `${globalThis.location.pathname}${stripIdentityReturn({ search: globalThis.location.search })}${globalThis.location.hash}`,
+    );
+  }, [toast]);
 
   const setUserPreferenceMutation =
     notificationClient.setUserDeliveryPreference.useMutation({
@@ -170,6 +200,8 @@ function UserChannelsSection() {
               saving={channelSaving === channel.strategyId}
               connecting={channelConnecting === channel.strategyId}
               testing={channelTesting === channel.strategyId}
+              identity={identityByStrategy.get(channel.strategyId)}
+              emailNotice={accountEmailNotice}
             />
           ))}
         </div>

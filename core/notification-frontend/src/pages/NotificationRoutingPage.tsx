@@ -18,6 +18,7 @@ import {
   type DeliveryStrategy,
 } from "../components/StrategyCard";
 import { DeliveryAttemptsSection } from "./DeliveryAttemptsPage";
+import { ChannelIdentityAdminPanel } from "../components/ChannelIdentityAdminPanel";
 
 /**
  * Settings > Organization > Notification routing: which delivery channels
@@ -43,17 +44,15 @@ function DeliveryChannelsSection() {
   const [saving, setSaving] = useState<string | undefined>();
   const { data: strategies = [], isLoading } =
     notificationClient.getDeliveryStrategies.useQuery({});
-  const updateStrategy = notificationClient.updateDeliveryStrategy.useMutation(
-    {
-      toast: { ok: "Updated delivery channel", fail: "Failed to update channel" },
-      onSuccess: () => {
-        setSaving(undefined);
-      },
-      onError: () => {
-        setSaving(undefined);
-      },
+  const updateStrategy = notificationClient.updateDeliveryStrategy.useMutation({
+    toast: { ok: "Updated delivery channel", fail: "Failed to update channel" },
+    onSuccess: () => {
+      setSaving(undefined);
     },
-  );
+    onError: () => {
+      setSaving(undefined);
+    },
+  });
   const list = strategies as DeliveryStrategy[];
 
   return (
@@ -72,20 +71,28 @@ function DeliveryChannelsSection() {
       ) : (
         <div className="space-y-3">
           {list.map((strategy) => (
-            <StrategyCard
-              key={strategy.qualifiedId}
-              strategy={strategy}
-              onUpdate={async (strategyId, enabled, config, layoutConfig) => {
-                setSaving(strategyId);
-                await updateStrategy.mutateAsync({
-                  strategyId,
-                  enabled,
-                  config,
-                  layoutConfig,
-                });
-              }}
-              saving={saving === strategy.qualifiedId}
-            />
+            <div key={strategy.qualifiedId} className="space-y-2">
+              <StrategyCard
+                strategy={strategy}
+                onUpdate={async (strategyId, enabled, config, layoutConfig) => {
+                  setSaving(strategyId);
+                  await updateStrategy.mutateAsync({
+                    strategyId,
+                    enabled,
+                    config,
+                    layoutConfig,
+                  });
+                }}
+                saving={saving === strategy.qualifiedId}
+              />
+              {/* Personal channels: sign-in, matching, coverage, invites. */}
+              {strategy.contactResolution.type === "identity" &&
+                strategy.enabled && (
+                  <ChannelIdentityAdminPanel
+                    strategyId={strategy.qualifiedId}
+                  />
+                )}
+            </div>
           ))}
         </div>
       )}

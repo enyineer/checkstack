@@ -1,5 +1,6 @@
 import type { Versioned, VersionedRecord } from "./config-versioning";
 import type { Logger } from "./types";
+import type { NotificationPersonalChannel } from "./notification-identity";
 import type {
   PluginMetadata,
   RegistryDefinition,
@@ -27,7 +28,14 @@ export type NotificationContactResolution =
        */
       fallbackToEmail?: boolean;
     }
-  | { type: "oauth-link" }; // Requires OAuth flow (Slack, Discord)
+  | { type: "oauth-link" } // Requires OAuth flow (Slack, Discord)
+  | {
+      /**
+       * A proven personal address the platform stores per person (see
+       * {@link NotificationStrategy.personal}, which is then required).
+       */
+      type: "identity";
+    };
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Payload and Result Types
@@ -107,6 +115,13 @@ export interface NotificationPayload {
    */
   type: string;
   /**
+   * The alert type this notification belongs to (e.g.
+   * `healthcheck.system-health`), when it came from a follow. Channels with a
+   * topic concept (Backstage) group by it. Absent for transactional and test
+   * messages.
+   */
+  alertType?: string;
+  /**
    * Threading context, set by the platform for notifications that belong to a
    * thread (an incident's timeline). Strategies that can reply in a thread
    * (Slack `thread_ts`, Telegram `reply_to_message_id`, email `In-Reply-To`)
@@ -149,6 +164,12 @@ export interface NotificationThreadContext {
    * mark the root (Discord edit, Telegram edit) do so.
    */
   event: "start" | "update" | "resolve";
+  /**
+   * The thread key (the collapse key, e.g. `healthcheck.system-health.<id>`),
+   * the same for every message of the thread. Channels that update one entry
+   * in place (Backstage `scope`) use it as that entry's key.
+   */
+  key?: string;
   /** The thread root previously stored for this (thread, channel, recipient). */
   root?: NotificationThreadRef;
 }
@@ -551,7 +572,8 @@ export interface NotificationStrategy<
   TConfig = unknown,
   TUserConfig = undefined,
   TLayoutConfig = undefined,
-  TTeamAddress = undefined
+  TTeamAddress = undefined,
+  TPersonalAddress = unknown
 > extends RegistryDefinition<TConfig> {
   /**
    * Unique identifier within the owning plugin's namespace.
@@ -601,6 +623,14 @@ export interface NotificationStrategy<
    * How this strategy resolves user contact information.
    */
   contactResolution: NotificationContactResolution;
+
+  /**
+   * A typed personal address, found and proven by the platform (sign-in,
+   * directory suggestion confirmed with a code, or manual entry confirmed with
+   * a code). Required with `contactResolution: { type: "identity" }`. The
+   * platform passes `personal.contact({ address })` to `send` as `contact`.
+   */
+  personal?: NotificationPersonalChannel<TConfig, TPersonalAddress>;
 
   /**
    * Send a notification via this channel.
@@ -713,7 +743,7 @@ export type ErasedNotificationDigestSendContext = NotificationDigestSendContext<
  * them through the strategy's schemas before calling the typed definition.
  */
 export interface ErasedNotificationStrategy
-  extends NotificationStrategy<unknown, unknown, unknown, unknown> {
+  extends NotificationStrategy<unknown, unknown, unknown, unknown, unknown> {
   /** The typed definition this was erased from (identity lookups). */
   definition: object;
 }
