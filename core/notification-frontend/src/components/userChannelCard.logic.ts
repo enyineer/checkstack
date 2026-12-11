@@ -18,10 +18,11 @@ export interface ChannelTestResult {
  */
 export function deriveTestErrorMessage(result: ChannelTestResult): string | null {
   if (result.success) return null;
-  return (
-    result.error ??
-    "The test notification failed, but the channel returned no error detail."
-  );
+  // A blank `error` ("") is as useless as a missing one, and an empty string
+  // is falsy where the card renders it: the failure vanished entirely.
+  const { error } = result;
+  if (error !== undefined && error.trim() !== "") return error;
+  return "The test notification failed, but the channel returned no error detail.";
 }
 
 /**

@@ -95,8 +95,12 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // check for an environment that was UNASSIGNED (but still exists) shows the
   // environment's name instead of its raw id. A truly DELETED environment isn't
   // here and falls back to a "Removed environment" label in the row.
-  const { data: allEnvironments = [], isLoading: allEnvsLoading } =
-    catalogClient.listEnvironments.useQuery();
+  const {
+    data: allEnvironments = [],
+    isLoading: allEnvsQueryLoading,
+    accessLoading: allEnvsAccessLoading,
+  } = catalogClient.listEnvironments.useGatedQuery();
+  const allEnvsLoading = allEnvsQueryLoading || allEnvsAccessLoading;
   const envNameById = React.useMemo(
     () => new Map(allEnvironments.map((e) => [e.id, e.name])),
     [allEnvironments],

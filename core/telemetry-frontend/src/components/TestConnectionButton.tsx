@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { extractErrorMessage, simpleTestEnvelope } from "@checkstack/common";
 import { Button, ResultVerdictLine } from "@checkstack/ui";
@@ -6,6 +7,7 @@ import {
   TelemetryApi,
   type TestSourceConfigResult,
 } from "@checkstack/telemetry-common";
+import { isVerdictCurrent, testInputKey } from "./test-connection.logic";
 
 export interface TestConnectionButtonProps {
   sourceTypeId: string;
@@ -47,7 +49,11 @@ export function TestConnectionButton({
   const inlineMutation = client.testSourceConfig.useMutation();
   const existingMutation = client.testExistingSource.useMutation();
   const active = sourceId ? existingMutation : inlineMutation;
-  const result = active.data;
+  // Show a verdict only while the form still holds the tested config.
+  const currentKey = testInputKey({ sourceTypeId, config, sourceId });
+  const [testedKey, setTestedKey] = useState<string | undefined>();
+  const current = isVerdictCurrent({ testedKey, currentKey });
+  const result = current ? active.data : undefined;
 
   return (
     <div className="space-y-2">
@@ -56,17 +62,17 @@ export function TestConnectionButton({
         variant="outline"
         size="sm"
         disabled={disabled || active.isPending}
-        onClick={() =>
-          sourceId
-            ? existingMutation.mutate({ sourceTypeId, config, sourceId })
-            : inlineMutation.mutate({ sourceTypeId, config })
-        }
+        onClick={() => {
+          setTestedKey(currentKey);
+          if (sourceId) existingMutation.mutate({ sourceTypeId, config, sourceId });
+          else inlineMutation.mutate({ sourceTypeId, config });
+        }}
       >
         <PlugZap className="size-4" />
         {active.isPending ? "Testing..." : "Test connection"}
       </Button>
 
-      {active.isError && (
+      {current && active.isError && (
         <ResultVerdictLine
           subject="Connection test"
           result={simpleTestEnvelope({

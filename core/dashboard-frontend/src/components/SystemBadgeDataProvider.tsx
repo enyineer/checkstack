@@ -6,7 +6,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess,
   type SystemHealthStatusResponse,
 } from "@checkstack/healthcheck-common";
 import {
@@ -76,8 +75,8 @@ export const SystemBadgeDataProvider: React.FC<
   // guaranteed 403 (and the badge for that source is simply absent). The
   // incident and maintenance reads are team-scopable, so a team grant opens
   // them too.
-  const { allowed: canReadHealth } = accessApi.useAccess(
-    healthCheckAccess.status,
+  const { allowed: canReadHealth } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthStatus,
   );
   const { allowed: canReadIncidents } = accessApi.useCanAccessType({
     accessRule: incidentAccess.incident.read,

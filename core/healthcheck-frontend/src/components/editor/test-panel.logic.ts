@@ -129,3 +129,28 @@ export function dockedPanelMaxHeight({
 }): number {
   return Math.max(min, Math.floor(scrollParentHeight - stickyTop - bottomGap));
 }
+
+/**
+ * Whether "Test now" can run, and why not. Testing a SAVED check merges its
+ * stored secrets, so the backend admits it only for a check the person can
+ * manage: a read-only viewer gets the reason instead of a button that 403s.
+ */
+export function testAvailability({
+  typePicked,
+  mayTest,
+  canManageCheck,
+  configValid,
+}: {
+  typePicked: boolean;
+  /** The contract verdict: may manage some health check (or create one). */
+  mayTest: boolean;
+  /** Create mode, or edit mode on a check the person can manage. */
+  canManageCheck: boolean;
+  configValid: boolean;
+}): { canRun: true } | { canRun: false; reason: string } {
+  if (!typePicked) return { canRun: false, reason: "Choose what to check first." };
+  if (!mayTest) return { canRun: false, reason: "You cannot test health checks." };
+  if (!canManageCheck) return { canRun: false, reason: "You can only test a health check you can edit." };
+  if (!configValid) return { canRun: false, reason: "Fix the check type's settings first." };
+  return { canRun: true };
+}

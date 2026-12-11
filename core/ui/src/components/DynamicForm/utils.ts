@@ -265,6 +265,38 @@ export function parseFormData(str: string): KeyValuePair[] {
  * Detect the most likely editor type from a string value.
  * Used to auto-select the initial editor type when loading existing data.
  */
+/**
+ * Whether a body is JSON once its `{{ ... }}` template expressions are filled
+ * in. The documented webhook body `{ "title": {{ x | json }} }` is not valid
+ * JSON as stored, so a plain `JSON.parse` reopened every templated JSON body
+ * as "Plain text". Each expression is replaced with `0`, which is valid both
+ * bare (a value) and inside quotes (part of a string).
+ */
+function isJsonWithTemplates(text: string): boolean {
+  const filled = fillTemplateExpressions(text);
+  try {
+    JSON.parse(filled);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Replace each `{{ ... }}` with `0` (a linear scan, no backtracking regex). */
+function fillTemplateExpressions(text: string): string {
+  let out = "";
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("{{", index);
+    if (open === -1) break;
+    const close = text.indexOf("}}", open + 2);
+    if (close === -1) break;
+    out += `${text.slice(index, open)}0`;
+    index = close + 2;
+  }
+  return out + text.slice(index);
+}
+
 export function detectEditorType(
   value: string | undefined,
   availableTypes: EditorType[],
@@ -278,17 +310,10 @@ export function detectEditorType(
   // Try to detect JSON
   if (availableTypes.includes("json")) {
     const trimmed = value.trim();
-    if (
+    const jsonShaped =
       (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
-      (trimmed.startsWith("[") && trimmed.endsWith("]"))
-    ) {
-      try {
-        JSON.parse(value);
-        return "json";
-      } catch {
-        // Not valid JSON, continue checking
-      }
-    }
+      (trimmed.startsWith("[") && trimmed.endsWith("]"));
+    if (jsonShaped && isJsonWithTemplates(trimmed)) return "json";
   }
 
   // Try to detect formdata (URL-encoded key=value pairs)

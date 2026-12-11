@@ -255,6 +255,18 @@ describe("ResultViewer", () => {
   });
 });
 
+describe("ResultViewer header in a narrow panel", () => {
+  it("lets the summary wrap onto its own line instead of collapsing", () => {
+    // Regression: in the automation step test and the health check Test panel
+    // the summary shrank to "S…" (flex-1 = basis 0) next to the buttons. A
+    // fixed basis makes the wrapping header move it to its own line.
+    const { getByTestId } = render(<ResultViewer result={jsonResult} />);
+    const summary = getByTestId("result-summary");
+    expect(summary.className).toContain("basis-48");
+    expect(summary.className).not.toContain("flex-1");
+  });
+});
+
 describe("ResultVerdictLine", () => {
   it("says passed with the duration", () => {
     const { getByText } = render(

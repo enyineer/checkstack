@@ -674,9 +674,81 @@ describe("Automation Router", () => {
       );
       expect(res.name).toBe("New");
     });
+
+    // Regression: create / update stored a step config that broke the
+    // action's schema (secretEnv: [] for a record); only validateDefinition
+    // reported it, and the editor then refused to save the automation.
+    it("rejects a step config that breaks the action's schema", async () => {
+      const definition: AutomationDefinition = {
+        ...sampleDefinition,
+        actions: [{ id: "n", enabled: true, continue_on_error: false, action: "test.noop", config: { message: ["not", "a", "string"] } }],
+      };
+      await expect(
+        call(
+          h.router.createAutomation,
+          { name: "Bad", status: "enabled", definition, runAs: "app-test" },
+          { context: h.context },
+        ),
+      ).rejects.toThrow(/actions\.0\.config\.message/);
+    });
+
+    it("checks steps nested in a parallel block", async () => {
+      const definition: AutomationDefinition = {
+        ...sampleDefinition,
+        actions: [
+          {
+            parallel: [
+              { id: "n", enabled: true, continue_on_error: false, action: "test.noop", config: { message: 1 } },
+            ],
+          },
+        ],
+      };
+      await expect(
+        call(
+          h.router.createAutomation,
+          { name: "Nested", status: "enabled", definition, runAs: "app-test" },
+          { context: h.context },
+        ),
+      ).rejects.toThrow(/actions\.0\.parallel\.0\.config\.message/);
+    });
+
+    it("skips steps whose action is not registered on this instance", async () => {
+      const definition: AutomationDefinition = {
+        ...sampleDefinition,
+        actions: [{ id: "x", enabled: true, continue_on_error: false, action: "disabled.plugin_action", config: {} }],
+      };
+      const res = await call(
+        h.router.createAutomation,
+        { name: "Unknown action", status: "enabled", definition, runAs: "app-test" },
+        { context: h.context },
+      );
+      expect(res.name).toBe("Unknown action");
+    });
   });
 
   describe("updateAutomation", () => {
+    it("rejects a changed definition with an invalid step config", async () => {
+      const created = await h.automationStore.create({
+        name: "Old",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      await expect(
+        call(
+          h.router.updateAutomation,
+          {
+            id: created.id,
+            definition: {
+              ...sampleDefinition,
+              actions: [{ id: "n", enabled: true, continue_on_error: false, action: "test.noop", config: { message: 42 } }],
+            },
+          },
+          { context: h.context },
+        ),
+      ).rejects.toThrow(/actions\.0\.config\.message/);
+    });
+
     it("updates the automation", async () => {
       const created = await h.automationStore.create({
         name: "Old",

@@ -17,7 +17,9 @@ export function useEnvironmentLabels(): {
   isLoading: boolean;
 } {
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: environments = [], isLoading } =
-    catalogClient.listEnvironments.useQuery();
-  return { environmentLabels: environments, isLoading };
+  // Gated: environment read comes from a role; a team-scoped user without it
+  // gets no labels instead of a guaranteed 403.
+  const { data: environments = [], isLoading, accessLoading } =
+    catalogClient.listEnvironments.useGatedQuery();
+  return { environmentLabels: environments, isLoading: isLoading || accessLoading };
 }

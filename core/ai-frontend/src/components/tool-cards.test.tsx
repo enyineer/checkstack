@@ -1,0 +1,168 @@
+import "@checkstack/test-utils-frontend/setup";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { act, render } from "@checkstack/test-utils-frontend";
+import * as realFrontendApi from "@checkstack/frontend-api";
+import type { AppliedCard, ConfirmCard } from "../lib/stream-parser";
+
+const fireEvent = {
+  click: (element: HTMLElement) => act(() => element.click()),
+};
+
+// happy-dom has no layout; give the value tree's scroll container a size so
+// its virtualizer mounts rows.
+const sizeProps = ["offsetHeight", "offsetWidth"] as const;
+const originalSizes = sizeProps.map((prop) =>
+  Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop),
+);
+beforeAll(() => {
+  for (const prop of sizeProps) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => 600 });
+  }
+});
+afterAll(() => {
+  sizeProps.forEach((prop, index) => {
+    const original = originalSizes[index];
+    if (original) Object.defineProperty(HTMLElement.prototype, prop, original);
+  });
+});
+
+/**
+ * Render coverage for the assistant's confirm and applied cards. These are
+ * only reachable in the browser with a live AI provider; the local test
+ * instance has none that may be called (the only connection is external), so
+ * the cards are pinned here with a fake `applyTool` mutation instead.
+ */
+
+const applied: Array<{ token: string }> = [];
+let succeed = true;
+const fakeClient = {
+  applyTool: {
+    useMutation: ({
+      onSuccess,
+      onError,
+    }: {
+      onSuccess?: () => void;
+      onError?: (error: unknown) => void;
+    }) => ({
+      isPending: false,
+      mutate: (input: { token: string }) => {
+        applied.push(input);
+        if (succeed) onSuccess?.();
+        else onError?.(new Error("Proposal expired"));
+      },
+    }),
+  },
+};
+
+const realFrontendApiModule = { ...realFrontendApi };
+mock.module("@checkstack/frontend-api", () => ({
+  ...realFrontendApiModule,
+  usePluginClient: () => fakeClient,
+}));
+afterAll(() => {
+  mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
+});
+
+const { ConfirmCardView } = await import("./ConfirmCardView");
+const { AppliedCardView } = await import("./AppliedCardView");
+
+const createCard: ConfirmCard = {
+  toolName: "catalog.createSystem",
+  effect: "mutate",
+  summary: "Create system Payments API",
+  token: "tok-1",
+  payload: { name: "Payments API", owner: { team: "Payments" }, tags: ["prod", "eu"] },
+  expiresAt: "2026-12-11T12:00:00Z",
+};
+
+beforeEach(() => {
+  applied.length = 0;
+  succeed = true;
+});
+
+describe("ConfirmCardView", () => {
+  it("shows the summary, the tool, the effect and the payload as a tree", () => {
+    const { getByText } = render(<ConfirmCardView card={createCard} />);
+    expect(getByText("Create system Payments API")).toBeTruthy();
+    expect(getByText("catalog.createSystem")).toBeTruthy();
+    expect(getByText("mutate")).toBeTruthy();
+    expect(getByText("Preview")).toBeTruthy();
+    expect(getByText(/"Payments API"/)).toBeTruthy();
+  });
+
+  it("applies with the single-use token and reports the decision", () => {
+    const decisions: string[] = [];
+    const { getByRole, getByText } = render(
+      <ConfirmCardView card={createCard} onDecision={({ decision }) => decisions.push(decision)} />,
+    );
+    fireEvent.click(getByRole("button", { name: /Apply/ }));
+    expect(applied).toEqual([{ token: "tok-1" }]);
+    expect(decisions).toEqual(["apply"]);
+    expect(getByText("Applied.")).toBeTruthy();
+  });
+
+  it("declines without calling applyTool", () => {
+    const decisions: string[] = [];
+    const { getByRole, getByText } = render(
+      <ConfirmCardView card={createCard} onDecision={({ decision }) => decisions.push(decision)} />,
+    );
+    fireEvent.click(getByRole("button", { name: /Decline/ }));
+    expect(applied).toEqual([]);
+    expect(decisions).toEqual(["decline"]);
+    expect(getByText("Declined.")).toBeTruthy();
+  });
+
+  it("keeps the buttons and shows the error when apply fails", () => {
+    succeed = false;
+    const { getByRole, getByText } = render(<ConfirmCardView card={createCard} />);
+    fireEvent.click(getByRole("button", { name: /Apply/ }));
+    expect(getByText("Proposal expired")).toBeTruthy();
+    expect(getByRole("button", { name: /Apply/ })).toBeTruthy();
+  });
+
+  it("shows the before -> after diff for an update instead of the payload", () => {
+    const { getByText, queryByText } = render(
+      <ConfirmCardView
+        card={{
+          ...createCard,
+          effect: "destructive",
+          summary: "Rename system",
+          diff: [{ path: "name", before: "Payments", after: "Payments API" }],
+        }}
+      />,
+    );
+    expect(getByText("destructive")).toBeTruthy();
+    expect(queryByText(/"tags"|tags:/)).toBeNull();
+  });
+});
+
+describe("AppliedCardView", () => {
+  const appliedCard: AppliedCard = {
+    toolName: "catalog.createSystem",
+    summary: "Created system Payments API",
+    result: { id: "sys-1", name: "Payments API" },
+  };
+
+  it("shows the applied result as a tree with no buttons", () => {
+    const { getByText, queryByRole } = render(<AppliedCardView card={appliedCard} />);
+    expect(getByText("Created system Payments API")).toBeTruthy();
+    expect(getByText("Applied")).toBeTruthy();
+    expect(getByText("Result")).toBeTruthy();
+    expect(getByText(/"sys-1"/)).toBeTruthy();
+    expect(queryByRole("button", { name: /Apply/ })).toBeNull();
+  });
+
+  it("shows the diff for an auto-applied update", () => {
+    const { getByText } = render(
+      <AppliedCardView
+        card={{ ...appliedCard, diff: [{ path: "name", before: "Old", after: "New" }] }}
+      />,
+    );
+    expect(getByText("Changes")).toBeTruthy();
+  });
+
+  it("shows nothing below the header for a null result", () => {
+    const { queryByText } = render(<AppliedCardView card={{ ...appliedCard, result: null }} />);
+    expect(queryByText("Result")).toBeNull();
+  });
+});

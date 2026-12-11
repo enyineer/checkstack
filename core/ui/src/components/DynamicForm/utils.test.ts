@@ -397,6 +397,19 @@ describe("detectEditorType", () => {
       expect(detectEditorType("[1, 2, 3]", allTypes)).toBe("json");
     });
 
+    // Regression: the webhook body's own documented example reopened as
+    // "Plain text" because bare `{{ x | json }}` is not valid JSON as stored.
+    it("detects JSON that contains template expressions", () => {
+      const body =
+        '{\n  "title": {{ trigger.payload.title | json }},\n  "severity": "{{ trigger.payload.severity }}"\n}';
+      expect(detectEditorType(body, allTypes)).toBe("json");
+      expect(detectEditorType("[{{ a | json }}, {{ b | json }}]", allTypes)).toBe("json");
+    });
+
+    it("still rejects text that is not JSON after filling templates", () => {
+      expect(detectEditorType("{ title: {{ x }} }", allTypes)).toBe("raw");
+    });
+
     it("should not detect invalid JSON", () => {
       expect(detectEditorType("{invalid json}", allTypes)).toBe("raw");
     });

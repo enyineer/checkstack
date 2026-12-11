@@ -17,6 +17,18 @@ export interface EditorHandoff {
   expanded: EditorSectionId[];
   showAllIssues: boolean;
   test?: { result: ResultEnvelope; testedAt: number; fingerprint: string; context: TestContext };
+  /**
+   * The Test-as context the person CHOSE, if any. Kept apart from
+   * `test.context` (where the last sample ran): a sample taken before a system
+   * was added ran with no system, and restoring that as the choice would flip
+   * the panel to "No system" on save although the check now runs on one.
+   */
+  testContext?: TestContext;
+}
+
+/** The edit page's initial Test-as choice: only what the person chose, never the sample's context. */
+export function initialTestContextChoice(handoff: EditorHandoff | undefined): TestContext | undefined {
+  return handoff?.testContext;
 }
 
 const handoffs = new Map<string, EditorHandoff>();

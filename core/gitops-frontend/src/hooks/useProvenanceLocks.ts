@@ -18,7 +18,11 @@ const lockKey = ({ kind, entityId }: { kind: string; entityId: string }) =>
 export const useProvenanceLocks = () => {
   const gitopsClient = usePluginClient(GitOpsApi);
 
-  const { data, isLoading } = gitopsClient.listSyncedProvenance.useQuery({});
+  // Gated: a caller without the provenance read rule (e.g. a team-scoped user
+  // with no role) gets no lock data instead of a guaranteed 403. The lock is a
+  // UI hint; the GitOps sync stays authoritative.
+  const { data, isLoading, accessLoading } =
+    gitopsClient.listSyncedProvenance.useGatedQuery({});
   const provenances = data?.items;
 
   const lockMap = useMemo(() => {
@@ -39,5 +43,5 @@ export const useProvenanceLocks = () => {
     return { isLocked: !!provenance, provenance };
   };
 
-  return { getLock, isLoading };
+  return { getLock, isLoading: accessLoading || isLoading };
 };

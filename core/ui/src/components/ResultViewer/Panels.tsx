@@ -88,7 +88,13 @@ export function VerdictHeader({
       )}
     >
       <VerdictPill verdict={result.verdict} />
-      <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={result.summary}>
+      {/* A 12rem basis makes the header WRAP the summary onto its own line in a
+          narrow panel (Test panel, step test) instead of squeezing it to "S…". */}
+      <span
+        className="min-w-0 grow basis-48 truncate text-sm text-foreground"
+        title={result.summary}
+        data-testid="result-summary"
+      >
         {result.summary}
       </span>
       {result.durationMs !== undefined && (

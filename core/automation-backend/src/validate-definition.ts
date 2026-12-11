@@ -1124,3 +1124,85 @@ function toPathSegment(segment: PropertyKey): string | number {
     ? segment
     : String(segment);
 }
+
+// ─── Save-time action config check ──────────────────────────────────────
+
+/**
+ * Every provider step's `config` checked against its registered action's
+ * schema (migrate-then-strict, the same pass the editor runs). Used by
+ * create / update so an API, SDK or MCP caller cannot persist a config the
+ * editor then refuses to save and the run fails on (e.g. `secretEnv: []`
+ * where a record is required). Steps whose action is not registered on this
+ * instance are skipped here: a disabled plugin must not block unrelated edits.
+ */
+export async function collectActionConfigIssues({
+  actions,
+  actionRegistry,
+}: {
+  actions: ActionInput[];
+  actionRegistry: Pick<ActionRegistry, "getAction">;
+}): Promise<DefinitionIssue[]> {
+  const issues: DefinitionIssue[] = [];
+  await walkActionConfigs({ actions, path: ["actions"], actionRegistry, issues });
+  return issues;
+}
+
+async function walkActionConfigs({
+  actions,
+  path,
+  actionRegistry,
+  issues,
+}: {
+  actions: ActionInput[];
+  path: Array<string | number>;
+  actionRegistry: Pick<ActionRegistry, "getAction">;
+  issues: DefinitionIssue[];
+}): Promise<void> {
+  for (const [index, action] of actions.entries()) {
+    const at = [...path, index];
+    if ("action" in action) {
+      const registered = actionRegistry.getAction(action.action);
+      if (registered) {
+        await collectVersionedIssues({
+          config: registered.config,
+          value: action.config,
+          basePath: [...at, "config"],
+          issues,
+        });
+      }
+    } else {
+      for (const child of childActionLists(action)) {
+        await walkActionConfigs({
+          actions: child.actions,
+          path: [...at, ...child.suffix],
+          actionRegistry,
+          issues,
+        });
+      }
+    }
+  }
+}
+
+/** The nested step lists of a control-flow step, with their path suffix. */
+function childActionLists(
+  action: ActionInput,
+): Array<{ actions: ActionInput[]; suffix: Array<string | number> }> {
+  if ("choose" in action) {
+    const branches = action.choose.map((branch, branchIndex) => ({
+      actions: branch.sequence,
+      suffix: ["choose", branchIndex, "sequence"],
+    }));
+    return action.else ? [...branches, { actions: action.else, suffix: ["else"] }] : branches;
+  }
+  if ("parallel" in action) return [{ actions: action.parallel, suffix: ["parallel"] }];
+  if ("repeat" in action) {
+    return [{ actions: action.repeat.sequence, suffix: ["repeat", "sequence"] }];
+  }
+  if ("sequence" in action) return [{ actions: action.sequence, suffix: ["sequence"] }];
+  return [];
+}
+
+/** One BAD_REQUEST message listing every config issue with its path. */
+export function formatDefinitionIssues(issues: DefinitionIssue[]): string {
+  return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+}

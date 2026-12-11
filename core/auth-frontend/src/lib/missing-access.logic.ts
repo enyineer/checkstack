@@ -5,6 +5,8 @@ export type MissingAccessAction = "edit" | "operate" | "share";
 
 /** A team with a role on the object (directly or through a system). */
 export interface AccessTeam {
+  /** The team's id, when known: used to leave out the viewer's own teams. */
+  teamId?: string;
   teamName: string;
   role: string;
   /** "System Checkout" when the role comes through a parent system. */
@@ -53,12 +55,18 @@ function teamsPhrase(teams: readonly AccessTeam[]): string {
  * with anyone), else a member of a team that already holds the needed role, else
  * an administrator. The team list may be empty when the viewer is not allowed to
  * see the grants; the text then points at an administrator.
+ *
+ * The viewer's own teams (`viewerTeamIds`) are never suggested: whatever such a
+ * team may do, the viewer may do too, so it evidently is not enough (e.g. a team
+ * with Editor on one of two systems a health check runs on cannot edit the
+ * check, which needs the role on every system).
  */
 export function describeMissingAccess({
   subject,
   canView = true,
   action,
-  teams,
+  teams: allTeams,
+  viewerTeamIds,
 }: {
   /** "this system", "this incident". */
   subject: string;
@@ -66,7 +74,13 @@ export function describeMissingAccess({
   canView?: boolean;
   action: MissingAccessAction;
   teams: readonly AccessTeam[];
+  /** Ids of the teams the viewer belongs to; they are never suggested. */
+  viewerTeamIds?: readonly string[];
 }): string {
+  const own = new Set(viewerTeamIds);
+  const teams = allTeams.filter(
+    (t) => t.teamId === undefined || !own.has(t.teamId),
+  );
   const needed = teamRoleLabel({ role: NEEDED_ROLE[action] });
   const head = canView
     ? `You can view ${subject} but not ${VERB[action]} (needs the ${needed} role)`
@@ -89,8 +103,9 @@ export function collectAccessTeams({
   direct,
   inherited,
 }: {
-  direct: ReadonlyArray<{ teamName: string; relation: string }>;
+  direct: ReadonlyArray<{ teamId?: string; teamName: string; relation: string }>;
   inherited: ReadonlyArray<{
+    teamId?: string;
     teamName: string;
     role: string;
     parentName: string;
@@ -98,8 +113,13 @@ export function collectAccessTeams({
   }>;
 }): AccessTeam[] {
   return [
-    ...direct.map((d) => ({ teamName: d.teamName, role: d.relation })),
+    ...direct.map((d) => ({
+      ...(d.teamId === undefined ? {} : { teamId: d.teamId }),
+      teamName: d.teamName,
+      role: d.relation,
+    })),
     ...inherited.map((i) => ({
+      ...(i.teamId === undefined ? {} : { teamId: i.teamId }),
       teamName: i.teamName,
       role: i.role,
       via: `${i.parentLabel ?? "System"} ${i.parentName}`,

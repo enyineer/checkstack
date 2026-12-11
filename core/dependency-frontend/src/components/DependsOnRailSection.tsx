@@ -14,7 +14,7 @@ import {
   catalogRoutes,
 } from "@checkstack/catalog-common";
 import { DependencyApi } from "@checkstack/dependency-common";
-import { HealthCheckApi, healthCheckAccess } from "@checkstack/healthcheck-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   TriageApi,
   triageAccess,
@@ -42,8 +42,11 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
     systemId: system.id,
     direction: "both",
   });
-  const { allowed: canReadStatus } = accessApi.useAccess(
-    healthCheckAccess.status,
+  // Health status reads are keyed by system (parentRecord on catalog.system):
+  // derive the verdict from the procedure so a team-scoped user (a grant on
+  // some systems, no global rule) sees status too.
+  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthStatus,
   );
   const upstream = (data?.dependencies ?? []).filter(
     (dep) => dep.sourceSystemId === system.id,

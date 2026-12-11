@@ -105,7 +105,12 @@ import {
   sectionAnchor,
   type EditorSectionId,
 } from "../components/editor/editor-sections.logic";
-import { clearEditorHandoff, peekEditorHandoff, stashEditorHandoff } from "../components/editor/editor-handoff";
+import {
+  clearEditorHandoff,
+  initialTestContextChoice,
+  peekEditorHandoff,
+  stashEditorHandoff,
+} from "../components/editor/editor-handoff";
 import {
   buildSavePlan,
   executeSavePlan,
@@ -116,6 +121,7 @@ import {
   defaultTestContext,
   sampleFingerprint,
   sampleValuesFor,
+  testAvailability,
   type TestContext,
 } from "../components/editor/test-panel.logic";
 import { describePickedRule, draftViewerKinds, ruleFromPick } from "../components/editor/test-now.logic";
@@ -249,7 +255,9 @@ const HealthCheckEditorPageContent = () => {
     loaded: collectorsLoaded,
   } = useCollectors(draft.strategyId ?? "", { enabled: configPlaneReader });
   const { data: systemsData } = catalogClient.listSystems.useQuery({});
-  const { data: environmentList = [] } = catalogClient.listEnvironments.useQuery({});
+  // Gated: environment read comes from a role (Viewer by default), so a
+  // team-scoped user without it gets no environments instead of a 403.
+  const { data: environmentList = [] } = catalogClient.listEnvironments.useGatedQuery({});
   const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery({});
   const satellites = React.useMemo(() => satellitesData?.satellites ?? [], [satellitesData]);
   const { data: platformNotificationPolicy } = healthCheckClient.getPlatformNotificationDefaults.useQuery(
@@ -282,7 +290,9 @@ const HealthCheckEditorPageContent = () => {
   const [itemConfigValid, setItemConfigValid] = React.useState<Record<string, boolean>>({});
   const [itemRulesValid, setItemRulesValid] = React.useState<Record<string, boolean>>({});
   const [testRun, setTestRun] = React.useState<TestRun | undefined>(handoff?.test);
-  const [testContextChoice, setTestContextChoice] = React.useState<TestContext | undefined>(handoff?.test?.context);
+  const [testContextChoice, setTestContextChoice] = React.useState<TestContext | undefined>(() =>
+    initialTestContextChoice(handoff),
+  );
   const [testError, setTestError] = React.useState<string>();
   const [pickMessage, setPickMessage] = React.useState<string>();
   const [highlight, setHighlight] = React.useState<{ entryId: string; ruleId: string }>();
@@ -462,7 +472,13 @@ const HealthCheckEditorPageContent = () => {
     [draft.collectors, availableCollectors],
   );
   const renderCustomView = useCollectorCustomView({ result: testRun?.result, viewerKinds });
-  const canTest = !!draft.strategyId && configPlaneReader && testNow.allowed && strategyConfigValid;
+  const testGate = testAvailability({
+    typePicked: !!draft.strategyId,
+    mayTest: configPlaneReader && testNow.allowed,
+    canManageCheck: canManageConfigInstance,
+    configValid: strategyConfigValid,
+  });
+  const canTest = testGate.canRun;
   const runTest = React.useCallback(() => {
     if (!draft.strategyId || !canTest) return;
     setShowAllIssues(true);
@@ -735,6 +751,7 @@ const HealthCheckEditorPageContent = () => {
               expanded,
               showAllIssues: true,
               ...(testRun ? { test: testRun } : {}),
+              ...(testContextChoice ? { testContext: testContextChoice } : {}),
             },
           });
           setHandingOff(true);
@@ -892,15 +909,7 @@ const HealthCheckEditorPageContent = () => {
       running={testNow.isPending}
       error={testError}
       canRun={canTest}
-      {...(canTest
-        ? {}
-        : {
-            disabledReason: typePicked
-              ? testNow.allowed
-                ? "Fix the check type's settings first."
-                : "You cannot test health checks."
-              : "Choose what to check first.",
-          })}
+      {...(testGate.canRun ? {} : { disabledReason: testGate.reason })}
       onRun={runTest}
       onPick={onPick}
       describePick={describePick}

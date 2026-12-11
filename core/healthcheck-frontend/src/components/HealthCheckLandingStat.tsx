@@ -7,7 +7,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess,
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -27,9 +26,12 @@ export const HealthCheckLandingStat: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const scope = useGlobalScope();
 
+  // Derived from the matrix procedure (status read keyed by system), so a
+  // team-scoped user with a grant on some systems sees their stat; a
+  // global-only rule check hid it from every team user.
   const accessApi = useApi(accessApiRef);
-  const { allowed: canReadStatus } = accessApi.useAccess(
-    healthCheckAccess.status,
+  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthMatrix,
   );
 
   const systemsQuery = catalogClient.listSystems.useQuery(
@@ -40,7 +42,7 @@ export const HealthCheckLandingStat: React.FC = () => {
     () => (systemsQuery.data?.systems ?? []).map((system) => system.id),
     [systemsQuery.data],
   );
-  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
+  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useGatedQuery(
     { systemIds },
     { enabled: canReadStatus && systemIds.length > 0 },
   );

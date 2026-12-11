@@ -16,10 +16,17 @@ export const useProvenanceLock = (params: {
 }) => {
   const gitopsClient = usePluginClient(GitOpsApi);
 
-  const { data: provenance, isLoading } = gitopsClient.getProvenance.useQuery(
+  // Gated (see useProvenanceLocks): no guaranteed 403 for a caller without
+  // the provenance read rule.
+  const {
+    data: provenance,
+    isLoading: queryLoading,
+    accessLoading,
+  } = gitopsClient.getProvenance.useGatedQuery(
     { kind: params.kind, entityId: params.entityId! },
     { enabled: !!params.entityId },
   );
+  const isLoading = !!params.entityId && (accessLoading || queryLoading);
 
   return {
     /** Whether this entity is managed by GitOps */

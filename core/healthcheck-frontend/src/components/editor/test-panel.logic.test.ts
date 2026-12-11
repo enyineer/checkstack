@@ -6,6 +6,7 @@ import {
   describeTestedFrom,
   sampleFingerprint,
   sampleValuesFor,
+  testAvailability,
 } from "./test-panel.logic";
 
 const result: ResultEnvelope = {
@@ -108,5 +109,30 @@ describe("sampleValuesFor captured sections", () => {
       ],
     };
     expect(sampleValuesFor({ result: cut, entryId: "e1" })).toEqual({});
+  });
+});
+
+describe("testAvailability", () => {
+  const ok = { typePicked: true, mayTest: true, canManageCheck: true, configValid: true };
+
+  it("runs when everything holds", () => {
+    expect(testAvailability(ok)).toEqual({ canRun: true });
+  });
+
+  it("blocks a saved check the person cannot edit instead of letting the call 403", () => {
+    // Regression: a team member with Editor on one of the check's two systems
+    // could press Test now on the read-only check and got a 403.
+    expect(testAvailability({ ...ok, canManageCheck: false })).toEqual({
+      canRun: false,
+      reason: "You can only test a health check you can edit.",
+    });
+  });
+
+  it("explains each other reason in order", () => {
+    expect(testAvailability({ ...ok, typePicked: false })).toMatchObject({ reason: "Choose what to check first." });
+    expect(testAvailability({ ...ok, mayTest: false })).toMatchObject({ reason: "You cannot test health checks." });
+    expect(testAvailability({ ...ok, configValid: false })).toMatchObject({
+      reason: "Fix the check type's settings first.",
+    });
   });
 });
