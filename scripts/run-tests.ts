@@ -55,7 +55,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { applyPathFilters, parseTestArgs } from "./run-tests.logic";
+import { applyPathFilters, classifyTestFile, parseTestArgs } from "./run-tests.logic";
 
 // Positional args are path filters (narrow the discovered files); flags are
 // forwarded to `bun test`. See run-tests.logic.ts.
@@ -105,45 +105,11 @@ if (pathFilters.length > 0 && allFiles.length === 0) {
   process.exit(1);
 }
 
-// `ink` pulls in `yoga-layout`, which crashes under Bun's per-file isolation.
-// Ink files must run in the shared (non-isolated) pass; this check wins over
-// the isolation heuristic below.
-const INK_IMPORT = /from\s+["'](ink|ink-testing-library|yoga-layout)/;
-
-// A file must be ISOLATED (own fresh global) iff it leaks state across the
-// shared-process file boundary. See the header for why each pattern leaks.
-// Biased toward OVER-isolation: a false positive just runs one extra file
-// isolated (a few ms), whereas a false negative lets a polluter into the
-// shared pass and breaks a distant, innocent test. Kept in lock-step with the
-// `no-shared-process-test-pollution` ESLint rule so authors are guided to a
-// hygienic pattern instead of silently landing in the slow isolated pass.
-const POLLUTES_SHARED_STATE =
-  /(?:^|[^.\w])mock\.module\s*\(|(?:globalThis|global)\.[A-Za-z_$][\w$]*\s*=|^[ \t]*process\.env\.[A-Za-z_$][\w$]*\s*=|spyOn\s*\(\s*(?:globalThis|global|window)\b/m;
-
-// A test that boots every plugin through the registration capture harness runs
-// the plugins' init code, which installs process-wide singletons (e.g. the
-// script sandbox policy provider). In the shared pass those leak into every
-// later file (router testScript tests failed this way), so isolate it.
-const BOOTS_EVERY_PLUGIN = /doctor\/capture-registrations/;
-
 const shared: string[] = [];
 const isolated: string[] = [];
 for (const file of allFiles) {
-  const src = readFileSync(file, "utf8");
-  if (INK_IMPORT.test(src)) {
-    shared.push(file); // ink: never isolate (yoga crash); safe in shared
-    continue;
-  }
-  // Frontend (happy-dom) or a global-state polluter -> isolate.
-  if (
-    file.endsWith(".tsx") ||
-    POLLUTES_SHARED_STATE.test(src) ||
-    BOOTS_EVERY_PLUGIN.test(src)
-  ) {
-    isolated.push(file);
-  } else {
-    shared.push(file);
-  }
+  const where = classifyTestFile({ file, source: readFileSync(file, "utf8") });
+  (where === "isolated" ? isolated : shared).push(file);
 }
 
 // Default per-test timeout. Bun's built-in 5s default is too tight when a large

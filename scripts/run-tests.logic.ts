@@ -71,3 +71,48 @@ export function applyPathFilters({
   const needles = filters.map((filter) => normaliseFilter({ filter }));
   return files.filter((file) => needles.some((needle) => file.includes(needle)));
 }
+
+// `ink` pulls in `yoga-layout`, which crashes under Bun's per-file isolation.
+// Ink files must run in the shared (non-isolated) pass; this check wins over
+// the isolation heuristic below.
+const INK_IMPORT = /from\s+["'](ink|ink-testing-library|yoga-layout)/;
+
+// A file must be ISOLATED (own fresh global) iff it leaks state across the
+// shared-process file boundary. Biased toward OVER-isolation: a false positive
+// just runs one extra file isolated (a few ms), whereas a false negative lets
+// a polluter into the shared pass and breaks a distant, innocent test. Kept in
+// lock-step with the `no-shared-process-test-pollution` ESLint rule.
+const POLLUTES_SHARED_STATE =
+  /(?:^|[^.\w])mock\.module\s*\(|(?:globalThis|global)\.[A-Za-z_$][\w$]*\s*=|^[ \t]*process\.env\.[A-Za-z_$][\w$]*\s*=|spyOn\s*\(\s*(?:globalThis|global|window)\b/m;
+
+// Registering a DOM (happy-dom) replaces process globals such as `Response`,
+// `Headers` and `fetch`. A `.ts` test that loads the frontend test setup would
+// otherwise run in the shared pass and break every later file that spawns a
+// process or speaks HTTP (`new Response(stream).bytes` stops existing).
+const REGISTERS_DOM = /test-utils-frontend\/setup|GlobalRegistrator|@happy-dom\//;
+
+// A test that boots every plugin through the registration capture harness runs
+// the plugins' init code, which installs process-wide singletons (e.g. the
+// script sandbox policy provider). In the shared pass those leak into every
+// later file, so isolate it.
+const BOOTS_EVERY_PLUGIN = /doctor\/capture-registrations/;
+
+/** Which pass a test file runs in: one shared process, or its own global. */
+export function classifyTestFile({
+  file,
+  source,
+}: {
+  file: string;
+  source: string;
+}): "shared" | "isolated" {
+  if (INK_IMPORT.test(source)) return "shared";
+  if (
+    file.endsWith(".tsx") ||
+    POLLUTES_SHARED_STATE.test(source) ||
+    REGISTERS_DOM.test(source) ||
+    BOOTS_EVERY_PLUGIN.test(source)
+  ) {
+    return "isolated";
+  }
+  return "shared";
+}

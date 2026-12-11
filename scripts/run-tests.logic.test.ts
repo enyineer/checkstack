@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { applyPathFilters, parseTestArgs } from "./run-tests.logic";
+import { applyPathFilters, classifyTestFile, parseTestArgs } from "./run-tests.logic";
 
 describe("parseTestArgs", () => {
   it("separates positional path filters from flags", () => {
@@ -53,5 +53,31 @@ describe("applyPathFilters", () => {
 
   it("returns nothing when no file matches", () => {
     expect(applyPathFilters({ files, filters: ["nope"] })).toEqual([]);
+  });
+});
+
+describe("classifyTestFile", () => {
+  it("isolates a .ts test that registers a DOM (it replaces Response/fetch for every later file)", () => {
+    expect(
+      classifyTestFile({
+        file: "core/x-frontend/src/gates.test.ts",
+        source: 'import "@checkstack/test-utils-frontend/setup";\n',
+      }),
+    ).toBe("isolated");
+  });
+
+  it("isolates .tsx files and global polluters, keeps plain tests shared", () => {
+    expect(classifyTestFile({ file: "a.test.tsx", source: "" })).toBe("isolated");
+    expect(classifyTestFile({ file: "a.test.ts", source: 'mock.module("x", () => ({}));' })).toBe(
+      "isolated",
+    );
+    expect(classifyTestFile({ file: "a.test.ts", source: "globalThis.fetch = f;" })).toBe("isolated");
+    expect(classifyTestFile({ file: "a.test.ts", source: "expect(1).toBe(1);" })).toBe("shared");
+  });
+
+  it("keeps ink tests shared (yoga crashes under isolation)", () => {
+    expect(
+      classifyTestFile({ file: "a.test.tsx", source: 'import { render } from "ink-testing-library";' }),
+    ).toBe("shared");
   });
 });
