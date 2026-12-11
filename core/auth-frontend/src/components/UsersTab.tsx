@@ -16,9 +16,21 @@ import {
   useConfirm,
   useToast,
 } from "@checkstack/ui";
-import { MonitorSmartphone, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  BadgeCheck,
+  MonitorSmartphone,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi, type RoleDto } from "@checkstack/auth-common";
+import {
+  AuthApi,
+  isPlaceholderEmail,
+  type RoleDto,
+} from "@checkstack/auth-common";
+import { EmailVerifiedPill } from "./EmailVerifiedPill";
+import { verifiableUserIds } from "./sign-in-methods.logic";
 import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
@@ -73,6 +85,42 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     toast: { fail: "Failed to update roles" },
     onSuccess: () => {},
   });
+
+  const markVerifiedMutation = authClient.markEmailVerified.useGatedMutation({
+    toast: {
+      ok: ({ results }) => {
+        const verified = results.filter((r) => r.outcome === "verified").length;
+        return `${verified} email address${verified === 1 ? "" : "es"} marked verified`;
+      },
+      fail: "Failed to mark email verified",
+    },
+  });
+  const canMarkVerified = markVerifiedMutation.allowed;
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const selectedVerifiable = verifiableUserIds({ users, selectedIds });
+
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const handleMarkVerified = async (userIds: string[]) => {
+    const confirmed = await confirm({
+      title: "Mark email verified",
+      description:
+        userIds.length === 1
+          ? "Only do this if you trust the address, for example because it comes from your company directory. It is recorded in the identity audit log."
+          : `Mark ${userIds.length} email addresses verified? Only do this if you trust them, for example because they come from your company directory. Each change is recorded in the identity audit log.`,
+    });
+    if (!confirmed) return;
+    markVerifiedMutation.mutate(
+      { userIds },
+      { onSuccess: () => setSelectedIds(new Set()) },
+    );
+  };
 
   const createUserMutation = authClient.createCredentialUser.useGatedMutation({
     toast: { fail: "Failed to create user" },
@@ -142,7 +190,24 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   };
 
+  const selectColumn: DataTableColumn<UserRow>[] = canMarkVerified
+    ? [
+        {
+          id: "select",
+          header: "",
+          cell: (user) => (
+            <Checkbox
+              aria-label={`Select ${user.name || user.email}`}
+              checked={selectedIds.has(user.id)}
+              onCheckedChange={() => toggleSelected(user.id)}
+            />
+          ),
+        },
+      ]
+    : [];
+
   const columns: DataTableColumn<UserRow>[] = [
+    ...selectColumn,
     {
       id: "user",
       header: "User",
@@ -159,7 +224,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           </span>
           <div className="flex min-w-0 flex-col">
             <span className="text-sm font-medium">{user.name || "N/A"}</span>
-            <span className="text-xs text-muted-foreground">{user.email}</span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              {user.email}
+              <EmailVerifiedPill
+                emailVerified={user.emailVerified ?? false}
+                emailIsPlaceholder={isPlaceholderEmail({ email: user.email })}
+              />
+            </span>
           </div>
         </div>
       ),
@@ -186,9 +257,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         <UserRowActions
           user={user}
           canManageUsers={canManageUsers}
+          canMarkVerified={canMarkVerified}
           onAccess={setAccessUser}
           onSessions={setSessionsUser}
           onDelete={(id) => void handleDeleteUser(id)}
+          onMarkVerified={(id) => void handleMarkVerified([id])}
         />
       ),
     },
@@ -200,6 +273,18 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         <CardHeader>
           <CardHeaderRow>
             <CardTitle>User management</CardTitle>
+            {canMarkVerified && selectedIds.size > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={selectedVerifiable.length === 0}
+                onClick={() => void handleMarkVerified(selectedVerifiable)}
+              >
+                <BadgeCheck className="h-4 w-4 mr-2" />
+                Mark {selectedVerifiable.length} email
+                {selectedVerifiable.length === 1 ? "" : "s"} verified
+              </Button>
+            )}
             {canCreateUsers && hasCredentialStrategy && (
               <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
@@ -253,14 +338,22 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                           <span className="truncate text-xs text-muted-foreground">
                             {user.email}
                           </span>
+                          <EmailVerifiedPill
+                            emailVerified={user.emailVerified ?? false}
+                            emailIsPlaceholder={isPlaceholderEmail({
+                              email: user.email,
+                            })}
+                          />
                         </div>
                       </div>
                       <UserRowActions
                         user={user}
                         canManageUsers={canManageUsers}
+                        canMarkVerified={canMarkVerified}
                         onAccess={setAccessUser}
                         onSessions={setSessionsUser}
                         onDelete={(id) => void handleDeleteUser(id)}
+                        onMarkVerified={(id) => void handleMarkVerified([id])}
                       />
                     </div>
                     <div className="mt-3 border-t border-border/60 pt-3">
@@ -319,10 +412,20 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 const UserRowActions: React.FC<{
   user: UserRow;
   canManageUsers: boolean;
+  canMarkVerified: boolean;
   onAccess: (user: UserRow) => void;
   onSessions: (user: UserRow) => void;
   onDelete: (userId: string) => void;
-}> = ({ user, canManageUsers, onAccess, onSessions, onDelete }) => {
+  onMarkVerified: (userId: string) => void;
+}> = ({
+  user,
+  canManageUsers,
+  canMarkVerified,
+  onAccess,
+  onSessions,
+  onDelete,
+  onMarkVerified,
+}) => {
   const name = user.name || user.email;
   // Anyone who can list users may see what a person can do; sessions and
   // deletion are account actions that need `auth.users.manage`.
@@ -333,6 +436,15 @@ const UserRowActions: React.FC<{
         label={`What can ${name} do?`}
         onClick={() => onAccess(user)}
       />
+      {canMarkVerified &&
+        !user.emailVerified &&
+        !isPlaceholderEmail({ email: user.email }) && (
+          <RowAction
+            icon={BadgeCheck}
+            label={`Mark email of ${name} verified`}
+            onClick={() => onMarkVerified(user.id)}
+          />
+        )}
       {canManageUsers && (
         <RowAction
           icon={MonitorSmartphone}

@@ -25,6 +25,7 @@ import { GuestAccessTab } from "./GuestAccessTab";
 import { AccessCheckerPanel } from "./access/AccessCheckerPanel";
 import { ApplicationsTab } from "./ApplicationsTab";
 import { TeamsTab } from "./TeamsTab";
+import { LinkRequestsTab } from "./LinkRequestsTab";
 
 /**
  * Settings > Organization > Teams and access (`/settings/access/<section>`).
@@ -114,6 +115,7 @@ export const AccessSettingsPage: React.FC = () => {
           canReadTeams={canReadTeams.allowed}
         />
       )}
+      {active === "link-requests" && <LinkRequestsTab />}
       {active === "roles" && (
         <RolesTab
           roles={roles}
