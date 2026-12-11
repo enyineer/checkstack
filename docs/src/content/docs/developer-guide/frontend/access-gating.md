@@ -70,6 +70,9 @@ const visible = entries.filter((entry) => evaluateGate({ gate: entry.gate, princ
 
 `useGateAccess` shares one principal query (rules plus manageable types), so calling it with different gates costs no extra requests.
 
+> [!IMPORTANT]
+> The shell renders before the auth plugin registers, so the access API starts as a hook-free placeholder and is then replaced by the real one, which calls hooks. The host registers that placeholder with `placeholderApi(...)` and renders `<PlaceholderApiBoundary>` inside its `<ApiProvider>`, which remounts the whole app once on the swap, so no component ever calls the access API hooks of both implementations. Register any other hook-free host default the same way, and never call `useApi(<placeholder ref>)` in a provider above the boundary. `scripts/placeholder-api-boundary.test.ts` checks every frontend for these rules.
+
 ## Prefer gate-fused hooks: the gate IS the call
 
 The strongest pattern welds authorization to the call, so the two can never

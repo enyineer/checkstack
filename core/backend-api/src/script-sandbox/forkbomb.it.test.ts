@@ -13,9 +13,11 @@
  * (so a single kill of the wrapper reaps the whole fork tree). Verified
  * in-container: the bomb hits the cap and the supervisor keeps forking.
  *
- * Gated behind `CHECKSTACK_IT=1` AND auto-skipped when the host cannot create a
- * user namespace + lacks a wrapper + prlimit (the detected capabilities say no),
- * so the default `bun test` and non-Linux/non-rootless CI never run it.
+ * Gated behind `CHECKSTACK_IT=1` AND `CHECKSTACK_IT_SANDBOX=1` (the sandbox
+ * lane: a Linux host with `bwrap` + `prlimit` that can create unprivileged user
+ * namespaces). The CI integration job installs those primitives and sets both.
+ * When the lane is on, a host that lacks them FAILS the suite instead of
+ * skipping it, so a broken CI host can never turn this guard into a no-op.
  */
 import { describe, expect, it } from "bun:test";
 import { detectSandboxCapabilities } from "./capabilities";
@@ -29,14 +31,22 @@ import { defaultShellScriptRunner } from "../shell-script-runner";
 import { defaultEsmScriptRunner } from "../esm-script-runner";
 
 const caps = detectSandboxCapabilities();
-// The cap is per-run-isolated only when the bwrap user namespace can actually be
-// created and rlimits are enforceable; mirror exactly the in-container target.
-const enabled =
-  Boolean(process.env.CHECKSTACK_IT) &&
+const sandboxLane =
+  Boolean(process.env.CHECKSTACK_IT) && Boolean(process.env.CHECKSTACK_IT_SANDBOX);
+
+/** The per-run cap only contains a bomb on a host with all of these. */
+const containmentHost =
   caps.platform === "linux" &&
   caps.wrapper === "bwrap" &&
   caps.userNsCreatable &&
   caps.rlimitNative;
+
+/** Never start a bomb on a host that cannot contain it: fail the test instead. */
+function requireContainmentHost(): void {
+  if (!containmentHost) {
+    throw new Error("refusing to run a fork bomb: this host cannot contain it (see the first test)");
+  }
+}
 
 /** Can the supervisor still spawn a process right now? */
 function supervisorCanFork(): boolean {
@@ -46,8 +56,26 @@ function supervisorCanFork(): boolean {
   );
 }
 
-describe.skipIf(!enabled)("per-run fork-bomb containment (real bwrap)", () => {
+describe.skipIf(!sandboxLane)("per-run fork-bomb containment (real bwrap)", () => {
+  // The cap is per-run-isolated only when the bwrap user namespace can actually
+  // be created and rlimits are enforceable; mirror exactly the in-container
+  // target.
+  it("runs on a host with bwrap, a creatable user namespace and native rlimits", () => {
+    expect({
+      platform: caps.platform,
+      wrapper: caps.wrapper,
+      userNsCreatable: caps.userNsCreatable,
+      rlimitNative: caps.rlimitNative,
+    }).toEqual({
+      platform: "linux",
+      wrapper: "bwrap",
+      userNsCreatable: true,
+      rlimitNative: true,
+    });
+  });
+
   it("caps a shell fork bomb and keeps the supervisor alive", async () => {
+    requireContainmentHost();
     // A low maxProcesses so the cap bites quickly and deterministically.
     const policy: SandboxPolicy = sandboxPolicySchema.parse({
       ...DEFAULT_SANDBOX_PROFILE,
@@ -81,6 +109,7 @@ describe.skipIf(!enabled)("per-run fork-bomb containment (real bwrap)", () => {
   });
 
   it("caps an ESM spawn-loop bomb and keeps the supervisor alive", async () => {
+    requireContainmentHost();
     const policy: SandboxPolicy = sandboxPolicySchema.parse({
       ...DEFAULT_SANDBOX_PROFILE,
       resources: { ...DEFAULT_SANDBOX_PROFILE.resources, maxProcesses: 64 },

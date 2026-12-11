@@ -114,20 +114,11 @@ async function buildBundleTarball(input: {
 }
 
 // `tar` 7.x's ESM init eagerly destructures `O_CREAT` from `fs.constants`,
-// which Bun's mock-module chain can render `null` mid-suite. The lib still
-// works correctly in production — the conflict is purely test-runtime. We
-// detect the broken-load case once and skip; in CI runs targeting just this
-// file, tar loads cleanly and the tests run.
-const tarLoads = await (async (): Promise<boolean> => {
-  try {
-    await import("tar");
-    return true;
-  } catch {
-    return false;
-  }
-})();
-
-describe.if(tarLoads)("extractPackageJson", () => {
+// which a leaked `mock.module` of `fs` could render `null`. `bun run test`
+// isolates every file with a top-level `mock.module` (scripts/run-tests.ts), so
+// tar always loads here; these suites run unconditionally (a skip on a failed
+// load would hide them everywhere, see scripts/gated-tests-run-in-ci.test.ts).
+describe("extractPackageJson", () => {
   it("validates and returns the package.json from a single-package tarball", async () => {
     const bytes = await buildSinglePackageTarball(validPkgJson);
     const meta = await extractPackageJson(bytes);
@@ -166,7 +157,7 @@ describe.if(tarLoads)("extractPackageJson", () => {
   });
 });
 
-describe.if(tarLoads)("tryExtractBundle", () => {
+describe("tryExtractBundle", () => {
   it("returns undefined for a single-package tarball", async () => {
     const bytes = await buildSinglePackageTarball(validPkgJson);
     const bundle = await tryExtractBundle(bytes);
