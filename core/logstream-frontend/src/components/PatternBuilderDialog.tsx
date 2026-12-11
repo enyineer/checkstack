@@ -11,6 +11,7 @@ import {
   Textarea,
   Label,
   FormError,
+  ResultViewer,
   cn,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
@@ -21,6 +22,7 @@ import {
   WILDCARD,
   canSavePattern,
   chipsToTemplate,
+  patternPreviewEnvelope,
   templateToChips,
   toggleChip,
   type PatternChip,
@@ -371,28 +373,18 @@ function LivePreview({
         </p>
       ) : (
         <>
-          <p className="text-xs font-medium text-foreground">
-            {isFetching && !data
-              ? "Checking recent lines..."
-              : `Matches ${data?.matchCount ?? 0} of the last ${PREVIEW_SAMPLE_LIMIT} lines`}
-          </p>
-          {data && data.matchCount === 0 && (
-            <p className="text-xs text-warning">
-              Nothing recent matches yet. That is fine for a brand-new pattern -
-              it starts classifying lines as they arrive.
-            </p>
+          {isFetching && !data && (
+            <p className="text-xs font-medium text-foreground">Checking recent lines...</p>
           )}
-          {data && data.samples.length > 0 && (
-            <div className="space-y-1">
-              {data.samples.map((sample) => (
-                <pre
-                  key={sample.id}
-                  className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-card p-2 font-mono text-[11px] leading-relaxed text-muted-foreground"
-                >
-                  {sample.body}
-                </pre>
-              ))}
-            </div>
+          {data && (
+            <ResultViewer
+              density="compact"
+              result={patternPreviewEnvelope({
+                matchCount: data.matchCount,
+                sampleLimit: PREVIEW_SAMPLE_LIMIT,
+                samples: data.samples,
+              })}
+            />
           )}
         </>
       )}
