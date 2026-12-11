@@ -1,7 +1,7 @@
 import React from "react";
 import { HelpLabel } from "../editor/HelpLabel";
 import { Link } from "react-router";
-import { ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
+import { ExternalLink, KeyRound } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
@@ -11,10 +11,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertDescription,
   EmptyState,
   Button,
 } from "@checkstack/ui";
@@ -148,27 +144,18 @@ export const RunAsServiceAccountPicker: React.FC<
           }
         />
       ) : (
-        <Alert variant="info">
-          <AlertIcon>
-            <ShieldCheck className="h-4 w-4" />
-          </AlertIcon>
-          <AlertContent>
-            <AlertDescription>
-              A service account is an application the automation runs as. It
-              executes with that account's permissions (assigned via roles), so
-              picking one is required.{" "}
-              <a
-                href={DOCS_TEAMS_AND_ACCESS}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
-              >
-                Learn more
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
+        <p className="text-xs text-muted-foreground">
+          Runs with this account's permissions.{" "}
+          <a
+            href={DOCS_TEAMS_AND_ACCESS}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
+          >
+            Learn more
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </p>
       )}
     </div>
   );

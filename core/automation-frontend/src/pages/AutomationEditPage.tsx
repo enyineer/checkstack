@@ -834,147 +834,159 @@ const AutomationEditContent: React.FC = () => {
               <CardHeader className="border-b">
                 <CardTitle className="text-base">Metadata</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 items-start gap-x-4 gap-y-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
-                <AutomationNameField
-                  value={name}
-                  onChange={(next) => {
-                    setName(next);
-                  }}
-                  error={nameError}
-                  showError={visibility.isVisible(FIELD_KEYS.name)}
-                  onTouched={() => visibility.markTouched(FIELD_KEYS.name)}
-                  disabled={!canManage}
-                  autoFocus={isNew}
-                />
-                <div className="space-y-1">
-                  <Label htmlFor="description">Description</Label>
-                  <Input
-                    id="description"
-                    value={description}
-                    onChange={(e) => {
-                      setDescription(e.target.value);
-                    }}
-                    disabled={!canManage}
-                    placeholder="Optional"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <HelpLabel helpId="automation.group" htmlFor="group" className="text-sm">Group</HelpLabel>
-                  <AutomationGroupCombobox
-                    id="group"
-                    value={group}
-                    onValueChange={(next) => {
-                      setGroup(next);
-                    }}
-                    suggestions={groupSuggestions}
-                    disabled={!canManage}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Optional. Organises the automations list into sections.
-                  </p>
-                </div>
-                <RunAsServiceAccountPicker
-                  value={runAsApplicationId}
-                  onValueChange={(next) => {
-                    setRunAsApplicationId(next);
-                  }}
-                  disabled={!canManage}
-                  showError={showRunAsError}
-                  onTouched={() => visibility.markTouched(FIELD_KEYS.runAs)}
-                />
-                {/* Owning team — shown only when creating a new automation */}
-                {isNew && (
-                  <TeamOwnershipPicker
-                    value={ownerTeamId}
-                    onChange={(id) => {
-                      setOwnerTeamId(id);
-                      setOwnerTeamError(null);
-                      setSideDirty(true);
-                    }}
-                    allowGlobal={allowGlobal}
-                    disabled={!canManage}
-                    error={ownerTeamError}
-                  />
-                )}
-                <div className="flex items-center justify-between sm:pt-6">
-                  <HelpLabel helpId="automation.enabled" htmlFor="enabled" className="text-sm">Enabled</HelpLabel>
-                  <Toggle
-                    checked={statusEnabled}
-                    onCheckedChange={(next) => {
-                      setStatusEnabled(next);
-                    }}
-                    disabled={!canManage}
-                    aria-label="Enable automation"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <HelpLabel helpId="automation.mode" htmlFor="mode" className="text-sm">Concurrency mode</HelpLabel>
-                  <Select
-                    value={definition.mode}
-                    onValueChange={(value) => {
-                      setDefinition({
-                        ...definition,
-                        mode: value as AutomationDefinition["mode"],
-                      });
-                    }}
-                    disabled={!canManage}
-                  >
-                    <SelectTrigger id="mode">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="single">single (skip new runs)</SelectItem>
-                      <SelectItem value="parallel">parallel (run together)</SelectItem>
-                      <SelectItem value="queued">queued (wait in line)</SelectItem>
-                      <SelectItem value="restart">restart (cancel the old run)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <HelpLabel
-                    helpId="automation.concurrencyScope"
-                    htmlFor="concurrency_scope"
-                    className="text-sm"
-                  >
-                    Concurrency scope
-                  </HelpLabel>
-                  <Select
-                    value={definition.concurrency_scope}
-                    onValueChange={(value) => {
-                      setDefinition({
-                        ...definition,
-                        concurrency_scope:
-                          value === "context_key" ? "context_key" : "automation",
-                      });
-                    }}
-                    disabled={!canManage}
-                  >
-                    <SelectTrigger id="concurrency_scope">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="automation">whole automation</SelectItem>
-                      <SelectItem value="context_key">per system / incident</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <HelpLabel helpId="automation.maxRuns" htmlFor="max_runs" className="text-sm">Max concurrent runs</HelpLabel>
-                  <Input
-                    id="max_runs"
-                    type="number"
-                    min={1}
-                    max={1000}
-                    value={definition.max_runs}
-                    onChange={(e) => {
-                      setDefinition({
-                        ...definition,
-                        max_runs: Math.max(1, Number(e.target.value)),
-                      });
-                    }}
-                    disabled={!canManage}
-                  />
-                </div>
+              <CardContent className="divide-y divide-border p-0">
+                <MetadataRow title="General">
+                    <AutomationNameField
+                      value={name}
+                      onChange={(next) => {
+                        setName(next);
+                      }}
+                      error={nameError}
+                      showError={visibility.isVisible(FIELD_KEYS.name)}
+                      onTouched={() => visibility.markTouched(FIELD_KEYS.name)}
+                      disabled={!canManage}
+                      autoFocus={isNew}
+                    />
+                    <div className="space-y-1">
+                      <Label htmlFor="description">Description</Label>
+                      <Input
+                        id="description"
+                        value={description}
+                        onChange={(e) => {
+                          setDescription(e.target.value);
+                        }}
+                        disabled={!canManage}
+                        placeholder="Optional"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <HelpLabel helpId="automation.group" htmlFor="group" className="text-sm">Group</HelpLabel>
+                      <AutomationGroupCombobox
+                        id="group"
+                        value={group}
+                        onValueChange={(next) => {
+                          setGroup(next);
+                        }}
+                        suggestions={groupSuggestions}
+                        disabled={!canManage}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Optional. Organises the automations list into sections.
+                      </p>
+                    </div>
+                </MetadataRow>
+                <MetadataRow title="Execution">
+                    <RunAsServiceAccountPicker
+                      value={runAsApplicationId}
+                      onValueChange={(next) => {
+                        setRunAsApplicationId(next);
+                      }}
+                      disabled={!canManage}
+                      showError={showRunAsError}
+                      onTouched={() => visibility.markTouched(FIELD_KEYS.runAs)}
+                    />
+                    {/* Owning team — shown only when creating a new automation */}
+                    {isNew && (
+                      <TeamOwnershipPicker
+                        value={ownerTeamId}
+                        onChange={(id) => {
+                          setOwnerTeamId(id);
+                          setOwnerTeamError(null);
+                          setSideDirty(true);
+                        }}
+                        allowGlobal={allowGlobal}
+                        disabled={!canManage}
+                        error={ownerTeamError}
+                      />
+                    )}
+                    <div className="space-y-1">
+                      <HelpLabel helpId="automation.enabled" htmlFor="enabled" className="text-sm">Enabled</HelpLabel>
+                      <div className="flex h-9 items-center justify-between rounded-md border border-input bg-background px-3">
+                        <span className="text-sm text-muted-foreground">
+                          {statusEnabled ? "Runs when triggered" : "Paused"}
+                        </span>
+                        <Toggle
+                          id="enabled"
+                          checked={statusEnabled}
+                          onCheckedChange={(next) => {
+                            setStatusEnabled(next);
+                          }}
+                          disabled={!canManage}
+                          aria-label="Enable automation"
+                        />
+                      </div>
+                    </div>
+                </MetadataRow>
+                <MetadataRow title="Concurrency">
+                    <div className="space-y-1">
+                      <HelpLabel helpId="automation.mode" htmlFor="mode" className="text-sm">Concurrency mode</HelpLabel>
+                      <Select
+                        value={definition.mode}
+                        onValueChange={(value) => {
+                          setDefinition({
+                            ...definition,
+                            mode: value as AutomationDefinition["mode"],
+                          });
+                        }}
+                        disabled={!canManage}
+                      >
+                        <SelectTrigger id="mode">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="single">single (skip new runs)</SelectItem>
+                          <SelectItem value="parallel">parallel (run together)</SelectItem>
+                          <SelectItem value="queued">queued (wait in line)</SelectItem>
+                          <SelectItem value="restart">restart (cancel the old run)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <HelpLabel
+                        helpId="automation.concurrencyScope"
+                        htmlFor="concurrency_scope"
+                        className="text-sm"
+                      >
+                        Concurrency scope
+                      </HelpLabel>
+                      <Select
+                        value={definition.concurrency_scope}
+                        onValueChange={(value) => {
+                          setDefinition({
+                            ...definition,
+                            concurrency_scope:
+                              value === "context_key" ? "context_key" : "automation",
+                          });
+                        }}
+                        disabled={!canManage}
+                      >
+                        <SelectTrigger id="concurrency_scope">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="automation">whole automation</SelectItem>
+                          <SelectItem value="context_key">per system / incident</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <HelpLabel helpId="automation.maxRuns" htmlFor="max_runs" className="text-sm">Max concurrent runs</HelpLabel>
+                      <Input
+                        id="max_runs"
+                        type="number"
+                        min={1}
+                        max={1000}
+                        value={definition.max_runs}
+                        onChange={(e) => {
+                          setDefinition({
+                            ...definition,
+                            max_runs: Math.max(1, Number(e.target.value)),
+                          });
+                        }}
+                        disabled={!canManage}
+                      />
+                    </div>
+                </MetadataRow>
               </CardContent>
             </Card>
 
@@ -1116,3 +1128,18 @@ const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
 };
 
 export const AutomationEditPage = wrapInSuspense(AutomationEditContent);
+
+/** One labelled row of the Metadata card: a heading over a 1/2/3-column grid. */
+const MetadataRow: React.FC<{ title: string; children: React.ReactNode }> = ({
+  title,
+  children,
+}) => (
+  <section aria-label={title} className="space-y-3 p-4">
+    <h3 className="text-xs font-medium text-muted-foreground">
+      {title}
+    </h3>
+    <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+      {children}
+    </div>
+  </section>
+);
