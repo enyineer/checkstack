@@ -32,7 +32,7 @@ describe("StrategyCard (Notification routing)", () => {
 
   it("uses a labelled switch and offers Set up while configuration is missing", () => {
     const view = render(<StrategyCard strategy={teams} onUpdate={async () => {}} />);
-    const toggle = view.getByRole("switch", { name: "Microsoft Teams enabled" });
+    const toggle = view.getByRole("switch", { name: "Enable Microsoft Teams" });
     expect(toggle.hasAttribute("disabled")).toBe(true);
     fireEvent.click(view.getByRole("button", { name: "Set up Microsoft Teams" }));
     expect(view.getByText("Tenant id")).toBeTruthy();
