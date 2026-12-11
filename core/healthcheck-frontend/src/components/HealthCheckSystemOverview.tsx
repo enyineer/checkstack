@@ -178,7 +178,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
             <div className="flex items-center gap-2">
               <Heart className="h-4 w-4 text-muted-foreground" />
               <CardTitle className="text-base font-semibold">
-                Health Checks
+                Health checks
               </CardTitle>
             </div>
             <div

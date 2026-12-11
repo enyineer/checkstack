@@ -69,12 +69,8 @@ describe("findTitleCaseJsxText", () => {
   });
 });
 
-/**
- * Frontends whose JSX text is checked. healthcheck-frontend is being reworked
- * on a parallel branch (run viewer and editor); it joins the scan once that
- * lands, so the two branches do not edit the same strings twice.
- */
-const JSX_EXCLUDED = /^core\/(healthcheck-frontend|scripts)\//;
+/** Every frontend's JSX text is checked; core/scripts is tooling, not UI. */
+const JSX_EXCLUDED = /^core\/scripts\//;
 
 describe("frontend JSX text", () => {
   it("is sentence case across every frontend (UX critic L1)", async () => {

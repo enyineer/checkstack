@@ -555,13 +555,13 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             )}
           </div>
 
-          {/* Zone 3 — Recent Runs */}
+          {/* Zone 3 — Recent runs */}
           {(runs.length > 0 || runsStatusFilter !== undefined) && (
             <div className="space-y-3">
               <div className="flex items-center gap-4">
                 <div className="flex-1 h-px bg-border" />
                 <span className="text-sm text-muted-foreground flex items-center gap-2">
-                  Recent Runs
+                  Recent runs
                   {historyLoading && (
                     <Spinner size="sm" className="h-3 w-3" />
                   )}
