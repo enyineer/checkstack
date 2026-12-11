@@ -1,6 +1,8 @@
 import React from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
+import { accessApiRef, useApi, useGlobalScopeOptional } from "@checkstack/frontend-api";
+import { triageAccess } from "@checkstack/triage-common";
 import { problemsRoutes } from "@checkstack/problems-common";
 import { ProblemsList } from "@checkstack/problems-frontend";
 
@@ -36,3 +38,22 @@ export const HomeOpenProblems: React.FC<{
     />
   </section>
 );
+
+/**
+ * Home section for a caller WITHOUT the triage rule (e.g. a team member whose
+ * access comes only from team grants): the triage queue, which embeds
+ * {@link HomeOpenProblems}, is hidden from them, yet they can still read the
+ * problems of what their team owns. A caller holding the rule sees the list
+ * inside the queue, so this renders nothing for them (no duplicate).
+ */
+export const HomeOpenProblemsSection: React.FC = () => {
+  const accessApi = useApi(accessApiRef);
+  const { allowed, loading } = accessApi.useAccess(triageAccess.issues);
+  const environmentId = useGlobalScopeOptional()?.environmentId;
+  if (loading || allowed) return null;
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <HomeOpenProblems environmentId={environmentId} />
+    </div>
+  );
+};
