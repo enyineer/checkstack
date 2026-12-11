@@ -27,7 +27,7 @@ import type {
   ProblemLinkTypeRegistration,
   ProblemMuteHandle,
 } from "./extension-point";
-import type { MuteRef } from "./lifecycle";
+import { muteLabel, type MuteRef } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 import {
   problemHref,
@@ -102,7 +102,8 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     for (const { muteKind, source } of registry.muteSources()) {
       const found = await source.mutedFor(args);
       if (!found) continue;
-      const mute = { kind: muteKind, id: found.id };
+      const label = muteLabel({ noun: source.noun, label: found.label });
+      const mute = { kind: muteKind, id: found.id, ...(label ? { label } : {}) };
       return {
         mute,
         link: source.linkType

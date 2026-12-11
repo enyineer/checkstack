@@ -31,6 +31,28 @@ import {
 export interface MuteRef {
   kind: string;
   id: string;
+  /**
+   * How the timeline names the mute, e.g. `the maintenance window "DB upgrade"`.
+   * Display only: never stored, never compared.
+   */
+  label?: string;
+}
+
+/** "silenced by <the mute>" for a timeline note; never the internal mute kind id. */
+export function silencedBy({ mute }: { mute: MuteRef }): string {
+  return mute.label ? `silenced by ${mute.label}` : "silenced";
+}
+
+/**
+ * The display label of a mute from its source's noun and the mute object's
+ * own label: `the maintenance window "DB upgrade"`, `"DB upgrade"`,
+ * `a maintenance window`, or undefined when neither is known.
+ */
+export function muteLabel({ noun, label }: { noun?: string; label?: string }): string | undefined {
+  if (noun && label) return `the ${noun} "${label}"`;
+  if (label) return `"${label}"`;
+  if (noun) return `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
+  return undefined;
 }
 
 /** The lifecycle-relevant columns of a problem row. */
@@ -239,7 +261,7 @@ function createProblem({
       at,
       type: "muted",
       severity: null,
-      note: `Opened while silenced (${mutedNow.kind}); nothing is sent for this problem until that ends`,
+      note: `Opened while ${silencedBy({ mute: mutedNow })}; nothing is sent for this problem until that ends`,
     });
   } else {
     rec.message(opened, "opened");
@@ -305,7 +327,7 @@ function reopenAsFlapping({
       at,
       type: "muted",
       severity: null,
-      note: `Reopened while silenced (${mutedNow.kind})`,
+      note: `Reopened while ${silencedBy({ mute: mutedNow })}`,
     });
   } else {
     rec.message(seq, "flapping");
@@ -492,7 +514,7 @@ export function applyUnmute({
       at: now,
       type: "muted",
       severity: null,
-      note: `Still silenced (${stillMuted.kind})`,
+      note: `Still ${silencedBy({ mute: stillMuted })}`,
     });
     return {
       action: "update",

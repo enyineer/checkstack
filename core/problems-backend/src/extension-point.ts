@@ -146,6 +146,12 @@ export interface ProblemMuteSource {
   /** Id within the plugin; the mute kind is `<pluginId>.<id>`. */
   id: string;
   /**
+   * What one mute of this source is called in a sentence, lowercase, e.g.
+   * "maintenance window" or "incident". The problem timeline reads
+   * `Opened while silenced by the maintenance window "DB upgrade"`.
+   */
+  noun?: string;
+  /**
    * The mute covering a problem right now (by its system/environment), or
    * null. Read it from shared storage: the platform asks again on any pod
    * (when a problem opens, when `ended` is called and in the minutely sweep),
