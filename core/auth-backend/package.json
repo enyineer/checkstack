@@ -32,17 +32,17 @@
     "zod": "^4.2.1",
     "@checkstack/common": "workspace:*",
     "@orpc/server": "1.15.0",
-    "@checkstack/usage-reporting-backend": "workspace:*"
+    "@checkstack/usage-reporting-backend": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "pg": "^8.21.0"
   },
   "devDependencies": {
-    "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/node": "^26.2.0",
     "@types/pg": "^8.20.0",
     "drizzle-kit": "^0.31.10",
-    "pg": "^8.21.0",
     "typescript": "^5.0.0"
   }
 }

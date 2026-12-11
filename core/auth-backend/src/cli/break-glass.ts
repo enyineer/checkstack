@@ -140,12 +140,14 @@ async function main(): Promise<void> {
   const command = parseBreakGlassArgs({ args: process.argv.slice(2) });
   if (!command) {
     console.error(USAGE);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     console.error("DATABASE_URL is not set.");
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const authSchema = getPluginSchemaName(pluginMetadata.pluginId);
   const pool = new Pool({
