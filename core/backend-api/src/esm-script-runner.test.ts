@@ -14,6 +14,7 @@ import {
   defaultEsmScriptRunner,
   normaliseUserScript,
   rewriteHelperImports,
+  scrubScratchPaths,
 } from "./esm-script-runner";
 import {
   registerSandboxPolicyProvider,
@@ -266,6 +267,50 @@ describe("defaultEsmScriptRunner resolutionRoot", () => {
     });
     expect(res.result).toBeUndefined();
     expect(res.error).toBeDefined();
+  });
+});
+
+describe("script errors never show the server's scratch path (UX re-check N5)", () => {
+  useDefaultSandboxPolicy();
+
+  it("scrubs a scratch path however the temp root is spelled", () => {
+    expect(
+      scrubScratchPaths({
+        text: '5 errors building "/private/var/folders/ab/T/checkstack-script-x1Y2/user.mjs"',
+      }),
+    ).toBe('5 errors building "your script"');
+    expect(
+      scrubScratchPaths({
+        text: "Cannot find package 'nope' imported from /tmp/checkstack-script-abc/user.mjs",
+      }),
+    ).toBe("Cannot find package 'nope' imported from your script");
+    expect(
+      scrubScratchPaths({ text: "at /var/x/checkstack-script-abc/runner.mjs:12:3" }),
+    ).toBe("at runner.mjs:12:3");
+    expect(scrubScratchPaths({ text: "Unexpected ;" })).toBe("Unexpected ;");
+  });
+
+  it("shows the first of several build errors with its position, and no path", async () => {
+    const res = await defaultEsmScriptRunner.run({
+      script: "const a: number = 1;\ninterface X { a: }\nconst b = ;\nexport default 1 +\n",
+      context: {},
+      timeoutMs: 15_000,
+    });
+    expect(res.result).toBeUndefined();
+    expect(res.error).toMatch(/^Expected .* \(line 1, column \d+\) and \d+ more errors$/);
+    expect(res.error).not.toContain("checkstack-script-");
+    expect(res.stack ?? "").not.toContain("checkstack-script-");
+  });
+
+  it("names a missing package without the scratch path", async () => {
+    const res = await defaultEsmScriptRunner.run({
+      script: 'import x from "definitely-not-installed-pkg";\nexport default x;',
+      context: {},
+      timeoutMs: 15_000,
+    });
+    expect(res.error).toBeDefined();
+    expect(res.error).not.toContain("checkstack-script-");
+    expect(`${res.error}${res.stack ?? ""}${res.stderr}`).not.toMatch(/checkstack-script-/);
   });
 });
 

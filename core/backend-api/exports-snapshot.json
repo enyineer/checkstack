@@ -810,6 +810,7 @@
       "sandboxPolicySchema": "const",
       "sanitizeEmailHtml": "function",
       "sanitizeOAuthReturnUrl": "function",
+      "scrubScratchPaths": "function",
       "secret": "function",
       "serializeTDigest": "function",
       "set": "function",
