@@ -15,20 +15,21 @@ import {
   type CollectorConfigEntry,
   type HealthcheckSignalStatuses,
   type RunStats,
-  stripEphemeralFields,
   selectEffectiveRunSlices,
   isSourceSliceEffective,
   runSliceKeyOf,
   type RunSliceKey,
 } from "@checkstack/healthcheck-common";
 import {
-  postProcessCollectorResult,
-  runMessage,
-} from "./collector-post-process";
-import {
   assertValidAssertionSets,
   normalizedEntries,
 } from "./assertion-sets";
+import { gradeSatelliteResult } from "./satellite-grading";
+import {
+  liftRunCaptures,
+  readRunCaptures,
+  storeRunCaptures,
+} from "./run-capture-store";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import type { SettingsService } from "@checkstack/backend-api";
@@ -2548,6 +2549,11 @@ export class HealthCheckService {
   /**
    * Get a single health check run by its ID.
    */
+  /** The raw responses captured for a run (no authorization; see router). */
+  async getRunCaptures(props: { runId: string }) {
+    return readRunCaptures({ db: this.db, runId: props.runId });
+  }
+
   async getRunById(props: { runId: string }) {
     const run = await this.db
       .select()
@@ -3259,12 +3265,6 @@ export class HealthCheckService {
   }> {
     const { configId, result } = props;
 
-    const resultRecord = result
-      ? ({ ...result } as Record<string, unknown>)
-      : {};
-
-    let status = props.status;
-
     // Resolve the config once: its NAME (for the notification the shared
     // post-run path sends) and its collector entries (for assertion eval).
     const [configRow] = await this.db
@@ -3276,63 +3276,12 @@ export class HealthCheckService {
       .where(eq(healthCheckConfigurations.id, configId));
     const configName = configRow?.name;
 
-    const metadata = resultRecord.metadata as
-      | Record<string, unknown>
-      | undefined;
-    const collectorsMeta = metadata?.collectors as
-      | Record<string, Record<string, unknown>>
-      | undefined;
-    if (collectorsMeta && Object.keys(collectorsMeta).length > 0) {
-      const entries: CollectorConfigEntry[] = configRow?.collectors ?? [];
-
-      let runVerdict: "healthy" | "degraded" | "unhealthy" = "healthy";
-      let firstFailure: string | undefined;
-      const nextCollectorsMeta: Record<string, Record<string, unknown>> = {
-        ...collectorsMeta,
-      };
-      for (const entry of entries) {
-        const entryResult = nextCollectorsMeta[entry.id];
-        if (!entryResult || typeof entryResult !== "object") continue;
-        // A transport error on the satellite: unhealthy, rules not graded.
-        if (typeof entryResult._collectorError === "string") {
-          runVerdict = "unhealthy";
-          continue;
-        }
-        // The SAME post-processing as the local executor: rules (labels
-        // from the result contract), capture before stripping, ephemeral
-        // stripping. Satellites send raw results.
-        const processed = postProcessCollectorResult({
-          entry,
-          registered: this.collectorRegistry.getCollector(entry.collectorId),
-          result: entryResult,
-        });
-        nextCollectorsMeta[entry.id] = processed.stored;
-        if (processed.verdict !== "healthy") {
-          if (
-            runVerdict === "healthy" ||
-            (runVerdict === "degraded" && processed.verdict === "unhealthy")
-          ) {
-            runVerdict = processed.verdict;
-            firstFailure = processed.failureMessage;
-          }
-        }
-      }
-
-      resultRecord.metadata = { ...metadata, collectors: nextCollectorsMeta };
-
-      // Mirror the local executor: failed rules downgrade a run the
-      // satellite reported healthy to their worst severity.
-      if (runVerdict !== "healthy" && status === "healthy") {
-        status = runVerdict;
-        resultRecord.status = status;
-        resultRecord.message = runMessage({
-          verdict: runVerdict,
-          errorMessage: firstFailure,
-          latencyMs: 0,
-        });
-      }
-    }
-
+    const { status, resultRecord } = gradeSatelliteResult({
+      status: props.status,
+      result,
+      entries: configRow?.collectors ?? [],
+      collectorRegistry: this.collectorRegistry,
+    });
     return { status, resultRecord, configName };
   }
 
@@ -3361,22 +3310,39 @@ export class HealthCheckService {
       environmentId,
       status,
       latencyMs,
-      result,
       sourceId,
       sourceLabel,
       executedAt,
     } = props;
+    // Same lift as the shared post-run path: the run row never carries a raw
+    // response; captures go to health_check_run_captures.
+    const { result, captures } = liftRunCaptures(props.result);
     await this.db.transaction(async (tx) => {
-      await tx.insert(healthCheckRuns).values({
-        configurationId: configId,
-        systemId,
-        status,
-        latencyMs,
-        result,
-        sourceId,
-        sourceLabel,
-        environmentId,
-      });
+      const [inserted] = await tx
+        .insert(healthCheckRuns)
+        .values({
+          configurationId: configId,
+          systemId,
+          status,
+          latencyMs,
+          result,
+          sourceId,
+          sourceLabel,
+          environmentId,
+        })
+        .returning({ id: healthCheckRuns.id });
+      if (captures && inserted) {
+        await storeRunCaptures({
+          db: tx,
+          runId: inserted.id,
+          configurationId: configId,
+          systemId,
+          environmentId,
+          sourceId,
+          status,
+          captures,
+        });
+      }
       await incrementHourlyAggregate({
         db: tx,
         systemId,

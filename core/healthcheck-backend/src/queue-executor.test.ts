@@ -36,6 +36,7 @@ import {
   z,
 } from "@checkstack/backend-api";
 import { mock } from "bun:test";
+import { healthResultString } from "@checkstack/healthcheck-common";
 
 // Helper to create mock health check registry with createClient pattern
 const createMockRegistry = (): HealthCheckRegistry => ({
@@ -1879,5 +1880,181 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     // Healthy slices never touch the lane, so a full lane doesn't defer them.
     expect(collectorRan).toBe(true);
     expect(runInserted).toBe(true);
+  });
+});
+
+describe("executeHealthCheckJob - run captures", () => {
+  async function runOnce({ statusCode }: { statusCode: number }) {
+    const mockDb = createMockDb();
+    const mockQueueManager = createMockQueueManager();
+    const mockCatalogClient = createMockCatalogClient();
+    (mockCatalogClient.getSystem as any) = mock(async () => ({
+      id: "system-1",
+      name: "web-01",
+    }));
+
+    let selectCallCount = 0;
+    (mockDb.select as any) = mock(() => {
+      selectCallCount++;
+      if (selectCallCount === 1) {
+        return {
+          from: mock(() => ({
+            innerJoin: mock(() => ({
+              where: mock(() =>
+                Promise.resolve([
+                  {
+                    configId: "config-1",
+                    configName: "checkout",
+                    strategyId: "test-strategy",
+                    config: { timeout: 5000 },
+                    collectors: [
+                      {
+                        id: "col-1",
+                        collectorId: "test-collector",
+                        config: {},
+                        assertions: [
+                          { field: "code", operator: "equals", value: 200 },
+                        ],
+                      },
+                    ],
+                    interval: 45,
+                    enabled: true,
+                    paused: false,
+                    includeLocal: true,
+                    satelliteIds: [],
+                  },
+                ]),
+              ),
+            })),
+          })),
+        };
+      }
+      return {
+        from: mock(() => ({
+          innerJoin: mock(() => ({
+            where: mock(() => Promise.resolve([])),
+          })),
+        })),
+      };
+    });
+
+    const insertedValues: Record<string, unknown>[] = [];
+    (mockDb.insert as any) = mock(() => ({
+      values: mock((vals: Record<string, unknown>) => {
+        insertedValues.push(vals);
+        return Object.assign(Promise.resolve(), {
+          onConflictDoUpdate: mock(() => Promise.resolve()),
+          onConflictDoNothing: mock(() => Promise.resolve()),
+          returning: mock(() => Promise.resolve([{ id: "run-1" }])),
+        });
+      }),
+    }));
+    const deletes: unknown[] = [];
+    (mockDb.delete as any) = mock((table: unknown) => {
+      deletes.push(table);
+      return { where: mock(() => Promise.resolve()) };
+    });
+
+    const resultSchema = z.object({
+      code: z.number(),
+      body: healthResultString({ "x-ephemeral": true }),
+    });
+    const mockCollectorRegistry = {
+      getCollector: mock(() => ({
+        collector: {
+          id: "test-collector",
+          execute: mock(async () => ({
+            result: { code: statusCode, body: "<h1>hello</h1>" },
+          })),
+          config: new Versioned({ version: 1, schema: z.object({}) }),
+          result: new Versioned({ version: 1, schema: resultSchema }),
+          mergeResult: mock(() => ({})),
+        },
+      })),
+      getCollectors: mock(() => []),
+    };
+
+    const queue =
+      mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
+    let capturedHandler:
+      | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+      | undefined;
+    (queue.consume as any) = mock(
+      async (
+        handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
+      ) => {
+        capturedHandler = handler;
+      },
+    );
+
+    await setupHealthCheckWorker({
+      db: mockDb as unknown as Parameters<
+        typeof setupHealthCheckWorker
+      >[0]["db"],
+      advisoryLock: mockAdvisoryLock,
+      registry: createMockRegistry(),
+      collectorRegistry: mockCollectorRegistry as unknown as Parameters<
+        typeof setupHealthCheckWorker
+      >[0]["collectorRegistry"],
+      logger: createMockLogger(),
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
+      signalService: createMockSignalService(),
+      catalogClient: mockCatalogClient as unknown as Parameters<
+        typeof setupHealthCheckWorker
+      >[0]["catalogClient"],
+      getEmitHook: () => undefined,
+      cache: passthroughCache,
+      slowCheckRuntime: null,
+    });
+    await capturedHandler?.({
+      data: { configId: "config-1", systemId: "system-1", environmentId: null },
+    }).catch(() => {});
+
+    const runInsert = insertedValues.find(
+      (vals) => "status" in vals && "result" in vals && "latencyMs" in vals,
+    );
+    const captureInsert = insertedValues.find(
+      (vals) => "captures" in vals && "runId" in vals,
+    );
+    return { runInsert, captureInsert, deletes };
+  }
+
+  it("lifts the raw response out of the run row into a capture row", async () => {
+    const { runInsert, captureInsert } = await runOnce({ statusCode: 500 });
+    expect(runInsert?.status).toBe("unhealthy");
+    const entry = (
+      runInsert?.result as {
+        metadata: { collectors: Record<string, Record<string, unknown>> };
+      }
+    ).metadata.collectors["col-1"];
+    // Neither the transient capture nor the ephemeral body reach the run row.
+    expect(entry).not.toHaveProperty("_capture");
+    expect(entry).not.toHaveProperty("body");
+    expect(captureInsert).toMatchObject({
+      runId: "run-1",
+      configurationId: "config-1",
+      systemId: "system-1",
+      healthy: false,
+      captures: {
+        "col-1": {
+          sections: [{ kind: "body", field: "body", text: "<h1>hello</h1>" }],
+        },
+      },
+    });
+  });
+
+  it("a healthy run's capture replaces the previous healthy capture of the slice", async () => {
+    const { captureInsert, deletes } = await runOnce({ statusCode: 200 });
+    expect(captureInsert).toMatchObject({ runId: "run-1", healthy: true });
+    // The previous healthy capture of the slice is deleted first.
+    expect(deletes.length).toBeGreaterThan(0);
+  });
+
+  it("a failing run never deletes another capture", async () => {
+    const { deletes } = await runOnce({ statusCode: 503 });
+    expect(deletes).toEqual([]);
   });
 });

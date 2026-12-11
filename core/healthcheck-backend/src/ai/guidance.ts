@@ -21,6 +21,12 @@ export const ONBOARDING_INSTRUCTION =
   "own. If you do not know what the endpoint returns, call " +
   "{{tool:ai.probeUrl}} first and assert on the real response rather than a " +
   "guess. " +
+  "Test a draft before proposing it: {{tool:healthcheck.testNow}} runs it " +
+  "once (from the core, or from a satelliteId), saves nothing, and returns " +
+  "the verdict, every rule's outcome and the raw response. If a rule fails " +
+  "because the assertion was wrong, fix the draft and test again; only " +
+  "propose a check that does what the operator expects. When editing a saved " +
+  "check, pass existingConfigurationId so its stored secrets are used. " +
   "A health check does not run until it is assigned to a system, so finish " +
   "the job in the same flow: resolve the target system's id with " +
   "{{tool:catalog.listSystems}} (create it with {{tool:catalog.createSystem}} " +
