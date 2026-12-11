@@ -120,7 +120,7 @@ The first execution kicks off within a few seconds:
 
 1. Open **Systems** and click the `Payments API` system. Its page opens at `/systems/<id>`.
 2. Open the **Checks** tab (`/systems/<id>/checks`). It lists the new health check, which shows a result once the first run completes. The tab's count turns red ("1/1") while the check fails.
-3. Click the check name to see the run history, a latency chart, and per-check-item charts (`/systems/<id>/health-checks/<configId>`).
+3. Click the check name to see the run history, a latency chart, and per-check-item charts (`/health-checks/<configId>/systems/<id>`).
 
 If the result is unhealthy, the detail panel surfaces the error message returned by the check item (HTTP status, timeout, connection refused, and so on).
 

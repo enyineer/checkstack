@@ -74,7 +74,7 @@ export const HealthCheckRunsPanel: React.FC<{
         navigate(
           resolveRoute(healthcheckRoutes.routes.historyRun, {
             systemId: run.systemId,
-            configurationId: run.configurationId,
+            configId: run.configurationId,
             runId: run.id,
           }),
         )

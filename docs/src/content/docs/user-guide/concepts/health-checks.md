@@ -531,7 +531,7 @@ The platform notification defaults that every assignment inherits unless it sets
 
 | Elsewhere | What you do there |
 |-----------|-------------------|
-| **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/systems/<id>/health-checks/<configId>`), and a run for its full result. |
+| **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/health-checks/<configId>/systems/<id>`, under **Monitors > Health checks** like every other run view), and a run for its full result. |
 | **Health check editor** (`/health-checks/<configId>`) | Attach the check to a system and override its settings for that system under **Where it runs**. |
 
 ## Where to go next

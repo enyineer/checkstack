@@ -85,7 +85,7 @@ One page with one **Save** for a new check (`/health-checks/new`) and an existin
 
 ### Health check history and runs
 
-Open a check from a system's **Checks** tab for its history on that system (`/systems/<id>/health-checks/<configId>`). The chart re-aggregates on the fly across raw/hourly/daily storage tiers (see [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/)), so the same page works for "the last hour" and "the last year". Click a point or a row to open a single run (`.../runs/<runId>`) with the strategy-specific result payload (status code, stdout/stderr, query result, ...) plus latency and timestamp.
+Open a check from a system's **Checks** tab for its history on that system (`/health-checks/<configId>/systems/<id>`, under **Monitors > Health checks**). The chart re-aggregates on the fly across raw/hourly/daily storage tiers (see [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/)), so the same page works for "the last hour" and "the last year". Click a point or a row to open a single run (`.../runs/<runId>`) with the strategy-specific result payload (status code, stdout/stderr, query result, ...) plus latency and timestamp.
 
 ### SLOs
 

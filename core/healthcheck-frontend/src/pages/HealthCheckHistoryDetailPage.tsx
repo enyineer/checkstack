@@ -19,7 +19,6 @@ import {
 import {
   CatalogApi,
   catalogResourceTypes,
-  catalogRoutes,
   catalogSystemTarget,
 } from "@checkstack/catalog-common";
 import { followRef } from "@checkstack/notification-common";
@@ -82,9 +81,13 @@ import { getAdjacentRun } from "../components/runHistorySelection.logic";
 import { runHistoryHeading } from "../components/run-subjects.logic";
 
 const HealthCheckHistoryDetailPageContent = () => {
-  const { systemId, configurationId, runId } = useParams<{
+  const {
+    systemId,
+    configId: configurationId,
+    runId,
+  } = useParams<{
     systemId: string;
-    configurationId: string;
+    configId: string;
     runId?: string;
   }>();
 
@@ -185,8 +188,13 @@ const HealthCheckHistoryDetailPageContent = () => {
   );
   const checkName = configuration?.name ?? data?.runs[0]?.configurationName;
   const heading = runHistoryHeading({ checkName, systemName: system?.name });
-  useBreadcrumbLabel({ routeId: catalogRoutes.routes.systemDetail.id, label: system?.name });
-  useBreadcrumbLabel({ routeId: healthcheckRoutes.routes.historyDetail.id, label: checkName });
+  // Health checks > <check> > Runs on <system> > Run: the page lives under
+  // the check (UX re-check N6), so the system is named in the last crumb.
+  useBreadcrumbLabel({ routeId: healthcheckRoutes.routes.edit.id, label: checkName });
+  useBreadcrumbLabel({
+    routeId: healthcheckRoutes.routes.historyDetail.id,
+    label: system?.name ? `Runs on ${system.name}` : undefined,
+  });
 
   const pageRuns = useMemo(
     () => (data?.runs ?? []) as HealthCheckRunDetailed[],
@@ -248,7 +256,7 @@ const HealthCheckHistoryDetailPageContent = () => {
       navigate(
         resolveRoute(healthcheckRoutes.routes.historyRun, {
           systemId: systemId ?? "",
-          configurationId: configurationId ?? "",
+          configId: configurationId ?? "",
           runId: nextRunId,
         }),
       );
@@ -261,7 +269,7 @@ const HealthCheckHistoryDetailPageContent = () => {
     navigate(
       resolveRoute(healthcheckRoutes.routes.historyDetail, {
         systemId: systemId ?? "",
-        configurationId: configurationId ?? "",
+        configId: configurationId ?? "",
       }),
       { replace: true },
     );

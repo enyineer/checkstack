@@ -89,7 +89,7 @@ function AnomalyRow({
 
   const detailLink = resolveRoute(healthcheckRoutes.routes.historyDetail, {
     systemId,
-    configurationId: anomaly.configurationId,
+    configId: anomaly.configurationId,
   });
 
   const StateIcon = isDrift

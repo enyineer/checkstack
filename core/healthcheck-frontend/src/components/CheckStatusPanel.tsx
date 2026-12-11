@@ -105,7 +105,7 @@ export function CheckStatusPanel({
                     <Link
                       to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                         systemId: row.systemId,
-                        configurationId,
+                        configId: configurationId,
                       })}
                       className="font-medium text-primary hover:underline"
                       aria-label={`Runs on ${row.systemName}`}
@@ -133,7 +133,7 @@ export function CheckStatusPanel({
                   <Link
                     to={resolveRoute(healthcheckRoutes.routes.historyRun, {
                       systemId: run.systemId,
-                      configurationId,
+                      configId: configurationId,
                       runId: run.id,
                     })}
                     className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-surface-inset"

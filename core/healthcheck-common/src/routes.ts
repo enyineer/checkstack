@@ -6,17 +6,17 @@ import {
   settingsRouteMap,
 } from "@checkstack/common";
 import type { LegacyRedirect } from "@checkstack/frontend-api";
-import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthCheckSettingsPage } from "./settings";
 
 /**
- * Route definitions for the healthcheck plugin. The health check index and
- * editor live at `/health-checks`; a system's health check and run pages live
- * under the system's URL (`/systems/:systemId/health-checks/...`); the
- * platform defaults at `/settings/health-checks` (from `healthCheckSettingsPage`).
+ * Route definitions for the healthcheck plugin. Every health check page lives
+ * at `/health-checks` (Monitors > Health checks): the index, the editor, a
+ * check's runs and one check's run history on one system
+ * (`/health-checks/:configId/systems/:systemId`), so opening a run never moves
+ * the user to the Systems area (UX re-check N6). The platform defaults live at
+ * `/settings/health-checks` (from `healthCheckSettingsPage`).
  */
 export const healthcheckRoutes = mergeRoutes(
-  mergeRoutes(
     createRoutes(
       "healthcheck",
       {
@@ -53,29 +53,20 @@ export const healthcheckRoutes = mergeRoutes(
           ia: { parentRoute: "config", label: "Runs" },
           legacy: ["/healthcheck/history"],
         },
+        // One check's run history on one system, and a run selected in it.
+        // Old URLs (under the system, and the pre-IA ones) name the check
+        // `configurationId`, so they redirect through `healthcheckLegacyRedirects`.
+        historyDetail: {
+          path: "/:configId/systems/:systemId",
+          ia: { parentRoute: "edit", label: "Runs" },
+        },
+        historyRun: {
+          path: "/:configId/systems/:systemId/runs/:runId",
+          ia: { parentRoute: "historyDetail", label: "Run" },
+        },
       },
       { mount: "/health-checks" },
     ),
-    createRoutes(
-      "healthcheck",
-      {
-        historyDetail: {
-          path: "/:systemId/health-checks/:configurationId",
-          ia: {
-            parentRoute: catalogRoutes.routes.systemDetail,
-            label: "Health check",
-          },
-          legacy: ["/healthcheck/history/:systemId/:configurationId"],
-        },
-        historyRun: {
-          path: "/:systemId/health-checks/:configurationId/runs/:runId",
-          ia: { parentRoute: "historyDetail", label: "Run" },
-          legacy: ["/healthcheck/history/:systemId/:configurationId/:runId"],
-        },
-      },
-      { mount: "/systems" },
-    ),
-  ),
   settingsRouteMap(healthCheckSettingsPage),
 );
 
@@ -96,13 +87,55 @@ export function healthChecksIndexLegacyTarget({
   return resolveRoute(healthcheckRoutes.routes.healthChecks);
 }
 
+/** Old run-history URLs: they named the check `configurationId`. */
+const runHistoryRedirect = ({
+  from,
+  withRun,
+}: {
+  from: string;
+  withRun: boolean;
+}): LegacyRedirect => ({
+  from,
+  to: ({ params, search }) => {
+    const base = {
+      configId: params.configurationId ?? "",
+      systemId: params.systemId ?? "",
+    };
+    const path = withRun
+      ? resolveRoute(healthcheckRoutes.routes.historyRun, {
+          ...base,
+          runId: params.runId ?? "",
+        })
+      : resolveRoute(healthcheckRoutes.routes.historyDetail, base);
+    const query = search.toString();
+    return query === "" ? path : `${path}?${query}`;
+  },
+});
+
 /**
  * Query-aware redirects of old health check URLs (registered by
  * healthcheck-frontend as `FrontendPlugin.redirects`, checked by
  * `scripts/ia-redirect-table`). The pre-IA index keeps its plain rename
- * except for `?tab=configure`, which now lives in Settings.
+ * except for `?tab=configure`, which now lives in Settings; the run-history
+ * pages moved from under the system to under the check.
  */
 export const healthcheckLegacyRedirects: readonly LegacyRedirect[] = [
+  runHistoryRedirect({
+    from: "/systems/:systemId/health-checks/:configurationId",
+    withRun: false,
+  }),
+  runHistoryRedirect({
+    from: "/systems/:systemId/health-checks/:configurationId/runs/:runId",
+    withRun: true,
+  }),
+  runHistoryRedirect({
+    from: "/healthcheck/history/:systemId/:configurationId",
+    withRun: false,
+  }),
+  runHistoryRedirect({
+    from: "/healthcheck/history/:systemId/:configurationId/:runId",
+    withRun: true,
+  }),
   {
     from: "/healthcheck/config",
     to: ({ search }) => {

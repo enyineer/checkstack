@@ -68,7 +68,7 @@ export function deriveAnomalyTriageDrafts({
       environmentId,
       href: resolveRoute(healthcheckRoutes.routes.historyDetail, {
         systemId: row.systemId,
-        configurationId: row.configurationId,
+        configId: row.configurationId,
       }),
       accessRule: linkRule,
     };

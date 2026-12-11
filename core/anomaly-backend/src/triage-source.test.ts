@@ -37,7 +37,7 @@ describe("deriveAnomalyTriageDrafts", () => {
       title: "Anomaly detected",
       detail: "latencyMs",
       since: "2026-06-01T10:00:00.000Z",
-      href: "/systems/sys-1/health-checks/cfg-1",
+      href: "/health-checks/cfg-1/systems/sys-1",
     });
   });
 

@@ -635,22 +635,18 @@
   },
   {
    "id": "healthcheck.historyDetail",
-   "path": "/systems/:systemId/health-checks/:configurationId",
-   "legacy": [
-    "/healthcheck/history/:systemId/:configurationId"
-   ],
+   "path": "/health-checks/:configId/systems/:systemId",
+   "legacy": [],
    "chrome": "app",
    "listed": false,
    "placement": {
-    "parentRoute": "catalog.systemDetail"
+    "parentRoute": "healthcheck.edit"
    }
   },
   {
    "id": "healthcheck.historyRun",
-   "path": "/systems/:systemId/health-checks/:configurationId/runs/:runId",
-   "legacy": [
-    "/healthcheck/history/:systemId/:configurationId/:runId"
-   ],
+   "path": "/health-checks/:configId/systems/:systemId/runs/:runId",
+   "legacy": [],
    "chrome": "app",
    "listed": false,
    "placement": {

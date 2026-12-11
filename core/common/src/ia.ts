@@ -224,7 +224,7 @@ export function iaNodeLanding(id: IaNodeId): string | undefined {
  * by `check:ia`.
  */
 export const RESERVED_MOUNTS = {
-  "/systems": ["catalog", "dependency", "healthcheck", "incident", "maintenance"],
+  "/systems": ["catalog", "dependency", "incident", "maintenance"],
   "/monitors": [],
   "/health-checks": ["healthcheck"],
   "/slos": ["slo"],

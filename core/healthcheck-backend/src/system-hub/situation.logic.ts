@@ -99,7 +99,7 @@ function checkHref({
 }): string {
   return resolveRoute(healthcheckRoutes.routes.historyDetail, {
     systemId,
-    configurationId,
+    configId: configurationId,
   });
 }
 

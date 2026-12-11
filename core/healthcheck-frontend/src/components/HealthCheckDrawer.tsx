@@ -369,7 +369,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               <Link
                 to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                   systemId,
-                  configurationId: item.configurationId,
+                  configId: item.configurationId,
                 })}
                 className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
               >
@@ -601,7 +601,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   <Link
                     to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                       systemId,
-                      configurationId: item.configurationId,
+                      configId: item.configurationId,
                     })}
                     className="text-sm text-primary hover:underline"
                   >
@@ -630,7 +630,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 <Link
                   to={resolveRoute(healthcheckRoutes.routes.historyRun, {
                     systemId,
-                    configurationId: item.configurationId,
+                    configId: item.configurationId,
                     runId: detailRunId,
                   })}
                   className="flex shrink-0 items-center gap-1 text-sm text-primary hover:underline"

@@ -157,7 +157,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
       name: "healthcheck-run-history",
       // Deep-link a selected run (trailing path segment) so the master-detail
       // shows the run's charts on the right instead of the empty placeholder.
-      route: `/systems/${refs.systemId}/health-checks/${refs.configurationId}/runs/${refs.historyRunId}`,
+      route: `/health-checks/${refs.configurationId}/systems/${refs.systemId}/runs/${refs.historyRunId}`,
       preActions: async (page) => {
         await page
           .getByRole("tab", { name: /chart/i })

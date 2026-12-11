@@ -195,8 +195,13 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ],
   ["/healthcheck/config/c1/edit", "/health-checks/c1"],
   ["/healthcheck/history", "/health-checks/runs"],
-  ["/healthcheck/history/s1/c1", "/systems/s1/health-checks/c1"],
-  ["/healthcheck/history/s1/c1/r1", "/systems/s1/health-checks/c1/runs/r1"],
+  ["/healthcheck/history/s1/c1", "/health-checks/c1/systems/s1"],
+  ["/healthcheck/history/s1/c1/r1", "/health-checks/c1/systems/s1/runs/r1"],
+  // The run history moved from under the system to under the check (UX
+  // re-check N6); the query string survives.
+  ["/systems/s1/health-checks/c1", "/health-checks/c1/systems/s1"],
+  ["/systems/s1/health-checks/c1/runs/r1", "/health-checks/c1/systems/s1/runs/r1"],
+  ["/systems/s1/health-checks/c1?page=2", "/health-checks/c1/systems/s1?page=2"],
   ["/incident/", "/incidents"],
   // The manage page folded into the index; the query (`systemId`, `action`)
   // is kept so the create editor still opens.

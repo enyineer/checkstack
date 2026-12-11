@@ -74,8 +74,10 @@ The old system detail page is now the system page with tabs (Overview, Checks, S
 /healthcheck/config/create                          ->  /health-checks/new
 /healthcheck/config/<configId>/edit                 ->  /health-checks/<configId>
 /healthcheck/history                                ->  /health-checks/runs
-/healthcheck/history/<systemId>/<configId>          ->  /systems/<systemId>/health-checks/<configId>
-/healthcheck/history/<systemId>/<configId>/<runId>  ->  /systems/<systemId>/health-checks/<configId>/runs/<runId>
+/healthcheck/history/<systemId>/<configId>          ->  /health-checks/<configId>/systems/<systemId>
+/healthcheck/history/<systemId>/<configId>/<runId>  ->  /health-checks/<configId>/systems/<systemId>/runs/<runId>
+/systems/<systemId>/health-checks/<configId>        ->  /health-checks/<configId>/systems/<systemId>
+/systems/<systemId>/health-checks/<configId>/runs/<runId>  ->  /health-checks/<configId>/systems/<systemId>/runs/<runId>
 /slo, /slo/config, /slos/config                     ->  /slos
 /slo/config?action=create (also /slos/config)       ->  /slos?action=create
 /slo/<id>, /slo/config/<id>                         ->  /slos/<id>
