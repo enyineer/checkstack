@@ -22,7 +22,7 @@ Three rules decide when you are notified:
 2. **Recovery time.** When it passes again it is recovering. It closes after it stayed healthy for the recovery time (each kind sets its own; for a periodic check it is about two runs, between 2 and 30 minutes), and you get one "recovered" message. Failing again inside that time continues the same problem: no new message.
 3. **Flapping.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it closed, the same problem reopens as **Flapping** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
 
-A problem that gets worse sends an "escalated" message. During a maintenance window the problems it covers are silent: a problem that opens during the window sends nothing for its whole life, and if the window ends while it is still open you get one "still open" message.
+A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Suppress notifications**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message.
 
 ## The problems page
 
@@ -38,6 +38,8 @@ Every notification about a problem links to its page, `/problems/<id>`. It shows
 - **What happened**: what was known when it opened next to what is known now (or when it closed).
 - **Timeline**: every step, such as opened, passed again, came back and closed.
 - **Linked**: objects linked to it, such as an incident.
+
+With the right access, the header offers **Open incident** (a draft about the affected system, with the problem linked) and **Link to incident** (link it to an open incident). A linked problem's lifecycle shows on the incident timeline as internal updates.
 - **Earlier occurrences**: earlier problems of the same thing.
 
 ## Retention

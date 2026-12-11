@@ -110,22 +110,30 @@ revoked"), so the override is never a mystery.
 
 People hear about a incident when they follow it, one of its affected systems, a group those systems belong to, or every incident (the **Follow incidents** button in the **Incidents** list header), and have not muted it. Use the **Follow** button on a row of the list or in the incident page header to follow one incident on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
+## Problems behind an incident
+
+An incident can be opened from a [problem](/checkstack/user-guide/concepts/problems/): **Open incident** on the problem page pre-fills a draft about the affected system ("Payments degraded", or "unavailable" for a critical problem) with a matching severity. Problems are linked to the incident when you open it from them, when you link them by hand (**Link to incident** on the problem page) and when the incident's suppression silences them.
+
+- The incident page lists its **Linked problems** with their current state. Only people who can read a problem see it; a status-page reader never does.
+- The problem page lists the incidents it is linked to, to people who can read the incident.
+- Each linked problem's lifecycle (came back, recovered, still open) is added to the incident timeline as an **internal** update. Internal updates never notify followers and never appear on status pages, and the incident's own status never changes because of a problem.
+- The public title and updates stay about the affected systems; the problem and its check names are named only in internal updates.
+
 ## Suppress notifications
 
-Active incidents carry a **suppress notifications** toggle. When enabled, the platform silences a defined set of notifications for the systems attached to that incident, for the lifetime of the active incident.
+Active incidents carry a **suppress notifications** toggle. When enabled, [problems](/checkstack/user-guide/concepts/problems/) on the incident's systems that START while the incident is active are silent for their whole life. The rule is "you hear the end of what you heard the start of":
 
-What suppression covers:
-
-- Health-state-change notifications for systems on this incident (the executor checks for an active, suppressed incident before firing).
-- Dependency cascade notifications that would otherwise fan out from a system on this incident.
+- A problem that starts and ends during the incident sends nothing.
+- A problem that starts during the incident and is still going when you resolve it (or switch suppression off, or remove its system) sends one "still open" message.
+- A problem announced before the incident still sends its "recovered" message; only its "got worse" messages are skipped.
+- Dependency cascade notifications that would fan out from a system on this incident are skipped.
 
 What suppression does *not* cover:
 
 - Notifications about the incident itself (created, status-changed, resolved). Those are the whole point of having an incident; silencing them would defeat the purpose.
-- Notifications dispatched from plugins that do not consult the suppression check. Most bundled plugins do, but custom plugins might not.
-- Anything outside the healthcheck and dependency notification paths.
+- Notifications dispatched by plugins outside the problems platform.
 
-Suppression is active-only. The moment you transition the incident to `resolved`, the filter lifts and notifications resume.
+Every problem the incident silences is linked to it and listed under **Linked problems** on the incident page.
 
 > [!TIP]
 > The typical pattern: open the incident, attach affected systems, enable Suppress notifications. The team is now reading the incident timeline for updates instead of getting paged on every flap. When the fix is deployed and you transition to `monitoring`, leave suppression on until you mark `resolved`.

@@ -141,17 +141,17 @@ Incident and maintenance updates stay in one thread on Slack and Telegram (and r
 
 ## Silencing
 
-Notifications honour two suppression sources for the systems they affect:
+Two suppression sources silence the [problems](/checkstack/user-guide/concepts/problems/) of the systems they affect:
 
 - An **active incident** with `suppressNotifications: true` attached to the system.
 - An **in-progress maintenance** with `suppressNotifications: true` attached to the system.
 
-When either match, the platform skips the notification. The relevant dispatch sites are the health-check executor (state transitions) and the dependency notification path (cascades). Suppression does not silence the incident or maintenance's own lifecycle events; those are the whole point of having them.
+A problem that starts while either covers its system is silent for its whole life; if it is still open when the silence ends you get one "still open" message. A problem announced before the silence still sends its "recovered" message. Dependency cascades from a silenced system are skipped too. Suppression does not silence the incident or maintenance's own lifecycle events; those are the whole point of having them.
 
 For the full contract see [Alert silencing](/checkstack/developer-guide/architecture/alert-silencing/). The how-to is [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 > [!NOTE]
-> Suppression is best-effort. If the silencing lookup itself errors (a network blip in a distributed setup), the platform fails open and delivers the notification anyway. Better to deliver a redundant alert than swallow a real one.
+> A silenced problem is checked again whenever the incident or maintenance changes and once a minute, so a missed change still ends in one "still open" message.
 
 ## How a notification flows
 
@@ -180,7 +180,7 @@ Roughly, end to end:
                                        log delivery attempt
 ```
 
-Silencing checks happen before followers are resolved; if a system is silenced, the executor that fired the event skips notification dispatch entirely.
+Silencing is decided when a problem opens, before followers are resolved: a silenced problem sends nothing until its silence ends.
 
 ## UI tour
 
