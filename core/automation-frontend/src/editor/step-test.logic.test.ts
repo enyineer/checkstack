@@ -4,6 +4,7 @@ import {
   describeStepTestResult,
   initialStepTestContextText,
   parseStepTestContext,
+  stepTestEnvelope,
 } from "./step-test.logic";
 
 describe("step test context", () => {
@@ -68,5 +69,26 @@ describe("describeStepTestResult", () => {
     expect(outcome.tone).toBe("error");
     expect(outcome.title).toContain("a real run would fail");
     expect(outcome.detail).toContain("id: expected string");
+  });
+});
+
+describe("stepTestEnvelope", () => {
+  const base: StepTestResult = { mode: "dryRun", executed: true, supportsDryRun: true, needsConfirmation: false };
+
+  it("a dry run passes with what it would send and the inputs as sections", () => {
+    const envelope = stepTestEnvelope({
+      result: { ...base, renderedConfig: { url: "x" }, dryRun: { summary: "Would POST to x", payload: { a: 1 } } },
+    });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.summary).toBe("Dry run succeeded. Would POST to x");
+    expect(envelope.sections.map((section) => section.label)).toEqual(["Would send", "Inputs"]);
+  });
+
+  it("a rejected artifact fails and labels the output as not recorded", () => {
+    const envelope = stepTestEnvelope({
+      result: { ...base, mode: "execute", artifact: { id: 1 }, artifactError: "id must be a string" },
+    });
+    expect(envelope.verdict).toBe("failed");
+    expect(envelope.sections[0]?.label).toBe("Output (rejected, not recorded)");
   });
 });
