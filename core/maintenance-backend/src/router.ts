@@ -381,14 +381,22 @@ export function createRouter({
     ),
 
     getMaintenanceWindowsForRange: os.getMaintenanceWindowsForRange.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Time-range overlap read (includes completed, excludes cancelled).
         // Not cached: the [from, to] budget window is caller-specific and the
         // per-system active cache does not model a historical range.
-        const maintenances = await service.getMaintenanceWindowsForRange({
+        const windows = await service.getMaintenanceWindowsForRange({
           systemIds: input.systemIds,
           from: input.from,
           to: input.to,
+        });
+        // The parentRecord gate authorized the SYSTEMS; a team-private
+        // maintenance on them is still hidden from callers who cannot read it
+        // (anonymous callers of this public endpoint included).
+        const maintenances = await keepReadableMaintenancesBySystem({
+          user: context.user,
+          auth: context.auth,
+          maintenancesBySystem: windows,
         });
         return { maintenances };
       },

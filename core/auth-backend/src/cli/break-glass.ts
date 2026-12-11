@@ -21,6 +21,7 @@ import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { pluginMetadata } from "@checkstack/auth-common";
 import * as schema from "../schema";
 import {
+  allowAnyLinkTarget,
   decideLinkRequests,
   listLinkRequests,
   recordIdentityAudit,
@@ -129,6 +130,8 @@ export async function runBreakGlass({
         ids: [command.requestId],
         decision: "approve",
         actorId: BREAK_GLASS_ACTOR,
+        // Shell access to the server: the operator may link onto anyone.
+        mayApproveForTarget: allowAnyLinkTarget,
       });
       print(`${result.id}: ${result.outcome}`);
       return result.outcome === "approved";

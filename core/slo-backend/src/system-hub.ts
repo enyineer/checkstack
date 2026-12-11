@@ -9,6 +9,8 @@ import {
   type SloStatus,
 } from "@checkstack/slo-common";
 
+import { readableObjectiveIds } from "./read-access";
+
 export const SLO_HUB_SOURCE_ID = "slo";
 
 /**
@@ -65,13 +67,25 @@ export function createSloHubContributor({
   return {
     sourceId: SLO_HUB_SOURCE_ID,
     access: { kind: "system", rule: sloAccess.slo.read },
-    readSituation: async ({ systemId }) => ({
-      accessible: true,
-      value: {
-        failing: buildSloFailing({
-          objectives: await getObjectivesForSystem(systemId),
-        }),
-      },
-    }),
+    readSituation: async ({ systemId, user, auth }) => {
+      // The trusted self-read returns every objective of the system; a
+      // team-private SLO stays hidden from callers who cannot read it.
+      const objectives = await getObjectivesForSystem(systemId);
+      const readable = await readableObjectiveIds({
+        user,
+        auth,
+        ids: objectives.map((entry) => entry.objective.id),
+      });
+      return {
+        accessible: true,
+        value: {
+          failing: buildSloFailing({
+            objectives: objectives.filter((entry) =>
+              readable.has(entry.objective.id),
+            ),
+          }),
+        },
+      };
+    },
   };
 }

@@ -500,6 +500,12 @@ export type LinkRequestDecisionOutcome =
   | "forbidden";
 
 /**
+ * The `mayApproveForTarget` of a caller with shell access to the server (the
+ * break-glass CLI): every target. Never pass it from an RPC handler.
+ */
+export const allowAnyLinkTarget = async (): Promise<boolean> => true;
+
+/**
  * Approve or deny link requests. Approval writes the account row, so the
  * identity's next sign-in resolves straight to the target user. Every
  * decision is audited with the actor (`cli` for the break-glass script).
@@ -509,7 +515,7 @@ export async function decideLinkRequests({
   ids,
   decision,
   actorId,
-  mayApproveForTarget = async () => true,
+  mayApproveForTarget,
   now = new Date(),
 }: {
   db: Db;
@@ -518,11 +524,13 @@ export async function decideLinkRequests({
   actorId: string;
   /**
    * Delegation guard: whether the actor may link an identity onto this target
-   * user (see `targetsBeyondCaller` in delegation.ts). Approval of a request
-   * whose target fails it is reported as `forbidden`; denying is always
-   * allowed. Defaults to allowed for the break-glass CLI.
+   * user (see `mayActAsUser` in delegation.ts). Approval of a request whose
+   * target fails it is reported as `forbidden`; denying is always allowed.
+   * REQUIRED, so a new caller cannot forget it and approve fail-open: the
+   * break-glass CLI (shell access to the server) passes an explicit
+   * `allowAnyTarget`.
    */
-  mayApproveForTarget?: (targetUserId: string) => Promise<boolean>;
+  mayApproveForTarget: (targetUserId: string) => Promise<boolean>;
   now?: Date;
 }): Promise<Array<{ id: string; outcome: LinkRequestDecisionOutcome }>> {
   const results: Array<{ id: string; outcome: LinkRequestDecisionOutcome }> =

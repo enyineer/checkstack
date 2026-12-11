@@ -33,6 +33,7 @@ import {
   resolveHistoryScope,
 } from "./history-access";
 import { withConfigurationNames } from "./run-names";
+import { keepReadableConfigurations } from "./system-read-filter";
 import {
   canReadConfigurationScope,
   canManageConfigurationByTeam,
@@ -508,9 +509,17 @@ export const createHealthCheckRouter = (opts: {
     }),
 
     getSystemConfigurations: os.getSystemConfigurations.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Redacted like every other UI config read - x-secret fields stripped.
-        return service.getSystemConfigurationsRedacted(input.systemId);
+        // The parent gate authorized the SYSTEM; a team-private check on it
+        // stays hidden from callers who cannot read it.
+        return keepReadableConfigurations({
+          user: context.user,
+          auth: context.auth,
+          configurations: await service.getSystemConfigurationsRedacted(
+            input.systemId,
+          ),
+        });
       },
     ),
 

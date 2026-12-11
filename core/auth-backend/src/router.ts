@@ -71,6 +71,8 @@ import {
   assertMayRemoveRoles,
   isWildcardOrService,
   mayActAsUser,
+  NO_TEAM_AUTHORITY,
+  type TeamAuthority,
 } from "./delegation";
 import { checkSignInLockout } from "./external-login";
 import {
@@ -1890,13 +1892,43 @@ export const createAuthRouter = (
     userId: string;
   }): Promise<boolean> => {
     if (isWildcardOrService(caller)) return true;
+    if (!caller || caller.type === "service") return false;
     const roleRows = await internalDb
       .select({ roleId: schema.userRole.roleId })
       .from(schema.userRole)
       .where(eq(schema.userRole.userId, userId));
     const targetRules = await resolveRoleRules(roleRows.map((r) => r.roleId));
-    return mayActAsUser({ caller, targetRules });
+    const [targetTeams, callerTeams] = await Promise.all([
+      loadTeamAuthority({ userId }),
+      // An application holds no user team membership or management.
+      caller.type === "user"
+        ? loadTeamAuthority({ userId: caller.id })
+        : Promise.resolve(NO_TEAM_AUTHORITY),
+    ]);
+    return mayActAsUser({ caller, callerTeams, targetRules, targetTeams });
   };
+
+  /** The teams a user is a member of and the teams they manage. */
+  async function loadTeamAuthority({
+    userId,
+  }: {
+    userId: string;
+  }): Promise<TeamAuthority> {
+    const [memberRows, managerRows] = await Promise.all([
+      internalDb
+        .select({ teamId: schema.userTeam.teamId })
+        .from(schema.userTeam)
+        .where(eq(schema.userTeam.userId, userId)),
+      internalDb
+        .select({ teamId: schema.teamManager.teamId })
+        .from(schema.teamManager)
+        .where(eq(schema.teamManager.userId, userId)),
+    ]);
+    return {
+      memberOf: memberRows.map((r) => r.teamId),
+      manages: managerRows.map((r) => r.teamId),
+    };
+  }
 
   const markEmailVerified = os.markEmailVerified.handler(
     async ({ input, context }) => {

@@ -35,6 +35,7 @@ import {
   applyExternalLogin,
   bindLinkIntent,
   createLinkIntent,
+  allowAnyLinkTarget,
   decideLinkRequests,
   listIdentityAuditEvents,
   listLinkRequests,
@@ -372,6 +373,7 @@ describe.skipIf(!isIntegrationEnabled())(
           ids: [request.id],
           decision: "approve",
           actorId: "admin-1",
+          mayApproveForTarget: allowAnyLinkTarget,
         });
         expect(results).toEqual([{ id: request.id, outcome: "approved" }]);
         expect(await accountsOf({ db, userId: user })).toEqual([
@@ -399,6 +401,7 @@ describe.skipIf(!isIntegrationEnabled())(
             ids: [request.id],
             decision: "deny",
             actorId: "admin-1",
+          mayApproveForTarget: allowAnyLinkTarget,
           }),
         ).toEqual([{ id: request.id, outcome: "not-pending" }]);
       });
@@ -412,6 +415,7 @@ describe.skipIf(!isIntegrationEnabled())(
           ids: [request.id],
           decision: "deny",
           actorId: "admin-1",
+          mayApproveForTarget: allowAnyLinkTarget,
         });
         const retry = await login({ db, email: "jane@example.com", accountId: "mallory" });
         expect(retry).toMatchObject({ kind: "link-request", status: "denied" });
@@ -581,7 +585,7 @@ describe.skipIf(!isIntegrationEnabled())(
         const other = await insertUser({ db, email: "other@example.com" });
         await login({ db, email: "other@example.com", accountId: "shared", providerId: "ldap" });
         const [request] = await listLinkRequests({ db, status: "pending", limit: 10 });
-        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a" });
+        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a", mayApproveForTarget: allowAnyLinkTarget });
         expect(await accountsOf({ db, userId: other })).toContain("ldap");
 
         const me = await insertUser({ db, email: "me@example.com" });
@@ -882,7 +886,7 @@ describe.skipIf(!isIntegrationEnabled())(
           emailVerified: true,
         });
         const [request] = await listLinkRequests({ db, status: "pending", limit: 10 });
-        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a" });
+        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a", mayApproveForTarget: allowAnyLinkTarget });
 
         const response = await fakeOAuthLogin({
           accountId: "gh-dev",

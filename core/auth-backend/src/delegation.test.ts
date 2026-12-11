@@ -4,8 +4,17 @@ import {
   assertCallerHoldsRules,
   assertMayRemoveRoles,
   mayActAsUser,
+  NO_TEAM_AUTHORITY,
   rulesNotHeldByCaller,
+  teamsNotHeldByCaller,
 } from "./delegation";
+
+import type { decideLinkRequests } from "./account-linking-store";
+
+const NO_TEAMS = {
+  callerTeams: NO_TEAM_AUTHORITY,
+  targetTeams: NO_TEAM_AUTHORITY,
+};
 
 const user = (accessRules: string[]): AuthUser =>
   ({ type: "user", id: "caller", accessRules, roles: [] }) as AuthUser;
@@ -130,40 +139,37 @@ describe("mayActAsUser (link approval / email vouching delegation guard)", () =>
   };
 
   it("a * administrator may act on an administrator", () => {
-    expect(mayActAsUser({ caller: user(["*"]), targetRules: ["*"] })).toBe(true);
+    expect(mayActAsUser({ caller: user(["*"]), targetRules: ["*"], ...NO_TEAMS })).toBe(true);
   });
 
   it("a trusted service may act on anyone", () => {
-    expect(mayActAsUser({ caller: service, targetRules: ["*"] })).toBe(true);
+    expect(mayActAsUser({ caller: service, targetRules: ["*"], ...NO_TEAMS })).toBe(true);
   });
 
   it("a delegated user manager may NOT act on an administrator", () => {
-    expect(mayActAsUser({ caller: delegated, targetRules: ["*"] })).toBe(false);
+    expect(mayActAsUser({ caller: delegated, targetRules: ["*"], ...NO_TEAMS })).toBe(false);
   });
 
   it("a delegated user manager may NOT act on a user holding rules they lack", () => {
     expect(
-      mayActAsUser({
-        caller: delegated,
-        targetRules: ["catalog.system.read", "catalog.system.manage"],
-      }),
+      mayActAsUser({ caller: delegated, targetRules: ["catalog.system.read", "catalog.system.manage"], ...NO_TEAMS }),
     ).toBe(false);
   });
 
   it("a delegated user manager may act on a user with a subset of their rules", () => {
     expect(
-      mayActAsUser({ caller: delegated, targetRules: ["catalog.system.read"] }),
+      mayActAsUser({ caller: delegated, targetRules: ["catalog.system.read"], ...NO_TEAMS }),
     ).toBe(true);
-    expect(mayActAsUser({ caller: delegated, targetRules: [] })).toBe(true);
+    expect(mayActAsUser({ caller: delegated, targetRules: [], ...NO_TEAMS })).toBe(true);
   });
 
   it("an API application is held to the same subset rule", () => {
-    expect(mayActAsUser({ caller: application, targetRules: ["*"] })).toBe(false);
-    expect(mayActAsUser({ caller: application, targetRules: [] })).toBe(true);
+    expect(mayActAsUser({ caller: application, targetRules: ["*"], ...NO_TEAMS })).toBe(false);
+    expect(mayActAsUser({ caller: application, targetRules: [], ...NO_TEAMS })).toBe(true);
   });
 
   it("an anonymous caller may act on nobody", () => {
-    expect(mayActAsUser({ caller: undefined, targetRules: [] })).toBe(false);
+    expect(mayActAsUser({ caller: undefined, targetRules: [], ...NO_TEAMS })).toBe(false);
   });
 });
 
@@ -184,5 +190,115 @@ describe("rulesNotHeldByCaller - level implication", () => {
         rules: ["a.thing.manage"],
       }),
     ).toEqual(["a.thing.manage"]);
+  });
+});
+
+describe("mayActAsUser - team authority of the target (M3)", () => {
+  const delegated = user(["auth.users.manage"]);
+  const payments = { memberOf: ["payments"], manages: ["payments"] };
+
+  it("a delegated user manager may NOT act on a team owner/manager they are not part of", () => {
+    // The exploit: T has default roles but owns and manages "Payments".
+    expect(
+      mayActAsUser({
+        caller: delegated,
+        callerTeams: NO_TEAM_AUTHORITY,
+        targetRules: [],
+        targetTeams: payments,
+      }),
+    ).toBe(false);
+  });
+
+  it("a plain team membership the caller lacks is refused too", () => {
+    expect(
+      mayActAsUser({
+        caller: delegated,
+        callerTeams: { memberOf: ["ops"], manages: [] },
+        targetRules: [],
+        targetTeams: { memberOf: ["payments"], manages: [] },
+      }),
+    ).toBe(false);
+  });
+
+  it("a caller who is a member may act on a fellow member, not on its manager", () => {
+    const callerTeams = { memberOf: ["payments"], manages: [] };
+    expect(
+      mayActAsUser({
+        caller: delegated,
+        callerTeams,
+        targetRules: [],
+        targetTeams: { memberOf: ["payments"], manages: [] },
+      }),
+    ).toBe(true);
+    expect(
+      mayActAsUser({
+        caller: delegated,
+        callerTeams,
+        targetRules: [],
+        targetTeams: payments,
+      }),
+    ).toBe(false);
+  });
+
+  it("a caller who manages the team holds both its membership and its management", () => {
+    expect(
+      mayActAsUser({
+        caller: delegated,
+        callerTeams: { memberOf: [], manages: ["payments"] },
+        targetRules: [],
+        targetTeams: payments,
+      }),
+    ).toBe(true);
+  });
+
+  it("an API application holds no team authority", () => {
+    const application: AuthUser = {
+      type: "application",
+      id: "app",
+      name: "App",
+      accessRules: ["auth.users.manage"],
+    };
+    expect(
+      mayActAsUser({
+        caller: application,
+        callerTeams: NO_TEAM_AUTHORITY,
+        targetRules: [],
+        targetTeams: { memberOf: ["payments"], manages: [] },
+      }),
+    ).toBe(false);
+  });
+
+  it("a * administrator and a trusted service may act on any team member", () => {
+    for (const caller of [user(["*"]), service]) {
+      expect(
+        mayActAsUser({
+          caller,
+          callerTeams: NO_TEAM_AUTHORITY,
+          targetRules: [],
+          targetTeams: payments,
+        }),
+      ).toBe(true);
+    }
+  });
+
+  it("decideLinkRequests cannot be called without the delegation check (type-level)", () => {
+    type Args = Parameters<typeof decideLinkRequests>[0];
+    // @ts-expect-error `mayApproveForTarget` is required: no fail-open default.
+    const missing: Args = {
+      db: {} as Args["db"],
+      ids: [],
+      decision: "approve",
+      actorId: "a",
+    };
+    expect(missing.ids).toEqual([]);
+  });
+
+  it("teamsNotHeldByCaller reports exactly the missing teams", () => {
+    expect(
+      teamsNotHeldByCaller({
+        caller: { memberOf: ["a"], manages: ["b"] },
+        target: { memberOf: ["a", "b", "c"], manages: ["a", "b"] },
+      }),
+    ).toEqual({ memberOf: ["c"], manages: ["a"] });
   });
 });

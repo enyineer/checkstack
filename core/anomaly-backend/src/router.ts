@@ -4,8 +4,13 @@ import {
   type Logger,
   type RealUser,
   type RpcContext,
+  filterReadableObjectIds,
   implementContract,
 } from "@checkstack/backend-api";
+import {
+  healthCheckAccess,
+  healthCheckResourceTypes,
+} from "@checkstack/healthcheck-common";
 import type { AnomalyRouterCache } from "./router-cache";
 import {
   createAnomalyConfigWriter,
@@ -168,7 +173,18 @@ export function createRouter(
     ),
 
     getAnomalyAssignmentConfig: os.getAnomalyAssignmentConfig.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
+        // The parent gate authorized the SYSTEM; the override belongs to a
+        // health check that may be team-private. A caller who cannot read the
+        // check sees no override (the same answer as "uses the defaults").
+        const readable = await filterReadableObjectIds({
+          user: context.user,
+          auth: context.auth,
+          objectType: healthCheckResourceTypes.configuration,
+          rule: healthCheckAccess.configuration.read,
+          ids: [input.configurationId],
+        });
+        if (!readable.has(input.configurationId)) return null;
         const result = await service.getAnomalyAssignmentConfig(input.systemId, input.configurationId);
         return result ?? null;
       }
