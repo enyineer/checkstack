@@ -32,6 +32,7 @@
       "SourceTokenKit": "interface",
       "TELEMETRY_ITEM_OVERHEAD_BYTES": "const",
       "TOKEN_CACHE_TTL_MS": "const",
+      "badRequest": "function",
       "chunkTelemetryBatchItems": "function",
       "constantTimeHexEqual": "function",
       "createFlushLoop": "function",
@@ -41,7 +42,13 @@
       "estimateTelemetryItemBytes": "function",
       "ingestTokenCacheKey": "function",
       "ingestTokenMissKey": "function",
-      "readCappedBody": "function"
+      "jsonResponse": "function",
+      "methodNotAllowed": "function",
+      "payloadTooLarge": "function",
+      "protobufResponse": "function",
+      "rateLimited": "function",
+      "readCappedBody": "function",
+      "unauthorized": "function"
     }
   },
   "patterns": []

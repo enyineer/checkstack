@@ -102,6 +102,7 @@
       "catalogCapabilities": "const",
       "catalogConfigureHref": "function",
       "catalogContract": "const",
+      "catalogEnvironmentExists": "function",
       "catalogEnvironmentResource": "const",
       "catalogGroupResource": "const",
       "catalogGroupTarget": "const",
@@ -133,8 +134,7 @@
       "safeLinkHref": "function",
       "scopeEnvironmentFieldsForCaller": "function",
       "signalStatusKind": "function",
-      "systemBadgeOrderClass": "function",
-      "systemTabReadAccess": "function"
+      "systemBadgeOrderClass": "function"
     }
   },
   "patterns": []

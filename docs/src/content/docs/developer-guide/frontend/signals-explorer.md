@@ -44,7 +44,8 @@ export interface SignalsExplorerTabMetadata {
   label: string;
   order: number;
   supportedFilters: readonly SignalsFilterKey[];
-  access: { accessRule: AccessRule; objectType: ResourceType };
+  /** Read gate: `{ procedure }` of the tab's main multi-stream read. */
+  gate: Gate;
   /** One set-based read returning the count shown on the tab. */
   useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 }

@@ -9,11 +9,10 @@
       "RunStatusPill": "const",
       "artifactFiltersToParams": "function",
       "artifactTypeLabel": "function",
-      "automationsForSystemHref": "function",
       "default": "const",
-      "formatDuration": "function",
       "generateAutomationContextTypes": "function",
       "generateSecretEnvTypes": "function",
+      "runElapsed": "function",
       "secretEnvEnvNames": "function"
     }
   },
