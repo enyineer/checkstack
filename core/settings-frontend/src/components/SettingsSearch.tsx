@@ -142,7 +142,7 @@ export function SettingsSearch({
           aria-expanded={showResults}
           aria-controls="settings-search-results"
           aria-label="Search settings"
-          placeholder="Search or pick a settings page"
+          placeholder="Find a settings page"
           value={query}
           onFocus={() => setBrowsing(true)}
           onBlur={(event) => {

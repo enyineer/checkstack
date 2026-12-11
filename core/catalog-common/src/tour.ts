@@ -46,7 +46,7 @@ export const catalogTourContribution = defineTourContribution({
     {
       level: "edit",
       gate: catalogContract.createSystem,
-      promise: "Find your systems and see how they are doing, and add and organize them.",
+      promise: "Find your systems, see how they are doing, and add and organize them.",
       steps: [
 {
         id: "add",
