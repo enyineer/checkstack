@@ -177,7 +177,7 @@ export default createFrontendPlugin({
 });
 ```
 
-The factory only renders the component when `ctx.strategyId` matches the strategy metadata, so an extension never leaks into another strategy's charts.
+The factory only renders the component for checks of your plugin's strategies (`ctx.strategyId` is qualified, `<pluginId>.<strategy id>`), so an extension never leaks into another plugin's charts. When your plugin owns several strategies and the diagram fits only one, pass its unqualified id as the second argument: `createDiagramExtensionFactory<MyProtoAggregatedResult>(pluginMetadata, "myproto")`.
 
 ### Accessing the data directly
 

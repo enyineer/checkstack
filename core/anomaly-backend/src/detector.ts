@@ -391,7 +391,7 @@ export async function processCheckCompleted({
             });
           }
 
-          // F1: Sidecar Notification Orchestration
+          // Report the transition to the problems platform (it drives notifications).
           await reportAnomalyProblem({
             edge: "confirmed",
             anomalyKind: "spike",
@@ -611,7 +611,7 @@ export async function processCheckCompleted({
             });
           }
 
-          // F1: Sidecar Notification Orchestration
+          // Report the transition to the problems platform (it drives notifications).
           await reportAnomalyProblem({
             edge: "recovered",
             anomalyKind: "spike",

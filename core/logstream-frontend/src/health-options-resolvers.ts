@@ -152,7 +152,7 @@ export function variableToOption({
 
 /**
  * Build the log-stream editor dropdown resolvers from the health-check editor's
- * generic context. Contributed to `HealthCheckConfigOptionsResolverSlot`; see
+ * generic context. Contributed to `OptionsResolverSlot`; see
  * `logstream-common`'s resolver-name constants for the annotation contract.
  *
  * - `logstreamStreamId` lists every stream the caller can pick (the

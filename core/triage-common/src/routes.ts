@@ -2,8 +2,8 @@ import { createRoutes, mergeRoutes, settingsRouteMap } from "@checkstack/common"
 import { wallLinksSettingsPage } from "./settings";
 
 /**
- * Triage routes. Home itself (`/`) belongs to the shell, which renders the
- * triage queue from `HomeViewSlot`, so triage only owns the wall-link pages:
+ * Triage routes. Home itself (`/`) belongs to the shell; triage contributes its
+ * queue as a `HomeSectionSlot` section, so triage only owns the wall-link pages:
  * the management list under Settings > Organization (`wallLinks`, derived from
  * its settings page descriptor) and the anonymous wall a link opens.
  */

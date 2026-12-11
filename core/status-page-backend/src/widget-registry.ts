@@ -70,7 +70,7 @@ export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
    * when it is NOT bundled into the status-page frontend (i.e. a third-party
    * widget). Built-in widgets omit it. Used only to tell the minimal
    * custom-domain public bundle which renderer remote to load for a page that
-   * uses this widget; it is never required for the in-app `/status/<slug>` page.
+   * uses this widget; it is never required for the in-app `/statuspage/view/<slug>` page.
    */
   rendererRemote?: string;
   /**
