@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { STATUS_WORD } from "@checkstack/common";
 import {
   useApi,
   usePluginClient,
@@ -211,7 +212,7 @@ export function SourcesPage() {
             />
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">Healthy</span>
+          <span className="text-xs text-muted-foreground">{STATUS_WORD.up}</span>
         );
       },
     },

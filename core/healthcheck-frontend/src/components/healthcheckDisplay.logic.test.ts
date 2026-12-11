@@ -5,7 +5,8 @@ import {
   bucketsToStacked,
   countHealthy,
   pausedToKind,
-  statusToLabel,
+  checkStatusWord,
+  runStatusWord,
   statusToKind,
 } from "./healthcheckDisplay.logic";
 
@@ -44,11 +45,19 @@ describe("statusToKind", () => {
   });
 });
 
-describe("statusToLabel", () => {
-  test("returns capitalized human labels", () => {
-    expect(statusToLabel({ status: "healthy" })).toBe("Healthy");
-    expect(statusToLabel({ status: "degraded" })).toBe("Degraded");
-    expect(statusToLabel({ status: "unhealthy" })).toBe("Unhealthy");
+describe("status words", () => {
+  test("a check's status reads like every status (Up / Degraded / Down)", () => {
+    expect(checkStatusWord({ status: "healthy" })).toBe("Up");
+    expect(checkStatusWord({ status: "degraded" })).toBe("Degraded");
+    expect(checkStatusWord({ status: "unhealthy" })).toBe("Down");
+  });
+
+  // Regression (UX re-check M1): one run read "Unhealthy" in the Runs list,
+  // "Failed" on its detail and "Down" on the check page.
+  test("a run reads as a verdict (Passed / Degraded / Failed)", () => {
+    expect(runStatusWord({ status: "healthy" })).toBe("Passed");
+    expect(runStatusWord({ status: "degraded" })).toBe("Degraded");
+    expect(runStatusWord({ status: "unhealthy" })).toBe("Failed");
   });
 });
 

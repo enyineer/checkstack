@@ -82,7 +82,7 @@ export function buildSloDigestNotification({
     collapseKey: sloDigestCollapseKey(SLO_DIGEST_RESOURCE.key),
     action: { label: "Open SLOs", url: resolveRoute(sloRoutes.routes.overview) },
     fields: [
-      { name: "Healthy", value: String(digest.healthyCount), inline: true },
+      { name: "On track", value: String(digest.healthyCount), inline: true },
       { name: "At risk", value: String(digest.atRiskCount), inline: true },
       { name: "Breaching", value: String(digest.breachingCount), inline: true },
     ],

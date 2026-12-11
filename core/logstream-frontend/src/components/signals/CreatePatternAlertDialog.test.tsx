@@ -146,7 +146,7 @@ describe("CreatePatternAlertDialog", () => {
 
     await waitFor(() => {
       expect(
-        view.getByText(/Unhealthy when this pattern appears at least once/),
+        view.getByText(/Down when this pattern appears at least once/),
       ).toBeTruthy();
     });
     expect(state.validateCalls).toHaveLength(1);

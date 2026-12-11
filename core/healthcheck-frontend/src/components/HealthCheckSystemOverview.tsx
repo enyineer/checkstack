@@ -1,5 +1,6 @@
 import React, { useState, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router";
+import { STATUS_WORD } from "@checkstack/common";
 import {
   usePluginClient,
   type SlotContext,
@@ -40,7 +41,7 @@ type HealthFilter = "all" | "failing" | "healthy";
 const FILTERS: { value: HealthFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "failing", label: "Failing" },
-  { value: "healthy", label: "Healthy" },
+  { value: "healthy", label: STATUS_WORD.up },
 ];
 
 function parseFilter(raw: string | null): HealthFilter {

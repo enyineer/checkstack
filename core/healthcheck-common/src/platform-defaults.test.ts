@@ -17,7 +17,7 @@ describe("builtInHealthCheckDefaults", () => {
     // showed or explained them.
     const lines = builtInHealthCheckDefaults();
     expect(lines.map((line) => [line.id, line.value])).toEqual([
-      ["thresholds", "Degraded after 2 failed runs in a row; Unhealthy after 5"],
+      ["thresholds", "Degraded after 2 failed runs in a row; Down after 5"],
       ["retention", "Every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days"],
     ]);
     for (const line of lines) expect(line.whereToChange).toContain("check editor");

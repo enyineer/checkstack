@@ -52,6 +52,20 @@ Every status uses one glyph and one word, so you can read it without relying on 
 
 When several statuses apply, the worst one wins in this order: Down, Degraded, No data, Maintenance, Paused, Up.
 
+## Run results
+
+A status describes a system or a check right now. One run of a check is an event, so it has a result instead. Every page that lists or opens runs uses the same words:
+
+| Word | Meaning |
+| --- | --- |
+| **Passed** | The run completed and every rule passed. |
+| **Degraded** | The run completed, but a rule marked as degrading failed. |
+| **Failed** | The run completed and a rule failed. |
+| **Transport failure** | The probe could not complete (timeout, connection refused, DNS). |
+| **Rule error** | A rule could not be evaluated. |
+
+A check turns **Down** after the number of failed runs set in its alerting thresholds.
+
 ## Retired names
 
 | Old name | Use instead |

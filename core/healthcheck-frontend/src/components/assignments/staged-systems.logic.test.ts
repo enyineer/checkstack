@@ -187,7 +187,7 @@ describe("describeStagedSystems", () => {
     };
     const staged = stageRow({ staged: added, server, row });
     expect(describeStagedSystems({ server, staged, intervalSeconds: 60 })).toEqual([
-      "Add Test 2: own alerting (Degraded after 3 failed runs in a row, about 3 minutes; Unhealthy after 6, about 6 minutes).",
+      "Add Test 2: own alerting (Degraded after 3 failed runs in a row, about 3 minutes; Down after 6, about 6 minutes).",
     ]);
   });
 

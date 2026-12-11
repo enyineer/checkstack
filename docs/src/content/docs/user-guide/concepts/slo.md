@@ -32,8 +32,8 @@ At any moment an objective is in one of these states, which surface as a signal 
 
 | Status | Meaning |
 |--------|---------|
-| **Healthy** | On track. Availability is above target and budget consumption is nominal. |
-| **At risk** | Healthy now, but the remaining error budget is low (20% or less). Approaching a breach. |
+| **On track** | Availability is above target and budget consumption is nominal. |
+| **At risk** | On track now, but the remaining error budget is low (20% or less). Approaching a breach. |
 | **Degraded** | The system is currently down, and that downtime is counting against this objective. |
 | **Breaching** | Measured availability has fallen below the target. |
 

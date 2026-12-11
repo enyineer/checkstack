@@ -12,7 +12,7 @@ export interface HealthBadgeModel {
  * Decide the health badge for a system's rolled-up status.
  *
  * The badge flags PROBLEM states only:
- * - `unhealthy` -> `down` ("Unhealthy")
+ * - `unhealthy` -> `down` ("Down")
  * - `degraded`  -> `degraded` ("Degraded")
  *
  * `healthy` and `unknown` produce NO badge (return `null`). `unknown` means the
@@ -62,7 +62,7 @@ function ownHealthBadge({
     return null;
   }
 
-  const baseLabel = status === "unhealthy" ? "Unhealthy" : "Degraded";
+  const baseLabel = status === "unhealthy" ? STATUS_WORD.down : STATUS_WORD.degraded;
   const label = overrideReason
     ? `${baseLabel} - forced by incident: ${overrideReason}`
     : baseLabel;

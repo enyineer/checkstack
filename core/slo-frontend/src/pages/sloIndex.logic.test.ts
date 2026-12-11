@@ -19,7 +19,7 @@ describe("sloRowView", () => {
   it("maps a healthy SLO to up with its remaining budget", () => {
     expect(sloRowView({ status: status() })).toEqual({
       kind: "up",
-      word: "Healthy",
+      word: "On track",
       remainingPercent: 80,
       burnRateText: "0.4x",
     });

@@ -171,7 +171,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
         )}
 
         {/* Legend tied to the bar: status glyphs match the segments. The three
-            severities double as problem-list filters; Healthy is informational
+            severities double as problem-list filters; Up is informational
             (healthy systems stay out of the problem view). */}
         <div className="flex flex-wrap items-center gap-1">
           {filters.map((f) => {
@@ -203,7 +203,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
             <span className="font-semibold tabular-nums text-foreground">
               {healthyCount}
             </span>
-            <span>Healthy</span>
+            <span>{STATUS_WORD.up}</span>
           </span>
         </div>
       </CardContent>

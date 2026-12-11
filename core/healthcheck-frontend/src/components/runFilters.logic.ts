@@ -1,3 +1,4 @@
+import { RESULT_VERDICT_WORD } from "@checkstack/common";
 import { z } from "zod";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import {
@@ -67,10 +68,10 @@ export const runVerdictControl: DataTableFacetControl = {
   anyLabel: "All",
   kind: "pills",
   options: [
-    { value: "healthy", label: "Passed", status: "up" },
-    { value: "degraded", label: "Degraded", status: "degraded" },
-    { value: "failed", label: "Failed", status: "down" },
-    { value: "transport", label: "Transport failure", status: "down" },
+    { value: "healthy", label: RESULT_VERDICT_WORD.passed, status: "up" },
+    { value: "degraded", label: RESULT_VERDICT_WORD.degraded, status: "degraded" },
+    { value: "failed", label: RESULT_VERDICT_WORD.failed, status: "down" },
+    { value: "transport", label: RESULT_VERDICT_WORD.transportFailure, status: "down" },
   ],
 };
 
@@ -80,13 +81,13 @@ export const runVerdictControl: DataTableFacetControl = {
  */
 export const runStatusControl: DataTableFacetControl = {
   id: RUN_FACET_ID.status,
-  label: "Status",
+  label: "Verdict",
   anyLabel: "All",
   kind: "pills",
   options: [
-    { value: "healthy", label: "Healthy", status: "up" },
-    { value: "degraded", label: "Degraded", status: "degraded" },
-    { value: "unhealthy", label: "Unhealthy", status: "down" },
+    { value: "healthy", label: RESULT_VERDICT_WORD.passed, status: "up" },
+    { value: "degraded", label: RESULT_VERDICT_WORD.degraded, status: "degraded" },
+    { value: "unhealthy", label: RESULT_VERDICT_WORD.failed, status: "down" },
   ],
 };
 

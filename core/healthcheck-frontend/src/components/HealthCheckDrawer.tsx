@@ -81,7 +81,7 @@ import {
   bucketAvgLatencyMs,
   bucketHealthyPercent,
   bucketsToStacked,
-  statusToLabel,
+  checkStatusWord,
   statusToKind,
 } from "./healthcheckDisplay.logic";
 import { Clock } from "lucide-react";
@@ -395,7 +395,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <HealthStatusPill
                 status={statusToKind({ status: item.state })}
-                label={statusToLabel({ status: item.state })}
+                label={checkStatusWord({ status: item.state })}
               />
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
                 <BannerStat

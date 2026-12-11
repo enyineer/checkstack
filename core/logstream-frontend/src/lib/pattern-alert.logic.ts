@@ -140,5 +140,5 @@ export function describePatternAlert({
     threshold === 1 ? "at least once" : `${threshold} or more times`;
   const every =
     windowMinutes === 1 ? "every minute" : `every ${windowMinutes} minutes`;
-  return `Unhealthy when this pattern appears ${count} in ${minutesPhrase({ minutes: windowMinutes })}. Checked ${every}.`;
+  return `Down when this pattern appears ${count} in ${minutesPhrase({ minutes: windowMinutes })}. Checked ${every}.`;
 }

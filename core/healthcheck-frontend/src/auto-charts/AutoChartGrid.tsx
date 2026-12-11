@@ -30,7 +30,11 @@ import {
   type CollectorConfigEntry,
 } from "@checkstack/healthcheck-common";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { flattenAssertionSet, readAssertionSet } from "@checkstack/common";
+import {
+  RESULT_VERDICT_WORD,
+  flattenAssertionSet,
+  readAssertionSet,
+} from "@checkstack/common";
 import type { ChartField } from "./schema-parser";
 import { extractChartFields } from "./schema-parser";
 import { useStrategySchemas } from "./useStrategySchemas";
@@ -363,7 +367,7 @@ function AssertionTile({
         <StackedTimeline
           buckets={tile.stacked}
           height={72}
-          toneLabels={{ ok: "Passed", down: "Failed" }}
+          toneLabels={{ ok: RESULT_VERDICT_WORD.passed, warn: RESULT_VERDICT_WORD.degraded, down: RESULT_VERDICT_WORD.failed }}
           ariaLabel={`Pass/fail counts of ${tile.label} over the loaded window`}
         />
         {tile.configured === false && (

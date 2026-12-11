@@ -18,6 +18,7 @@ import {
   RuleOperatorSchema,
   type AssertableFieldDto,
   type RuleSeverity,
+  RESULT_VERDICT_WORD,
 } from "@checkstack/common";
 import { describeRule } from "@checkstack/healthcheck-common";
 import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Trash2 } from "lucide-react";
@@ -41,8 +42,9 @@ import type { ItemVerdict } from "./rule-verdict.logic";
 import type { AnyRuleInput } from "./rule-tree.logic";
 
 export const SEVERITY_OPTIONS: ReadonlyArray<{ value: RuleSeverity; label: string }> = [
-  { value: "unhealthy", label: "Unhealthy" },
-  { value: "degraded", label: "Degraded" },
+  // What a failing rule makes the RUN: a verdict word (RESULT_VERDICT_WORD).
+  { value: "unhealthy", label: RESULT_VERDICT_WORD.failed },
+  { value: "degraded", label: RESULT_VERDICT_WORD.degraded },
 ];
 
 /** "Degraded" chip: shown only when a failure does NOT make the run unhealthy (the default). */

@@ -6,7 +6,7 @@ import { HealthStatusPill } from "./HealthStatusPill";
 import {
   countHealthy,
   pausedToKind,
-  statusToLabel,
+  checkStatusWord,
   statusToKind,
   kindStyles,
 } from "./healthcheckDisplay.logic";
@@ -91,7 +91,7 @@ export function formatCompactTime(date: Date | undefined): string {
  */
 export function formatLastHealthy(date: Date | undefined): string {
   if (!date) return "Never healthy";
-  return `Healthy until ${formatCompactTime(date)} ago`;
+  return `Up until ${formatCompactTime(date)} ago`;
 }
 
 /**
@@ -116,7 +116,7 @@ export const HealthCheckOverviewRow: React.FC<{
     : kind;
   const displayLabel = item.paused
     ? "Paused"
-    : statusToLabel({ status: item.state });
+    : checkStatusWord({ status: item.state });
   // An env-scoped row carries the env name as a pill next to the check name.
   // `null` is the env-less slice; `undefined` is the single-row rollup (no
   // pill). A non-null env with no resolved name has been deleted from the

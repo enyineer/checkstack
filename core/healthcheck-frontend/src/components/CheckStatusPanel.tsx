@@ -4,6 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { ChevronRight, History } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
+import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { Card, CardContent, CardHeader, CardTitle, Skeleton, StatusBadge } from "@checkstack/ui";
@@ -137,7 +138,7 @@ export function CheckStatusPanel({
                     })}
                     className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-surface-inset"
                   >
-                    <StatusBadge status={healthStatusToKind({ status: run.status })} size="sm" />
+                    <StatusBadge status={healthStatusToKind({ status: run.status })} label={runStatusWord({ status: run.status })} size="sm" />
                     <span className="min-w-0 truncate">{runSubjectLabels({ run, systemNames }).system}</span>
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                       {formatDistanceToNow(new Date(run.timestamp), { addSuffix: true })}

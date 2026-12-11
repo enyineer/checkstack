@@ -23,10 +23,10 @@ describe("resolveHealthBadge", () => {
     });
   });
 
-  it("renders a down 'Unhealthy' badge for an unhealthy system", () => {
+  it("renders a 'Down' badge for an unhealthy system", () => {
     expect(resolveHealthBadge({ status: "unhealthy" })).toEqual({
       status: "down",
-      label: "Unhealthy",
+      label: "Down",
     });
   });
 
@@ -38,7 +38,7 @@ describe("resolveHealthBadge", () => {
       }),
     ).toEqual({
       status: "down",
-      label: "Unhealthy - forced by incident: Checkout outage",
+      label: "Down - forced by incident: Checkout outage",
     });
   });
 
@@ -67,7 +67,7 @@ describe("resolveHealthBadge", () => {
         }),
       ).toEqual({
         status: "down",
-        label: "Unhealthy - forced by incident: Checkout outage",
+        label: "Down - forced by incident: Checkout outage",
       });
     });
 
