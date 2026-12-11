@@ -4,7 +4,8 @@
   "entryPoints": {
     ".": {
       "default": "const",
-      "ldapConfigV4": "const"
+      "ldapConfigV5": "const",
+      "ldapStrategy": "const"
     }
   },
   "patterns": []

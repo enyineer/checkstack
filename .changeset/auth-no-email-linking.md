@@ -16,3 +16,4 @@ BREAKING CHANGES:
 - `getEnabledStrategies` returns the new required field `supportsConnect`; `getUsers` returns `emailVerified` and `invitedPending`; `getCurrentUserProfile` returns `emailVerified` and `emailIsPlaceholder`.
 - `updateStrategy` fails with `PRECONDITION_FAILED` when disabling a strategy would lock every administrator out.
 - `AuthStrategy` gains an optional `supportsLinkIntent`.
+- `@checkstack/auth-ldap-backend` exports `ldapConfigV5` and `ldapStrategy` instead of `ldapConfigV4`; `@checkstack/auth-saml-backend` exports `samlConfigV4` and `samlStrategy` instead of `samlConfigV3`.
