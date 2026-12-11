@@ -19,6 +19,7 @@ export interface DeliveryStrategy {
       | "auth-provider"
       | "user-config"
       | "oauth-link"
+      | "identity"
       | "custom";
     provider?: string;
     field?: string;
@@ -66,6 +67,9 @@ function getResolutionBadge(
     }
     case "oauth-link": {
       return { label: "OAuth link", variant: "default" as const };
+    }
+    case "identity": {
+      return { label: "Personal address", variant: "outline" as const };
     }
     default: {
       return { label: "Custom", variant: "outline" as const };

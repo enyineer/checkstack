@@ -26,10 +26,12 @@ import {
   type LucideIconName,
   formatDate,
 } from "@checkstack/ui";
+import type { MyChannelIdentity } from "@checkstack/notification-common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,
 } from "./userChannelCard.logic";
+import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
 
 /**
  * User channel data from getUserDeliveryChannels endpoint
@@ -40,7 +42,7 @@ export interface UserDeliveryChannel {
   description?: string;
   icon?: LucideIconName;
   contactResolution: {
-    type: "auth-email" | "auth-provider" | "user-config" | "oauth-link";
+    type: "auth-email" | "auth-provider" | "user-config" | "oauth-link" | "identity";
   };
   enabled: boolean;
   isConfigured: boolean;
@@ -64,6 +66,10 @@ export interface UserChannelCardProps {
   saving?: boolean;
   connecting?: boolean;
   testing?: boolean;
+  /** The person's address on a personal channel (`identity` resolution). */
+  identity?: MyChannelIdentity;
+  /** "Email not verified" notice for channels that use the account email. */
+  emailNotice?: string;
 }
 
 /**
@@ -80,6 +86,8 @@ export function UserChannelCard({
   saving,
   connecting,
   testing,
+  identity,
+  emailNotice,
 }: UserChannelCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [userConfig, setUserConfig] = useState<Record<string, unknown>>(
@@ -94,6 +102,10 @@ export function UserChannelCard({
 
   const requiresOAuth = channel.contactResolution.type === "oauth-link";
   const requiresUserConfig = channel.contactResolution.type === "user-config";
+  const requiresIdentity = channel.contactResolution.type === "identity";
+  const usesAccountEmail =
+    channel.contactResolution.type === "auth-email" ||
+    channel.contactResolution.type === "auth-provider";
   const isLinked = !!channel.linkedAt;
   const hasUserConfigSchema =
     channel.userConfigSchema &&
@@ -103,6 +115,7 @@ export function UserChannelCard({
   const canEnable = () => {
     if (requiresOAuth && !isLinked) return false;
     if (requiresUserConfig && !channel.isConfigured) return false;
+    if (requiresIdentity && !channel.isConfigured) return false;
     return true;
   };
 
@@ -155,6 +168,15 @@ export function UserChannelCard({
     if (requiresUserConfig && !channel.isConfigured) {
       return <StatusBadge size="sm" status="degraded" label="Setup required" />;
     }
+    if (requiresIdentity && !channel.isConfigured) {
+      const label =
+        identity?.status === "paused"
+          ? "Paused"
+          : identity?.status === "suggested"
+            ? "Waiting for you"
+            : "Not connected";
+      return <StatusBadge size="sm" status="degraded" label={label} />;
+    }
     if (localEnabled) {
       return <StatusBadge size="sm" status="up" label="Active" />;
     }
@@ -181,6 +203,9 @@ export function UserChannelCard({
               <p className="text-sm text-muted-foreground mt-0.5">
                 {channel.description}
               </p>
+            )}
+            {usesAccountEmail && emailNotice && (
+              <p className="text-xs text-warning mt-1">{emailNotice}</p>
             )}
             {isLinked && channel.linkedAt && (
               <p className="text-xs text-muted-foreground mt-1">
@@ -352,6 +377,9 @@ export function UserChannelCard({
           </div>
         </div>
       )}
+
+      {/* Personal channels: connect, confirm a suggestion, or see the address. */}
+      {requiresIdentity && identity && <ChannelIdentityPanel identity={identity} />}
 
       {/* User instructions when not connected (for oauth-link channels) */}
       {!isLinked && channel.userInstructions && requiresOAuth && (
