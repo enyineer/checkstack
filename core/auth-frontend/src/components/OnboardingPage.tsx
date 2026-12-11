@@ -166,7 +166,7 @@ export const OnboardingPage = () => {
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-bold">
+            <CardTitle as="h1" className="text-2xl font-bold">
               Setup Complete!
             </CardTitle>
             <CardDescription>
@@ -182,7 +182,7 @@ export const OnboardingPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold">
+          <CardTitle as="h1" className="text-2xl font-bold">
             Welcome to Checkstack
           </CardTitle>
           <CardDescription>

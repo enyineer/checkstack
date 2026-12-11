@@ -228,7 +228,7 @@ export const LoginPage = () => {
             <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
               <Lock className="h-5 w-5 text-muted-foreground" />
             </div>
-            <CardTitle>Authentication unavailable</CardTitle>
+            <CardTitle as="h1">Authentication unavailable</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -256,7 +256,7 @@ export const LoginPage = () => {
           <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
             <Lock className="h-5 w-5 text-muted-foreground" />
           </div>
-          <CardTitle>Sign in to your account</CardTitle>
+          <CardTitle as="h1">Sign in to your account</CardTitle>
           <CardDescription>
             {hasCredential && hasProviders
               ? "Choose your preferred sign-in method"

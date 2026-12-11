@@ -41,11 +41,16 @@ export const CardHeaderRow = ({
   />
 );
 
-export const CardTitle = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) => (
-  <h3
+export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  /**
+   * Heading level. A card that IS the screen (sign-in, onboarding: no
+   * PageHeader around it) passes "h1" so the page has its one h1.
+   */
+  as?: "h1" | "h2" | "h3";
+}
+
+export const CardTitle = ({ className, as: Heading = "h3", ...props }: CardTitleProps) => (
+  <Heading
     className={cn(
       "text-sm font-bold leading-snug",
       className,

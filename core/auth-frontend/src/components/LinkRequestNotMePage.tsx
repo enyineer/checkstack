@@ -101,7 +101,7 @@ export const LinkRequestNotMePage: React.FC = () => {
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
           <ShieldAlert className="h-6 w-6 text-warning" />
-          <CardTitle>This wasn't me</CardTitle>
+          <CardTitle as="h1">This wasn't me</CardTitle>
           <CardDescription>
             Block a sign-in that tried to connect to your account
           </CardDescription>

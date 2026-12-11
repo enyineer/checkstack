@@ -47,7 +47,7 @@ export const ForgotPasswordPage = () => {
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-bold">
+            <CardTitle as="h1" className="text-2xl font-bold">
               Check your email
             </CardTitle>
             <CardDescription>
@@ -86,7 +86,7 @@ export const ForgotPasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Forgot password</CardTitle>
+          <CardTitle as="h1" className="text-2xl font-bold">Forgot password</CardTitle>
           <CardDescription>
             Enter your email address and we'll send you a link to reset your
             password.

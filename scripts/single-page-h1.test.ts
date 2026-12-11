@@ -68,4 +68,23 @@ describe("one h1 per page", () => {
     );
     expect(stale).toEqual([]);
   });
+
+  it("gives every minimal-chrome screen (sign-in, onboarding) an h1 title", () => {
+    // These cards ARE the screen: no PageHeader renders around them.
+    const minimalPages = [
+      "LoginPage",
+      "RegisterPage",
+      "ForgotPasswordPage",
+      "ResetPasswordPage",
+      "OnboardingPage",
+      "OAuthConsentPage",
+      "AuthErrorPage",
+      "LinkRequestNotMePage",
+    ].map((name) => `core/auth-frontend/src/components/${name}.tsx`);
+    const offenders = minimalPages.filter((rel) => {
+      const source = readFileSync(path.join(ROOT, rel), "utf8");
+      return /<CardTitle(?![^>]*as="h1")/.test(source);
+    });
+    expect(offenders).toEqual([]);
+  });
 });
