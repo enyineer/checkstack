@@ -1363,7 +1363,7 @@ export const healthCheckContract = {
       action: "read",
       idParam: "systemId",
     },
-    // Handler-enforced (status-run-access.ts + its test).
+    // Handler-enforced (status-run-scope.ts + its test).
     accessNote: {
       summary:
         "a team-private configuration is denied unless the caller holds a " +

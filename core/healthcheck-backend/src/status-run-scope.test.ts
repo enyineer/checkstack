@@ -322,3 +322,146 @@ describe("getHistory / getRunStats through the router (per principal)", () => {
     ).rejects.toThrow();
   });
 });
+
+// ─── Ported from the former status-run-access.test.ts (one row rule now) ────
+
+describe("the status-run row rule (ported cases)", () => {
+  const systems = ["public-sys", "private-sys"];
+  const configs = ["public-cfg", "private-cfg"];
+  const privateIds: Record<string, string[]> = {
+    "catalog.system": ["private-sys"],
+    "healthcheck.healthcheck": ["private-cfg"],
+  };
+  const calls: string[] = [];
+  const auth = ({
+    granted = [],
+    anonymousRules = [SYSTEM_READ, STATUS],
+    fail = false,
+  }: {
+    granted?: string[];
+    anonymousRules?: string[];
+    fail?: boolean;
+  }): AuthService =>
+    ({
+      getAnonymousAccessRules: async () => anonymousRules,
+      listAccessibleObjectIds: async ({ objectIds }: { objectIds: string[] }) => {
+        calls.push("list");
+        if (fail) throw new Error("auth down");
+        return objectIds.filter((id) => granted.includes(id));
+      },
+      filterPublicObjectIds: async ({ objectType, objectIds }: { objectType: string; objectIds: string[] }) => {
+        calls.push("public");
+        if (fail) throw new Error("auth down");
+        return objectIds.filter((id) => !(privateIds[objectType] ?? []).includes(id));
+      },
+      hasAnyTypeGrant: async () => {
+        calls.push("any");
+        if (fail) throw new Error("auth down");
+        return { hasGrant: granted.length > 0 };
+      },
+    }) as unknown as AuthService;
+  const scopeFor = async ({ auth: a, user: u }: { auth: AuthService; user: AuthUser | undefined }) =>
+    decideStatusRunScope(
+      await resolveStatusRunFacts({
+        auth: a,
+        user: u,
+        requestedSystemId: undefined,
+        candidateSystemIds: systems,
+        candidateConfigurationIds: configs,
+      }),
+    );
+
+  it("unrestricted when everything is readable; restricts only the dimension with hidden ids", () => {
+    const base = {
+      hasStatusRule: true,
+      hasSystemReadRule: true,
+      candidateSystemIds: ["s1", "s2"],
+      candidateConfigurationIds: ["c1"],
+      publicConfigurationIds: ["c1"],
+    };
+    expect(decideStatusRunScope(facts({ ...base, publicSystemIds: ["s1", "s2"] }))).toEqual({
+      kind: "unrestricted",
+    });
+    expect(decideStatusRunScope(facts({ ...base, publicSystemIds: ["s1"] }))).toEqual({
+      kind: "scoped",
+      clauses: [{ systemIds: ["s1"] }],
+    });
+  });
+
+  it("a global-rule holder without grants loses only the private ids", async () => {
+    expect(await scopeFor({ auth: auth({}), user: member([SYSTEM_READ, STATUS]) })).toEqual({
+      kind: "scoped",
+      clauses: [{ systemIds: ["public-sys"], configurationIds: ["public-cfg"] }],
+    });
+  });
+
+  it("a global-rule holder keeps the private ids they are granted", async () => {
+    expect(
+      await scopeFor({
+        auth: auth({ granted: ["private-sys", "private-cfg"] }),
+        user: member([SYSTEM_READ, STATUS]),
+      }),
+    ).toEqual({ kind: "unrestricted" });
+  });
+
+  it("a status holder with neither global system read nor grants sees no system", async () => {
+    expect(await scopeFor({ auth: auth({}), user: member([STATUS]) })).toEqual({
+      kind: "scoped",
+      clauses: [],
+    });
+  });
+
+  it("anonymous callers are decided by the Anonymous role's rules and never see private ids", async () => {
+    expect(await scopeFor({ auth: auth({}), user: undefined })).toEqual({
+      kind: "scoped",
+      clauses: [{ systemIds: ["public-sys"], configurationIds: ["public-cfg"] }],
+    });
+    expect(await scopeFor({ auth: auth({ anonymousRules: [STATUS] }), user: undefined })).toEqual({
+      kind: "scoped",
+      clauses: [],
+    });
+    expect(await scopeFor({ auth: auth({ anonymousRules: [] }), user: undefined })).toEqual({
+      kind: "deny",
+    });
+  });
+
+  it("anonymous fails CLOSED when the privacy lookup errors", async () => {
+    expect(await scopeFor({ auth: auth({ fail: true }), user: undefined })).toEqual({
+      kind: "scoped",
+      clauses: [],
+    });
+  });
+
+  it("services are unrestricted without any auth lookup", async () => {
+    calls.length = 0;
+    expect(
+      await scopeFor({ auth: auth({}), user: { type: "service", pluginId: "status-page" } as AuthUser }),
+    ).toEqual({ kind: "unrestricted" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a member fails CLOSED when the auth lookup errors", async () => {
+    expect(await scopeFor({ auth: auth({ fail: true }), user: member([SYSTEM_READ, STATUS]) })).toEqual({
+      kind: "scoped",
+      clauses: [],
+    });
+  });
+
+  it("one slice (getAggregatedHistory): allowed only through a matching clause", () => {
+    const slice = { systemId: "s1", configurationId: "c1" };
+    expect(statusRunScopeAllows({ scope: { kind: "unrestricted" }, ...slice })).toBe(true);
+    expect(statusRunScopeAllows({ scope: { kind: "deny" }, ...slice })).toBe(false);
+    expect(
+      statusRunScopeAllows({
+        scope: { kind: "scoped", clauses: [{ systemIds: ["s1"], configurationIds: ["c1"] }] },
+        ...slice,
+      }),
+    ).toBe(true);
+    expect(
+      statusRunScopeAllows({ scope: { kind: "scoped", clauses: [{ configurationIds: [] }] }, ...slice }),
+    ).toBe(false);
+    expect(
+      statusRunScopeAllows({ scope: { kind: "scoped", clauses: [{ systemIds: ["s2"] }] }, ...slice }),
+    ).toBe(false);
+  });
+});

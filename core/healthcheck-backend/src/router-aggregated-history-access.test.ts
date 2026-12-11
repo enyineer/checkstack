@@ -94,6 +94,18 @@ function auth({
         async (args: { objectType: string; objectIds: string[]; hasGlobalAccess?: boolean }) =>
           args.objectIds.filter((objectId) => canRead({ ...args, objectId })),
       ),
+      filterPublicObjectIds: mock(
+        async (args: { objectType: string; objectIds: string[] }) =>
+          args.objectType === "healthcheck.healthcheck"
+            ? args.objectIds.filter((id) => !privateConfigs.includes(id))
+            : args.objectIds,
+      ),
+      hasAnyTypeGrant: mock(async ({ objectType }: { objectType: string }) => ({
+        hasGrant:
+          objectType === "catalog.system"
+            ? grantedSystems.length > 0
+            : grantedConfigs.length > 0,
+      })),
     } as unknown as RpcContext["auth"],
   };
 }

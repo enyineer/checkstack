@@ -1,4 +1,4 @@
-import type { StatusRunFilter } from "./status-run-access";
+import type { StatusRunFilter } from "./status-run-scope";
 import {
   failingRuleSql,
   runVerdictFilterSql,
@@ -829,7 +829,7 @@ export class HealthCheckService {
 
   /**
    * Every configuration id (bare select, no migrate/redact). Candidate set for
-   * the status-run privacy filter (see status-run-access.ts).
+   * the status-run row rule (see status-run-scope.ts).
    */
   async getConfigurationIds(): Promise<string[]> {
     const rows = await this.db

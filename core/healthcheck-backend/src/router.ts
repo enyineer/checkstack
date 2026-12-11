@@ -48,11 +48,11 @@ import {
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
-  resolveStatusRunFilterForCaller,
-  statusRunFilterAllows,
+  decideStatusRunScope,
+  resolveStatusRunFacts,
+  statusRunScopeAllows,
   type StatusRunFilter,
-} from "./status-run-access";
-import { decideStatusRunScope, resolveStatusRunFacts } from "./status-run-scope";
+} from "./status-run-scope";
 import { runCollectorScriptTest } from "./collector-script-test";
 import {
   rateLimitKeyOf,
@@ -1014,17 +1014,21 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     getAggregatedHistory: os.getAggregatedHistory.handler(async ({ input, context }) => {
-      // The middleware authorized the system; a team-private configuration
-      // additionally needs a grant (the same rule as getHistory's rows).
-      const filter = await resolveStatusRunFilterForCaller({
-        auth: context.auth,
-        user: context.user,
-        candidateSystemIds: [input.systemId],
-        candidateConfigurationIds: [input.configurationId],
-      });
+      // The middleware authorized the system; the ONE status-run row rule
+      // (status-run-scope.ts, as for getHistory) decides the slice, so a
+      // team-private configuration additionally needs a grant.
+      const scope = decideStatusRunScope(
+        await resolveStatusRunFacts({
+          auth: context.auth,
+          user: context.user,
+          requestedSystemId: input.systemId,
+          candidateSystemIds: [input.systemId],
+          candidateConfigurationIds: [input.configurationId],
+        }),
+      );
       if (
-        !statusRunFilterAllows({
-          filter,
+        !statusRunScopeAllows({
+          scope,
           systemId: input.systemId,
           configurationId: input.configurationId,
         })

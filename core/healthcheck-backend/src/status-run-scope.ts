@@ -5,11 +5,13 @@ import {
   healthCheckResourceTypes,
 } from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import type { StatusRunFilter } from "./status-run-access";
 
 /**
- * Authorization of the cross-cutting status run reads (`getHistory` /
- * runHistory, `getRunStats` / runStats). ENFORCED IN THE HANDLER: no
+ * THE status-run row rule (the single source): authorization and row scope of
+ * the status run reads - the cross-cutting `getHistory` / runHistory and
+ * `getRunStats` / runStats, and the one-slice `getAggregatedHistory` (whose
+ * `parent: catalog.system` gate the same decision repeats with its systemId).
+ * ENFORCED IN THE HANDLER: no
  * declarative instanceAccess mode expresses it (the system id is optional, so
  * `parent` cannot scope a read without one, and `{ by: "global" }` refused
  * every team-grant holder without the global `healthcheck.status` rule).
@@ -33,6 +35,15 @@ import type { StatusRunFilter } from "./status-run-access";
  * The result is a set of OR-ed row clauses the service applies in SQL before
  * LIMIT / OFFSET, so `total` counts only readable rows.
  */
+
+/**
+ * One row clause. A key is present ONLY when the clause restricts that
+ * dimension; an empty list matches nothing.
+ */
+export interface StatusRunFilter {
+  systemIds?: string[];
+  configurationIds?: string[];
+}
 
 export type StatusRunScope =
   | { kind: "unrestricted" }
