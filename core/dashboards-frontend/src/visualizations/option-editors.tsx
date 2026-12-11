@@ -1,6 +1,6 @@
 import React from "react";
 import type { VisualizationOptionsEditorProps } from "@checkstack/dashboards-common";
-import { MarkdownEditor } from "@checkstack/ui";
+import { FieldGroup, MarkdownEditor } from "@checkstack/ui";
 import {
   BarGaugeOptionsSchema,
   GaugeOptionsSchema,
@@ -16,7 +16,7 @@ import {
 } from "../lib/viz-options";
 import {
   NumberField,
-  OptionGroup,
+
   ReducerField,
   SegmentedField,
   SelectField,
@@ -45,7 +45,7 @@ const StandardFields: React.FC<{
   decimals: number | undefined;
   onChange: (patch: { unit?: string; decimals?: number | undefined }) => void;
 }> = ({ unit, decimals, onChange }) => (
-  <OptionGroup title="Standard options">
+  <FieldGroup title="Standard options">
     <UnitField value={unit} onChange={(u) => onChange({ unit: u })} />
     <NumberField
       label="Decimals"
@@ -55,7 +55,7 @@ const StandardFields: React.FC<{
       max={6}
       onChange={(d) => onChange({ decimals: d })}
     />
-  </OptionGroup>
+  </FieldGroup>
 );
 
 export const TimeSeriesOptionsEditor: React.FC<
@@ -64,7 +64,7 @@ export const TimeSeriesOptionsEditor: React.FC<
   const { o, set } = useTyped({ schema: TimeSeriesOptionsSchema, props });
   return (
     <div className="space-y-4">
-      <OptionGroup title="Graph style">
+      <FieldGroup title="Graph style">
         <SegmentedField
           label="Style"
           value={o.style}
@@ -105,8 +105,8 @@ export const TimeSeriesOptionsEditor: React.FC<
             onChange={(v) => set({ fillOpacity: v ?? 18 })}
           />
         )}
-      </OptionGroup>
-      <OptionGroup title="Legend">
+      </FieldGroup>
+      <FieldGroup title="Legend">
         <SegmentedField
           label="Placement"
           value={o.legend}
@@ -122,8 +122,8 @@ export const TimeSeriesOptionsEditor: React.FC<
           checked={o.legendValues}
           onChange={(legendValues) => set({ legendValues })}
         />
-      </OptionGroup>
-      <OptionGroup title="Axis">
+      </FieldGroup>
+      <FieldGroup title="Axis">
         <NumberField
           label="Min"
           value={o.min}
@@ -136,9 +136,9 @@ export const TimeSeriesOptionsEditor: React.FC<
           optional
           onChange={(max) => set({ max })}
         />
-      </OptionGroup>
+      </FieldGroup>
       <StandardFields unit={o.unit} decimals={o.decimals} onChange={set} />
-      <OptionGroup title="Thresholds">
+      <FieldGroup title="Thresholds">
         <ThresholdsField
           value={o.thresholds}
           onChange={(thresholds) => set({ thresholds })}
@@ -155,7 +155,7 @@ export const TimeSeriesOptionsEditor: React.FC<
             onChange={(thresholdDisplay) => set({ thresholdDisplay })}
           />
         )}
-      </OptionGroup>
+      </FieldGroup>
     </div>
   );
 };
@@ -166,7 +166,7 @@ export const StatOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
   const { o, set } = useTyped({ schema: StatOptionsSchema, props });
   return (
     <div className="space-y-4">
-      <OptionGroup title="Value">
+      <FieldGroup title="Value">
         <ReducerField
           value={o.reducer}
           onChange={(reducer) => set({ reducer })}
@@ -186,14 +186,14 @@ export const StatOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
           checked={o.graphMode === "area"}
           onChange={(on) => set({ graphMode: on ? "area" : "none" })}
         />
-      </OptionGroup>
+      </FieldGroup>
       <StandardFields unit={o.unit} decimals={o.decimals} onChange={set} />
-      <OptionGroup title="Thresholds">
+      <FieldGroup title="Thresholds">
         <ThresholdsField
           value={o.thresholds}
           onChange={(thresholds) => set({ thresholds })}
         />
-      </OptionGroup>
+      </FieldGroup>
     </div>
   );
 };
@@ -204,7 +204,7 @@ export const GaugeOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
   const { o, set } = useTyped({ schema: GaugeOptionsSchema, props });
   return (
     <div className="space-y-4">
-      <OptionGroup title="Value">
+      <FieldGroup title="Value">
         <ReducerField
           value={o.reducer}
           onChange={(reducer) => set({ reducer })}
@@ -219,14 +219,14 @@ export const GaugeOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
           value={o.max}
           onChange={(v) => set({ max: v ?? 100 })}
         />
-      </OptionGroup>
+      </FieldGroup>
       <StandardFields unit={o.unit} decimals={o.decimals} onChange={set} />
-      <OptionGroup title="Thresholds">
+      <FieldGroup title="Thresholds">
         <ThresholdsField
           value={o.thresholds}
           onChange={(thresholds) => set({ thresholds })}
         />
-      </OptionGroup>
+      </FieldGroup>
     </div>
   );
 };
@@ -237,7 +237,7 @@ export const BarGaugeOptionsEditor: React.FC<
   const { o, set } = useTyped({ schema: BarGaugeOptionsSchema, props });
   return (
     <div className="space-y-4">
-      <OptionGroup title="Bars">
+      <FieldGroup title="Bars">
         <ReducerField
           value={o.reducer}
           onChange={(reducer) => set({ reducer })}
@@ -273,14 +273,14 @@ export const BarGaugeOptionsEditor: React.FC<
           optional
           onChange={(max) => set({ max })}
         />
-      </OptionGroup>
+      </FieldGroup>
       <StandardFields unit={o.unit} decimals={o.decimals} onChange={set} />
-      <OptionGroup title="Thresholds">
+      <FieldGroup title="Thresholds">
         <ThresholdsField
           value={o.thresholds}
           onChange={(thresholds) => set({ thresholds })}
         />
-      </OptionGroup>
+      </FieldGroup>
     </div>
   );
 };
@@ -291,7 +291,7 @@ export const TableOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
   const { o, set } = useTyped({ schema: TableOptionsSchema, props });
   return (
     <div className="space-y-4">
-      <OptionGroup title="Table">
+      <FieldGroup title="Table">
         <ToggleField
           label="Show header"
           checked={o.showHeader}
@@ -301,7 +301,7 @@ export const TableOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
           value={o.reducer}
           onChange={(reducer) => set({ reducer })}
         />
-      </OptionGroup>
+      </FieldGroup>
       <StandardFields unit={o.unit} decimals={o.decimals} onChange={set} />
     </div>
   );
@@ -312,7 +312,7 @@ export const LogsOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
 ) => {
   const { o, set } = useTyped({ schema: LogsOptionsSchema, props });
   return (
-    <OptionGroup title="Logs">
+    <FieldGroup title="Logs">
       <ToggleField
         label="Show time"
         checked={o.showTime}
@@ -332,7 +332,7 @@ export const LogsOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
         ]}
         onChange={(sortOrder) => set({ sortOrder })}
       />
-    </OptionGroup>
+    </FieldGroup>
   );
 };
 
@@ -341,7 +341,7 @@ export const StatusOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
 ) => {
   const { o, set } = useTyped({ schema: StatusOptionsSchema, props });
   return (
-    <OptionGroup title="Status">
+    <FieldGroup title="Status">
       <SegmentedField
         label="Layout"
         value={o.layout}
@@ -356,7 +356,7 @@ export const StatusOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
         checked={o.problemsOnly}
         onChange={(problemsOnly) => set({ problemsOnly })}
       />
-    </OptionGroup>
+    </FieldGroup>
   );
 };
 
@@ -365,12 +365,12 @@ export const TextOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
 ) => {
   const { o, set } = useTyped({ schema: TextOptionsSchema, props });
   return (
-    <OptionGroup title="Content">
+    <FieldGroup title="Content">
       <MarkdownEditor
         value={o.markdown}
         onChange={(markdown) => set({ markdown })}
       />
-    </OptionGroup>
+    </FieldGroup>
   );
 };
 
@@ -379,7 +379,7 @@ export const SectionOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
 ) => {
   const { o, set } = useTyped({ schema: SectionOptionsSchema, props });
   return (
-    <OptionGroup title="Section">
+    <FieldGroup title="Section">
       <p className="text-xs text-muted-foreground">
         The panel title is the heading; the description shows under it.
       </p>
@@ -407,7 +407,7 @@ export const SectionOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
         checked={o.rule}
         onChange={(rule) => set({ rule })}
       />
-    </OptionGroup>
+    </FieldGroup>
   );
 };
 
@@ -416,7 +416,7 @@ export const DividerOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
 ) => {
   const { o, set } = useTyped({ schema: DividerOptionsSchema, props });
   return (
-    <OptionGroup title="Divider">
+    <FieldGroup title="Divider">
       <p className="text-xs text-muted-foreground">
         A panel title, if set, is shown as a label in the middle of the line.
       </p>
@@ -439,6 +439,6 @@ export const DividerOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
         ]}
         onChange={(tone) => set({ tone })}
       />
-    </OptionGroup>
+    </FieldGroup>
   );
 };

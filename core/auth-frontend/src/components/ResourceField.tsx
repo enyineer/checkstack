@@ -1,10 +1,14 @@
 import React from "react";
-import { AuthApi } from "@checkstack/auth-common";
-import { BUILTIN_FIELD_KINDS, type FieldKindValue } from "@checkstack/common";
-import { usePluginClient, type FieldRendererProps } from "@checkstack/frontend-api";
-import { ResourcePicker, SegmentedControl } from "@checkstack/ui";
+import {
+  BUILTIN_FIELD_KINDS,
+  foreignResourceType,
+  type FieldKindValue,
+} from "@checkstack/common";
+import type { FieldRendererProps } from "@checkstack/frontend-api";
+import { SegmentedControl } from "@checkstack/ui";
 
-import { resourceFieldMode, resourceHintOf, resourceNoun } from "./ResourceField.logic";
+import { resourceFieldMode, resourceHintOf } from "./ResourceField.logic";
+import { ResourceSelect } from "./ResourceSelect";
 
 /**
  * The renderer of every `field.resource(...)` field: a searchable picker over
@@ -25,39 +29,11 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
   templating,
 }) => {
   const hint = resourceHintOf(schema);
-  const client = usePluginClient(AuthApi);
-  // The picker re-runs its lookups when these callbacks change, so they are
-  // keyed on the type and action only; the client is read through a ref.
-  const clientRef = React.useRef(client);
-  clientRef.current = client;
   const [chosenTemplate, setChosenTemplate] = React.useState<boolean | undefined>();
-
-  const resourceType = hint?.type ?? "";
-  const action = hint?.action ?? "read";
-  const multiple = hint?.multiple === true;
-
-  const search = React.useCallback(
-    async ({ query, offset }: { query: string; offset: number }) => {
-      const page = await clientRef.current.pickResources.call({ resourceType, action, query, offset, limit: 20 });
-      return { items: page.items, hasMore: page.hasMore };
-    },
-    [resourceType, action],
-  );
-  const resolveSelected = React.useCallback(
-    async (ids: string[]) => {
-      const page = await clientRef.current.pickResources.call({
-        resourceType,
-        action,
-        limit: 1,
-        selectedIds: ids,
-      });
-      return page.selected;
-    },
-    [resourceType, action],
-  );
 
   if (!hint) return null;
 
+  const multiple = hint.multiple === true;
   const textValue = typeof value === "string" ? value : "";
   const mode = resourceFieldMode({
     templatable: templating !== undefined && !multiple,
@@ -65,22 +41,26 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
     chosenTemplate,
   });
 
-  const picker = (
-    <ResourcePicker
-      id={id}
-      noun={resourceNoun(resourceType)}
-      multiple={multiple}
-      value={
-        multiple
-          ? (Array.isArray(value) ? value : [])
-          : textValue
-      }
+  const shared = {
+    id,
+    resourceType: foreignResourceType({ qualified: hint.type }),
+    action: hint.action,
+    disabled,
+    invalid,
+    "aria-describedby": errorId,
+  };
+  const picker = multiple ? (
+    <ResourceSelect
+      {...shared}
+      multiple
+      value={Array.isArray(value) ? value : []}
       onChange={(next) => onChange(next)}
-      search={search}
-      resolveSelected={resolveSelected}
-      disabled={disabled}
-      invalid={invalid}
-      aria-describedby={errorId}
+    />
+  ) : (
+    <ResourceSelect
+      {...shared}
+      value={textValue === "" ? undefined : textValue}
+      onChange={(next) => onChange(next)}
     />
   );
 

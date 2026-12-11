@@ -157,6 +157,15 @@ export type { MissingAccessNoticeProps } from "./components/MissingAccessNotice"
 export { describeMissingAccess } from "./lib/missing-access.logic";
 export type { MissingAccessAction } from "./lib/missing-access.logic";
 
+// Caller-scoped resource picker for hand-built forms (the twin of a
+// `field.resource` field in a SchemaForm).
+export { ResourceSelect } from "./components/ResourceSelect";
+export type {
+  ResourceSelectProps,
+  ResourceSelectSingleProps,
+  ResourceSelectMultipleProps,
+} from "./components/ResourceSelect";
+
 // Re-export TeamOwnershipPicker for create forms (choose the owning team).
 export { TeamOwnershipPicker } from "./components/TeamOwnershipPicker";
 export type { TeamOwnershipPickerProps } from "./components/TeamOwnershipPicker";
