@@ -1256,7 +1256,7 @@ export interface CheckstackClient {
      */
     validateConfiguration: InferClient<typeof HealthCheckApi>["validateConfiguration"];
   };
-  incident: Omit<InferClient<typeof IncidentApi>, "addLink" | "addUpdate" | "bulkDeleteIncidents" | "bulkResolveIncidents" | "createIncident" | "deleteIncident" | "deleteUpdate" | "editUpdate" | "getActiveHealthOverrides" | "getBulkIncidentUpdates" | "getBulkIncidentsForSystems" | "getIncident" | "getIncidentsForSystem" | "hasActiveIncidentWithSuppression" | "listIncidents" | "removeLink" | "resolveIncident" | "resolveIncidentRefs" | "updateIncident" | "updateLink"> & {
+  incident: Omit<InferClient<typeof IncidentApi>, "addLink" | "addUpdate" | "bulkDeleteIncidents" | "bulkResolveIncidents" | "createIncident" | "deleteIncident" | "deleteUpdate" | "editUpdate" | "getActiveHealthOverrides" | "getBulkIncidentUpdates" | "getBulkIncidentsForSystems" | "getIncident" | "getIncidentsForSystem" | "hasActiveIncidentWithSuppression" | "linkProblems" | "listIncidents" | "removeLink" | "resolveIncident" | "resolveIncidentRefs" | "unlinkProblem" | "updateIncident" | "updateLink"> & {
     /**
      * Attach a hotlink (ticket, runbook) to an incident.
      * Side effects: Stores the link and invalidates the incident caches.
@@ -1322,6 +1322,11 @@ export interface CheckstackClient {
      */
     hasActiveIncidentWithSuppression: InferClient<typeof IncidentApi>["hasActiveIncidentWithSuppression"];
     /**
+     * Link problems to an incident.
+     * Side effects: Links each problem to the incident (both pages show the link to readers of the other side). Posts one INTERNAL update naming the problems; it never reaches followers or status pages. From then on the problems' lifecycle (opened again, recovered, ...) is added to the incident timeline as internal updates.
+     */
+    linkProblems: InferClient<typeof IncidentApi>["linkProblems"];
+    /**
      * List incidents, optionally filtered by status, system or a title search (query), newest first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count).
      */
     listIncidents: InferClient<typeof IncidentApi>["listIncidents"];
@@ -1339,6 +1344,11 @@ export interface CheckstackClient {
      * Check which incident ids in a set the caller can read (for mention rendering).
      */
     resolveIncidentRefs: InferClient<typeof IncidentApi>["resolveIncidentRefs"];
+    /**
+     * Unlink a problem from an incident.
+     * Side effects: Removes the link; the problem's lifecycle no longer reaches the incident timeline.
+     */
+    unlinkProblem: InferClient<typeof IncidentApi>["unlinkProblem"];
     /**
      * Change an incident's title, severity, status, systems or health override.
      * Side effects: Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved). Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies followers of the incident and its affected systems that the incident was updated.

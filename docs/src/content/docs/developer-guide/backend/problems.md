@@ -221,35 +221,102 @@ export const incidentProblemLink = defineProblemLinkType(pluginMetadata, {
 ```
 
 ```ts
-// core/incident-backend/src/index.ts (register)
-const links = env.getExtensionPoint(problemsExtensionPoint).registerLinkType(incidentProblemLink, {
-  // Called at least once per significant lifecycle event of a linked problem,
-  // even while notifications are muted.
+// core/incident-backend/src/problems.ts (called from init)
+const links = problems.registerLinkType(incidentProblemLink, {
+  // Called at least once per significant lifecycle event of a linked problem
+  // (opened, reopened, escalated, deescalated, closed, unmuted), even while
+  // notifications are muted. Key your write on idempotencyKey.
   onProblemEvent: async ({ objectId, eventType, note, title, href, idempotencyKey }) => {
-    await appendInternalUpdate({ incidentId: objectId, text: `${title}: ${note ?? eventType}`, href, idempotencyKey });
+    await service.addProblemEventUpdate({
+      incidentId: objectId,
+      message: problemEventUpdateText({ eventType, title, href, note }),
+      sourceKey: idempotencyKey,
+    });
   },
 });
 
-// In a handler, with the ACTING principal:
+// In a handler, with the ACTING principal, BEFORE writing anything:
 await links.assertReadable({ problemIds, actor: context.user });
-for (const problemId of problemIds) await links.link({ problemId, objectId: incident.id });
+for (const problemId of problemIds) {
+  await links.link({ problemId, objectId: incident.id, label: "INC-12 Payments degraded" });
+}
 ```
 
 `ProblemLinkHandle` also has `unlink`, `listLinked({ objectId, actor })` and `deleteForObject({ objectId })` for when the object is deleted.
 
 ## Mute sources
 
-Maintenance windows and incident suppression silence problems without the platform importing them. The owner contributes a mute source and reports when a mute ends:
+Maintenance windows and incident suppression silence problems without the platform importing them. The owner contributes a mute source, which answers "does a mute cover this problem right now?" from shared tables, and tells the platform when a mute may have ended:
 
 ```ts
+// core/maintenance-backend/src/problems.ts
 const mute = env.getExtensionPoint(problemsExtensionPoint).registerMuteSource({
-  id: "window",
-  mutedFor: async ({ systemId, environmentId }) => findActiveWindow({ systemId, environmentId }),
+  id: "window", // the mute kind is maintenance.window
+  mutedFor: async ({ systemId }) => {
+    if (!systemId) return null;
+    const window = await service.findSuppressingMaintenance(systemId);
+    return window ? { id: window.id, label: window.title } : null;
+  },
 });
 
-// When a window closes early or ends:
+// AFTER the write that may have ended the mute committed (completed, closed,
+// suppression switched off, a system removed, deleted):
 await mute.ended({ muteId: window.id });
 ```
+
+The rules, "you hear the end of what you heard the start of":
+
+| Situation | Messages |
+| --- | --- |
+| Opens while a mute covers it, closes during the mute | none, ever |
+| Opens while muted, flaps during the mute, still open when it ends | one `still-open` |
+| Announced before the mute, gets worse and recovers during it | `escalated` is silent, `recovered` is sent |
+| Muted, and another mute still covers it when the first ends | none (silent under the other mute) |
+| Muted, and the mute source fails when asked again | none (stays silent, logged) |
+
+`ended` asks the sources again about every open problem the mute silenced. A problem the same mute still covers is untouched (so a call for an unrelated change is harmless and repeated calls send nothing more). A minutely sweep asks again about every muted open problem as well, so a missed `ended` (a crash, a deleted record) still ends in one `still-open`.
+
+Set `linkType` on the source to link every problem it silences to the mute's object in the same transaction. Incident suppression does this, so a silenced problem shows on the incident it was silenced by and its lifecycle lands on the incident timeline as internal updates:
+
+```ts
+problems.registerMuteSource({
+  id: "suppression",
+  linkType: incidentProblemLink, // must be a link type of the same plugin
+  mutedFor: async ({ systemId }) => {
+    const incident = systemId ? await service.findSuppressingIncident(systemId) : null;
+    return incident ? { id: incident.id, label: `INC-${incident.number} ${incident.title}` } : null;
+  },
+});
+```
+
+## Test your contribution
+
+`@checkstack/problems-backend/testing` runs the real lifecycle engine, store and outbox on a test database with a clock you control. Use it in an integration test to prove your kind, link type or mute source end to end:
+
+```ts
+import {
+  createProblemsTestEnv,
+  problemsMigrationsFolder,
+  problemsSchema,
+} from "@checkstack/problems-backend/testing";
+
+const problemsDb = await withTestDb({ schema: problemsSchema, migrationsFolder: problemsMigrationsFolder });
+const now = { value: new Date("2026-06-01T09:00:00Z") };
+const env = createProblemsTestEnv({ db: problemsDb.db, now });
+
+const mute = wireMyMuteSource({ problems: env.extensionPointFor({ pluginId: "maintenance" }) });
+const checks = env.extensionPointFor({ pluginId: "fakehealth" }).register(kind, {
+  notify: async ({ message }) => sent.push(message),
+});
+
+await checks.report({ key, condition: "bad", severity: "error", title, evidence, observedAt: now.value });
+await env.advance(3 * 60_000); // fires due close timers, then drains the outbox
+await mute.ended({ muteId });
+await env.drain();
+await env.sweepMutes(); // the minutely mute pass
+```
+
+See `core/incident-backend/src/problem-suppression.it.test.ts` and `core/maintenance-backend/src/problem-suppression.it.test.ts`.
 
 ## Read API and AI
 
@@ -270,4 +337,5 @@ Closed problems, their timelines and links are deleted after the retention set i
 ## Guards
 
 - At boot, every registered kind's gate rules must be registered access rules and its resource types registered resource kinds; otherwise the plugin fails loudly.
+- `mutes.it.test.ts` pins mute links in the same commit, `ended` while the mute still covers, a hand-over to another mute, the sweep, a failing source and that one drain sends every queued message of a problem in order.
 - `problems.it.test.ts` pins the lifecycle, flapping (four messages, one row), `sourceEventId` dedupe, concurrent reports under the advisory lock, crash-safe dispatch with a stable idempotency key, `SKIP LOCKED` claims, the per-kind read leak matrix, deletes, retention, mutes and the index plans (`EXPLAIN`).

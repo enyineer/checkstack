@@ -3,6 +3,7 @@ export * from "./access";
 export * from "./kind";
 export * from "./windows";
 export * from "./schemas";
+export * from "./display";
 export * from "./links";
 export * from "./retention-settings";
 export * from "./rpc-contract";

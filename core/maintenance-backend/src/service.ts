@@ -4,6 +4,7 @@ import {
   or,
   ne,
   inArray,
+  asc,
   desc,
   isNotNull,
   lte,
@@ -1024,6 +1025,18 @@ export class MaintenanceService {
   async hasActiveMaintenanceWithSuppression(
     systemId: string,
   ): Promise<boolean> {
+    return (await this.findSuppressingMaintenance(systemId)) !== null;
+  }
+
+  /**
+   * The in-progress maintenance with notification suppression that covers
+   * `systemId` (oldest first), or null. This is the maintenance mute source of
+   * the problems platform: problems that open during the window are silent for
+   * their whole life. Reads the shared tables, so every pod agrees.
+   */
+  async findSuppressingMaintenance(
+    systemId: string,
+  ): Promise<{ id: string; title: string } | null> {
     // Get maintenance IDs for this system
     const systemMaintenances = await this.db
       .select({ maintenanceId: maintenanceSystems.maintenanceId })
@@ -1031,11 +1044,11 @@ export class MaintenanceService {
       .where(eq(maintenanceSystems.systemId, systemId));
 
     const ids = systemMaintenances.map((r) => r.maintenanceId);
-    if (ids.length === 0) return false;
+    if (ids.length === 0) return null;
 
-    // Check if any of these maintenances are in_progress with suppressNotifications enabled
+    // In-progress maintenances of this system with suppressNotifications enabled
     const [match] = await this.db
-      .select({ id: maintenances.id })
+      .select({ id: maintenances.id, title: maintenances.title })
       .from(maintenances)
       .where(
         and(
@@ -1044,9 +1057,10 @@ export class MaintenanceService {
           eq(maintenances.suppressNotifications, true),
         ),
       )
+      .orderBy(asc(maintenances.startAt), asc(maintenances.id))
       .limit(1);
 
-    return !!match;
+    return match ?? null;
   }
 
   /**

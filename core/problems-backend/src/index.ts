@@ -153,6 +153,8 @@ export default createBackendPlugin({
             for (const problemId of due) {
               await store.fireTimer({ problemId, now });
             }
+            // Mutes that ended without an `ended` call (or whose call failed).
+            await service.reconcileMutes({ limit: 500 });
             const { dispatched, failed } = await drain();
             if (due.length + dispatched + failed > 0) {
               jobLogger.debug(

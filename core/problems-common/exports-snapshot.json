@@ -79,6 +79,8 @@
       "gateRules": "function",
       "pluginMetadata": "const",
       "problemRetentionSettings": "const",
+      "problemStateLabel": "function",
+      "problemStateStatus": "function",
       "problemsAccess": "const",
       "problemsContract": "const",
       "problemsRoutes": "const",

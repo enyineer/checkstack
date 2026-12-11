@@ -177,7 +177,6 @@ export async function dispatchOutbox({
         await outbox.markFailed({ id: row.id, attempts: row.attempts, error: message, now: now() });
       }
     }
-    if (claimed.length < limit) break;
   }
   return { dispatched, failed };
 }

@@ -51,9 +51,26 @@ import {
   useManageableResources,
 } from "@checkstack/auth-frontend";
 import {
+  isCreateDraftDirty,
   deriveIncidentFieldErrors,
   type IncidentFieldKey,
 } from "../utils/incident.logic";
+
+/**
+ * A draft to open the CREATE editor with (ignored when editing): a system's
+ * "Declare incident" pre-selects the system; "Open incident" on a problem
+ * pre-fills title, severity and systems and links the problem on create.
+ */
+export interface IncidentEditorPreset {
+  title?: string;
+  severity?: IncidentSeverity;
+  systemIds?: string[];
+  /**
+   * Problems the incident is opened from. The server checks the caller can
+   * read each, links them and names them only in an INTERNAL update.
+   */
+  fromProblemIds?: string[];
+}
 
 interface Props {
   open: boolean;
@@ -61,13 +78,10 @@ interface Props {
   incident?: IncidentWithSystems;
   systems: System[];
   onSave: () => void;
-  /**
-   * Systems to pre-select when opening in CREATE mode (no `incident`). Lets a
-   * caller open the editor already scoped to a system - e.g. "Report incident"
-   * on that system's overview page. Ignored when editing an existing incident,
-   * whose own systems win.
-   */
-  presetSystemIds?: string[];
+  /** Called with the new incident after a create succeeded. */
+  onCreated?: (incident: IncidentWithSystems) => void;
+  /** The draft for CREATE mode. See {@link IncidentEditorPreset}. */
+  preset?: IncidentEditorPreset;
 }
 
 export const IncidentEditor: React.FC<Props> = ({
@@ -76,7 +90,8 @@ export const IncidentEditor: React.FC<Props> = ({
   incident,
   systems,
   onSave,
-  presetSystemIds,
+  onCreated,
+  preset,
 }) => {
   const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
@@ -148,11 +163,17 @@ export const IncidentEditor: React.FC<Props> = ({
   // the dialog (re)opens for a given incident.
 
   // Mutations
+  const fromProblemIds = incident ? [] : (preset?.fromProblemIds ?? []);
   const createMutation = incidentClient.createIncident.useMutation({
     toast: { ok: "Incident created", fail: "Failed to create incident" },
-    onSuccess: () => {
+    onSuccess: (created) => {
       invalidateSystemHealth();
+      // Linked problems show the incident: refresh the problems plugin too.
+      if (fromProblemIds.length > 0) {
+        void queryClient.invalidateQueries({ queryKey: [["problems"]] });
+      }
       onSave();
+      onCreated?.(created);
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -183,16 +204,16 @@ export const IncidentEditor: React.FC<Props> = ({
       setSelectedSystemIds(new Set(incident.systemIds));
       setSuppressNotifications(incident.suppressNotifications);
     } else {
-      setTitle("");
+      setTitle(preset?.title ?? "");
       setDescription("");
-      setSeverity("major");
+      setSeverity(preset?.severity ?? "major");
       setHealthOverride("none");
-      setSelectedSystemIds(new Set(presetSystemIds));
+      setSelectedSystemIds(new Set(preset?.systemIds));
       setSuppressNotifications(false);
       setOwnerTeamId(null);
       setOwnerTeamError(null);
     }
-  }, [incident, open, presetSystemIds]);
+  }, [incident, open, preset]);
 
   // Per-field error map (single source of truth for inline errors + validity).
   const fieldErrors = deriveIncidentFieldErrors({
@@ -212,7 +233,7 @@ export const IncidentEditor: React.FC<Props> = ({
     // counts as dirty the moment it opens and closing it nags to discard.
     const initialSystemIds = incident
       ? incident.systemIds.toSorted()
-      : [...(presetSystemIds ?? [])].toSorted();
+      : [...(preset?.systemIds ?? [])].toSorted();
     const currentSystemIds = [...selectedSystemIds].toSorted();
     const systemsChanged =
       initialSystemIds.length !== currentSystemIds.length ||
@@ -227,15 +248,18 @@ export const IncidentEditor: React.FC<Props> = ({
         systemsChanged
       );
     }
-    return (
-      title.trim() !== "" ||
-      description.trim() !== "" ||
-      severity !== "major" ||
-      healthOverride !== "none" ||
-      suppressNotifications ||
-      currentSystemIds.length > 0 ||
-      ownerTeamId !== null
-    );
+    return isCreateDraftDirty({
+      preset,
+      draft: {
+        title,
+        description,
+        severity,
+        healthOverride,
+        suppressNotifications,
+        systemIds: [...selectedSystemIds],
+        ownerTeamId,
+      },
+    });
   })();
 
   const guard = useUnsavedChangesGuard({
@@ -288,6 +312,7 @@ export const IncidentEditor: React.FC<Props> = ({
         suppressNotifications,
         systemIds: [...selectedSystemIds],
         teamId: ownerTeamId ?? undefined,
+        fromProblemIds: fromProblemIds.length > 0 ? fromProblemIds : undefined,
       });
     }
   };
@@ -317,6 +342,13 @@ export const IncidentEditor: React.FC<Props> = ({
               : "Report a new incident affecting your systems"}
           </DialogDescription>
         </DialogHeader>
+        {fromProblemIds.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            The problem is linked to the new incident and named in an internal
+            update. The title and public updates stay about the affected
+            systems, so status-page readers never see check details.
+          </p>
+        )}
 
         <div className="grid gap-6 py-4">
           {/* Basic Info Section */}

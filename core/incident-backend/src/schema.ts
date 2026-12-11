@@ -10,6 +10,7 @@ import {
   jsonb,
   integer,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { IncidentUpdateEditSnapshot } from "@checkstack/incident-common";
 
 /**
@@ -129,6 +130,12 @@ export const incidentUpdates = pgTable(
       .notNull()
       .default([]),
     createdBy: text("created_by"),
+    /**
+     * Set on updates the platform writes for a linked problem's lifecycle (the
+     * problem outbox's idempotency key): a redelivered event adds nothing.
+     * Null for updates people and automations post.
+     */
+    sourceKey: text("source_key"),
   },
   (t) => ({
     // Serves the status-derivation query (WHERE incident_id, status_change IS
@@ -137,6 +144,9 @@ export const incidentUpdates = pgTable(
       t.incidentId,
       t.createdAt,
     ),
+    sourceKeyUnique: uniqueIndex("incident_updates_source_key_uq")
+      .on(t.incidentId, t.sourceKey)
+      .where(sql`source_key IS NOT NULL`),
   }),
 );
 

@@ -26,6 +26,8 @@ import {
   BulkIncidentActionResultSchema,
   BulkIncidentIdsInputSchema,
   BulkResolveIncidentsInputSchema,
+  LinkIncidentProblemsInputSchema,
+  UnlinkIncidentProblemInputSchema,
 } from "./schemas";
 
 /**
@@ -281,9 +283,9 @@ export const incidentContract = {
     ai: {
       effect: "mutate",
       name: "incident.create",
-      description: "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical; a minor incident is shown to users as 'Informational'), and the affected systemIds. Find systemIds with the catalog read tools first.",
+      description: "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical; a minor incident is shown to users as 'Informational'), and the affected systemIds. Find systemIds with the catalog read tools first. To open it for a problem (something going wrong, found with the problems read tools), pass fromProblemIds: the problems are linked to the incident and named in an internal update. Keep the title, description and initialMessage system-level (e.g. 'Payments degraded'), never naming checks or metrics, because they can appear on public status pages.",
       preview: {
-        summary: "Create {input.severity} incident \"{input.title}\" affecting {input.systemIds.length} system(s){input.suppressNotifications? (notifications suppressed)}.",
+        summary: "Create {input.severity} incident \"{input.title}\" affecting {input.systemIds.length} system(s){input.suppressNotifications? (notifications suppressed)}[, opened from {input.fromProblemIds.length} problem(s)].",
       },
     },
     userType: "authenticated",
@@ -586,6 +588,78 @@ export const incidentContract = {
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema, incidentId: ResourceIdSchema }))
+    .output(z.object({ success: z.boolean() })),
+
+  /** Link existing problems to an incident. */
+  linkProblems: proc({
+    docs: {
+      summary: "Link problems to an incident",
+      sideEffects: [
+        "Links each problem to the incident (both pages show the link to readers of the other side).",
+        "Posts one INTERNAL update naming the problems; it never reaches followers or status pages.",
+        "From then on the problems' lifecycle (opened again, recovered, ...) is added to the incident timeline as internal updates.",
+      ],
+      notes: [
+        "Linking a problem that is already linked does nothing.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No incident has this id." },
+        { code: "FORBIDDEN", when: "The caller cannot read one of the problems; nothing is linked." },
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Link one or more problems (things going wrong, e.g. a failing health check) to an existing incident, so the incident lists them and their recovery shows on its timeline. Find problem ids with {{tool:problems.listProblems}} and the incident id with {{tool:incident.list}}. To open a NEW incident for a problem use {{tool:incident.create}} with fromProblemIds instead.",
+      preview: {
+        summary: "Link {input.problemIds.length} problem(s) to incident {input.incidentId}.",
+      },
+    },
+    userType: "authenticated",
+    access: [incidentAccess.incident.operate],
+    instanceAccess: { by: "id", param: "incidentId" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY the caller must be able to read every problem (each problem kind's own read gate); otherwise FORBIDDEN and nothing is linked.",
+    },
+  })
+    .input(LinkIncidentProblemsInputSchema)
+    .output(z.object({ linked: z.number().int() })),
+
+  /** Remove the link between an incident and a problem. */
+  unlinkProblem: proc({
+    docs: {
+      summary: "Unlink a problem from an incident",
+      sideEffects: [
+        "Removes the link; the problem's lifecycle no longer reaches the incident timeline.",
+      ],
+      notes: [
+        "Updates already on the timeline stay. Returns `success: false` when they were not linked.",
+      ],
+      errors: [
+        { code: "FORBIDDEN", when: "The caller cannot read the problem." },
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Unlink a problem from an incident (the incident stops listing it). Find the linked problems with {{tool:problems.listLinkedProblems}} (linkTypeId incident.incident).",
+      preview: {
+        summary: "Unlink problem {input.problemId} from incident {input.incidentId}.",
+      },
+    },
+    userType: "authenticated",
+    access: [incidentAccess.incident.operate],
+    instanceAccess: { by: "id", param: "incidentId" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY the caller must be able to read the problem (its kind's own read gate); otherwise FORBIDDEN.",
+    },
+  })
+    .route({ method: "DELETE" })
+    .input(UnlinkIncidentProblemInputSchema)
     .output(z.object({ success: z.boolean() })),
 
   /** Delete an incident */

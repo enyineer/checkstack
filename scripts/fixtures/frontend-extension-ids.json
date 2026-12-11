@@ -272,6 +272,9 @@
     "plugin.incident.details": [
       "incident.access-meta"
     ],
+    "problems.detail.actions": [
+      "incident.problem-actions.incident"
+    ],
     "tips.tour.chapters": [
       "incident.tour"
     ]

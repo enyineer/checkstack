@@ -145,18 +145,37 @@ export interface ProblemLinkHandle {
 export interface ProblemMuteSource {
   /** Id within the plugin; the mute kind is `<pluginId>.<id>`. */
   id: string;
-  /** The mute covering a problem right now (by its system/environment), or null. */
+  /**
+   * The mute covering a problem right now (by its system/environment), or
+   * null. Read it from shared storage: the platform asks again on any pod
+   * (when a problem opens, when `ended` is called and in the minutely sweep),
+   * and a problem is unmuted as soon as the answer is no longer this mute.
+   * `label` names the mute object for the link below.
+   */
   mutedFor(args: {
     kindId: string;
     systemId: string | null;
     environmentId: string | null;
-  }): Promise<{ id: string } | null>;
+  }): Promise<{ id: string; label?: string } | null>;
+  /**
+   * Optional: link every problem this source mutes to the mute's object (the
+   * mute id is the object id), in the same transaction that mutes it. The link
+   * type must be registered by the same plugin. Incidents use it so a problem
+   * silenced by an incident shows in the incident's linked problems and its
+   * lifecycle lands on the incident timeline.
+   */
+  linkType?: ProblemLinkType;
 }
 
 export interface ProblemMuteHandle {
   /**
-   * A mute ended (window closed, incident resolved, suppression turned off):
-   * problems it silenced at open that are still open send one "still-open".
+   * Something about a mute changed (window closed, incident resolved,
+   * suppression turned off, systems removed). Call it AFTER the change is
+   * committed: every open problem it silenced is asked again, and one that no
+   * mute covers any more sends one "still-open" (a problem another mute still
+   * covers stays silent). Problems the same mute still covers are untouched,
+   * so calling it on any change is safe. A minutely sweep does the same for
+   * changes nobody reported.
    */
   ended(args: { muteId: string }): Promise<void>;
 }

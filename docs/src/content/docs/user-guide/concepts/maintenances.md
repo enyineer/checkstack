@@ -54,7 +54,7 @@ Like incidents, maintenances have a **suppress notifications** toggle. The behav
 
 When `in_progress` and `suppressNotifications = true`:
 
-- Health-state-change notifications for the maintenance's affected systems are suppressed.
+- Problems that start on the maintenance's affected systems during the window are silent for their whole life. One still open when the window ends sends one "still open" message; one announced before the window still sends its "recovered" message.
 - Dependency cascade notifications from those systems are suppressed.
 
 Notifications about the maintenance itself (started, ending soon, completed) are still delivered. Operators want to know that a window opened and closed even if everything else is silenced.

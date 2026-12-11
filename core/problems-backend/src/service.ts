@@ -33,8 +33,15 @@ import {
   rowToSummary,
   rowWindows,
   type ApplyResult,
+  type MuteLink,
   type ProblemStore,
 } from "./store";
+
+/** A mute that covers a problem now, with the link its source asks for. */
+interface ResolvedMute {
+  mute: MuteRef;
+  link: MuteLink | null;
+}
 
 /** What the service needs once the plugin's `init` has run. */
 export interface ProblemsRuntime {
@@ -86,16 +93,79 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     }
   };
 
+  const resolveMute = async (args: {
+    kindId: string;
+    systemId: string | null;
+    environmentId: string | null;
+  }): Promise<ResolvedMute | null> => {
+    for (const { muteKind, source } of registry.muteSources()) {
+      const found = await source.mutedFor(args);
+      if (!found) continue;
+      const mute = { kind: muteKind, id: found.id };
+      return {
+        mute,
+        link: source.linkType
+          ? { mute, linkTypeId: source.linkType.linkTypeId, label: found.label ?? null }
+          : null,
+      };
+    }
+    return null;
+  };
+
   const mutedFor = async (args: {
     kindId: string;
     systemId: string | null;
     environmentId: string | null;
   }): Promise<MuteRef | null> => {
-    for (const { muteKind, source } of registry.muteSources()) {
-      const mute = await source.mutedFor(args);
-      if (mute) return { kind: muteKind, id: mute.id };
+    const resolved = await resolveMute(args);
+    return resolved?.mute ?? null;
+  };
+
+  /**
+   * Ask the mute sources again about one open problem that a mute silenced.
+   * The same mute still covering it: nothing changes. Another mute covering it:
+   * it stays silent under that one. No mute: one "still-open". A source that
+   * fails leaves the problem silent (never a "still-open" by mistake); the
+   * sweep asks again.
+   */
+  const reconcileMutedRow = async ({
+    runtime,
+    row,
+  }: {
+    runtime: ProblemsRuntime;
+    row: {
+      id: string;
+      kindId: string;
+      systemId: string | null;
+      environmentId: string | null;
+      mutedByKind: string | null;
+      mutedById: string | null;
+    };
+  }): Promise<void> => {
+    if (row.mutedByKind === null || row.mutedById === null) return;
+    const expected = { kind: row.mutedByKind, id: row.mutedById };
+    let now: ResolvedMute | null;
+    try {
+      now = await resolveMute({
+        kindId: row.kindId,
+        systemId: row.systemId,
+        environmentId: row.environmentId,
+      });
+    } catch (error) {
+      runtime.logger.warn(
+        `[problems] asking the mute sources about problem ${row.id} failed; it stays silent: ${String(error)}`,
+      );
+      return;
     }
-    return null;
+    if (now && now.mute.kind === expected.kind && now.mute.id === expected.id) return;
+    const result = await runtime.store.applyUnmute({
+      problemId: row.id,
+      now: runtime.now(),
+      stillMuted: now?.mute ?? null,
+      expected,
+      muteLink: now?.link ?? null,
+    });
+    await afterCommit({ runtime, result });
   };
 
   const factsFor = async ({
@@ -160,9 +230,9 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             systemId: kind.systemId(key),
             environmentId: kind.environmentId(key),
           };
-          const mutedNow =
+          const resolved =
             input.condition === "bad"
-              ? await mutedFor({
+              ? await resolveMute({
                   kindId: kind.kindId,
                   systemId: identity.systemId,
                   environmentId: identity.environmentId,
@@ -184,7 +254,8 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             },
             kind: { clear: kind.recovery.clear, notifyOnDeescalate: kind.notifyOnDeescalate },
             ...(input.sourceEventId === undefined ? {} : { sourceEventId: input.sourceEventId }),
-            mutedNow,
+            mutedNow: resolved?.mute ?? null,
+            muteLink: resolved?.link ?? null,
           });
           await afterCommit({ runtime, result });
           return {
@@ -261,28 +332,27 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
       return {
         ended: async ({ muteId }) => {
           const runtime = await runtimeReady;
-          const expected = { kind: muteKind, id: muteId };
           const rows = await runtime.store.mutedActive({ muteKind, muteId });
           for (const row of rows) {
-            const stillMuted = await mutedFor({
-              kindId: row.kindId,
-              systemId: row.systemId,
-              environmentId: row.environmentId,
-            });
-            // The ending mute may still answer for a moment; ignore it.
-            const other = stillMuted && !(stillMuted.kind === muteKind && stillMuted.id === muteId)
-              ? stillMuted
-              : null;
-            const result = await runtime.store.applyUnmute({
-              problemId: row.id,
-              now: runtime.now(),
-              stillMuted: other,
-              expected,
-            });
-            await afterCommit({ runtime, result });
+            await reconcileMutedRow({ runtime, row });
           }
         },
       };
+    },
+
+    /**
+     * The sweep: ask the mute sources again about every open, silenced
+     * problem, so a mute that ended without anyone calling `ended` (a window
+     * deleted, a call that failed) still sends its "still-open". Returns how
+     * many problems were looked at.
+     */
+    async reconcileMutes({ limit }: { limit: number }): Promise<number> {
+      const runtime = await runtimeReady;
+      const rows = await runtime.store.mutedOpen({ limit });
+      for (const row of rows) {
+        await reconcileMutedRow({ runtime, row });
+      }
+      return rows.length;
     },
 
     // ─── Read side (router) ──────────────────────────────────────────────

@@ -7,10 +7,16 @@ When something is broken, the last thing on-call needs is twenty pages of duplic
 
 ## The shape of silencing in Checkstack
 
-Silencing is a read-path filter. The flagged record (incident or maintenance) is consulted by a fixed set of dispatch loops before they send. If the record is active and silencing is on, the dispatcher logs the suppression in the delivery log and returns without sending the notification.
+Alerts about things going wrong are [problems](/checkstack/user-guide/concepts/problems/). An incident or maintenance window with **Suppress notifications** silences the problems of its systems, one problem at a time, by one rule: **you hear the end of what you heard the start of.**
 
-> [!IMPORTANT]
-> Silenced notifications still appear in the delivery log (**Settings > Organization > Notification routing > Delivery attempts**). They do not go out to external channels, but the audit trail is preserved. Use the delivery log to confirm a notification was silenced (and why) rather than lost.
+| What happens | What you get |
+|--------------|--------------|
+| A problem starts while the system is silenced, and is over before the silence ends | Nothing, ever. |
+| A problem starts while silenced, flaps for hours, and is still going when the silence ends | One "still open" message. Its recovery is announced later as usual. |
+| A problem was announced before the silence, gets worse and recovers during it | The "got worse" message is skipped; the "recovered" message is sent. |
+| Two silencing records cover the system | Silent until the last one ends. |
+
+So you are never left with an "opened" that never recovers, and a check flapping during an incident no longer wakes anyone.
 
 There are three options for silencing today:
 
@@ -27,12 +33,14 @@ Use this when something is broken right now and you want to stop the noise immed
 3. Tick **Suppress notifications**.
 4. Click **Create** (or **Update**).
 
-The suppression is active as long as the incident is active - any status that is NOT `resolved` qualifies (`investigating`, `identified`, `fixing`, `monitoring`). Resolving the incident lifts the suppression immediately; the next health-state change after that fires normally.
+The suppression is active as long as the incident is active - any status that is NOT `resolved` qualifies (`investigating`, `identified`, `fixing`, `monitoring`). Resolving the incident, switching suppression off or removing a system ends the silence for those systems: problems still open get one "still open" message.
 
 What is silenced:
 
-- Health-state-change notifications on the affected systems (the noisy "now unhealthy / now healthy / now unhealthy" stream).
+- Problems on the affected systems that START while the incident is active (failing health checks and other problem kinds), for their whole life.
 - Dependency-cascade notifications - if an upstream system you marked is silenced, downstream alerts that would cascade from it are also skipped.
+
+Every problem the incident silences is linked to it: the incident page lists it under **Linked problems**, and its recovery shows on the incident timeline as an internal update.
 
 What is NOT silenced:
 
@@ -53,7 +61,7 @@ Use this when you know a disruption is coming and want to pre-arm the silencing.
 > [!NOTE]
 > Suppression on a maintenance kicks in only when the maintenance transitions to `in_progress`. A `scheduled` maintenance (waiting to start) or a `completed` one (already ended) does not silence anything. Checkstack auto-transitions at the start and end times.
 
-What is silenced: same as incident suppression - health-state-change and dependency-cascade notifications for the affected systems while the window is `in_progress`.
+What is silenced: same as incident suppression - problems on the affected systems that start while the window is `in_progress`, and dependency-cascade notifications. A problem still open when the window completes or is closed sends one "still open" message.
 
 What is NOT silenced: the maintenance's own update timeline, and resources not attached to the window.
 

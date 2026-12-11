@@ -40,6 +40,10 @@ export {
   BulkIncidentActionResultSchema,
   BulkIncidentIdsInputSchema,
   BulkResolveIncidentsInputSchema,
+  LinkIncidentProblemsInputSchema,
+  UnlinkIncidentProblemInputSchema,
+  type LinkIncidentProblemsInput,
+  type UnlinkIncidentProblemInput,
   type IncidentStatus,
   type IncidentSeverity,
   type Incident,
@@ -106,3 +110,11 @@ export const INCIDENT_UPDATED = createSignal({
 export * from "./automation-options-resolvers";
 export * from "./status-kind";
 export * from "./tour";
+export {
+  incidentProblemLink,
+  incidentLinkLabel,
+  incidentSeverityForProblem,
+  incidentDraftFromProblem,
+  problemLinkedUpdateText,
+  problemEventUpdateText,
+} from "./problem-links";

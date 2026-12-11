@@ -15,7 +15,7 @@ In the sidebar, open **Incidents** (`/incidents`). The page lists every incident
 
 ## 2. Create a new incident
 
-1. Click **Report incident** in the page header. To start from one system instead, open the system's page and pick **Declare incident** from its header menu (or from the status banner while the system is failing); the system is then preselected.
+1. Click **Report incident** in the page header. To start from one system instead, open the system's page and pick **Declare incident** from its header menu (or from the status banner while the system is failing); the system is then preselected. To start from a [problem](/checkstack/user-guide/concepts/problems/), open it (every alert links to it) and click **Open incident**: the title, severity and system are filled in and the problem is linked to the incident.
 2. Fill in the dialog:
    - **Title** - short, descriptive, present tense. For example `Payments API returning 502s`.
    - **Description** - the long-form context: what is broken, who reported it, anything reproducible.
@@ -27,15 +27,12 @@ The incident lands with status `investigating` and appears in the list.
 
 ## 3. Decide whether to suppress notifications
 
-While the incident is open, health-state changes on the affected systems will keep firing notifications by default. Two flips per minute on a flapping HTTP endpoint quickly drowns the on-call channel.
+While the incident is open, new problems on the affected systems keep sending alerts by default.
 
-In the incident editor, tick **Suppress notifications** if:
-
-- The affected systems are likely to keep flipping during the incident, and
-- You do not want each flip to go out to followers as a separate alert.
+In the incident editor, tick **Suppress notifications** if you do not want followers to hear about new problems on the affected systems while the incident is open. Problems that start during the incident are silent for their whole life and are listed under **Linked problems** on the incident page; one still going when you resolve the incident sends one "still open" message.
 
 > [!NOTE]
-> Suppression applies to health-state-change notifications and dependency-cascade notifications for the affected systems. It does NOT suppress the incident's own update timeline - status changes and notes you post are intentionally always sent so on-call channels see your progress. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
+> Suppression applies to problems and dependency-cascade notifications for the affected systems. It does NOT suppress the incident's own update timeline - status changes and notes you post are intentionally always sent so on-call channels see your progress. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
 
 Click **Update** to save.
 
@@ -89,7 +86,7 @@ On the incident's page, use the **Hotlinks** section to attach external context:
 Posting an update with status `resolved` closes the incident:
 
 - It disappears from the default Incidents list; tick **Show resolved** to see it again.
-- Notification suppression on its affected systems lifts immediately (assuming no other active incident or maintenance is silencing them).
+- Notification suppression on its affected systems ends (assuming no other active incident or maintenance is silencing them). Problems it silenced that are still open send one "still open" message.
 - The affected systems' pages drop the incident from their status banner, and Home no longer lists it on the systems' cards.
 
 ## 8. Manage access to the incident

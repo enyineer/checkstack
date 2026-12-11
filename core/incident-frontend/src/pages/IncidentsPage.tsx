@@ -272,6 +272,7 @@ const IncidentsPageContent: React.FC = () => {
 
   // Systems to pre-select when the create editor opens by deep link.
   const [presetSystemIds, setPresetSystemIds] = useState<string[]>([]);
+  const editorPreset = useMemo(() => ({ systemIds: presetSystemIds }), [presetSystemIds]);
 
   // ?action=create (command palette, a system's "Report incident"), optionally
   // carrying ?system= (or the legacy ?systemId=) to pre-select that system.
@@ -805,7 +806,7 @@ const IncidentsPageContent: React.FC = () => {
       </QueryBoundary>
 
       <IncidentEditor
-        presetSystemIds={presetSystemIds}
+        preset={editorPreset}
         open={editorOpen}
         onOpenChange={setEditorOpen}
         incident={editingIncident}
