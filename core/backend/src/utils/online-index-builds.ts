@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { PoolClient } from "pg";
 import { z } from "zod";
+import { extractErrorMessage } from "@checkstack/common";
 
 /**
  * Automatic online index builds for plugin migrations.
@@ -13,11 +14,15 @@ import { z } from "zod";
  *
  * 1. find the plain `CREATE [UNIQUE] INDEX` statements in the PENDING
  *    migrations whose table already exists,
- * 2. build each one with `CREATE INDEX CONCURRENTLY IF NOT EXISTS` OUTSIDE any
- *    transaction (writers are not blocked), and
- * 3. rewrite that statement to `CREATE ... INDEX IF NOT EXISTS` in the runtime
+ * 2. when such an index covers a column that a pending single-action
+ *    `ALTER TABLE ... ADD COLUMN` adds, run that statement first as
+ *    `ADD COLUMN IF NOT EXISTS` (a quick catalog change), so the column exists
+ *    when the index is built,
+ * 3. build each index with `CREATE INDEX CONCURRENTLY IF NOT EXISTS` OUTSIDE
+ *    any transaction (writers are not blocked), and
+ * 4. rewrite those statements to their `IF NOT EXISTS` form in the runtime
  *    COPY of the migrations folder, so the transactional migration is a no-op
- *    for it.
+ *    for them.
  *
  * The committed files are never touched. Drizzle only compares `created_at`
  * (the journal's `when`) of the latest applied migration against each
@@ -42,6 +47,22 @@ const CREATE_TABLE_PATTERN = new RegExp(
   String.raw`^\s*CREATE\s+(?:(?:GLOBAL\s+|LOCAL\s+)?(?:TEMP|TEMPORARY)\s+|UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(${QUALIFIED})`,
   "i",
 );
+
+// Groups: 1 `ALTER TABLE [IF EXISTS] [ONLY] <table> ADD COLUMN `, 2 the table,
+// 3 `IF NOT EXISTS `, 4 the column, 5 the rest (type, default, constraints),
+// which starts with whitespace since a column always has a type.
+const ADD_COLUMN_PATTERN = new RegExp(
+  String.raw`^(\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(${QUALIFIED})\s+ADD\s+COLUMN\s+)(IF\s+NOT\s+EXISTS\s+)?(${IDENTIFIER})(\s[\s\S]*)$`,
+  "i",
+);
+
+const ALTER_TABLE_PATTERN = new RegExp(
+  String.raw`^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(${QUALIFIED})`,
+  "i",
+);
+
+/** A statement that drops or renames something: never reorder around it. */
+const DROP_OR_RENAME_PATTERN = /\b(?:DROP\s+COLUMN|RENAME)\b/i;
 
 /** Split off leading `--` comment lines (drizzle never emits them, hand SQL may). */
 function splitLeadingComments({ statement }: { statement: string }): {
@@ -70,6 +91,96 @@ function splitQualified({ qualified }: { qualified: string }): {
   return parts.length === 2
     ? { schema: parts[0], name: parts[1] }
     : { schema: undefined, name: parts[0] };
+}
+
+/**
+ * The identifiers a SQL fragment mentions (quoted ones verbatim, bare words
+ * lower-cased), skipping string literals. Used to find the columns an index
+ * definition names; a keyword that happens to equal a column name only makes
+ * the analysis more careful, never less.
+ */
+export function mentionedIdentifiers({ sql }: { sql: string }): Set<string> {
+  const found = new Set<string>();
+  const token = /'(?:[^']|'')*'|"((?:[^"]|"")+)"|([A-Za-z_][A-Za-z0-9_$]*)/g;
+  for (const match of sql.matchAll(token)) {
+    if (match[1] !== undefined) found.add(match[1].replaceAll('""', '"'));
+    else if (match[2] !== undefined) found.add(match[2].toLowerCase());
+  }
+  return found;
+}
+
+/** True when `sql` has a comma outside parentheses, literals and identifiers. */
+function hasTopLevelComma({ sql }: { sql: string }): boolean {
+  let depth = 0;
+  let quote: string | undefined;
+  for (const char of sql) {
+    if (quote) {
+      if (char === quote) quote = undefined;
+      continue;
+    }
+    switch (char) {
+      case "'":
+      case '"': {
+        quote = char;
+        break;
+      }
+      case "(": {
+        depth += 1;
+        break;
+      }
+      case ")": {
+        depth -= 1;
+        break;
+      }
+      case ",": {
+        if (depth === 0) return true;
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+export interface ParsedAddColumn {
+  tableSchema: string | undefined;
+  tableName: string;
+  columnName: string;
+}
+
+/**
+ * Parse a single-action `ALTER TABLE <t> ADD COLUMN <c> ...` (the form drizzle
+ * emits); undefined for anything else, including several actions in one
+ * statement.
+ */
+export function parseAddColumn({
+  statement,
+}: {
+  statement: string;
+}): ParsedAddColumn | undefined {
+  const match = ADD_COLUMN_PATTERN.exec(
+    splitLeadingComments({ statement }).body,
+  );
+  if (!match || hasTopLevelComma({ sql: match[5] })) return undefined;
+  const table = splitQualified({ qualified: match[2] });
+  return {
+    tableSchema: table.schema,
+    tableName: table.name,
+    columnName: unquoteIdentifier({ identifier: match[4] }),
+  };
+}
+
+/** The same ADD COLUMN made idempotent (`ADD COLUMN IF NOT EXISTS`). */
+export function rewriteAddColumnIfNotExists({
+  statement,
+}: {
+  statement: string;
+}): string {
+  const { comments, body } = splitLeadingComments({ statement });
+  const match = ADD_COLUMN_PATTERN.exec(body);
+  if (!match) {
+    throw new Error("rewriteAddColumnIfNotExists: not an ADD COLUMN statement");
+  }
+  return `${comments}${match[1]}IF NOT EXISTS ${match[4]}${match[5]}`;
 }
 
 export function quoteIdentifier({ name }: { name: string }): string {
@@ -139,6 +250,15 @@ export interface PendingMigration {
   statements: string[];
 }
 
+/** A pending `ADD COLUMN` that an online index build runs first. */
+export interface PendingAddColumn {
+  tag: string;
+  statementIndex: number;
+  columnName: string;
+  /** `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...`: run early AND in the copy. */
+  idempotentSql: string;
+}
+
 export interface OnlineIndexCandidate {
   tag: string;
   statementIndex: number;
@@ -148,6 +268,17 @@ export interface OnlineIndexCandidate {
   unique: boolean;
   concurrentSql: string;
   idempotentSql: string;
+  /**
+   * Columns of the index that the pending batch adds to the existing table, in
+   * batch order. They are added before the online build.
+   */
+  addColumns: PendingAddColumn[];
+}
+
+interface StatementRef {
+  tag: string;
+  statementIndex: number;
+  statement: string;
 }
 
 /**
@@ -155,7 +286,15 @@ export interface OnlineIndexCandidate {
  * `CREATE [UNIQUE] INDEX` statements whose table is NOT created by the same
  * pending batch (such a table is new and empty, so a transactional build is
  * free). An index name used by several statements is only considered once.
- * Whether the table exists in the database right now is checked by the caller.
+ *
+ * An index may cover a column that the batch adds to the existing table with
+ * a single-action `ALTER TABLE ... ADD COLUMN`, in the same migration or an
+ * earlier pending one. That statement is attached to the candidate so the
+ * caller adds the column before the online build. When another earlier
+ * pending `ALTER TABLE` of that table drops or renames something and names
+ * the column, adding it early could change the result, so the index is left
+ * to the transactional migration. Whether the table exists in the database
+ * right now is checked by the caller.
  */
 export function selectOnlineIndexCandidates({
   migrations,
@@ -176,17 +315,33 @@ export function selectOnlineIndexCandidates({
     }
   }
 
+  const tableKey = ({
+    schema,
+    name,
+  }: {
+    schema: string | undefined;
+    name: string;
+  }): string => `${schema ?? defaultSchema}.${name}`;
+
   const seenIndexes = new Set<string>();
   const candidates: OnlineIndexCandidate[] = [];
+  // Every statement before the current one, in batch order.
+  const earlier: StatementRef[] = [];
   for (const migration of migrations) {
     for (const [statementIndex, statement] of migration.statements.entries()) {
+      const ref = { tag: migration.tag, statementIndex, statement };
+      const addColumns = indexCandidateColumns({
+        statement,
+        earlier,
+        seenIndexes,
+        createdTables,
+        tableKey,
+      });
+      earlier.push(ref);
+      if (addColumns === undefined) continue;
       const parsed = parseCreateIndex({ statement });
-      if (!parsed || parsed.concurrently) continue;
+      if (!parsed) continue;
       const tableSchema = parsed.tableSchema ?? defaultSchema;
-      const indexKey = `${tableSchema}.${parsed.indexName}`;
-      if (seenIndexes.has(indexKey)) continue;
-      seenIndexes.add(indexKey);
-      if (createdTables.has(`${tableSchema}.${parsed.tableName}`)) continue;
       candidates.push({
         tag: migration.tag,
         statementIndex,
@@ -199,10 +354,84 @@ export function selectOnlineIndexCandidates({
           statement,
           mode: "if-not-exists",
         }),
+        addColumns,
       });
     }
   }
   return candidates;
+}
+
+/**
+ * For a statement that is an online-build candidate, the pending ADD COLUMN
+ * statements it depends on (possibly none); undefined when the statement is
+ * not a candidate at all.
+ */
+function indexCandidateColumns({
+  statement,
+  earlier,
+  seenIndexes,
+  createdTables,
+  tableKey,
+}: {
+  statement: string;
+  earlier: StatementRef[];
+  seenIndexes: Set<string>;
+  createdTables: Set<string>;
+  tableKey: (args: { schema: string | undefined; name: string }) => string;
+}): PendingAddColumn[] | undefined {
+  const parsed = parseCreateIndex({ statement });
+  if (!parsed || parsed.concurrently) return undefined;
+  const indexKey = tableKey({
+    schema: parsed.tableSchema,
+    name: parsed.indexName,
+  });
+  if (seenIndexes.has(indexKey)) return undefined;
+  seenIndexes.add(indexKey);
+  const table = tableKey({ schema: parsed.tableSchema, name: parsed.tableName });
+  if (createdTables.has(table)) return undefined;
+
+  const body = splitLeadingComments({ statement }).body;
+  const head = CREATE_INDEX_PATTERN.exec(body);
+  const indexed = mentionedIdentifiers({
+    sql: head ? body.slice(head[0].length) : body,
+  });
+
+  const addColumns: PendingAddColumn[] = [];
+  const otherAlters: string[] = [];
+  for (const ref of earlier) {
+    const altered = ALTER_TABLE_PATTERN.exec(
+      splitLeadingComments({ statement: ref.statement }).body,
+    );
+    if (!altered) continue;
+    const target = splitQualified({ qualified: altered[1] });
+    if (tableKey({ schema: target.schema, name: target.name }) !== table) {
+      continue;
+    }
+    const added = parseAddColumn({ statement: ref.statement });
+    if (added && indexed.has(added.columnName)) {
+      addColumns.push({
+        tag: ref.tag,
+        statementIndex: ref.statementIndex,
+        columnName: added.columnName,
+        idempotentSql: rewriteAddColumnIfNotExists({
+          statement: ref.statement,
+        }),
+      });
+    } else {
+      otherAlters.push(ref.statement);
+    }
+  }
+
+  const addedNames = addColumns.map((column) => column.columnName);
+  // The same column added twice means it is dropped in between: not ours to
+  // reorder.
+  if (new Set(addedNames).size !== addedNames.length) return undefined;
+  for (const other of otherAlters) {
+    if (!DROP_OR_RENAME_PATTERN.test(other)) continue;
+    const mentioned = mentionedIdentifiers({ sql: other });
+    if (addedNames.some((name) => mentioned.has(name))) return undefined;
+  }
+  return addColumns;
 }
 
 const journalSchema = z.object({
@@ -300,12 +529,79 @@ async function dropInvalidIndex({
 }
 
 /**
+ * SQLSTATEs of "that object does not exist (yet)": undefined_column,
+ * undefined_table, undefined_object (a type, an operator class) and
+ * undefined_function.
+ */
+const MISSING_OBJECT_CODES = new Set(["42703", "42P01", "42704", "42883"]);
+
+const pgErrorSchema = z.object({ code: z.string(), message: z.string() });
+
+function isMissingObjectError({ error }: { error: unknown }): boolean {
+  const parsed = pgErrorSchema.safeParse(error);
+  return parsed.success && MISSING_OBJECT_CODES.has(parsed.data.code);
+}
+
+function errorMessage({ error }: { error: unknown }): string {
+  return extractErrorMessage(error, String(error));
+}
+
+/**
+ * Add the pending columns an index needs, ahead of the migration, as
+ * `ADD COLUMN IF NOT EXISTS`. Resolves the ADD COLUMN statements that ran (the
+ * caller rewrites exactly those in the copy, so the migration does not add
+ * them a second time) and whether every column is now there. A statement that
+ * cannot run yet (its type or a referenced table is created by the batch) is
+ * left to the migration.
+ */
+async function addColumnsEarly({
+  client,
+  candidate,
+  alreadyAdded,
+  logger,
+}: {
+  client: Pick<PoolClient, "query">;
+  candidate: OnlineIndexCandidate;
+  /** Statement keys (`tag:index`) mapped to whether their early run worked. */
+  alreadyAdded: Map<string, boolean>;
+  logger: BuildLogger;
+}): Promise<{ ran: PendingAddColumn[]; ready: boolean }> {
+  const ran: PendingAddColumn[] = [];
+  let ready = true;
+  for (const column of candidate.addColumns) {
+    const key = `${column.tag}:${column.statementIndex}`;
+    const known = alreadyAdded.get(key);
+    if (known !== undefined) {
+      ready &&= known;
+      continue;
+    }
+    if (!ready) continue;
+    const label = `${candidate.tableSchema}.${candidate.tableName}.${column.columnName}`;
+    try {
+      await client.query(column.idempotentSql);
+      alreadyAdded.set(key, true);
+      ran.push(column);
+      logger.info(
+        `Added column ${label} ahead of migration ${column.tag} so index ${candidate.indexName} can be built online`,
+      );
+    } catch (error) {
+      alreadyAdded.set(key, false);
+      ready = false;
+      logger.info(
+        `Column ${label} cannot be added ahead of migration ${column.tag} (${errorMessage({ error })}); the migration builds index ${candidate.indexName} in its transaction`,
+      );
+    }
+  }
+  return { ran, ready };
+}
+
+/**
  * Build one candidate online. Resolves true when a valid index of that name
  * exists afterwards (the transactional migration may then be rewritten to
  * `IF NOT EXISTS`), false when the build was abandoned and the migration must
- * create the index itself (a UNIQUE build over duplicate rows, a column an
- * earlier pending migration still has to add, ...). Never loses data: an
- * abandoned build leaves nothing behind.
+ * create the index itself (a UNIQUE build over duplicate rows, an object a
+ * pending statement still has to create, ...). Never loses data: an abandoned
+ * build leaves nothing behind.
  */
 async function buildCandidateOnline({
   client,
@@ -337,6 +633,15 @@ async function buildCandidateOnline({
       await dropInvalidIndex({ client, schema, indexName });
     } catch (cleanupError) {
       logger.warn(`Could not clean up index ${label}`, cleanupError);
+    }
+    if (isMissingObjectError({ error })) {
+      // The index needs something a pending statement creates (a column the
+      // analysis could not add early, a type, a function): an expected
+      // dependency, not a data problem.
+      logger.info(
+        `Index ${label} depends on an object the pending migrations create first (${errorMessage({ error })}); the migration builds it in its transaction`,
+      );
+      return false;
     }
     logger.warn(
       `Online build of index ${label} failed${candidate.unique ? " (UNIQUE: duplicate rows are the usual cause)" : ""}; the migration will build it in its transaction instead`,
@@ -370,7 +675,8 @@ export interface OnlineIndexBuildArgs {
 
 /**
  * Build the pending plain `CREATE INDEX` statements of existing tables online
- * and make their migration statements idempotent. Must run on a connection
+ * (adding first any column of theirs that a pending ADD COLUMN creates) and
+ * make those statements idempotent in the copy. Must run on a connection
  * that is NOT inside a transaction, before drizzle's migrator, while holding
  * the plugin's migration lock. Returns the names of the indexes built online.
  */
@@ -391,6 +697,9 @@ export async function buildPendingIndexesOnline({
   });
 
   const built: OnlineIndexCandidate[] = [];
+  // Every statement that now ran outside the migration, as its idempotent form.
+  const rewrites: { tag: string; statementIndex: number; sql: string }[] = [];
+  const alreadyAdded = new Map<string, boolean>();
   for (const candidate of candidates) {
     const present = await client.query<{ present: boolean }>(
       "SELECT to_regclass($1) IS NOT NULL AS present",
@@ -401,19 +710,42 @@ export async function buildPendingIndexesOnline({
     // A table the batch creates (or renames into place) later is not here
     // yet: nothing to build online.
     if (!present.rows[0]?.present) continue;
+
+    const columns = await addColumnsEarly({
+      client,
+      candidate,
+      alreadyAdded,
+      logger,
+    });
+    // A column that ran early is committed: the migration must not add it
+    // again, whatever happens to the index below.
+    for (const column of columns.ran) {
+      rewrites.push({
+        tag: column.tag,
+        statementIndex: column.statementIndex,
+        sql: column.idempotentSql,
+      });
+    }
+    if (!columns.ready) continue;
+
     if (await buildCandidateOnline({ client, candidate, logger })) {
       built.push(candidate);
+      rewrites.push({
+        tag: candidate.tag,
+        statementIndex: candidate.statementIndex,
+        sql: candidate.idempotentSql,
+      });
     }
   }
 
-  const byTag = new Map<string, OnlineIndexCandidate[]>();
-  for (const candidate of built) {
-    byTag.set(candidate.tag, [...(byTag.get(candidate.tag) ?? []), candidate]);
+  const byTag = new Map<string, typeof rewrites>();
+  for (const rewrite of rewrites) {
+    byTag.set(rewrite.tag, [...(byTag.get(rewrite.tag) ?? []), rewrite]);
   }
-  for (const [tag, rewrites] of byTag) {
+  for (const [tag, tagRewrites] of byTag) {
     const statements = [...pending.find((m) => m.tag === tag)!.statements];
-    for (const rewrite of rewrites) {
-      statements[rewrite.statementIndex] = rewrite.idempotentSql;
+    for (const rewrite of tagRewrites) {
+      statements[rewrite.statementIndex] = rewrite.sql;
     }
     fs.writeFileSync(
       path.join(migrationsFolder, `${tag}.sql`),

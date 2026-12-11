@@ -43,7 +43,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [frontend-api](/checkstack/developer-guide/reference/extension-catalog/frontend-api/)
 
 - `core.home-section` (`@checkstack/frontend-api`): A section of the home page (`/`).
-- `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), above its sections.
+- `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), right under the page title and above the rest of the page.
 - `core.layout.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.
 - `core.layout.navbar.user-menu.items` (`@checkstack/frontend-api`): The user menu's single item slot, rendered below the profile header and its divider.
 - `core.settings.shell` (`@checkstack/frontend-api`): The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate.

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { IaNodes, iaNodeLanding } from "@checkstack/common";
 import {
+  ExtensionSlot,
+  HomeTopSlot,
   accessApiRef,
   useApi,
   useGlobalScope,
@@ -216,6 +218,9 @@ const HomeTriageQueue: React.FC = () => {
       allowed={allowed}
       maxWidth="5xl"
     >
+      {/* Home's top cards (welcome tour, queue lag, ...) sit right under
+          this page title: the section declares `pageTitle`. */}
+      <ExtensionSlot slot={HomeTopSlot} />
       {issuesQuery.isError && !data ? (
         <QueryErrorState
           error={issuesQuery.error}

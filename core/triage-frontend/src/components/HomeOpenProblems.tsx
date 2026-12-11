@@ -1,7 +1,13 @@
 import React from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { accessApiRef, useApi, useGlobalScopeOptional } from "@checkstack/frontend-api";
+import {
+  ExtensionSlot,
+  HomeTopSlot,
+  accessApiRef,
+  useApi,
+  useGlobalScopeOptional,
+} from "@checkstack/frontend-api";
 import { triageContract } from "@checkstack/triage-common";
 import { problemsRoutes } from "@checkstack/problems-common";
 import { ProblemsList } from "@checkstack/problems-frontend";
@@ -53,6 +59,8 @@ export const HomeOpenProblems: React.FC<{
  * The queue's page header ("Needs attention") is Home's h1 for everyone who
  * gets the queue; for this caller (a guest, a stream-only team member) the
  * section carries the page title instead, so Home is never a page without one.
+ * Like the queue it declares `pageTitle`, so it also renders Home's top cards
+ * (e.g. the guest sign-in card) right under the title, never above it.
  */
 export const HomeOpenProblemsSection: React.FC = () => {
   const accessApi = useApi(accessApiRef);
@@ -61,6 +69,7 @@ export const HomeOpenProblemsSection: React.FC = () => {
   if (loading || allowed) return null;
   return (
     <PageLayout title="Home" maxWidth="5xl">
+      <ExtensionSlot slot={HomeTopSlot} />
       <HomeOpenProblems environmentId={environmentId} />
     </PageLayout>
   );

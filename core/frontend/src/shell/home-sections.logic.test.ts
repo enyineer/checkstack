@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { GatePrincipal } from "@checkstack/common";
 import { triageAccess, triageContract } from "@checkstack/triage-common";
-import { homeSections } from "./home-sections.logic";
+import { homeHeaderOwner, homeSections } from "./home-sections.logic";
 
 const principal = (overrides: Partial<GatePrincipal> = {}): GatePrincipal => ({
   isAuthenticated: true,
@@ -66,7 +66,52 @@ describe("homeSections", () => {
       principal: principal(),
     });
     expect(sections).toEqual([
-      { id: "pinned-dashboards", order: 100, extensionId: "dashboards.home", gate: undefined },
+      {
+        id: "pinned-dashboards",
+        order: 100,
+        extensionId: "dashboards.home",
+        gate: undefined,
+        pageTitle: false,
+      },
     ]);
+  });
+});
+
+describe("homeHeaderOwner", () => {
+  const titled = {
+    extensionId: "triage.open",
+    id: "open-problems",
+    order: 1,
+    pageTitle: true,
+  };
+
+  it("lets a visible title section render Home's title and top cards", () => {
+    const sections = homeSections({
+      sections: [pinned, titled],
+      principal: principal(),
+    });
+    expect(sections.map((section) => section.pageTitle)).toEqual([true, false]);
+    expect(homeHeaderOwner({ sections })).toBe("section");
+  });
+
+  it("falls back to the shell when no visible section renders the title", () => {
+    expect(
+      homeHeaderOwner({
+        sections: homeSections({ sections: [pinned], principal: principal() }),
+      }),
+    ).toBe("shell");
+    // A title section the visitor may not see does not count.
+    expect(
+      homeHeaderOwner({
+        sections: homeSections({
+          sections: [
+            { ...titled, gate: { anyRule: [triageAccess.issues] } },
+            pinned,
+          ],
+          principal: principal(),
+        }),
+      }),
+    ).toBe("shell");
+    expect(homeHeaderOwner({ sections: [] })).toBe("shell");
   });
 });

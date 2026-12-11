@@ -6,11 +6,8 @@ import {
   useState,
   useCallback,
 } from "react";
-import type {
-  Signal,
-  ServerToClientMessage,
-} from "@checkstack/signal-common";
-import { computeReconnect } from "./reconnect-delay.logic";
+import type { Signal } from "@checkstack/signal-common";
+import { openSignalConnection } from "./signal-connection";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -73,15 +70,10 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
   backendUrl,
 }) => {
   const [isConnected, setIsConnected] = useState(false);
-  const wsRef = useRef<WebSocket | undefined>(undefined);
   const listenersRef = useRef<Map<string, Set<(payload: unknown) => void>>>(
     new Map()
   );
   const allListenersRef = useRef<Set<SignalAllCallback>>(new Set());
-  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
-  const reconnectAttemptsRef = useRef(0);
 
   useEffect(() => {
     // Determine WebSocket URL - use provided backendUrl or VITE_API_BASE_URL
@@ -96,71 +88,31 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
 
     const wsUrl = baseUrl.replace(/^http/, "ws") + "/api/signals/ws";
 
-    const connect = () => {
-      if (wsRef.current?.readyState === WebSocket.OPEN) return;
-
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.addEventListener("open", () => {
-        setIsConnected(true);
-        reconnectAttemptsRef.current = 0;
-      });
-
-      ws.addEventListener("close", (event: CloseEvent) => {
-        setIsConnected(false);
-
-        // A 1001 "going away" close is a planned restart of that pod: reconnect
-        // almost at once (another pod is serving). Anything else backs off.
-        const { delayMs, nextAttempts } = computeReconnect({
-          attempts: reconnectAttemptsRef.current,
-          closeCode: event.code,
-        });
-        reconnectAttemptsRef.current = nextAttempts;
-
-        reconnectTimeoutRef.current = setTimeout(connect, delayMs);
-      });
-
-      ws.addEventListener("error", (event) => {
-        console.error("SignalProvider: WebSocket error", event);
-      });
-
-      ws.addEventListener("message", (event: MessageEvent<string>) => {
-        try {
-          const message: ServerToClientMessage = JSON.parse(event.data);
-
-          if (message.type === "signal") {
-            const listeners = listenersRef.current.get(message.signalId);
-            if (listeners) {
-              for (const callback of listeners) {
-                callback(message.payload);
-              }
-            }
-            // Notify wildcard listeners (auto-invalidator etc.)
-            for (const callback of allListenersRef.current) {
-              callback({
-                signalId: message.signalId,
-                pluginId: message.pluginId,
-                payload: message.payload,
-                resourceKey: message.resourceKey,
-              });
-            }
+    const connection = openSignalConnection({
+      url: wsUrl,
+      onConnectedChange: setIsConnected,
+      onMessage: (message) => {
+        // Ignore "connected" and "pong" messages
+        if (message.type !== "signal") return;
+        const listeners = listenersRef.current.get(message.signalId);
+        if (listeners) {
+          for (const callback of listeners) {
+            callback(message.payload);
           }
-          // Ignore "connected" and "pong" messages
-        } catch (error) {
-          console.error("SignalProvider: Failed to parse message", error);
         }
-      });
-    };
+        // Notify wildcard listeners (auto-invalidator etc.)
+        for (const callback of allListenersRef.current) {
+          callback({
+            signalId: message.signalId,
+            pluginId: message.pluginId,
+            payload: message.payload,
+            resourceKey: message.resourceKey,
+          });
+        }
+      },
+    });
 
-    connect();
-
-    return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
-      wsRef.current?.close();
-    };
+    return () => connection.dispose();
   }, [backendUrl]);
 
   const subscribe = useCallback(

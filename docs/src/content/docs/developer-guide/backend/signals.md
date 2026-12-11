@@ -355,6 +355,8 @@ ws.addEventListener("close", (event) => {
 });
 ```
 
+`SignalProvider` keeps this logic in `openSignalConnection` (`core/signal-frontend/src/signal-connection.ts`). It opens the first socket on the next task, so React's StrictMode mount, unmount and mount in development opens one socket, not two. Disposing a socket that is still connecting closes it once it opens instead of aborting the handshake, which the browser would log as "WebSocket is closed before the connection is established". Render `SignalProvider` above `PlaceholderApiBoundary`: the boundary remounts everything below it when the auth plugin replaces the placeholder AccessApi, and `scripts/placeholder-api-boundary.test.ts` fails when a connection-opening provider sits below it.
+
 ### Message Types
 
 #### Server → Client

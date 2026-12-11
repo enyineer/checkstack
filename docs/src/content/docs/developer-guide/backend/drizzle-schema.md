@@ -82,8 +82,9 @@ Drizzle runs a plugin's pending migrations in one transaction, so a plain `CREAT
 
 1. Reads the plugin's `__drizzle_migrations` table and lists the **pending** migrations with drizzle's own rule (journal `when` newer than the latest applied `created_at`).
 2. Selects each plain `CREATE [UNIQUE] INDEX` whose table already exists. An index on a table created in the same pending batch is skipped, because that table is new and empty.
-3. Runs `CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS ...` outside any transaction, logging the index, table and duration. An `INVALID` leftover from an interrupted attempt (`pg_index.indisvalid = false`) is dropped with `DROP INDEX CONCURRENTLY` and rebuilt.
-4. Rewrites those statements to `CREATE ... INDEX IF NOT EXISTS` in the runtime copy of the migrations folder, so the transactional migration is a no-op for them.
+3. When the index covers a column that a pending `ALTER TABLE ... ADD COLUMN` adds to that existing table (in the same migration or an earlier pending one), runs that statement first as `ADD COLUMN IF NOT EXISTS`. Adding a column is a quick catalog change, so the column exists before the index is built.
+4. Runs `CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS ...` outside any transaction, logging the index, table and duration. An `INVALID` leftover from an interrupted attempt (`pg_index.indisvalid = false`) is dropped with `DROP INDEX CONCURRENTLY` and rebuilt.
+5. Rewrites every statement it ran (the index and any column added early) to its `IF NOT EXISTS` form in the runtime copy of the migrations folder, so the transactional migration is a no-op for them.
 
 ```sql
 -- committed migration (never edited)
@@ -93,7 +94,29 @@ CREATE INDEX "health_check_runs_system_time_idx" ON "health_check_runs" USING bt
 CREATE INDEX IF NOT EXISTS "health_check_runs_system_time_idx" ON "health_check_runs" USING btree ("system_id","timestamp");
 ```
 
-If an online build fails (a `UNIQUE` index over duplicate rows, or a column that an earlier pending migration still has to add), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before. No data is lost.
+An index on a column the batch adds is built online too:
+
+```sql
+-- committed migration (never edited)
+ALTER TABLE "notifications" ADD COLUMN "idempotency_key" text;
+CREATE UNIQUE INDEX "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
+
+-- run before the migrator, outside a transaction
+ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "idempotency_key" text;
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
+
+-- what the migrator runs afterwards
+ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "idempotency_key" text;
+CREATE UNIQUE INDEX IF NOT EXISTS "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
+```
+
+Statements between the `ADD COLUMN` and the index (a backfill `UPDATE`, an `ALTER COLUMN ... SET NOT NULL`) still run inside the migration, in order. Only a single-action `ADD COLUMN` is run early. The index is left to the migration, with an info log and no warning, when:
+
+- the `ADD COLUMN` cannot run yet, for example because its type or a referenced table is created by the same batch,
+- an earlier pending `ALTER TABLE` of that table drops or renames the column, or adds it twice,
+- the online build reports that an object it needs does not exist yet (a column added by a multi-action `ALTER TABLE`, a type, a function).
+
+If an online build fails for another reason (most often a `UNIQUE` index over duplicate rows), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before and fails the same way. No data is lost. A column added early stays in place; its statement is idempotent in the migration, so the next start runs the same steps again.
 
 The rewrite only touches the temporary copy, never the committed files. Drizzle decides what is pending by comparing the journal's `when` with the latest applied `created_at`; it stores a content hash but never compares it, so a rewritten statement does not affect already-applied databases or later runs.
 

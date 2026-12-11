@@ -5,6 +5,12 @@ import { cleanup, mockApi, renderPlugin, userPersona } from "@checkstack/test-ut
 afterEach(() => cleanup());
 import { ProblemsApi, type ProblemPage } from "@checkstack/problems-common";
 import { triageAccess } from "@checkstack/triage-common";
+import {
+  HomeTopSlot,
+  createFrontendPlugin,
+  createSlotExtension,
+  pluginRegistry,
+} from "@checkstack/frontend-api";
 import { HOME_PROBLEMS_LIMIT, HomeOpenProblems, HomeOpenProblemsSection } from "./HomeOpenProblems";
 
 const opened = new Date("2026-01-01T10:00:00Z");
@@ -84,6 +90,37 @@ describe("Home open problems section (no triage rule)", () => {
     // Home's one h1 for a caller the queue (and its "Needs attention" title)
     // is hidden from, e.g. an anonymous guest.
     expect(view.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Home"]);
+  });
+
+  // Smoke-test regression: the guest sign-in card (a HomeTopSlot filler)
+  // rendered ABOVE this section's "Home" h1.
+  it("renders Home's top cards under its title, never above it", async () => {
+    pluginRegistry.register(
+      createFrontendPlugin({
+        metadata: { pluginId: "home-top-test" },
+        extensions: [
+          createSlotExtension(HomeTopSlot, {
+            id: "home-top-test.card",
+            component: () => <p>Sign in to see your systems</p>,
+          }),
+        ],
+      }),
+    );
+    try {
+      const view = await renderPlugin({
+        ui: <HomeOpenProblemsSection />,
+        as: userPersona({ rules: [] }),
+        apis: [problemsApi()],
+      });
+      const card = await view.findByText("Sign in to see your systems");
+      const [title] = view.getAllByRole("heading", { level: 1 });
+      expect(title.textContent).toBe("Home");
+      expect(
+        title.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    } finally {
+      pluginRegistry.reset();
+    }
   });
 
   it("renders nothing for a triage rule holder (the queue already lists them)", async () => {

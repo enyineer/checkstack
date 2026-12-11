@@ -17,6 +17,8 @@ export interface HomeSectionEntry {
   extensionId: string;
   /** The gate a visitor must pass to see the section; none means everyone may. */
   gate?: Gate;
+  /** The section renders Home's page title and the top cards under it. */
+  pageTitle: boolean;
 }
 
 const compareIds = (a: string, b: string): number =>
@@ -36,6 +38,7 @@ export function homeSections({
     id: string;
     order?: number;
     gate?: Gate;
+    pageTitle?: boolean;
   }>;
   principal: GatePrincipal;
 }): HomeSectionEntry[] {
@@ -55,9 +58,25 @@ export function homeSections({
       order: section.order ?? 0,
       extensionId: section.extensionId,
       gate: section.gate,
+      pageTitle: section.pageTitle === true,
     });
   }
   return entries.toSorted((a, b) =>
     a.order === b.order ? compareIds(a.id, b.id) : a.order - b.order,
   );
+}
+
+/**
+ * Who renders Home's page title (the one h1) and the `HomeTopSlot` cards
+ * under it: a visible section that declares `pageTitle` (the triage queue,
+ * or the open problems for a caller the queue is hidden from), else the shell
+ * itself. Either way the title is the first thing on the page and is rendered
+ * once.
+ */
+export function homeHeaderOwner({
+  sections,
+}: {
+  sections: ReadonlyArray<Pick<HomeSectionEntry, "pageTitle">>;
+}): "section" | "shell" {
+  return sections.some((section) => section.pageTitle) ? "section" : "shell";
 }

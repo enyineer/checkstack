@@ -9,14 +9,24 @@ import {
   useApi,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
+import { PageLayout } from "@checkstack/ui";
 import { PageSkeleton } from "../components/AppSkeletons";
-import { homeSections } from "./home-sections.logic";
+import { homeHeaderOwner, homeSections } from "./home-sections.logic";
+
+/** Home's title when no section renders one (see `pageTitle`). */
+const HOME_TITLE = "Home";
 
 /**
- * The home route (`/`): {@link HomeTopSlot}, then every
- * {@link HomeSectionSlot} section the visitor may see, stacked by `order`
- * (triage's "Needs attention" first, the user's pinned dashboards below).
- * With no section at all the {@link DashboardSlot} sections render stacked.
+ * The home route (`/`): the page title, the {@link HomeTopSlot} cards under
+ * it, then every {@link HomeSectionSlot} section the visitor may see, stacked
+ * by `order` (triage's "Needs attention" first, the user's pinned dashboards
+ * below). With no section at all the {@link DashboardSlot} sections render
+ * stacked.
+ *
+ * The title comes first on every page, so the cards never sit above it: a
+ * section that declares `pageTitle` (triage's queue, or the open problems for
+ * a caller the queue is hidden from) renders the title AND the top cards under
+ * it; otherwise the shell renders a "Home" title with the cards.
  */
 export function HomeRoute({
   pluginsInitializing,
@@ -34,6 +44,7 @@ export function HomeRoute({
           id: extension.metadata.id,
           order: extension.metadata.order,
           gate: extension.metadata.gate,
+          pageTitle: extension.metadata.pageTitle,
         })),
         principal,
       }),
@@ -46,29 +57,34 @@ export function HomeRoute({
   if (sections.length === 0) {
     if (pluginsInitializing) return <PageSkeleton />;
     return (
-      <div className="space-y-8">
+      <PageLayout title={HOME_TITLE}>
         <ExtensionSlot slot={HomeTopSlot} />
         <ExtensionSlot slot={DashboardSlot} />
-      </div>
+      </PageLayout>
     );
   }
 
+  const stack = sections.map((section) => {
+    const extension = sectionExtensions.find(
+      (candidate) => candidate.id === section.extensionId,
+    );
+    // A plain block wrapper: a section that fills its parent's height
+    // (e.g. a full-height PageLayout) sizes to its content here instead
+    // of stretching against the stack and pushing the next section away.
+    return extension ? (
+      <div key={extension.id} data-home-section={section.id}>
+        <ExtensionComponent extension={extension} context={undefined} />
+      </div>
+    ) : null;
+  });
+
+  if (homeHeaderOwner({ sections }) === "section") {
+    return <div className="space-y-10">{stack}</div>;
+  }
   return (
-    <div className="space-y-10">
+    <PageLayout title={HOME_TITLE} maxWidth="5xl">
       <ExtensionSlot slot={HomeTopSlot} />
-      {sections.map((section) => {
-        const extension = sectionExtensions.find(
-          (candidate) => candidate.id === section.extensionId,
-        );
-        // A plain block wrapper: a section that fills its parent's height
-        // (e.g. a full-height PageLayout) sizes to its content here instead
-        // of stretching against the stack and pushing the next section away.
-        return extension ? (
-          <div key={extension.id} data-home-section={section.id}>
-            <ExtensionComponent extension={extension} context={undefined} />
-          </div>
-        ) : null;
-      })}
-    </div>
+      <div className="space-y-10">{stack}</div>
+    </PageLayout>
   );
 }

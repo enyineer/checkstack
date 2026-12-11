@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/frontend-api`. This page is gen
 
 ### `core.home-section`
 
-A section of the home page (`/`). Home renders EVERY section the visitor may see, stacked by `order`, under `HomeTopSlot`. The triage plugin contributes what needs attention (`triage`, order 0); the dashboards plugin contributes the dashboards the user pinned (`pinned-dashboards`, order 100). With no section at all, `/` renders the `DashboardSlot` sections stacked.
+A section of the home page (`/`). Home renders EVERY section the visitor may see, stacked by `order`, under the page title and `HomeTopSlot` (see `pageTitle` for who renders them). The triage plugin contributes what needs attention (`triage`, order 0); the dashboards plugin contributes the dashboards the user pinned (`pinned-dashboards`, order 100). With no section at all, `/` renders the `DashboardSlot` sections stacked.
 
 - Export: `HomeSectionSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
@@ -25,6 +25,8 @@ id: string;
 order?: number;
 /** The gate a visitor must pass to see this section, evaluated with `evaluateGate` (team-aware). Sections the visitor fails it for are left out, so a guest without the triage rule still gets the sections they may see. Omit it for a section everyone may see. */
 gate?: Gate;
+/** The section renders Home's page header (a `PageLayout` with the page title, the one h1) and, as the first child under it, the `HomeTopSlot` cards (`<ExtensionSlot slot={HomeTopSlot} />`). When a visible section sets it, the shell renders neither a title nor the top cards itself, so the title is always the first thing on the page. With no such section the shell renders the "Home" title and the cards. */
+pageTitle?: boolean;
 ```
 
 Usage:
@@ -43,7 +45,7 @@ createSlotExtension(HomeSectionSlot, {
 
 ### `core.home.top`
 
-Content rendered at the top of Home (`/`), above its sections. Used for one-time, dismissable cards such as the welcome tour. A filler renders nothing when it has nothing to say.
+Content rendered at the top of Home (`/`), right under the page title and above the rest of the page. Used for one-time, dismissable cards such as the welcome tour. A filler renders nothing when it has nothing to say. The section that renders Home's title (`pageTitle` in `HomeSectionMetadata`) mounts it; otherwise the shell does.
 
 - Export: `HomeTopSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`

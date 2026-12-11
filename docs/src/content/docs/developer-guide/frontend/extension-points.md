@@ -428,7 +428,23 @@ ext.slot(HomeSectionSlot, {
 });
 ```
 
-A section renders its own heading and returns `null` when it has nothing to show, so it takes no space. A section with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
+A section renders its own heading (an `h2`) and returns `null` when it has nothing to show, so it takes no space. A section with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
+
+Home's page title (its one `h1`) always comes first, above the `HomeTopSlot` cards. A section that renders the page title declares `pageTitle: true` and renders the cards as the first child under its header; the shell then renders neither itself. Triage's two sections do this: the queue ("Needs attention") and, for a caller the queue is hidden from, the open problems ("Home"). When no visible section declares `pageTitle`, the shell renders a "Home" title with the cards under it.
+
+```tsx
+ext.slot(HomeSectionSlot, {
+  id: "home-section",
+  metadata: { id: "triage", order: 0, pageTitle: true },
+  load: () => import("./pages/HomeTriagePage").then((m) => ({ default: m.HomeTriagePage })),
+});
+
+// HomeTriagePage
+<PageLayout title="Needs attention" maxWidth="5xl">
+  <ExtensionSlot slot={HomeTopSlot} />
+  {/* the queue */}
+</PageLayout>;
+```
 
 To add rows, chips or actions to the triage list itself, use the triage slots and the backend issue sources described in [Triage](/checkstack/developer-guide/backend/triage/).
 

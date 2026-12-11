@@ -16,6 +16,8 @@
  * 3. No component rendered between `<ApiProvider>` and the boundary (the
  *    providers above it) calls `useApi(<placeholder ref>)`: it would render
  *    across the swap.
+ * 4. No provider that opens a connection (the signals WebSocket) renders
+ *    below the boundary: the remount would open it twice.
  */
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -93,6 +95,15 @@ function tagsAboveBoundary({ text }: { text: string }): string[] | undefined {
   return [...between.matchAll(/<([A-Z]\w*)/g)].map((match) => match[1]);
 }
 
+/** JSX tags opened inside `<PlaceholderApiBoundary>...</PlaceholderApiBoundary>`. */
+function tagsBelowBoundary({ text }: { text: string }): string[] | undefined {
+  const open = text.indexOf("<PlaceholderApiBoundary");
+  const close = text.indexOf("</PlaceholderApiBoundary>");
+  if (open === -1 || close === -1 || close < open) return undefined;
+  const inside = text.slice(open + "<PlaceholderApiBoundary".length, close);
+  return [...inside.matchAll(/<([A-Z]\w*)/g)].map((match) => match[1]);
+}
+
 /** The source of the component `name`, from its definition to the next export. */
 function componentBody({ name }: { name: string }): string | undefined {
   const definition = new RegExp(
@@ -131,6 +142,30 @@ describe("placeholder APIs", () => {
       .filter(({ text }) => tagsAboveBoundary({ text }) === undefined)
       .map(({ rel }) => `${rel}: render <PlaceholderApiBoundary> inside <ApiProvider>`);
     expect(offenders).toEqual([]);
+  });
+
+  // Smoke-test regression: the boundary remounts everything below it on the
+  // swap, so a provider that opens a connection there opens it twice and
+  // closes the first one mid-handshake (a console error on every page load).
+  it("renders connection-opening providers above the boundary, never below it", () => {
+    const opensConnection =
+      /new (?:WebSocket|EventSource)\(|openSignalConnection\(/;
+    const offenders = hosts.flatMap(({ rel, text }) =>
+      (tagsBelowBoundary({ text }) ?? []).flatMap((tag) => {
+        const body = componentBody({ name: tag });
+        return tag === "SignalProvider" ||
+          (body !== undefined && opensConnection.test(body))
+          ? [`${rel}: <${tag}> opens a connection; render it above <PlaceholderApiBoundary>`]
+          : [];
+      }),
+    );
+    expect(offenders).toEqual([]);
+    // The admin shell's signals socket is the one that hit this.
+    const app = hosts.find(({ rel }) => rel === "core/frontend/src/App.tsx");
+    expect(tagsAboveBoundary({ text: app?.text ?? "" })).toContain(
+      "SignalProvider",
+    );
+    expect(componentBody({ name: "SignalProvider" })).toMatch(opensConnection);
   });
 
   it("reads no placeholder API in a component above the boundary", () => {

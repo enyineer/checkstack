@@ -61,6 +61,8 @@ export const triagePlugin = createFrontendPlugin({
       metadata: {
         id: "triage",
         order: 0,
+        // Renders Home's title ("Needs attention") and the top cards under it.
+        pageTitle: true,
         // No `gate`: the queue gates itself on `triage.getIssues` (the issues
         // rule OR a team grant on a system) and shows the open problems to a
         // caller it is hidden from.
@@ -74,7 +76,9 @@ export const triagePlugin = createFrontendPlugin({
     // rule nor a team grant on a system): the queue embeds the same list.
     ext.slot(HomeSectionSlot, {
       id: "home-open-problems",
-      metadata: { id: "open-problems", order: 1 },
+      // Renders Home's title ("Home") and the top cards under it when the
+      // queue is hidden; the two never render together.
+      metadata: { id: "open-problems", order: 1, pageTitle: true },
       load: () =>
         import("./components/HomeOpenProblems").then((m) => ({
           default: m.HomeOpenProblemsSection,
