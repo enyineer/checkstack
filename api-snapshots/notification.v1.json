@@ -407,6 +407,15 @@
           "items": {
             "items": {
               "properties": {
+                "environmentIds": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
                 "parents": {
                   "items": {
                     "properties": {
@@ -530,6 +539,26 @@
                         }
                       ]
                     },
+                    "environmentIds": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "includeUnscoped": {
+                      "type": "boolean"
+                    },
                     "minImportance": {
                       "enum": [
                         "info",
@@ -557,6 +586,73 @@
                   "type": "null"
                 }
               ]
+            },
+            "inheritedByEnvironment": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "alertTypes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "alertTypeId": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": [
+                            "following",
+                            "muted",
+                            "off"
+                          ],
+                          "type": "string"
+                        },
+                        "via": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "resourceKey": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "targetTypeId": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "targetTypeId",
+                            "resourceKey",
+                            "label"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "alertTypeId",
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "environmentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "environmentId",
+                  "alertTypes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
             "resourceKey": {
               "maxLength": 200,
@@ -1338,8 +1434,28 @@
                 }
               ]
             },
+            "environmentIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "href": {
               "type": "string"
+            },
+            "includeUnscoped": {
+              "type": "boolean"
             },
             "label": {
               "type": "string"
@@ -1584,6 +1700,15 @@
             "minLength": 1,
             "type": "string"
           },
+          "defaultFollowerUserIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
           "excludeUserIds": {
             "items": {
               "maxLength": 255,
@@ -1618,6 +1743,11 @@
             },
             "maxItems": 10,
             "type": "array"
+          },
+          "idempotencyKey": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
           },
           "imageUrl": {
             "format": "uri",
@@ -2094,6 +2224,26 @@
                     "type": "null"
                   }
                 ]
+              },
+              "environmentIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "includeUnscoped": {
+                "type": "boolean"
               },
               "minImportance": {
                 "enum": [
