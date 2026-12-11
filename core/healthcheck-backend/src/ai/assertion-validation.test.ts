@@ -6,7 +6,7 @@ const httpResultSchema: Record<string, unknown> = {
   type: "object",
   properties: {
     statusCode: { type: "number" },
-    body: { type: "string" },
+    body: { type: "string", "x-jsonpath": true },
     ok: { type: "boolean" },
   },
 };
