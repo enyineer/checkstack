@@ -519,7 +519,9 @@ export const CatalogManagement = ({
     <>
       {/* With no systems the empty state already explains the catalog: one
           explanation, not a banner on top of it (UX critic M5). */}
-      {section === "systems" && systems.length > 0 && (
+      {/* The success note after "Add system" replaces the banner: one
+          message above the list, not two stacked (UX re-check M5). */}
+      {section === "systems" && systems.length > 0 && !justCreated && (
       <TipBanner
         plugin={catalogPluginMetadata}
         id="config.intro"

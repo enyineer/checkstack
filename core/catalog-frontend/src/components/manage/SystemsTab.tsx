@@ -5,7 +5,6 @@ import {
   Checkbox,
   DataTable,
   type DataTableColumn,
-  EmptyState,
   ListEmptyState,
   RowAction,
   RowActions,
@@ -28,6 +27,7 @@ import { Server, Pencil, Copy, Trash2, Trash } from "lucide-react";
 import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
 import { AssignMenu } from "./AssignMenu";
+import { NoSystemsEmptyState } from "../systems/NoSystemsEmptyState";
 import { MembershipChips } from "./MembershipChips";
 import { CatalogBrowseDataBoundary } from "../browse/CatalogBrowseDataBoundary";
 
@@ -265,16 +265,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     return (
       <div>
         {header}
-        <EmptyState
-          icon={<Server className="size-10" />}
-          title="No systems yet"
-          description="Systems are the things you monitor. Add one, then attach health checks, SLOs, maintenance windows and incident history to it."
-          steps={[
-            "Add a system for each service, host or job you run.",
-            "Attach a health check so its status reflects reality.",
-            "Group related systems so dashboards stay tidy.",
-          ]}
-        />
+        <NoSystemsEmptyState />
       </div>
     );
   }
