@@ -251,7 +251,7 @@ export function ResultViewer({
   if (renderCustomView && !raw) {
     body = (
       <CustomViewBoundary fallback={standard} resetKey={result}>
-        <CustomView render={renderCustomView} props={{ mode, onPick, highlights }} fallback={standard} />
+        <CustomView render={renderCustomView} props={{ mode, onPick, highlights, standard }} fallback={standard} />
       </CustomViewBoundary>
     );
   }
