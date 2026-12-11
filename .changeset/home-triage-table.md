@@ -1,6 +1,6 @@
 ---
-"@checkstack/triage-common": minor
-"@checkstack/triage-frontend": minor
+"@checkstack/triage-common": major
+"@checkstack/triage-frontend": major
 "@checkstack/triage-backend": minor
 "@checkstack/ui": minor
 "@checkstack/dashboard-frontend": patch

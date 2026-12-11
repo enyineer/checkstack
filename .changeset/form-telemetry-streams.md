@@ -1,5 +1,5 @@
 ---
-"@checkstack/telemetry-common": minor
+"@checkstack/telemetry-common": major
 "@checkstack/telemetry-frontend": minor
 "@checkstack/telemetry-backend": minor
 "@checkstack/logstream-common": minor

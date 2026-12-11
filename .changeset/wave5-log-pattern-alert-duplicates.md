@@ -1,6 +1,6 @@
 ---
 "@checkstack/backend-api": minor
-"@checkstack/healthcheck-backend": minor
+"@checkstack/healthcheck-backend": major
 "@checkstack/logstream-common": minor
 "@checkstack/logstream-backend": minor
 "@checkstack/logstream-frontend": minor

@@ -1,5 +1,5 @@
 ---
-"@checkstack/slo-common": minor
+"@checkstack/slo-common": major
 "@checkstack/slo-frontend": minor
 "@checkstack/slo-backend": minor
 ---

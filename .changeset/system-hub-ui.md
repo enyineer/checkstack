@@ -1,5 +1,5 @@
 ---
-"@checkstack/catalog-common": minor
+"@checkstack/catalog-common": major
 "@checkstack/catalog-frontend": minor
 "@checkstack/catalog-backend": patch
 "@checkstack/dashboard-frontend": patch

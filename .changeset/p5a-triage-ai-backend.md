@@ -1,5 +1,5 @@
 ---
-"@checkstack/ai-backend": minor
+"@checkstack/ai-backend": major
 ---
 
 BREAKING CHANGES:

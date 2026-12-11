@@ -1,11 +1,11 @@
 ---
-"@checkstack/cache-redis-common": minor
+"@checkstack/cache-redis-common": major
 "@checkstack/cache-redis-backend": patch
-"@checkstack/cache-memory-common": minor
+"@checkstack/cache-memory-common": major
 "@checkstack/cache-memory-backend": patch
-"@checkstack/queue-memory-common": minor
+"@checkstack/queue-memory-common": major
 "@checkstack/queue-memory-backend": patch
-"@checkstack/queue-bullmq-common": minor
+"@checkstack/queue-bullmq-common": major
 "@checkstack/queue-bullmq-backend": patch
 "@checkstack/healthcheck-container-common": patch
 "@checkstack/healthcheck-container-backend": patch

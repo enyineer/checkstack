@@ -1,6 +1,6 @@
 ---
-"@checkstack/common": minor
-"@checkstack/frontend-api": minor
+"@checkstack/common": major
+"@checkstack/frontend-api": major
 "@checkstack/frontend": minor
 "@checkstack/scripts": minor
 "@checkstack/about-common": minor
@@ -40,7 +40,7 @@
 "@checkstack/notification-frontend": minor
 "@checkstack/pluginmanager-common": minor
 "@checkstack/pluginmanager-frontend": minor
-"@checkstack/queue-common": minor
+"@checkstack/queue-common": major
 "@checkstack/queue-frontend": minor
 "@checkstack/satellite-common": minor
 "@checkstack/satellite-frontend": minor

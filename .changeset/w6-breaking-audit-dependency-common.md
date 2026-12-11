@@ -1,5 +1,5 @@
 ---
-"@checkstack/dependency-common": minor
+"@checkstack/dependency-common": major
 ---
 
 Breaking-change audit for `@checkstack/dependency-common` routes (the procedure renames are listed in the catalog API sweep changeset).

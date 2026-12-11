@@ -1,6 +1,6 @@
 ---
 "@checkstack/common": minor
-"@checkstack/backend": minor
+"@checkstack/backend": major
 "@checkstack/frontend-api": minor
 "@checkstack/scripts": minor
 ---

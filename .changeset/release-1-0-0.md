@@ -196,5 +196,5 @@ The breaking changes of this release are listed in the individual changesets
 and consolidated in the "Upgrading to 1.0" guide
 (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
 
-Removed packages (no 1.0 release; stop depending on them):
-- `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+BREAKING CHANGES:
+- Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.

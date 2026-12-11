@@ -1,10 +1,10 @@
 ---
-"@checkstack/auth-backend": minor
-"@checkstack/auth-common": minor
+"@checkstack/auth-backend": major
+"@checkstack/auth-common": major
 "@checkstack/auth-frontend": minor
 "@checkstack/backend-api": minor
-"@checkstack/auth-ldap-backend": minor
-"@checkstack/auth-saml-backend": minor
+"@checkstack/auth-ldap-backend": major
+"@checkstack/auth-saml-backend": major
 ---
 
 Sign-ins are never linked to an existing user by email. An LDAP, SAML or GitHub identity that is not connected yet but whose email belongs to an existing user creates an admin-approved link request (Settings > Organization > Teams and access > Link requests); users connect further sign-in methods themselves under Settings > Profile > Sign-in methods (OAuth via `linkSocial`, SAML via RelayState, LDAP via the connect form). Users an admin created who never signed in are connected on their first sign-in. Email addresses become verified when the identity provider asserts the stored address (never for `@ldap.local` placeholders), and admins can mark them verified (single and bulk). Approvals, denials, connects and verifications are recorded in an identity audit log. Disabling a sign-in strategy is refused when no administrator could sign in afterwards, and `bun run auth:break-glass` re-enables password login or approves a link request from the command line.

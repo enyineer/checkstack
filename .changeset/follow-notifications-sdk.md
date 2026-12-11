@@ -1,5 +1,5 @@
 ---
-"@checkstack/ai-backend": minor
+"@checkstack/ai-backend": major
 "@checkstack/screenshots": patch
 ---
 
@@ -10,6 +10,7 @@ rewrites the removed tool names (`notification_subscribe`,
 `healthcheck_notifySystemSubscribers`, ...) in stored AI memories, skills and
 conversations to their replacements.
 
+The SDK's `notification.subscribe`, `unsubscribe`, `getSubscriptions`, `getGroups`, `getMySubscriptionStatus`, `listSubscriptionSpecs`, `resolveSubscriptionInheritance` and `notifyForSubscription` are gone with the contract procedures (listed in the follow-notifications changeset). Use `setFollow`, `unfollow`, `listMyFollows`, `getFollowStates`, `listAlertTypes` and `notifyFollowers`.
+
 BREAKING CHANGES:
-- The SDK's `notification.subscribe`, `unsubscribe`, `getSubscriptions`, `getGroups`, `getMySubscriptionStatus`, `listSubscriptionSpecs`, `resolveSubscriptionInheritance` and `notifyForSubscription` are removed. Use `setFollow`, `unfollow`, `listMyFollows`, `getFollowStates`, `listAlertTypes` and `notifyFollowers`.
-- The AI tools `healthcheck.notifySystemSubscribers` / `notifySystemGroupSubscribers` are now `healthcheck.notifySystemFollowers` / `notifySystemGroupFollowers`.
+- The AI tools `healthcheck.notifySystemSubscribers` / `notifySystemGroupSubscribers` are now `healthcheck.notifySystemFollowers` / `notifySystemGroupFollowers`. MCP clients and saved prompts must call the new names (stored AI memories, skills and conversations are rewritten by the migration).

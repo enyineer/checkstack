@@ -1,5 +1,5 @@
 ---
-"@checkstack/frontend-api": minor
+"@checkstack/frontend-api": major
 ---
 
 `auditIaPlacement` no longer takes a `configPathAllowlist`: every new `/config` page is rejected.

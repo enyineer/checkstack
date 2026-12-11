@@ -1,7 +1,7 @@
 ---
-"@checkstack/catalog-common": minor
+"@checkstack/catalog-common": major
 "@checkstack/triage-backend": minor
-"@checkstack/ai-backend": minor
+"@checkstack/ai-backend": major
 "@checkstack/incident-frontend": minor
 "@checkstack/anomaly-frontend": minor
 "@checkstack/maintenance-frontend": minor
@@ -11,8 +11,8 @@
 "@checkstack/logstream-frontend": minor
 "@checkstack/metricstream-frontend": minor
 "@checkstack/tracestream-frontend": minor
-"@checkstack/telemetry-frontend": minor
-"@checkstack/healthcheck-common": minor
+"@checkstack/telemetry-frontend": major
+"@checkstack/healthcheck-common": major
 ---
 
 Remove the legacy system-signals surface (replaced by `triage.getIssues` and the triage issue sources).

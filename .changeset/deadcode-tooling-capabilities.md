@@ -1,5 +1,5 @@
 ---
-"@checkstack/scripts": minor
+"@checkstack/scripts": major
 ---
 
 `check:capabilities` has one mode: it fails on any finding. `exitCodeFor` takes only the audit.

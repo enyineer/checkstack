@@ -14,5 +14,5 @@ Add the Signals explorer at Explore > Signals (`/signals`, `/signals/:kind`): lo
 - logstream, metricstream and tracestream frontends: the Logs, Metrics and Traces tabs, and stream counts on the Explore landing card.
 - tracestream-common: `buildSignalsTraceHref`.
 
-BREAKING CHANGES:
+Upgrade notes (not a breaking change to any package API):
 - "View trace" links (log lines, health-check runs, metric exemplars) now open the trace in Explore > Signals over a window around the trace instead of the trace stream's page, and the trace view's correlated-logs link ("Open in Signals") opens the Signals Logs tab instead of the log stream's Explore tab. `buildViewTraceHref` still targets the stream page.
