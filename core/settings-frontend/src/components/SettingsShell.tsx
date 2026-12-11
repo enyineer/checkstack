@@ -141,6 +141,8 @@ export function SettingsShell({
       } else {
         body = (
           <AccessDenied
+            // Replaces the page (and its header): the screen's one h1.
+            titleAs="h1"
             hint={deniedHint({
               page: location.page,
               segment: parseSettingsPath(pathname).segment,

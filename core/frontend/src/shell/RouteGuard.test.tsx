@@ -26,6 +26,10 @@ const real = {
   },
 } as Partial<AccessApi> as AccessApi;
 
+const denied = {
+  useGateAccess: () => ({ loading: false, allowed: false }),
+} as Partial<AccessApi> as AccessApi;
+
 function Harness({ api }: { api: AccessApi }) {
   const registry = new ApiRegistryBuilder().register(accessApiRef, api).build();
   return (
@@ -52,5 +56,12 @@ describe("RouteGuard", () => {
     errors.mockRestore();
     expect(hookErrors).toEqual([]);
     expect(view.getByText("page")).toBeTruthy();
+  });
+
+  it("titles a refused page with its one h1", () => {
+    // Regression: a team-only user opening /systems/map directly got an
+    // Access denied card and a page with no h1 at all.
+    const view = render(<Harness api={denied} />);
+    expect(view.getByRole("heading", { level: 1, name: "Access denied" })).toBeTruthy();
   });
 });

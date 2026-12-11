@@ -52,7 +52,8 @@ const RouteGuardForAccessApi: React.FC<{
       auditChangeLevelGate({ gate }).length === 0
         ? describeWhoCanChange({ gate })
         : undefined;
-    return <AccessDenied hint={hint} />;
+    // The whole screen: its title is the page's one h1.
+    return <AccessDenied hint={hint} titleAs="h1" />;
   }
 
   return <>{children}</>;
