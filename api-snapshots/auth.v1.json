@@ -2430,6 +2430,9 @@
           {
             "additionalProperties": false,
             "properties": {
+              "denied": {
+                "type": "boolean"
+              },
               "status": {
                 "const": "none",
                 "type": "string"

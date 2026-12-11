@@ -385,6 +385,30 @@
             ],
             "type": "string"
           },
+          "systemStatuses": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "up",
+                    "degraded",
+                    "down",
+                    "maintenance",
+                    "nodata",
+                    "paused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "total": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -418,7 +442,8 @@
           "unacknowledged",
           "total",
           "worstStatus",
-          "scope"
+          "scope",
+          "systemStatuses"
         ],
         "type": "object"
       }
@@ -823,6 +848,30 @@
             },
             "type": "object"
           },
+          "systemStatuses": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "up",
+                    "degraded",
+                    "down",
+                    "maintenance",
+                    "nodata",
+                    "paused"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "totals": {
             "additionalProperties": false,
             "properties": {
@@ -860,7 +909,8 @@
           "checkedSources",
           "inaccessibleSources",
           "failedSources",
-          "generatedAt"
+          "generatedAt",
+          "systemStatuses"
         ],
         "type": "object"
       }
