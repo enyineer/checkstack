@@ -98,6 +98,32 @@ export const CollectorConfigEntrySchema = z.object({
 
 export type CollectorConfigEntry = z.infer<typeof CollectorConfigEntrySchema>;
 
+/** Input of `testNow`: a draft check plus where and for what to run it. */
+export const TestNowInputSchema = z.object({
+  strategyId: z.string().max(200).describe("Strategy id of the draft check."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Draft strategy config (redacted secrets are restored server-side)."),
+  collectors: z.array(CollectorConfigEntrySchema).max(50).optional(),
+  existingConfigurationId: ResourceIdSchema.optional().describe(
+    "When testing an edit of a saved check: its id, so stored secrets are merged.",
+  ),
+  systemId: ResourceIdSchema.optional().describe(
+    "System to run for (its name and metadata reach templates).",
+  ),
+  environmentId: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Environment to run as; its catalog fields reach templates."),
+  satelliteId: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Run from this satellite (location). Omit to run from the core."),
+});
+export type TestNowInput = z.infer<typeof TestNowInputSchema>;
+
 export const HealthCheckConfigurationSchema = z.object({
   id: z.string(),
   name: z.string(),
