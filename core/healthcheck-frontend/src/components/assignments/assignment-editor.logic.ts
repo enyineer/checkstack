@@ -132,3 +132,28 @@ export function describeRunCount({
           : `, about ${Math.round((minutes / 60) * 10) / 10} h`;
   return `${plural} in a row${about}`;
 }
+
+/** A `ResourcePicker` value as a plain id list (cleared = none). */
+export function pickedIds(next: string | readonly string[] | undefined): string[] {
+  if (next === undefined) return [];
+  return typeof next === "string" ? [next] : [...next];
+}
+
+/**
+ * A satellite's label in the locations picker: its name, plus the region and
+ * "offline" so both are visible and searchable.
+ */
+export function satellitePickerName({
+  name,
+  region,
+  status,
+}: {
+  name: string;
+  region?: string;
+  status?: "online" | "offline";
+}): string {
+  const details = [region, status === "offline" ? "offline" : undefined].filter(
+    (part): part is string => Boolean(part),
+  );
+  return details.length > 0 ? `${name} (${details.join(", ")})` : name;
+}

@@ -9,28 +9,46 @@ import {
 } from "@checkstack/dashboards-common";
 import {
   Button,
-  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  cn,
+  ResourcePicker,
+  useLocalResourceSource,
 } from "@checkstack/ui";
 
-/** What the picker says when it has nothing to offer. */
-export function pickerEmptyText({
-  search,
-  total,
-}: {
-  search: string;
-  total: number;
-}): string {
-  if (search.trim()) return `No dashboards match “${search.trim()}”.`;
+/** What the dialog says when it has nothing to offer. */
+export function pickerEmptyText({ total }: { total: number }): string {
   if (total === 0) return "There are no dashboards you can open yet.";
   return "Every dashboard you can open is already pinned.";
+}
+
+/**
+ * The picked ids after a picker change: a pick beyond the `room` left on Home
+ * is dropped, the order of picking is kept.
+ */
+export function capPicked({
+  next,
+  room,
+}: {
+  next: string | readonly string[] | undefined;
+  room: number;
+}): string[] {
+  const ids = next === undefined ? [] : typeof next === "string" ? [next] : [...next];
+  return ids.slice(0, room);
+}
+
+/** The picker label of a dashboard: its title, plus its tags for search. */
+export function dashboardPickerName({
+  title,
+  tags,
+}: {
+  title: string;
+  tags: readonly string[];
+}): string {
+  return tags.length > 0 ? `${title} (${tags.join(", ")})` : title;
 }
 
 /**
@@ -51,37 +69,22 @@ export const PinDashboardsDialog: React.FC<{
 }> = ({ open, onOpenChange, title, description, pinnedIds, pending, onPick }) => {
   const client = usePluginClient(DashboardsApi);
   const { data, isLoading } = client.listDashboards.useQuery({}, { enabled: open });
-  const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const room = Math.max(0, HOME_MAX_PINS - pinnedIds.length);
 
-  const candidates = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return (data?.dashboards ?? [])
-      .filter((d) => !pinnedIds.includes(d.id))
-      .filter(
-        (d) =>
-          !term ||
-          d.title.toLowerCase().includes(term) ||
-          d.tags.some((tag) => tag.toLowerCase().includes(term)),
-      );
-  }, [data, pinnedIds, search]);
+  const candidates = useMemo(
+    () =>
+      (data?.dashboards ?? [])
+        .filter((d) => !pinnedIds.includes(d.id))
+        .map((d) => ({ id: d.id, name: dashboardPickerName(d) })),
+    [data, pinnedIds],
+  );
+  const source = useLocalResourceSource({ items: candidates });
 
   const close = (next: boolean) => {
-    if (!next) {
-      setPicked([]);
-      setSearch("");
-    }
+    if (!next) setPicked([]);
     onOpenChange(next);
   };
-  const toggle = (id: string) =>
-    setPicked((current) =>
-      current.includes(id)
-        ? current.filter((candidate) => candidate !== id)
-        : current.length < room
-          ? [...current, id]
-          : current,
-    );
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -90,58 +93,42 @@ export const PinDashboardsDialog: React.FC<{
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search dashboards…"
-          aria-label="Search dashboards"
-        />
-        <div className="max-h-72 space-y-1 overflow-y-auto">
-          {!isLoading && candidates.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {pickerEmptyText({
-                search,
-                total: data?.dashboards.length ?? 0,
-              })}{" "}
-              {(data?.dashboards.length ?? 0) === 0 && (
-                <Link
-                  className="text-primary underline-offset-4 hover:underline"
-                  to={resolveRoute(dashboardsRoutes.routes.list)}
-                  onClick={() => close(false)}
-                >
-                  Open dashboards
-                </Link>
-              )}
-            </p>
-          )}
-          {candidates.map((d) => {
-            const checked = picked.includes(d.id);
-            return (
-              <label
-                key={d.id}
-                className={cn(
-                  "flex w-full cursor-pointer items-center gap-3 rounded-md border bg-card px-3 py-2 text-sm",
-                  checked ? "border-primary ring-1 ring-primary" : "border-border hover:border-border-strong",
-                )}
+        {!isLoading && candidates.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {pickerEmptyText({ total: data?.dashboards.length ?? 0 })}{" "}
+            {(data?.dashboards.length ?? 0) === 0 && (
+              <Link
+                className="text-primary underline-offset-4 hover:underline"
+                to={resolveRoute(dashboardsRoutes.routes.list)}
+                onClick={() => close(false)}
               >
-                <Checkbox
-                  checked={checked}
-                  disabled={!checked && picked.length >= room}
-                  onCheckedChange={() => toggle(d.id)}
-                  aria-label={d.title}
-                />
-                <span className="min-w-0 flex-1 truncate font-medium">{d.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {d.panelCount} {d.panelCount === 1 ? "panel" : "panels"}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-        {room === 0 && (
+                Open dashboards
+              </Link>
+            )}
+          </p>
+        ) : (
+          <ResourcePicker
+            multiple
+            noun="dashboard"
+            aria-label="Dashboards to pin"
+            placeholder="Search dashboards…"
+            value={picked}
+            onChange={(next) => setPicked(capPicked({ next, room }))}
+            disabled={room === 0}
+            search={source.search}
+            resolveSelected={source.resolveSelected}
+          />
+        )}
+        {room === 0 ? (
           <p className="text-xs text-muted-foreground">
             You can pin up to {HOME_MAX_PINS} dashboards. Unpin one to add another.
           </p>
+        ) : (
+          picked.length >= room && (
+            <p className="text-xs text-muted-foreground">
+              Home has room for {room} more {room === 1 ? "dashboard" : "dashboards"}.
+            </p>
+          )
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={() => close(false)}>

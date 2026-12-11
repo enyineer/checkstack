@@ -11,19 +11,22 @@ import {
   Checkbox,
   DurationInput,
   DynamicForm,
-  Input,
   Label,
   NumberInput,
+  ResourcePicker,
   SegmentedControl,
+  useLocalResourceSource,
   type JsonSchema,
 } from "@checkstack/ui";
-import { Satellite, Server } from "lucide-react";
+import { Server } from "lucide-react";
 import {
   clampRecoverySeconds,
   clampRetention,
   describeAutomaticRecovery,
   describeRunCount,
+  pickedIds,
   retentionBounds,
+  satellitePickerName,
   runCountError,
   type RetentionTierField,
 } from "./assignment-editor.logic";
@@ -208,21 +211,11 @@ export function LocationsEditor({
   disabled?: boolean;
   idPrefix: string;
 }): React.ReactElement {
-  const [query, setQuery] = React.useState("");
-  const selected = new Set(satelliteIds);
-  const needle = query.trim().toLowerCase();
-  const shown = satellites.filter(
-    (satellite) =>
-      selected.has(satellite.id) ||
-      !needle ||
-      satellite.name.toLowerCase().includes(needle) ||
-      (satellite.region ?? "").toLowerCase().includes(needle),
+  const items = React.useMemo(
+    () => satellites.map((satellite) => ({ id: satellite.id, name: satellitePickerName(satellite) })),
+    [satellites],
   );
-  const toggle = (id: string) =>
-    onChange({
-      includeLocal,
-      satelliteIds: selected.has(id) ? satelliteIds.filter((other) => other !== id) : [...satelliteIds, id],
-    });
+  const source = useLocalResourceSource({ items });
   return (
     <div id={idPrefix} className="space-y-2">
       <label className="flex items-center gap-2 text-sm">
@@ -234,28 +227,19 @@ export function LocationsEditor({
         <Server className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
         Local (the Checkstack server)
       </label>
-      {satellites.length > 6 && (
-        <Input
-          aria-label="Search satellites"
-          placeholder="Search satellites"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="h-8"
+      {satellites.length > 0 && (
+        <ResourcePicker
+          multiple
+          noun="satellite"
+          aria-label="Satellites"
+          placeholder="Add satellites"
+          value={satelliteIds}
+          disabled={disabled}
+          onChange={(next) => onChange({ includeLocal, satelliteIds: pickedIds(next) })}
+          search={source.search}
+          resolveSelected={source.resolveSelected}
         />
       )}
-      {shown.map((satellite) => (
-        <label key={satellite.id} className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={selected.has(satellite.id)}
-            disabled={disabled}
-            onCheckedChange={() => toggle(satellite.id)}
-          />
-          <Satellite className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <span className="truncate">{satellite.name}</span>
-          {satellite.region && <span className="text-xs text-muted-foreground">{satellite.region}</span>}
-          {satellite.status === "offline" && <span className="text-xs text-muted-foreground">(offline)</span>}
-        </label>
-      ))}
       {!includeLocal && satelliteIds.length === 0 && (
         <p className="text-xs text-destructive">Choose at least one location.</p>
       )}
@@ -280,12 +264,11 @@ export function EnvironmentsEditor({
   idPrefix: string;
 }): React.ReactElement {
   const mode = modeFromEnvironmentIds(value);
-  const [query, setQuery] = React.useState("");
-  const selected = new Set(value);
-  const needle = query.trim().toLowerCase();
-  const shown = environments.filter(
-    (environment) => selected.has(environment.id) || !needle || environment.name.toLowerCase().includes(needle),
+  const items = React.useMemo(
+    () => environments.map((environment) => ({ id: environment.id, name: environment.name })),
+    [environments],
   );
+  const source = useLocalResourceSource({ items });
   const setMode = (next: EnvironmentSelectorMode) => {
     if (disabled) return;
     if (next === "all") onChange(null);
@@ -314,31 +297,19 @@ export function EnvironmentsEditor({
       </p>
       {mode === "specific" && (
         <div className="space-y-1.5">
-          {environments.length > 6 && (
-            <Input
-              aria-label="Search environments"
-              placeholder="Search environments"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-8"
+          {environments.length > 0 && (
+            <ResourcePicker
+              multiple
+              noun="environment"
+              aria-label="Environments to run in"
+              placeholder="Add environments"
+              value={value ?? []}
+              disabled={disabled}
+              onChange={(next) => onChange(pickedIds(next))}
+              search={source.search}
+              resolveSelected={source.resolveSelected}
             />
           )}
-          {shown.map((environment) => (
-            <label key={environment.id} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={selected.has(environment.id)}
-                disabled={disabled}
-                onCheckedChange={() =>
-                  onChange(
-                    selected.has(environment.id)
-                      ? (value ?? []).filter((id) => id !== environment.id)
-                      : [...(value ?? []), environment.id],
-                  )
-                }
-              />
-              {environment.name}
-            </label>
-          ))}
           {environments.length === 0 && (
             <p className="text-xs text-muted-foreground">No environments you can see.</p>
           )}
