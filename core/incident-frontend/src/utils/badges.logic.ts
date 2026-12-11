@@ -4,7 +4,7 @@ import type {
   IncidentSeverity,
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
-import type { StatusOrNeutral } from "@checkstack/common";
+import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 
 /**
  * Pure mapping from incident status/severity to the shared, colorblind-safe
@@ -107,10 +107,11 @@ export function presentIncidentHealthOverride(
 } {
   switch (healthOverride) {
     case "unhealthy": {
-      return { status: "down", label: "Unhealthy" };
+      // The glossary word of the status the override sets (UX critic M1).
+      return { status: "down", label: STATUS_WORD.down };
     }
     case "degraded": {
-      return { status: "degraded", label: "Degraded" };
+      return { status: "degraded", label: STATUS_WORD.degraded };
     }
     default: {
       return { status: "nodata", label: healthOverride };

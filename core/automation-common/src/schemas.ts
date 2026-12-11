@@ -1510,6 +1510,10 @@ export const OutcomeInfoSchema = z.object({
   qualifiedId: z.string().describe("Outcome id, used as the trigger event and the condition id."),
   label: z.string().describe("Trigger label, e.g. System becomes unhealthy."),
   description: z.string().optional(),
+  keywords: z
+    .array(z.string())
+    .optional()
+    .describe("Other words people use for it (search and AI only; never shown as the description)."),
   conditionLabel: z
     .string()
     .optional()

@@ -110,7 +110,7 @@ export function outcomeCatalogEntries(outcome: OutcomeInfo): AutomationCatalogEn
     rows.push({
       id: outcome.qualifiedId,
       displayName: outcome.label,
-      description: `${outcome.description ?? outcome.label}. Outcome trigger: put the id in event and add a target (${outcome.targetDimensions.join(", ")}). Behaviors: ${outcome.behaviors.join(", ")}.`,
+      description: `${outcome.description ?? outcome.label}.${outcome.keywords?.length ? ` Also called: ${outcome.keywords.join(", ")}.` : ""} Outcome trigger: put the id in event and add a target (${outcome.targetDimensions.join(", ")}). Behaviors: ${outcome.behaviors.join(", ")}.`,
       role: "outcome_trigger",
       category: outcome.domain,
       configSchema,

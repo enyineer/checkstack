@@ -5,6 +5,7 @@ import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   History as HistoryIcon,
+  ChevronDown,
   Package,
   Play,
   Redo2,
@@ -690,6 +691,8 @@ const AutomationEditContent: React.FC = () => {
   // attempted (see `validation-visibility.ts`).
   const visibility = useValidationVisibilityState();
   const showRunAsError = !!runAsError && visibility.isVisible(FIELD_KEYS.runAs);
+  const [advancedOpen, setAdvancedOpen] = React.useState(false);
+  const advancedShown = advancedOpen || showRunAsError || !!ownerTeamError;
 
   // Explain WHY Save is disabled: a flat, ordered list of blockers shown in a
   // popover next to the button, each linking to the offending field/section.
@@ -712,6 +715,9 @@ const AutomationEditContent: React.FC = () => {
   >();
   const handleResolveBlocker = React.useCallback((blocker: BlockingIssue) => {
     if (blocker.target.kind === "definition") setTab("visual");
+    if (blocker.target.kind === "field" && blocker.target.field === "runAs") {
+      setAdvancedOpen(true);
+    }
     setFocusRequest(blocker);
   }, []);
   React.useEffect(() => {
@@ -838,7 +844,7 @@ const AutomationEditContent: React.FC = () => {
           <div className="space-y-4">
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">Metadata</CardTitle>
+                <CardTitle className="text-base">General</CardTitle>
               </CardHeader>
               <CardContent className="divide-y divide-border p-0">
                 <MetadataRow title="General">
@@ -881,6 +887,108 @@ const AutomationEditContent: React.FC = () => {
                       </p>
                     </div>
                 </MetadataRow>
+              </CardContent>
+            </Card>
+
+            <div>
+              <div className="mb-2 flex items-end justify-between gap-2">
+                <Tabs
+                  items={tabItems}
+                  activeTab={tab}
+                  onTabChange={(id) => switchTab(id as EditTab)}
+                />
+                {canManage && <UndoRedoButtons history={history} />}
+              </div>
+              <TabPanel id="visual" activeTab={tab}>
+                {/* A pristine new draft shows no red box: issues appear once a
+                    save was attempted (the header still counts the blockers
+                    neutrally, UX critic M9). */}
+                {unattributedIssues.length > 0 && (!isNew || visibility.submitted) && (
+                  <Alert variant="error" className="mb-2">
+                    <AlertTitle>Definition issues</AlertTitle>
+                    <AlertDescription>
+                      <ul className="space-y-1 text-xs font-mono">
+                        {unattributedIssues.map((issue, index) => (
+                          <li key={index}>{issue}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {/* `AutomationDefinitionEditor` owns the `ValidationProvider`
+                  (inside its registry provider) so it can merge these
+                  structural issues with the live inline-script type issues it
+                  computes. */}
+                <AutomationDefinitionEditor
+                  value={definition}
+                  onChange={(next) => {
+                    setDefinition(next);
+                  }}
+                  disabled={!canManage}
+                  automationId={isNew ? undefined : automationId}
+                  initialExampleRunId={
+                    isNew
+                      ? undefined
+                      : (searchParams.get(EXAMPLE_RUN_PARAM) ?? undefined)
+                  }
+                  onExampleChoiceChange={(choice) =>
+                    setSearchParams(
+                      (previous) =>
+                        withExampleRunParam({ params: previous, choice }),
+                      { replace: true },
+                    )
+                  }
+                  structuralIssues={allIssues}
+                />
+              </TabPanel>
+              <TabPanel id="yaml" activeTab={tab}>
+                <Card>
+                  <CardContent className="p-0">
+                    <CodeEditor
+                      value={yamlText}
+                      onChange={(next) => {
+                        // Monaco echoes a value set from outside (undo).
+                        if (next === yamlText) return;
+                        history.record();
+                        setYamlText(next);
+                        setSideDirty(true);
+                      }}
+                      language="yaml"
+                      minHeight="520px"
+                      readOnly={!canManage}
+                      markers={yamlMarkers}
+                    />
+                  </CardContent>
+                </Card>
+              </TabPanel>
+            </div>
+
+            {/* Who it runs as and how runs overlap come AFTER When / If /
+                Then (UX critic M9): a first-time author starts with what the
+                automation does. Collapsed until opened, or until one of its
+                fields blocks the save. */}
+            <Card>
+              <CardHeader className={advancedShown ? "border-b" : undefined}>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                  aria-expanded={advancedShown}
+                  aria-controls="automation-advanced"
+                  onClick={() => setAdvancedOpen(!advancedShown)}
+                >
+                  <span className="space-y-0.5">
+                    <CardTitle className="text-base">Advanced</CardTitle>
+                    <span className="block text-sm text-muted-foreground">
+                      Service account, ownership, enabled, concurrency
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${advancedShown ? "rotate-180" : ""}`}
+                  />
+                </button>
+              </CardHeader>
+              {advancedShown && (
+                <CardContent id="automation-advanced" className="divide-y divide-border p-0">
                 <MetadataRow title="Execution">
                     <RunAsServiceAccountPicker
                       value={runAsApplicationId}
@@ -1005,78 +1113,9 @@ const AutomationEditContent: React.FC = () => {
                       </div>
                     )}
                 </MetadataRow>
-              </CardContent>
+                </CardContent>
+              )}
             </Card>
-
-            <div>
-              <div className="mb-2 flex items-end justify-between gap-2">
-                <Tabs
-                  items={tabItems}
-                  activeTab={tab}
-                  onTabChange={(id) => switchTab(id as EditTab)}
-                />
-                {canManage && <UndoRedoButtons history={history} />}
-              </div>
-              <TabPanel id="visual" activeTab={tab}>
-                {unattributedIssues.length > 0 && (
-                  <Alert variant="error" className="mb-2">
-                    <AlertTitle>Definition issues</AlertTitle>
-                    <AlertDescription>
-                      <ul className="space-y-1 text-xs font-mono">
-                        {unattributedIssues.map((issue, index) => (
-                          <li key={index}>{issue}</li>
-                        ))}
-                      </ul>
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {/* `AutomationDefinitionEditor` owns the `ValidationProvider`
-                  (inside its registry provider) so it can merge these
-                  structural issues with the live inline-script type issues it
-                  computes. */}
-                <AutomationDefinitionEditor
-                  value={definition}
-                  onChange={(next) => {
-                    setDefinition(next);
-                  }}
-                  disabled={!canManage}
-                  automationId={isNew ? undefined : automationId}
-                  initialExampleRunId={
-                    isNew
-                      ? undefined
-                      : (searchParams.get(EXAMPLE_RUN_PARAM) ?? undefined)
-                  }
-                  onExampleChoiceChange={(choice) =>
-                    setSearchParams(
-                      (previous) =>
-                        withExampleRunParam({ params: previous, choice }),
-                      { replace: true },
-                    )
-                  }
-                  structuralIssues={allIssues}
-                />
-              </TabPanel>
-              <TabPanel id="yaml" activeTab={tab}>
-                <Card>
-                  <CardContent className="p-0">
-                    <CodeEditor
-                      value={yamlText}
-                      onChange={(next) => {
-                        // Monaco echoes a value set from outside (undo).
-                        if (next === yamlText) return;
-                        history.record();
-                        setYamlText(next);
-                        setSideDirty(true);
-                      }}
-                      language="yaml"
-                      minHeight="520px"
-                      readOnly={!canManage}
-                      markers={yamlMarkers}
-                    />
-                  </CardContent>
-                </Card>
-              </TabPanel>
-            </div>
           </div>
         </div>
         </ItemPanelLayout>

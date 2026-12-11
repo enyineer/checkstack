@@ -37,6 +37,11 @@ export interface ProblemsListProps {
   /** Shown when nothing matches. */
   emptyTitle?: string;
   emptyDescription?: string;
+  /**
+   * How "nothing matches" renders: the full empty state (default), or one
+   * muted line where the page around it already says all is well (Home).
+   */
+  emptyVariant?: "state" | "line";
 }
 
 /**
@@ -56,6 +61,7 @@ export function ProblemsList({
   limit = 50,
   emptyTitle = "No problems",
   emptyDescription = "Nothing is failing here right now.",
+  emptyVariant = "state",
 }: ProblemsListProps) {
   const client = usePluginClient(ProblemsApi);
   const { data, isLoading } = client.listProblems.useQuery({
@@ -70,6 +76,9 @@ export function ProblemsList({
   if (isLoading) return <LoadingSpinner />;
   const problems = data?.problems ?? [];
   if (problems.length === 0) {
+    if (emptyVariant === "line") {
+      return <p className="text-sm text-muted-foreground">{emptyTitle}.</p>;
+    }
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
   return (

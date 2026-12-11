@@ -8,6 +8,7 @@ import {
   useMentions,
 } from "@checkstack/frontend-api";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { presentIncidentHealthOverride } from "../utils/badges.logic";
 import { IncidentApi } from "../api";
 import type {
   IncidentWithSystems,
@@ -447,8 +448,12 @@ export const IncidentEditor: React.FC<Props> = ({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No override</SelectItem>
-                  <SelectItem value="degraded">Degraded</SelectItem>
-                  <SelectItem value="unhealthy">Unhealthy</SelectItem>
+                  <SelectItem value="degraded">
+                    {presentIncidentHealthOverride("degraded").label}
+                  </SelectItem>
+                  <SelectItem value="unhealthy">
+                    {presentIncidentHealthOverride("unhealthy").label}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">

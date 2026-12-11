@@ -117,6 +117,12 @@ export const PinnedDashboardsSection: React.FC = () => {
   );
   const kiosk = useKioskMode();
   const toast = useToast();
+  // Whether any dashboard exists to pin: with none, "Pin for everyone" and
+  // "Add dashboard" lead nowhere (UX critic M2). Same query as the Explore
+  // landing stat, so it is shared from the cache.
+  const dashboardsClient = usePluginClient(DashboardsApi);
+  const available = dashboardsClient.listDashboards.useGatedQuery();
+  const noneExist = available.data !== undefined && available.data.dashboards.length === 0;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [globalOpen, setGlobalOpen] = useState(false);
 
@@ -182,7 +188,7 @@ export const PinnedDashboardsSection: React.FC = () => {
                 Reset to the default
               </Button>
             )}
-            {home.canSetGlobal && (
+            {home.canSetGlobal && !noneExist && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -199,13 +205,29 @@ export const PinnedDashboardsSection: React.FC = () => {
 
       {dashboards.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border bg-card p-5">
-          <div>
-            <p className="font-medium text-foreground">Add a dashboard to your home</p>
-            <p className="text-sm text-muted-foreground">
-              Pin any dashboard here, below what needs attention. Only you see this.
-            </p>
-          </div>
-          {canBrowse && (
+          {noneExist ? (
+            <div>
+              <p className="font-medium text-foreground">No dashboards yet</p>
+              <p className="text-sm text-muted-foreground">
+                Build one under{" "}
+                <Link
+                  to={resolveRoute(dashboardsRoutes.routes.list)}
+                  className="text-link underline-offset-2 hover:underline"
+                >
+                  Dashboards
+                </Link>
+                , then pin it here.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="font-medium text-foreground">Add a dashboard to your home</p>
+              <p className="text-sm text-muted-foreground">
+                Pin any dashboard here, below what needs attention. Only you see this.
+              </p>
+            </div>
+          )}
+          {canBrowse && !noneExist && (
             <Button size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
               <Plus className="h-4 w-4" />
               Add dashboard

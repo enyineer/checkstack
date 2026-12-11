@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import type { StatusOrNeutral } from "@checkstack/common";
+import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
 import {
   Card,
@@ -12,6 +12,9 @@ import {
 } from "@checkstack/ui";
 import type { SeverityCounts } from "../logic/triageProblems";
 import { resolveProblemToneStyle } from "./problemToneStyles";
+
+/** The all-clear headline, in the glossary word ("Up"), never "healthy". */
+const ALL_UP = `All systems ${STATUS_WORD.up.toLowerCase()}`;
 
 /** One segment of the composition bar (worst-first). */
 interface BarSegment {
@@ -63,7 +66,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
     tone: StatusOrNeutral;
   }>(() => {
     if (problemsCount === 0) {
-      return { caption: "All systems healthy", tone: "up" };
+      return { caption: ALL_UP, tone: "up" };
     }
     if (counts.error > 0) {
       return { caption: "Critical issues active", tone: "down" };
@@ -78,7 +81,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
     { key: "error", label: "critical", count: counts.error, status: "down" },
     { key: "warn", label: "degraded", count: counts.warn, status: "degraded" },
     { key: "info", label: "watch", count: counts.info, status: "neutral" },
-    { key: "healthy", label: "healthy", count: healthyCount, status: "up" },
+    { key: "healthy", label: STATUS_WORD.up.toLowerCase(), count: healthyCount, status: "up" },
   ];
   const barTotal = segments.reduce((sum, s) => sum + s.count, 0);
   const barLabel = segments
@@ -111,7 +114,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
             </span>
             <div className="min-w-0">
               <p className="text-base font-semibold leading-tight text-foreground @sm:text-lg">
-                All systems healthy
+                {ALL_UP}
               </p>
               <p className="text-xs text-muted-foreground">
                 <AnimatedCounter value={systemsCount} />{" "}

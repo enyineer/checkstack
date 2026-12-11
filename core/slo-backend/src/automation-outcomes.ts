@@ -84,7 +84,8 @@ export function createErrorBudgetBelowOutcome(
     label: "Error budget drops below X%",
     conditionLabel: "Error budget is below X%",
     description:
-      "Fires when a service level objective's (SLO) remaining error budget drops below a percentage (budget burn, reliability target at risk, SLO breach). Evaluated on every downtime change and at least every 5 minutes while downtime is ongoing.",
+      "Fires when a service level objective's (SLO) remaining error budget drops below a percentage. Evaluated on every downtime change and at least every 5 minutes while downtime is ongoing.",
+    keywords: ["budget burn", "reliability target at risk", "SLO breach"],
     icon: "Gauge",
     params: new Versioned({ version: 1, schema: errorBudgetBelowParamsSchema }),
     anchor: ({ state }) => anchorSloObjective({ state }),
