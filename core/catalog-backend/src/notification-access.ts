@@ -8,15 +8,16 @@ import {
   catalogGroupTarget,
   catalogResourceTypes,
   catalogSystemTarget } from "@checkstack/catalog-common";
-import type {
-  NotificationReadPrincipal,
-  NotificationResourceAccessResolver,
+import {
+  principalKey,
+  type NotificationResourceAccessResolver,
+  type NotificationUserReadPrincipal,
 } from "@checkstack/notification-backend";
 
 /** The auth S2S procedures the resolver needs (a trusted service client). */
 export type CatalogNotificationAuthClient = Pick<
   InferClient<typeof AuthApi>,
-  "filterUsersByAccessRule" | "listAccessibleObjectIds"
+  "filterUsersByAccessRule" | "listAccessibleObjectIds" | "filterTeamReadable"
 >;
 
 type CatalogReadRule =
@@ -72,6 +73,10 @@ function catalogTargetAccess(targetTypeId: string):
  *
  * At dispatch fan-out only the follower ids are known, so global-rule holders
  * are looked up in ONE batched `filterUsersByAccessRule` call per rule.
+ *
+ * A TEAM principal (a team channel) is answered as the team, never through a
+ * member: `auth.filterTeamReadable` (the team's grants, inherited links and
+ * public objects).
  */
 export function createCatalogNotificationAccessResolver({
   authClient,
@@ -90,8 +95,12 @@ export function createCatalogNotificationAccessResolver({
         return result;
       }
 
+      const users = principals.filter(
+        (p): p is NotificationUserReadPrincipal => p.kind === "user",
+      );
+      const teams = principals.flatMap((p) => (p.kind === "team" ? [p.teamId] : []));
       const globalHolders = await resolveGlobalReaders({
-        principals,
+        principals: users,
         readRule: access.readRule,
         manageRuleId: access.manageRuleId,
         authClient,
@@ -105,7 +114,26 @@ export function createCatalogNotificationAccessResolver({
         size: AUTH_OBJECT_IDS_PER_CALL,
       });
       await Promise.all(
-        principals.map(async (principal) => {
+        teams.map(async (teamId) => {
+          const readable = new Set<string>();
+          const perChunk = await Promise.all(
+            chunks.map((objectIds) =>
+              authClient.filterTeamReadable({
+                teamId,
+                objectType: access.objectType,
+                objectIds,
+                readRule: access.readRule.qualifiedId,
+              }),
+            ),
+          );
+          for (const { readableIds } of perChunk) {
+            for (const id of readableIds) readable.add(id);
+          }
+          result.set(principalKey({ kind: "team", teamId }), readable);
+        }),
+      );
+      await Promise.all(
+        users.map(async (principal) => {
           const readable = new Set<string>();
           const perChunk = await Promise.all(
             chunks.map((objectIds) =>
@@ -135,7 +163,7 @@ async function resolveGlobalReaders({
   manageRuleId,
   authClient,
 }: {
-  principals: readonly NotificationReadPrincipal[];
+  principals: readonly NotificationUserReadPrincipal[];
   readRule: CatalogReadRule;
   manageRuleId: string;
   authClient: CatalogNotificationAuthClient;

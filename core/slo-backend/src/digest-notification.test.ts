@@ -1,3 +1,4 @@
+import { isRuleGranted } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import {
   SLO_DIGEST_RESOURCE,
@@ -97,9 +98,23 @@ describe("deliverSloDigest", () => {
 
 describe("createSloDigestAccessResolver", () => {
   /** A fake auth client: `holders` maps a rule id to the users holding it. */
-  const authClient = (holders: Record<string, string[]>): SloDigestAuthClient => ({
+  // Mirrors auth: a holder of a higher level (manage) satisfies read.
+  const holds = (holders: Record<string, string[]>, id: string, accessRule: string) =>
+    isRuleGranted({
+      granted: Object.entries(holders)
+        .filter(([, ids]) => ids.includes(id))
+        .map(([rule]) => rule),
+      rule: accessRule,
+    });
+  const authClient = (
+    holders: Record<string, string[]>,
+    vouchedTeams: Record<string, string[]> = {},
+  ): SloDigestAuthClient => ({
     filterUsersByAccessRule: async ({ userIds, accessRule }) =>
-      userIds.filter((id) => holders[accessRule]?.includes(id)),
+      userIds.filter((id) => holds(holders, id, accessRule)),
+    filterTeamsVouchedByManagers: async ({ teamIds, accessRule }) => ({
+      teamIds: teamIds.filter((id) => vouchedTeams[accessRule]?.includes(id)),
+    }),
   });
 
   test("global SLO readers and managers may read the digest; others may not", async () => {
@@ -112,6 +127,7 @@ describe("createSloDigestAccessResolver", () => {
     const readable = await resolver.filterReadable({
       targetTypeId: sloDigestTarget.targetTypeId,
       principals: ["reader", "manager", "outsider"].map((userId) => ({
+        kind: "user" as const,
         userId,
         userType: "user" as const,
       })),
@@ -130,17 +146,37 @@ describe("createSloDigestAccessResolver", () => {
           asked = true;
           return [];
         },
+        filterTeamsVouchedByManagers: async () => {
+          asked = true;
+          return { teamIds: [] };
+        },
       },
     });
     const readable = await resolver.filterReadable({
       targetTypeId: sloDigestTarget.targetTypeId,
       principals: [
-        { userId: "u1", userType: "user", accessRules: [sloAccess.slo.read.qualifiedId] },
-        { userId: "u2", userType: "user", accessRules: [] },
+        { kind: "user", userId: "u1", userType: "user", accessRules: [sloAccess.slo.read.qualifiedId] },
+        { kind: "user", userId: "u2", userType: "user", accessRules: [] },
       ],
       resourceKeys: [SLO_DIGEST_RESOURCE.key],
     });
     expect(asked).toBe(false);
     expect([...readable.keys()]).toEqual(["u1"]);
+  });
+
+  test("a team channel gets the digest only while a current manager holds the rule", async () => {
+    const resolver = createSloDigestAccessResolver({
+      authClient: authClient({}, { [sloAccess.slo.read.qualifiedId]: ["t_vouched"] }),
+    });
+    const readable = await resolver.filterReadable({
+      targetTypeId: sloDigestTarget.targetTypeId,
+      principals: [
+        { kind: "team", teamId: "t_vouched" },
+        { kind: "team", teamId: "t_unvouched" },
+      ],
+      resourceKeys: [SLO_DIGEST_RESOURCE.key],
+    });
+    expect(readable.get("team:t_vouched")).toEqual(new Set([SLO_DIGEST_RESOURCE.key]));
+    expect(readable.has("team:t_unvouched")).toBe(false);
   });
 });

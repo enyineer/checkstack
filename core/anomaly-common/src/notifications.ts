@@ -4,6 +4,7 @@ import {
 } from "@checkstack/notification-common";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { anomalyAccess } from "./access";
 
 /**
  * Collapse key for anomaly lifecycle events (confirmed, recovered, drift
@@ -25,5 +26,9 @@ export const anomalyAlertType = defineAlertType({
     iconName: "Activity",
   },
   replacesSpecLocalIds: ["system", "group"],
+  // Anomalies are visible only with the anomaly feed rule on top of the
+  // system: people need it through their roles, a team channel needs a
+  // current manager of the team holding it.
+  readRules: [anomalyAccess.feed.read],
 });
 

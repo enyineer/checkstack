@@ -1,9 +1,9 @@
-import { isAccessRuleSatisfied, resolveRoute, type InferClient } from "@checkstack/common";
+import { resolveRoute, type InferClient } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { NotificationApi } from "@checkstack/notification-common";
-import type {
-  NotificationReadPrincipal,
-  NotificationResourceAccessResolver,
+import {
+  createRuleGatedAccessResolver,
+  type NotificationResourceAccessResolver,
 } from "@checkstack/notification-backend";
 import {
   SLO_DIGEST_RESOURCE,
@@ -128,67 +128,27 @@ export async function deliverSloDigest({
   });
 }
 
-/** The auth S2S procedure the digest access resolver needs. */
+/** The auth S2S procedures the digest access resolver needs. */
 export type SloDigestAuthClient = Pick<
   InferClient<typeof AuthApi>,
-  "filterUsersByAccessRule"
+  "filterUsersByAccessRule" | "filterTeamsVouchedByManagers"
 >;
 
 /**
  * Who may read (follow and receive) the SLO digest: holders of the
  * GLOBAL SLO read rule, or the manage rule that implies it. The digest
  * summarizes every objective and names systems, so a team-scoped reader who
- * only sees some SLOs does not get it.
+ * only sees some SLOs does not get it. A team channel gets it only while a
+ * current manager of the team holds the rule.
  */
 export function createSloDigestAccessResolver({
   authClient,
 }: {
   authClient: SloDigestAuthClient;
 }): NotificationResourceAccessResolver {
-  const readRule = sloAccess.slo.read;
-  const manageRule = sloAccess.slo.manage;
-  return {
+  return createRuleGatedAccessResolver({
     targetTypeIds: [sloDigestTarget.targetTypeId],
-    async filterReadable({ targetTypeId, principals, resourceKeys }) {
-      const result = new Map<string, Set<string>>();
-      if (targetTypeId !== sloDigestTarget.targetTypeId) return result;
-      const readers = await globalReaders({ principals, authClient, readRule, manageRule });
-      for (const principal of principals) {
-        if (readers.has(principal.userId)) {
-          result.set(principal.userId, new Set(resourceKeys));
-        }
-      }
-      return result;
-    },
-  };
-}
-
-async function globalReaders({
-  principals,
-  authClient,
-  readRule,
-  manageRule,
-}: {
-  principals: readonly NotificationReadPrincipal[];
-  authClient: SloDigestAuthClient;
-  readRule: typeof sloAccess.slo.read;
-  manageRule: typeof sloAccess.slo.manage;
-}): Promise<Set<string>> {
-  const readers = new Set<string>();
-  const unknown: string[] = [];
-  for (const principal of principals) {
-    if (principal.accessRules === undefined) {
-      unknown.push(principal.userId);
-    } else if (isAccessRuleSatisfied(principal.accessRules, readRule)) {
-      readers.add(principal.userId);
-    }
-  }
-  if (unknown.length > 0) {
-    const [withRead, withManage] = await Promise.all([
-      authClient.filterUsersByAccessRule({ userIds: unknown, accessRule: readRule.qualifiedId }),
-      authClient.filterUsersByAccessRule({ userIds: unknown, accessRule: manageRule.qualifiedId }),
-    ]);
-    for (const id of [...withRead, ...withManage]) readers.add(id);
-  }
-  return readers;
+    readRule: sloAccess.slo.read,
+    authClient,
+  });
 }

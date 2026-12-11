@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   createNotificationResourceAccessRegistry,
   readPrincipalOf,
+  principalKey,
   type NotificationResourceAccessResolver,
 } from "./resource-access";
 
@@ -10,7 +11,7 @@ function catalogLikeResolver(readable: string[]): NotificationResourceAccessReso
     targetTypeIds: ["catalog.system", "catalog.group"],
     filterReadable: async ({ principals, resourceKeys }) =>
       new Map(
-        principals.map((p) => [p.userId, new Set(resourceKeys.filter((k) => readable.includes(k)))]),
+        principals.map((p) => [principalKey(p), new Set(resourceKeys.filter((k) => readable.includes(k)))]),
       ),
   };
 }
@@ -35,6 +36,6 @@ describe("readPrincipalOf", () => {
     expect(readPrincipalOf({ type: "service", pluginId: "x" })).toBe("service");
     expect(
       readPrincipalOf({ type: "user", id: "u1", accessRules: ["r"] }),
-    ).toEqual({ userId: "u1", userType: "user", accessRules: ["r"] });
+    ).toEqual({ kind: "user", userId: "u1", userType: "user", accessRules: ["r"] });
   });
 });

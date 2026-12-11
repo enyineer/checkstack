@@ -115,6 +115,13 @@ export const AlertTypeRecordSchema = z.object({
   aboutTargetTypeIds: z.array(z.string().min(1).max(200)).max(50),
   /** Old subscription-spec local ids whose subscribers become followers. */
   replacesSpecLocalIds: z.array(z.string().min(1).max(200)).max(50).optional(),
+  /**
+   * Qualified access rules a recipient must ALSO hold, on top of reading what
+   * the notification is about (an anomaly needs the anomaly rule besides the
+   * system). People need the rule through their roles; a team channel gets
+   * the notification only while a current manager of the team holds it.
+   */
+  readRuleIds: z.array(z.string().min(1).max(300)).max(20).optional(),
 });
 export type AlertTypeRecord = z.infer<typeof AlertTypeRecordSchema>;
 
@@ -187,6 +194,8 @@ export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificatio
   readonly display: AlertTypeDisplay;
   readonly aboutTargets: readonly TAbout[];
   readonly replacesSpecLocalIds?: readonly string[];
+  /** Qualified rules a recipient must also hold (see `AlertTypeInput.readRules`). */
+  readonly readRuleIds: readonly string[];
   /** Build a dispatch subject; `parents` replaces stored parent edges. */
   about(
     target: TAbout,
@@ -205,6 +214,14 @@ export interface AlertTypeInput<TAbout extends AnyNotificationTarget> {
    * turned into followers of this alert type once, at registration.
    */
   replacesSpecLocalIds?: readonly string[];
+  /**
+   * Access rules a recipient must hold besides reading what the notification
+   * is about, for kinds gated by a rule (anomalies need the anomaly read rule
+   * on top of the system). People need it through their roles; a team channel
+   * receives the notification only while a current manager of the team holds
+   * it. Omit for kinds readable by anyone who can read the resource.
+   */
+  readRules?: ReadonlyArray<{ qualifiedId: string }>;
 }
 
 export function createAlertTypeFactory(pluginMetadata: PluginMetadataLike) {
@@ -224,6 +241,7 @@ export function createAlertTypeFactory(pluginMetadata: PluginMetadataLike) {
       display: input.display,
       aboutTargets: input.about,
       replacesSpecLocalIds: input.replacesSpecLocalIds,
+      readRuleIds: (input.readRules ?? []).map((rule) => rule.qualifiedId),
       about: (target, resourceKey, options) => ({
         targetTypeId: target.targetTypeId,
         resourceKey,
@@ -246,6 +264,9 @@ export function alertTypeToRecord(alertType: AlertType): AlertTypeRecord {
     replacesSpecLocalIds: alertType.replacesSpecLocalIds
       ? [...alertType.replacesSpecLocalIds]
       : undefined,
+    ...(alertType.readRuleIds.length > 0
+      ? { readRuleIds: [...alertType.readRuleIds] }
+      : {}),
   };
 }
 
