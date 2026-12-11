@@ -329,6 +329,7 @@
       "StrategyOAuthConfig": "interface",
       "StrategyTemplate": "interface",
       "TDigestState": "type",
+      "TUN_DEVICE": "const",
       "TarballPluginSource": "type",
       "TimePrecision": "const",
       "TransportClient": "interface",

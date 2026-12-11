@@ -230,13 +230,11 @@ export function healthcheckProposeDetails({
     { label: "Name", value: input.name },
     { label: "Type", value: strategy.displayName },
     { label: "Runs every", value: formatIntervalSeconds(input.intervalSeconds) },
-  ];
-  rows.push(
     ...buildPreviewDetails({
       value: input.config,
       schema: strategy.configSchema as JsonSchemaNode,
     }),
-  );
+  ];
   for (const entry of input.collectors ?? []) {
     const collector = collectors.find((c) => c.id === entry.collectorId);
     const name = collector?.displayName ?? entry.collectorId;
