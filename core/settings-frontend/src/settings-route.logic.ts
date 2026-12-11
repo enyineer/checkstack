@@ -1,11 +1,13 @@
 import {
   buildSettingsRegistry,
   describeWhoCanChange,
+  evaluateGate,
   resolveOptionalText,
   resolveSettingsPath,
   resolveText,
   SETTINGS_GROUP_META,
   SETTINGS_ROOT_PATH,
+  type GatePrincipal,
   type ResolvedSettingsPage,
   type SettingsGroup,
   type SettingsGroupMeta,
@@ -13,6 +15,7 @@ import {
   type SettingsSearchHit,
 } from "@checkstack/common";
 import type {
+  AppRoute,
   RegisteredSettings,
   SettingsPageView,
   SettingsSectionLayout,
@@ -124,17 +127,81 @@ export function resolveSettingsLocation({
 }
 
 /** A group of the section nav with its visible pages. */
+type ResolvedNav = NonNullable<AppRoute["nav"]>;
+
+/**
+ * A plugin page placed under a settings section by its route's `ia.parent`
+ * (`IaNodes.settingsPlatform`, ...) instead of a settings page descriptor.
+ * Third-party plugins place their pages this way. The page lives at its own
+ * path (e.g. `/widget`), so the settings nav links to that path.
+ */
+export interface SettingsRouteLink {
+  id: string;
+  group: SettingsGroup;
+  label: ResolvedNav["label"];
+  icon: ResolvedNav["icon"];
+  order: number;
+  path: string;
+}
+
+/** The settings group whose IA node is `node`, if any. */
+function settingsGroupOfNode({ node }: { node: string }): SettingsGroup | undefined {
+  return (Object.keys(SETTINGS_GROUP_META) as SettingsGroup[]).find(
+    (group) => SETTINGS_GROUP_META[group].iaNode === node,
+  );
+}
+
+/**
+ * PURE: the listed routes the caller may open that sit under a settings
+ * section. Routes synthesized from settings page descriptors (under
+ * `SETTINGS_ROOT_PATH`) are already pages, so they are skipped.
+ */
+export function settingsRouteLinks({
+  routes,
+  principal,
+}: {
+  routes: readonly Pick<AppRoute, "id" | "path" | "nav">[];
+  principal: GatePrincipal;
+}): SettingsRouteLink[] {
+  const links: SettingsRouteLink[] = [];
+  for (const route of routes) {
+    if (!route.nav) continue;
+    if (
+      route.path === SETTINGS_ROOT_PATH ||
+      route.path.startsWith(`${SETTINGS_ROOT_PATH}/`)
+    ) {
+      continue;
+    }
+    const group = settingsGroupOfNode({ node: route.nav.group });
+    if (!group) continue;
+    if (!evaluateGate({ gate: route.nav.gate, principal })) continue;
+    links.push({
+      id: route.id,
+      group,
+      label: route.nav.label,
+      icon: route.nav.icon,
+      order: route.nav.order,
+      path: route.path,
+    });
+  }
+  return links;
+}
+
 export interface SettingsNavGroup {
   group: SettingsGroup;
   meta: SettingsGroupMeta;
   pages: ResolvedSettingsPage[];
+  /** Plugin pages placed under this section by route ({@link SettingsRouteLink}). */
+  links: SettingsRouteLink[];
 }
 
-/** PURE: visible pages grouped Personal / Organization / Platform; empty groups dropped. */
+/** PURE: visible pages and route links grouped Personal / Organization / Platform; empty groups dropped. */
 export function groupSettingsPages({
   pages,
+  links = [],
 }: {
   pages: readonly ResolvedSettingsPage[];
+  links?: readonly SettingsRouteLink[];
 }): SettingsNavGroup[] {
   const groups = (Object.keys(SETTINGS_GROUP_META) as SettingsGroup[]).toSorted(
     (a, b) => SETTINGS_GROUP_META[a].order - SETTINGS_GROUP_META[b].order,
@@ -144,8 +211,15 @@ export function groupSettingsPages({
       group,
       meta: SETTINGS_GROUP_META[group],
       pages: pages.filter((page) => page.group === group),
+      links: links
+        .filter((link) => link.group === group)
+        .toSorted(
+          (a, b) =>
+            a.order - b.order ||
+            resolveText(a.label).localeCompare(resolveText(b.label)),
+        ),
     }))
-    .filter((entry) => entry.pages.length > 0);
+    .filter((entry) => entry.pages.length > 0 || entry.links.length > 0);
 }
 
 /** PURE: where `/settings` lands - the first visible page (Personal > Profile for signed-in users). */

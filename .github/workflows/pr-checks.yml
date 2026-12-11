@@ -697,6 +697,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap slirp4netns nftables util-linux
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Preflight: name each missing primitive, so a red sandbox step
+          # says WHAT the runner lacks instead of only a capability diff.
+          missing=0
+          for tool in bwrap slirp4netns nft prlimit unshare; do
+            if command -v "$tool" >/dev/null; then
+              echo "sandbox preflight: $tool -> $(command -v "$tool")"
+            else
+              echo "::error title=Script sandbox preflight::$tool is not on PATH"
+              missing=1
+            fi
+          done
+          if unshare --user --map-root-user --net true; then
+            echo "sandbox preflight: unprivileged user + net namespace OK"
+          else
+            echo "::error title=Script sandbox preflight::cannot create an unprivileged user + net namespace (check kernel.apparmor_restrict_unprivileged_userns / user.max_user_namespaces)"
+            missing=1
+          fi
+          exit "$missing"
 
       - name: Run script sandbox tests
         if: ${{ !cancelled() }}

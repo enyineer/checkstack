@@ -80,7 +80,7 @@ export const sloRoutes = createRoutes(
 The allowed mounts are listed in `RESERVED_MOUNTS` (`core/common/src/ia.ts`): a map from a noun (`/systems`, `/health-checks`, `/settings`, ...) to the core plugin ids that may mount there. Any other plugin may only use its default `/<pluginId>` mount. `mount` is typed from `RESERVED_MOUNTS`, so a plugin that does not own a noun gets a type error, and `createRoutes` still throws on a violation at runtime. A plugin that serves pages under two mounts (for example `/notifications` and `/settings`) calls `createRoutes` once per mount and combines the results with `mergeRoutes(a, b)`.
 
 > [!IMPORTANT]
-> Plugins outside the core tree never claim a reserved noun. They live under `/<pluginId>` and place their pages in the IA with `ia.parent` (usually `IaNodes.settingsPlatform` or `IaNodes.settingsOrganization`).
+> Plugins outside the core tree never claim a reserved noun. They live under `/<pluginId>` and place their pages in the IA with `ia.parent` (usually `IaNodes.settingsPlatform` or `IaNodes.settingsOrganization`). The settings nav lists such a page in that section and links to its own path (`/<pluginId>`), also when the plugin was installed at runtime.
 
 ## Attach pages in the frontend plugin
 

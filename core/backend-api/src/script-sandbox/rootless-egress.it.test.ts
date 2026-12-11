@@ -29,7 +29,19 @@ const sandboxLane =
 
 describe.skipIf(!sandboxLane)("rootless egress (real slirp4netns)", () => {
   it("runs on a host with the rootless egress path", () => {
-    expect(caps.netEgressRootless).toBe(true);
+    // A failure diff names the missing primitive: Linux, a bwrap wrapper, a
+    // creatable user namespace, and slirp4netns + nft (netEgressRootless).
+    expect({
+      platform: caps.platform,
+      wrapper: caps.wrapper,
+      userNsCreatable: caps.userNsCreatable,
+      netEgressRootless: caps.netEgressRootless,
+    }).toEqual({
+      platform: "linux",
+      wrapper: "bwrap",
+      userNsCreatable: true,
+      netEgressRootless: true,
+    });
   });
 
   it("delivers filtered egress: blocks a non-allowlisted destination", async () => {

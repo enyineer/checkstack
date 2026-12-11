@@ -148,6 +148,10 @@ export function createWorkerFlushExecutor({
 
   let flushSeq = 0;
   let stopSeq = 0;
+  // Set by `stop()`: a worker that exits during shutdown (it exits after
+  // acking `stop`, or is terminated) is ending as asked, not crashing - it
+  // must neither log a crash nor respawn.
+  let stopping = false;
 
   const slots: Slot[] = Array.from({ length: poolSize }, (_, index) =>
     createSlot(index),
@@ -249,6 +253,16 @@ export function createWorkerFlushExecutor({
     // Ignore events from a transport we already replaced (error + close can both
     // fire for one death).
     if (slot.transport !== transport) return;
+
+    if (stopping) {
+      for (const pending of slot.pendingFlushes.values()) {
+        pending.reject(new Error(`ingest worker ${slot.index} stopped`));
+      }
+      slot.pendingFlushes.clear();
+      slot.pendingStop?.resolve();
+      slot.pendingStop = null;
+      return;
+    }
 
     // This slot's tree state is gone (a respawn gets an empty tree; going dead
     // hands its streams to the fallback tree). Bump the epoch so the pipeline
@@ -375,6 +389,7 @@ export function createWorkerFlushExecutor({
     },
 
     async stop() {
+      stopping = true;
       await Promise.all(
         slots.map((slot) => (slot.dead ? Promise.resolve() : stopSlot(slot))),
       );
