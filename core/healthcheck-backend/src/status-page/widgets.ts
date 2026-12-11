@@ -23,11 +23,13 @@ import {
   UptimeConfigSchema,
 } from "@checkstack/healthcheck-common";
 import type { RpcClient } from "@checkstack/backend-api";
+import { TriageApi, type ScopedIssueStatus } from "@checkstack/triage-common";
+import { worstStatus, type StatusKind } from "@checkstack/common";
 import {
-  mapHealthStatus,
-  rollupStatus,
+  healthToStatusKind,
   overallBannerStatus,
-  rollupSelectedEnvironments,
+  resolvePublicSystemStatus,
+  rollupStatus,
   statusBannerTitle,
 } from "./rollup";
 
@@ -174,58 +176,48 @@ async function inMaintenance(
 }
 
 /**
- * Per-system HEALTH-derived PUBLIC status (before the maintenance override).
+ * Per-system MEASURED health in the app's status vocabulary (what the checks
+ * report, before any issue verdict).
  *
  * - Page publishes ALL environments: the cross-environment rollup via
  *   `getBulkSystemHealthStatus`, which folds active incident overrides into the
- *   status (so the public page shows the forced status).
- * - Page publishes a SPECIFIC environment set: the per-environment matrix rolled
- *   up over ONLY the selected environments (`rollupSelectedEnvironments`), then
- *   the whole-system incident override folded IN via worst-wins. Incident
- *   overrides are whole-system (not env-scoped), so they must apply regardless of
- *   which environments the page publishes - otherwise a system whose checks are
- *   green in the selected env but which is under an active incident-forced outage
- *   would wrongly read healthy. The override status comes from the SAME source as
- *   the all-env path (`getBulkSystemHealthStatus`, which folds it and surfaces it
- *   on `override`), so both modes show the identical forced status.
+ *   status.
+ * - Page publishes a SPECIFIC environment set: the per-environment matrix over
+ *   ONLY the selected environments (worst wins), then the whole-system incident
+ *   override folded IN. Overrides are whole-system (not env-scoped), so a system
+ *   whose checks are green in the selected env but which is under an active
+ *   incident-forced outage still reads as an outage.
  *
  * In BOTH modes only the derived status enum is read - never `override.reason`
  * (the incident TITLE) or per-check detail - so no internal name reaches a
- * public widget DTO.
+ * public widget DTO. A system no health source answered for is absent.
  */
-async function healthPublicStatuses(
+async function measuredHealth(
   ctx: WidgetResolveContext,
   ids: string[],
-): Promise<Map<string, PublicStatus>> {
-  const out = new Map<string, PublicStatus>();
+): Promise<Map<string, StatusKind>> {
+  const out = new Map<string, StatusKind>();
   if (ids.length === 0) return out;
   const envIds = ctx.publishedEnvironmentIds;
   if (envIds && envIds.length > 0) {
     const client = ctx.rpcClient.forPlugin(HealthCheckApi);
-    // Matrix = per-environment CHECKS status; bulk status carries the
-    // whole-system incident override (on `override`). Fetch both, roll up only
-    // the selected envs' checks, then fold the override in (worst-wins).
     const [matrixRes, bulkRes] = await Promise.all([
       client.getBulkSystemHealthMatrix({ systemIds: ids }),
       client.getBulkSystemHealthStatus({ systemIds: ids }),
     ]);
     for (const id of ids) {
-      const matrix = matrixRes.statuses[id];
-      const envChecks: PublicStatus = matrix
-        ? rollupSelectedEnvironments({
-            environments: matrix.environments,
-            selectedEnvironmentIds: envIds,
-          })
-        : "unknown";
+      const environments = matrixRes.statuses[id]?.environments ?? {};
       const overrideStatus = bulkRes.statuses[id]?.override?.status;
-      // rollupStatus is worst-wins over the public vocabulary, so the override
-      // lifts the status exactly as `applySystemHealthOverrides` does upstream.
-      out.set(
-        id,
-        overrideStatus
-          ? rollupStatus([envChecks, mapHealthStatus(overrideStatus)])
-          : envChecks,
-      );
+      const worst = worstStatus({
+        statuses: [
+          ...envIds.flatMap((envId) => {
+            const slice = environments[envId];
+            return slice ? [healthToStatusKind(slice.status)] : [];
+          }),
+          overrideStatus ? healthToStatusKind(overrideStatus) : undefined,
+        ],
+      });
+      if (worst) out.set(id, worst);
     }
     return out;
   }
@@ -233,22 +225,96 @@ async function healthPublicStatuses(
     .forPlugin(HealthCheckApi)
     .getBulkSystemHealthStatus({ systemIds: ids });
   for (const [systemId, value] of Object.entries(statuses)) {
-    if (value) out.set(systemId, mapHealthStatus(value.status));
+    if (value) out.set(systemId, healthToStatusKind(value.status));
   }
   return out;
 }
 
+/** `getIssues` takes at most this many system ids per call. */
+const TRIAGE_BATCH = 500;
+
+/**
+ * Per-system triage issues (scope + status only), read as the trusted service
+ * so the verdict is the one the signed-in app shows. Only the status enum and
+ * the environment id are kept: no title, no kind reason, nothing internal.
+ * Snoozes and acknowledgements are per-person triage state and never hide a
+ * problem from the public page.
+ *
+ * When triage cannot answer (not installed, or it failed) the page falls back
+ * to the in-progress maintenances, so it still renders with the health alone.
+ */
+async function triageIssues(
+  ctx: WidgetResolveContext,
+  ids: string[],
+): Promise<Map<string, ScopedIssueStatus[]>> {
+  const out = new Map<string, ScopedIssueStatus[]>();
+  if (ids.length === 0) return out;
+  try {
+    const client = ctx.rpcClient.forPlugin(TriageApi);
+    for (let index = 0; index < ids.length; index += TRIAGE_BATCH) {
+      const { groups } = await client.getIssues({
+        systemIds: ids.slice(index, index + TRIAGE_BATCH),
+        includeAcknowledged: true,
+        includeSnoozed: true,
+      });
+      for (const group of groups) {
+        out.set(
+          group.systemId,
+          group.issues.map((issue) => ({
+            environmentId: issue.environmentId,
+            status: issue.status,
+          })),
+        );
+      }
+    }
+    return out;
+  } catch {
+    const maint = await inMaintenance(ctx, ids);
+    for (const id of maint) {
+      out.set(id, [{ environmentId: null, status: "maintenance" }]);
+    }
+    return out;
+  }
+}
+
+/**
+ * Every listed system's PUBLIC status, by the app's one status rule
+ * (`resolvePublicSystemStatus`): triage verdict + measured health. Resolved
+ * once per page resolve for a given id set.
+ */
+async function systemPublicStatuses(
+  ctx: WidgetResolveContext,
+  ids: string[],
+): Promise<Map<string, PublicStatus>> {
+  const key = `healthcheck.publicStatuses:${[...ids].toSorted().join(",")}`;
+  const entries = await ctx.cache(key, async () => {
+    const [health, issues] = await Promise.all([
+      measuredHealth(ctx, ids),
+      triageIssues(ctx, ids),
+    ]);
+    return ids.map(
+      (id) =>
+        [
+          id,
+          resolvePublicSystemStatus({
+            health: health.get(id),
+            issues: issues.get(id) ?? [],
+            publishedEnvironmentIds: ctx.publishedEnvironmentIds,
+          }),
+        ] as const,
+    );
+  });
+  return new Map(entries);
+}
+
 function publicStatus({
   systemId,
-  health,
-  maint,
+  statuses,
 }: {
   systemId: string;
-  health: Map<string, PublicStatus>;
-  maint: Set<string>;
+  statuses: Map<string, PublicStatus>;
 }): PublicStatus {
-  if (maint.has(systemId)) return "maintenance";
-  return health.get(systemId) ?? "unknown";
+  return statuses.get(systemId) ?? "unknown";
 }
 
 /** assertBindingsReadable for system-bound widgets. */
@@ -294,10 +360,9 @@ const banner = defineWidgetType({
   async resolvePublic({ config: c, ctx }) {
     // Omit systems outside the page's published environments before rolling up.
     const ids = await bannerScopedIds(c, ctx);
-    const health = await healthPublicStatuses(ctx, ids);
-    const maint = await inMaintenance(ctx, ids);
+    const statuses = await systemPublicStatuses(ctx, ids);
     const status = overallBannerStatus(
-      ids.map((systemId) => publicStatus({ systemId, health, maint })),
+      ids.map((systemId) => publicStatus({ systemId, statuses })),
     );
     return { status, title: c.title ?? statusBannerTitle(status) };
   },
@@ -341,15 +406,14 @@ const systemHealth = defineWidgetType({
     // Drop rows for systems outside the page's published environments.
     const items = await systemHealthScopedItems(c, ctx);
     const ids = items.map((i) => i.systemId);
-    const health = await healthPublicStatuses(ctx, ids);
-    const maint = await inMaintenance(ctx, ids);
+    const statuses = await systemPublicStatuses(ctx, ids);
     const names = await labelsFor(ctx, ids);
     const uptime = c.showUptime ? await uptimeMap(ctx, ids) : undefined;
     const systems = items.map((item) => {
       const pct = uptime?.get(item.systemId);
       return {
         label: item.label ?? names.get(item.systemId) ?? item.systemId,
-        status: publicStatus({ systemId: item.systemId, health, maint }),
+        status: publicStatus({ systemId: item.systemId, statuses }),
         ...(pct === undefined ? {} : { uptimePct: pct }),
       };
     });
@@ -418,12 +482,11 @@ const groupStatus = defineWidgetType({
     const group = groups.find((g) => g.id === c.groupId);
     // Omit group members outside the page's published environments.
     const ids = await groupStatusScopedIds(c, ctx);
-    const health = await healthPublicStatuses(ctx, ids);
-    const maint = await inMaintenance(ctx, ids);
+    const statuses = await systemPublicStatuses(ctx, ids);
     const names = await labelsFor(ctx, ids);
     const systems = ids.map((systemId) => ({
       label: names.get(systemId) ?? systemId,
-      status: publicStatus({ systemId, health, maint }),
+      status: publicStatus({ systemId, statuses }),
     }));
     return {
       label: c.label ?? group?.name ?? "Group",

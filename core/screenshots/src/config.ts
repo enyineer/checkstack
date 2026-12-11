@@ -19,6 +19,21 @@ export const BACKEND_PORT = Number(process.env.CHECKSTACK_SHOTS_PORT ?? 3200);
 /** Origin the backend serves the built SPA + REST API from. */
 export const BASE_URL = `http://localhost:${BACKEND_PORT}`;
 
+/**
+ * The origin the screenshots show: the backend's BASE_URL and the browser's
+ * address. It uses a reserved `.example` name that never resolves; the capturer
+ * routes every request for it to the local backend, so no shot shows a
+ * localhost URL and nothing leaves the machine.
+ */
+export const PUBLIC_ORIGIN = process.env.SHOTS_PUBLIC_ORIGIN ?? "https://checkstack.acme.example";
+
+/** Instance namespace that isolates shared redis keys from a dev instance. */
+export const INSTANCE_NAMESPACE = process.env.SHOTS_INSTANCE_NAMESPACE ?? "screenshots";
+
+/** Loopback ports of the satellite agent's log/metric and syslog receivers. */
+export const SATELLITE_RECEIVER_PORT = Number(process.env.SHOTS_SATELLITE_RECEIVER_PORT ?? 3210);
+export const SATELLITE_SYSLOG_PORT = Number(process.env.SHOTS_SATELLITE_SYSLOG_PORT ?? 3211);
+
 /** REST surface the `@checkstack/sdk` OpenAPILink talks to. */
 export const REST_URL = `${BASE_URL}/rest`;
 

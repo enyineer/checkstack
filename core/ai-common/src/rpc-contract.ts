@@ -37,6 +37,16 @@ export const AiProposalSchema = z.object({
   token: z.string(),
   summary: z.string(),
   payload: z.unknown(),
+  /** Readable rows of what apply will do (names resolved, labels, the real target). */
+  details: z
+    .array(
+      z.object({
+        label: z.string(),
+        value: z.string(),
+        multiline: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   toolCallId: ResourceIdSchema,
   expiresAt: z.coerce.date(),
 });

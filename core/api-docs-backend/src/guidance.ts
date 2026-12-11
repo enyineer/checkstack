@@ -19,7 +19,7 @@ export const API_INTEGRATION_INSTRUCTION =
   "idempotency (creates are not safe to retry blindly), the errors it can return, and the curl, fetch or typed SDK " +
   "snippet. Ids are UUIDs: resolve names with the plugin's list endpoint, never guess them. " +
   "Tell the operator which access rules or team grants the application needs (the authorization field), and that the " +
-  "key is created under Settings > Access > Applications; never ask them to paste the secret into the chat. " +
+  "key is created under Settings > Teams and access > Applications; never ask them to paste the secret into the chat. " +
   "Read the key from an environment variable in code you write. Prefer the typed SDK (@checkstack/sdk) for TypeScript, " +
   "plain HTTP for other languages. Handle the error codes the endpoint documents, page lists until " +
   "offset + items.length reaches total, and do not call deprecated endpoints (use the replacement the docs name).";

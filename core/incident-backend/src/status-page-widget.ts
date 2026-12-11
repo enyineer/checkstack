@@ -1,12 +1,14 @@
 import type { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import { collectAllPages } from "@checkstack/common";
+import { collectAllPages, statusKindOrUndefined } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   IncidentApi,
   INCIDENT_MENTION_TYPE,
   incidentSeverityLabel,
+  incidentSeverityToKind,
+  type IncidentSeverity,
   IncidentsConfigSchema,
   incidentResourceTypes,
 } from "@checkstack/incident-common";
@@ -14,6 +16,8 @@ import {
   pluginMetadata as statusPagePluginMetadata,
   IncidentsDtoSchema,
   type IncidentDtoItem,
+  type PublicStatus,
+  statusKindToPublic,
   toPublicUpdate,
   selectEvents,
   resolveEventFeedScope,
@@ -27,6 +31,21 @@ import {
 } from "@checkstack/status-page-backend";
 
 type WidgetConfig = z.infer<typeof IncidentsConfigSchema>;
+
+/**
+ * The public status an OPEN incident gives the systems it affects: the same
+ * severity -> status rule the app's triage verdict uses (`incidentSeverityToKind`:
+ * critical = down, major = degraded, minor = neutral), on the public vocabulary.
+ * `undefined` for a neutral incident.
+ */
+export function incidentPublicImpact({
+  severity,
+}: {
+  severity: IncidentSeverity;
+}): PublicStatus | undefined {
+  const kind = statusKindOrUndefined(incidentSeverityToKind({ severity }));
+  return kind ? statusKindToPublic({ kind }) : undefined;
+}
 
 const SYSTEM_TYPE = "catalog.system";
 const GROUP_TYPE = "catalog.group";
@@ -244,12 +263,14 @@ const incidents = defineWidgetType({
         c.maxUpdates,
       );
       const resolved = i.status === "resolved";
+      const impact = resolved ? undefined : incidentPublicImpact(i);
       return {
         id: i.id,
         title: i.title,
         status: i.status,
         severity: i.severity,
         severityLabel: incidentSeverityLabel({ severity: i.severity }),
+        ...(impact ? { impact } : {}),
         systems: i.systemIds
           .map((id) => labelOf(id))
           .filter((l): l is string => l !== undefined),
@@ -285,12 +306,14 @@ const incidents = defineWidgetType({
     const bulk = await inc.getBulkIncidentUpdates({ incidentIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
     const resolved = found.status === "resolved";
+    const impact = resolved ? undefined : incidentPublicImpact(found);
     const item: IncidentDtoItem = {
       id: found.id,
       title: found.title,
       status: found.status,
       severity: found.severity,
       severityLabel: incidentSeverityLabel({ severity: found.severity }),
+      ...(impact ? { impact } : {}),
       systems: found.systemIds
         .map((sid) => labelOf(sid))
         .filter((l): l is string => l !== undefined),

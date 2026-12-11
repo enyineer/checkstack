@@ -7,18 +7,19 @@ import { seedAiChat, AI_CHAT_TITLE } from "./ai-chat.ts";
 import { seedHomeFollowUps } from "./home-strip.ts";
 import { seedNotificationInbox } from "./notifications-inbox.ts";
 import { createSeedDb, schema } from "./db.ts";
-import type { SeedRefs } from "./types.ts";
+import type { SatelliteCredentials, SeedRefs } from "./types.ts";
 
 /**
  * Seed the running instance end to end: create every entity through the API,
  * then write the historic time-series straight into the database. Returns the
- * ids the capturer needs for deep-link routes.
+ * ids the capturer needs for deep-link routes and the credentials a real
+ * satellite agent connects with.
  */
 export async function seed({
   databaseUrl,
 }: {
   databaseUrl: string;
-}): Promise<SeedRefs> {
+}): Promise<{ refs: SeedRefs; satellite: SatelliteCredentials }> {
    
   console.log("  onboarding admin + creating entities...");
   const { client, cookie } = await onboardSession();
@@ -79,7 +80,10 @@ export async function seed({
       acknowledgedSystemId: result.refs.systemId,
       snoozedSystemId: paymentsId ?? result.refs.systemId,
     });
-    return { ...result.refs, ...wall, historyRunId: latestRun.id };
+    return {
+      refs: { ...result.refs, ...wall, historyRunId: latestRun.id },
+      satellite: result.satellite,
+    };
   } finally {
     await close();
   }

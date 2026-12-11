@@ -1,6 +1,11 @@
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "@playwright/test";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   ADMIN,
@@ -8,6 +13,7 @@ import {
   DEVICE_SCALE_FACTOR,
   LOW_POWER_STORAGE_KEY,
   OUT_DIR,
+  PUBLIC_ORIGIN,
   THEME_STORAGE_KEY,
   VIEWPORT,
 } from "../config.ts";
@@ -35,7 +41,11 @@ export async function captureAll({
   // linger as stale files that could be copied into a repo by mistake.
   await rm(OUT_DIR, { recursive: true, force: true });
   await mkdir(OUT_DIR, { recursive: true });
-  const shots = buildShots(refs);
+  // SHOTS_ONLY=a,b limits the run to the named shots (fast recaptures).
+  const only = process.env.SHOTS_ONLY?.split(",").map((name) => name.trim());
+  const shots = buildShots(refs).filter(
+    (shot) => only === undefined || only.includes(shot.name),
+  );
   const browser = await chromium.launch();
   try {
     const page = await openAuthenticatedPage(browser);
@@ -72,8 +82,9 @@ async function openAuthenticatedPage(browser: Browser): Promise<Page> {
     // Porcelain is flat: reduced motion skips entry transitions so every frame
     // shows the settled UI, deterministically.
     reducedMotion: "reduce",
-    baseURL: BASE_URL,
+    baseURL: PUBLIC_ORIGIN,
   });
+  await serveOriginLocally({ context });
   // Seed UI preferences before any app code runs:
   //  - dark theme (the ThemeProvider reads this key), and
   //  - the low-power cache off, so the app renders its normal (full-power)
@@ -96,6 +107,39 @@ async function openAuthenticatedPage(browser: Browser): Promise<Page> {
     timeout: 30_000,
   });
   return page;
+}
+
+/**
+ * The browser addresses the instance by {@link PUBLIC_ORIGIN} (a reserved name
+ * that never resolves); every request for it is answered by the local backend, and every other host is refused, so nothing leaves the
+ * machine and no shot shows a localhost URL.
+ */
+async function serveOriginLocally({
+  context,
+}: {
+  context: BrowserContext;
+}): Promise<void> {
+  const publicHost = new URL(PUBLIC_ORIGIN).host;
+  await context.route(
+    (url) => url.host !== publicHost,
+    (route) => route.abort(),
+  );
+  await context.route(
+    (url) => url.host === publicHost,
+    async (route) => {
+      const url = route.request().url().replace(PUBLIC_ORIGIN, BASE_URL);
+      const response = await route.fetch({ url, maxRedirects: 0 });
+      await route.fulfill({ response });
+    },
+  );
+  // Playwright cannot point a routed WebSocket at another URL, so the live
+  // signal socket is answered by a silent mock: it opens and stays quiet.
+  // Every screen still loads its data over the routed RPC calls; a shot is a
+  // still frame and needs no live updates.
+  await context.routeWebSocket(
+    (url) => url.host === publicHost,
+    () => {},
+  );
 }
 
 async function captureShot({

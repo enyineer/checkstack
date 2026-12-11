@@ -21,7 +21,7 @@ export const API_OVERVIEW_SECTIONS: OverviewSection[] = [
     title: "Authentication",
     body: [
       "Send an application key in the `Authorization` header: `Authorization: Bearer ck_<application-id>_<secret>`.",
-      "Create a key under **Settings > Access > Applications** ({keyPage}). The secret is shown once; store it in an environment variable, never in source control.",
+      "Create a key under **Settings > Teams and access > Applications** ({keyPage}). The secret is shown once; store it in an environment variable, never in source control.",
       "An application acts with the roles and team grants you give it, exactly like a user: every endpoint checks the same access rules. Endpoints marked `user` only accept a signed-in browser session and cannot be called with a key.",
       "Endpoints marked `public` can be called without a key for anything the anonymous role may read; sending a key adds the key's own grants.",
     ].join("\n\n"),

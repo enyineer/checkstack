@@ -3,12 +3,14 @@ import { describe, expect, it } from "bun:test";
 import {
   appMounts,
   extractMentions,
+  extractSourcePhrases,
   formatReport,
   normalizePath,
   collectRouteModel,
   pathMatchesPattern,
   validatePaths,
   validatePhrases,
+  validateSourcePhrases,
 } from "./check-docs-ui-paths.logic.ts";
 
 const PATTERNS = [
@@ -368,5 +370,44 @@ describe("formatReport", () => {
     expect(lines).toContain("a.md:4  /catalog/x/y");
     expect(lines).toContain("not validated");
     expect(lines).toContain("legacy, redirects to /incidents");
+  });
+});
+
+describe("source text locations", () => {
+  const labels = [
+    ["Settings", "Organization", "Teams and access", "Applications"],
+    ["Settings", "Personal", "Profile", "Sign-in methods"],
+  ];
+
+  it("extracts locations from strings and skips comments", () => {
+    const mentions = extractSourcePhrases({
+      file: "a.ts",
+      text: [
+        '"Create one under Settings > Access > Applications."',
+        "// Settings > Nowhere",
+        " * Settings > Nowhere either",
+        '"Connect it under **Settings > Profile > Sign-in methods**"',
+      ].join("\n"),
+    });
+    expect(mentions.map((m) => m.segments)).toEqual([
+      ["Settings", "Access", "Applications"],
+      ["Settings", "Profile", "Sign-in methods"],
+    ]);
+  });
+
+  it("flags a trail the app does not have (the stale API docs label)", () => {
+    const mentions = extractSourcePhrases({
+      file: "a.ts",
+      text: '"Create a key under Settings > Access > Applications ({keyPage})."',
+    });
+    expect(validateSourcePhrases({ mentions, labels })).toHaveLength(1);
+  });
+
+  it("accepts a real trail whose last label runs on into the sentence", () => {
+    const mentions = extractSourcePhrases({
+      file: "a.ts",
+      text: '"Under Settings > Teams and access > Applications to create a key"',
+    });
+    expect(validateSourcePhrases({ mentions, labels })).toEqual([]);
   });
 });

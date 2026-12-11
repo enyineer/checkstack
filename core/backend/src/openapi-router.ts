@@ -225,7 +225,7 @@ export async function generateOpenApiSpec({
         type: "http",
         scheme: "bearer",
         description:
-          "An application key: `Bearer ck_<application-id>_<secret>`. Create one under Settings > Access > Applications.",
+          "An application key: `Bearer ck_<application-id>_<secret>`. Create one under Settings > Teams and access > Applications.",
       },
     },
   };

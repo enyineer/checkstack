@@ -1,6 +1,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
-import type { AiFieldDiff } from "@checkstack/ai-common";
+import type { AiFieldDiff, AiPreviewDetail } from "@checkstack/ai-common";
+import { previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
 import type { RegisteredAiTool } from "../tool-registry";
 import type { AiToolRegistry } from "../tool-registry";
@@ -44,6 +45,8 @@ export interface ProposeResult {
   payload: unknown;
   /** Optional before -> after diff for an update (shown on the card). */
   diff?: AiFieldDiff[];
+  /** Readable rows of what the proposal does (shown on the card instead of raw JSON). */
+  details: AiPreviewDetail[];
   /** Audit row id (== the rowId inside the token). */
   toolCallId: string;
   /** Hard expiry of the proposal. */
@@ -248,6 +251,11 @@ export function createProposeApplyService({
         summary: preview.summary,
         payload: preview.payload,
         diff: preview.diff,
+        details: await previewDetailsFor({
+          preview,
+          input: tool.input,
+          rpcClient,
+        }),
         toolCallId: row.id,
         expiresAt: row.proposalExpiresAt ?? new Date(),
       };

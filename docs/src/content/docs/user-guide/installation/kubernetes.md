@@ -88,10 +88,25 @@ spec:
       labels:
         app: checkstack
     spec:
+      securityContext:
+        # Script sandbox: the bundled tuned seccomp profile, installed on
+        # every node (see "Script sandbox" below).
+        seccompProfile:
+          type: Localhost
+          localhostProfile: checkstack/checkstack-userns.json
       containers:
         - name: checkstack
           image: ghcr.io/enyineer/checkstack:<version>
           imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            # Script sandbox: lets it mount a fresh /proc for the script.
+            procMount: Unmasked
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 3000
@@ -137,6 +152,20 @@ See [Health probes](/checkstack/user-guide/reference/health-probes/) for the ful
 
 > [!TIP]
 > `strategy.type: Recreate` is the recommended setting for a single-replica deployment. Rolling updates with one replica still cause downtime; Recreate avoids the brief overlap where two pods would compete for the same database state (see the upgrade notes).
+
+## Script sandbox
+
+Script and shell health checks and the script automation actions run in a sandbox that is fail-closed by default: when the runtime does not allow it, Checkstack refuses the run instead of running the script unconfined. The Deployment above carries the two settings it needs, matching [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml):
+
+- **`seccompProfile: Localhost`** with the bundled tuned profile. The cluster default profile blocks the unprivileged user-namespace calls the sandbox uses; this one permits them and still blocks the dangerous set (kernel modules, `reboot`, `kexec`, `ptrace`, ...). Install [`deploy/seccomp/checkstack-userns.json`](https://github.com/enyineer/checkstack/blob/main/deploy/seccomp/checkstack-userns.json) on every node at `<kubelet-seccomp-root>/checkstack/checkstack-userns.json` (the default root is `/var/lib/kubelet/seccomp`) with your node provisioning (a DaemonSet, an image bake, ...).
+- **`procMount: Unmasked`** so the sandbox can mount a fresh `/proc` for the script. The script never sees the host `/proc`. This needs the `ProcMountType` feature gate on the API server and kubelet; recent Kubernetes versions also accept it only in a pod with its own user namespace (`hostUsers: false`), so add that to the pod spec if the API server rejects the Deployment.
+
+If you cannot install the profile, `seccompProfile: { type: Unconfined }` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your cluster allows neither setting, set the sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox**; scripts then run with only a timeout and output limits, which is not a security boundary.
+
+> [!NOTE]
+> A non-empty network allow list for scripts is plumbed with `slirp4netns`, which needs `/dev/net/tun` inside the container. Kubernetes does not expose it by default; provide it with a device plugin for your cluster, or keep the default policy, which denies all script egress and does not need it. Without the device the sandbox reports that it cannot enforce the allow list and, under the default `fail` policy, refuses those runs.
+
+See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
 ## Service
 
@@ -226,9 +255,22 @@ spec:
       labels:
         app: checkstack-satellite
     spec:
+      securityContext:
+        seccompProfile:
+          type: Localhost
+          localhostProfile: checkstack/checkstack-userns.json
       containers:
         - name: satellite
           image: ghcr.io/enyineer/checkstack-satellite:<version>
+          # A satellite runs script checks in the same sandbox as the core.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            procMount: Unmasked
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: CHECKSTACK_CORE_URL
               value: "http://checkstack.checkstack.svc.cluster.local:3000"

@@ -8,6 +8,7 @@ export * from "./tool";
 export * from "./skill";
 export * from "./context-tools";
 export * from "./field-diff";
+export * from "./preview-details";
 export * from "./capability-summary";
 export * from "./integration";
 export * from "./rpc-contract";

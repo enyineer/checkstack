@@ -622,3 +622,72 @@ export function formatReport({
   );
   return lines;
 }
+
+/**
+ * A UI location written into source text (an API description, an AI
+ * guidance string, an error message): `Settings > Integrations`, with or
+ * without bold. Labels are words separated by single spaces; the run ends at
+ * the first character that is not a letter, digit or space.
+ */
+const SOURCE_PHRASE =
+  /\bSettings(?: (?:->|>|→|›) [A-Za-z][A-Za-z0-9-]*(?: [A-Za-z0-9-]+)*)+/g;
+
+/**
+ * Extract the UI locations a source file states (see {@link SOURCE_PHRASE}).
+ * The last label of a match may run on into the sentence ("Settings >
+ * Integrations to connect"), so {@link validateSourcePhrases} also accepts a
+ * phrase whose last label is a word-prefix of the match.
+ */
+export function extractSourcePhrases({
+  file,
+  text,
+}: {
+  file: string;
+  text: string;
+}): PhraseMention[] {
+  const mentions: PhraseMention[] = [];
+  const lines = text.split("\n");
+  for (const match of text.matchAll(SOURCE_PHRASE)) {
+    const raw = match[0];
+    const line = text.slice(0, match.index).split("\n").length;
+    // Comments are for developers; only text a user can read is checked.
+    if (/^\s*(?:\/\/|\/?\*)/.test(lines[line - 1] ?? "")) continue;
+    mentions.push({
+      file,
+      line,
+      segments: raw.split(PHRASE_SEPARATOR).map((segment) => segment.trim()),
+      raw,
+    });
+  }
+  return mentions;
+}
+
+/**
+ * Validate source-text locations: valid when the phrase, with its last label
+ * cut back to some leading run of its words, is a real trail (see
+ * {@link validatePhrases}).
+ */
+export function validateSourcePhrases({
+  mentions,
+  labels,
+}: {
+  mentions: PhraseMention[];
+  labels: string[][];
+}): PhraseProblem[] {
+  return mentions
+    .filter((mention) => {
+      const head = mention.segments.slice(0, -1);
+      const words = (mention.segments.at(-1) ?? "").split(" ");
+      for (let n = words.length; n >= 1; n--) {
+        const candidate = {
+          ...mention,
+          segments: [...head, words.slice(0, n).join(" ")],
+        };
+        if (validatePhrases({ mentions: [candidate], labels }).length === 0) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .map((mention) => ({ mention }));
+}

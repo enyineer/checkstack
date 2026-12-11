@@ -36,9 +36,21 @@ type OverallStatusSummary = {
 
 It is derived by the **pure** `deriveOverallStatus({ blocks })` function in `@checkstack/status-page-common` from the page's **already-resolved blocks** - the same field-allow-listed `data` DTOs the public surface receives. It never reads from any domain plugin (healthcheck, incident, maintenance), so it cannot widen the exposure surface: a private system that is not on the page contributes nothing.
 
-The rollup is **worst-status-wins** over every status a block contributes (the banner widget's status, each `systemHealth` / `groupStatus` item, and the most recent `uptime` bar). Precedence, most severe first: `major_outage` > `partial_outage` > `degraded` > `maintenance` > `operational`. `maintenance` is surfaced above `operational` but ranks below any degradation or outage (an active outage during a maintenance window is still an outage to a visitor). `unknown` is the fallback only when no widget contributed any status at all - an empty page, or a page of purely content widgets. Because it is pure, the rule is unit-tested directly (`overall-status.test.ts`).
+A page has ONE overall rule, `rollupOverallStatus` from `@checkstack/status-page-common`, used by both the page header and the banner widget, so the two never disagree:
+
+- `unknown` is ignored unless nothing else is known.
+- When some, but not all, known statuses are `major_outage`, the result is `partial_outage`; when all of them are, `major_outage`.
+- Otherwise the worst status wins: `partial_outage` > `degraded` > `maintenance` > `operational`. `maintenance` ranks below any degradation or outage (an active outage during a maintenance window is still an outage to a visitor).
+
+When the page has a banner widget, the banner is the page's overall verdict (its author chose which systems it covers): `overallStatus` takes the banner's status and the public header shows no second banner. Otherwise the rule runs over every status a block contributes (each `systemHealth` / `groupStatus` item, the most recent `uptime` bar, and the `impact` of each OPEN incident in an `incidents` block). `unknown` is the result only when no widget contributed any status at all - an empty page, or a page of purely content widgets. Because it is pure, the rule is unit-tested directly (`overall-status.test.ts`).
 
 A widget type contributes to the rollup automatically if its DTO carries the public `status` enum in one of the shapes above; content-only widgets (text, heading, links, image, divider) are ignored.
+
+### One status rule, public and signed-in
+
+A system reads the same on a public page as on Home, the Systems list and its own page. The health widgets (`banner`, `systemHealth`, `groupStatus`) resolve each system with `resolvePublicSystemStatus`: the app's one system status (`resolveSystemStatus` from `@checkstack/triage-common`, the worst of the triage issue verdict and the measured check health) mapped onto the public vocabulary with `statusKindToPublic` from `@checkstack/status-page-common`. So an open major incident reads `degraded`, a critical incident or a failing check `major_outage`, and an in-progress maintenance `maintenance`. The triage issues are read as the trusted service and only their status and environment id are kept; on a page that publishes specific environments, only environment-less issues and issues of a published environment count. If triage does not answer, the widgets fall back to the measured health plus in-progress maintenances.
+
+The incidents widget sets `impact` on each open incident by the same severity rule triage uses (`incidentSeverityToKind`), so the banner rolls up an open major incident even when its systems have no health widget on the page. `scripts/system-status-consistency.test.ts` feeds the same scenarios through every surface, the status page included, and fails when one of them disagrees.
 
 ## Publishing is a deliberate, audited exposure
 

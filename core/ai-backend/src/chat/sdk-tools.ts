@@ -1,6 +1,10 @@
 import { tool as aiTool, type Tool } from "ai";
 import type { AuthUser } from "@checkstack/backend-api";
-import type { AiPermissionMode, AiFieldDiff } from "@checkstack/ai-common";
+import type {
+  AiPermissionMode,
+  AiFieldDiff,
+  AiPreviewDetail,
+} from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import type { ToolValidationIssue } from "../propose-apply/validation-error";
 import { decideToolDisposition } from "./permission-mode.logic";
@@ -37,6 +41,11 @@ export interface ConfirmCardResult {
   payload: unknown;
   /** Optional before -> after diff for an update, rendered on the card. */
   diff?: AiFieldDiff[];
+  /**
+   * Readable rows of what apply will do (names, labels, the real target),
+   * rendered on the card; the raw `payload` is only behind "Raw".
+   */
+  details?: AiPreviewDetail[];
   expiresAt: string;
   /**
    * MODEL-FACING guidance (ignored by the UI): tells the agent the proposal was
@@ -131,6 +140,8 @@ export interface AutoAppliedResult {
   result: unknown;
   /** Optional before -> after diff for an update, shown on the applied card. */
   diff?: AiFieldDiff[];
+  /** Readable rows of what was applied, shown on the card instead of raw JSON. */
+  details?: AiPreviewDetail[];
   /** MODEL-FACING guidance (ignored by the UI); see {@link ConfirmCardResult.note}. */
   note: string;
 }

@@ -231,6 +231,23 @@ describe("incidents widget — environment filtering", () => {
     expect(result.incidents[0]?.severityLabel).toBe("Informational");
   });
 
+  test("an open incident carries the status the app gives its systems", async () => {
+    const at = "2026-07-01T00:00:00Z";
+    const incidents: IncidentFixture[] = [
+      { id: "major", title: "a", status: "investigating", severity: "major", systemIds: ["prod-sys"], createdAt: at, updatedAt: at },
+      { id: "critical", title: "b", status: "identified", severity: "critical", systemIds: ["prod-sys"], createdAt: at, updatedAt: at },
+      { id: "minor", title: "c", status: "investigating", severity: "minor", systemIds: ["prod-sys"], createdAt: at, updatedAt: at },
+    ];
+    const widget = capture();
+    const result = (await widget.resolvePublic({
+      config: { systemIds: ["prod-sys"], showUpdates: false },
+      ctx: makeCtx({ incidents, envSystems, systems }),
+    })) as { incidents: Array<{ id: string; impact?: string }> };
+    expect(
+      Object.fromEntries(result.incidents.map((i) => [i.id, i.impact])),
+    ).toEqual({ major: "degraded", critical: "major_outage", minor: undefined });
+  });
+
   test("multi-env incident is kept but labels only its published-env systems", async () => {
     const incidents: IncidentFixture[] = [
       {

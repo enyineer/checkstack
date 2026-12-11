@@ -82,7 +82,7 @@ export function assessSandboxHostReadiness({
     ...reasons.map((reason) => `  - ${reason}`),
     'Under the secure fail-closed default policy (onUnavailable: "fail") script runs are REFUSED rather than run unsandboxed. For local development you have two supported options:',
     "  1. Prod-parity enforcement: run the runtime inside the Linux sandbox container (docker-compose.yml ships the required seccomp profile + /proc unmask). On macOS / Windows this uses Docker Desktop's Linux VM and enforces exactly as production does.",
-    '  2. Fast native dev: set the global Script Sandbox policy to "degrade" in Admin -> Settings -> Script Sandbox. Scripts then run with the PORTABLE SUBSET (wall-clock timeout + output truncation, NO OS isolation) - acceptable for your own dev scripts, never a security boundary.',
+    '  2. Fast native dev: set the script sandbox policy to "degrade" under Settings > Script packages > Sandbox. Scripts then run with the PORTABLE SUBSET (wall-clock timeout + output truncation, NO OS isolation) - acceptable for your own dev scripts, never a security boundary.',
     "Production MUST run on Linux. See docs: developer-guide/security/script-sandbox (Local development).",
   ].join("\n");
 

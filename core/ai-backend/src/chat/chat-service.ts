@@ -448,6 +448,7 @@ export function buildChatToolCallbacks({
         token: proposal.token,
         payload: proposal.payload,
         diff: proposal.diff,
+        details: proposal.details,
         expiresAt: proposal.expiresAt.toISOString(),
         note:
           "A confirmation card for this change has been shown to the operator. " +
@@ -514,6 +515,7 @@ export function buildChatToolCallbacks({
         toolCallId: applied.toolCallId,
         result: applied.result,
         diff: proposal.diff,
+        details: proposal.details,
         note:
           "This change was applied, so there is no need to call this tool again " +
           "for the same change. Briefly confirm to the operator what changed.",

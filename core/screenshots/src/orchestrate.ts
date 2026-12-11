@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
-import { bootBackend } from "./boot.ts";
+import { bootBackend, bootSatellite } from "./boot.ts";
 import { captureAll } from "./capture/capture.ts";
 import { convertPngsToWebp } from "./capture/webp.ts";
 import { OUT_DIR, REPO_ROOT } from "./config.ts";
@@ -43,21 +43,36 @@ async function ensureFrontendBuilt(): Promise<void> {
 async function main(): Promise<void> {
   await ensureFrontendBuilt();
 
-  console.log("Starting ephemeral Postgres...");
-  const container = await new PostgreSqlContainer("postgres:16-alpine")
-    .withUsername("checkstack")
-    .withPassword("checkstack")
-    .withDatabase("checkstack")
-    .start();
-  const databaseUrl = container.getConnectionUri();
+  // SHOTS_DATABASE_URL: an EMPTY throwaway database you created (for example
+  // in the dev compose Postgres) instead of a Testcontainers one.
+  const external = process.env.SHOTS_DATABASE_URL;
+  const container = external
+    ? undefined
+    : await (() => {
+        console.log("Starting ephemeral Postgres...");
+        return new PostgreSqlContainer("postgres:16-alpine")
+          .withUsername("checkstack")
+          .withPassword("checkstack")
+          .withDatabase("checkstack")
+          .start();
+      })();
+  const databaseUrl = external ?? container?.getConnectionUri();
+  if (!databaseUrl) throw new Error("No database for the screenshot run");
 
   let backend: Awaited<ReturnType<typeof bootBackend>> | undefined;
+  let satelliteAgent: Awaited<ReturnType<typeof bootSatellite>> | undefined;
   try {
     console.log("Booting backend + running migrations...");
     backend = await bootBackend({ databaseUrl });
 
     console.log("Seeding demo world...");
-    const refs = await seed({ databaseUrl });
+    const { refs, satellite } = await seed({ databaseUrl });
+
+    console.log("Connecting a satellite agent...");
+    satelliteAgent = await bootSatellite({ credentials: satellite });
+    // Give it time to authenticate and send its first heartbeat (15 s
+    // interval), which is what reports the agent version to the list.
+    await Bun.sleep(25_000);
 
     console.log("Capturing screenshots...");
     const { captured, failed } = await captureAll({ refs });
@@ -70,9 +85,12 @@ async function main(): Promise<void> {
     );
     if (failed.length > 0) console.log(`Failed: ${failed.join(", ")}`);
   } finally {
+    await satelliteAgent?.stop();
     await backend?.stop();
-    console.log("Stopping ephemeral Postgres...");
-    await container.stop({ timeout: 0 });
+    if (container) {
+      console.log("Stopping ephemeral Postgres...");
+      await container.stop({ timeout: 0 });
+    }
   }
 }
 

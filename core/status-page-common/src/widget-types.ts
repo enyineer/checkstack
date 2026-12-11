@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { field, foreignResourceType } from "@checkstack/common";
+import {
+  field,
+  foreignResourceType,
+  type StatusKind,
+} from "@checkstack/common";
 import {
   defineWidgetEditorPart,
   withWidgetEditorParts,
@@ -44,6 +48,26 @@ export const PublicStatusSchema = z.enum([
   "unknown",
 ]);
 export type PublicStatus = z.infer<typeof PublicStatusSchema>;
+
+/**
+ * The app's status vocabulary (`StatusKind`) on the public one. THE mapping
+ * every status-page contributor uses, so a system reads the same on the public
+ * page as in the app: `down` is a major outage, `degraded` degraded, and
+ * `nodata` / `paused` (nothing a visitor can act on) read `unknown`, which the
+ * overall banner ignores unless nothing else is known.
+ */
+const STATUS_KIND_PUBLIC: Readonly<Record<StatusKind, PublicStatus>> = {
+  up: "operational",
+  degraded: "degraded",
+  down: "major_outage",
+  maintenance: "maintenance",
+  nodata: "unknown",
+  paused: "unknown",
+};
+
+export function statusKindToPublic({ kind }: { kind: StatusKind }): PublicStatus {
+  return STATUS_KIND_PUBLIC[kind];
+}
 
 // ===========================================================================
 // Config schemas (stored in the layout; admin-edited)
@@ -306,6 +330,14 @@ export const IncidentDtoItemSchema = z.object({
    * incident reads "Informational"). Renderers fall back to the raw value.
    */
   severityLabel: z.string().optional(),
+  /**
+   * The status this OPEN incident gives the systems it affects, in the public
+   * vocabulary (a major incident `degraded`, a critical one `major_outage`),
+   * supplied by the owning plugin by the same rule the app uses. Absent for a
+   * resolved or neutral (minor) incident. The overall banner counts it, so a
+   * page never reads "All systems operational" during an open major incident.
+   */
+  impact: PublicStatusSchema.optional(),
   systems: z.array(z.string()),
   startedAt: z.string(),
   /** When the incident was resolved (present only for resolved incidents). */

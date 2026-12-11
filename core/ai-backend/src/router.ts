@@ -199,6 +199,7 @@ export function createAiRouter({
           token: proposal.token,
           summary: proposal.summary,
           payload: proposal.payload,
+          details: proposal.details,
           toolCallId: proposal.toolCallId,
           expiresAt: proposal.expiresAt,
         };

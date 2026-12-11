@@ -1,4 +1,5 @@
 import { describe, test, expect } from "bun:test";
+import { overallStatusLabel } from "@checkstack/status-page-common";
 import {
   mapHealthStatus,
   rollupStatus,
@@ -88,6 +89,8 @@ describe("rollupSelectedEnvironments", () => {
 describe("statusBannerTitle", () => {
   test("renders a human title", () => {
     expect(statusBannerTitle("operational")).toBe("All systems operational");
-    expect(statusBannerTitle("partial_outage")).toBe("Partial system outage");
+    expect(statusBannerTitle("partial_outage")).toBe("Partial outage");
+    // The banner and the page header use the same words.
+    expect(statusBannerTitle("major_outage")).toBe(overallStatusLabel("major_outage"));
   });
 });

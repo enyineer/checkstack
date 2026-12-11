@@ -347,6 +347,17 @@
               "id": {
                 "type": "string"
               },
+              "impact": {
+                "enum": [
+                  "operational",
+                  "degraded",
+                  "partial_outage",
+                  "major_outage",
+                  "maintenance",
+                  "unknown"
+                ],
+                "type": "string"
+              },
               "resolvedAt": {
                 "type": "string"
               },

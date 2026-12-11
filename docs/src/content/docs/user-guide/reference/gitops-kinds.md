@@ -238,6 +238,21 @@ spec:
 
 On reconcile the environment is upserted by provenance entity ID, so renames preserve identity. `spec.fields` replaces the environment's custom-field set on every reconcile (GitOps is the source of truth; manual edits to a managed environment are blocked). Omit `spec.fields` to clear all custom fields.
 
+### `kind: Group` (catalog)
+
+A named collection of systems, such as a team or a product area. A group has no fields of its own: its name comes from `metadata.title` (or `metadata.name` when there is no title), and systems join it with the `groups` namespace of the `System` kind (see [`System.groups`](#systemgroups-catalog)).
+
+```yaml
+apiVersion: checkstack.io/v1alpha1
+kind: Group
+metadata:
+  name: payments
+  title: Payments
+spec: {}
+```
+
+`spec` is required but has no fields, so write `spec: {}`. `metadata.description` is not used by groups. On reconcile the group is created with its title as the name, or renamed in place when `metadata.title` changes (it keeps its id and its members). Removing the manifest orphans the group, or deletes it with deletion policy `auto`; its systems stay but leave the group.
+
 ## Built-in extensions
 
 Extensions add namespaced fields to an existing kind. They appear under `spec.<namespace>:` in the descriptor.
@@ -380,6 +395,21 @@ spec:
 ```
 
 A ref that does not resolve to an existing environment fails the reconcile. Omitting the `environments` namespace (or supplying an empty list) leaves the system's current membership untouched. A non-empty list is the desired set, so to detach a system from an environment, list the environments it should keep.
+
+### `System.groups` (catalog)
+
+Put a system into one or more groups. Each entry references a `Group` manifest by its `metadata.name`. On apply the system is added to every listed group and removed from the groups that are not listed (the list is the desired set).
+
+```yaml
+apiVersion: checkstack.io/v1alpha1
+kind: System
+metadata: { name: payments-api }
+spec:
+  groups:
+    - { kind: Group, name: payments }
+```
+
+A ref that does not resolve to an existing group fails the reconcile. An empty or omitted `groups` list leaves the system's memberships untouched, never detaching it from every group.
 
 ## Check your files
 

@@ -89,7 +89,7 @@ import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/backen
 
 const policy: SandboxPolicyInput = {
   enabled: true,
-  onUnavailable: "degrade", // or "fail" to refuse when a layer is unenforceable
+  onUnavailable: "fail", // the default: refuse when a layer is unenforceable ("degrade" runs the portable subset)
   resources: {
     cpuSeconds: 60,
     memoryBytes: 512 * 1024 * 1024,
@@ -156,8 +156,11 @@ What this profile does:
   netns-capable host. Ordinary outbound `fetch` does NOT work until an operator
   allowlists the destinations a script may reach (globally, in the durable
   default); a non-empty allow list then needs the plumbed+filtered path (macvlan
-  or rootless slirp4netns). The always-on metadata/link-local block additionally
-  closes SSRF-to-metadata exfil (a routeless namespace blocks it inherently).
+  or rootless slirp4netns). The metadata/link-local block
+  (`denyLinkLocalAndMetadata`, a toggle that is on by default) additionally
+  closes SSRF-to-metadata exfil wherever egress is plumbed (macvlan or
+  slirp4netns); a routeless namespace blocks it inherently, and on a host with
+  no network layer it cannot be enforced.
 - `filesystem: scratch-plus-ro` makes temp-file writes land in the per-run
   scratch dir and keeps managed-package imports resolving via a read-only
   `node_modules` bind. Reads of arbitrary host paths break (on a wrapper host).
@@ -263,7 +266,7 @@ raw sockets, and DNS uniformly.
   `fe80::/10`, and `fc00::/7`, so a script cannot reach `169.254.169.254`.
 
 On the **macvlan** path the interface comes up unaddressed and has no route, so
-`allowlist` and the always-on metadata block only engage when egress can be
+`allowlist` and the metadata block (on by default) only engage when egress can be
 plumbed AND addressed: `nsjail` running as root, a usable host interface, plus
 the static address triple from `CHECKSTACK_SANDBOX_MACVLAN_IP`,
 `CHECKSTACK_SANDBOX_MACVLAN_NM`, and `CHECKSTACK_SANDBOX_MACVLAN_GW`. Deriving a
@@ -286,7 +289,8 @@ fail there. As that namespace's mapped root the launcher loads the filter, then
 execs `bwrap --share-net`, which drops every capability and maps the script back
 to the supervisor's uid. The script therefore cannot flush or rewrite the
 filter. The host needs `unshare` (util-linux), `nft`, `slirp4netns` and
-`/dev/net/tun`; without `nft` the rootless path is not offered.
+`/dev/net/tun` (in a container: `--device /dev/net/tun`); without any of them the
+rootless path is not offered.
 
 When NEITHER path is available (no root + no `slirp4netns`/userns, or no
 wrapper, or non-Linux), engaging a routeless namespace would blackhole all
@@ -331,9 +335,9 @@ host-root.
 
 Capabilities are detected once per process (no per-run probe) and may
 legitimately differ between a Linux pod and a macOS satellite. Each unavailable
-layer follows the policy's `onUnavailable`: `degrade` (the default) falls back
-to the portable subset and records a downgrade; `fail` refuses to run the script
-before any child is spawned.
+layer follows the policy's `onUnavailable`: `fail` (the default) refuses to
+run the script before any child is spawned; `degrade` (an explicit opt-out)
+falls back to the portable subset and records a downgrade.
 
 ### Live user-namespace probe
 
@@ -377,8 +381,8 @@ legitimate ceiling does not refuse the run or masquerade as a degradation.
 | Network | full: `deny`; `allowlist` + metadata block via macvlan uplink (addressed) | full: `deny`; `allowlist` + metadata block via slirp4netns (fail-closed nft) | `deny` if a netns wrapper is present, else host net; `allowlist`/metadata block degrade to host net (or `fail`) | degrade to host net (or `fail`) |
 | Privilege | non-root supervisor: inherited (or wrapper `--uid` on a root supervisor) | non-root supervisor: inherited (the shipped model) | inherited from a non-root supervisor; root supervisor + no wrapper = NOT enforced (surfaced) | inherited from a non-root supervisor (the dev/macOS case) |
 
-The `allowlist` egress filter and the always-on metadata/link-local block are
-genuinely enforced on BOTH the privileged-macvlan and the rootless-slirp4netns
+The `allowlist` egress filter and the metadata/link-local block (on by default)
+are genuinely enforced on BOTH the privileged-macvlan and the rootless-slirp4netns
 columns. They degrade-and-surface (host net, reported per run) only where
 neither path exists: user namespaces disabled, no wrapper, or a non-Linux host.
 
@@ -387,13 +391,19 @@ neither path exists: user namespaces disabled, no wrapper, or a non-Linux host.
 The filesystem and network namespace layers need a wrapper. Install
 [`bubblewrap`](https://github.com/containers/bubblewrap) (`bwrap`) for
 filesystem confinement and `deny`. For `allowlist` egress filtering and the
-always-on metadata block there are two routes:
+metadata block there are two routes:
 
-- **Rootless (recommended for unprivileged hosts):** install `bwrap` plus
-  [`slirp4netns`](https://github.com/rootless-containers/slirp4netns) and the
-  `nft` (nftables) CLI, and ensure unprivileged user namespaces are enabled
-  (`sysctl kernel.unprivileged_userns_clone=1` / `user.max_user_namespaces > 0`).
-  No root and no host network configuration is required.
+- **Rootless (recommended for unprivileged hosts):** the host (or image) needs
+  `bwrap`, `unshare` (util-linux),
+  [`slirp4netns`](https://github.com/rootless-containers/slirp4netns), the
+  `nft` (nftables) CLI and `/dev/net/tun`, and unprivileged user namespaces
+  must be creatable (`sysctl kernel.unprivileged_userns_clone=1` /
+  `user.max_user_namespaces > 0`; in a container, the bundled seccomp profile
+  and `systempaths=unconfined` or `procMount: Unmasked`, see
+  [Container images](#container-images)). No root and no host network
+  configuration is required. The path is offered only when all of these are
+  present: the live `unshare --user --net` probe must succeed and `bwrap`,
+  `slirp4netns` and `nft` must be on `PATH`.
 - **Privileged:** install [`nsjail`](https://github.com/google/nsjail), run the
   platform as root (CAP_NET_ADMIN), and set the macvlan address triple
   (`CHECKSTACK_SANDBOX_MACVLAN_IP` / `_NM` / `_GW`).

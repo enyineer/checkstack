@@ -934,6 +934,28 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "details": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "multiline": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "expiresAt": {},
           "payload": {},
           "summary": {

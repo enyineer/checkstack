@@ -16,6 +16,13 @@ export interface FieldDiff {
   after: unknown;
 }
 
+/** One readable row of a proposal preview (mirrors ai-common AiPreviewDetail). */
+export interface PreviewDetail {
+  label: string;
+  value: string;
+  multiline?: boolean;
+}
+
 /** A confirm card emitted when a mutate/destructive tool was proposed. */
 export interface ConfirmCard {
   toolName: string;
@@ -25,6 +32,8 @@ export interface ConfirmCard {
   payload: unknown;
   /** Optional before -> after diff for an update proposal. */
   diff?: FieldDiff[];
+  /** Readable rows of what apply will do (shown instead of the raw payload). */
+  details?: PreviewDetail[];
   expiresAt: string;
 }
 
@@ -38,6 +47,8 @@ export interface AppliedCard {
   summary: string;
   /** Optional before -> after diff for an auto-applied update. */
   diff?: FieldDiff[];
+  /** Readable rows of what was applied (shown instead of the raw result). */
+  details?: PreviewDetail[];
   /** The applied result (e.g. the created/updated object), for display. */
   result: unknown;
 }
@@ -103,6 +114,25 @@ function asFieldDiff(value: unknown): FieldDiff[] | undefined {
   return diffs.length > 0 ? diffs : undefined;
 }
 
+function asPreviewDetails(value: unknown): PreviewDetail[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const rows: PreviewDetail[] = [];
+  for (const entry of value) {
+    if (
+      isRecord(entry) &&
+      typeof entry.label === "string" &&
+      typeof entry.value === "string"
+    ) {
+      rows.push({
+        label: entry.label,
+        value: entry.value,
+        ...(entry.multiline === true ? { multiline: true } : {}),
+      });
+    }
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
 /** Narrow a parsed JSON object into a ConfirmCard if it has the shape. */
 export function asConfirmCard(value: unknown): ConfirmCard | undefined {
   if (!isRecord(value)) return undefined;
@@ -124,6 +154,7 @@ export function asConfirmCard(value: unknown): ConfirmCard | undefined {
     token,
     payload,
     diff: asFieldDiff(value.diff),
+    details: asPreviewDetails(value.details),
     expiresAt,
   };
 }
@@ -136,7 +167,13 @@ export function asAppliedCard(value: unknown): AppliedCard | undefined {
   if (typeof toolName !== "string" || typeof summary !== "string") {
     return undefined;
   }
-  return { toolName, summary, result, diff: asFieldDiff(value.diff) };
+  return {
+    toolName,
+    summary,
+    result,
+    diff: asFieldDiff(value.diff),
+    details: asPreviewDetails(value.details),
+  };
 }
 
 /** Narrow a parsed JSON object into a QuestionCard (askOperator output). */
