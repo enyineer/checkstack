@@ -25,6 +25,8 @@
     "@checkstack/gitops-common": "workspace:*",
     "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-backend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",

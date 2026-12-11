@@ -84,3 +84,4 @@ export {
 export * from "./ai-projections";
 export * from "./status-kind";
 export { satelliteSettingsPage } from "./settings";
+export { satelliteOfflineProblem } from "./problems";

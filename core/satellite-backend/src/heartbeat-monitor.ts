@@ -22,7 +22,8 @@ export interface SatelliteHeartbeatEntitySink {
 }
 
 /**
- * Notifies followers that a satellite lost its heartbeat.
+ * Reports that a satellite lost its heartbeat (opens its "Satellite offline"
+ * problem; the problem notifies its followers).
  *
  * Called from the same guarded branch as the entity mirror, so it inherits the
  * monitor's idempotency: the durable `lastConnectionEvent` flip means the
@@ -34,6 +35,7 @@ export interface SatelliteOfflineNotifier {
     satelliteId: string;
     name: string;
     region: string;
+    lastHeartbeatAt: Date | null;
   }) => Promise<void>;
 }
 
@@ -135,6 +137,7 @@ export class HeartbeatMonitor {
             satelliteId: row.id,
             name: row.name,
             region: row.region,
+            lastHeartbeatAt: row.lastHeartbeatAt,
           });
         } catch (error) {
           this.logger.error(

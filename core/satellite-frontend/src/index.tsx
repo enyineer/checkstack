@@ -3,6 +3,7 @@ import {
   pluginMetadata,
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
+import { satelliteOfflineEvidence } from "./problem-evidence";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -21,5 +22,5 @@ export default createFrontendPlugin({
       },
     ],
   },
-  extensions: [],
+  extensions: [satelliteOfflineEvidence],
 });
