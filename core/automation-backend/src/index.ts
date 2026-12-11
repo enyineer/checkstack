@@ -72,12 +72,12 @@ import {
 } from "./triage-source";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import {
+  automationSpec,
   reconcileAutomation,
   deleteAutomationEntity,
 } from "./gitops-kinds";
 import { automationKindDocs } from "./gitops-kind-docs";
 import { registerAutomationGitOpsDocumentation } from "./gitops-docs";
-import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 
 import { createTriggerRegistry } from "./trigger-registry";
 import { createActionRegistry } from "./action-registry";
@@ -469,7 +469,7 @@ export default createBackendPlugin({
         kindRegistry.register({
           apiVersion: CHECKSTACK_API_VERSION,
           kind: "Automation",
-          specSchema: AutomationDefinitionSchema,
+          specSchema: automationSpec.specSchema,
           docs: automationKindDocs,
           reconcile: async ({ entity, existingEntityId, context }) => {
             return reconcileAutomation(typedDb, {

@@ -108,4 +108,16 @@ describe("toGitOpsSpec", () => {
     // @ts-expect-error - the form's id key is not part of the spec
     expectTypeOf<Spec["systemId"]>().toBeNever();
   });
+
+  it("keeps whole-form checks when the spec is the form unchanged", () => {
+    const checked = z
+      .object({ a: z.number(), b: z.number() })
+      .superRefine((value, ctx) => {
+        if (value.a > value.b) ctx.addIssue({ code: "custom", message: "a must not exceed b" });
+      });
+    const unchanged = toGitOpsSpec({ form: checked, keepDefaults: true });
+    expect(unchanged.specSchema.safeParse({ a: 2, b: 1 }).success).toBe(false);
+    // A mapped spec would silently drop the check, so it is refused.
+    expect(() => toGitOpsSpec({ form: checked, rename: { a: "x" } })).toThrow(/object-level checks/);
+  });
 });

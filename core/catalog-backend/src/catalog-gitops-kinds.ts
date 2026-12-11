@@ -1,6 +1,12 @@
 import { z } from "zod";
 import {
+  CreateEnvironmentSchema,
+  CreateGroupInputSchema,
+  CreateSystemInputSchema,
+} from "@checkstack/catalog-common";
+import {
   CHECKSTACK_API_VERSION,
+  toGitOpsSpec,
   entityRefSchema,
   type EntityKindDefinition,
   type EntityKindExtensionDefinition,
@@ -15,12 +21,8 @@ import {
  * validates against the real schema.
  */
 
-const fieldsSchema = z
-  .record(z.string(), z.unknown())
-  .optional()
-  .describe(
-    "Free-form custom fields (key/value pairs). They surface in health check config templating as {{ system.metadata.<key> }} (environments: {{ environment.<key> }}). Replaces the whole field set on every sync; omit it to clear all fields.",
-  );
+const FIELDS_DESCRIPTION =
+  "Free-form custom fields (key/value pairs). They surface in health check config templating as {{ system.metadata.<key> }} (environments: {{ environment.<key> }}). Replaces the whole field set on every sync; omit it to clear all fields.";
 
 const entityRefsSchema = (target: string) =>
   z
@@ -42,7 +44,19 @@ type StaticExtension<TSpec> = Pick<
 
 // ─── System ────────────────────────────────────────────────────────────────
 
-const systemSpecSchema = z.object({ fields: fieldsSchema });
+/**
+ * Derived from the create contract (the shape the system editor and the AI
+ * use): `name` and `description` come from the envelope, the owning team is
+ * not managed from Git, and the custom fields (`metadata`) are authored as
+ * `fields`.
+ */
+export const systemSpec = toGitOpsSpec({
+  form: CreateSystemInputSchema,
+  omit: ["name", "description", "teamId"],
+  rename: { metadata: "fields" },
+  describe: { fields: FIELDS_DESCRIPTION },
+});
+const systemSpecSchema = systemSpec.specSchema;
 
 const systemDocs: KindDocs = {
   summary:
@@ -219,7 +233,12 @@ export const systemEnvironmentsExtensionStatic: StaticExtension<
 
 // ─── Group ─────────────────────────────────────────────────────────────────
 
-const groupSpecSchema = z.object({});
+/** Derived from the create contract: a group has no fields beyond the envelope. */
+export const groupSpec = toGitOpsSpec({
+  form: CreateGroupInputSchema,
+  omit: ["name", "metadata", "teamId"],
+});
+const groupSpecSchema = groupSpec.specSchema;
 
 export const groupKindStatic: StaticKind<z.infer<typeof groupSpecSchema>> = {
   apiVersion: CHECKSTACK_API_VERSION,
@@ -266,7 +285,14 @@ spec: {}
 
 // ─── Environment ───────────────────────────────────────────────────────────
 
-const environmentSpecSchema = z.object({ fields: fieldsSchema });
+/** Derived from the create contract, like the System spec. */
+export const environmentSpec = toGitOpsSpec({
+  form: CreateEnvironmentSchema,
+  omit: ["name", "description"],
+  rename: { metadata: "fields" },
+  describe: { fields: FIELDS_DESCRIPTION },
+});
+const environmentSpecSchema = environmentSpec.specSchema;
 
 export const environmentKindStatic: StaticKind<
   z.infer<typeof environmentSpecSchema>

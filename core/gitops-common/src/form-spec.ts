@@ -120,7 +120,22 @@ export function toGitOpsSpec<
     throw new Error(`toGitOpsSpec: ${problems.join("; ")}.`);
   }
 
-  const specSchema = z.object(shape);
+  // Object-level checks (`superRefine` over the whole value) read FORM keys, so
+  // they survive only when the spec is the form unchanged: then the source
+  // schema itself is the spec. Anything else would silently drop them.
+  const unchanged =
+    keepDefaults === true &&
+    omitted.size === 0 &&
+    fields.every((entry) => entry.formKey === entry.specKey && !entry.ref) &&
+    Object.keys(overrideMap).length === 0 &&
+    describe === undefined;
+  const objectChecks = source.def.checks?.length ?? 0;
+  if (!unchanged && objectChecks > 0) {
+    throw new Error(
+      "toGitOpsSpec: the form has object-level checks (superRefine), which cannot be carried across renamed, omitted, overridden or re-described fields. Move the check onto a field, or derive the spec unchanged (keepDefaults, no mapping).",
+    );
+  }
+  const specSchema = unchanged ? source : z.object(shape);
 
   const toFormValue = async ({
     spec,

@@ -8,6 +8,7 @@ import type {
 import {
   CHECKSTACK_API_VERSION,
   entityRefSchema,
+  toGitOpsSpec,
   readLenient,
   readLenientArray,
   readLenientRecord,
@@ -18,6 +19,8 @@ import type {
 } from "@checkstack/backend-api";
 import {
   CollectorAssertionSchema,
+  CollectorConfigEntrySchema,
+  CreateHealthCheckConfigurationSchema,
   NotificationPolicySchema,
   RecoverySecondsSchema,
 } from "@checkstack/healthcheck-common";
@@ -102,72 +105,39 @@ interface HealthcheckGitOpsKindsDeps {
 // ─── Healthcheck Spec Schema ───────────────────────────────────────────────
 
 /**
- * GitOps spec schema for kind: Healthcheck.
+ * GitOps spec for kind: Healthcheck, DERIVED from the create contract
+ * (`CreateHealthCheckConfigurationSchema`, the shape the editor, the API and
+ * the AI propose tool share) with `toGitOpsSpec`, so the three cannot drift:
+ *
+ * - `name` comes from the envelope (`metadata.title` / `metadata.name`),
+ * - `strategyId` is authored as `strategy`,
+ * - collector entries carry no `id` (the reconcile keeps existing ids by
+ *   position), everything else is the contract's collector entry.
  *
  * Strategy `config` values may contain `${{ secrets.NAME }}` templates
  * which are automatically resolved by the reconciliation engine.
  */
-const healthcheckSpecSchema = z.object({
-  strategy: z
-    .string()
-    .min(1)
-    .describe(
+export const healthcheckSpec = toGitOpsSpec({
+  form: CreateHealthCheckConfigurationSchema,
+  omit: ["name"],
+  rename: { strategyId: "strategy" },
+  override: {
+    collectors: z
+      .array(CollectorConfigEntrySchema.omit({ id: true }))
+      .max(50)
+      .optional(),
+  },
+  describe: {
+    strategy:
       "Fully qualified strategy id, <plugin>.<strategy>, for example healthcheck-http.http. The available strategies are listed in the variants of the config field.",
-    ),
-  intervalSeconds: z
-    .number()
-    .int()
-    .min(1)
-    .describe("Seconds between runs (at least 1)."),
-  config: z
-    .record(z.string(), z.unknown())
-    .describe(
+    intervalSeconds: "Seconds between runs (1 second to 30 days).",
+    config:
       "Strategy configuration. Its fields depend on the strategy; see the variants of this field. Secret fields take ${{ secrets.NAME }}.",
-    ),
-  collectors: z
-    .array(
-      z.object({
-        collectorId: z
-          .string()
-          .min(1)
-          .describe(
-            "Fully qualified collector id, <plugin>.<collector>, for example healthcheck-http.request.",
-          ),
-        config: z
-          .record(z.string(), z.unknown())
-          .describe(
-            "Collector configuration. Its fields depend on the collector; see the variants of collectors[].config.",
-          ),
-        assertions: z
-          .array(
-            z.object({
-              field: z
-                .string()
-                .describe(
-                  "Result field to grade, for example statusCode or responseTimeMs. The fields come from the collector's result.",
-                ),
-              jsonPath: z
-                .string()
-                .optional()
-                .describe("JSONPath into the field, for fields that hold JSON (a response body)."),
-              operator: z
-                .string()
-                .describe(
-                  "Comparison, for example equals, lessThan, contains, isTrue. The valid operators depend on the field type.",
-                ),
-              value: z
-                .unknown()
-                .optional()
-                .describe("Value to compare with. Omit for operators that take none (isTrue)."),
-            }),
-          )
-          .optional()
-          .describe("Expectations on the collector's result. A failed assertion makes the check unhealthy."),
-      }),
-    )
-    .optional()
-    .describe("Collectors that extend the strategy with concrete probes."),
+    collectors: "Collectors that extend the strategy with concrete probes.",
+  },
 });
+
+const healthcheckSpecSchema = healthcheckSpec.specSchema;
 
 type HealthcheckSpec = z.infer<typeof healthcheckSpecSchema>;
 

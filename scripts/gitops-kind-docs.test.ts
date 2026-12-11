@@ -5,7 +5,7 @@ import { createEntityKindRegistry, validateKindDocs } from "../core/gitops-backe
 import { validateManifest } from "../core/gitops-backend/src/manifest/validate-manifest";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src";
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src";
-import { AutomationDefinitionSchema } from "../core/automation-common/src";
+import { automationSpec } from "../core/automation-backend/src/gitops-kinds";
 import { CHECKSTACK_API_VERSION } from "../core/gitops-common/src";
 import {
   environmentKindStatic,
@@ -85,7 +85,7 @@ function buildRegistry() {
     {
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Automation",
-      specSchema: AutomationDefinitionSchema,
+      specSchema: automationSpec.specSchema,
       docs: automationKindDocs,
       reconcile: noop,
       delete: noDelete,
