@@ -1,5 +1,10 @@
 import React from "react";
 import type { StateThresholds } from "@checkstack/healthcheck-common";
+import {
+  describeAutomaticRecovery,
+  recoveryMinutesFromSeconds,
+  recoverySecondsFromMinutes,
+} from "./assignment-editor.logic";
 
 import {
   Button,
@@ -16,18 +21,27 @@ import {
 interface ThresholdsPanelProps {
   thresholds: StateThresholds;
   onChange: (thresholds: StateThresholds) => void;
+  /** Recovery time in seconds; null = Automatic. */
+  recoverySeconds: number | null;
+  onRecoveryChange: (recoverySeconds: number | null) => void;
+  /** The check's run interval, to explain what Automatic means for it. */
+  intervalSeconds: number;
   onSave: () => void;
   saving: boolean;
   isLocked?: boolean;
 }
 
 /**
- * Panel for configuring health check evaluation thresholds.
+ * Panel for configuring health check evaluation thresholds (when a failure
+ * opens a problem) and the recovery time (when the problem closes again).
  * Supports two modes: consecutive (streak-based) and window (count in last N runs).
  */
 export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
   thresholds,
   onChange,
+  recoverySeconds,
+  onRecoveryChange,
+  intervalSeconds,
   onSave,
   saving,
   isLocked,
@@ -53,7 +67,6 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
             if (value === "consecutive") {
               onChange({
                 mode: "consecutive",
-                healthy: { minSuccessCount: 1 },
                 degraded: { minFailureCount: 2 },
                 unhealthy: { minFailureCount: 5 },
               });
@@ -90,17 +103,6 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
       {/* Threshold Cards */}
       {thresholds.mode === "consecutive" ? (
         <div className="space-y-3">
-          <ThresholdCard
-            status="healthy"
-            label="Healthy"
-            tooltip="System returns to healthy after this many consecutive successful checks"
-            value={thresholds.healthy.minSuccessCount}
-            suffix="consecutive ✓"
-            onChange={(v) =>
-              onChange({ ...thresholds, healthy: { minSuccessCount: v } })
-            }
-            disabled={saving || isLocked}
-          />
           <ThresholdCard
             status="warning"
             label="Degraded"
@@ -180,10 +182,77 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
         </div>
       )}
 
+      {/* Recovery time */}
+      <div className="p-4 bg-surface-inset rounded-lg border space-y-2">
+        <div className="flex items-center gap-2">
+          <Label className="text-sm font-medium">Recovery time</Label>
+          <Tooltip content="How long the check must stay healthy before its problem closes" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Select
+            value={recoverySeconds === null ? "automatic" : "custom"}
+            onValueChange={(value: "automatic" | "custom") =>
+              onRecoveryChange(
+                value === "automatic"
+                  ? null
+                  : recoverySecondsFromMinutes({
+                      minutes: Math.max(
+                        1,
+                        Math.round(
+                          recoveryMinutesFromSeconds({
+                            seconds: describeAutomaticRecovery({ intervalSeconds }).seconds,
+                          }),
+                        ),
+                      ),
+                    }),
+              )
+            }
+            disabled={saving || isLocked}
+          >
+            <SelectTrigger className="w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="automatic">
+                Automatic ({describeAutomaticRecovery({ intervalSeconds }).label})
+              </SelectItem>
+              <SelectItem value="custom">Custom</SelectItem>
+            </SelectContent>
+          </Select>
+          {recoverySeconds !== null && (
+            <>
+              <Input
+                type="number"
+                min={1}
+                max={1440}
+                value={recoveryMinutesFromSeconds({ seconds: recoverySeconds })}
+                onChange={(e) =>
+                  onRecoveryChange(
+                    recoverySecondsFromMinutes({
+                      minutes: Number.parseInt(e.target.value) || 1,
+                    }),
+                  )
+                }
+                disabled={saving || isLocked}
+                className="h-8 w-20 text-center"
+                aria-label="Recovery time in minutes"
+              />
+              <span className="text-xs text-muted-foreground">min</span>
+            </>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          How long the check must stay healthy before the problem closes. If it
+          fails again in that time, the same problem continues and nobody is
+          notified. Automatic is about 2 runs, between 2 and 30 minutes; a custom
+          time is 1 minute to 24 hours.
+        </p>
+      </div>
+
       {/* Save Button */}
       <div className="flex justify-end pt-2 border-t">
         <Button size="sm" onClick={onSave} disabled={saving || isLocked}>
-          {saving ? "Saving..." : "Save thresholds"}
+          {saving ? "Saving..." : "Save"}
         </Button>
       </div>
     </div>
@@ -195,12 +264,6 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
 // =============================================================================
 
 const STATUS_STYLES = {
-  healthy: {
-    dot: "bg-success",
-    text: "text-success",
-    border: "border-success/30",
-    bg: "bg-success/5",
-  },
   warning: {
     dot: "bg-warning",
     text: "text-warning",

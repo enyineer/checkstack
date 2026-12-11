@@ -28,6 +28,8 @@
     "@checkstack/navigation-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",

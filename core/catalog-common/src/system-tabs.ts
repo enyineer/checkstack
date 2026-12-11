@@ -52,6 +52,7 @@ export function isValidSystemTabId(id: string): boolean {
  */
 export const SystemTabIds = {
   overview: "overview",
+  problems: "problems",
   checks: "checks",
   slos: "slos",
   incidents: "incidents",
