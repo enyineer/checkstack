@@ -131,14 +131,14 @@ export const ResetPasswordPage = () => {
                 navigate(resolveRoute(authRoutes.routes.forgotPassword))
               }
             >
-              Request New Link
+              Request a new link
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </Card>
@@ -166,7 +166,7 @@ export const ResetPasswordPage = () => {
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
             <CardTitle className="text-2xl font-bold">
-              Password Reset Successfully
+              Password reset
             </CardTitle>
             <CardDescription>
               Your password has been reset. You can now log in with your new
@@ -178,7 +178,7 @@ export const ResetPasswordPage = () => {
               className="w-full"
               onClick={() => navigate(resolveRoute(authRoutes.routes.login))}
             >
-              Go to Login
+              Go to sign in
             </Button>
           </CardFooter>
         </Card>
@@ -280,7 +280,7 @@ export const ResetPasswordPage = () => {
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </form>

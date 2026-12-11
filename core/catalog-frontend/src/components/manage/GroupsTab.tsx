@@ -217,7 +217,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
       {canCreateGroup && (
         <Button size="sm" onClick={onAddGroup}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Group
+          Add group
         </Button>
       )}
     </div>

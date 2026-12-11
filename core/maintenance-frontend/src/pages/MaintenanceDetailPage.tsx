@@ -331,7 +331,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   <span>{format(new Date(maintenance.startAt), "PPpp")}</span>
                 </div>
                 <h4 className="mt-1 text-xs text-muted-foreground">
-                  Start Time
+                  Start time
                 </h4>
               </div>
               <div>

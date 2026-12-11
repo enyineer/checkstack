@@ -102,7 +102,7 @@ export const ChangePasswordPage = () => {
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
             <CardTitle className="text-2xl font-bold">
-              Password Changed Successfully
+              Password changed
             </CardTitle>
             <CardDescription>
               Your password has been updated.
@@ -112,7 +112,7 @@ export const ChangePasswordPage = () => {
           </CardHeader>
           <CardFooter>
             <Button className="w-full" onClick={() => navigate("/")}>
-              Go to Dashboard
+              Go to Home
             </Button>
           </CardFooter>
         </Card>
@@ -250,7 +250,7 @@ export const ChangePasswordPage = () => {
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Go Back
+              Go back
             </button>
           </CardFooter>
         </form>

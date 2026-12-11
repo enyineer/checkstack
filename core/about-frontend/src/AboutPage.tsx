@@ -237,7 +237,7 @@ export function AboutPage() {
                     </p>
                     <div className="mt-2">
                       <p className="text-xs font-medium text-foreground">
-                        Checkstack Release
+                        Checkstack release
                       </p>
                       <a
                         href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
@@ -257,7 +257,7 @@ export function AboutPage() {
                   </p>
                   <div className="mt-2">
                     <p className="text-xs font-medium text-foreground">
-                      Checkstack Core
+                      Checkstack core
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Backend platform engine package
@@ -271,7 +271,7 @@ export function AboutPage() {
                 <div>
                   <div className="mb-3 flex items-baseline justify-between gap-3">
                     <h4 className="text-sm font-medium text-foreground">
-                      Loaded Plugins ({aboutInfo.plugins.length})
+                      Loaded plugins ({aboutInfo.plugins.length})
                     </h4>
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {aboutInfo.plugins.length} loaded

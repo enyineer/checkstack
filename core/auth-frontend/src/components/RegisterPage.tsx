@@ -149,7 +149,7 @@ export const RegisterPage = () => {
               </AlertIcon>
               <AlertContent>
                 <AlertTitle>
-                  Registration is Currently Disabled
+                  Registration is currently disabled
                 </AlertTitle>
                 <AlertDescription>
                   New user registration has been disabled by the system

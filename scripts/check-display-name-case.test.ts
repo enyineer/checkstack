@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { Glob } from "bun";
 import {
+  findTitleCaseJsxText,
   findTitleCaseLabels,
   toSentenceCase,
 } from "./check-display-name-case.logic.ts";
@@ -50,6 +51,41 @@ describe("backend-registered display names", () => {
       const source = await Bun.file(`${import.meta.dir}/../${file}`).text();
       for (const label of findTitleCaseLabels({ source })) {
         offenders.push(`${file}: "${label}"`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("findTitleCaseJsxText", () => {
+  it("flags Title Case button and heading text, keeps page names", () => {
+    const source = `
+      <Button>Add Group</Button>
+      <h2>Loaded Plugins {count}</h2>
+      <Link>Go to Systems</Link>
+      <Button>Add group</Button>
+    `;
+    expect(findTitleCaseJsxText({ source })).toEqual(["Add Group", "Loaded Plugins"]);
+  });
+});
+
+/**
+ * Frontends whose JSX text is checked. healthcheck-frontend is being reworked
+ * on a parallel branch (run viewer and editor); it joins the scan once that
+ * lands, so the two branches do not edit the same strings twice.
+ */
+const JSX_EXCLUDED = /^core\/(healthcheck-frontend|scripts)\//;
+
+describe("frontend JSX text", () => {
+  it("is sentence case across every frontend (UX critic L1)", async () => {
+    const offenders: string[] = [];
+    const glob = new Glob("{core,plugins}/*/src/**/*.tsx");
+    for await (const file of glob.scan({ cwd: `${import.meta.dir}/..` })) {
+      if (JSX_EXCLUDED.test(file)) continue;
+      if (/\.(test|stories)\.|generated|node_modules/.test(file)) continue;
+      const source = await Bun.file(`${import.meta.dir}/../${file}`).text();
+      for (const text of findTitleCaseJsxText({ source })) {
+        offenders.push(`${file}: "${text}"`);
       }
     }
     expect(offenders).toEqual([]);

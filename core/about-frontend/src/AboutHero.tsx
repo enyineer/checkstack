@@ -36,7 +36,7 @@ export function AboutHero() {
             className="inline-flex h-8 items-center gap-2 rounded-md border border-border-strong bg-card px-3 text-sm font-medium text-foreground hover:bg-hover"
           >
             <Github className="size-4" />
-            GitHub Repository
+            GitHub repository
             <ExternalLink className="size-3 text-muted-foreground" />
           </a>
           <a

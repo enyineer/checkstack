@@ -166,7 +166,7 @@ export const NotFound: React.FC<{
           )}
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Dashboard
+          Back to Home
         </button>
 
         {/* Secondary recovery actions */}

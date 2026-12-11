@@ -219,7 +219,7 @@ test.describe("Systems & Catalog", () => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await page.goto("/systems/groups");
-    await page.getByRole("button", { name: "Add Group" }).click();
+    await page.getByRole("button", { name: "Add group" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(

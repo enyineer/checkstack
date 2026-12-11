@@ -186,7 +186,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <Shield className="w-4 h-4" />
-              Current Availability
+              Current availability
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -208,7 +208,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              Error Budget
+              Error budget
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -233,7 +233,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <TrendingUp className="w-4 h-4" />
-              Burn Rate
+              Burn rate
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -259,7 +259,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <Flame className="w-4 h-4" />
-              Compliance Streak
+              Compliance streak
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -307,7 +307,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
               <BarChart3 className="w-4 h-4" />
-              Budget Attribution
+              Budget attribution
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -324,7 +324,7 @@ const SloDetailPageContent: React.FC = () => {
         <CardHeader>
           <CardTitle className="text-sm flex items-center gap-2">
             <LineChart className="w-4 h-4" />
-            Availability Trend
+            Availability trend
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -340,7 +340,7 @@ const SloDetailPageContent: React.FC = () => {
         <CardHeader>
           <CardTitle className="text-sm flex items-center gap-2">
             <Clock className="w-4 h-4" />
-            Recent Downtime Events
+            Recent downtime events
           </CardTitle>
         </CardHeader>
         <CardContent>

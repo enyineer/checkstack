@@ -9,6 +9,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Link,
   Outlet,
   useNavigate,
   useSearchParams,
@@ -62,7 +63,10 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  AppMark,
   Button,
+  cn,
+  focusRing,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { SignalAutoInvalidator } from "./components/SignalAutoInvalidator";
@@ -488,6 +492,38 @@ function AppChrome({ current }: { current: CurrentRoute }) {
 }
 
 /**
+ * The chrome of sign-in, sign-up and onboarding pages (`chrome: "minimal"`):
+ * the product mark and the page, nothing else. No sidebar, search, freshness
+ * or "Sign in" button before anyone can use them (UX critic L5).
+ */
+function MinimalLayout() {
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground">
+      <InstanceNamespaceBanner />
+      <header className="flex items-center px-4 py-3 md:px-8">
+        <Link
+          to="/"
+          className={cn(
+            "flex items-center gap-2.5 rounded text-base font-bold text-foreground",
+            focusRing,
+          )}
+        >
+          <AppMark size={20} title="Checkstack" />
+          <span>Checkstack</span>
+        </Link>
+      </header>
+      <main
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 md:px-8 focus:outline-none"
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+      >
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+/**
  * Wraps every page under `/settings` in the settings shell (section nav,
  * search, page gate) when the settings plugin is loaded; bare otherwise.
  */
@@ -521,7 +557,10 @@ function AppContent() {
 
   const allRoutes = pluginRegistry.getAllRoutes();
   const standaloneRoutes = allRoutes.filter((r) => r.chrome === "none");
-  const shellRoutes = allRoutes.filter((r) => r.chrome !== "none");
+  const minimalRoutes = allRoutes.filter((r) => r.chrome === "minimal");
+  const shellRoutes = allRoutes.filter(
+    (r) => r.chrome !== "none" && r.chrome !== "minimal",
+  );
   // Old URLs (route `legacy` paths + plugin `redirects`) redirect permanently
   // to their canonical page. react-router ranks every route by specificity, so
   // a canonical page always wins over a redirect pattern of the same shape.
@@ -546,6 +585,18 @@ function AppContent() {
             }
           />
         ))}
+        {/* Sign-in and onboarding: the product mark and the page only. */}
+        <Route element={<MinimalLayout />}>
+          {minimalRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <RouteGuard gate={route.gate}>{routeElement(route)}</RouteGuard>
+              }
+            />
+          ))}
+        </Route>
         {/* Everything else renders inside the authenticated app shell. */}
         <Route element={<AppShellLayout />}>
           <Route

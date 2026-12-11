@@ -176,10 +176,10 @@ test.describe("auth profile, password & strategies", () => {
     await logout.click();
 
     // signOut clears the session in place: the navbar swaps the authenticated
-    // user menu for an anonymous "Login" link pointing at the login gate, and
+    // user menu for an anonymous "Sign in" link pointing at the login gate, and
     // the admin's user-menu trigger disappears. We assert these durable signals
     // rather than a hard redirect (the dashboard stays mounted).
-    const loginLink = page.getByRole("link", { name: "Login" });
+    const loginLink = page.getByRole("link", { name: "Sign in" });
     await expect(loginLink).toBeVisible({ timeout: 20_000 });
     await expect(loginLink).toHaveAttribute("href", "/auth/login");
     await expect(

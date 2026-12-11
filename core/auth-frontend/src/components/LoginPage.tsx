@@ -544,7 +544,7 @@ export const LoginNavbarAction = () => {
     <Link to={resolveRoute(authRoutes.routes.login)}>
       <Button variant="secondary" size="sm" className="flex items-center">
         <LogIn className="mr-2 h-4 w-4" />
-        Login
+        Sign in
       </Button>
     </Link>
   );

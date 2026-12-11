@@ -48,7 +48,7 @@ export const ForgotPasswordPage = () => {
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
             <CardTitle className="text-2xl font-bold">
-              Check Your Email
+              Check your email
             </CardTitle>
             <CardDescription>
               If an account exists for <strong>{email}</strong>, you will
@@ -67,14 +67,14 @@ export const ForgotPasswordPage = () => {
               className="w-full"
               onClick={() => setSubmitted(false)}
             >
-              Try Another Email
+              Try another email
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </Card>
@@ -120,7 +120,7 @@ export const ForgotPasswordPage = () => {
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </form>

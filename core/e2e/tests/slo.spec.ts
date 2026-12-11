@@ -153,9 +153,9 @@ test.describe("SLOs", () => {
 
     // Detail status cards are present.
     await expect(
-      page.getByText("Current Availability"),
+      page.getByText("Current availability"),
     ).toBeVisible();
-    await expect(page.getByText("Error Budget", { exact: true })).toBeVisible();
-    await expect(page.getByText("Burn Rate", { exact: true })).toBeVisible();
+    await expect(page.getByText("Error budget", { exact: true })).toBeVisible();
+    await expect(page.getByText("Burn rate", { exact: true })).toBeVisible();
   });
 });
