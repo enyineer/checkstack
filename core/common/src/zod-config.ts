@@ -204,6 +204,11 @@ export interface RegistryConfigHint {
    * their stored value on update). `patch`: only the fields sent change.
    */
   mode: "replace" | "patch";
+  /**
+   * The procedure updates an existing object and keeps the stored value of a
+   * secret field the config omits, so a missing secret is not an issue.
+   */
+  secretsKept?: boolean;
 }
 
 /**

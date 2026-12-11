@@ -3,6 +3,7 @@ import {
   coreServices,
   createExtensionPoint,
   createServiceRef,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
 import {
   integrationCapabilities,
@@ -23,6 +24,7 @@ import {
   type ConnectionStore,
 } from "./connection-store";
 import { createIntegrationRouter } from "./router";
+import { createIntegrationConfigValidator } from "./config-registry-validator";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   secretReferenceExtensionPoint,
@@ -113,6 +115,17 @@ export default createBackendPlugin({
           credentials: { secretResolver, internalSecrets },
         });
         env.registerService(connectionStoreRef, connectionStore);
+
+        // The AI dry run checks connection configs against the provider schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createIntegrationConfigValidator({
+            providerRegistry,
+            connectionProviderId: async (connectionId) => {
+              const connection = await connectionStore.getConnection(connectionId);
+              return connection?.providerId;
+            },
+          }),
+        );
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).register(

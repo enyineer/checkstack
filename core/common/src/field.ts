@@ -225,17 +225,20 @@ export function defineConfigRegistry({
  * - `objectIdField`: for an update that does not repeat the type, the dotted
  *   path to the id of the existing object; the validator looks its type up.
  * - `mode`: `replace` (default) or `patch` (only the sent fields change).
+ * - `secretsKept`: an update that keeps the stored value of an omitted secret.
  */
 export function registryConfig({
   registry,
   typeField,
   objectIdField,
   mode = "replace",
+  secretsKept = false,
 }: {
   registry: ConfigRegistryRef;
   typeField?: string;
   objectIdField?: string;
   mode?: "replace" | "patch";
+  secretsKept?: boolean;
 }): z.ZodRecord<z.ZodString, z.ZodUnknown> {
   if (typeField === undefined && objectIdField === undefined) {
     throw new Error(
@@ -246,6 +249,7 @@ export function registryConfig({
   const hint: RegistryConfigHint = {
     registry: registry.id,
     mode,
+    ...(secretsKept ? { secretsKept } : {}),
     ...(typeField === undefined ? {} : { typeField }),
     ...(objectIdField === undefined ? {} : { objectIdField }),
   };

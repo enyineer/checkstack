@@ -1,9 +1,11 @@
+import { authStrategyRegistry } from "./config-registry";
 import {
   createClientDefinition,
   proc,
   lucideIconSchema,
   ResourceIdSchema,
   TEAM_ROLES,
+  registryConfig,
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
@@ -1418,8 +1420,11 @@ export const authContract = {
       z.object({
         id: ResourceIdSchema.describe("Strategy id, from auth.getStrategies."),
         enabled: z.boolean().describe("Whether users can sign in with the strategy."),
-        config: z
-          .record(z.string(), z.unknown())
+        config: registryConfig({
+          registry: authStrategyRegistry,
+          typeField: "id",
+          secretsKept: true,
+        })
           .optional()
           .describe("Replacement configuration, shaped by the strategy's config schema."),
       }),

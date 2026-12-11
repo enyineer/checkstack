@@ -1,3 +1,4 @@
+import { notificationStrategyRegistry } from "./config-registry";
 import { z } from "zod";
 import { notificationAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -7,6 +8,7 @@ import {
   PaginatedResult,
   proc,
   ResourceIdSchema,
+  registryConfig,
 } from "@checkstack/common";
 import {
   NotificationSchema,
@@ -854,8 +856,11 @@ export const notificationContract = {
         strategyId: ResourceIdSchema
           .describe("Qualified strategy id, from notification.getDeliveryStrategies."),
         enabled: z.boolean().describe("Whether the strategy is active."),
-        config: z
-          .record(z.string(), z.unknown())
+        config: registryConfig({
+          registry: notificationStrategyRegistry,
+          typeField: "strategyId",
+          secretsKept: true,
+        })
           .optional()
           .describe("Strategy configuration, shaped by its config schema."),
         layoutConfig: z

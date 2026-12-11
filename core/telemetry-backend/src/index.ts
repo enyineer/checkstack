@@ -5,7 +5,9 @@ import {
   runOnce,
   type SafeDatabase,
   containsPattern,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
+import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
@@ -20,7 +22,7 @@ import {
   telemetryCapabilities,
   pluginMetadata,
   telemetrySettingsPage } from "@checkstack/telemetry-common";
-import { ilike, inArray } from "drizzle-orm";
+import { eq, ilike, inArray } from "drizzle-orm";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
@@ -229,6 +231,21 @@ export default createBackendPlugin({
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createTelemetrySecretReferenceContributor({ db }),
+        );
+
+        // The AI dry run checks source configs against the source type schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createTelemetryConfigValidator({
+            sourceRegistry,
+            sourceTypeOf: async (sourceId) => {
+              const [row] = await db
+                .select({ sourceTypeId: schema.telemetrySources.sourceTypeId })
+                .from(schema.telemetrySources)
+                .where(eq(schema.telemetrySources.id, sourceId))
+                .limit(1);
+              return row?.sourceTypeId;
+            },
+          }),
         );
 
         const telemetry = registerTelemetry({

@@ -2,6 +2,8 @@ import {
   createBackendPlugin,
   coreServices,
   runOnce,
+  configRegistryValidatorExtensionPoint,
+  type ConfigRegistryValidator,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { PLATFORM_GUIDANCE_SECTIONS } from "./platform-guidance";
@@ -160,6 +162,16 @@ export default createBackendPlugin({
     // domain package. Buffered here; read lazily when a memory is accessed.
     const systemScope = new AiSystemScopeRegistry();
     env.registerExtensionPoint(aiSystemScopeExtensionPoint, () => systemScope);
+
+    // Validators of the opaque plugin configs a contract carries
+    // (`registryConfig` markers), contributed by the platform plugin that owns
+    // each registry; the generated dry runs check those configs with them.
+    const registryValidators = new Map<string, ConfigRegistryValidator>();
+    env.registerExtensionPoint(configRegistryValidatorExtensionPoint, () => ({
+      register: (validator) => {
+        registryValidators.set(validator.registry.id, validator);
+      },
+    }));
 
     // Builtin AI skills (reusable prompt templates). The registry is created in
     // register() so plugins can contribute via the extension point during their
@@ -332,6 +344,7 @@ export default createBackendPlugin({
           registry,
           getContracts: () => contractRegistry.getContracts(),
           getVersion: (pluginId) => contractRegistry.getVersion?.(pluginId) ?? 1,
+          registryValidators,
           logger,
         });
 

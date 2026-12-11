@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import {
+  ResourceIdSchema,
+  defineConfigRegistry,
+  registryConfig,
+} from "@checkstack/common";
 
 // =============================================================================
 // Integration Provider Schemas
@@ -96,6 +100,15 @@ export const ConnectionSummarySchema = z.object({
 });
 export type ConnectionSummary = z.infer<typeof ConnectionSummarySchema>;
 
+/**
+ * The integration providers, whose connection config a contract carries
+ * opaquely. integration-backend validates it for the AI dry run.
+ */
+export const integrationProviderRegistry = defineConfigRegistry({
+  id: "integration.providers",
+  label: "Integration provider",
+});
+
 /** Input for creating a provider connection */
 export const CreateConnectionInputSchema = z.object({
   providerId: z
@@ -106,11 +119,12 @@ export const CreateConnectionInputSchema = z.object({
       "Qualified provider id from the integration provider list, e.g. `jira.jira`.",
     ),
   name: z.string().min(1).max(100).describe("Display name of the connection."),
-  config: z
-    .record(z.string(), z.unknown())
-    .describe(
-      "Provider-specific connection config, validated against the provider's connection schema.",
-    ),
+  config: registryConfig({
+    registry: integrationProviderRegistry,
+    typeField: "providerId",
+  }).describe(
+    "Provider-specific connection config, validated against the provider's connection schema.",
+  ),
 });
 export type CreateConnectionInput = z.infer<typeof CreateConnectionInputSchema>;
 
@@ -119,8 +133,12 @@ export const UpdateConnectionInputSchema = z.object({
   id: ResourceIdSchema.describe("Id of the connection to update."),
   updates: z.object({
     name: z.string().min(1).max(100).optional().describe("New display name."),
-    config: z
-      .record(z.string(), z.unknown())
+    config: registryConfig({
+      registry: integrationProviderRegistry,
+      objectIdField: "id",
+      mode: "patch",
+      secretsKept: true,
+    })
       .optional()
       .describe(
         "Partial config update: only the fields you send change, omitted secret fields keep their stored value.",

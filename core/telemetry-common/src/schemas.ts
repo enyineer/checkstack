@@ -24,7 +24,11 @@ export const MAX_SOURCE_TYPE_ID_CHARS = 255;
 // RESOURCE IDS
 // =============================================================================
 
-import { ResourceIdSchema } from "@checkstack/common";
+import {
+  ResourceIdSchema,
+  defineConfigRegistry,
+  registryConfig,
+} from "@checkstack/common";
 
 /**
  * Optional owning team for a create call. A team member with a create-capability
@@ -122,6 +126,15 @@ export const TelemetrySourceSchema = z.object({
 });
 export type TelemetrySource = z.infer<typeof TelemetrySourceSchema>;
 
+/**
+ * The telemetry source types, whose config a contract carries opaquely.
+ * telemetry-backend validates it for the AI dry run.
+ */
+export const telemetrySourceTypeRegistry = defineConfigRegistry({
+  id: "telemetry.source-types",
+  label: "Telemetry source type",
+});
+
 export const CreateTelemetrySourceSchema = z.object({
   sourceTypeId: SourceTypeIdSchema,
   name: z
@@ -134,11 +147,12 @@ export const CreateTelemetrySourceSchema = z.object({
     .max(MAX_SOURCE_DESCRIPTION_CHARS)
     .optional()
     .describe("Optional free-text description."),
-  config: z
-    .record(z.string(), z.unknown())
-    .describe(
-      "Type-specific configuration; its shape is the configSchema of the source type (from the list source types tool).",
-    ),
+  config: registryConfig({
+    registry: telemetrySourceTypeRegistry,
+    typeField: "sourceTypeId",
+  }).describe(
+    "Type-specific configuration; its shape is the configSchema of the source type (from the list source types tool).",
+  ),
   bindings: SourceBindingsSchema.describe(
     "Where the source delivers its data: at most one target stream per signal.",
   ),
@@ -181,8 +195,12 @@ export const UpdateTelemetrySourceSchema = z.object({
     .nullable()
     .optional()
     .describe("New description; null clears it."),
-  config: z
-    .record(z.string(), z.unknown())
+  // Paths are from the procedure input root (`{ id, body }`).
+  config: registryConfig({
+    registry: telemetrySourceTypeRegistry,
+    objectIdField: "id",
+    secretsKept: true,
+  })
     .optional()
     .describe(
       "Replacement configuration. An omitted secret key keeps its stored value.",

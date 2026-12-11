@@ -8,6 +8,7 @@ import {
   type ProjectedToolSpec,
 } from "./projection";
 import { toProviderToolName } from "./tool-name";
+import type { RegistryConfigValidators } from "./registry-config-validation";
 
 /** Everything wrong that a sync found. Each entry is also logged as an error. */
 export interface ContractToolSyncReport {
@@ -50,9 +51,12 @@ export function createContractToolSync({
   registry,
   getContracts,
   getVersion,
+  registryValidators,
   logger,
 }: {
   registry: AiToolRegistry;
+  /** Validators the generated dry runs use for `registryConfig` fields. */
+  registryValidators?: RegistryConfigValidators;
   getContracts: () => ReadonlyMap<string, unknown>;
   /** Current contract version per plugin (default 1). */
   getVersion?: (pluginId: string) => number;
@@ -136,6 +140,7 @@ export function createContractToolSync({
               procedureKey: spec.procedureKey,
               exposure: spec.exposure,
               apiVersion: getVersion?.(spec.pluginId),
+              registryValidators,
             }),
             { aliases: [defaultName] },
           );

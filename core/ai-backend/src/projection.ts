@@ -19,6 +19,11 @@ import type { RegisteredAiTool } from "./tool-registry";
 import { callPluginProcedure } from "./rpc-call";
 import { validateToolInput } from "./tool-input";
 import { ToolValidationError } from "./propose-apply/validation-error";
+import {
+  collectRegistryConfigFields,
+  validateRegistryConfigs,
+  type RegistryConfigValidators,
+} from "./registry-config-validation";
 
 /** The `effect` variant of {@link AiProcedureExposure}: a procedure that becomes a tool. */
 export type AiToolExposure = Extract<AiProcedureExposure, { effect: unknown }>;
@@ -363,6 +368,7 @@ export function buildProjectedTool({
   procedureKey,
   exposure,
   apiVersion,
+  registryValidators,
 }: {
   procedure: AnyContractProcedure;
   pluginId: string;
@@ -370,6 +376,12 @@ export function buildProjectedTool({
   exposure: AiToolExposure;
   /** Contract version the tool calls (the plugin's current version; default 1). */
   apiVersion?: number;
+  /**
+   * Validators of the opaque plugin configs (`registryConfig` markers) the
+   * dry run checks against the part schema. Absent: those configs are only
+   * checked as objects.
+   */
+  registryValidators?: RegistryConfigValidators;
 }): RegisteredAiTool {
   if (!isContractProcedure(procedure)) {
     throw new Error(
@@ -412,6 +424,11 @@ export function buildProjectedTool({
 
   if (exposure.effect !== "read") {
     const preview = exposure.preview;
+    // Only an object input keeps its paths (a wrapped value has no config).
+    const registryConfigFields =
+      plan.kind === "object"
+        ? collectRegistryConfigFields({ schema: def.inputSchema })
+        : [];
     tool.dryRun = async ({ input: toolInput, rpcClient }) => {
       const validated = validateToolInput({ schema: input, input: toolInput });
       if (!validated.success) {
@@ -419,6 +436,19 @@ export function buildProjectedTool({
           `Invalid input for ${pluginId}.${procedureKey}.`,
           validated.issues,
         );
+      }
+      if (registryValidators && registryConfigFields.length > 0) {
+        const configIssues = await validateRegistryConfigs({
+          fields: registryConfigFields,
+          input: validated.data,
+          validators: registryValidators,
+        });
+        if (configIssues.length > 0) {
+          throw new ToolValidationError(
+            `Invalid config for ${pluginId}.${procedureKey}.`,
+            configIssues,
+          );
+        }
       }
       if (preview === undefined) {
         return {

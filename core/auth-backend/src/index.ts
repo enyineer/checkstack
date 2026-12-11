@@ -21,7 +21,9 @@ import {
   assertMigrationChainFromV1,
   type AuthStrategy,
   type Hook,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
+import { createAuthConfigValidator } from "./config-registry-validator";
 import {
   pluginMetadata,
   authCapabilities,
@@ -499,6 +501,11 @@ export default createBackendPlugin({
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
+        // The AI dry run checks strategy configs against the strategy schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createAuthConfigValidator({ getStrategies: () => strategies }),
+        );
 
         // Role design for agents: the propose tool (dry run + apply) and its guide.
         env.getExtensionPoint(aiToolExtensionPoint).register(
