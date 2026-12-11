@@ -710,6 +710,12 @@ export default createBackendPlugin({
                 resolveRoute(healthcheckRoutes.routes.config) +
                 "?action=create",
               requiredAccessRules: [healthCheckAccess.configuration.manage],
+              // A team creator, or a system's managing team (createAndAssign
+              // is parent-gated on the system), may create a check too.
+              manageCapability: {
+                objectType: healthCheckResource.type,
+                parentType: catalogSystemResource.type,
+              },
             },
             {
               id: "manage",

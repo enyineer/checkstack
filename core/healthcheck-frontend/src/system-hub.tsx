@@ -32,11 +32,17 @@ function useAddHealthCheckAction({
   situation: SystemSituation | undefined;
 }): SystemActionState {
   const accessApi = useApi(accessApiRef);
-  const { allowed } = accessApi.useProcedureAccess(
+  // Either write the editor saves through: a plain create, or create-and-assign
+  // to THIS system (parent-gated on managing it, so its owning team may).
+  const { allowed: mayCreate } = accessApi.useProcedureAccess(
     HealthCheckApi.contract.createConfiguration,
   );
+  const { allowed: mayCreateForSystem } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.createAndAssign,
+    { systemId: system.id },
+  );
   return {
-    visible: allowed,
+    visible: mayCreate || mayCreateForSystem,
     label: "Add health check",
     href: addHealthCheckHref({ systemId: system.id }),
   };
