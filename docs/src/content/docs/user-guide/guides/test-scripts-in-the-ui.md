@@ -31,9 +31,9 @@ clicking **Run** returns the object built from your sample `trigger.payload`.
 
 In the health check editor, pick the system and environment under **Test as** in the test panel and press **Test now** (`Ctrl`/`Cmd` + `Enter`). The script runs with that system's and environment's real context, so `context.environment.fields` and the `$CHECKSTACK_ENV_*` variables hold real values; there is no sample context to edit. A health-check script is graded differently from an automation action, and the panel shows it the way a real run records it:
 
-- **Shell script:** a non-zero exit code is a completed run (**Request completed**); the check item's rules (by default **Exit code equals 0**) decide whether that is healthy.
-- **Inline script:** the returned `success`, `message` and `value` are shown. Returning `success: false` (or throwing) fails the run with your message.
-- **Could not complete:** a script that cannot start or runs past its timeout fails the run before any rule is checked. The panel shows **Request failed** with the reason.
+- **Shell script:** a non-zero exit code is a completed run (**Check completed**); the check item's rules (by default **Exit code equals 0**) decide whether that is healthy.
+- **Inline script:** the returned `success`, `message` and `value` are shown. Returning `success: false` (or throwing, or a script that does not compile) fails the run with your message: the panel shows **Inline script failed: `<your message>`** and the verdict **Failed**, exactly as a real run records it.
+- **Could not complete:** a script that cannot start or runs past its timeout fails the run before any rule is checked. The panel shows **Could not run** with the reason.
 
 The result lists the fields a real run records (`exitCode`, `success`, `message`, `value`, `executionTimeMs`, `timedOut`); stdout and stderr are separate sections. Pick a value to add a rule on it. The item's environment variables, working directory and secret environment variables are applied as in a real run.
 
@@ -44,7 +44,7 @@ echo "disk usage 91%"
 exit 3
 ```
 
-shows **Request completed** with `exitCode: 3` and `success: false`. With the default rule the panel grades it as failing, as a real run would be; change the rule to **Exit code is less than 4** and the same sample passes, without running it again.
+shows **Check completed** with `exitCode: 3` and `success: false`. With the default rule the panel grades it as failing, as a real run would be; change the rule to **Exit code is less than 4** and the same sample passes, without running it again.
 
 ## See type errors before you save
 
