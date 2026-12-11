@@ -606,6 +606,7 @@ describe("SatelliteWsHandler", () => {
         satelliteId: string;
         lastEvent: SatelliteConnectionEvent;
         lastHeartbeatAt: Date | null;
+        connectionId: string;
       }> = [];
       return {
         sink: {
@@ -614,6 +615,7 @@ describe("SatelliteWsHandler", () => {
               satelliteId: string;
               lastEvent: SatelliteConnectionEvent;
               lastHeartbeatAt: Date | null;
+              connectionId: string;
             }) => {
               mirrors.push(input);
             },
@@ -714,6 +716,53 @@ describe("SatelliteWsHandler", () => {
       // Clearing lastHeartbeatAt makes the computed status flip offline at once.
       expect(disconnected!.lastHeartbeatAt).toBeNull();
       expect(disconnected!.satelliteId).toBe("sat-1");
+    });
+
+    const authenticate = async (onMessage: (raw: string) => void | Promise<void>) =>
+      onMessage(
+        JSON.stringify({ type: "authenticate", clientId: "sat-1", token: "csat_valid-token" }),
+      );
+
+    it("GUARD: the disconnected edge carries the socket's own connection id (stale closes are no-ops)", async () => {
+      const { sink, mirrors } = makeEntitySink();
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger, sink);
+      const first = h.onConnection(createMockWs());
+      await authenticate(first.onMessage);
+      // The satellite reconnects on a new socket before the old one closes.
+      const second = h.onConnection(createMockWs());
+      await authenticate(second.onMessage);
+      first.onClose?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const [connectedA, connectedB, disconnected] = mirrors;
+      expect(connectedA!.connectionId).not.toBe(connectedB!.connectionId);
+      // The close names the OLD socket, so the service skips it (the record
+      // already belongs to the new socket).
+      expect(disconnected!.lastEvent).toBe("disconnected");
+      expect(disconnected!.connectionId).toBe(connectedA!.connectionId);
+      // ...and this pod still routes to the new socket.
+      expect(h.getConnectedSatelliteIds()).toContain("sat-1");
+    });
+
+    it("GUARD: a heartbeat on a socket the record calls lost re-applies connected", async () => {
+      const { sink, mirrors } = makeEntitySink();
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger, sink);
+      const { onMessage } = h.onConnection(createMockWs());
+      await authenticate(onMessage);
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(async () => ({
+        lastConnectionEvent: "heartbeat_lost",
+      }));
+      await onMessage(JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }));
+      expect(mirrors.map((m) => m.lastEvent)).toEqual(["connected", "connected"]);
+      expect(mirrors[1]!.connectionId).toBe(mirrors[0]!.connectionId);
+
+      // A heartbeat on a record that says connected writes nothing more.
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(async () => ({
+        lastConnectionEvent: "connected",
+      }));
+      await onMessage(JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }));
+      expect(mirrors).toHaveLength(2);
     });
 
     it("does not mirror on a failed authentication", async () => {

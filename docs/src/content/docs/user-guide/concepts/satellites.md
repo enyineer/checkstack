@@ -180,6 +180,8 @@ The value is a property of the link, not of the platform. Raising it for one fla
 
 A satellite going quiet is consequential and easy to miss: the checks it executes simply stop producing runs, so the systems it probes keep displaying their last known status.
 
+A satellite that disconnects cleanly (a restart) is not a problem while it comes back within its **Offline after** time; one that stays away longer is reported offline like one that went silent.
+
 Follow it directly. Use the **Follow** button on a satellite's row or in its edit dialog, or **Follow satellite connectivity** in the **Satellites** page header for every satellite. The **Satellite connectivity** alert notifies you when a satellite stops heartbeating and when it is back, as a "Satellite offline" [problem](/checkstack/user-guide/concepts/problems/): one message when it goes offline, one when it has been back for two minutes, and a flapping link sends one "flapping" message instead of one per transition. Holders of the satellite read rule get it without following anything.
 
 If you want different routing or richer conditions, the same transitions are also available as automation triggers - `satellite.connected`, `satellite.disconnected`, and `satellite.heartbeat_lost` - which you can wire to any automation action. Use a follow for "tell me", and an automation for "do something".
