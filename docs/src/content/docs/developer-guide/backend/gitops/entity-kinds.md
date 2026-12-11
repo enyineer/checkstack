@@ -111,6 +111,60 @@ export default createBackendPlugin({
 
 Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function in its neighbour (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
 
+## Deriving the spec from the editor form
+
+Do not write a kind's spec by hand when the object already has an editor form or a create contract. Derive it with `toGitOpsSpec` from `@checkstack/gitops-common`, so a field, a bound or a default added to the form reaches GitOps (and the AI propose tools) at once:
+
+```ts
+import { toGitOpsSpec } from "@checkstack/gitops-common";
+import { sloObjectiveForm } from "@checkstack/slo-common";
+
+export const sloSpec = toGitOpsSpec({
+  form: sloObjectiveForm,
+  // Resource pickers become entity references by name.
+  refs: {
+    systemId: { as: "systemRef", kind: "System" },
+    healthCheckConfigurationId: { as: "healthcheckRef", kind: "Healthcheck" },
+  },
+  // Optional: rename, omit or override fields, or reword their descriptions.
+  describe: { target: "Target availability in percent, for example 99.9." },
+});
+
+// specSchema: sloSpec.specSchema
+// reconcile:  const value = await sloSpec.toFormValue({ spec: entity.spec, resolveRef });
+```
+
+- Every `field.resource` must be mapped in `refs`, or `toGitOpsSpec` throws at load: a raw id does not belong in YAML.
+- Fields with a default become optional in the spec, so a sync that leaves them out keeps the stored value. Pass `keepDefaults: true` to derive the form unchanged (the Automation kind does this so its whole-definition checks stay intact).
+- `toFormValue` maps the spec back to the form's keys and resolves every reference, naming the one it cannot resolve.
+
+The SLO, Healthcheck, Automation, Satellite, System, Group and Environment kinds are derived this way. `scripts/gitops-kind-docs.test.ts` freezes the documented YAML of these kinds (`scripts/fixtures/gitops-kind-examples.json`), so a derived spec can never stop accepting YAML that worked before.
+
+## Repository provider types
+
+The hosts GitOps reads from (GitHub and GitLab are built in) are a registry. A plugin adds a host on `gitopsProviderTypeExtensionPoint` with its config form, its scraper and an optional link builder for synced files:
+
+```ts
+import { gitopsProviderTypeExtensionPoint } from "@checkstack/gitops-backend";
+import { gitProviderConfigForm } from "@checkstack/gitops-common";
+
+env.getExtensionPoint(gitopsProviderTypeExtensionPoint).registerProviderType({
+  id: "gitea",
+  label: "Gitea",
+  configForm: gitProviderConfigForm({
+    targetPlaceholder: "my-org or my-org/my-repo",
+    targetDescription: "An organization to scan, or owner/repo for one repository.",
+    baseUrlPlaceholder: "https://gitea.example.com/api/v1",
+    baseUrlDescription: "self-hosted Gitea",
+    tokenPlaceholder: "Access token",
+    tokenDescription: "A token that can read the repositories.",
+  }),
+  scraper: giteaScraper,
+});
+```
+
+`gitops.listProviderTypes` serves every type's form as JSON Schema; the provider editor renders it and `createProvider({ type, config })` / `updateProvider({ id, config })` validate the config against it (an update replaces the whole config and keeps the stored token when `authToken` is omitted). The AI dry run of both procedures checks the config against the same form.
+
 ## Locking managed objects
 
 An object that a GitOps manifest manages is read-only in the UI and over the API. Declare which procedures write such an object in the contract, once, and the RPC pipeline refuses the write BEFORE the handler runs:

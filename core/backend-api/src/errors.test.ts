@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { notFound, orThrow } from "./errors";
+import { configValidationError, notFound, orThrow } from "./errors";
 
 describe("notFound", () => {
   it("is a NOT_FOUND error naming what is missing", () => {
@@ -38,5 +38,26 @@ describe("orThrow", () => {
     expect(() => orThrow(null, "Incident", { id: "i2" })).toThrow(
       "Incident i2 not found",
     );
+  });
+});
+
+describe("configValidationError", () => {
+  it("carries every issue as form-mappable data and names them in the message", () => {
+    const error = configValidationError({
+      what: "provider config",
+      issues: [
+        { path: ["target"], message: "Required" },
+        { path: ["nested", 0, Symbol("x")], message: "Too big" },
+      ],
+    });
+    expect(error.code).toBe("BAD_REQUEST");
+    expect(error.data).toEqual({
+      code: "CONFIG_VALIDATION",
+      issues: [
+        { path: ["target"], message: "Required" },
+        { path: ["nested", 0], message: "Too big" },
+      ],
+    });
+    expect(error.message).toBe("Invalid provider config: target: Required; nested.0: Too big");
   });
 });

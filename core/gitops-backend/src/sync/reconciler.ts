@@ -29,7 +29,7 @@ type Db = SafeDatabase<typeof schema>;
 
 interface ReconcileProviderParams {
   providerId: string;
-  providerType: "github" | "gitlab";
+  providerType: string;
   target: string;
   pathPattern: string;
   authToken?: string;
