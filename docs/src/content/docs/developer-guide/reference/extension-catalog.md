@@ -13,6 +13,10 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 - `plugin.about.sections` (`@checkstack/about-common`): Render slot for the platform "About Checkstack" page.
 
+### [auth](/checkstack/developer-guide/reference/extension-catalog/auth/)
+
+- `plugin.auth.team-detail.sections` (`@checkstack/auth-frontend`): Sections other plugins add to a team's page under Settings &gt; Teams and access, below its members (e.g. the team's notification channels).
+
 ### [automation](/checkstack/developer-guide/reference/extension-catalog/automation/)
 
 - `automation.editor.options-resolvers` (`@checkstack/automation-common`): Contribution point for automation-editor dropdowns over DOMAIN entities.

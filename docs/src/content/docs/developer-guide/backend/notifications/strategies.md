@@ -1133,6 +1133,7 @@ const strategy = {
 
 ## See Also
 
+- [Team channels](/checkstack/developer-guide/backend/notifications/team-channels/): serve a team's shared destination with the optional `team` field
 - [Plugin Development](/checkstack/developer-guide/backend/plugins/)
 - [Configuration Service](/checkstack/developer-guide/backend/config-service/)
 - [Versioned Configs](/checkstack/developer-guide/backend/versioned-configs/)

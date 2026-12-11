@@ -119,6 +119,7 @@ interface VerificationService {
 ## Where it is used
 
 - **Chat accounts behind Acknowledge buttons.** An unlinked click on a button in Slack, Discord or Telegram replies (only to the clicker) with a link and a code bound to the Checkstack user the alert was sent to. That user signs in, enters the code, and the chat account is linked (purpose `notification.chat-link`). See [Digests, threads and interactions](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/).
+- **Team channels.** A new or re-addressed team channel gets a code through its own strategy; a team manager types it back before the channel receives alerts (purpose `notification.team-channel`, subject `team-channel:<id>`, the context carries an address fingerprint). See [Team channels](/checkstack/developer-guide/backend/notifications/team-channels/).
 
 ## When not to use it
 
