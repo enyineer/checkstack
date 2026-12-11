@@ -32,7 +32,7 @@ carries:
   or unhealthy (see [Results, states, and thresholds](#results-states-and-thresholds)).
 - **Retention** overrides for how long this system's runs are kept.
 - **Anomaly detection** toggles for this system's metrics.
-- The **per-environment fan-out** (the **Execution** panel): which environments
+- The **per-environment fan-out** (**Environments** under **Where it runs**): which environments
   the check runs against on this system.
 
 ### Check defaults and per-system overrides
@@ -80,20 +80,55 @@ spec:
 > and a single assignment fans out into one run per environment. See
 > [Per-environment fan-out](/checkstack/user-guide/concepts/environments/#per-environment-fan-out).
 
-You manage assignments in the **check editor's Assignment section**: open a
-check from the Health checks list and the section lists every system it runs
-against, each with its own General / Thresholds / Execution / Notifications
-panels, plus an **Assign to system...** picker. From the system side, the
-system page's **Checks** tab lists the checks assigned to it, and **Add health
-check** in its header menu starts a new one. On the Systems page in
-**Configure** mode, each system row offers a **View health checks** action that
-opens the Health checks list pre-filtered to that system - it is a wayfinding
-link, not a separate management surface. To assign a check to a system you need manage
-access to the system and read access to the check configuration (globally, or
-through a team grant on the configuration); editing an existing assignment only
-needs the system access. The hands-on
+You manage assignments in the health check editor's **Where it runs**
+section: open a check from the Health checks list and the section lists every
+system it runs on, with the settings each system overrides. **Add a system**
+assigns the check to another system; select a row to override its settings in
+a side panel. From the system side, the system page's **Checks** tab lists the
+checks assigned to it, and **Add health check** in its header menu starts a new
+one. On the Systems page in **Configure** mode, each system row offers a **View
+health checks** action that opens the Health checks list pre-filtered to that
+system - it is a wayfinding link, not a separate management surface. To assign
+a check to a system you need manage access to the system and read access to the
+check configuration (globally, or through a team grant on the configuration);
+editing an existing assignment only needs the system access. The hands-on
 [Set up your first health check](/checkstack/user-guide/guides/first-health-check/)
 walks through creating one.
+
+## The health check editor
+
+Creating a check (`/health-checks/new`) and editing one
+(`/health-checks/<configId>`) open the same editor: one page with one **Save**.
+Nothing is written until you save, and Save writes everything you changed: the
+check, every system you added, changed or removed, and every plugin section
+(for example **Anomaly defaults**).
+
+| Section | What you set there |
+|---------|--------------------|
+| **What to check** | The type (pick a chip, or **More types** for the full list), the type's settings with its setup guide, the name (it follows the target until you type one) and the check items. **Also check** adds another check item. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
+| **Rules** | When a run is healthy, per check item. See [Rules](#rules-when-is-a-run-healthy). |
+| **Where it runs** | The systems the check runs on, the locations and environments **For all systems**, and how often it runs, with the runs a day that adds up to. Select a system to override a setting for it alone (**Use check default** or **Override**). |
+| **Alerting** | How many failed runs change the state, the recovery time and who is notified. Notifications follow the **Platform defaults** until you override them. |
+| **More** | How long run data is kept, who owns the check (the owning team on create; **Manage access** once it exists) and sections other plugins add. |
+
+The editor opens the sections that matter: a new check starts with **What to
+check**; an existing one also opens every section that holds a non-default
+value. Collapsed sections show a one-line summary.
+
+The footer sums up what Save will do. Save is never greyed out for a problem in
+the draft: pressing it lists every problem, each a link to the field to fix.
+On a new check Save reads **Save without running** until you add a system, and
+**Save and start** after. When a part fails (for example one system's
+settings), the others are saved, the footer shows which part failed and
+**Retry** saves only what is left. Retrying never creates a second check.
+`Ctrl`/`Cmd` + `S` saves, and leaving with unsaved changes asks first.
+
+**Pause** and **Resume** in the header apply right away, not with Save.
+
+The page is read-only where you cannot change it: a check managed in Git shows
+a banner and reads as-is, a system managed in Git reads as-is in its row, and a
+user who manages only some of the check's systems changes only those systems'
+settings.
 
 ### Who can see and change a check
 
@@ -202,9 +237,9 @@ The check **timeout** also bounds the work on the server. PostgreSQL sets a serv
 
 The platform schedules each check independently. A check with `intervalSeconds: 60` runs once per minute on every system it is attached to. There is no fancy distributed cron: the backend keeps an internal scheduler that fires queue jobs at the right time.
 
-If you need a check to run from another network, attach **satellites** to it. Each satellite executes the check on its side and ships results back. You can also keep running the check locally at the same time (the `includeLocal` toggle in the editor). See [Satellites](/checkstack/user-guide/concepts/satellites/).
+If you need a check to run from another network, attach **satellites** to it. Each satellite executes the check on its side and ships results back. You can also keep running the check locally at the same time (**Local (the Checkstack server)** under **Where it runs > Locations**; `includeLocal` in GitOps). See [Satellites](/checkstack/user-guide/concepts/satellites/).
 
-A check also **fans out into one run per environment** the system belongs to, so a single check covers staging and production without duplication. You pick the environment set per assignment (All / Specific / None) in the **Execution** panel, and each run is stored with its own `environmentId`. See [Environments](/checkstack/user-guide/concepts/environments/) for the fan-out model and run identity.
+A check also **fans out into one run per environment** the system belongs to, so a single check covers staging and production without duplication. You pick the environment set (All / Only these / None) under **Where it runs > Environments**, for all systems or per system, and each run is stored with its own `environmentId`. See [Environments](/checkstack/user-guide/concepts/environments/) for the fan-out model and run identity.
 
 > [!TIP]
 > Picking the right interval is a trade-off. Faster checks catch incidents sooner; slower checks generate less load and noise. 30 to 60 seconds is a good default. For checks that are expensive (large SQL queries, slow third-party APIs) consider 5 minutes or more.
@@ -252,7 +287,7 @@ The **recovery time** decides when the problem is over. When the check passes ag
 | Automatic (default) | Twice the check interval, between 2 and 30 minutes. A check every minute closes 2 minutes after it passes again; a check every 5 minutes after 10. |
 | Custom | 1 minute to 24 hours. |
 
-Set it per assignment under **Thresholds > Recovery time** in the health check editor, with `recoverySeconds` in GitOps, or ask the assistant. A check that keeps failing and recovering within an hour is marked **Flapping**: you get one "flapping" message and then nothing until it stayed healthy (see [Problems](/checkstack/user-guide/concepts/problems/#how-a-problem-lives)).
+Set it for all systems under **Alerting > Recovery time** in the health check editor (or for one system in its row under **Where it runs**), with `recoverySeconds` in GitOps, or ask the assistant. A check that keeps failing and recovering within an hour is marked **Flapping**: you get one "flapping" message and then nothing until it stayed healthy (see [Problems](/checkstack/user-guide/concepts/problems/#how-a-problem-lives)).
 
 > [!NOTE]
 > Older releases had a "healthy after N successes" threshold that was never applied. Upgrading turns an assignment's N into a recovery time of N - 1 intervals (clamped to 1 minute .. 24 hours); the default N = 1 stays Automatic.
@@ -295,13 +330,14 @@ assertion over time so you can see how a specific check has been behaving.
 
 ## Test a draft before saving
 
-**Test now** in the health check editor runs the draft once, against the system and environment you pick, from the location you pick (the core or an online satellite), and shows the result in the result viewer. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
+**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections on a wide screen and opens as a drawer from **Test** on a narrow one; `Ctrl`/`Cmd` + `Enter` runs it. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
 
 - The draft is validated first, with every issue listed at once.
 - Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
 - The result shows the verdict (passed, degraded, failed, transport failure) and the transport stage it stopped at.
 - You need permission to change the check you edit and to read the system you test against.
 - Each user can test 10 times per minute. Past that the editor tells you how long to wait.
+- The result is a sample, not a schema: a later run can return other values. Once you change the draft, the result is marked as from before your latest changes.
 
 The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it.
 
@@ -318,7 +354,7 @@ Opening a run shows its full result in the shared result viewer: the verdict and
 - **Compare** shows what changed against the last healthy run from the same location and environment (or the run you marked with `x`): changed values, headers, timings and rules that flipped.
 - **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.
 
-In the health check editor, **Test now** runs the draft once, without saving, and shows the result in the same viewer. Turn on **Pick values to add rules** and click a value to add a rule for it to its check item.
+In the health check editor, **Test now** runs the draft once, without saving, and shows the result in the same viewer. Click a value to see the rule it would add (for example "Status code is 503") and add it to its check item's rules.
 
 ## Data retention
 
@@ -411,30 +447,32 @@ get a "not allowed to reference the secret" error naming the secret; references
 that were already saved keep working. Secret values resolved for a run are
 masked (`****`) in stored run results and error messages.
 
-## Asserting on JSON response bodies
+## Rules: when is a run healthy
 
-Collectors that return a raw body (for example the HTTP strategy's Request
-collector) expose a JSONPath assertion field, listed under the **Advanced**
-group of the condition field picker. Enter a JSONPath expression (like
-`$.status` or `$.data[0].id`), pick an operator, and the run parses the body
-as JSON, extracts the value at that path, and grades it.
+Each check item has its own rules, edited in the health check editor's **Rules** section. The top level reads **All of these must hold**: every rule and group there must pass. With no rules, a run is healthy as long as the check completes; **Use the recommended rules** adds the check item's default rules.
 
-Useful patterns:
+- **A rule** reads as a sentence: a field, a condition and a value, for example `Response time is less than 500 ms`. The conditions offered fit the field (numbers can be compared, text can contain or match a pattern, lists can include a value).
+- **A group** combines rules: **All of these**, **Any of these** (at least one) or **None of these**. Groups hold rules only (one level), and can have a name.
+- **Severity**: a failing rule makes the run **Unhealthy** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
+- **Optional**: under **More**, an optional rule is skipped when its field is missing from the result. Otherwise a missing field fails the rule.
+- **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.
+- **Reorder** with the arrow buttons or Alt+Up / Alt+Down; a rule moves into a group from **More**, and out of one by moving it past the group's first or last rule. A deleted rule can be restored with **Undo**.
 
-- **A key equals a value**: `$.status` with **Equals** `ok`.
-- **No errors reported**: `$.errors` with **Is empty** - passes for `[]`, `{}`,
-  `""`, or a missing key.
-- **A key exists but is empty**: two assertions on the same path - `$.error`
-  **Exists** plus `$.error` **Is empty**. `Is empty` alone also passes when the
-  key is missing entirely; the `Exists` pair pins the shape down.
-- **A list has entries**: `$.items` with **Is not empty**, or assert on the
-  count with `$.items.length` and **Greater than** `0`.
+After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are greyed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly.
+
+Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. The server checks the same rules on save.
+
+### Rules on JSON response bodies
+
+For a field that holds JSON (for example the HTTP response body), a rule can read a value inside it with a JSONPath. The path field suggests the paths seen in the last test. Leave the path empty to compare the whole value, for example to check that the body contains a word.
+
+- **A key equals a value**: `Response body at $.status is "ok"`.
+- **No errors reported**: `Response body at $.errors is empty`.
+- **A list has entries**: `Response body at $.items is not empty`, or `has more items than 0`.
+- **Every item of a list**: a path that can match several values, such as `$.items[*].status`, asks which values must hold: **every value** (the default), **at least one value**, **no value** or **the item at index**.
 
 > [!NOTE]
-> A body that is not valid JSON fails the assertion (the run detail shows a
-> diagnostic), not the collection itself. Filter expressions such as
-> `$.items[?(@.x == 1)]` are rejected: they would evaluate user-authored code
-> inside the platform, so only plain path expressions are supported.
+> The test result is one sample response, a hint and not a schema. Values change between runs and fields can disappear; a rule that reads a missing field fails unless it is optional. A body that is not valid JSON fails a JSONPath rule (the run detail shows why), not the collection itself.
 
 ## How a check moves through the system
 
@@ -462,20 +500,23 @@ The [problems](/checkstack/user-guide/concepts/problems/) platform decides which
 
 ## UI tour
 
-Health checks live under **Monitors > Health checks** (`/health-checks`). The page has three tabs:
+Health checks live under **Monitors > Health checks** (`/health-checks`). The page has two tabs:
 
 | Tab | What you see and do there |
 |-----|---------------------------|
 | **Checks** | Every check with its current status, schedule and the number of systems it runs on. The status is the worst result across those systems, in the environment picked in the top bar. Click a check's name to open its editor; pause, resume and delete from the row. Anyone who may read health checks sees this list; the create and row actions appear only when you may manage. |
 | **Runs** | Every run across checks, newest first, with the rule that decided each failing run. Click a run for its full result. Shown to users who manage health checks or systems (`/health-checks/runs`). |
-| **Configure** | The platform notification defaults that every assignment inherits unless it sets its own. Shown only to users with the global health check manage permission (`/health-checks?tab=configure`). |
 
 The **Monitors** landing page shows how many checks are failing (down on at least one system).
+
+**Quick start** in the page header opens a small dialog: pick a type (the same type chips as the editor), fill in only the fields that type cannot work without, and optionally pick a system. **Continue in editor** opens the editor with that draft; with a system picked, **Create and start** creates, assigns and starts the check in one step.
+
+The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health checks** (`/settings/health-checks`), shown only to users with the global health check manage permission. The old `/health-checks?tab=configure` address redirects there.
 
 | Elsewhere | What you do there |
 |-----------|-------------------|
 | **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/systems/<id>/health-checks/<configId>`), and a run for its full result. |
-| **Health check editor** (`/health-checks/<configId>`) | Attach the check to a system and override thresholds in its **Assignment** section. |
+| **Health check editor** (`/health-checks/<configId>`) | Attach the check to a system and override its settings for that system under **Where it runs**. |
 
 ## Where to go next
 

@@ -9,16 +9,18 @@ import { Label } from "./Label";
 import { CodeEditor } from "@checkstack/ui/code-editor";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import type { ResultEnvelope } from "@checkstack/common";
 import {
   type ScriptTestPanelResult,
   buildSecretOverrides,
+  collapsedRunLabel,
+  collapsedRunTone,
   distinctSecretNames,
-  isFailedResult,
   rejectionResult,
   scriptTestEnvelope,
   validateSampleContextJson,
 } from "./ScriptTestPanel.logic";
-import { ResultViewer } from "./ResultViewer";
+import { ResultViewer, type ResultPick } from "./ResultViewer";
 
 /**
  * Result of a single in-UI script test run. Plugin-agnostic shape mirroring
@@ -77,6 +79,25 @@ export interface ScriptTestPanelProps {
    * A successful/failed run auto-expands regardless of this.
    */
   defaultOpen?: boolean;
+  /**
+   * Map a run to the envelope the panel renders. Defaults to
+   * {@link scriptTestEnvelope} (an error or timeout fails the run). A host
+   * with its own result semantics supplies its own mapping, e.g. the
+   * health-check script collectors, where a non-zero exit code is a graded
+   * result and only a crash or timeout fails the run.
+   */
+  toEnvelope?: (result: ScriptTestPanelResult) => ResultEnvelope;
+  /**
+   * One line above the result explaining how to read it (e.g. what fails a
+   * run versus what the rules grade). Omit for none.
+   */
+  outcomeNote?: React.ReactNode;
+  /**
+   * Makes the result's values pickable (`ResultViewer` pick mode). Called
+   * with the picked value; the host turns it into a rule. Omit to inspect
+   * only.
+   */
+  onPick?: (pick: ResultPick) => void;
   className?: string;
 }
 
@@ -98,6 +119,9 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
   contextEditor,
   note = DEFAULT_NOTE,
   defaultOpen = false,
+  toEnvelope = scriptTestEnvelope,
+  outcomeNote,
+  onPick,
   className,
 }) => {
   const { isLowPower } = usePerformance();
@@ -135,12 +159,16 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
     }
   }, [onRun, secretEnv, overrideDrafts]);
 
-  const failed = result !== null && isFailedResult(result);
+  const envelope = React.useMemo(
+    () => (result === null ? null : toEnvelope(result)),
+    [result, toEnvelope],
+  );
 
   return (
     <div
       className={cn(
-        "rounded-lg border border-border/60 bg-muted/20",
+        // Opaque: the panel mounts on pages with decorative backdrops.
+        "rounded-lg border border-border/60 bg-surface-inset",
         className,
       )}
     >
@@ -154,12 +182,12 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
           <FlaskConical className="h-3.5 w-3.5" />
           Test script
           {/* When collapsed, surface the last run's outcome as a hint. */}
-          {!panelOpen && result !== null && (
+          {!panelOpen && envelope !== null && (
             <Badge
-              variant={failed ? "destructive" : "secondary"}
+              variant={collapsedRunTone(envelope)}
               className="font-normal normal-case"
             >
-              {failed ? "Failed" : "Success"}
+              {collapsedRunLabel(envelope)}
             </Badge>
           )}
         </span>
@@ -235,10 +263,16 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
             <p className="text-xs text-muted-foreground">{note}</p>
           )}
 
-          {result !== null && (
+          {outcomeNote !== undefined && outcomeNote !== null && (
+            <p className="text-xs text-muted-foreground">{outcomeNote}</p>
+          )}
+
+          {envelope !== null && (
             <ResultViewer
-              result={scriptTestEnvelope(result)}
+              result={envelope}
               density="compact"
+              mode={onPick ? "pick" : "inspect"}
+              onPick={onPick}
               onRunAgain={() => void handleRun()}
               running={running}
             />

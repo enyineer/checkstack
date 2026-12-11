@@ -1,0 +1,1378 @@
+import React from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  ExtensionSlot,
+  accessApiRef,
+  usePluginClient,
+  useApi,
+  wrapInSuspense,
+} from "@checkstack/frontend-api";
+import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope } from "@checkstack/common";
+import {
+  describeHealthCheckDraft,
+  describeThresholds,
+  healthCheckAccess,
+  healthCheckNameForm,
+  healthCheckResourceTypes,
+  healthCheckTarget,
+  healthcheckRoutes,
+  type AssignmentDefaults,
+  type CollectorConfigEntry,
+  type CreateHealthCheckConfiguration,
+} from "@checkstack/healthcheck-common";
+import { CatalogApi, catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
+import { SatelliteApi } from "@checkstack/satellite-common";
+import { environmentToPreviewFields } from "@checkstack/catalog-frontend";
+import {
+  MissingAccessNotice,
+  TeamAccessEditor,
+  TeamOwnershipPicker,
+  teamCreateErrorMessage,
+} from "@checkstack/auth-frontend";
+import { GitOpsLockBanner, useProvenanceLock, useProvenanceLocks } from "@checkstack/gitops-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
+import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  AlertIcon,
+  AlertTitle,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DynamicForm,
+  FormHostProvider,
+  MarkdownBlock,
+  PageLayout,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  createReferenceCompletionProvider,
+  isDeepEqual,
+  listSecretFieldKeys,
+  useConfirm,
+  useEditorForm,
+  useToast,
+  useUnsavedChangesGuard,
+  type JsonSchema,
+  type ResultPick,
+} from "@checkstack/ui";
+import { BookOpen, FlaskConical, Pause, Play, Plus, ShieldAlert, Unplug, Users } from "lucide-react";
+import { HealthCheckApi } from "../api";
+import { HealthCheckEditorSectionSlot } from "../slots";
+import { useCollectors } from "../hooks/useCollectors";
+import { useCollectorCustomView } from "../components/result-viewers/useCollectorCustomView";
+import { RuleEditor } from "../components/rules/RuleEditor";
+import { appendRule } from "../components/rules/rule-tree.logic";
+import { CollectorPicker } from "../components/editor/CollectorPicker";
+import { CheckItemCard } from "../components/editor/CheckItemCard";
+import { AlertingSection, RetentionDefault } from "../components/editor/CheckDefaultsSections";
+import { EditorSection, SectionIndex } from "../components/editor/EditorSection";
+import { SaveFooter } from "../components/editor/SaveFooter";
+import { DockedTestPanel, TestPanel, useDockedTestPanel } from "../components/editor/TestPanel";
+import { TypeChips } from "../components/editor/TypeChips";
+import { useEditorParts } from "../components/editor/editor-parts";
+import { WhereItRunsSection } from "../components/assignments/WhereItRunsSection";
+import {
+  buildHealthCheckTemplateProperties,
+  buildTemplatePreviewContext,
+  schemaHasTemplatableFields,
+} from "../components/editor/collector-preview-context.logic";
+import {
+  applyType,
+  draftFromConfiguration,
+  draftFromQuickStart,
+  emptyDraft,
+  findTemplate,
+  persistedDraft,
+  withDerivedName,
+  withEditedName,
+  type EditorDraft,
+} from "../components/editor/editor-draft.logic";
+import {
+  EDITOR_SECTIONS,
+  anchorScrollBlock,
+  editorIssues,
+  editorShortcut,
+  initialExpandedSections,
+  issuesBySection,
+  resolveEditorDeepLink,
+  sectionAnchor,
+  type EditorSectionId,
+} from "../components/editor/editor-sections.logic";
+import { clearEditorHandoff, peekEditorHandoff, stashEditorHandoff } from "../components/editor/editor-handoff";
+import {
+  buildSavePlan,
+  executeSavePlan,
+  type SaveStep,
+  type SaveStepResult,
+} from "../components/editor/save-plan.logic";
+import {
+  defaultTestContext,
+  sampleFingerprint,
+  sampleValuesFor,
+  type TestContext,
+} from "../components/editor/test-panel.logic";
+import { describePickedRule, draftViewerKinds, ruleFromPick } from "../components/editor/test-now.logic";
+import { typeChoices, type TypeChoice } from "../components/editor/type-choices.logic";
+import {
+  NO_STAGED_SYSTEMS,
+  describeStagedSystems,
+  rowFromServer,
+  stageAdd,
+  stageRemove,
+  stageRow,
+  stagedSystemRows,
+  systemWrites,
+  type StagedSystems,
+} from "../components/assignments/staged-systems.logic";
+import { resolveCreatePrefill, resolvePersistedConfigId } from "./configEditing.logic";
+
+const nameSchema = healthCheckNameForm.toJsonSchema() as JsonSchema;
+
+interface TestRun {
+  result: ResultEnvelope;
+  testedAt: number;
+  fingerprint: string;
+  context: TestContext;
+}
+
+
+function scrollToAnchor(anchor: string): void {
+  const element = document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
+  if (!element) return;
+  element.scrollIntoView({
+    block: anchorScrollBlock({
+      elementHeight: element.getBoundingClientRect().height,
+      viewportHeight: window.innerHeight,
+    }),
+    behavior: "smooth",
+  });
+  const focusable = element.matches("input, textarea, button, [tabindex]")
+    ? element
+    : element.querySelector<HTMLElement>("input, textarea, button, [tabindex]");
+  focusable?.focus({ preventScroll: true });
+}
+
+/**
+ * The health check editor: ONE scrolling page with ONE Save, on the create
+ * route (`/health-checks/new`) and the edit route (`/health-checks/:configId`).
+ * Sections: What to check, Rules, Where it runs, Alerting, More. A docked
+ * test panel (a drawer on narrow screens) runs the draft and turns picked
+ * values into rules. Nothing is written until Save; Save writes the check,
+ * then every staged system change, then every plugin section.
+ */
+const HealthCheckEditorPageContent = () => {
+  const { configId } = useParams<{ configId: string }>();
+  const routeConfigId = resolvePersistedConfigId(configId);
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const healthCheckClient = usePluginClient(HealthCheckApi);
+  const catalogClient = usePluginClient(CatalogApi);
+  const satelliteClient = usePluginClient(SatelliteApi);
+  const accessApi = useApi(accessApiRef);
+
+  const [prefill] = React.useState(() =>
+    routeConfigId ? {} : resolveCreatePrefill({ search: searchParams, state: location.state }),
+  );
+  const [handoff] = React.useState(() => peekEditorHandoff(routeConfigId));
+  React.useEffect(() => clearEditorHandoff(routeConfigId), [routeConfigId]);
+
+  /** The check created by this page while still on the create route (a part failed). */
+  const [createdId, setCreatedId] = React.useState<string>();
+  const configurationId = routeConfigId ?? createdId;
+  const mode: "create" | "edit" = routeConfigId ? "edit" : "create";
+
+  // --- Access (two planes: the check itself, and each system) -----------------
+  const { allowed: canReadGlobal, loading: readGlobalLoading } = accessApi.useAccess(
+    healthCheckAccess.configuration.read,
+  );
+  const { allowed: canManageGlobal } = accessApi.useAccess(healthCheckAccess.configuration.manage);
+  const { allowed: hasConfigCapability, loading: configCapabilityLoading } = accessApi.useCanAccessType({
+    accessRule: healthCheckAccess.configuration.manage,
+    objectType: healthCheckResourceTypes.configuration,
+  });
+  const configAccessLoading = readGlobalLoading || configCapabilityLoading;
+  /** Any check-plane capability: the global read rule, or a team grant / creator. */
+  const configPlaneReader = canReadGlobal || hasConfigCapability;
+  const { canAccess: canAccessConfig } = accessApi.useResourceAccess({
+    accessRule: healthCheckAccess.configuration.manage,
+    objectType: healthCheckResourceTypes.configuration,
+    resourceIds: configurationId ? [configurationId] : [],
+  });
+  const canManageConfigInstance = !configurationId || canAccessConfig(configurationId);
+  const { isLocked, provenance } = useProvenanceLock({ kind: "Healthcheck", entityId: routeConfigId });
+  const provenanceLocks = useProvenanceLocks();
+
+  // --- Mutations ------------------------------------------------------------------
+  const createConfiguration = healthCheckClient.createConfiguration.useGatedMutation();
+  const createAndAssign = healthCheckClient.createAndAssign.useMutation();
+  const updateConfiguration = healthCheckClient.updateConfiguration.useMutation();
+  const associateSystem = healthCheckClient.associateSystem.useMutation();
+  const disassociateSystem = healthCheckClient.disassociateSystem.useMutation();
+  const updateRetention = healthCheckClient.updateRetentionConfig.useMutation();
+  const pauseConfiguration = healthCheckClient.pauseConfiguration.useMutation({
+    toast: { ok: "Check paused", fail: "Could not pause the check" },
+  });
+  const resumeConfiguration = healthCheckClient.resumeConfiguration.useMutation({
+    toast: { ok: "Check resumed", fail: "Could not resume the check" },
+  });
+  const testNow = healthCheckClient.testNow.useGatedMutation();
+  const canCreateConfig = createConfiguration.allowed;
+
+  // --- Data ------------------------------------------------------------------------
+  const { data: strategies = [], isSuccess: strategiesLoaded } = healthCheckClient.getStrategies.useQuery(
+    {},
+    { enabled: configPlaneReader },
+  );
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      healthCheckClient.getConfiguration.useQuery({ id: routeConfigId ?? "" }, { ...options, enabled: !!routeConfigId }),
+    key: (config) => config.id,
+    toForm: draftFromConfiguration,
+    initial: emptyDraft(),
+    isEqual: (a, b) => isDeepEqual(persistedDraft(a), persistedDraft(b)),
+  });
+  const { form: draft, setForm, data: savedConfig } = editor;
+  const strategy = strategies.find((candidate) => candidate.id === draft.strategyId);
+  const {
+    collectors: availableCollectors,
+    loading: collectorsLoading,
+    loaded: collectorsLoaded,
+  } = useCollectors(draft.strategyId ?? "", { enabled: configPlaneReader });
+  const { data: systemsData } = catalogClient.listSystems.useQuery({});
+  const { data: environmentList = [] } = catalogClient.listEnvironments.useQuery({});
+  const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery({});
+  const satellites = React.useMemo(() => satellitesData?.satellites ?? [], [satellitesData]);
+  const { data: platformNotificationPolicy } = healthCheckClient.getPlatformNotificationDefaults.useQuery(
+    {},
+    { enabled: configPlaneReader },
+  );
+  const { data: assignmentData = [], isSuccess: assignmentsSettled } =
+    healthCheckClient.getConfigurationAssignments.useQuery(
+      { configurationId: configurationId ?? "" },
+      { enabled: !!configurationId, gcTime: 0 },
+    );
+  const serverRows = React.useMemo(() => assignmentData.map((row) => rowFromServer(row)), [assignmentData]);
+  const systems = React.useMemo(() => systemsData?.systems ?? [], [systemsData]);
+  const systemName = React.useCallback(
+    (id: string) => systems.find((system) => system.id === id)?.name ?? "Unnamed system",
+    [systems],
+  );
+
+  // --- Page state ------------------------------------------------------------------
+  const [staged, setStaged] = React.useState<StagedSystems>(() =>
+    handoff?.staged ??
+    (prefill.systemId
+      ? stageAdd({ staged: NO_STAGED_SYSTEMS, server: [], systemId: prefill.systemId, systemName: "" })
+      : NO_STAGED_SYSTEMS),
+  );
+  const [results, setResults] = React.useState<SaveStepResult[]>(() => handoff?.results ?? []);
+  const [showAllIssues, setShowAllIssues] = React.useState(() => handoff?.showAllIssues ?? false);
+  const [expanded, setExpanded] = React.useState<EditorSectionId[]>(() => handoff?.expanded ?? ["what"]);
+  const [strategyConfigValid, setStrategyConfigValid] = React.useState(true);
+  const [itemConfigValid, setItemConfigValid] = React.useState<Record<string, boolean>>({});
+  const [itemRulesValid, setItemRulesValid] = React.useState<Record<string, boolean>>({});
+  const [testRun, setTestRun] = React.useState<TestRun | undefined>(handoff?.test);
+  const [testContextChoice, setTestContextChoice] = React.useState<TestContext | undefined>(handoff?.test?.context);
+  const [testError, setTestError] = React.useState<string>();
+  const [pickMessage, setPickMessage] = React.useState<string>();
+  const [highlight, setHighlight] = React.useState<{ entryId: string; ruleId: string }>();
+  const [typeUndo, setTypeUndo] = React.useState<{ previous: EditorDraft; message: string }>();
+  const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
+  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const [handingOff, setHandingOff] = React.useState(false);
+  const [addItemOpen, setAddItemOpen] = React.useState(false);
+  const [accessOpen, setAccessOpen] = React.useState(false);
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [discardKey, setDiscardKey] = React.useState(0);
+  const docked = useDockedTestPanel();
+  const editorParts = useEditorParts();
+
+  // A prefilled system gets its name once the systems list is in.
+  React.useEffect(() => {
+    setStaged((current) => {
+      const unnamed = Object.values(current.rows).filter((row) => !row.systemName);
+      if (unnamed.length === 0 || systems.length === 0) return current;
+      const rows = { ...current.rows };
+      for (const row of unnamed) rows[row.systemId] = { ...row, systemName: systemName(row.systemId) };
+      return { ...current, rows };
+    });
+  }, [systems, systemName]);
+
+  // Sections open on load: in edit, the ones holding non-default values.
+  const expandedSeeded = React.useRef(handoff !== undefined);
+  React.useEffect(() => {
+    if (expandedSeeded.current) return;
+    if (mode === "edit" && (!editor.isSeeded || !assignmentsSettled)) return;
+    expandedSeeded.current = true;
+    setExpanded(initialExpandedSections({ mode, draft, systemCount: serverRows.length }));
+  }, [mode, editor.isSeeded, assignmentsSettled, draft, serverRows.length]);
+
+  // Deep links: `#hc-section-more` (and other editor anchors), or a `?node=`
+  // of the former tree editor, which is rewritten to its anchor (old links
+  // keep working). Applied once the sections are seeded.
+  const [deepLinkSystemId, setDeepLinkSystemId] = React.useState<string>();
+  const deepLinkApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (deepLinkApplied.current || !expandedSeeded.current) return;
+    if (mode === "edit" && (!editor.isSeeded || !assignmentsSettled)) return;
+    deepLinkApplied.current = true;
+    const node = searchParams.get("node");
+    const link = resolveEditorDeepLink({ hash: location.hash, node });
+    if (node !== null) {
+      const rest = new URLSearchParams(searchParams);
+      rest.delete("node");
+      const query = rest.toString();
+      void navigate(
+        `${location.pathname}${query ? `?${query}` : ""}${link ? `#${link.anchor}` : location.hash}`,
+        { replace: true, state: location.state },
+      );
+    }
+    if (!link) return;
+    setExpanded((current) => (current.includes(link.section) ? current : [...current, link.section]));
+    if (link.systemId) setDeepLinkSystemId(link.systemId);
+    requestAnimationFrame(() => scrollToAnchor(link.anchor));
+  }, [mode, editor.isSeeded, assignmentsSettled, searchParams, location.hash, location.pathname, location.state, navigate]);
+
+  const updateDraft = React.useCallback(
+    (change: (previous: EditorDraft) => EditorDraft) => setForm((previous) => withDerivedName(change(previous))),
+    [setForm],
+  );
+
+  // --- Type ------------------------------------------------------------------------
+  const choices = React.useMemo(() => typeChoices({ strategies }), [strategies]);
+  const draftRef = React.useRef(draft);
+  draftRef.current = draft;
+  const pickType = React.useCallback(
+    async (choice: Pick<TypeChoice, "strategyId" | "templateId" | "label">) => {
+      const nextStrategy = strategies.find((candidate) => candidate.id === choice.strategyId);
+      if (!nextStrategy) return;
+      const collectorDefs =
+        nextStrategy.id === draftRef.current.strategyId && collectorsLoaded
+          ? availableCollectors
+          : await healthCheckClient.getCollectors.call({ strategyId: nextStrategy.id });
+      const previous = draftRef.current;
+      const change = applyType({
+        draft: previous,
+        strategy: nextStrategy,
+        template: findTemplate({ strategy: nextStrategy, templateId: choice.templateId }),
+        collectorDefs,
+        newId: () => crypto.randomUUID(),
+      });
+      setForm(withDerivedName(change.draft));
+      if (previous.strategyId && (change.strategyChanged || change.removedItems.length > 0)) {
+        const removed = change.removedItems
+          .map((entry) => collectorDefs.find((def) => def.id === entry.collectorId)?.displayName ?? entry.collectorId)
+          .join(", ");
+        setTypeUndo({
+          previous,
+          message: `Changed to ${choice.label}.${removed ? ` Removed: ${removed}.` : ""}`,
+        });
+      } else {
+        setTypeUndo(undefined);
+      }
+      if (!previous.strategyId) {
+        setExpanded((current) => [
+          ...new Set([...current, ...initialExpandedSections({ mode: "create", draft: change.draft, systemCount: 1 })]),
+        ]);
+      }
+    },
+    [strategies, collectorsLoaded, availableCollectors, healthCheckClient, setForm],
+  );
+
+  // Create prefill: the quick start's draft, or a type picked elsewhere (`?strategy=`).
+  const prefillApplied = React.useRef(false);
+  React.useEffect(() => {
+    if (prefillApplied.current || mode !== "create" || !strategiesLoaded) return;
+    prefillApplied.current = true;
+    const { quickStart, strategyId } = prefill;
+    if (quickStart) {
+      void healthCheckClient.getCollectors.call({ strategyId: quickStart.strategyId }).then((collectorDefs) => {
+        setForm(withDerivedName(draftFromQuickStart({ quickStart, collectorDefs, newId: () => crypto.randomUUID() })));
+        setExpanded(["what", "where"]);
+      });
+      return;
+    }
+    if (strategyId) {
+      const first = choices.find((choice) => choice.strategyId === strategyId);
+      if (first) void pickType(first);
+    }
+  }, [mode, strategiesLoaded, prefill, healthCheckClient, setForm, choices, pickType]);
+
+  // --- Systems -----------------------------------------------------------------------
+  const defaults: AssignmentDefaults = draft.assignmentDefaults;
+  const dirtySystemIds = React.useMemo(
+    () => new Set(editorParts.dirty.flatMap((part) => (part.systemId ? [part.systemId] : []))),
+    [editorParts.dirty],
+  );
+  const rowViews = React.useMemo(
+    () => stagedSystemRows({ server: serverRows, staged, defaults, dirtySystemIds }),
+    [serverRows, staged, defaults, dirtySystemIds],
+  );
+  const { canAccess: canManageSystem } = accessApi.useResourceAccess({
+    accessRule: catalogAccess.system.manage,
+    objectType: catalogResourceTypes.system,
+    resourceIds: React.useMemo(() => serverRows.map((row) => row.systemId), [serverRows]),
+  });
+  const newSystemIds = React.useMemo(
+    () => new Set(rowViews.filter((view) => view.isNew).map((view) => view.row.systemId)),
+    [rowViews],
+  );
+  const systemReadOnlyReason = React.useCallback(
+    (systemId: string): string | undefined => {
+      if (provenanceLocks.getLock({ kind: "System", entityId: systemId }).isLocked) {
+        return "This system is managed in Git, so its settings are read-only here.";
+      }
+      if (!newSystemIds.has(systemId) && !canManageSystem(systemId)) {
+        return "You cannot change this system's settings.";
+      }
+      return undefined;
+    },
+    [provenanceLocks, newSystemIds, canManageSystem],
+  );
+
+  // --- Read-only state --------------------------------------------------------------
+  const strategyMissing = mode === "edit" && !!draft.strategyId && strategiesLoaded && !strategy;
+  const checkReadOnly = mode === "edit" && (isLocked || !configPlaneReader || !canManageConfigInstance || strategyMissing);
+  const createBlocked = mode === "create" && !createConfiguration.accessLoading && !canCreateConfig;
+
+  // --- Test ---------------------------------------------------------------------------
+  const testContext: TestContext =
+    testContextChoice ??
+    defaultTestContext({ systemIds: rowViews.map((view) => view.row.systemId), environments: environmentList });
+  const fingerprint = sampleFingerprint({
+    strategyId: draft.strategyId,
+    strategyConfig: draft.strategyConfig,
+    collectors: draft.collectors,
+    context: testContext,
+  });
+  const sampleStale = testRun !== undefined && testRun.fingerprint !== fingerprint;
+  const viewerKinds = React.useMemo(
+    () => draftViewerKinds({ entries: draft.collectors, collectors: availableCollectors }),
+    [draft.collectors, availableCollectors],
+  );
+  const renderCustomView = useCollectorCustomView({ result: testRun?.result, viewerKinds });
+  const canTest = !!draft.strategyId && configPlaneReader && testNow.allowed && strategyConfigValid;
+  const runTest = React.useCallback(() => {
+    if (!draft.strategyId || !canTest) return;
+    setShowAllIssues(true);
+    setTestError(undefined);
+    setPickMessage(undefined);
+    const context = testContext;
+    const runFingerprint = fingerprint;
+    testNow.mutate(
+      {
+        strategyId: draft.strategyId,
+        config: draft.strategyConfig,
+        collectors: draft.collectors,
+        ...(configurationId ? { existingConfigurationId: configurationId } : {}),
+        ...(context.systemId ? { systemId: context.systemId } : {}),
+        ...(context.environmentId ? { environmentId: context.environmentId } : {}),
+        ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
+      },
+      {
+        onSuccess: (result) => setTestRun({ result, testedAt: Date.now(), fingerprint: runFingerprint, context }),
+        onError: (error) => setTestError(error.message),
+      },
+    );
+  }, [draft, canTest, testContext, fingerprint, testNow, configurationId]);
+
+  const assertableOf = React.useCallback(
+    (entryId: string) => {
+      const entry = draft.collectors.find((candidate) => candidate.id === entryId);
+      return availableCollectors.find((def) => def.id === entry?.collectorId)?.result.assertable ?? [];
+    },
+    [draft.collectors, availableCollectors],
+  );
+  const entryIds = React.useMemo(() => draft.collectors.map((entry) => entry.id), [draft.collectors]);
+  const describePick = React.useCallback(
+    (pick: ResultPick) =>
+      describePickedRule({ pick, entryIds, assertableOf }) ?? "This value is not on a check item",
+    [entryIds, assertableOf],
+  );
+  const onPick = React.useCallback(
+    (pick: ResultPick) => {
+      if (checkReadOnly) return;
+      const made = ruleFromPick({
+        pick,
+        entryIds,
+        itemsOf: (entryId) => draft.collectors.find((entry) => entry.id === entryId)?.assertions ?? [],
+        assertableOf,
+      });
+      if (!made) {
+        setPickMessage("That value is not on a check item. Pick a value of a check item.");
+        return;
+      }
+      updateDraft((previous) => ({
+        ...previous,
+        collectors: previous.collectors.map((entry) =>
+          entry.id === made.entryId ? { ...entry, assertions: appendRule({ items: entry.assertions ?? [], rule: made.rule }) } : entry,
+        ),
+      }));
+      setHighlight({ entryId: made.entryId, ruleId: made.rule.id ?? "" });
+      setExpanded((current) => (current.includes("rules") ? current : [...current, "rules"]));
+      setPickMessage(`Added a rule: ${describePick(pick)}.`);
+    },
+    [checkReadOnly, entryIds, draft.collectors, assertableOf, updateDraft, describePick],
+  );
+
+  // --- Template preview -------------------------------------------------------------
+  const previewSystem = systems.find((system) => system.id === testContext.systemId);
+  const previewEnvironment = environmentList.find((environment) => environment.id === testContext.environmentId);
+  const templatePreviewContext = React.useMemo(() => {
+    if (!previewSystem && !previewEnvironment) return;
+    return buildTemplatePreviewContext({
+      environmentFields: environmentToPreviewFields(previewEnvironment),
+      check: { id: configurationId ?? "new", name: draft.name || "Health check", intervalSeconds: draft.intervalSeconds },
+      ...(previewSystem
+        ? { system: { id: previewSystem.id, name: previewSystem.name, metadata: previewSystem.metadata ?? {} } }
+        : {}),
+    });
+  }, [previewSystem, previewEnvironment, configurationId, draft.name, draft.intervalSeconds]);
+  const templateCompletionProvider = React.useMemo(
+    () =>
+      createReferenceCompletionProvider(
+        buildHealthCheckTemplateProperties({
+          environmentFields: environmentToPreviewFields(previewEnvironment),
+          ...(previewSystem?.metadata ? { systemFields: previewSystem.metadata } : {}),
+        }),
+      ),
+    [previewEnvironment, previewSystem],
+  );
+  const formHost = React.useMemo(() => ({ hostValues: draft.strategyConfig }), [draft.strategyConfig]);
+  const strategyConfigKey = React.useMemo(() => JSON.stringify(draft.strategyConfig), [draft.strategyConfig]);
+
+  // --- Issues --------------------------------------------------------------------------
+  const writes = React.useMemo(
+    () => systemWrites({ server: serverRows, staged, configurationId: configurationId ?? "" }),
+    [serverRows, staged, configurationId],
+  );
+  const needsManagedSystem =
+    mode === "create" && !configurationId && createBlocked && !writes.some((write) => write.kind === "associate");
+  const missingItemIds =
+    strategy && collectorsLoaded
+      ? draft.collectors
+          .filter((entry) => !availableCollectors.some((def) => def.id === entry.collectorId))
+          .map((entry) => entry.id)
+      : [];
+  const issues = editorIssues({
+    mode,
+    draft,
+    strategyConfigValid,
+    itemConfigValid,
+    itemRulesValid,
+    itemLabel: (entryId) => {
+      const entry = draft.collectors.find((candidate) => candidate.id === entryId);
+      return availableCollectors.find((def) => def.id === entry?.collectorId)?.displayName ?? "Check item";
+    },
+    strategyMissing,
+    missingItemIds,
+    needsManagedSystem,
+  });
+  const issueCounts = issuesBySection({ issues, revealed: showAllIssues });
+
+  // --- Dirty and guard -----------------------------------------------------------------
+  const configDirty = mode === "create" && !configurationId ? !!draft.strategyId : editor.dirty;
+  const dirty =
+    configDirty ||
+    Object.keys(staged.rows).length > 0 ||
+    staged.removed.length > 0 ||
+    editorParts.dirty.length > 0;
+  useUnsavedChangesGuard({
+    dirty: dirty && !handingOff,
+    prompt: {
+      title: "Discard unsaved changes?",
+      description: "You have unsaved changes to this health check. Leaving now discards them.",
+      confirmLabel: "Discard changes",
+    },
+  });
+
+  const jumpTo = React.useCallback((anchor: string) => {
+    const section = EDITOR_SECTIONS.find((candidate) => anchor === sectionAnchor(candidate));
+    if (section) {
+      setExpanded((current) => (current.includes(section) ? current : [...current, section]));
+    }
+    requestAnimationFrame(() => scrollToAnchor(anchor));
+  }, []);
+
+  // --- Save --------------------------------------------------------------------------
+  const payload = (value: EditorDraft): CreateHealthCheckConfiguration => ({
+    name: value.name.trim(),
+    strategyId: value.strategyId ?? "",
+    config: value.strategyConfig,
+    intervalSeconds: value.intervalSeconds,
+    collectors: value.collectors,
+    assignmentDefaults: value.assignmentDefaults,
+  });
+
+  const runStep = async ({ step, id }: { step: SaveStep; id: string | undefined }): Promise<string | void> => {
+    const body = payload(draft);
+    switch (step.kind) {
+      case "createConfig": {
+        try {
+          const created = await createConfiguration.mutateAsync({ ...body, ...(ownerTeamId ? { teamId: ownerTeamId } : {}) });
+          return created.id;
+        } catch (error) {
+          const inline = teamCreateErrorMessage(error);
+          if (inline) setOwnerTeamError(inline);
+          throw error;
+        }
+      }
+      case "createAndAssign": {
+        const { configurationId: _unused, ...assignment } = step.write.body;
+        const created = await createAndAssign.mutateAsync({
+          ...assignment,
+          configuration: body,
+          systemId: step.write.systemId,
+        });
+        return created.id;
+      }
+      case "updateConfig": {
+        await updateConfiguration.mutateAsync({ id: id ?? "", body });
+        return;
+      }
+      case "system": {
+        const { write } = step;
+        const configurationIdForWrite = id ?? "";
+        if (write.kind === "disassociate") {
+          await disassociateSystem.mutateAsync({ systemId: write.systemId, configurationId: configurationIdForWrite });
+          return;
+        }
+        if (write.kind === "associate") {
+          await associateSystem.mutateAsync({
+            systemId: write.systemId,
+            body: { ...write.body, configurationId: configurationIdForWrite },
+          });
+          if (write.retention) {
+            await updateRetention.mutateAsync({
+              systemId: write.systemId,
+              configurationId: configurationIdForWrite,
+              retentionConfig: write.retention,
+            });
+          }
+          return;
+        }
+        await updateRetention.mutateAsync({
+          systemId: write.systemId,
+          configurationId: configurationIdForWrite,
+          retentionConfig: write.retention,
+        });
+        return;
+      }
+      case "part": {
+        const part = editorParts.dirty.find((candidate) => candidate.id === step.partId);
+        if (part) await part.save({ configurationId: id ?? "" });
+        return;
+      }
+    }
+  };
+
+  const save = async () => {
+    if (saving) return;
+    setShowAllIssues(true);
+    setOwnerTeamError(null);
+    if (issues.length > 0) {
+      const sections = [...new Set(issues.map((issue) => issue.section))];
+      setExpanded((current) => [...new Set([...current, ...sections])]);
+      const first = issues[0];
+      if (first) requestAnimationFrame(() => scrollToAnchor(first.anchor));
+      return;
+    }
+    const steps = buildSavePlan({
+      configurationId,
+      configDirty,
+      canCreateConfig,
+      systemWrites: writes,
+      parts: editorParts.dirty,
+    });
+    if (steps.length === 0) {
+      toast.info("Nothing to save.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const outcome = await executeSavePlan({
+        steps,
+        configurationId,
+        run: ({ step, configurationId: id }) => runStep({ step, id }),
+      });
+      setResults(outcome.results);
+      if (outcome.aborted) return;
+      editor.markSaved();
+      const savedSystems = new Set(
+        outcome.results.filter((result) => result.ok && result.key.startsWith("system:")).map((result) => result.key.slice(7)),
+      );
+      // createAndAssign wrote its system with the check.
+      for (const step of steps) if (step.kind === "createAndAssign") savedSystems.add(step.write.systemId);
+      const remaining: StagedSystems = {
+        rows: Object.fromEntries(Object.entries(staged.rows).filter(([id]) => !savedSystems.has(id))),
+        removed: staged.removed.filter((id) => !savedSystems.has(id)),
+      };
+      setStaged(remaining);
+      const failed = outcome.results.filter((result) => !result.ok);
+      if (failed.length === 0) toast.success(mode === "create" ? "Health check created" : "Health check saved");
+      const newId = outcome.configurationId;
+      if (!routeConfigId && newId) {
+        setCreatedId(newId);
+        // A plugin part keeps its unsaved state only while this page is
+        // mounted, so stay here until every part saved; retries update.
+        if (!failed.some((result) => result.key.startsWith("part:"))) {
+          stashEditorHandoff({
+            configurationId: newId,
+            handoff: {
+              staged: remaining,
+              results: outcome.results,
+              expanded,
+              showAllIssues: true,
+              ...(testRun ? { test: testRun } : {}),
+            },
+          });
+          setHandingOff(true);
+          setTimeout(() => navigate(resolveRoute(healthcheckRoutes.routes.edit, { configId: newId }), { replace: true }), 0);
+        }
+      }
+    } catch (error) {
+      setResults([{ key: "config", label: "Check", ok: false, message: extractErrorMessage(error, "Could not save") }]);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const discard = async () => {
+    const ok = await confirm({
+      title: "Discard your changes?",
+      description: "Everything you changed since the last save is lost.",
+      confirmLabel: "Discard changes",
+      variant: "warning",
+    });
+    if (!ok) return;
+    editor.reset();
+    setStaged(NO_STAGED_SYSTEMS);
+    setResults([]);
+    setTypeUndo(undefined);
+    setDiscardKey((key) => key + 1);
+  };
+
+  // Keyboard: Ctrl/Cmd+S saves, Ctrl/Cmd+Enter tests.
+  const saveRef = React.useRef(save);
+  saveRef.current = save;
+  const runTestRef = React.useRef(runTest);
+  runTestRef.current = runTest;
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const shortcut = editorShortcut(event);
+      if (!shortcut) return;
+      // Capture phase + stopPropagation: the focused control must not ALSO
+      // act on the key (a focused Radix Select opens on Enter whatever the
+      // modifiers, so Cmd+Enter in the Test drawer used to pop its picker).
+      event.preventDefault();
+      event.stopPropagation();
+      if (shortcut === "save") void saveRef.current();
+      else runTestRef.current();
+    };
+    globalThis.addEventListener("keydown", onKey, { capture: true });
+    return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
+  }, []);
+
+  // --- Pause / resume (applies now, not part of Save) --------------------------------
+  const togglePaused = async () => {
+    if (!routeConfigId || !savedConfig) return;
+    const pausing = !savedConfig.paused;
+    const ok = await confirm({
+      title: pausing ? "Pause this check now?" : "Resume this check now?",
+      description: pausing
+        ? "It stops running on every system right away. Unsaved changes on this page stay unsaved."
+        : "It runs again on every assigned system right away. Unsaved changes on this page stay unsaved.",
+      confirmLabel: pausing ? "Pause now" : "Resume now",
+      variant: "warning",
+    });
+    if (!ok) return;
+    if (pausing) pauseConfiguration.mutate({ id: routeConfigId });
+    else resumeConfiguration.mutate({ id: routeConfigId });
+  };
+
+  // --- Slots --------------------------------------------------------------------------
+  const sectionSlotContext = React.useMemo(
+    () =>
+      draft.strategyId
+        ? {
+            ...(configurationId ? { configurationId } : {}),
+            strategyId: draft.strategyId,
+            readOnly: checkReadOnly,
+            registerPart: editorParts.registerPart,
+          }
+        : undefined,
+    [configurationId, draft.strategyId, checkReadOnly, editorParts.registerPart],
+  );
+
+  // --- Loading / not found -------------------------------------------------------------
+  if (mode === "edit" && editor.isLoading) {
+    return (
+      <PageLayout title="Edit health check" loading>
+        <div />
+      </PageLayout>
+    );
+  }
+  if (mode === "edit" && !savedConfig) {
+    return (
+      <PageLayout title="Health check not found" subtitle="The requested health check could not be found.">
+        <p className="py-12 text-center text-muted-foreground">It may have been deleted.</p>
+      </PageLayout>
+    );
+  }
+
+  const typePicked = !!draft.strategyId;
+  const visibleSections: EditorSectionId[] = typePicked ? [...EDITOR_SECTIONS] : ["what"];
+  const isExpanded = (section: EditorSectionId) => expanded.includes(section);
+  const setSectionExpanded = (section: EditorSectionId) => (open: boolean) =>
+    setExpanded((current) => (open ? [...new Set([...current, section])] : current.filter((id) => id !== section)));
+  const selectedChoiceKey = draft.strategyId
+    ? draft.templateId
+      ? `${draft.strategyId}:${draft.templateId}`
+      : (choices.find((choice) => choice.strategyId === draft.strategyId)?.key ?? draft.strategyId)
+    : undefined;
+  const itemLabel = (entry: CollectorConfigEntry) =>
+    availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ?? entry.collectorId;
+  const ruleCount = draft.collectors.reduce((sum, entry) => sum + (entry.assertions?.length ?? 0), 0);
+  const assignedNames = rowViews.map((view) => view.row.systemName);
+  const summary = typePicked
+    ? [
+        ...describeHealthCheckDraft({
+          name: draft.name || "Unnamed check",
+          strategyLabel: strategy?.displayName ?? draft.strategyId ?? "",
+          intervalSeconds: draft.intervalSeconds,
+          collectors: draft.collectors,
+          collectorInfo: (collectorId) => {
+            const def = availableCollectors.find((candidate) => candidate.id === collectorId);
+            return def ? { label: def.displayName, assertable: def.result.assertable } : undefined;
+          },
+          assignmentDefaults: defaults,
+          systemNames: assignedNames,
+          satelliteName: (id) => satellites.find((satellite) => satellite.id === id)?.name,
+        }),
+        ...describeStagedSystems({ server: serverRows, staged }),
+      ]
+    : [];
+  const verdictLine = testRun
+    ? `Last test ${testRun.result.verdict}${sampleStale ? " (before your latest changes)" : ""}.`
+    : undefined;
+  const systemManagerOnly = mode === "edit" && !configAccessLoading && !configPlaneReader;
+  const footerReadOnly =
+    mode === "create" && createBlocked && !configPlaneReader
+      ? "You cannot create health checks."
+      : undefined;
+
+  const testPanel = (
+    <TestPanel
+      context={testContext}
+      onContextChange={setTestContextChoice}
+      systems={[
+        ...rowViews.map((view) => ({ id: view.row.systemId, name: view.row.systemName })),
+        ...systems
+          .filter((system) => !rowViews.some((view) => view.row.systemId === system.id))
+          .map((system) => ({ id: system.id, name: system.name })),
+      ]}
+      environments={environmentList.filter(
+        (environment) => !!testContext.systemId && environment.systemIds.includes(testContext.systemId),
+      )}
+      satellites={satellites}
+      result={testRun?.result}
+      testedAt={testRun?.testedAt}
+      stale={sampleStale}
+      running={testNow.isPending}
+      error={testError}
+      canRun={canTest}
+      {...(canTest
+        ? {}
+        : {
+            disabledReason: typePicked
+              ? testNow.allowed
+                ? "Fix the check type's settings first."
+                : "You cannot test health checks."
+              : "Choose what to check first.",
+          })}
+      onRun={runTest}
+      onPick={onPick}
+      describePick={describePick}
+      pickMessage={pickMessage}
+      {...(renderCustomView ? { renderCustomView } : {})}
+    />
+  );
+
+  return (
+    <PageLayout
+      title={mode === "edit" ? draft.name || "Health check" : "New health check"}
+      subtitle={strategy?.displayName ?? "Choose what to check, where it runs and when it alerts."}
+      maxWidth="full"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {routeConfigId && (
+            <FollowButton target={healthCheckTarget} resourceKey={routeConfigId} label={draft.name || routeConfigId} />
+          )}
+          {routeConfigId && savedConfig && canManageConfigInstance && configPlaneReader && !isLocked && (
+            <Button variant="outline" onClick={() => void togglePaused()} title="Applies now, not with Save">
+              {savedConfig.paused ? (
+                <Play className="mr-2 h-4 w-4" aria-hidden />
+              ) : (
+                <Pause className="mr-2 h-4 w-4" aria-hidden />
+              )}
+              {savedConfig.paused ? "Resume" : "Pause"}
+            </Button>
+          )}
+          {!docked && typePicked && (
+            <Button variant="outline" onClick={() => setDrawerOpen(true)}>
+              <FlaskConical className="mr-2 h-4 w-4" aria-hidden />
+              Test
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {isLocked && provenance && <GitOpsLockBanner provenance={provenance} />}
+        {systemManagerOnly && (
+          <Alert variant="info">
+            <AlertIcon>
+              <ShieldAlert className="h-4 w-4" />
+            </AlertIcon>
+            <AlertContent>
+              <AlertTitle>You manage this check&apos;s systems</AlertTitle>
+              <AlertDescription>
+                The check itself (what it checks, its rules and schedule) is managed by its owning team and reads as-is
+                here. The settings of the systems you manage are yours to change.
+              </AlertDescription>
+            </AlertContent>
+          </Alert>
+        )}
+        {mode === "edit" && routeConfigId && !configAccessLoading && configPlaneReader && !canManageConfigInstance && (
+          <MissingAccessNotice
+            subject="this health check"
+            action="edit"
+            resourceType={healthCheckResourceTypes.configuration}
+            resourceId={routeConfigId}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: serverRows.map((row) => row.systemId),
+              kind: "configuration",
+            }}
+          />
+        )}
+        {mode === "edit" && assignmentsSettled && serverRows.length === 0 && (
+          <Alert variant="warning">
+            <AlertIcon>
+              <Unplug className="h-4 w-4" />
+            </AlertIcon>
+            <AlertContent>
+              <AlertTitle>This check is not running</AlertTitle>
+              <AlertDescription>
+                A health check runs only on the systems it is assigned to.{" "}
+                <button
+                  type="button"
+                  className="underline underline-offset-2 hover:no-underline"
+                  onClick={() => jumpTo("hc-systems")}
+                >
+                  Add a system
+                </button>{" "}
+                to start it.
+              </AlertDescription>
+            </AlertContent>
+          </Alert>
+        )}
+        {savedConfig?.paused && (
+          <Alert variant="info">
+            <AlertIcon>
+              <Pause className="h-4 w-4" />
+            </AlertIcon>
+            <AlertContent>
+              <AlertTitle>This check is paused</AlertTitle>
+              <AlertDescription>It does not run on any system until you resume it.</AlertDescription>
+            </AlertContent>
+          </Alert>
+        )}
+
+        <div className="flex gap-6">
+          {typePicked && <SectionIndex visible={visibleSections} issues={issueCounts} onJump={(section) => jumpTo(sectionAnchor(section))} />}
+          <div className="min-w-0 flex-1 space-y-4">
+            <FormHostProvider value={formHost}>
+              {/* 1. What to check */}
+              <EditorSection
+                id="what"
+                expanded={isExpanded("what")}
+                onExpandedChange={setSectionExpanded("what")}
+                issueCount={issueCounts.what}
+                summary={
+                  typePicked
+                    ? `${strategy?.displayName ?? draft.strategyId}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
+                    : "Choose what to check"
+                }
+              >
+                {mode === "create" && !configurationId ? (
+                  <div className="space-y-2">
+                    <TypeChips
+                      choices={choices}
+                      selectedKey={selectedChoiceKey}
+                      onPick={(choice) => void pickType(choice)}
+                      disabled={!configPlaneReader && !createBlocked}
+                    />
+                    {typeUndo && (
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
+                        {typeUndo.message}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setForm(typeUndo.previous);
+                            setTypeUndo(undefined);
+                          }}
+                        >
+                          Undo
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm">
+                    <span className="text-muted-foreground">Type: </span>
+                    <span className="font-medium">{strategy?.displayName ?? draft.strategyId}</span>
+                    {strategy?.description && <span className="text-muted-foreground"> - {strategy.description}</span>}
+                  </p>
+                )}
+                {typePicked && (
+                  <>
+                    {strategy?.setupInstructions && (
+                      <details className="rounded-md border border-border bg-surface-inset">
+                        <summary className="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-sm font-medium">
+                          <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden />
+                          Setup guide
+                        </summary>
+                        <div className="border-t border-border px-3 py-2 text-sm">
+                          <MarkdownBlock size="sm">{strategy.setupInstructions}</MarkdownBlock>
+                        </div>
+                      </details>
+                    )}
+                    {strategy?.configSchema && (
+                      <fieldset id="hc-strategy-config" disabled={checkReadOnly} className="min-w-0 scroll-mt-20">
+                        <DynamicForm
+                          key={`strategy-${discardKey}`}
+                          schema={strategy.configSchema}
+                          value={draft.strategyConfig}
+                          idPrefix="hc-strategy"
+                          showInlineErrors={showAllIssues}
+                          onChange={(strategyConfig) => updateDraft((previous) => ({ ...previous, strategyConfig }))}
+                          onValidChange={setStrategyConfigValid}
+                          templatePreviewContext={schemaHasTemplatableFields(strategy.configSchema) ? templatePreviewContext : undefined}
+                          templateCompletionProvider={templateCompletionProvider}
+                          templatableFieldsOnly
+                          keepExistingSecretFields={
+                            mode === "edit"
+                              ? (savedConfig?.configuredSecrets?.strategy ?? listSecretFieldKeys(strategy.configSchema))
+                              : []
+                          }
+                        />
+                      </fieldset>
+                    )}
+                    <fieldset disabled={checkReadOnly} className="min-w-0 max-w-xl">
+                      <DynamicForm
+                        schema={nameSchema}
+                        value={{ name: draft.name }}
+                        idPrefix="hc-name"
+                        showInlineErrors={showAllIssues}
+                        onChange={(next) => {
+                          const name = typeof next.name === "string" ? next.name : "";
+                          updateDraft((previous) => withEditedName({ draft: previous, name }));
+                        }}
+                      />
+                      {!draft.nameEdited && draft.name && (
+                        <p className="mt-1 text-xs text-muted-foreground">Named after the target until you type a name.</p>
+                      )}
+                    </fieldset>
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-semibold">Check items</h3>
+                      {collectorsLoading && <p className="text-sm text-muted-foreground">Loading check items...</p>}
+                      {draft.collectors.map((entry) => (
+                        <CheckItemCard
+                          key={`${entry.id}-${discardKey}`}
+                          entry={entry}
+                          collectorDef={availableCollectors.find((def) => def.id === entry.collectorId)}
+                          storedSecretKeys={
+                            mode === "edit"
+                              ? savedConfig?.configuredSecrets
+                                ? (savedConfig.configuredSecrets.collectors[entry.id] ?? [])
+                                : undefined
+                              : []
+                          }
+                          onConfigChange={(config) =>
+                            updateDraft((previous) => ({
+                              ...previous,
+                              collectors: previous.collectors.map((candidate) =>
+                                candidate.id === entry.id ? { ...candidate, config } : candidate,
+                              ),
+                            }))
+                          }
+                          onValidChange={(valid) =>
+                            setItemConfigValid((current) => (current[entry.id] === valid ? current : { ...current, [entry.id]: valid }))
+                          }
+                          onRemove={() => {
+                            updateDraft((previous) => ({
+                              ...previous,
+                              collectors: previous.collectors.filter((candidate) => candidate.id !== entry.id),
+                            }));
+                            setItemConfigValid(({ [entry.id]: _config, ...rest }) => rest);
+                            setItemRulesValid(({ [entry.id]: _rules, ...rest }) => rest);
+                          }}
+                          removable
+                          onPick={onPick}
+                          readOnly={checkReadOnly}
+                          showInlineErrors={showAllIssues}
+                          templatePreviewContext={templatePreviewContext}
+                          templateCompletionProvider={templateCompletionProvider}
+                          resolversDependencyKey={strategyConfigKey}
+                        />
+                      ))}
+                      {!checkReadOnly && strategy && (
+                        <Button variant="outline" onClick={() => setAddItemOpen(true)}>
+                          <Plus className="mr-2 h-4 w-4" aria-hidden />
+                          Also check
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </EditorSection>
+            </FormHostProvider>
+
+            {typePicked && (
+              <>
+                {/* 2. Rules */}
+                <EditorSection
+                  id="rules"
+                  expanded={isExpanded("rules")}
+                  onExpandedChange={setSectionExpanded("rules")}
+                  issueCount={issueCounts.rules}
+                  summary={`${ruleCount} rule${ruleCount === 1 ? "" : "s"} across ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`}
+                >
+                  {draft.collectors.length === 0 && (
+                    <p className="text-sm text-muted-foreground">Add a check item to write rules for it.</p>
+                  )}
+                  {draft.collectors.map((entry) => {
+                    const def = availableCollectors.find((candidate) => candidate.id === entry.collectorId);
+                    const values = sampleValuesFor({ result: testRun?.result, entryId: entry.id });
+                    return (
+                      <div key={`${entry.id}-${discardKey}`} id={`hc-rules-${entry.id}`} className="scroll-mt-20 space-y-2">
+                        <h3 className="text-sm font-semibold">{itemLabel(entry)}</h3>
+                        <RuleEditor
+                          assertable={def?.result.assertable ?? []}
+                          value={entry.assertions ?? []}
+                          onChange={(assertions) =>
+                            updateDraft((previous) => ({
+                              ...previous,
+                              collectors: previous.collectors.map((candidate) =>
+                                candidate.id === entry.id ? { ...candidate, assertions } : candidate,
+                              ),
+                            }))
+                          }
+                          showAllIssues={showAllIssues}
+                          onValidChange={(valid) =>
+                            setItemRulesValid((current) => (current[entry.id] === valid ? current : { ...current, [entry.id]: valid }))
+                          }
+                          {...(values ? { sample: { values, stale: sampleStale } } : {})}
+                          readOnly={checkReadOnly}
+                          {...(highlight?.entryId === entry.id ? { highlightRuleId: highlight.ruleId } : {})}
+                          {...(def ? { defaults: def.result.defaults } : {})}
+                          idPrefix={`hc-rules-${entry.id}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </EditorSection>
+
+                {/* 3. Where it runs */}
+                <EditorSection
+                  id="where"
+                  expanded={isExpanded("where")}
+                  onExpandedChange={setSectionExpanded("where")}
+                  issueCount={issueCounts.where}
+                  summary={`${rowViews.length === 0 ? "No systems" : assignedNames.join(", ")}, every ${formatDuration({ ms: draft.intervalSeconds * 1000 })}`}
+                >
+                  <WhereItRunsSection
+                    rows={rowViews}
+                    defaults={defaults}
+                    onDefaultsChange={(assignmentDefaults) => updateDraft((previous) => ({ ...previous, assignmentDefaults }))}
+                    intervalSeconds={draft.intervalSeconds}
+                    onIntervalChange={(intervalSeconds) => updateDraft((previous) => ({ ...previous, intervalSeconds }))}
+                    onIntervalValidChange={() => {}}
+                    showInlineErrors={showAllIssues}
+                    environments={environmentList}
+                    satellites={satellites}
+                    platformNotificationPolicy={platformNotificationPolicy}
+                    checkReadOnly={checkReadOnly}
+                    canAddSystems
+                    readOnlyReason={systemReadOnlyReason}
+                    configurationId={configurationId}
+                    registerPart={editorParts.registerPart}
+                    {...(deepLinkSystemId ? { initialOpenSystemId: deepLinkSystemId } : {})}
+                    systemName={systemName}
+                    onAdd={({ id, name }) => setStaged((current) => stageAdd({ staged: current, server: serverRows, systemId: id, systemName: name }))}
+                    onRowChange={(row) => setStaged((current) => stageRow({ staged: current, server: serverRows, row }))}
+                    onRemove={(systemId) => setStaged((current) => stageRemove({ staged: current, server: serverRows, systemId }))}
+                  />
+                </EditorSection>
+
+                {/* 4. Alerting */}
+                <EditorSection
+                  id="alerting"
+                  expanded={isExpanded("alerting")}
+                  onExpandedChange={setSectionExpanded("alerting")}
+                  issueCount={issueCounts.alerting}
+                  summary={describeThresholds({ thresholds: defaults.stateThresholds, intervalSeconds: draft.intervalSeconds })}
+                >
+                  <AlertingSection
+                    defaults={defaults}
+                    onChange={(assignmentDefaults) => updateDraft((previous) => ({ ...previous, assignmentDefaults }))}
+                    intervalSeconds={draft.intervalSeconds}
+                    platformNotificationPolicy={platformNotificationPolicy}
+                    readOnly={checkReadOnly}
+                  />
+                </EditorSection>
+
+                {/* 5. More */}
+                <EditorSection
+                  id="more"
+                  expanded={isExpanded("more")}
+                  onExpandedChange={setSectionExpanded("more")}
+                  issueCount={issueCounts.more}
+                  summary={defaults.retentionConfig ? "Custom data retention" : "Platform default data retention"}
+                >
+                  <RetentionDefault
+                    defaults={defaults}
+                    onChange={(assignmentDefaults) => updateDraft((previous) => ({ ...previous, assignmentDefaults }))}
+                    readOnly={checkReadOnly}
+                  />
+                  {configPlaneReader && (
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-semibold">Ownership</h3>
+                      {configurationId ? (
+                        <Button variant="outline" onClick={() => setAccessOpen(true)}>
+                          <Users className="mr-2 h-4 w-4" aria-hidden />
+                          Manage access
+                        </Button>
+                      ) : (
+                        <TeamOwnershipPicker
+                          value={ownerTeamId}
+                          onChange={(teamId) => {
+                            setOwnerTeamId(teamId);
+                            setOwnerTeamError(null);
+                          }}
+                          allowGlobal={canManageGlobal}
+                          error={ownerTeamError}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {sectionSlotContext && (
+                    <ExtensionSlot key={discardKey} slot={HealthCheckEditorSectionSlot} context={sectionSlotContext} />
+                  )}
+                </EditorSection>
+              </>
+            )}
+
+            {typePicked && (
+              <SaveFooter
+                mode={mode}
+                summary={summary}
+                {...(verdictLine ? { verdictLine } : {})}
+                issues={showAllIssues ? issues : []}
+                systemCount={rowViews.filter((view) => view.row.enabled).length}
+                dirty={dirty}
+                saving={saving}
+                results={results}
+                {...(footerReadOnly ? { readOnlyReason: footerReadOnly } : {})}
+                onSave={() => void save()}
+                onDiscard={() => void discard()}
+                onJump={jumpTo}
+              />
+            )}
+          </div>
+          {docked && typePicked && (
+            <DockedTestPanel>{testPanel}</DockedTestPanel>
+          )}
+        </div>
+      </div>
+
+      {!docked && (
+        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <SheetContent size="lg">
+            <SheetHeader>
+              <SheetTitle>Test</SheetTitle>
+              <SheetDescription>Runs the draft once. Nothing is saved.</SheetDescription>
+            </SheetHeader>
+            <SheetBody>{testPanel}</SheetBody>
+          </SheetContent>
+        </Sheet>
+      )}
+
+      <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Also check</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[65vh] overflow-y-auto">
+            <CollectorPicker
+              availableCollectors={availableCollectors}
+              configuredCollectors={draft.collectors}
+              loading={collectorsLoading}
+              strategyId={draft.strategyId ?? ""}
+              onAdd={(collectorId) => {
+                const def = availableCollectors.find((candidate) => candidate.id === collectorId);
+                updateDraft((previous) => ({
+                  ...previous,
+                  collectors: [
+                    ...previous.collectors,
+                    {
+                      id: crypto.randomUUID(),
+                      collectorId,
+                      config: {},
+                      assertions: def ? structuredClone(def.result.defaults) : [],
+                    },
+                  ],
+                }));
+                setAddItemOpen(false);
+              }}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {configurationId && (
+        <Sheet open={accessOpen} onOpenChange={setAccessOpen}>
+          <SheetContent size="lg">
+            <SheetHeader>
+              <SheetTitle>Access</SheetTitle>
+              <SheetDescription>Which teams can see and change this health check. Applies now.</SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              <TeamAccessEditor
+                resourceType={healthCheckResourceTypes.configuration}
+                resourceId={configurationId}
+                compact
+                expanded
+              />
+            </SheetBody>
+          </SheetContent>
+        </Sheet>
+      )}
+    </PageLayout>
+  );
+};
+
+export const HealthCheckEditorPage = wrapInSuspense(HealthCheckEditorPageContent);

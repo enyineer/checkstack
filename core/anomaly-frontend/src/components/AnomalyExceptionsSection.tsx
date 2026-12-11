@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { FormError, SectionHeader, useEditorForm } from "@checkstack/ui";
+import { Activity } from "lucide-react";
+import {
+  useEditorPartRegistration,
+  type AssignmentSettingsSectionContext,
+} from "@checkstack/healthcheck-frontend";
+import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  AnomalyApi,
+  PartialAnomalySettingsSchema,
+  type AnomalySettings,
+  type PartialAnomalySettings,
+} from "@checkstack/anomaly-common";
+import { useAnomalyFields } from "./useAnomalyFields";
+import { checkAnomalySettings } from "./settingsValidation.logic";
+import { withTemplateDefaults } from "./fieldOverrideRow.logic";
+import {
+  anomalyExceptionsPartId,
+  exceptionsFormValues,
+  loadedExceptionSettings,
+  saveAnomalySettingsPart,
+} from "./anomalyEditorPart.logic";
+import {
+  AnomalySettingsForm,
+  type AnomalySettingsFormValues,
+} from "./AnomalySettingsForm";
+
+const DEFAULT_VALUES: AnomalySettingsFormValues = {
+  enabled: true,
+  baselineWindow: "7d",
+  notify: true,
+  fieldOverrides: {},
+};
+
+interface LoadedSettings {
+  assignment: PartialAnomalySettings | null | undefined;
+  template: AnomalySettings | null | undefined;
+}
+
+function toForm(loaded: LoadedSettings): AnomalySettingsFormValues {
+  return exceptionsFormValues(loaded);
+}
+
+/**
+ * "Anomaly exceptions" in the health check editor's per-system sheet: this
+ * system's overrides of the check's anomaly defaults. Saved with the page's
+ * Save (registered as an editor part while it holds changes).
+ */
+export function AnomalyExceptionsSection({
+  configurationId,
+  systemId,
+  readOnly,
+  registerPart,
+}: AssignmentSettingsSectionContext) {
+  const anomalyClient = usePluginClient(AnomalyApi);
+
+  const assignmentQuery = anomalyClient.getAnomalyAssignmentConfig.useQuery(
+    { systemId, configurationId },
+    { gcTime: 0 },
+  );
+  const templateQuery = anomalyClient.getAnomalyConfig.useQuery({
+    configurationId,
+  });
+  // Both endpoints answer `null` when nothing is stored (no exceptions for
+  // this system, no check defaults): that is a loaded state, not "still
+  // loading", or the form would never seed and show the platform defaults.
+  const loaded: LoadedSettings | undefined = loadedExceptionSettings({
+    assignment: assignmentQuery,
+    template: templateQuery,
+  });
+
+  const editor = useEditorForm({
+    data: loaded,
+    // Seeded once per (system, check); a refetch never wipes edits.
+    key: () => `${systemId}:${configurationId}`,
+    toForm,
+    initial: DEFAULT_VALUES,
+  });
+
+  // A per-system row starts from the check's default override, then the
+  // collector default.
+  const availableFields = withTemplateDefaults({
+    fields: useAnomalyFields({ configurationId }),
+    templateOverrides: templateQuery.data?.data?.fieldOverrides,
+  });
+
+  const updateMutation = anomalyClient.updateAnomalyAssignmentConfig.useMutation();
+
+  // After the first save attempt, problems follow the edits live.
+  const [submitted, setSubmitted] = useState(false);
+  const check = checkAnomalySettings({
+    schema: PartialAnomalySettingsSchema,
+    values: editor.form,
+  });
+  const problems = submitted && !check.ok ? check : undefined;
+
+  useEditorPartRegistration({
+    registerPart,
+    id: anomalyExceptionsPartId({ systemId }),
+    label: "Anomaly exceptions",
+    dirty: editor.dirty && !readOnly,
+    save: async ({ configurationId: savedId }) => {
+      await saveAnomalySettingsPart({
+        check,
+        onInvalid: () => setSubmitted(true),
+        persist: async (config) => {
+          await updateMutation.mutateAsync({
+            systemId,
+            configurationId: savedId,
+            config,
+          });
+          editor.markSaved();
+        },
+      });
+    },
+  });
+
+  const isLoading = assignmentQuery.isLoading || templateQuery.isLoading;
+
+  return (
+    <section
+      aria-label="Anomaly exceptions"
+      className="space-y-4 rounded-lg border bg-card p-4"
+    >
+      <SectionHeader
+        className="mb-0"
+        icon={<Activity className="h-5 w-5" />}
+        title="Anomaly exceptions"
+        description="Override the check's anomaly defaults for this system only."
+      />
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading anomaly exceptions...</p>
+      ) : (
+        <AnomalySettingsForm
+          values={editor.form}
+          onChange={(key, value) =>
+            editor.patch({ [key]: value } as Partial<AnomalySettingsFormValues>)
+          }
+          availableFields={availableFields}
+          isLocked={readOnly}
+          variant="assignment"
+          fieldErrors={problems?.fieldErrors}
+        />
+      )}
+      <FormError>{problems?.formError}</FormError>
+    </section>
+  );
+}

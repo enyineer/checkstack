@@ -7,130 +7,6 @@ Slots and extension points owned by `@checkstack/healthcheck-common`, `@checksta
 
 ## Frontend slots
 
-### `healthcheck.assignment.ide.node`
-
-Extension slot for adding per-assignment items to the check editor's Assignment section (one slot mount per assigned system). The context keeps the historic `(systemId, configurationId)` pair; `selectedNode` / `onSelectNode` are ADAPTED per system - an extension sees its own node ids unchanged (e.g. `anomaly:<configId>`), while the editor namespaces them by system so identical extension ids under different systems don't collide. See `components/assignments/assignment-node.logic.ts`.
-
-- Export: `AssignmentIDENodeSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
-- Context: `AssignmentIDEContext`
-
-Context (`AssignmentIDEContext`):
-
-```ts
-systemId: string;
-configurationId: string;
-selectedNode: string | undefined;
-onSelectNode: (nodeId: string) => void;
-isLocked?: boolean;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { AssignmentIDENodeSlot } from "@checkstack/healthcheck-frontend";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AssignmentIDENodeSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: AssignmentIDEContext
-});
-```
-
-### `healthcheck.assignment.ide.panel`
-
-Panel counterpart of `AssignmentIDENodeSlot`: rendered when a per-system extension node is selected, with the same adapted context.
-
-- Export: `AssignmentIDEPanelSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
-- Context: `AssignmentIDEContext`
-
-Context (`AssignmentIDEContext`):
-
-```ts
-systemId: string;
-configurationId: string;
-selectedNode: string | undefined;
-onSelectNode: (nodeId: string) => void;
-isLocked?: boolean;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { AssignmentIDEPanelSlot } from "@checkstack/healthcheck-frontend";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AssignmentIDEPanelSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: AssignmentIDEContext
-});
-```
-
-### `healthcheck.config.ide.node`
-
-Extension slot for adding items to the Health Check Configuration IDE tree
-
-- Export: `HealthCheckConfigIDENodeSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
-- Context: `HealthCheckConfigIDEContext`
-
-Context (`HealthCheckConfigIDEContext`):
-
-```ts
-configurationId: string;
-strategyId: string;
-selectedNode: string | undefined;
-onSelectNode: (nodeId: string) => void;
-isLocked?: boolean;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { HealthCheckConfigIDENodeSlot } from "@checkstack/healthcheck-frontend";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckConfigIDENodeSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: HealthCheckConfigIDEContext
-});
-```
-
-### `healthcheck.config.ide.panel`
-
-Extension slot for rendering the panel of a Health Check Configuration IDE item
-
-- Export: `HealthCheckConfigIDEPanelSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
-- Context: `HealthCheckConfigIDEContext`
-
-Context (`HealthCheckConfigIDEContext`):
-
-```ts
-configurationId: string;
-strategyId: string;
-selectedNode: string | undefined;
-onSelectNode: (nodeId: string) => void;
-isLocked?: boolean;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { HealthCheckConfigIDEPanelSlot } from "@checkstack/healthcheck-frontend";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckConfigIDEPanelSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: HealthCheckConfigIDEContext
-});
-```
-
 ### `healthcheck.diagram`
 
 Extension slot for custom health check diagrams. Strategy plugins can contribute their own visualizations for check results.
@@ -158,6 +34,69 @@ import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-frontend";
 createSlotExtension(HealthCheckDiagramSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: HealthCheckDiagramSlotContext
+});
+```
+
+### `healthcheck.editor.assignment-section`
+
+A titled section a plugin adds to the per-system settings sheet of the check editor (e.g. "Anomaly exceptions"). Rendered only for a saved check. Saves through `registerPart`, together with the page's one Save.
+
+- Export: `AssignmentSettingsSectionSlot` from `@checkstack/healthcheck-frontend`
+- Defined in: `core/healthcheck-frontend/src/slots.tsx`
+- Context: `AssignmentSettingsSectionContext`
+
+Context (`AssignmentSettingsSectionContext`):
+
+```ts
+configurationId: string;
+systemId: string;
+/** The caller cannot change this system's assignment. */
+readOnly: boolean;
+registerPart: RegisterEditorPart;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { AssignmentSettingsSectionSlot } from "@checkstack/healthcheck-frontend";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(AssignmentSettingsSectionSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: AssignmentSettingsSectionContext
+});
+```
+
+### `healthcheck.editor.section`
+
+A titled section a plugin adds to the check editor's "More" area (check level, e.g. "Anomaly defaults"). The filler renders its own title and content and saves through `registerPart` - never with its own Save button.
+
+- Export: `HealthCheckEditorSectionSlot` from `@checkstack/healthcheck-frontend`
+- Defined in: `core/healthcheck-frontend/src/slots.tsx`
+- Context: `HealthCheckEditorSectionContext`
+
+Context (`HealthCheckEditorSectionContext`):
+
+```ts
+/** The check being edited; `undefined` while creating a new check. */
+configurationId?: string;
+strategyId: string;
+/** The caller cannot change the check (no access or a GitOps lock). */
+readOnly: boolean;
+registerPart: RegisterEditorPart;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-frontend";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(HealthCheckEditorSectionSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: HealthCheckEditorSectionContext
 });
 ```
 

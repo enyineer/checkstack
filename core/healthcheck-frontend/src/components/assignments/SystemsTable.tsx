@@ -1,0 +1,165 @@
+import React from "react";
+import { Button, TableScroller, Toggle, cn } from "@checkstack/ui";
+import { Lock, Trash2 } from "lucide-react";
+import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
+
+export interface SystemsTableProps {
+  rows: ReadonlyArray<SystemRowView>;
+  /** Environment names by id (for the environments column). */
+  environmentName: (id: string) => string;
+  /** Environments a system belongs to, by system id. */
+  systemEnvironmentIds: (systemId: string) => ReadonlyArray<string>;
+  satelliteName: (id: string) => string;
+  /** Why the caller cannot change a system (no manage access, GitOps), or undefined. */
+  readOnlyReason: (systemId: string) => string | undefined;
+  onOpen: (systemId: string) => void;
+  onChange: (row: AssignmentRow) => void;
+  onRemove: (systemId: string) => void;
+}
+
+function describeEnvironments({
+  row,
+  systemEnvironmentIds,
+  environmentName,
+}: {
+  row: AssignmentRow;
+  systemEnvironmentIds: ReadonlyArray<string>;
+  environmentName: (id: string) => string;
+}): string {
+  if (row.environmentIds === null) {
+    return systemEnvironmentIds.length === 0
+      ? "No environments"
+      : `All (${systemEnvironmentIds.length})`;
+  }
+  if (row.environmentIds.length === 0) return "None";
+  return row.environmentIds.map((id) => environmentName(id)).join(", ");
+}
+
+function describeLocations({
+  row,
+  satelliteName,
+}: {
+  row: AssignmentRow;
+  satelliteName: (id: string) => string;
+}): string {
+  const names = [...(row.includeLocal ? ["Local"] : []), ...row.satelliteIds.map((id) => satelliteName(id))];
+  return names.length === 0 ? "No location" : names.join(", ");
+}
+
+/**
+ * The systems a check runs on. One row per system with what it runs as;
+ * a row opens the system's settings sheet. Every value comes from props:
+ * no per-row hooks (access verdicts and locks are batched by the page).
+ */
+export function SystemsTable({
+  rows,
+  environmentName,
+  systemEnvironmentIds,
+  satelliteName,
+  readOnlyReason,
+  onOpen,
+  onChange,
+  onRemove,
+}: SystemsTableProps): React.ReactElement {
+  if (rows.length === 0) {
+    return (
+      <p className="rounded-md border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
+        No systems yet. A check runs only on the systems you add here.
+      </p>
+    );
+  }
+  return (
+    <TableScroller label="Systems this check runs on" className="rounded-md border border-border bg-card">
+      <table className="w-full text-sm">
+        <thead className="border-b border-border bg-surface-inset text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="w-16 px-3 py-2 font-medium">
+              Runs
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              System
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Environments
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Locations
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Settings
+            </th>
+            <th scope="col" className="w-12 px-3 py-2">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ row, raw, unsaved, overrides }) => {
+            const reason = readOnlyReason(row.systemId);
+            return (
+              <tr
+                key={row.systemId}
+                className="cursor-pointer border-b border-border last:border-b-0 hover:bg-hover"
+                onClick={() => onOpen(row.systemId)}
+              >
+                <td className="px-3 py-2" onClick={(event) => event.stopPropagation()}>
+                  <Toggle
+                    checked={row.enabled}
+                    disabled={reason !== undefined}
+                    aria-label={`Run on ${row.systemName}`}
+                    onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 text-left font-medium hover:underline"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpen(row.systemId);
+                    }}
+                  >
+                    {reason !== undefined && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label={reason} />}
+                    {row.systemName}
+                    {unsaved && (
+                      <span
+                        className="h-2 w-2 rounded-sm bg-foreground"
+                        role="img"
+                        aria-label="Unsaved"
+                        title="Unsaved"
+                      />
+                    )}
+                  </button>
+                </td>
+                <td className="px-3 py-2 text-muted-foreground">
+                  {describeEnvironments({
+                    row,
+                    systemEnvironmentIds: systemEnvironmentIds(row.systemId),
+                    environmentName,
+                  })}
+                </td>
+                <td className="px-3 py-2 text-muted-foreground">{describeLocations({ row, satelliteName })}</td>
+                <td className={cn("px-3 py-2", overrides.length > 0 ? "text-foreground" : "text-muted-foreground")}>
+                  {overrideLabel(overrides)}
+                </td>
+                <td className="px-3 py-2 text-right" onClick={(event) => event.stopPropagation()}>
+                  {reason === undefined && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:text-destructive"
+                      aria-label={`Remove ${row.systemName}`}
+                      onClick={() => onRemove(row.systemId)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </TableScroller>
+  );
+}

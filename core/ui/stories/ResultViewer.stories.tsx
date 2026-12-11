@@ -300,9 +300,16 @@ function PickDemo() {
   const [picks, setPicks] = useState<ResultPick[]>([]);
   return (
     <Frame>
-      <ResultViewer result={httpResult} mode="pick" onPick={(pick) => setPicks((all) => [...all, pick])} />
+      <ResultViewer
+        result={httpResult}
+        mode="pick"
+        onPick={(pick) => setPicks((all) => [...all, pick])}
+        describePick={(pick) => `${pick.label ?? pick.path} should be ${JSON.stringify(pick.value)}`}
+      />
       <pre className="mt-2 rounded border border-border bg-card p-2 text-xs">
-        {picks.length === 0 ? "Click a value to add a rule" : JSON.stringify(picks, null, 2)}
+        {picks.length === 0
+          ? "Click a value for the suggested rule (Shift+click adds it directly)"
+          : JSON.stringify(picks, null, 2)}
       </pre>
     </Frame>
   );

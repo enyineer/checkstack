@@ -47,11 +47,11 @@ The pairing flow:
 
 ## Assigning checks to satellites
 
-By default a health check assignment runs locally on the core. To use satellites, edit the assignment in the health check editor's **Assignment** section (open the check from the system's **Checks** tab or from **Monitors > Health checks**), under the assignment's **Execution** panel (**Execution sources**):
+By default a health check runs locally on the core. To use satellites, open the check in the health check editor (from the system's **Checks** tab or from **Monitors > Health checks**) and set **Locations** under **Where it runs**: **For all systems**, or for one system by selecting its row and choosing **Override**.
 
-- **Assigned satellites.** Tick one or more satellites to run the check from.
-- **Run locally.** Decide whether the core also keeps running the check itself, in parallel with the satellites. Default is on. At least one source must stay enabled.
-- **Environments per satellite.** Once a satellite is assigned, you can scope it to **All environments**, **Specific** ones or **None**. The default is all of them.
+- **Satellites.** Tick one or more satellites to run the check from.
+- **Local (the Checkstack server).** Decide whether the core also keeps running the check itself, in parallel with the satellites. Default is on. At least one location must stay enabled.
+- **Satellite environments.** In a system's panel, once a satellite is assigned, you can scope it to **All**, **Only these** or **None** of the environments. The default is all of them.
 
 Each result is tagged with its **source**: `null` for local execution, the satellite's UUID otherwise. The UI shows a human-readable source label (for example, "EU West (eu-west-1)") on each run row and aggregates per-source for charts.
 

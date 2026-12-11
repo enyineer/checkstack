@@ -29,6 +29,8 @@ import {
 } from "@checkstack/catalog-common";
 import {
   healthcheckRoutes,
+  healthcheckLegacyRedirects,
+  healthCheckSettingsPage,
   pluginMetadata,
   HealthCheckConfigDetailsSlot,
   ResultViewerSlot,
@@ -61,16 +63,19 @@ const managerGate: Gate = {
 // Export slot definitions for other plugins to use
 export {
   HealthCheckDiagramSlot,
-  AssignmentIDENodeSlot,
-  AssignmentIDEPanelSlot,
-  HealthCheckConfigIDENodeSlot,
-  HealthCheckConfigIDEPanelSlot,
   type HealthCheckDiagramSlotContext,
-  type AssignmentIDEContext,
-  type HealthCheckConfigIDEContext,
+  HealthCheckEditorSectionSlot,
+  AssignmentSettingsSectionSlot,
+  type HealthCheckEditorSectionContext,
+  type AssignmentSettingsSectionContext,
+  type EditorSavePart,
+  type RegisterEditorPart,
   createDiagramExtensionFactory,
   type TypedAggregatedBucket,
 } from "./slots";
+export { useEditorPartRegistration } from "./components/editor/editor-parts";
+// Deep link into an editor section: `<edit route>#${sectionAnchor("more")}`.
+export { sectionAnchor } from "./components/editor/editor-sections.logic";
 
 
 
@@ -80,6 +85,20 @@ export { useStrategySchemas } from "./auto-charts/useStrategySchemas";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  // `/healthcheck/config?tab=configure` -> Settings > Platform > Health checks.
+  redirects: [...healthcheckLegacyRedirects],
+  settings: {
+    pages: [
+      {
+        descriptor: healthCheckSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/HealthCheckSettingsPage").then((m) => ({
+            default: m.HealthCheckSettingsPage,
+          })),
+      },
+    ],
+  },
   routes: [
     {
       route: healthcheckRoutes.routes.config,
@@ -104,11 +123,11 @@ export default createFrontendPlugin({
     },
     {
       route: healthcheckRoutes.routes.create,
-      // The strategy picker, then the editor for the unsaved check once a
-      // strategy is chosen (`?strategy=<id>`).
+      // The one-page editor for a new check (type chips first; `?strategy=`,
+      // `?systemId=` and the quick start's router state prefill it).
       load: () =>
-        import("./pages/HealthCheckCreatePage").then((m) => ({
-          default: m.HealthCheckCreatePage,
+        import("./pages/HealthCheckEditorPage").then((m) => ({
+          default: m.HealthCheckEditorPage,
         })),
       // Team-scoped manager gate: a health-check creator, or anyone who
       // manages the target system (the backend authorizes create/assign via a
@@ -119,13 +138,13 @@ export default createFrontendPlugin({
     {
       route: healthcheckRoutes.routes.edit,
       load: () =>
-        import("./pages/HealthCheckIDEPage").then((m) => ({
-          default: m.HealthCheckIDEPage,
+        import("./pages/HealthCheckEditorPage").then((m) => ({
+          default: m.HealthCheckEditorPage,
         })),
       // A team grant on the check, or manage on a SYSTEM: the editor hosts the
-      // per-system Assignment section, whose writes the backend authorizes via
-      // a `catalog.system` parent gate. The config side renders read-only for
-      // system managers (per-node gating inside).
+      // per-system settings ("Where it runs"), whose writes the backend
+      // authorizes via a `catalog.system` parent gate. The check itself renders
+      // read-only for system managers.
       gate: managerGate,
     },
     {

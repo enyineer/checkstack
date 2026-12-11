@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ResultEnvelope, ResultRuleOutcome } from "@checkstack/common";
 import {
+  defaultPickSentence,
   failingHighlights,
   highlightsFromRules,
   indexHighlights,
@@ -75,13 +76,33 @@ describe("orderRuleBlocks", () => {
 
 describe("ruleCounts", () => {
   it("counts by state", () => {
-    expect(ruleCounts([rule({ state: "fail" }), rule({ state: "fail" }), rule({ state: "pass" })])).toEqual({
+    expect(
+      ruleCounts({ rules: [rule({ state: "fail" }), rule({ state: "fail" }), rule({ state: "pass" })] }),
+    ).toEqual({
       pass: 1,
       fail: 2,
       error: 0,
       skipped: 0,
     });
-    expect(ruleCounts(undefined).pass).toBe(0);
+    expect(ruleCounts({ rules: undefined }).pass).toBe(0);
+  });
+
+  it("counts a group once by its own outcome, not its members", () => {
+    // A None-of member whose rule does not hold is what the group wants: the
+    // run passes, so the header must not say "1 failing".
+    const counts = ruleCounts({
+      rules: [
+        rule({ ruleId: "top", state: "pass" }),
+        rule({ ruleId: "n1", groupId: "none", state: "fail" }),
+        rule({ ruleId: "a1", groupId: "any", state: "fail" }),
+        rule({ ruleId: "a2", groupId: "any", state: "pass" }),
+      ],
+      groups: [
+        { groupId: "none", mode: "none", severity: "unhealthy", state: "pass" },
+        { groupId: "any", mode: "any", severity: "unhealthy", state: "pass" },
+      ],
+    });
+    expect(counts).toEqual({ pass: 3, fail: 0, error: 0, skipped: 0 });
   });
 });
 
@@ -145,5 +166,23 @@ describe("verdictSentence", () => {
         rules: [rule({ state: "fail" }), rule({ state: "pass" })],
       }),
     ).toBe("Result: failed, 1 rule failing");
+  });
+});
+
+describe("defaultPickSentence", () => {
+  it("reads <label> <operator> <value>, with the unit for numbers", () => {
+    expect(defaultPickSentence({ path: "$.statusCode", value: 503, label: "Status code" })).toBe("Status code is 503");
+    expect(defaultPickSentence({ path: "$.t", value: 120, label: "Response time", unit: "ms" })).toBe("Response time is 120 ms");
+    expect(defaultPickSentence({ path: "$.data.status", value: "down" })).toBe('$.data.status is "down"');
+  });
+
+  it("drops the value for value-less operators and honours the suggested operator", () => {
+    expect(defaultPickSentence({ path: "$.ok", value: true })).toBe("$.ok is true");
+    expect(defaultPickSentence({ path: "$.items", value: [1] })).toBe("$.items is not empty");
+    expect(defaultPickSentence({ path: "$.n", value: 3, suggestedOperator: "greaterThan" })).toBe("$.n is greater than 3");
+  });
+
+  it("clips long values", () => {
+    expect(defaultPickSentence({ path: "$.s", value: "x".repeat(200) }).length).toBeLessThan(80);
   });
 });

@@ -3,17 +3,19 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "AssignmentIDEContext": "interface",
-      "AssignmentIDENodeSlot": "const",
-      "AssignmentIDEPanelSlot": "const",
-      "HealthCheckConfigIDEContext": "interface",
-      "HealthCheckConfigIDENodeSlot": "const",
-      "HealthCheckConfigIDEPanelSlot": "const",
+      "AssignmentSettingsSectionContext": "interface",
+      "AssignmentSettingsSectionSlot": "const",
+      "EditorSavePart": "interface",
       "HealthCheckDiagramSlot": "const",
       "HealthCheckDiagramSlotContext": "interface",
+      "HealthCheckEditorSectionContext": "interface",
+      "HealthCheckEditorSectionSlot": "const",
+      "RegisterEditorPart": "type",
       "TypedAggregatedBucket": "type",
       "createDiagramExtensionFactory": "function",
       "default": "const",
+      "sectionAnchor": "function",
+      "useEditorPartRegistration": "function",
       "useHealthCheckData": "function",
       "useStrategySchemas": "function"
     }

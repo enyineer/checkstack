@@ -46,6 +46,10 @@ export const ADDED_ROUTES: Readonly<Record<string, string>> = {
   // Settings > Organization > Automations (run retention).
   "automation.settings": NEW_SETTINGS_PAGE,
   "automation.settingsSection": NEW_SETTINGS_PAGE,
+  // Settings > Platform > Health checks: the platform notification defaults,
+  // formerly the health checks index's Configure tab (`?tab=configure`).
+  "healthcheck.healthChecks": NEW_SETTINGS_PAGE,
+  "healthcheck.healthChecksSection": NEW_SETTINGS_PAGE,
   "pluginmanager.installedSection": SECTION_ROUTE,
   // The problems platform: the list, the permalink every problem notification
   // links to, and Settings > Platform > Problems (retention).

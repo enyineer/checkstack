@@ -38,6 +38,7 @@ import { flattenVisible, allContainerPaths } from "./tree.logic";
 import type { ResultHighlight } from "./highlights.logic";
 import type { ResultPick, ResultViewerMode } from "./types";
 import { TableScroller } from "../TableScroller/TableScroller";
+import { PickableValue } from "./PickPopover";
 
 /** Imperative handle the viewer uses for its shortcuts. */
 export interface SectionViewHandle {
@@ -634,22 +635,19 @@ export function HeadersTable({
                     )}
                   >
                     {mode === "pick" && onPick && !isMasked ? (
-                      <button
-                        type="button"
-                        className="text-left underline decoration-dotted underline-offset-2 hover:bg-hover"
-                        aria-label={`Add rule for header ${name}, value ${JSON.stringify(value)}, text`}
-                        onClick={() =>
-                          onPick({
-                            sectionId: section.id,
-                            path,
-                            value,
-                            label: name,
-                            suggestedOperator: "equals",
-                          })
-                        }
+                      <PickableValue
+                        pick={{
+                          sectionId: section.id,
+                          path,
+                          value,
+                          label: name,
+                          suggestedOperator: "equals",
+                        }}
+                        onPick={onPick}
+                        ariaLabel={`Add rule for header ${name}, value ${JSON.stringify(value)}, text`}
                       >
                         {value}
-                      </button>
+                      </PickableValue>
                     ) : (
                       <span
                         className={

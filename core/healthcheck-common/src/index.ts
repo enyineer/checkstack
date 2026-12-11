@@ -6,6 +6,7 @@ export * from "./schemas";
 export * from "./editor-forms";
 export * from "./draft-summary";
 export * from "./notification-defaults-settings";
+export * from "./settings";
 export * from "./run-timing-phases";
 export * from "./zod-health-result";
 export * from "./run-envelope";
@@ -38,7 +39,11 @@ export * from "./rpc-contract";
 export * from "./system-signals";
 export * from "./plugin-metadata";
 export * from "./notifications";
-export { healthcheckRoutes } from "./routes";
+export {
+  healthcheckRoutes,
+  healthcheckLegacyRedirects,
+  healthChecksIndexLegacyTarget,
+} from "./routes";
 
 // =============================================================================
 // REALTIME SIGNALS

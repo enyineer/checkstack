@@ -27,17 +27,26 @@ import {
   indexHighlights,
   verdictAnnouncement,
 } from "./highlights.logic";
-import { resolveViewerShortcut, VIEWER_SHORTCUTS } from "./keyboard.logic";
+import { resolveViewerShortcut, sectionItemId, sectionTabDomId, VIEWER_SHORTCUTS } from "./keyboard.logic";
 import { sectionTabLabel } from "./format.logic";
 import { diffResultEnvelopes } from "./diff.logic";
 import type { RenderResultCustomView, ResultPick, ResultViewerMode } from "./types";
+import { PickDescribeContext, type DescribePick } from "./PickPopover";
 
 export interface ResultViewerProps {
   result: ResultEnvelope;
   /** `inspect` (default) reads a result; `pick` turns scalar values into "add rule" buttons. */
   mode?: ResultViewerMode;
-  /** Called with the picked value in pick mode. */
+  /**
+   * Called with the picked value in pick mode: from the value's popover
+   * ("Add rule"), or directly on Shift+click / Shift+Enter.
+   */
   onPick?: (pick: ResultPick) => void;
+  /**
+   * The rule sentence a pick's popover suggests ("Status code is 503").
+   * Default: "<label> <operator> <value>".
+   */
+  describePick?: DescribePick;
   /** Show a structural diff against this result (e.g. the last healthy run). */
   compareTo?: ResultEnvelope;
   /** Label of the comparison ("last healthy run"). */
@@ -97,6 +106,7 @@ export function ResultViewer({
   result,
   mode = "inspect",
   onPick,
+  describePick,
   compareTo,
   compareLabel = "the comparison run",
   onRunAgain,
@@ -215,6 +225,13 @@ export function ResultViewer({
         const section = result.sections[shortcut.index];
         if (!section) return;
         setActiveSection(section.id);
+        // The focused row belongs to the section being hidden: without this,
+        // focus falls to <body> and every later shortcut goes nowhere.
+        globalThis.requestAnimationFrame(() => {
+          document
+            .querySelector<HTMLElement>(`#${CSS.escape(sectionTabDomId({ viewerId, sectionId: section.id }))}`)
+            ?.focus();
+        });
         break;
       }
       case "runAgain": {
@@ -259,53 +276,55 @@ export function ResultViewer({
   const pad = density === "compact" ? "gap-2 p-2" : "gap-3 p-3";
 
   return (
-    <div
-      className={cn("rounded-lg border border-border bg-card text-foreground", className)}
-      onKeyDown={onKeyDown}
-      data-result-viewer=""
-    >
-      <VerdictHeader result={result} onRunAgain={onRunAgain} running={running} sticky={stickyHeader} />
-      <div aria-live="polite" role="status" className="sr-only">
-        {announcement}
+    <PickDescribeContext.Provider value={describePick}>
+      <div
+        className={cn("rounded-lg border border-border bg-card text-foreground", className)}
+        onKeyDown={onKeyDown}
+        data-result-viewer=""
+      >
+        <VerdictHeader result={result} onRunAgain={onRunAgain} running={running} sticky={stickyHeader} />
+        <div aria-live="polite" role="status" className="sr-only">
+          {announcement}
+        </div>
+        <div className={cn("flex flex-col", pad)}>
+          {result.stage && <StageStepper stage={result.stage} />}
+          {diff && <DiffPanel diff={diff} compareLabel={compareLabel} />}
+          <RulesPanel result={result} viewerId={viewerId} onJump={onJumpRule} />
+          {result.timings && result.timings.phases.length > 0 && <TimingPanel timings={result.timings} />}
+          {result.sections.length > 0 && (
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                size="sm"
+                variant={raw ? "secondary" : "ghost"}
+                aria-pressed={raw}
+                onClick={() => setRaw((value) => !value)}
+              >
+                Raw
+              </Button>
+              <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+                <PopoverTrigger asChild>
+                  <Button size="sm" variant="ghost" aria-label="Keyboard shortcuts">
+                    <Keyboard className="size-3.5" aria-hidden />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 p-3">
+                  <h4 className="mb-2 text-xs font-medium text-foreground">Keyboard shortcuts</h4>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                    {VIEWER_SHORTCUTS.map((shortcut) => (
+                      <React.Fragment key={shortcut.keys}>
+                        <dt className="font-mono text-foreground">{shortcut.keys}</dt>
+                        <dd className="text-muted-foreground">{shortcut.label}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
+          {body}
+        </div>
       </div>
-      <div className={cn("flex flex-col", pad)}>
-        {result.stage && <StageStepper stage={result.stage} />}
-        {diff && <DiffPanel diff={diff} compareLabel={compareLabel} />}
-        <RulesPanel result={result} viewerId={viewerId} onJump={onJumpRule} />
-        {result.timings && result.timings.phases.length > 0 && <TimingPanel timings={result.timings} />}
-        {result.sections.length > 0 && (
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant={raw ? "secondary" : "ghost"}
-              aria-pressed={raw}
-              onClick={() => setRaw((value) => !value)}
-            >
-              Raw
-            </Button>
-            <Popover open={helpOpen} onOpenChange={setHelpOpen}>
-              <PopoverTrigger asChild>
-                <Button size="sm" variant="ghost" aria-label="Keyboard shortcuts">
-                  <Keyboard className="size-3.5" aria-hidden />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-72 p-3">
-                <h4 className="mb-2 text-xs font-medium text-foreground">Keyboard shortcuts</h4>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  {VIEWER_SHORTCUTS.map((shortcut) => (
-                    <React.Fragment key={shortcut.keys}>
-                      <dt className="font-mono text-foreground">{shortcut.keys}</dt>
-                      <dd className="text-muted-foreground">{shortcut.label}</dd>
-                    </React.Fragment>
-                  ))}
-                </dl>
-              </PopoverContent>
-            </Popover>
-          </div>
-        )}
-        {body}
-      </div>
-    </div>
+    </PickDescribeContext.Provider>
   );
 }
 
@@ -352,7 +371,7 @@ function StandardSections({
   describe: (sectionId: string, path: string) => { label?: string; unit?: string } | undefined;
 }) {
   if (result.sections.length === 0) return null;
-  const tabId = (section: ResultSection) => `${viewerId}-${section.id}`;
+  const tabId = (section: ResultSection) => sectionItemId({ viewerId, sectionId: section.id });
   const active = result.sections.find((section) => section.id === activeSection) ?? result.sections[0]!;
   return (
     <div className="flex flex-col gap-2">

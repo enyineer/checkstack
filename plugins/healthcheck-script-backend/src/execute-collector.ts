@@ -159,7 +159,7 @@ const executeConfigSchemaV2 = z.object({
   })
     .max(MAX_SCRIPT_CHARS)
     .describe(
-      "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. Exit non-zero to fail the check.",
+      "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. The exit code is recorded as the `exitCode` metric (the default rule `exitCode equals 0` marks any other code unhealthy); a script that cannot start or times out fails the run.",
     ),
   // Templatable: a per-environment working directory (e.g.
   // `{{ environment.workdir }}`) so one check config fans out across N

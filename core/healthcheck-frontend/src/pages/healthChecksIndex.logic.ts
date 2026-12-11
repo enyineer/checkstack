@@ -4,11 +4,16 @@ import { STATUS_RANK, type StatusKind } from "@checkstack/common";
 
 /**
  * Pure helpers for the Health checks index (Monitors > Health checks): the
- * Checks / Runs / Configure tabs and the per-check status rollup the Checks
+ * Checks / Runs tabs and the per-check status rollup the Checks
  * table and the Monitors landing count read.
  */
 
-export const HEALTH_CHECK_TABS = ["checks", "runs", "configure"] as const;
+/**
+ * The index tabs. The former `configure` tab (platform notification defaults)
+ * moved to Settings > Platform > Health checks; the page redirects
+ * `?tab=configure` there (`healthChecksIndexLegacyTarget`).
+ */
+export const HEALTH_CHECK_TABS = ["checks", "runs"] as const;
 export type HealthCheckTab = (typeof HEALTH_CHECK_TABS)[number];
 
 /**

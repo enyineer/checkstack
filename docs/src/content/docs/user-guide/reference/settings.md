@@ -51,6 +51,7 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 | Satellites | `/settings/satellites` | Remote agents that run health checks from other networks |
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
 | Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
+| Health checks | `/settings/health-checks` | Notification defaults every health check assignment inherits unless it sets its own (for example, suppress de-escalation notifications) |
 | Usage reporting | `/settings/usage-reporting` | What anonymous usage data this instance shares, and a preview of the next report (see [Usage reporting](/checkstack/user-guide/reference/usage-reporting/)) |
 
 **About Checkstack** (`/settings/about`) shows the release and core versions and every loaded plugin. Open it from the link under the settings navigation or from **About Checkstack** in the account menu.
@@ -64,4 +65,5 @@ Addresses from earlier versions keep working and redirect to the new pages, keep
 /infrastructure/config?tab=cache -> /settings/queue-and-cache/cache
 /gitops/kinds                   -> /settings/developer/kind-registry
 /settings/telemetry-sources     -> /settings/telemetry
+/health-checks?tab=configure    -> /settings/health-checks
 ```

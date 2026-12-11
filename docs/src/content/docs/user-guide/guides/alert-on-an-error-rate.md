@@ -7,8 +7,8 @@ Absolute thresholds on counters need retuning whenever traffic changes: 3 errors
 
 ## Create the check
 
-1. Open the system the check belongs to, open the menu in its header and choose **Add health check** (or open **Monitors > Health checks** and click **Create check**), then pick the **Metric stream** strategy. Pick your stream under **Strategy configuration** in **General**.
-2. Select **Add check item...** and choose **Metric window**.
+1. Open the system the check belongs to, open the menu in its header and choose **Add health check** (or open **Monitors > Health checks** and click **Create check**), then pick the **Metric stream** type under **What to check** (**More types** lists every type). Pick your stream in the type's settings.
+2. Under **What to check**, select **Also check** and choose **Metric window**.
 3. Set the **numerator**, the requests you count as failures:
    - **Metric name**: `traefik_service_requests_total`
    - **Label filters**: `code` = `502` (add more check items for `500` and `504`, or filter on another label your exporter sets for the status class)
@@ -17,7 +17,7 @@ Absolute thresholds on counters need retuning whenever traffic changes: 3 errors
    - **Numerator field** and **Denominator field**: `increase`
    - **Min denominator**: `20`
 5. Set **Window seconds** to `300` so each run looks at the last five whole minutes.
-6. Add the assertion `ratio` **less than** `0.02` (2%) and save.
+6. In the **Rules** section, add the rule `ratio` **less than** `0.02` (2%) and save.
 
 The same check as configuration, for GitOps or the `healthcheck_propose` tool:
 

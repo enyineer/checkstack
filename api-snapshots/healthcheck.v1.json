@@ -7751,12 +7751,47 @@
                 ],
                 "type": "object"
               },
+              "environment": {
+                "properties": {
+                  "fields": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "fields"
+                ],
+                "type": "object"
+              },
               "system": {
                 "properties": {
                   "id": {
                     "maxLength": 255,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "metadata": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "type": "object"
                   },
                   "name": {
                     "maxLength": 255,

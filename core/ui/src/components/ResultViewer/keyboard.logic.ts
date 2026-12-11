@@ -10,24 +10,30 @@ export type TreeKeyAction =
   | { type: "collapse"; path: string }
   | { type: "expandSiblings"; paths: string[] }
   | { type: "activate"; index: number }
+  | { type: "activateDirect"; index: number }
   | { type: "none" };
 
 /**
  * Resolve a key press on the focused tree row (APG tree view):
  * Up/Down move, Right expands or enters, Left collapses or goes to the
  * parent, Home/End jump, `*` expands all siblings, Enter activates
- * (picks the value in pick mode / toggles a container), printable characters
- * type-ahead to the next row whose key starts with them.
+ * (opens the "add rule" popover of a value in pick mode / toggles a
+ * container), Shift+Enter activates directly (adds the rule without the
+ * popover), printable characters type-ahead to the next row whose key
+ * starts with them.
  */
 export function resolveTreeKey({
   key,
   rows,
   index,
   typeahead,
+  shiftKey = false,
 }: {
   key: string;
   rows: ReadonlyArray<TreeRow>;
   index: number;
+  /** Shift held (Shift+Enter = direct activation). */
+  shiftKey?: boolean;
   /** Accumulated type-ahead buffer (including this key when printable). */
   typeahead?: string;
 }): TreeKeyAction {
@@ -68,7 +74,7 @@ export function resolveTreeKey({
       return { type: "expandSiblings", paths };
     }
     case "Enter": {
-      return { type: "activate", index };
+      return shiftKey ? { type: "activateDirect", index } : { type: "activate", index };
     }
     default: {
       break;
@@ -103,6 +109,19 @@ export type ViewerShortcut =
   | { type: "selectSection"; index: number }
   | { type: "runAgain" }
   | { type: "help" };
+
+/** The Tabs item id of a section. */
+export function sectionItemId({ viewerId, sectionId }: { viewerId: string; sectionId: string }): string {
+  return `${viewerId}-${sectionId}`;
+}
+
+/**
+ * DOM id of a section's tab (Tabs renders `tab-<item id>`). A section switch
+ * by key focuses it, so focus never falls to <body> with the hidden section.
+ */
+export function sectionTabDomId({ viewerId, sectionId }: { viewerId: string; sectionId: string }): string {
+  return `tab-${sectionItemId({ viewerId, sectionId })}`;
+}
 
 /** The shortcut list shown in the `?` popover. */
 export const VIEWER_SHORTCUTS: ReadonlyArray<{ keys: string; label: string }> = [

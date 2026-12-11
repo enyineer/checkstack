@@ -27,6 +27,25 @@ clicking **Run** returns the object built from your sample `trigger.payload`.
 > [!NOTE]
 > Tests run on the central server with the same sandbox and curated environment as the real action, so scripts cannot read server secrets. A real run on a satellite may differ slightly; the panel notes this.
 
+## Test a health-check script
+
+A health-check script is graded differently from an automation action, and the panel shows it the way a real run records it:
+
+- **Shell script:** a non-zero exit code is a completed run. The verdict line reads, for example, `Exited with code 3, a result your rules grade`; the check item's rules (by default **Exit code equals 0**) decide whether that is healthy.
+- **Inline script:** the returned `success`, `message` and `value` are shown. Returning `success: false` (or throwing) fails the run with your message.
+- **Could not complete:** a script that cannot start or runs past its timeout fails the run before any rule is checked. The verdict line says so.
+
+The **Result** section lists the fields a real run records (`exitCode`, `success`, `message`, `value`, `executionTimeMs`, `timedOut`); stdout and stderr are separate sections. The sample context is seeded from the check item's config with a placeholder check, system (with empty `metadata`) and environment, so `context.environment.fields` and the `$CHECKSTACK_ENV_*` variables can be tried out: add fields to the sample and run again. The item's `env`, `cwd` and `secretEnv` are applied as in a real run, and the test is capped at 30 seconds.
+
+For example, this shell script:
+
+```bash
+echo "disk usage 91%"
+exit 3
+```
+
+shows `Exited with code 3, a result your rules grade` with `exitCode: 3` and `success: false` in **Result**. With the default rule the real run would be unhealthy; change the rule to **Exit code is less than 4** and the same result is healthy.
+
 ## See type errors before you save
 
 Inline `Run script (TypeScript)` actions are type-checked live against their

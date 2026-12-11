@@ -2,12 +2,14 @@
  * From rule outcomes to in-place highlights, rule ordering, pick suggestions
  * and the plain-language verdict line.
  */
-import type {
-  ResultEnvelope,
-  ResultGroupOutcome,
-  ResultRuleOutcome,
-  ResultVerdict,
-  RuleOperator,
+import {
+  isValuelessOperator,
+  OPERATOR_LABELS,
+  type ResultEnvelope,
+  type ResultGroupOutcome,
+  type ResultRuleOutcome,
+  type ResultVerdict,
+  type RuleOperator,
 } from "@checkstack/common";
 import { formatDuration } from "./format.logic";
 
@@ -132,13 +134,26 @@ export function orderRuleBlocks({
     .map(({ position: _position, ...block }) => block);
 }
 
-/** Counts by state for the panel header. */
-export function ruleCounts(rules: ReadonlyArray<ResultRuleOutcome> | undefined): Record<
-  ResultRuleOutcome["state"],
-  number
-> {
+/**
+ * Counts by state for the panel header and the live announcement. A group
+ * counts ONCE, by its own outcome: a None-of member that "fails" (its rule
+ * does not hold) is exactly what the group wants, so counting members would
+ * report "1 failing" on a passing run.
+ */
+export function ruleCounts({
+  rules,
+  groups,
+}: {
+  rules: ReadonlyArray<ResultRuleOutcome> | undefined;
+  groups?: ReadonlyArray<ResultGroupOutcome>;
+}): Record<ResultRuleOutcome["state"], number> {
   const counts = { pass: 0, fail: 0, error: 0, skipped: 0 };
-  for (const rule of rules ?? []) counts[rule.state] += 1;
+  const known = new Set((groups ?? []).map((group) => group.groupId));
+  for (const rule of rules ?? []) {
+    if (rule.groupId && known.has(rule.groupId)) continue;
+    counts[rule.state] += 1;
+  }
+  for (const group of groups ?? []) counts[group.state] += 1;
   return counts;
 }
 
@@ -170,6 +185,33 @@ export function suggestOperator(value: unknown): RuleOperator {
   if (Array.isArray(value)) return value.length === 0 ? "isEmpty" : "isNotEmpty";
   if (typeof value === "object") return "exists";
   return "equals";
+}
+
+/**
+ * The rule sentence the pick popover suggests when the host gives no
+ * `describePick`: "<label> <operator> <value>", e.g. `Status code is 503`
+ * or `$.data.ok is true`.
+ */
+export function defaultPickSentence({
+  path,
+  value,
+  label,
+  unit,
+  suggestedOperator,
+}: {
+  path: string;
+  value: unknown;
+  label?: string;
+  unit?: string;
+  suggestedOperator?: RuleOperator;
+}): string {
+  const operator = suggestedOperator ?? suggestOperator(value);
+  const subject = label ?? path;
+  if (isValuelessOperator(operator)) return `${subject} ${OPERATOR_LABELS[operator]}`;
+  const shown = typeof value === "string" ? JSON.stringify(value) : (JSON.stringify(value) ?? String(value));
+  const clipped = shown.length > 60 ? `${shown.slice(0, 59)}…` : shown;
+  const withUnit = unit && typeof value === "number" ? `${clipped} ${unit}` : clipped;
+  return `${subject} ${OPERATOR_LABELS[operator]} ${withUnit}`;
 }
 
 /** Accessible name of a pickable value button. */
@@ -221,7 +263,7 @@ export function verdictSentence({
 
 /** Live-region announcement after a (re)run. */
 export function verdictAnnouncement(result: ResultEnvelope): string {
-  const counts = ruleCounts(result.rules);
+  const counts = ruleCounts({ rules: result.rules, groups: result.groups });
   const failing = counts.fail + counts.error;
   const ruleText =
     result.rules && result.rules.length > 0

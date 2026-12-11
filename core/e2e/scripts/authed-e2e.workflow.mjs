@@ -64,10 +64,10 @@ Prereq: none (this area creates the root entity others depend on).`,
   {
     id: "healthcheck",
     title: "Health checks",
-    brief: `Routes: /health-checks (list+manage), /health-checks/new (strategy picker), /health-checks/:id (IDE), /health-checks/runs.
+    brief: `Routes: /health-checks (list+manage), /health-checks/new and /health-checks/:id (the one-page editor: type chips, rules, where it runs, alerting, one Save), /health-checks/runs.
 Read source: core/healthcheck-frontend/src, core/healthcheck-common/src.
-Happy paths: empty list state; create a health check (pick a simple strategy e.g. HTTP/DNS, fill config, save); it appears in the list; open the edit IDE; view the history page (empty initially).
-Edge cases: strategy picker renders available strategies; invalid/empty config shows validation errors in the editor; saving without required fields blocked; delete a config with confirmation.
+Happy paths: empty list state; create a health check (pick a type chip, fill config, save); it opens in the editor and appears in the list; view the history page (empty initially).
+Edge cases: "More types" lists every type; pressing Save with an invalid draft lists the blockers with jump links (Save is never disabled for them); delete a config with confirmation.
 Prereq: a system may be needed for assignment - create one via the catalog UI if assignment is exercised, otherwise focus on config CRUD.`,
   },
   {

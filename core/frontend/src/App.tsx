@@ -452,7 +452,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
         panels={rightPanels.panels}
         toggle={rightPanels.toggle}
       />
-      <div className="flex flex-col h-screen overflow-hidden">
+      <div className="relative flex flex-col h-screen overflow-hidden">
         <InstanceNamespaceBanner />
         <AnnouncementBanner />
         <div className="flex flex-1 min-h-0">
@@ -470,7 +470,13 @@ function AppChrome({ current }: { current: CurrentRoute }) {
               rightPanels={rightPanels}
             />
             <div className="flex flex-1 min-h-0">
-              <main className="flex flex-1 min-w-0 flex-col overflow-y-auto">
+              {/* `relative`: the page's absolutely positioned descendants
+                  (every `sr-only` label) must be contained by the scroll
+                  container. Without a positioned ancestor they escaped to
+                  the document, made it scrollable, and `scrollIntoView`
+                  then scrolled the whole shell, pushing the header and
+                  banners off screen (app-shell-containment.test.ts). */}
+              <main className="relative flex flex-1 min-w-0 flex-col overflow-y-auto">
                 {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
                     chain so a page can fill the viewport (PageLayout
                     `fillHeight`) and scroll an inner pane instead of the

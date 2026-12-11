@@ -1,6 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import { isTypeaheadKey, resolveTreeKey, resolveViewerShortcut } from "./keyboard.logic";
+import {
+  isTypeaheadKey,
+  resolveTreeKey,
+  resolveViewerShortcut,
+  sectionItemId,
+  sectionTabDomId,
+} from "./keyboard.logic";
 import { flattenVisible } from "./tree.logic";
+
+describe("sectionTabDomId", () => {
+  it("matches the id Tabs renders for the section's item", () => {
+    expect(sectionItemId({ viewerId: "v1", sectionId: "body" })).toBe("v1-body");
+    expect(sectionTabDomId({ viewerId: "v1", sectionId: "body" })).toBe("tab-v1-body");
+  });
+});
 
 const value = { alpha: { a1: 1, a2: 2 }, beta: [1], gamma: "g" };
 const collapsed = flattenVisible({ value, expanded: new Set() });
@@ -45,6 +58,13 @@ describe("resolveTreeKey", () => {
 
   it("Enter activates", () => {
     expect(resolveTreeKey({ key: "Enter", rows: collapsed, index: 1 })).toEqual({ type: "activate", index: 1 });
+  });
+
+  it("Shift+Enter activates directly (adds the picked rule without the popover)", () => {
+    expect(resolveTreeKey({ key: "Enter", rows: collapsed, index: 1, shiftKey: true })).toEqual({
+      type: "activateDirect",
+      index: 1,
+    });
   });
 
   it("type-ahead finds the next key with the prefix, wrapping", () => {

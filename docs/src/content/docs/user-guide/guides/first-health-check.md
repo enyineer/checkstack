@@ -30,33 +30,28 @@ The new system appears in the Systems table with the status **No data**. It stay
 > system instead, and a single assignment runs the check once per environment.
 > One system, many environments - never one system per environment.
 
-## 3. Start the health check wizard
+## 3. Open the health check editor
 
 1. Open **Monitors > Health checks** in the sidebar (`/health-checks`).
 2. Click **Create check** in the page header. The address changes to `/health-checks/new`.
 
-You land on the **Create health check** page, a grid of every strategy installed on this instance grouped by category (Network, HTTP, Database, Script, and so on). Hover any card to see its description; use the **Search strategies** box if the list is long.
+You land on the health check editor: one page with the sections **What to check**, **Rules**, **Where it runs**, **Alerting** and **More**, a test panel and one **Save**. Nothing is written until you save.
 
 > [!TIP]
-> For a plain URL check you can skip the manual steps below: click **Quick start** next to **Create check** and the dialog creates (or picks) the system, the HTTP check and its assignment in one pass.
+> For a common check you can take a shortcut: click **Quick start** next to **Create check**, pick a type (for example **Website or API**), fill in the few fields it needs (such as the URL) and optionally pick a system. **Continue in editor** opens the editor with that draft filled in; with a system picked, **Create and start** creates the check, assigns it and starts it in one step.
+
+## 4. Pick what to check
+
+Under **What to check**, click the **Website or API** chip. It sets up an HTTP check with an **HTTP request** check item and its recommended rules. **More types** lists every type installed on this instance, grouped and searchable.
 
 > [!TIP]
-> The strategies in the picker come from installed plugins. If you do not see a strategy you need, install the corresponding plugin from **Settings > Platform > Plugins** (see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/)) and refresh.
-
-## 4. Pick the HTTP strategy
-
-Click the **HTTP/HTTPS Health Check** card. The platform navigates to the health check editor with the HTTP strategy preselected.
+> The types come from installed plugins. If you do not see the one you need, install the corresponding plugin from **Settings > Platform > Plugins** (see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/)) and refresh.
 
 ## 5. Configure the check
 
-The editor is a split-pane IDE. The left tree lists the editable sections: **General**, your **Check items**, and (while you create the check) **Assignment > Systems**. Walk through each one:
+### The type's settings
 
-### General
-
-- **Name** - a friendly label, for example `Payments API root`.
-- **Interval (seconds)** - how often the check runs. `60` is a sensible starting value; the platform enforces a minimum.
-
-Below those fields, the **Strategy configuration** block holds settings that apply to every request of this strategy. The HTTP strategy itself only needs global request defaults; the actual URL lives on a check item. Leave the defaults unless you have specific timeout requirements.
+The HTTP type's settings apply to every request of the check. Leave the defaults unless you have specific timeout requirements. **Setup guide** explains them.
 
 If the endpoint requires authentication, pick a scheme in the **Auth type** dropdown:
 
@@ -64,24 +59,30 @@ If the endpoint requires authentication, pick a scheme in the **Auth type** drop
 - **basic** - enter a username and password; requests carry `Authorization: Basic <base64(username:password)>`.
 - **token** - enter a token; requests carry `Authorization: Bearer <token>`.
 
-Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A check item that sets its own `Authorization` header takes precedence over the strategy-level setting.
+Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A check item that sets its own `Authorization` header takes precedence over the type-level setting.
 
 ### Check items
 
-A check item is one probe the check runs. The HTTP strategy ships with a built-in **HTTP request** item (a "collector" in the developer docs). Select **Add check item...** in the tree if it is not there yet, then configure:
+A check item is one probe the check runs (a "collector" in the developer docs). The **HTTP request** item is already there. Fill in:
 
 - **URL** - the endpoint to call, for example `https://api.example.com/healthz`.
 - **Method** - `GET` for most health checks.
 - **Timeout** - the HTTP timeout in milliseconds. Defaults work for most cases.
 
-Then add an assertion in the item's **Assertions** section that says what healthy looks like, for example **Status code** equals `200`. A request that completes always counts as a successful probe; the assertions decide whether the system is healthy.
+The **Name** follows the URL until you type your own, for example `Payments API root`. **Also check** adds another check item.
+
+### Rules
+
+The **Rules** section says what healthy looks like, per check item, for example **Status code** equals `200`. A request that completes always counts as a successful probe; the rules decide whether the system is healthy.
+
+To see the real response first, click **Test now** in the test panel. Click a value in the result (for example the status code) to add a rule for it.
 
 > [!NOTE]
 > The check item exposes additional fields (headers, body) that are useful for protected endpoints. See the in-editor help text for each field.
 
 ## 6. Attach the check to your system
 
-The editor tree shows an **Assignment** section with a **Systems** node listing the systems this check will apply to.
+The **Where it runs** section lists the systems this check runs on.
 
 > [!NOTE]
 > **What is an assignment, and why does a check need one?**
@@ -104,14 +105,14 @@ flowchart LR
     S --> R3["Run · no environment"]
 ```
 
-1. Select the **Systems** node under **Assignment** in the tree.
-2. Tick the `Payments API` system you created in step 2.
+1. Click **Add system** and pick the `Payments API` system you created in step 2.
+2. Leave **How often** at its default, or set it (every minute is a sensible start). The line below it shows how many runs a day that adds up to.
 
-Per-system settings (state thresholds, environment fan-out, notifications, retention) are tuned after saving, in the saved check's **Assignment** section (one node per assigned system). The threshold defaults are 1 failure to mark degraded, 3 failures to mark unhealthy.
+The settings under **For all systems** and in **Alerting** apply to every system. To change one for `Payments API` alone, select its row and choose **Override** for that setting. The defaults mark the system degraded after 1 failed run and unhealthy after 3.
 
 ## 7. Save
 
-Click **Save** in the top-right corner. The editor validates the config, persists it, creates the assignment, and schedules the first run. You land in the saved check's editor, where the **Assignment** section now lists `Payments API` with its per-system panels.
+Click **Save and start** in the footer. Save writes the check and its system in one go and schedules the first run. If something in the draft needs fixing, the footer lists it with a link to the field instead. You stay in the editor, now on the saved check's address.
 
 ## 8. Watch the first result
 

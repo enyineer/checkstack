@@ -95,10 +95,16 @@ describe("ResultViewer", () => {
     expect(getAllByRole("treeitem")).toHaveLength(1);
   });
 
-  it("picks scalar values in pick mode with a descriptive button", () => {
+  it("opens a popover with the suggested rule on click, and adds it with Add rule", () => {
     const onPick = mock();
-    const { getByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
-    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }));
+    const { getByRole, getByText } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    const value = getByRole("button", { name: 'Add rule for $.data.status, value "down", text' });
+    expect(value.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(value);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(value.getAttribute("aria-expanded")).toBe("true");
+    expect(getByText('$.data.status is "down"')).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
     expect(onPick).toHaveBeenCalledWith({
       sectionId: "body",
       path: "$.data.status",
@@ -107,12 +113,54 @@ describe("ResultViewer", () => {
     });
   });
 
-  it("picks the focused value with Enter", () => {
+  it("uses the host's describePick sentence in the popover", () => {
+    const { getByRole, getByText } = render(
+      <ResultViewer
+        result={jsonResult}
+        mode="pick"
+        onPick={() => {}}
+        describePick={(pick) => `Status should stay ${JSON.stringify(pick.value)}`}
+      />,
+    );
+    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }));
+    expect(getByText('Status should stay "down"')).toBeTruthy();
+  });
+
+  it("adds the rule directly on Shift+click", () => {
     const onPick = mock();
-    const { getAllByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    const { getByRole, queryByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }), { shiftKey: true });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.status", value: "down" }));
+    expect(queryByRole("button", { name: "Add rule" })).toBeNull();
+  });
+
+  it("opens the popover of the focused value with Enter, and adds directly with Shift+Enter", () => {
+    const onPick = mock();
+    const { getAllByRole, getByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
     const count = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
     fireEvent.keyDown(count, { key: "Enter" });
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+    expect(onPick).not.toHaveBeenCalled();
+    expect(getByRole("button", { name: "Add rule" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    const again = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
+    fireEvent.keyDown(again, { key: "Enter", shiftKey: true });
+    expect(onPick).toHaveBeenCalledTimes(2);
+    expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+  });
+
+  it("is an ARIA tree with one tab stop and levels", () => {
+    const { getByRole, getAllByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={() => {}} />);
+    expect(getByRole("tree")).toBeTruthy();
+    const items = getAllByRole("treeitem");
+    expect(items.filter((item) => item.getAttribute("tabindex") === "0")).toHaveLength(1);
+    const data = items.find((item) => item.dataset.path === "$.data")!;
+    expect(data.getAttribute("aria-level")).toBe("1");
+    expect(data.getAttribute("aria-expanded")).toBe("true");
+    const status = items.find((item) => item.dataset.path === "$.data.status")!;
+    expect(status.getAttribute("aria-level")).toBe("2");
+    fireEvent.keyDown(data, { key: "ArrowDown" });
+    expect(getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.status")!.getAttribute("tabindex")).toBe("0");
   });
 
   it("filters by JSONPath and reports the match count", () => {

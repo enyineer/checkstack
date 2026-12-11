@@ -1,75 +1,221 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import {
-  HTTP_REQUEST_COLLECTOR_ID,
-  HTTP_STRATEGY_ID,
-  buildHttpCheckConfiguration,
-  resolveCheckName,
+  CollectorDtoSchema,
+  type HealthCheckStrategyDto,
+} from "@checkstack/healthcheck-common";
+import {
+  buildCreateAndAssignInput,
+  buildQuickStartDraft,
+  quickStartChoices,
+  quickStartFieldsSchema,
+  quickStartProblems,
 } from "./FirstCheckWizard.logic";
 
-describe("resolveCheckName", () => {
-  test("uses the explicit check name when provided", () => {
-    expect(
-      resolveCheckName({ checkName: "  My check  ", systemName: "Payments" }),
-    ).toBe("My check");
-  });
+const httpStrategy: HealthCheckStrategyDto = {
+  id: "healthcheck-http",
+  displayName: "HTTP",
+  category: "networking",
+  configSchema: {
+    type: "object",
+    properties: { timeout: { type: "number", default: 10_000 } },
+    required: ["timeout"],
+  },
+  templates: [
+    {
+      id: "website",
+      label: "Website or API",
+      featured: 1,
+      collectors: [{ collectorId: "healthcheck-http.request", config: { method: "GET" } }],
+    },
+    { id: "hidden", label: "Not featured", collectors: [] },
+  ],
+};
 
-  test("derives a default from the system name when blank", () => {
-    expect(resolveCheckName({ checkName: "  ", systemName: "Payments API" })).toBe(
-      "Payments API reachability",
-    );
-  });
+const tcpStrategy: HealthCheckStrategyDto = {
+  id: "healthcheck-tcp",
+  displayName: "TCP",
+  category: "networking",
+  configSchema: {
+    type: "object",
+    properties: {
+      host: { type: "string", minLength: 1 },
+      port: { type: "number", minimum: 1, maximum: 65_535 },
+      timeout: { type: "number", default: 5000 },
+    },
+    required: ["host", "port", "timeout"],
+  },
+  templates: [{ id: "port", label: "Port", featured: 0, collectors: [] }],
+};
 
-  test("is empty when neither is provided (blocks submission)", () => {
-    expect(resolveCheckName({ checkName: "", systemName: "  " })).toBe("");
+const requestCollector = CollectorDtoSchema.parse({
+  id: "healthcheck-http.request",
+  displayName: "Request",
+  configSchema: {
+    type: "object",
+    properties: {
+      url: { type: "string", format: "uri" },
+      method: { type: "string", default: "GET" },
+    },
+    required: ["url", "method"],
+  },
+  resultSchema: {},
+  allowMultiple: true,
+  result: {
+    assertable: [],
+    defaults: [
+      {
+        id: "status",
+        field: "statusCode",
+        operator: "equals",
+        value: 200,
+      },
+    ],
+  },
+});
+
+describe("quickStartChoices", () => {
+  it("lists featured templates of every strategy in featured order", () => {
+    const choices = quickStartChoices({ strategies: [httpStrategy, tcpStrategy] });
+    expect(choices.map((choice) => choice.key)).toEqual([
+      "healthcheck-tcp:port",
+      "healthcheck-http:website",
+    ]);
   });
 });
 
-describe("buildHttpCheckConfiguration", () => {
-  const defaults = [
-    {
-      id: "status-ok",
-      field: "statusCode",
-      operator: "equals" as const,
-      value: 200,
-      expectedType: "any" as const,
-      optional: false,
-      severity: "unhealthy" as const,
-    },
-  ];
-
-  test("builds a minimal HTTP check pointed at the URL with the collector's default rules", () => {
-    const config = buildHttpCheckConfiguration({
-      url: "  https://api.example.com/healthz  ",
-      checkName: "",
-      systemName: "Payments API",
-      intervalSeconds: 60,
-      collectorId: "collector-1",
-      defaults,
-    });
-
-    expect(config.name).toBe("Payments API reachability");
-    expect(config.strategyId).toBe(HTTP_STRATEGY_ID);
-    expect(config.intervalSeconds).toBe(60);
-    expect(config.config).toEqual({});
-
-    expect(config.collectors).toHaveLength(1);
-    const collector = config.collectors![0];
-    expect(collector.id).toBe("collector-1");
-    expect(collector.collectorId).toBe(HTTP_REQUEST_COLLECTOR_ID);
-    // URL is trimmed before it reaches the collector config.
-    expect(collector.config).toEqual({ url: "https://api.example.com/healthz" });
-    // The collector's own defaults, not a hard-coded rule.
-    expect(collector.assertions).toEqual(defaults);
+describe("quickStartFieldsSchema", () => {
+  it("asks only for required fields without a default", () => {
+    const schema = quickStartFieldsSchema({ schema: tcpStrategy.configSchema });
+    expect(Object.keys(schema?.properties ?? {})).toEqual(["host", "port"]);
+    expect(schema?.required).toEqual(["host", "port"]);
   });
 
-  test("adds no rules when the collector declares no defaults", () => {
-    const config = buildHttpCheckConfiguration({
-      url: "https://a.example",
-      checkName: "A",
-      systemName: "",
-      intervalSeconds: 60,
-      collectorId: "c",
+  it("skips fields the template already sets", () => {
+    const schema = quickStartFieldsSchema({
+      schema: tcpStrategy.configSchema,
+      prefilled: { host: "db.internal" },
     });
-    expect(config.collectors?.[0]?.assertions).toEqual([]);
+    expect(Object.keys(schema?.properties ?? {})).toEqual(["port"]);
+  });
+
+  it("returns undefined when there is nothing to ask", () => {
+    expect(quickStartFieldsSchema({ schema: httpStrategy.configSchema })).toBeUndefined();
+    expect(quickStartFieldsSchema({ schema: undefined })).toBeUndefined();
+  });
+});
+
+describe("buildQuickStartDraft", () => {
+  it("merges the entered values over the template's config", () => {
+    const [choice] = quickStartChoices({ strategies: [httpStrategy] });
+    const draft = buildQuickStartDraft({
+      choice,
+      strategyValues: {},
+      itemValues: { url: "https://api.example.com/health" },
+      systemId: "sys-1",
+    });
+    expect(draft).toEqual({
+      strategyId: "healthcheck-http",
+      templateId: "website",
+      config: {},
+      collectors: [
+        {
+          collectorId: "healthcheck-http.request",
+          config: { method: "GET", url: "https://api.example.com/health" },
+        },
+      ],
+      systemId: "sys-1",
+    });
+  });
+
+  it("omits the system when none is picked", () => {
+    const [choice] = quickStartChoices({ strategies: [tcpStrategy] });
+    const draft = buildQuickStartDraft({
+      choice,
+      strategyValues: { host: "db", port: 5432 },
+      itemValues: {},
+    });
+    expect("systemId" in draft).toBe(false);
+    expect(draft.config).toEqual({ host: "db", port: 5432 });
+    expect(draft.collectors).toEqual([]);
+  });
+});
+
+describe("quickStartProblems", () => {
+  const [httpChoice] = quickStartChoices({ strategies: [httpStrategy] });
+
+  it("reports a missing required field of the starter check item", () => {
+    const draft = buildQuickStartDraft({ choice: httpChoice, strategyValues: {}, itemValues: {} });
+    const problems = quickStartProblems({
+      draft,
+      strategy: httpStrategy,
+      collectorDefs: [requestCollector],
+    });
+    expect(problems.map((problem) => `${problem.part}:${problem.path}`)).toEqual(["item:url"]);
+  });
+
+  it("accepts a complete draft (defaulted fields need no value)", () => {
+    const draft = buildQuickStartDraft({
+      choice: httpChoice,
+      strategyValues: {},
+      itemValues: { url: "https://api.example.com/health" },
+    });
+    expect(
+      quickStartProblems({ draft, strategy: httpStrategy, collectorDefs: [requestCollector] }),
+    ).toEqual([]);
+  });
+
+  it("reports an invalid strategy value", () => {
+    const [tcpChoice] = quickStartChoices({ strategies: [tcpStrategy] });
+    const draft = buildQuickStartDraft({
+      choice: tcpChoice,
+      strategyValues: { host: "db", port: 70_000 },
+      itemValues: {},
+    });
+    const problems = quickStartProblems({ draft, strategy: tcpStrategy, collectorDefs: [] });
+    expect(problems.map((problem) => `${problem.part}:${problem.path}`)).toEqual(["strategy:port"]);
+  });
+});
+
+describe("buildCreateAndAssignInput", () => {
+  it("names the check after its target and seeds the default rules", () => {
+    const [choice] = quickStartChoices({ strategies: [httpStrategy] });
+    const draft = buildQuickStartDraft({
+      choice,
+      strategyValues: {},
+      itemValues: { url: "https://api.example.com/health" },
+    });
+    const input = buildCreateAndAssignInput({
+      draft,
+      systemId: "sys-1",
+      fallbackName: "Website or API",
+      collectorDefs: [requestCollector],
+      newId: () => "item-1",
+    });
+    expect(input.systemId).toBe("sys-1");
+    expect(input.enabled).toBe(true);
+    expect(input.configuration.name).toBe("api.example.com/health");
+    expect(input.configuration.strategyId).toBe("healthcheck-http");
+    expect(input.configuration.intervalSeconds).toBe(60);
+    expect(input.configuration.collectors).toEqual([
+      {
+        id: "item-1",
+        collectorId: "healthcheck-http.request",
+        config: { method: "GET", url: "https://api.example.com/health" },
+        assertions: requestCollector.result.defaults,
+      },
+    ]);
+  });
+
+  it("falls back to the given name when the target yields none", () => {
+    const [choice] = quickStartChoices({ strategies: [tcpStrategy] });
+    const draft = buildQuickStartDraft({ choice, strategyValues: {}, itemValues: {} });
+    const input = buildCreateAndAssignInput({
+      draft,
+      systemId: "sys-1",
+      fallbackName: "Port",
+      collectorDefs: [],
+      newId: () => "x",
+    });
+    expect(input.configuration.name).toBe("Port");
   });
 });

@@ -279,7 +279,7 @@ export function RulesPanel({
 }) {
   const rules = result.rules ?? [];
   if (rules.length === 0) return null;
-  const counts = ruleCounts(rules);
+  const counts = ruleCounts({ rules, groups: result.groups });
   const blocks = orderRuleBlocks({ rules, groups: result.groups });
   const decided = new Set(result.decidedBy);
   return (

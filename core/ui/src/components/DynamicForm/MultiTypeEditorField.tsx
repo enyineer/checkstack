@@ -34,7 +34,12 @@ import type {
   ScriptTestRenderer,
   ShellEnvVar,
 } from "./types";
-import { pickStarterForEmptyField } from "./starterTemplateSelector";
+import {
+  canOfferStarterChoices,
+  matchingStarterId,
+  pickStarterForEmptyField,
+  starterChoicesFor,
+} from "./starterTemplateSelector";
 
 export interface MultiTypeEditorFieldProps {
   /** Unique identifier for the field */
@@ -297,6 +302,19 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // Only show dropdown if there's more than one type
   const showDropdown = editorTypes.length > 1;
 
+  // Named starters ("Return success", "Fetch a URL", ...) for the current
+  // language. Offered only while switching cannot lose work: the field is
+  // empty or still holds an unchanged starter.
+  const starterChoices = React.useMemo(
+    () => starterChoicesFor({ selectedType, starterTemplates }),
+    [selectedType, starterTemplates],
+  );
+  const showStarterChoices = canOfferStarterChoices({
+    value,
+    choices: starterChoices,
+  });
+  const currentStarterId = matchingStarterId({ value, choices: starterChoices });
+
   return (
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-4">
@@ -310,6 +328,36 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
             </p>
           )}
         </div>
+        {showStarterChoices && (
+          <Select
+            value={currentStarterId ?? ""}
+            onValueChange={(id) => {
+              const choice = starterChoices.find((c) => c.id === id);
+              if (choice) onChange(choice.content);
+            }}
+          >
+            <SelectTrigger
+              className="w-[200px] h-8 text-xs"
+              aria-label={`Start ${label} from a template`}
+            >
+              <SelectValue placeholder="Start from a template" />
+            </SelectTrigger>
+            <SelectContent>
+              {starterChoices.map((choice) => (
+                <SelectItem key={choice.id} value={choice.id}>
+                  <span className="flex flex-col">
+                    <span>{choice.label}</span>
+                    {choice.description && (
+                      <span className="text-xs text-muted-foreground">
+                        {choice.description}
+                      </span>
+                    )}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {showDropdown && (
           <Select value={selectedType} onValueChange={handleTypeChange}>
             <SelectTrigger className="w-[130px] h-8 text-xs">

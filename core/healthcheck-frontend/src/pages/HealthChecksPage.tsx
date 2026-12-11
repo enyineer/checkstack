@@ -15,6 +15,7 @@ import {
   healthCheckAccess,
   healthCheckResourceTypes,
   healthStatusAlertType,
+  healthChecksIndexLegacyTarget,
   pluginMetadata as healthcheckPluginMetadata,
 } from "@checkstack/healthcheck-common";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -31,7 +32,6 @@ import {
 } from "../components/healthCheckFacets";
 import { FirstCheckWizard } from "../components/FirstCheckWizard";
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
-import { PlatformDefaultsPanel } from "../components/PlatformDefaultsPanel";
 import {
   Button,
   useConfirm,
@@ -83,15 +83,16 @@ type ConfigurationsQueryData = {
 };
 
 /**
- * The Health checks index (Monitors > Health checks) with three tabs:
+ * The Health checks index (Monitors > Health checks) with two tabs:
  *
  * - Checks: every check with its current status (worst over the systems it
  *   runs on, in the selected environment), for anyone who may read checks.
  *   Read-only callers get the secret-redacted list and no row actions.
  * - Runs: the run history across checks (manage capability).
- * - Configure: platform-wide notification defaults (global manage).
  *
- * `/health-checks/runs` opens the Runs tab; Configure is `?tab=configure`.
+ * `/health-checks/runs` opens the Runs tab. The platform notification
+ * defaults live in Settings > Platform > Health checks; the old
+ * `?tab=configure` redirects there.
  */
 const HealthChecksPageContent = ({
   routeTab,
@@ -142,17 +143,13 @@ const HealthChecksPageContent = ({
   const { allowed: canManage } = accessApi.useProcedureAccess(
     HealthCheckApi.contract.createConfiguration,
   );
-  const { allowed: canConfigure } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.setPlatformNotificationDefaults,
-  );
   const scope = useGlobalScope();
 
   const visibleTabs = useMemo(() => {
     const tabs = new Set<HealthCheckTab>(["checks"]);
     if (canManageSurface) tabs.add("runs");
-    if (canConfigure) tabs.add("configure");
     return tabs;
-  }, [canManageSurface, canConfigure]);
+  }, [canManageSurface]);
   const tab = healthCheckTabFromSearch({
     searchParams,
     fallback: routeTab,
@@ -163,9 +160,15 @@ const HealthChecksPageContent = ({
       navigate(resolveRoute(healthcheckRoutes.routes.history));
       return;
     }
-    const base = resolveRoute(healthcheckRoutes.routes.config);
-    navigate(next === "configure" ? `${base}?tab=configure` : base);
+    navigate(resolveRoute(healthcheckRoutes.routes.config));
   };
+
+  // The former Configure tab moved to Settings: a canonical page always wins
+  // over a redirect rule, so the page forwards `?tab=configure` itself.
+  useEffect(() => {
+    const target = healthChecksIndexLegacyTarget({ search: searchParams });
+    if (target) navigate(target, { replace: true });
+  }, [searchParams, navigate]);
 
   // Delete modal state
   const confirm = useConfirm();
@@ -404,8 +407,8 @@ const HealthChecksPageContent = ({
     if (confirmed) deleteMutation.mutate({ id });
   };
 
-  // Guided "create your first check" flow (new system + HTTP check + assignment
-  // in one go), surfaced from the empty state for new operators.
+  // The quick start: a type, its essential fields and an optional system,
+  // then the full editor (or create and start right away).
   const [isWizardOpen, setIsWizardOpen] = useState(false);
 
   const pausedIds = useMemo(
@@ -470,9 +473,6 @@ const HealthChecksPageContent = ({
                 : undefined,
             },
             ...(visibleTabs.has("runs") ? [{ id: "runs", label: "Runs" }] : []),
-            ...(visibleTabs.has("configure")
-              ? [{ id: "configure", label: "Configure" }]
-              : []),
           ]}
           activeTab={tab}
           onTabChange={changeTab}
@@ -481,10 +481,6 @@ const HealthChecksPageContent = ({
 
       <TabPanel id="runs" activeTab={tab}>
         <HealthCheckRunsPanel />
-      </TabPanel>
-
-      <TabPanel id="configure" activeTab={tab}>
-        <PlatformDefaultsPanel />
       </TabPanel>
 
       <TabPanel id="checks" activeTab={tab} className="space-y-4">
@@ -515,7 +511,7 @@ const HealthChecksPageContent = ({
         empty={
         <ListEmptyState
           resource="health checks"
-          description="The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you."
+          description="The quickest way to start is the quick start: pick what to check, fill in the essentials and continue in the editor, or create and start it right away."
           actions={
             canManage ? (
               <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
@@ -565,11 +561,7 @@ const HealthChecksPageContent = ({
       </QueryBoundary>
       </TabPanel>
 
-      <FirstCheckWizard
-        open={isWizardOpen}
-        onOpenChange={setIsWizardOpen}
-        onCreated={() => void configurationsQuery.refetch()}
-      />
+      <FirstCheckWizard open={isWizardOpen} onOpenChange={setIsWizardOpen} />
     </PageLayout>
   );
 };
@@ -582,7 +574,7 @@ function RunsRoute() {
   return <HealthChecksPageContent routeTab="runs" />;
 }
 
-/** `/health-checks`: the index, Checks tab (or `?tab=configure`). */
+/** `/health-checks`: the index, Checks tab. */
 export const HealthChecksPage = wrapInSuspense(ChecksRoute);
 
 /** `/health-checks/runs`: the same index, opened on the Runs tab. */

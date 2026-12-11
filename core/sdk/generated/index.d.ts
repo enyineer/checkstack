@@ -90,13 +90,22 @@ export { TipsApi } from "@checkstack/tips-common";
 export { TriageApi } from "@checkstack/triage-common";
 
 // Script-authoring helpers (also available under the per-subpath exports).
-/** Result emitted by an inline health-check script. */
+/**
+ * Result emitted by an inline health-check script. Returning `true`, a
+ * number (used as `value`) or nothing also counts as success.
+ */
 interface HealthCheckScriptResult {
-  /** Whether the health check passed. */
+  /**
+   * Your verdict. `false` (or throwing) fails the run with `message`
+   * before any rule is checked; `true` hands the result to the rules.
+   */
   success: boolean;
-  /** Optional status message — surfaces in the run detail. */
+  /** Optional status message, shown on the run and assertable as "Message". */
   message?: string;
-  /** Optional numeric value — feeds the value chart + anomaly detection. */
+  /**
+   * Optional number, assertable as "Value" (e.g. "Value is less than
+   * 100") and plotted on the value chart. Non-numbers are ignored.
+   */
   value?: number;
 }
 
@@ -107,7 +116,7 @@ interface HealthCheckScriptResult {
  */
 interface HealthCheckScriptContext {
   /** Strongly-typed collector configuration. */
-  readonly config: Record<string, unknown>;
+  readonly config: undefined;
   /** Metadata about the health check this run is for. */
   readonly check: {
     /** The health check configuration id. */

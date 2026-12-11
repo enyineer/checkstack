@@ -126,10 +126,9 @@ The status updates in real time via WebSocket signals. If the satellite drops th
 The point of the satellite is to run checks from its location. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template itself. So you pin execution on the check's assignment to the system:
 
 1. Open **Monitors > Health checks** (`/health-checks`) and click the check to open its editor (`/health-checks/<configId>`).
-2. In the editor's **Assignment** section, find the system the check should run from the satellite for.
-3. Open that assignment's **Execution** panel.
-4. Under **Execution sources**, enable your new satellite in the **Assigned satellites** list. Leave **Run locally** ("Execute this health check on the core server") on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
-5. Click **Save**.
+2. Under **Where it runs**, tick your new satellite in **Locations** under **For all systems** to run every system's check from it. To do it for one system only, select that system's row and choose **Override** next to **Locations**.
+3. Leave **Local (the Checkstack server)** ticked to run from both, or untick it to run only from the satellite (keep at least one location).
+4. Click **Save**.
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.
 

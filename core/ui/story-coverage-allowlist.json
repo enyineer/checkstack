@@ -7,8 +7,6 @@
     "FormField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "GithubIcon": "icon helper used by BrandIcon",
     "GitlabIcon": "icon helper used by BrandIcon",
-    "IDEStatusBar": "internal part: rendered by IDELayout, shown in IDELayout.stories.tsx",
-    "IDEValidationDot": "internal part: rendered by IDELayout, shown in IDELayout.stories.tsx",
     "JsonField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "ModalScrim": "internal part: the backdrop rendered by DialogContent and SheetContent, shown in Dialog.stories.tsx and Sheet.stories.tsx",
     "MultiTypeEditorField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",

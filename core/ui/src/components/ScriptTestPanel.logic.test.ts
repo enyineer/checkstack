@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildSecretOverrides,
+  collapsedRunLabel,
+  collapsedRunTone,
   distinctSecretNames,
   formatReturnValue,
   hasNoOutput,
@@ -40,6 +42,22 @@ describe("scriptTestEnvelope", () => {
     expect(
       scriptTestEnvelope({ stdout: "", stderr: "", durationMs: 5000, timedOut: true }).summary,
     ).toBe("Script timed out after 5000 ms");
+  });
+});
+
+describe("collapsedRunLabel / collapsedRunTone", () => {
+  test("labels each verdict for the collapsed header", () => {
+    const envelope = scriptTestEnvelope({ ...base });
+    expect(collapsedRunLabel(envelope)).toBe("Passed");
+    expect(collapsedRunTone(envelope)).toBe("secondary");
+    expect(collapsedRunLabel({ ...envelope, verdict: "failed" })).toBe("Failed");
+    expect(collapsedRunLabel({ ...envelope, verdict: "degraded" })).toBe("Degraded");
+    expect(collapsedRunLabel({ ...envelope, verdict: "transportFailure" })).toBe(
+      "Did not complete",
+    );
+    expect(collapsedRunLabel({ ...envelope, verdict: "error" })).toBe("Did not complete");
+    expect(collapsedRunTone({ ...envelope, verdict: "failed" })).toBe("destructive");
+    expect(collapsedRunTone({ ...envelope, verdict: "degraded" })).toBe("destructive");
   });
 });
 

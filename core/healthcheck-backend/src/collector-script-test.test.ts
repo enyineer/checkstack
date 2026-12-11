@@ -246,7 +246,11 @@ describe("runCollectorScriptTest — shell", () => {
     expect(out.stdout).toBe("ok");
   });
 
-  test("reports a non-zero exit as an error", async () => {
+  // Regression: a non-zero exit is a completed run whose exit code the rules
+  // grade, matching the real shell collector. It used to come back as
+  // `error: "Shell script exited with code 5"`, so the editor's test panel
+  // showed a failed run where a real run records `exitCode: 5`.
+  test("reports a non-zero exit as the exit code, not an error", async () => {
     const out = await runCollectorScriptTest({
       input: { kind: "shell", script: "exit 5", timeoutMs: 1000 },
       deps: {
@@ -259,7 +263,37 @@ describe("runCollectorScriptTest — shell", () => {
       },
     });
     expect(out.exitCode).toBe(5);
-    expect(out.error).toContain("exited with code 5");
+    expect(out.error).toBeUndefined();
+    expect(out.stderr).toBe("bad");
+    expect(out.timedOut).toBe(false);
+  });
+
+  test("reports a runner failure (script could not start) as an error", async () => {
+    const out = await runCollectorScriptTest({
+      input: { kind: "shell", script: "true", timeoutMs: 1000 },
+      deps: {
+        shellRunner: fakeShell(async () => {
+          throw new Error("spawn sh ENOENT");
+        }).runner,
+      },
+    });
+    expect(out.error).toBe("spawn sh ENOENT");
+  });
+
+  test("reports a timeout as an error", async () => {
+    const out = await runCollectorScriptTest({
+      input: { kind: "shell", script: "sleep 9", timeoutMs: 10 },
+      deps: {
+        shellRunner: fakeShell(async () => ({
+          exitCode: -1,
+          stdout: "",
+          stderr: "",
+          timedOut: true,
+        })).runner,
+      },
+    });
+    expect(out.timedOut).toBe(true);
+    expect(out.error).toContain("timed out");
   });
 });
 

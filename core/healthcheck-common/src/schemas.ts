@@ -204,7 +204,7 @@ export const CreateHealthCheckConfigurationSchema = z.object({
   name: field.text({
     label: "Name",
     description: "Display name of the check.",
-    placeholder: "api.example.com/health",
+    placeholder: "Payments API",
     minLength: 1,
     maxLength: 200,
   }),

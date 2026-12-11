@@ -81,14 +81,35 @@ export function describeAssertionSet({
   const out: Record<RuleSeverity, string[]> = { unhealthy: [], degraded: [] };
   for (const item of set) {
     if (isAssertionGroup(item)) {
-      const members = item.rules.map((rule) => describeRule({ rule, assertable }));
+      const members = item.rules.map((rule) => describeClause({ rule, assertable }));
       const name = item.label ? `${item.label}: ` : "";
       out[item.severity].push(`${name}${GROUP_JOIN[item.mode]} (${members.join("; ")})`);
       continue;
     }
-    out[item.severity].push(describeRule({ rule: item, assertable }));
+    out[item.severity].push(describeClause({ rule: item, assertable }));
   }
   return out;
+}
+
+const MID_SENTENCE_QUANTIFIER = /^(Every|Any|No) value of /;
+
+/**
+ * A rule as a clause inside a summary sentence ("... unless X, and Y"): a
+ * leading quantifier is not capitalized mid-sentence ("and any value of ..."),
+ * and an Optional rule says so, since it does not fail on a missing field.
+ */
+function describeClause({
+  rule,
+  assertable,
+}: {
+  rule: SentenceRule & { optional?: boolean };
+  assertable: ReadonlyArray<AssertableFieldDto>;
+}): string {
+  const sentence = describeRule({ rule, assertable });
+  const clause = MID_SENTENCE_QUANTIFIER.test(sentence)
+    ? sentence.charAt(0).toLowerCase() + sentence.slice(1)
+    : sentence;
+  return rule.optional ? `${clause} (optional: skipped when missing)` : clause;
 }
 
 /** "3 failed runs in a row (about 3 min at a 1 min interval)". */
@@ -130,6 +151,20 @@ export interface DescribeDraftInput {
   satelliteName?: (id: string) => string | undefined;
 }
 
+/**
+ * "HTTP/HTTPS Health Check" -> "an HTTP/HTTPS check": no doubled "check" when
+ * the strategy label already ends in it, and the article follows the sound.
+ */
+export function checkKind(strategyLabel: string): string {
+  // Word-based (not a trailing-whitespace regex) to stay linear on any input.
+  const words = strategyLabel.split(" ").filter((word) => word !== "");
+  if (words.at(-1)?.toLowerCase() === "check") words.pop();
+  if (words.at(-1)?.toLowerCase() === "health") words.pop();
+  const base = words.join(" ") || "health";
+  const article = /^([aeiou]|(http|ssh|sql|smtp|rcon|mqtt|ftp|html|snmp)\b)/i.test(base) ? "an" : "a";
+  return `${article} ${base} check`;
+}
+
 function runsPerDay(intervalSeconds: number): number {
   return intervalSeconds > 0 ? Math.floor(86_400 / intervalSeconds) : 0;
 }
@@ -148,7 +183,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     locations.push(input.satelliteName?.(id) ?? "a satellite");
   }
   lines.push(
-    `${input.name || "This check"} runs a ${input.strategyLabel} check every ${every} from ${
+    `${input.name || "This check"} runs ${checkKind(input.strategyLabel)} every ${every} from ${
       locations.length > 0 ? locations.join(", ") : "no location"
     } (about ${runsPerDay(input.intervalSeconds).toLocaleString("en-US")} runs a day per environment and location).`,
   );

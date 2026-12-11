@@ -1,16 +1,13 @@
+import { z } from "zod";
+import type { QuickStartDraft } from "../components/editor/quick-start-draft";
+
 /**
  * The health-check editor route param (`configId`) is either a persisted
  * configuration id or the literal `"new"` sentinel for an unsaved check.
  *
- * Several IDE plugin slots (e.g. the Anomaly "Template anomaly defaults" panel)
- * mount on this id and immediately fire parent-scoped queries
- * (`getAnomalyConfig` / `getConfiguration`) whose `enabled: !!configurationId`
- * guard is DEFEATED by the truthy `"new"` sentinel. The backend then rejects the
- * non-existent parent id and the editor 400s in the console until the check is
- * saved.
- *
- * Collapsing the sentinel to `undefined` restores those `enabled` guards and
- * lets the slot-mount gate treat an unsaved check as "no id yet".
+ * Plugin editor sections mount on this id and fire parent-scoped queries whose
+ * `enabled: !!configurationId` guard is DEFEATED by the truthy `"new"`
+ * sentinel. Collapsing it to `undefined` restores those guards.
  */
 export function resolvePersistedConfigId(
   configId: string | undefined,
@@ -18,17 +15,48 @@ export function resolvePersistedConfigId(
   return configId && configId !== "new" ? configId : undefined;
 }
 
+const QuickStartDraftSchema: z.ZodType<QuickStartDraft> = z.object({
+  strategyId: z.string().min(1),
+  templateId: z.string().optional(),
+  name: z.string().optional(),
+  config: z.record(z.string(), z.unknown()),
+  collectors: z.array(
+    z.object({ collectorId: z.string().min(1), config: z.record(z.string(), z.unknown()) }),
+  ),
+  systemId: z.string().optional(),
+});
+
+const QuickStartStateSchema = z.object({ quickStartDraft: QuickStartDraftSchema });
+
+/** What the create route (`/health-checks/new`) starts the editor with. */
+export interface CreatePrefill {
+  /** A check type picked elsewhere (`?strategy=`, kept for old links). */
+  strategyId?: string;
+  /** A system to assign the new check to (`?systemId=`). */
+  systemId?: string;
+  /** The quick start's draft (router state `{ quickStartDraft }`). */
+  quickStart?: QuickStartDraft;
+}
+
 /**
- * Which step the create route (`/health-checks/new`) shows. The strategy
- * picker hands its choice over as `?strategy=<id>`; with a strategy the route
- * renders the editor for the unsaved check, otherwise the picker. (The editor
- * route `/health-checks/:configId` cannot carry the "new" sentinel: that path
- * IS the create route.)
+ * Read the create route's prefill: router state from the quick start wins,
+ * then the query (`?strategy=`, `?systemId=`). Router state is untyped
+ * history data, so it is parsed, never trusted.
  */
-export function resolveCreateStep({
+export function resolveCreatePrefill({
   search,
+  state,
 }: {
   search: URLSearchParams;
-}): "picker" | "editor" {
-  return search.get("strategy") ? "editor" : "picker";
+  state: unknown;
+}): CreatePrefill {
+  const parsed = QuickStartStateSchema.safeParse(state);
+  const quickStart = parsed.success ? parsed.data.quickStartDraft : undefined;
+  const strategyId = quickStart?.strategyId ?? (search.get("strategy") || undefined);
+  const systemId = quickStart?.systemId ?? (search.get("systemId") || undefined);
+  return {
+    ...(strategyId ? { strategyId } : {}),
+    ...(systemId ? { systemId } : {}),
+    ...(quickStart ? { quickStart } : {}),
+  };
 }

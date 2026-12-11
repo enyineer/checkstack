@@ -28,6 +28,7 @@ import {
 } from "./highlights.logic";
 import { truncateInline } from "./format.logic";
 import type { ResultPick } from "./types";
+import { PickableValue } from "./PickPopover";
 
 export interface ResultTreeHandle {
   expandAll: () => void;
@@ -60,7 +61,7 @@ export interface ResultTreeProps {
 
 const TYPE_CLASS: Record<TreeRow["type"], string> = {
   string: "text-status-up-text",
-  number: "text-status-info-foreground",
+  number: "text-foreground",
   boolean: "text-status-degraded-text",
   null: "text-muted-foreground italic",
   object: "text-muted-foreground",
@@ -124,6 +125,8 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
     return initial;
   });
   const [focusIndex, setFocusIndex] = useState(0);
+  /** Path of the value whose "add rule" popover is open. */
+  const [pickOpenPath, setPickOpenPath] = useState<string | undefined>();
   const [scrollTo, setScrollTo] = useState<number | undefined>();
   const typeahead = useRef<{ text: string; at: number }>({ text: "", at: 0 });
   const rowRefs = useRef(new Map<number, HTMLDivElement>());
@@ -157,20 +160,27 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
     if (element && document.activeElement !== element) element.focus();
   });
 
-  const pick = useCallback(
-    (row: TreeRow) => {
-      if (mode !== "pick" || !onPick) return;
+  const pickOf = useCallback(
+    (row: TreeRow): ResultPick => {
       const described = describePath?.(row.path);
-      onPick({
+      return {
         sectionId,
         path: row.path,
         value: row.value,
         suggestedOperator: suggestOperator(row.value),
         ...(described?.label ? { label: described.label } : {}),
         ...(described?.unit ? { unit: described.unit } : {}),
-      });
+      };
     },
-    [mode, onPick, sectionId, describePath],
+    [sectionId, describePath],
+  );
+
+  const pick = useCallback(
+    (row: TreeRow) => {
+      if (mode !== "pick" || !onPick) return;
+      onPick(pickOf(row));
+    },
+    [mode, onPick, pickOf],
   );
 
   const toggle = useCallback((path: string, open?: boolean) => {
@@ -222,7 +232,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
       if (!continuing) return;
       buffer = typeahead.current.text;
     }
-    const action = resolveTreeKey({ key: event.key, rows, index, typeahead: buffer });
+    const action = resolveTreeKey({ key: event.key, rows, index, typeahead: buffer, shiftKey: event.shiftKey });
     switch (action.type) {
       case "none": {
         return;
@@ -243,11 +253,16 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
         setExpanded((previous) => new Set([...previous, ...action.paths]));
         break;
       }
-      case "activate": {
+      case "activate":
+      case "activateDirect": {
         const row = rows[action.index];
         if (!row) return;
         if (row.expandable) toggle(row.path);
-        else pick(row);
+        else if (mode === "pick" && onPick) {
+          // Enter opens the "add rule" popover; Shift+Enter adds directly.
+          if (action.type === "activateDirect") pick(row);
+          else setPickOpenPath(row.path);
+        } else return;
         break;
       }
     }
@@ -355,8 +370,15 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
                     row={row}
                     highlight={highlight}
                     pickable={pickable}
-                    onPick={() => pick(row)}
+                    pick={pickable ? pickOf(row) : undefined}
+                    onPick={(picked) => onPick?.(picked)}
                     unit={described?.unit}
+                    pickOpen={pickOpenPath === row.path}
+                    onPickOpenChange={(open) => setPickOpenPath(open ? row.path : undefined)}
+                    onRestoreFocus={() => {
+                      hasFocus.current = true;
+                      rowRefs.current.get(index)?.focus();
+                    }}
                   />
                 )}
                 {highlight && highlight.verdict !== "pass" && (
@@ -377,14 +399,22 @@ function ValueText({
   row,
   highlight,
   pickable,
+  pick,
   onPick,
   unit,
+  pickOpen,
+  onPickOpenChange,
+  onRestoreFocus,
 }: {
   row: TreeRow;
   highlight?: ResultHighlight;
   pickable: boolean;
-  onPick: () => void;
+  pick?: ResultPick;
+  onPick: (pick: ResultPick) => void;
   unit?: string;
+  pickOpen: boolean;
+  onPickOpenChange: (open: boolean) => void;
+  onRestoreFocus: () => void;
 }) {
   const content =
     typeof row.value === "string" ? <LongString text={row.value} /> : scalarText(row.value);
@@ -394,7 +424,7 @@ function ValueText({
     highlight?.verdict === "error" && "underline decoration-status-degraded decoration-dashed decoration-2 underline-offset-2",
     highlight?.verdict === "pass" && "underline decoration-status-up/40 decoration-dotted underline-offset-2",
   );
-  if (!pickable) {
+  if (!pickable || !pick) {
     return (
       <span className={className}>
         {content}
@@ -403,20 +433,17 @@ function ValueText({
     );
   }
   return (
-    <button
-      type="button"
+    <PickableValue
+      pick={pick}
+      onPick={onPick}
       tabIndex={-1}
-      aria-label={pickLabel({ path: row.path, value: row.value })}
-      onClick={(event) => {
-        event.stopPropagation();
-        onPick();
-      }}
-      className={cn(
-        className,
-        "rounded-sm text-left underline decoration-dotted decoration-muted-foreground underline-offset-2 hover:bg-hover hover:decoration-solid",
-      )}
+      ariaLabel={pickLabel({ path: row.path, value: row.value })}
+      className={className}
+      open={pickOpen}
+      onOpenChange={onPickOpenChange}
+      onRestoreFocus={onRestoreFocus}
     >
       {content}
-    </button>
+    </PickableValue>
   );
 }

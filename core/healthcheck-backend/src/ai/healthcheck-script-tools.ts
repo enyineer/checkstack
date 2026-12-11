@@ -135,7 +135,7 @@ export function createHealthcheckTestScriptTool(): RegisteredAiTool<
   return {
     name: healthcheckAiTools.testScript.name,
     description:
-      "Run a drafted health-check script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any health check. This is the health-check counterpart of {{tool:automation.testScript}}. Use it to validate a draft before proposing it with {{tool:healthcheck.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
+      "Run a drafted health-check script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any health check. This is the health-check counterpart of {{tool:automation.testScript}}. Use it to validate a draft before proposing it with {{tool:healthcheck.propose}}. A shell script's non-zero exit comes back as exitCode, not as an error: it is a result the check's rules grade (the default rule is exitCode equals 0). error is set only when the script could not start, threw, or timed out, which fails a real run before any rule. In an inline script, returning success: false fails the run with its message. Never pass real secret values; the sandbox injects placeholders only.",
     effect: "read",
     input: HealthcheckTestScriptInputSchema,
     output: TestScriptOutputSchema,

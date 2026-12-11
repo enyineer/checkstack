@@ -8,21 +8,26 @@ import {
   type HealthCheckTab,
 } from "./healthChecksIndex.logic";
 
-const ALL: ReadonlySet<HealthCheckTab> = new Set([
-  "checks",
-  "runs",
-  "configure",
-]);
+const ALL: ReadonlySet<HealthCheckTab> = new Set(["checks", "runs"]);
 
 describe("healthCheckTabFromSearch", () => {
   it("reads ?tab=", () => {
+    expect(
+      healthCheckTabFromSearch({
+        searchParams: new URLSearchParams("tab=runs"),
+        fallback: "checks",
+        visible: ALL,
+      }),
+    ).toBe("runs");
+  });
+  it("treats the removed configure tab as unknown", () => {
     expect(
       healthCheckTabFromSearch({
         searchParams: new URLSearchParams("tab=configure"),
         fallback: "checks",
         visible: ALL,
       }),
-    ).toBe("configure");
+    ).toBe("checks");
   });
   it("uses the fallback without ?tab= or with an unknown tab", () => {
     expect(

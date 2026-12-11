@@ -14,6 +14,7 @@ import {
   ValueSectionView,
 } from "../src/components/ResultViewer/SectionViews";
 import { ResultTree } from "../src/components/ResultViewer/ResultTree";
+import { PickableValue } from "../src/components/ResultViewer/PickPopover";
 import { diffResultEnvelopes } from "../src/components/ResultViewer/diff.logic";
 
 /**
@@ -105,6 +106,32 @@ const value = { ok: true, checks: [{ name: "db", ms: 12 }, { name: "cache", ms: 
 export const Tree: Story = {
   render: () => (
     <ResultTree value={value} sectionId="result" label="Result" viewerId="parts" mode="inspect" />
+  ),
+};
+
+/**
+ * A pickable value: click opens the "add rule" popover with the suggested
+ * sentence; Shift+click adds the rule directly.
+ */
+export const PickableValuePopover: Story = {
+  render: () => (
+    <p className="font-mono text-sm">
+      statusCode:{" "}
+      <PickableValue
+        pick={{ sectionId: "result", path: "$.statusCode", value: 503, label: "Status code", suggestedOperator: "equals" }}
+        onPick={() => {}}
+        ariaLabel="Add rule for $.statusCode, value 503, number"
+      >
+        503
+      </PickableValue>
+    </p>
+  ),
+};
+
+/** Pick mode in the tree: Enter on a value opens its popover, Shift+Enter adds directly. */
+export const TreePickMode: Story = {
+  render: () => (
+    <ResultTree value={value} sectionId="result" label="Result" viewerId="parts-pick" mode="pick" onPick={() => {}} />
   ),
 };
 
