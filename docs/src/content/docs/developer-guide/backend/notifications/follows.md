@@ -60,8 +60,14 @@ export const incidentTarget = defineNotificationTarget({
   labelOf: ({ title }: { incidentId: string; title: string }) => title,
   // The type of its parents. An incident's systems are passed per alert.
   parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  // The page that shows one incident: Settings > Following links each row to it.
+  linkOf: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
 });
 ```
+
+`linkOf` is stored as a path template when the target is registered, so the
+key may only appear as a path segment or query value. Every target in the
+repository declares one; `scripts/notification-follows.test.ts` checks it.
 
 Long-lived resources with stable parents (systems in groups) are kept in the
 platform's resource registry by their owner:

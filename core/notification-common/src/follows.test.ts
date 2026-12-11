@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { fillLinkTemplate, linkTemplateOf } from "./targets";
 import {
   FOLLOW_EVERYTHING,
   createAlertTypeFactory,
@@ -189,5 +190,17 @@ describe("defineAlertType", () => {
   it("rejects a target the alert type is not about (compile time)", () => {
     // @ts-expect-error groupTarget is not in the alert type's `about` list
     alert.about(groupTarget, "g");
+  });
+});
+
+describe("target links", () => {
+  it("stores linkOf as a template and fills it with an encoded key", () => {
+    const template = linkTemplateOf((id) => `/systems/${encodeURIComponent(id)}?tab=x`);
+    expect(template).toBe("/systems/{resourceKey}?tab=x");
+    expect(fillLinkTemplate({ template: template ?? "", resourceKey: "a b/c" })).toBe(
+      "/systems/a%20b%2Fc?tab=x",
+    );
+    expect(linkTemplateOf(undefined)).toBeUndefined();
+    expect(linkTemplateOf(() => "/slo")).toBe("/slo");
   });
 });

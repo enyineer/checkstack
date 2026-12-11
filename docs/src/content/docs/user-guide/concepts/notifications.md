@@ -70,7 +70,7 @@ Guests do not see the button.
 
 ### Everything you follow
 
-**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, grouped by kind, with **Unfollow** or **Unmute** on each row. A **Follow everything** control at the top follows every alert of the types you pick, wherever it happens.
+**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, grouped by kind. Each row names the alerts you get (or the ones you muted), links to the item itself, and has the same bell as everywhere else, so you can change alert types, importance, mute or unfollow without leaving the page. A **Follow everything** control at the top follows every alert of the types you pick, wherever it happens.
 
 > [!NOTE]
 > Before 1.0 this section was called **Subscriptions** and you subscribed per plugin to a system or group. When you upgrade, every existing subscription becomes a follow automatically. Nobody gains or loses a notification.

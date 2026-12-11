@@ -54,7 +54,8 @@ import {
  */
 export type FollowButtonProps =
   | {
-      target: AnyNotificationTarget;
+      /** The target definition (only its id is read). */
+      target: Pick<AnyNotificationTarget, "targetTypeId">;
       resourceKey: string;
       /** The resource's name, for the menu title and your follow list. */
       label: string;

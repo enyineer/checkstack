@@ -50,6 +50,7 @@ export async function persistTarget({
     ownerPlugin: record.ownerPlugin,
     resourceKind: record.resourceKind,
     parentTargetTypeId: record.parentTargetTypeId ?? null,
+    linkTemplate: record.linkTemplate ?? null,
   };
   await database
     .insert(schema.notificationTargets)

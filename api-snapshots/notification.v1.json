@@ -1338,6 +1338,9 @@
                 }
               ]
             },
+            "href": {
+              "type": "string"
+            },
             "label": {
               "type": "string"
             },

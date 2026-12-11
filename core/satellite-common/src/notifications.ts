@@ -5,6 +5,8 @@ import {
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { satelliteRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 /** A satellite as a subscribable notification resource. */
 export interface SatelliteResource {
@@ -34,6 +36,7 @@ export const satelliteTarget = defineNotificationTarget({
   resourceKind: "satellite",
   keyOf: ({ satelliteId }: SatelliteResource) => satelliteId,
   labelOf: ({ satelliteName }) => satelliteName,
+  linkOf: () => resolveRoute(satelliteRoutes.routes.list),
 });
 
 /**

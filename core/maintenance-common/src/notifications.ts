@@ -7,6 +7,8 @@ import {
 } from "@checkstack/notification-common";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { maintenanceRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 export const maintenanceCollapseKey = createCollapseKeyBuilder(
   pluginMetadata,
@@ -27,6 +29,7 @@ export const maintenanceTarget = defineNotificationTarget({
   keyOf: ({ maintenanceId }: { maintenanceId: string; title: string }) => maintenanceId,
   labelOf: ({ title }: { maintenanceId: string; title: string }) => title,
   parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  linkOf: (maintenanceId) => resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId }),
 });
 
 export const maintenanceAlertType = defineAlertType({

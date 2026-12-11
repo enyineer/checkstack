@@ -74,6 +74,12 @@ export interface NotificationTarget<TResource, TId extends string = string> {
   labelOf(resource: TResource): string;
   /** Optional parent target. Edges populated via setNotificationResourceParents. */
   readonly parents?: NotificationTargetParents;
+  /**
+   * The page that shows one resource, so the Following list can link to it:
+   * `linkOf: (systemId) => resolveRoute(catalogRoutes.routes.systemDetail, { systemId })`.
+   * Use the key only as a path segment or query value.
+   */
+  readonly linkOf?: (resourceKey: string) => string;
 }
 
 /**
@@ -89,6 +95,7 @@ export interface NotificationTargetInput<TResource, TLocal extends string = stri
   keyOf: NotificationTarget<TResource>["keyOf"];
   labelOf: NotificationTarget<TResource>["labelOf"];
   parents?: NotificationTargetParents;
+  linkOf?: (resourceKey: string) => string;
 }
 
 /**
@@ -113,6 +120,7 @@ export function defineNotificationTarget<TResource, const TLocal extends string>
     keyOf: input.keyOf,
     labelOf: input.labelOf,
     parents: input.parents,
+    linkOf: input.linkOf,
   };
 }
 
@@ -128,6 +136,30 @@ export interface RegisteredNotificationTargetRecord {
   ownerPlugin: string;
   resourceKind: string;
   parentTargetTypeId?: string;
+  /** `linkOf` as a path with `{resourceKey}` where the key goes. */
+  linkTemplate?: string;
+}
+
+/** Stands in for the key while `linkOf` is turned into a template. */
+const LINK_KEY_SENTINEL = "__checkstack_resource_key__";
+
+/** Turn a target's `linkOf` into a stored template (`/systems/{resourceKey}`). */
+export function linkTemplateOf(
+  linkOf: ((resourceKey: string) => string) | undefined,
+): string | undefined {
+  if (!linkOf) return undefined;
+  return linkOf(LINK_KEY_SENTINEL).replaceAll(LINK_KEY_SENTINEL, "{resourceKey}");
+}
+
+/** Fill a stored link template with one resource's key. */
+export function fillLinkTemplate({
+  template,
+  resourceKey,
+}: {
+  template: string;
+  resourceKey: string;
+}): string {
+  return template.replaceAll("{resourceKey}", encodeURIComponent(resourceKey));
 }
 
 export function targetToRegistration<TResource>(
@@ -138,5 +170,6 @@ export function targetToRegistration<TResource>(
     ownerPlugin: target.ownerPlugin,
     resourceKind: target.resourceKind,
     parentTargetTypeId: target.parents?.targetTypeId,
+    linkTemplate: linkTemplateOf(target.linkOf),
   };
 }

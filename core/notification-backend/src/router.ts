@@ -25,6 +25,7 @@ import {
   qualifyNotificationUrls,
   FOLLOW_EVERYTHING,
   refKey,
+  fillLinkTemplate,
 } from "@checkstack/notification-common";
 import {
   resolveOptionalText,
@@ -685,10 +686,12 @@ export const createNotificationRouter = ({
           .select({
             targetTypeId: schema.notificationTargets.targetTypeId,
             resourceKind: schema.notificationTargets.resourceKind,
+            linkTemplate: schema.notificationTargets.linkTemplate,
           })
           .from(schema.notificationTargets),
       ]);
       const kindOf = new Map(targets.map((t) => [t.targetTypeId, t.resourceKind]));
+      const linkOf = new Map(targets.map((t) => [t.targetTypeId, t.linkTemplate]));
       return rows.map((row) => ({
         targetTypeId: row.targetTypeId,
         resourceKey: row.resourceKey,
@@ -701,6 +704,7 @@ export const createNotificationRouter = ({
           row.targetTypeId === FOLLOW_EVERYTHING.targetTypeId
             ? "Everything"
             : (kindOf.get(row.targetTypeId) ?? row.targetTypeId),
+        ...followHref({ template: linkOf.get(row.targetTypeId), resourceKey: row.resourceKey }),
         updatedAt: row.updatedAt,
       }));
     }),
@@ -1954,3 +1958,13 @@ export const createNotificationRouter = ({
 };
 
 export type NotificationRouter = ReturnType<typeof createNotificationRouter>;
+
+function followHref({
+  template,
+  resourceKey,
+}: {
+  template: string | null | undefined;
+  resourceKey: string;
+}): { href?: string } {
+  return template ? { href: fillLinkTemplate({ template, resourceKey }) } : {};
+}

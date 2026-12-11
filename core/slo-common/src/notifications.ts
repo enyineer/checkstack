@@ -5,6 +5,8 @@ import {
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { sloRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 /**
  * The one resource of the SLO digest target: the digest summarizes EVERY
@@ -32,6 +34,7 @@ export const sloDigestTarget = defineNotificationTarget({
   resourceKind: "slo-digest",
   keyOf: ({ key }: SloDigestResource) => key,
   labelOf: ({ label }) => label,
+  linkOf: () => resolveRoute(sloRoutes.routes.overview),
 });
 
 const { defineAlertType } = createAlertTypeFactory(pluginMetadata);

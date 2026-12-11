@@ -121,6 +121,8 @@ export type FollowState = z.infer<typeof FollowStateSchema>;
 export const MyFollowSchema = FollowRefSchema.extend(FollowSettingSchema.shape).extend({
   label: z.string(),
   targetLabel: z.string(),
+  /** The resource's own page, when its target declares one. */
+  href: z.string().optional(),
   updatedAt: z.date(),
 });
 export type MyFollow = z.infer<typeof MyFollowSchema>;

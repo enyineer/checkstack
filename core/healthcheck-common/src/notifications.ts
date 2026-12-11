@@ -6,6 +6,8 @@ import {
 } from "@checkstack/notification-common";
 import { catalogGroupTarget, catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { healthcheckRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 /**
  * Collapse key for system-health transition notifications driven by health
@@ -44,6 +46,7 @@ export const healthCheckTarget = defineNotificationTarget({
   keyOf: ({ configurationId }: { configurationId: string; name: string }) => configurationId,
   labelOf: ({ name }: { configurationId: string; name: string }) => name,
   parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  linkOf: (configId) => resolveRoute(healthcheckRoutes.routes.edit, { configId }),
 });
 
 export const healthStatusAlertType = defineAlertType({

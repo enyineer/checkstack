@@ -105,6 +105,8 @@ export const notificationTargets = pgTable("notification_targets", {
    * the legacy groupId for migration. Null means no legacy migration.
    */
   legacyGroupIdTemplate: text("legacy_group_id_template"),
+  /** Page of one resource, `{resourceKey}` filled in (from the target's `linkOf`). */
+  linkTemplate: text("link_template"),
   registeredAt: timestamp("registered_at").defaultNow().notNull(),
 });
 

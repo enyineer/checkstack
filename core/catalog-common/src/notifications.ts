@@ -3,6 +3,8 @@ import {
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { catalogRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 /**
  * Builders for the catalog plugin's notification subject kinds. Use these
@@ -50,6 +52,7 @@ export const catalogSystemTarget = defineNotificationTarget({
   labelOf: ({ systemName }) => systemName,
   parents: { targetTypeId: `${pluginMetadata.pluginId}.group` },
 
+  linkOf: (systemId) => resolveRoute(catalogRoutes.routes.systemDetail, { systemId }),
 });
 
 /**
@@ -64,4 +67,7 @@ export const catalogGroupTarget = defineNotificationTarget({
   keyOf: ({ groupId }: CatalogGroupResource) => groupId,
   labelOf: ({ groupName }) => groupName,
 
+  // Groups have no page of their own: the Systems list filtered to the group.
+  linkOf: (groupId) =>
+    `${resolveRoute(catalogRoutes.routes.home)}?group=${encodeURIComponent(groupId)}`,
 });

@@ -15,6 +15,8 @@
  *    inherited-state decision (the old bells only checked the system's own
  *    group, so a followed group never showed on its systems).
  * 5. The old subscription API is gone for good.
+ * 6. Every target declares `linkOf`, so its rows in Settings > Following
+ *    open the followed thing instead of being a dead end.
  */
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -79,6 +81,15 @@ describe("notification follows", () => {
         !new RegExp(String.raw`registerNotificationTarget\([\s\S]{0,400}?\b${name}\b`).test(
           backendText,
         ),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("every target links to its page", () => {
+    const missing = commons.flatMap(({ file, source }) =>
+      [...source.matchAll(/export const (\w+)\s*=\s*defineNotificationTarget\(\{([\s\S]*?)\n\}\);/g)]
+        .filter((m) => !/\blinkOf:/.test(m[2] ?? ""))
+        .map((m) => `${file}: ${m[1]}`),
     );
     expect(missing).toEqual([]);
   });

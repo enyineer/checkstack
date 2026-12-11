@@ -7,6 +7,8 @@ import {
 } from "@checkstack/notification-common";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { incidentRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 export const incidentCollapseKey = createCollapseKeyBuilder(
   pluginMetadata,
@@ -27,6 +29,7 @@ export const incidentTarget = defineNotificationTarget({
   keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
   labelOf: ({ title }: { incidentId: string; title: string }) => title,
   parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  linkOf: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
 });
 
 export const incidentAlertType = defineAlertType({
