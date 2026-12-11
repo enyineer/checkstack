@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi, useGlobalScopeOptional } from "@checkstack/frontend-api";
-import { triageAccess } from "@checkstack/triage-common";
+import { triageContract } from "@checkstack/triage-common";
 import { problemsRoutes } from "@checkstack/problems-common";
 import { ProblemsList } from "@checkstack/problems-frontend";
 
@@ -40,15 +40,16 @@ export const HomeOpenProblems: React.FC<{
 );
 
 /**
- * Home section for a caller WITHOUT the triage rule (e.g. a team member whose
- * access comes only from team grants): the triage queue, which embeds
- * {@link HomeOpenProblems}, is hidden from them, yet they can still read the
- * problems of what their team owns. A caller holding the rule sees the list
- * inside the queue, so this renders nothing for them (no duplicate).
+ * Home section for a caller who may NOT read the triage queue (neither the
+ * issues rule nor a team grant on any system, e.g. a team member whose grants
+ * cover only streams): the queue, which embeds {@link HomeOpenProblems}, is
+ * hidden from them, yet they can still read the problems they may see. A
+ * caller who gets the queue (the same `triage.getIssues` gate) sees the list
+ * inside it, so this renders nothing for them (no duplicate).
  */
 export const HomeOpenProblemsSection: React.FC = () => {
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading } = accessApi.useAccess(triageAccess.issues);
+  const { allowed, loading } = accessApi.useProcedureAccess(triageContract.getIssues);
   const environmentId = useGlobalScopeOptional()?.environmentId;
   if (loading || allowed) return null;
   return (

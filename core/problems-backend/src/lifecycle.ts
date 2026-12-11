@@ -63,6 +63,8 @@ export interface ProblemRecord {
   title: string;
   summary: string | null;
   openedAt: Date;
+  /** `openedAt` is when it was first seen; the condition started earlier, at an unknown time. */
+  backfilled: boolean;
   lastBadAt: Date;
   recoveringSince: Date | null;
   closeAt: Date | null;
@@ -92,6 +94,12 @@ export interface LifecycleReport {
   recoveryMs: number;
   /** A fixed flap lookback (kind or source); undefined = derived from R. */
   flapLookbackMs: number | undefined;
+  /**
+   * The source knows the condition was already present before this
+   * observation (it predates problem tracking). A problem this report OPENS is
+   * marked backfilled; reports to an existing problem never change the mark.
+   */
+  alreadyOngoing?: boolean;
 }
 
 export interface TimelineEvent {
@@ -278,6 +286,7 @@ function createProblem({
       title: report.title,
       summary: report.summary,
       openedAt: at,
+      backfilled: report.alreadyOngoing === true,
       lastBadAt: at,
       recoveringSince: null,
       closeAt: kind.clear === "quiet" ? new Date(at.getTime() + windows.recoveryMs) : null,

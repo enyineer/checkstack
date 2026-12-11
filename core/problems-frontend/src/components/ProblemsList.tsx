@@ -15,6 +15,7 @@ import {
   formatRelativeTime,
 } from "@checkstack/ui";
 import {
+  problemOpenedWording,
   problemSeverityLabel,
   problemStateLabel,
   problemStateStatus,
@@ -106,7 +107,8 @@ function ProblemRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{problem.title}</p>
         <p className="truncate text-xs text-muted-foreground">
-          {problem.kindLabel} · {problemSeverityLabel({ severity: problem.severity })} · opened{" "}
+          {problem.kindLabel} · {problemSeverityLabel({ severity: problem.severity })} ·{" "}
+          {problemOpenedWording({ problem }).verb}{" "}
           {formatRelativeTime(problem.openedAt)}
           {problem.flapCount > 0 ? ` · flapped ${problem.flapCount}x` : ""}
         </p>

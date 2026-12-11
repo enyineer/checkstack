@@ -7,7 +7,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess,
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -28,8 +27,8 @@ export const HealthCheckLandingStat: React.FC = () => {
   const scope = useGlobalScope();
 
   const accessApi = useApi(accessApiRef);
-  const { allowed: canReadStatus } = accessApi.useAccess(
-    healthCheckAccess.status,
+  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthMatrix,
   );
 
   const systemsQuery = catalogClient.listSystems.useQuery(

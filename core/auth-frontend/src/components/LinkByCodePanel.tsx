@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { KeyRound, Send } from "lucide-react";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, type PendingLink } from "@checkstack/auth-common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Alert,
@@ -20,12 +20,14 @@ import {
  * "Send me a code" on the "Waiting for approval" page: the owner of the
  * existing account approves this sign-in with a code sent to a channel that
  * account confirmed before. Only the browser that made the sign-in holds the
- * (HttpOnly) link-flow cookie, so the panel is empty anywhere else.
+ * (HttpOnly) link-flow cookie, so the panel is empty anywhere else. The page
+ * owns the status query so a denial can replace the whole waiting state.
  */
-export const LinkByCodePanel: React.FC = () => {
+export const LinkByCodePanel: React.FC<{
+  /** The pending sign-in of this browser, read (and polled) by the page. */
+  pending: PendingLink | undefined;
+}> = ({ pending }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data: pending, isLoading } =
-    authClient.getPendingLinkByCode.useQuery(undefined, { gcTime: 0 });
   const sendMutation = authClient.sendLinkCode.useMutation();
   const confirmMutation = authClient.confirmLinkCode.useMutation();
 
@@ -34,7 +36,6 @@ export const LinkByCodePanel: React.FC = () => {
   const [error, setError] = useState<string | undefined>();
   const [sentTo, setSentTo] = useState<string | undefined>();
 
-  if (isLoading) return null;
   const view = linkCodePanelView({ pending });
   if (view.kind === "none") return null;
 

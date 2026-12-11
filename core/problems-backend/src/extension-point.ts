@@ -79,6 +79,14 @@ export interface ProblemReportInput<TKey extends ProblemKey, TEvidence extends P
   recoveryMs?: number;
   /** Advanced: a fixed flap lookback instead of max(1 h, 4 R). */
   flapLookbackMs?: number;
+  /**
+   * Set when you know the condition was already present before this
+   * observation, so its real start is unknown: e.g. a check that was already
+   * failing before problems were tracked. A problem this report opens is
+   * marked `backfilled` and shows its open time as "First seen". Ignored when
+   * the report continues or reopens an existing problem.
+   */
+  alreadyOngoing?: boolean;
 }
 
 export interface ProblemReportResult {

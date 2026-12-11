@@ -4,6 +4,7 @@ import type {
   PendingLink,
   SendLinkCodeResult,
 } from "@checkstack/auth-common";
+import type { AuthErrorChrome, AuthErrorView } from "./sign-in-methods.logic";
 
 /**
  * What the "Waiting for approval" page shows for the pending sign-in of this
@@ -42,6 +43,57 @@ export function linkCodePanelView({
       ? channels.find((c) => c.id === codeSent.channelId)
       : undefined,
   };
+}
+
+/** How often the waiting page re-reads its pending sign-in. */
+export const PENDING_LINK_POLL_MS = 5000;
+
+/**
+ * Poll the pending sign-in only while it is still waiting, so the page learns
+ * about a denial (or the end of the flow) without a reload. Stops once the
+ * request is decided, expired or absent.
+ */
+export function pendingLinkPollInterval({
+  pending,
+}: {
+  pending: PendingLink | undefined;
+}): number | false {
+  return pending?.status === "pending" ? PENDING_LINK_POLL_MS : false;
+}
+
+/**
+ * The auth error page for a waiting sign-in, after its live status is known.
+ * A denied request ("This wasn't me" or an administrator) replaces "Waiting
+ * for approval" with a declined state whose only way forward is to start
+ * again from the sign-in page; everything else keeps the waiting view.
+ */
+export function linkWaitingPage({
+  view,
+  chrome,
+  pending,
+}: {
+  view: AuthErrorView;
+  chrome: AuthErrorChrome;
+  pending: PendingLink | undefined;
+}): { view: AuthErrorView; chrome: AuthErrorChrome } {
+  if (!view.linkPending) return { view, chrome };
+  if (pending?.status === "none" && pending.denied === true) {
+    return {
+      view: {
+        title: "This request was declined",
+        message:
+          "The owner of the existing account or an administrator blocked this sign-in, so it was not connected. If that was a mistake, start again from the sign-in page.",
+        suggestConnect: false,
+        linkPending: false,
+      },
+      chrome: {
+        heading: "Sign-in declined",
+        description: "This sign-in was not connected to the existing account",
+        alertVariant: "error",
+      },
+    };
+  }
+  return { view, chrome };
 }
 
 /** Text for a code that could not be sent. */

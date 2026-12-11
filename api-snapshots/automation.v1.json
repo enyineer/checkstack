@@ -10712,6 +10712,13 @@
                   },
                   "type": "object"
                 },
+                "pickerGroup": {
+                  "enum": [
+                    "outcomes",
+                    "events"
+                  ],
+                  "type": "string"
+                },
                 "providesSubject": {
                   "enum": [
                     "one",

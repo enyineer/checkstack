@@ -85,6 +85,30 @@ describe("TriggerRegistry", () => {
     expect(registry.getTrigger("test-plugin.x")?.category).toBe("Uncategorized");
   });
 
+  it("keeps the picker group a trigger declares, absent by default", () => {
+    registry.register(
+      defineTrigger({
+        id: "featured",
+        label: "Featured",
+        pickerGroup: "outcomes",
+        payloadSchema: incidentPayload,
+        hook: incidentHook,
+      }),
+      testPlugin,
+    );
+    registry.register(
+      defineTrigger({
+        id: "plain",
+        label: "Plain",
+        payloadSchema: incidentPayload,
+        hook: incidentHook,
+      }),
+      testPlugin,
+    );
+    expect(registry.getTrigger("test-plugin.featured")?.pickerGroup).toBe("outcomes");
+    expect(registry.getTrigger("test-plugin.plain")?.pickerGroup).toBeUndefined();
+  });
+
   it("generates JSON Schema from zod payload schema", () => {
     registry.register(
       defineTrigger({

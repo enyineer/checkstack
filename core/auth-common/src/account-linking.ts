@@ -158,7 +158,20 @@ export type LinkCodeChannel = z.infer<typeof LinkCodeChannelSchema>;
 /** What the waiting page of the browser that made the sign-in may show. */
 export const PendingLinkSchema = z.discriminatedUnion("status", [
   /** No pending sign-in in this browser (no cookie, expired, or decided). */
-  z.object({ status: z.literal("none") }),
+  z.object({
+    status: z.literal("none"),
+    /**
+     * `true` when this browser's sign-in was denied ("This wasn't me" or an
+     * administrator) while it was waiting, so the waiting page can say so
+     * instead of waiting forever. Absent otherwise.
+     */
+    denied: z
+      .boolean()
+      .optional()
+      .describe(
+        "True when the request of this browser was denied while it was waiting.",
+      ),
+  }),
   z.object({
     status: z.literal("pending"),
     /** Display name of the sign-in method (e.g. "SAML SSO"). */

@@ -12,7 +12,7 @@ import type {
 } from "@checkstack/dashboards-common";
 import {
   TriageApi,
-  triageAccess,
+  triageContract,
   verdictReason,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
@@ -41,7 +41,7 @@ export function useHealthStatusData({
   const client = usePluginClient(HealthCheckApi);
   const triageClient = usePluginClient(TriageApi);
   const accessApi = useApi(accessApiRef);
-  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
   const { systemId } = context;
   const refreshMs = context.timeRange.to.getTime();
   const { includeSystemRow } = query;

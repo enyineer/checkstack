@@ -4,6 +4,7 @@ import {
   type PluginRoutes,
   type RouteDefinition,
 } from "@checkstack/common";
+import { telemetryRoutes } from "@checkstack/telemetry-common";
 import { tracestreamSettingsSection } from "./settings";
 
 /**
@@ -25,7 +26,8 @@ const settingsRoutes: PluginRoutes<{ home: RouteDefinition<never> }> = {
 /**
  * Route definitions for the tracestream plugin. The stream LIST is a section of
  * Settings > Organization > Telemetry (contributed to the telemetry page); a
- * stream's detail page stays under `/signals/traces/streams/:streamId`.
+ * stream's detail page sits under Explore > Signals
+ * (`/signals/traces/streams/:streamId`).
  */
 export const tracestreamRoutes = {
   pluginId: home.pluginId,
@@ -36,7 +38,14 @@ export const tracestreamRoutes = {
       {
         detail: {
           path: "/traces/streams/:streamId",
-          ia: { parentRoute: home, label: "Trace stream" },
+          // Under Explore > Signals, NOT the settings list: readers open a
+          // stream from the Signals explorer, and a read-gated page placed
+          // under Settings > Organization > Telemetry showed that settings
+          // trail (breadcrumbs, palette) to people who cannot change it.
+          ia: {
+            parentRoute: telemetryRoutes.routes.signals,
+            label: "Trace stream",
+          },
           legacy: ["/tracestream/:streamId"],
         },
       },

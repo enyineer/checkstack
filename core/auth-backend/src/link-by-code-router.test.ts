@@ -23,9 +23,11 @@ function createFakeLinkByCode() {
     ok: true,
     userId: "owner",
   };
+  let denied = false;
   const service: LinkByCodeService = {
     getPending: async (args) => {
       calls.push({ method: "getPending", args });
+      if (args.token === TOKEN && denied) return { status: "none", denied: true };
       return args.token === TOKEN
         ? {
             status: "pending",
@@ -57,8 +59,11 @@ function createFakeLinkByCode() {
             expired: false,
           }
         : undefined,
-    reportNotMe: async ({ userId, requestId }) =>
-      userId === "owner" && requestId === "req-1" ? "denied" : "not-found",
+    reportNotMe: async ({ userId, requestId }) => {
+      if (userId !== "owner" || requestId !== "req-1") return "not-found";
+      denied = true;
+      return "denied";
+    },
   };
   return {
     service,
@@ -202,6 +207,22 @@ describe("link by code router", () => {
       expect(
         await call(router.reportLinkRequestNotMe, { requestId: "req-1" }, browser({ withCookie: false, user: owner })),
       ).toEqual({ outcome: "denied" });
+    });
+
+    it("the waiting browser reads the denial through the same status read", async () => {
+      const router = build();
+      expect(
+        (await call(router.getPendingLinkByCode, undefined, browser({ withCookie: true }))).status,
+      ).toBe("pending");
+      await call(router.reportLinkRequestNotMe, { requestId: "req-1" }, browser({ withCookie: false, user: owner }));
+      expect(await call(router.getPendingLinkByCode, undefined, browser({ withCookie: true }))).toEqual({
+        status: "none",
+        denied: true,
+      });
+      // Another browser (no flow cookie) learns nothing about the request.
+      expect(await call(router.getPendingLinkByCode, undefined, browser({ withCookie: false }))).toEqual({
+        status: "none",
+      });
     });
 
     it("WRONG USER: another account gets NOT_FOUND for both", async () => {

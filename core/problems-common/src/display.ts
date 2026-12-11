@@ -1,5 +1,5 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import type { ProblemState } from "./schemas";
+import type { ProblemState, ProblemSummary } from "./schemas";
 
 /**
  * How a problem's state reads and which colour it carries, shared by every
@@ -15,6 +15,20 @@ const STATE_LABELS: Record<ProblemState, string> = {
 
 export function problemStateLabel({ state }: { state: ProblemState }): string {
   return STATE_LABELS[state];
+}
+
+/**
+ * How a problem's `openedAt` is introduced inline ("opened 5 min ago"). A
+ * backfilled problem already existed when Checkstack first saw it, so its
+ * `openedAt` is only when it was FIRST SEEN: "first seen 5 min ago". Absent
+ * (older payloads) means not backfilled.
+ */
+export function problemOpenedVerb({
+  problem,
+}: {
+  problem: Pick<ProblemSummary, "backfilled">;
+}): "opened" | "first seen" {
+  return problem.backfilled === true ? "first seen" : "opened";
 }
 
 /** The state carries the row's colour; severity is a plain word next to it. */

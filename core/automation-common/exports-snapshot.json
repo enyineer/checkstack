@@ -240,6 +240,8 @@
       "TriggerInfoSchema": "const",
       "TriggerOutcomeInfo": "type",
       "TriggerOutcomeInfoSchema": "const",
+      "TriggerPickerGroup": "type",
+      "TriggerPickerGroupSchema": "const",
       "TriggerSchema": "const",
       "TriggerSubjectProvision": "type",
       "TriggerSubjectProvisionSchema": "const",

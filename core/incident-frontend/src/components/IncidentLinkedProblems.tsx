@@ -9,6 +9,7 @@ import {
 import { incidentProblemLink } from "@checkstack/incident-common";
 import {
   ProblemsApi,
+  problemOpenedVerb,
   problemStateLabel,
   problemStateStatus,
   type ProblemSummary,
@@ -88,7 +89,8 @@ function LinkedProblemRow({
           {problem.title}
         </Link>
         <div className="text-xs text-muted-foreground">
-          {problem.kindLabel} · opened {formatRelativeTime(problem.openedAt)}
+          {problem.kindLabel} · {problemOpenedVerb({ problem })}{" "}
+          {formatRelativeTime(problem.openedAt)}
         </div>
       </div>
       {unlink.allowed && (

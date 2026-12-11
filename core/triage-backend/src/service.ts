@@ -44,6 +44,16 @@ import {
 } from "./wall";
 import { pageSystemOptions } from "./wall-links";
 import type { TriageRegistry } from "./registry";
+import { issueScopeSystemIds } from "./issue-scope";
+
+/** Each group's verdict keyed by system id (the `parentRecord` key). */
+export function systemStatusesOf({
+  groups,
+}: {
+  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status">>;
+}): GetIssuesOutput["systemStatuses"] {
+  return Object.fromEntries(groups.map((group) => [group.systemId, group.status]));
+}
 
 /** Default freshness ceiling of a cached source result. */
 export const SOURCE_CACHE_TTL_MS = 15_000;
@@ -465,7 +475,15 @@ export function createTriageService({
     // the source's own type) says nothing about whether the caller may READ the
     // system, so every issue is intersected with the readable systems before it
     // is grouped or described. `null` = the directory cannot tell (no catalog).
-    const readable = await readableSystemIds({ principal });
+    // A caller without the global issues rule reads through team grants: only
+    // the systems a team grant lets it read (`issueScopeSystemIds`).
+    const issueScope = await issueScopeSystemIds({
+      principal,
+      readable: await readableSystemIds({ principal }),
+      candidateIds: gatedIssues.keys(),
+      resolver,
+    });
+    const readable = issueScope.systemIds;
 
     const inScope = new Map<string, TriageIssue[]>();
     for (const [systemId, issues] of gatedIssues) {
@@ -526,6 +544,8 @@ export function createTriageService({
       scopeSize = readable
         ? [...scoped.systemIds].filter((id) => readable.has(id)).length
         : scoped.systemIds.size;
+    } else if (issueScope.teamScoped && issueScope.enumerated && readable) {
+      scopeSize = readable.size;
     } else if (registry.directory?.countReadableSystems) {
       try {
         scopeSize = await registry.directory.countReadableSystems({
@@ -572,6 +592,7 @@ export function createTriageService({
         ...collected.failedSources,
       ]),
       generatedAt: at.toISOString(),
+      systemStatuses: systemStatusesOf({ groups }),
     };
   };
 
@@ -813,7 +834,11 @@ export function createTriageService({
 
     async getIssueCount({ principal, scope }) {
       const result = await getIssues({ principal, input: { scope } });
-      return { ...countGroups({ groups: result.groups }), scope: result.scope };
+      return {
+        ...countGroups({ groups: result.groups }),
+        scope: result.scope,
+        systemStatuses: result.systemStatuses,
+      };
     },
 
     async acknowledge({ userId, userName, systemId, note }) {

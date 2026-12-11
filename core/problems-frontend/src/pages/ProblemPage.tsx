@@ -35,6 +35,7 @@ import {
   problemEventLabel,
   problemFlappingLine,
   problemLifecycleLine,
+  problemOpenedWording,
   problemRecoveryLine,
   problemSeverityLabel,
   problemStateLabel,
@@ -96,7 +97,9 @@ function ProblemMeta({ problem }: { problem: ProblemDetail }) {
       </StatusPill>
       <span>{problem.kindLabel}</span>
       <span>· {problemSeverityLabel({ severity: problem.severity })}</span>
-      <span>· opened {formatRelativeTime(problem.openedAt)}</span>
+      <span>
+        · {problemOpenedWording({ problem }).verb} {formatRelativeTime(problem.openedAt)}
+      </span>
       {problem.occurrence > 1 && <span>· occurrence {problem.occurrence}</span>}
     </span>
   );
@@ -113,7 +116,7 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
         <p>{problemLifecycleLine({ problem, formatTime: (value) => formatDateTime(value) })}</p>
         {problem.summary && <p className="text-muted-foreground">{problem.summary}</p>}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-muted-foreground">
-          <dt>Duration</dt>
+          <dt>{problemOpenedWording({ problem }).durationLabel}</dt>
           <dd>{formatDuration(problemDurationMs({ problem, now }))}</dd>
           <dt>Recovery time</dt>
           <dd>
@@ -155,7 +158,7 @@ function EvidenceCard({ problem }: { problem: ProblemDetail }) {
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-2">
         <EvidencePanel
-          title="When it opened"
+          title={problemOpenedWording({ problem }).evidenceAtOpenTitle}
           kindId={problem.kindId}
           evidence={problem.evidenceAtOpen}
           moment="open"
@@ -232,7 +235,7 @@ function TimelineCard({ problem }: { problem: ProblemDetail }) {
                 {formatDateTime(event.at)}
               </time>
               <span>
-                {problemEventLabel({ type: event.type })}
+                {problemEventLabel({ type: event.type, backfilled: problem.backfilled })}
                 {event.note ? <span className="text-muted-foreground">: {event.note}</span> : null}
               </span>
             </li>
@@ -282,6 +285,9 @@ function PreviousCard({ problem }: { problem: ProblemDetail }) {
               <Link className="text-link hover:underline" to={previous.href}>
                 {formatDateTime(previous.openedAt)}
               </Link>
+              {previous.backfilled === true && (
+                <span className="text-muted-foreground"> (first seen)</span>
+              )}
               <span className="text-muted-foreground">
                 {" "}
                 · {problemStateLabel({ state: previous.state })}

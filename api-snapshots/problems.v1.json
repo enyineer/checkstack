@@ -19,6 +19,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "backfilled": {
+            "type": "boolean"
+          },
           "closeAt": {
             "anyOf": [
               {},
@@ -246,6 +249,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "backfilled": {
+                  "type": "boolean"
+                },
                 "closeAt": {
                   "anyOf": [
                     {},
@@ -559,6 +565,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "backfilled": {
+                  "type": "boolean"
+                },
                 "closeAt": {
                   "anyOf": [
                     {},
@@ -811,6 +820,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "backfilled": {
+                  "type": "boolean"
+                },
                 "closeAt": {
                   "anyOf": [
                     {},

@@ -13,7 +13,6 @@ import {
 } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
-  healthCheckAccess,
   healthStatusToKind,
   type SystemHealthStatus,
 } from "@checkstack/healthcheck-common";
@@ -183,8 +182,8 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
     { enabled: Boolean(systemId) },
   );
   const allowed = Boolean(systemId) && canReadDependencies;
-  const { allowed: canReadStatus } = accessApi.useAccess(
-    healthCheckAccess.status,
+  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthStatus,
   );
 
   const { data: systemsData } = catalogClient.listSystems.useQuery(

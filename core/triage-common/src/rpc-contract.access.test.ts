@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { evaluateGate, resolveProcedureGate } from "@checkstack/common";
 import { triageAccess } from "./access";
 import { triageContract } from "./rpc-contract";
 
@@ -22,6 +23,42 @@ describe("triage contract access", () => {
       expect(meta.access?.map((rule) => rule.id)).toEqual([
         triageAccess.issues.id,
       ]);
+      // A team member with a grant on a system satisfies the rule through it
+      // (no global rule needed), and only sees the systems it may read.
+      expect(meta.instanceAccess).toMatchObject({
+        by: "parentRecord",
+        type: "catalog.system",
+        action: "read",
+        key: "systemStatuses",
+      });
+    }
+  });
+
+  test("the frontend gate of the issue reads admits a team grant on any system", () => {
+    // The system page header, Home's queue, the Systems list and the badge
+    // gate on this (never on the global rule alone): a team member with a
+    // grant on a system reads the same status everyone else does.
+    for (const procName of ["getIssues", "getIssueCount"] as const) {
+      const gate = resolveProcedureGate({ procedure: triageContract[procName] });
+      expect(gate.kind).toBe("recordScoped");
+      expect(gate.objectType).toBe("catalog.system");
+      expect(gate.action).toBe("read");
+      const principal = {
+        isAuthenticated: true,
+        accessRules: [],
+        isInAnyTeam: true,
+        managesAnyTeam: false,
+        manageableTypes: new Set<string>(),
+      };
+      expect(
+        evaluateGate({ gate: { procedure: triageContract[procName] }, principal }),
+      ).toBe(false);
+      expect(
+        evaluateGate({
+          gate: { procedure: triageContract[procName] },
+          principal: { ...principal, accessRules: ["triage.issues.read"] },
+        }),
+      ).toBe(true);
     }
   });
 

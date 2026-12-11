@@ -187,6 +187,92 @@ describe("auditSettingsChangeGates", () => {
     }
   });
 
+  it("judges the gate by its structure: any needs every alternative, all needs one", () => {
+    const flagged: Gate[] = [
+      // One read alternative admits readers.
+      { any: [{ anyRule: [secretAccess.read] }, { procedure: teamManageProcedure }] },
+      { any: [{ signedIn: true }, { anyRule: [secretAccess.manage] }] },
+      // No change-level clause in the conjunction.
+      { all: [{ signedIn: true }, { anyRule: [secretAccess.read] }] },
+    ];
+    for (const gate of flagged) {
+      expect(
+        auditSettingsChangeGates({ pages: [pageIn("platform", gate)] }),
+      ).not.toHaveLength(0);
+    }
+    const accepted: Gate[] = [
+      // A change-level clause makes the conjunction change-level.
+      { all: [{ signedIn: true }, { anyRule: [secretAccess.manage] }] },
+      { all: [{ inAnyTeam: true }, { procedure: teamManageProcedure }] },
+      { any: [{ anyRule: [secretAccess.manage] }, { managesAnyTeam: true }] },
+    ];
+    for (const gate of accepted) {
+      expect(
+        auditSettingsChangeGates({ pages: [pageIn("platform", gate)] }),
+      ).toEqual([]);
+    }
+  });
+
+  it("accepts a mutation or a query on an operate/manage rule, flags a read-only query", () => {
+    const readMutation: ProcedureWithMeta = {
+      "~orpc": {
+        meta: {
+          userType: "authenticated",
+          operationType: "mutation",
+          access: [secretAccess.read],
+        },
+      },
+    };
+    const manageQuery: ProcedureWithMeta = {
+      "~orpc": {
+        meta: {
+          userType: "authenticated",
+          operationType: "query",
+          access: [secretAccess.manage],
+        },
+      },
+    };
+    expect(
+      auditSettingsChangeGates({
+        pages: [
+          pageIn("organization", { procedure: readMutation }),
+          pageIn("organization", { procedure: manageQuery }),
+        ],
+      }),
+    ).toEqual([]);
+    const gaps = auditSettingsChangeGates({
+      pages: [pageIn("organization", { procedure: readProcedure })],
+    });
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]?.message).toContain("read-only query procedure");
+  });
+
+  it("audits a sub-route that declares its own gate", () => {
+    const withSubRoute = (gate: Gate) =>
+      defineSettingsPage({
+        pluginId: "secrets",
+        id: "secrets",
+        group: "organization",
+        label: "Secrets",
+        description: "d",
+        icon: "KeyRound",
+        sections: [
+          { id: "list", label: "List", gate: { procedure: teamManageProcedure } },
+        ],
+        subRoutes: [{ path: "/:secretId", key: "detail", label: "Secret", gate }],
+      });
+    const gaps = auditSettingsChangeGates({
+      pages: [withSubRoute({ anyRule: [secretAccess.read] })],
+    });
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]?.message).toContain('sub-route "secrets/:secretId"');
+    expect(
+      auditSettingsChangeGates({
+        pages: [withSubRoute({ procedure: teamManageProcedure })],
+      }),
+    ).toEqual([]);
+  });
+
   it("leaves Personal pages alone (they are reference or self-service)", () => {
     expect(
       auditSettingsChangeGates({

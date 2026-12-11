@@ -31,7 +31,7 @@ export const problemsContract = {
     ai: {
       effect: "read",
       description:
-        "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment and a since time for closed ones. Each row has the permalink href.",
+        "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment and a since time for closed ones. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
     },
   })
     .input(ListProblemsInputSchema)
@@ -52,7 +52,7 @@ export const problemsContract = {
     ai: {
       effect: "read",
       description:
-        "Get one problem by id: evidence at open and close, the timeline, how often it flapped, earlier occurrences and linked incidents. Find ids with {{tool:problems.listProblems}}.",
+        "Get one problem by id: evidence at open and close, the timeline, how often it flapped, earlier occurrences and linked incidents. When backfilled is true, openedAt is when it was first seen (it started earlier). Find ids with {{tool:problems.listProblems}}.",
     },
   })
     .input(z.object({ id: ResourceIdSchema.describe("The problem id.") }))

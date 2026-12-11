@@ -98,6 +98,18 @@ export const ProblemSummarySchema = z.object({
   systemId: z.string().nullable(),
   environmentId: z.string().nullable(),
   openedAt: z.date(),
+  /**
+   * True when the condition was already present when Checkstack started
+   * tracking it (e.g. a check that was failing before the upgrade): `openedAt`
+   * is then when it was FIRST SEEN, and it really started earlier at an
+   * unknown time. Absent on older payloads means false.
+   */
+  backfilled: z
+    .boolean()
+    .optional()
+    .describe(
+      "True when the condition already existed when Checkstack first saw it: openedAt is then the time it was first seen, not when it started (that is unknown and earlier). Say \"first seen\" instead of \"opened\" for such a problem.",
+    ),
   lastBadAt: z.date(),
   /** When it started recovering (state `recovering`, or a flapping problem that is healthy now). */
   recoveringSince: z.date().nullable(),

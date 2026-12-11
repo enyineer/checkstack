@@ -8,7 +8,6 @@ import {
 import { IaNodes, PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
-  triageAccess,
   triageRoutes,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
@@ -62,15 +61,17 @@ export const triagePlugin = createFrontendPlugin({
       metadata: {
         id: "triage",
         order: 0,
-        accessRule: triageAccess.issues,
+        // No `accessRule`: the queue gates itself on `triage.getIssues`
+        // (the issues rule OR a team grant on a system), which a global-rule
+        // check here could not express.
       },
       load: () =>
         import("./pages/HomeTriagePage").then((m) => ({
           default: m.HomeTriagePage,
         })),
     }),
-    // Open problems for a caller without the triage rule (team-scoped
-    // access): the queue above, which embeds the same list, is hidden from them.
+    // Open problems for a caller the queue is hidden from (neither the issues
+    // rule nor a team grant on a system): the queue embeds the same list.
     ext.slot(HomeSectionSlot, {
       id: "home-open-problems",
       metadata: { id: "open-problems", order: 1 },

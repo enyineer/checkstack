@@ -15,10 +15,12 @@ function detail({
   state,
   recoveryMs = 5 * MIN,
   flapCount = 0,
+  backfilled,
 }: {
   state: ProblemState;
   recoveryMs?: number;
   flapCount?: number;
+  backfilled?: boolean;
 }): ProblemDetail {
   const openedAt = new Date("2026-06-01T04:38:00Z");
   return {
@@ -33,6 +35,7 @@ function detail({
     systemId: null,
     environmentId: null,
     openedAt,
+    ...(backfilled === undefined ? {} : { backfilled }),
     lastBadAt: openedAt,
     recoveringSince: state === "recovering" ? openedAt : null,
     closeAt: null,
@@ -49,7 +52,7 @@ function detail({
     flapLookbackMs: 60 * MIN,
     stableMs: 45 * MIN,
     mutedBy: null,
-    events: [],
+    events: [{ seq: 1, at: openedAt, type: "opened", severity: "critical", note: null }],
     previousOccurrences: [],
     links: [],
     eventsTruncated: false,
@@ -86,5 +89,25 @@ describe("ProblemPage", () => {
     expect(text).not.toContain("0s healthy before it closes");
     expect(text).toContain("Came back 1 time since");
     expect(text).not.toContain("It closes after");
+  });
+
+  it("says First seen, not opened, for a problem that predates tracking", async () => {
+    const view = await renderProblem(detail({ state: "open", backfilled: true }));
+    await view.findByText("Satellite offline: eu-west-probe");
+    const text = view.container.textContent ?? "";
+    expect(text).toContain("first seen");
+    expect(text).toContain("First seen");
+    expect(text).toContain("Duration (at least)");
+    expect(text).toContain("When first seen");
+    expect(text).not.toContain("opened");
+    expect(text).not.toContain("Opened");
+    view.unmount();
+
+    const normal = await renderProblem(detail({ state: "open" }));
+    await normal.findByText("Satellite offline: eu-west-probe");
+    const normalText = normal.container.textContent ?? "";
+    expect(normalText).toContain("opened");
+    expect(normalText).not.toContain("first seen");
+    expect(normalText).not.toContain("First seen");
   });
 });

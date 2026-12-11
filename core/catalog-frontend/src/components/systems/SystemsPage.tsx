@@ -7,7 +7,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { TriageApi, triageAccess } from "@checkstack/triage-common";
+import { TriageApi, triageContract } from "@checkstack/triage-common";
 import {
   CatalogApi,
   catalogConfigureHref,
@@ -83,7 +83,7 @@ const SystemsBrowse: React.FC<{
   // here even when every check passes. One batched read for all systems.
   const accessApi = useApi(accessApiRef);
   const triageClient = usePluginClient(TriageApi);
-  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
   const globalScope = useGlobalScopeOptional();
   const environmentId = globalScope?.environmentId ?? null;
   const issuesQuery = triageClient.getIssues.useQuery(

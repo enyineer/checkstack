@@ -59,5 +59,6 @@ export const makeIssuesOutput = (
   inaccessibleSources: [],
   failedSources: [],
   generatedAt: FIXTURE_NOW.toISOString(),
+  systemStatuses: {},
   ...overrides,
 });

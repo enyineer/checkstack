@@ -51,6 +51,12 @@ describe("problem lifecycle triggers", () => {
     }
   });
 
+  it("lists every problem trigger with the outcomes in the editor's picker", () => {
+    for (const trigger of createProblemTriggers()) {
+      expect(trigger.pickerGroup).toBe("outcomes");
+    }
+  });
+
   it("accepts exactly what the problems outbox emits", () => {
     expect(problemTriggerPayloadSchema.parse(payload)).toEqual(payload);
     expect(ProblemTriggerPayloadSchema.parse(payload)).toEqual(payload);

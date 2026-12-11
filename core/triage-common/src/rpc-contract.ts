@@ -40,6 +40,11 @@ import {
  * graded, per-source decision over a DB-derived set), pinned by the behavioural
  * tests in `triage-backend/src/gate.test.ts`.
  */
+const ISSUES_TEAM_NOTE =
+  "The issues rule is held globally, or (users and applications) satisfied by " +
+  "a team grant on a system: such a caller sees issues only for the systems " +
+  "its team grants let it read, and a caller with neither is refused. ";
+
 const ISSUES_ACCESS_NOTE =
   "Each issue source is gated separately: a caller holding the source's global " +
   "read rule (or a service caller) sees every system it reports; a user or " +
@@ -98,7 +103,17 @@ export const triageContract = {
     // signed-in-only procedures.
     userType: "public",
     access: [triageAccess.issues],
-    accessNote: { summary: ISSUES_ACCESS_NOTE },
+    // The issues rule globally, or a team grant on a system: the middleware
+    // strips `systemStatuses` keys of systems the caller cannot read and
+    // refuses a caller with neither; the handler narrows the groups the same
+    // way (`issueScopeSystemIds`, pinned by `issue-scope.test.ts`).
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemStatuses",
+    },
+    accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
     ai: {
       effect: "read",
       name: SYSTEM_ISSUES_TOOL_NAME,
@@ -119,7 +134,13 @@ export const triageContract = {
     operationType: "query",
     userType: "public",
     access: [triageAccess.issues],
-    accessNote: { summary: ISSUES_ACCESS_NOTE },
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemStatuses",
+    },
+    accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
     ai: {
       exclude:
         "Badge counter for the navigation shell. Agents read the issues themselves with system.issues, which returns the same totals.",

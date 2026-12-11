@@ -25,7 +25,7 @@ import {
   type SystemTabContext,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { TriageApi, triageAccess } from "@checkstack/triage-common";
+import { TriageApi, triageContract } from "@checkstack/triage-common";
 import { useProvenanceLock } from "@checkstack/gitops-frontend";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -173,7 +173,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
   useBreadcrumbInsert({ crumbs: crumb ? [crumb] : [] });
 
   // Banner state comes from triage (PLAN D10), when the caller may read it.
-  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
   const triageQuery = triageClient.getIssues.useQuery(
     {
       systemId: system.id,

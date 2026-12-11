@@ -14,10 +14,10 @@ import {
   catalogRoutes,
 } from "@checkstack/catalog-common";
 import { DependencyApi } from "@checkstack/dependency-common";
-import { HealthCheckApi, healthCheckAccess } from "@checkstack/healthcheck-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   TriageApi,
-  triageAccess,
+  triageContract,
   sinceFromGroups,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
@@ -42,8 +42,8 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
     systemId: system.id,
     direction: "both",
   });
-  const { allowed: canReadStatus } = accessApi.useAccess(
-    healthCheckAccess.status,
+  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthStatus,
   );
   const upstream = (data?.dependencies ?? []).filter(
     (dep) => dep.sourceSystemId === system.id,
@@ -62,7 +62,7 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   // The triage verdict (open major incidents, breaching SLOs, ...), batched
   // for all upstream systems: the same status the Systems list shows.
   const triageClient = usePluginClient(TriageApi);
-  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
   const globalScope = useGlobalScopeOptional();
   const { data: issuesData } = triageClient.getIssues.useQuery(
     {

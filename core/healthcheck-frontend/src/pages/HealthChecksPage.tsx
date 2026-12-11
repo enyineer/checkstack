@@ -244,11 +244,12 @@ const HealthChecksPageContent = ({
   // Current per-check status: one bulk read over the visible systems, rolled
   // up per check (worst status across its systems) in the selected
   // environment.
-  // The matrix is a STATUS read (`healthcheck.status.read`), a different rule
-  // from the configuration list this page is gated on: without it the status
-  // column is simply absent instead of a guaranteed-403 call.
-  const { allowed: canReadStatus } = accessApi.useAccess(
-    healthCheckAccess.status,
+  // The matrix is a STATUS read (`healthcheck.status.read` globally, or a team
+  // grant on a system: `parentRecord`), a different gate from the
+  // configuration list this page is gated on: without it the status column is
+  // simply absent instead of a guaranteed-403 call.
+  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthMatrix,
   );
   const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
     { systemIds },

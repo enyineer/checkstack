@@ -7,6 +7,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   TriageApi,
+  triageContract,
   type TriageScope,
   type TriageTask,
 } from "@checkstack/triage-common";
@@ -44,12 +45,16 @@ export const MyTasksPanel: React.FC<{
 }> = ({ now, scope, environmentId }) => {
   const client = usePluginClient(TriageApi);
   // Tasks are per person (follow-ups, on-call): a guest has none, and the
-  // procedure is signed-in only.
-  const { isAuthenticated } = useApi(accessApiRef).useIsAuthenticated();
+  // procedure is signed-in only and needs the issues rule (snoozing and
+  // following up are personal triage state), so a caller who reads the queue
+  // through a team grant alone gets no task strip instead of a refused call.
+  const { allowed } = useApi(accessApiRef).useProcedureAccess(
+    triageContract.getMyTasks,
+  );
   const { data } = client.getMyTasks.useQuery(
     { scope, environmentId },
     {
-      enabled: isAuthenticated,
+      enabled: allowed,
       staleTime: 60_000,
       placeholderData: (previous) => previous,
     },

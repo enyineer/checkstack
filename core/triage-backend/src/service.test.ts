@@ -25,7 +25,7 @@ const incRule = defineAccessRule({ pluginId: "incident" }, { resource: "incident
 const admin: AuthUser = {
   type: "user",
   id: "admin",
-  accessRules: ["healthcheck.status.read", "incident.incident.read"],
+  accessRules: ["triage.issues.read", "healthcheck.status.read", "incident.incident.read"],
 };
 const teamUser: AuthUser = { type: "user", id: "member", accessRules: [] };
 
@@ -304,7 +304,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
     const hcOnly: AuthUser = {
       type: "user",
       id: "u",
-      accessRules: ["healthcheck.status.read"],
+      accessRules: ["triage.issues.read", "healthcheck.status.read"],
     };
     const out = await service.getIssues({ principal: hcOnly, input: {} });
     expect(out.inaccessibleSources).toEqual(["incident"]);
@@ -458,6 +458,7 @@ describe("acknowledge and snooze", () => {
       total: 2,
       worstStatus: "down",
       scope: "all",
+      systemStatuses: { s1: "down", s2: "degraded" },
     });
   });
 });
@@ -853,7 +854,7 @@ describe("getMyTasks environment and recovery", () => {
 
 describe("TriageService.getIssues for an anonymous visitor (guest principal)", () => {
   const guestWithRules = (accessRules: string[]) =>
-    createGuestPrincipal({ accessRules });
+    createGuestPrincipal({ accessRules: ["triage.issues.read", ...accessRules] });
   /** s1 is public, s2 is team-private (hidden from guests). */
   const publicOnly = {
     listReadableSystemIds: async ({ principal }: { principal: AuthUser }) =>

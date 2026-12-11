@@ -25,6 +25,7 @@ import {
 } from "@checkstack/common";
 import type {
   TriggerOutcomeInfo,
+  TriggerPickerGroup,
   TriggerSubjectProvision,
 } from "@checkstack/automation-common";
 import type { EntityType } from "./entity/entity-type";
@@ -267,6 +268,15 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
   id: string;
   /** UI grouping. Defaults to "Uncategorized". */
   category?: string;
+  /**
+   * Where the editor's trigger picker lists this trigger (surfaced as
+   * `TriggerInfo.pickerGroup`): `"outcomes"` for a moment users care about
+   * (e.g. "Problem opened"), listed next to the purpose-specific outcomes;
+   * `"events"` (the default) under the advanced, generic events. Outcome
+   * triggers are always listed with the outcomes, whatever this says. UI hint
+   * only, no runtime behaviour.
+   */
+  pickerGroup?: TriggerPickerGroup;
 
   /** Zod schema for the trigger's payload. */
   payloadSchema: z.ZodType<TPayload>;

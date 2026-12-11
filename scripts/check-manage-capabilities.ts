@@ -35,6 +35,7 @@ import {
   type LoadedModule,
 } from "../core/scripts/src/doctor/contracts.ts";
 import { auditManageCapabilities } from "../core/frontend-api/src/manage-capability-audit.ts";
+import { auditSettingsTreeRoutes } from "../core/frontend-api/src/settings-tree-audit.ts";
 import { loadFrontendPlugins, scanFiles } from "./lib/load-frontend-plugins.ts";
 
 const CONTRACT_GLOBS = [
@@ -140,6 +141,13 @@ async function main(): Promise<void> {
     }).map((gap) => ({
       pluginId: gap.pluginId,
       kind: "read-gate" as const,
+      message: gap.message,
+    })),
+    // ... and so does every page PLACED under them (breadcrumbs, sidebar
+    // highlight and palette show the settings trail to whoever opens it).
+    ...auditSettingsTreeRoutes({ plugins }).map((gap) => ({
+      pluginId: gap.pluginId,
+      kind: "read-gate-under-settings" as const,
       message: gap.message,
     })),
   ];
