@@ -7,7 +7,11 @@ import { CAPTURE_KEY, postProcessCollectorResult, runMessage } from "./collector
 import { CAPTURE_BODY_LIMIT_BYTES, MASKED_HEADER_VALUE, capUtf8, maskHeaders } from "./run-capture";
 
 const resultSchema = z.object({
-  statusCode: healthResultNumber({ "x-chart-type": "counter", "x-chart-label": "Status" }),
+  statusCode: healthResultNumber({
+    "x-chart-type": "counter",
+    "x-chart-label": "Status",
+    "x-anomaly-enabled": false,
+  }),
   body: healthResultJSONPath({ "x-chart-label": "Body", "x-ephemeral": true }).optional(),
 });
 

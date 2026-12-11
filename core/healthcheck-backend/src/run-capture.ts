@@ -1,4 +1,8 @@
-import { getHealthResultMeta } from "@checkstack/healthcheck-common";
+import {
+  getHealthResultMeta,
+  type CaptureSection,
+  type CollectorCapture,
+} from "@checkstack/healthcheck-common";
 import { z } from "zod";
 
 /** Stored body cap: the runs viewer shows at most this much of a body. */
@@ -9,29 +13,7 @@ const SENSITIVE_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie|
 
 export const MASKED_HEADER_VALUE = "••••••";
 
-export const CaptureSectionSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("body"),
-    field: z.string(),
-    text: z.string(),
-    /** Real size of the value in bytes (UTF-8), before the cap. */
-    byteLength: z.number().int().nonnegative(),
-    /** Set when the stored text was cut at this byte count. */
-    truncatedAt: z.number().int().nonnegative().optional(),
-  }),
-  z.object({
-    kind: z.literal("headers"),
-    field: z.string(),
-    entries: z.array(z.tuple([z.string(), z.string()])),
-    masked: z.array(z.string()),
-  }),
-]);
-export type CaptureSection = z.infer<typeof CaptureSectionSchema>;
-
-export const CollectorCaptureSchema = z.object({
-  sections: z.array(CaptureSectionSchema),
-});
-export type CollectorCapture = z.infer<typeof CollectorCaptureSchema>;
+export type { CaptureSection, CollectorCapture };
 
 /** Cut a string to at most `limit` UTF-8 bytes without splitting a code point. */
 export function capUtf8({
