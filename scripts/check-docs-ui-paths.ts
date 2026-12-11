@@ -107,7 +107,9 @@ async function main(): Promise<void> {
     routeSourceName,
   });
   const failed =
-    pathResult.problems.length > 0 || (phraseProblems?.length ?? 0) > 0;
+    pathResult.problems.length > 0 ||
+    pathResult.legacyHits.length > 0 ||
+    (phraseProblems?.length ?? 0) > 0;
   for (const line of lines) (failed ? console.error : console.log)(line);
   if (failed) process.exit(1);
 }
