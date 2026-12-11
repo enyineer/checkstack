@@ -16,8 +16,16 @@ export const useProvenanceLock = (params: {
 }) => {
   const gitopsClient = usePluginClient(GitOpsApi);
 
-  const { data: provenance, isLoading } = gitopsClient.getProvenance.useQuery(
-    { kind: params.kind, entityId: params.entityId! },
+  // Gated: a caller without the provenance rule (a team-only user with no
+  // role) would get a guaranteed 403 on every system / check / dependency
+  // editor. Without the rule there is no lock to show; the backend still
+  // refuses edits to a managed entity.
+  const {
+    data: provenance,
+    isLoading,
+    accessLoading,
+  } = gitopsClient.getProvenance.useGatedQuery(
+    { kind: params.kind, entityId: params.entityId ?? "" },
     { enabled: !!params.entityId },
   );
 
@@ -26,7 +34,7 @@ export const useProvenanceLock = (params: {
     isLocked: !!provenance && provenance.status === "synced",
     /** Full provenance data (or null) */
     provenance,
-    /** Whether the provenance query is still loading */
-    isLoading,
+    /** Whether the provenance query (or its access verdict) is still loading */
+    isLoading: accessLoading || isLoading,
   };
 };
