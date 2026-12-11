@@ -36,6 +36,12 @@
       "path": "../notification-frontend"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
       "path": "../signal-frontend"
     },
     {

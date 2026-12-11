@@ -15,13 +15,12 @@ import {
 } from "@checkstack/anomaly-common";
 import type { Logger } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
 import type { InferClient } from "@checkstack/common";
 import { AnomalyService } from "./service";
 import type { AnomalySettings, AnomalyDirection } from "@checkstack/anomaly-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ANOMALY_STATE_CHANGED } from "@checkstack/anomaly-common";
-import { dispatchAnomalyNotification } from "./notification";
+import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
 import type { AnomalyCacheInvalidator } from "./router-cache";
 import {
   directAnomalyEntityWriter,
@@ -49,7 +48,7 @@ export async function processCheckCompleted({
   routerCache,
   logger,
   catalogClient,
-  notificationClient,
+  problems,
   signalService,
   collectorRegistry,
   entityWriter = directAnomalyEntityWriter,
@@ -74,7 +73,8 @@ export async function processCheckCompleted({
   routerCache?: AnomalyCacheInvalidator;
   logger: Logger;
   catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
+  /** The "Metric anomaly" problem handle confirmed and recovered anomalies are reported to. */
+  problems: AnomalyProblems;
   signalService?: SignalService;
   collectorRegistry: CollectorRegistry;
   /**
@@ -392,16 +392,18 @@ export async function processCheckCompleted({
           }
 
           // F1: Sidecar Notification Orchestration
-          await dispatchAnomalyNotification({
-            action: "confirmed",
+          await reportAnomalyProblem({
+            edge: "confirmed",
+            anomalyKind: "spike",
+            configurationId,
+            startedAt: existingAnomaly.startedAt,
             systemId,
             environmentId,
             fieldPath: path,
             observedValue: value,
             baselineMean: baseline.mean,
             catalogClient,
-            notificationClient,
-            db,
+            problems,
             logger,
           });
         } else {
@@ -453,6 +455,22 @@ export async function processCheckCompleted({
               newState: "anomaly",
             });
           }
+          // Suppression cleared the problem; the metric moving again opens it
+          // again (as flapping when it comes back within the lookback).
+          await reportAnomalyProblem({
+            edge: "unsuppressed",
+            anomalyKind: "spike",
+            configurationId,
+            startedAt: existingAnomaly.startedAt,
+            systemId,
+            environmentId,
+            fieldPath: path,
+            observedValue: value,
+            baselineMean: baseline.mean,
+            catalogClient,
+            problems,
+            logger,
+          });
           continue;
         }
 
@@ -500,16 +518,18 @@ export async function processCheckCompleted({
               });
             }
 
-            await dispatchAnomalyNotification({
-              action: "recovered",
+            await reportAnomalyProblem({
+              edge: "recovered",
+              anomalyKind: "spike",
+              configurationId,
+              startedAt: existingAnomaly.startedAt,
               systemId,
               environmentId,
               fieldPath: path,
               observedValue: value,
               baselineMean: baseline.mean,
               catalogClient,
-              notificationClient,
-              db,
+              problems,
               logger,
             });
             continue;
@@ -592,16 +612,18 @@ export async function processCheckCompleted({
           }
 
           // F1: Sidecar Notification Orchestration
-          await dispatchAnomalyNotification({
-            action: "recovered",
+          await reportAnomalyProblem({
+            edge: "recovered",
+            anomalyKind: "spike",
+            configurationId,
+            startedAt: existingAnomaly.startedAt,
             systemId,
             environmentId,
             fieldPath: path,
             observedValue: value,
             baselineMean: baseline.mean,
             catalogClient,
-            notificationClient,
-            db,
+            problems,
             logger,
           });
         }

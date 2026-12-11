@@ -1,6 +1,5 @@
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
 import type { InferClient } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
@@ -17,7 +16,7 @@ import {
 } from "@checkstack/anomaly-common";
 import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./schema";
-import { dispatchAnomalyNotification } from "./notification";
+import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
 import type { AnomalyCacheInvalidator } from "./router-cache";
 import {
   directAnomalyEntityWriter,
@@ -78,7 +77,8 @@ export interface EvaluateDriftInput {
   db: SafeDatabase<typeof schema>;
   logger: Logger;
   catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
+  /** The "Metric anomaly" problem handle confirmed and recovered anomalies are reported to. */
+  problems: AnomalyProblems;
   signalService?: SignalService;
   /**
    * Router-level anomaly list cache. Dropped after every write so a dashboard
@@ -146,7 +146,7 @@ export async function evaluateDrift({
   db,
   logger,
   catalogClient,
-  notificationClient,
+  problems,
   signalService,
   routerCache,
   systemId,
@@ -306,8 +306,11 @@ export async function evaluateDrift({
           });
         }
 
-        await dispatchAnomalyNotification({
-          action: "drift_confirmed",
+        await reportAnomalyProblem({
+          edge: "drift_confirmed",
+          anomalyKind: "drift",
+          configurationId,
+          startedAt: existing.startedAt,
           systemId,
           environmentId,
           fieldPath,
@@ -315,8 +318,7 @@ export async function evaluateDrift({
           baselineMean: baseline.mean,
           projectedChange: driftResult.projectedChange,
           catalogClient,
-          notificationClient,
-          db,
+          problems,
           logger,
         });
         return;
@@ -379,16 +381,18 @@ export async function evaluateDrift({
           });
         }
 
-        await dispatchAnomalyNotification({
-          action: "drift_recovered",
+        await reportAnomalyProblem({
+          edge: "drift_recovered",
+          anomalyKind: "drift",
+          configurationId,
+          startedAt: existing.startedAt,
           systemId,
           environmentId,
           fieldPath,
           observedValue: baseline.mean,
           baselineMean: baseline.mean,
           catalogClient,
-          notificationClient,
-          db,
+          problems,
           logger,
         });
         return;
@@ -468,16 +472,18 @@ export async function evaluateDrift({
       });
     }
 
-    await dispatchAnomalyNotification({
-      action: "drift_recovered",
+    await reportAnomalyProblem({
+      edge: "drift_recovered",
+      anomalyKind: "drift",
+      configurationId,
+      startedAt: existing.startedAt,
       systemId,
       environmentId,
       fieldPath,
       observedValue: baseline.mean,
       baselineMean: baseline.mean,
       catalogClient,
-      notificationClient,
-      db,
+      problems,
       logger,
     });
   }

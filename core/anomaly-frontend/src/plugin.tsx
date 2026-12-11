@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { metricAnomalyEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
   IaLandingStatSlot,
@@ -69,6 +70,7 @@ export const plugin = createFrontendPlugin({
   ],
   tour: { contribution: anomalyTourContribution },
   extensions: [
+    metricAnomalyEvidence,
     ext.slot(IaLandingStatSlot, {
       id: "landing.open-count",
       component: AnomalyLandingStat,

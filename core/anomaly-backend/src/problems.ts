@@ -1,0 +1,231 @@
+import type { Logger } from "@checkstack/backend-api";
+import {
+  catalogRoutes,
+  catalogSystemTarget,
+  createSystemSubject,
+  type CatalogApi,
+} from "@checkstack/catalog-common";
+import { resolveRoute, type InferClient } from "@checkstack/common";
+import {
+  anomalyAlertType,
+  anomalyCollapseKey,
+  type metricAnomalyProblem,
+} from "@checkstack/anomaly-common";
+import type {
+  ProblemKindHandle,
+  ProblemNotifyContext,
+  ProblemReportInput,
+} from "@checkstack/problems-backend";
+import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
+
+type Key = ProblemKeyOf<typeof metricAnomalyProblem>;
+type Evidence = ProblemEvidenceOf<typeof metricAnomalyProblem>;
+
+/** What the detectors need of the "Metric anomaly" problem handle. */
+export type AnomalyProblems = Pick<ProblemKindHandle<Key, Evidence>, "report">;
+
+/**
+ * The anomaly edges the detectors report:
+ * - `confirmed` / `drift_confirmed`: the anomaly is confirmed (opens the problem);
+ * - `recovered` / `drift_recovered`: the metric is back to normal (clears it);
+ * - `suppressed` / `unsuppressed`: a person accepted the new level (clears it),
+ *   or the metric moved again after that (opens it again).
+ */
+export type AnomalyProblemEdge =
+  | "confirmed"
+  | "recovered"
+  | "drift_confirmed"
+  | "drift_recovered"
+  | "suppressed"
+  | "unsuppressed";
+
+function formatValue(value: string | boolean | number): string {
+  return typeof value === "number" ? value.toFixed(2) : String(value);
+}
+
+/** The report for one anomaly edge. Pure. */
+export function anomalyProblemReport({
+  edge,
+  anomalyKind,
+  systemId,
+  systemName,
+  environmentId,
+  configurationId,
+  fieldPath,
+  observedValue,
+  baselineMean,
+  projectedChange,
+  startedAt,
+  observedAt,
+}: {
+  edge: AnomalyProblemEdge;
+  anomalyKind: "spike" | "drift";
+  systemId: string;
+  systemName: string;
+  environmentId: string | null;
+  configurationId: string;
+  fieldPath: string;
+  observedValue: string | boolean | number;
+  baselineMean: number;
+  projectedChange?: number | null;
+  startedAt: Date;
+  observedAt: Date;
+}): ProblemReportInput<Key, Evidence> {
+  const bad = edge === "confirmed" || edge === "drift_confirmed" || edge === "unsuppressed";
+  const obs = formatValue(observedValue);
+  const base = baselineMean.toFixed(2);
+  const drift = anomalyKind === "drift";
+  const projection =
+    projectedChange === undefined || projectedChange === null
+      ? ""
+      : ` Projected change over the baseline window: ${projectedChange >= 0 ? "+" : ""}${projectedChange.toFixed(2)}.`;
+  return {
+    key: { systemId, environmentId, configurationId, fieldPath, anomalyKind },
+    condition: bad ? "bad" : "clear",
+    severity: "warning",
+    title: drift
+      ? `Trend drift on ${systemName}: ${fieldPath}`
+      : `Anomaly on ${systemName}: ${fieldPath}`,
+    summary: drift
+      ? `**${fieldPath}** is drifting. Current mean: ${obs}, baseline: ${base}.${projection}`
+      : `**${fieldPath}** left its normal range. Observed: ${obs}, baseline: ${base}.`,
+    evidence: {
+      systemName,
+      fieldPath,
+      anomalyKind,
+      observedValue: obs,
+      baselineMean,
+      projectedChange: projectedChange ?? null,
+      startedAt: startedAt.toISOString(),
+    },
+    observedAt,
+  };
+}
+
+/**
+ * Report one anomaly edge to its problem. Fail-soft: the anomaly row is
+ * already written, and a lost report must never fail the detector run.
+ */
+export async function reportAnomalyProblem({
+  problems,
+  catalogClient,
+  logger,
+  ...input
+}: Omit<Parameters<typeof anomalyProblemReport>[0], "systemName" | "observedAt"> & {
+  problems: AnomalyProblems;
+  catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
+  logger: Logger;
+}): Promise<void> {
+  try {
+    const system = await catalogClient.getSystem({ systemId: input.systemId });
+    await problems.report(
+      anomalyProblemReport({
+        ...input,
+        systemName: system?.name ?? input.systemId,
+        observedAt: new Date(),
+      }),
+    );
+  } catch (error) {
+    logger.warn(
+      `Failed to report anomaly ${input.edge} for ${input.systemId} (${input.fieldPath})`,
+      error,
+    );
+  }
+}
+
+/**
+ * The `notifyFollowers` input for one "Metric anomaly" message: the anomaly
+ * alert type about the system, minus the people who muted anomaly
+ * notifications for this system or field.
+ */
+export function buildAnomalyProblemDispatch({
+  context,
+  mutedUserIds,
+}: {
+  context: ProblemNotifyContext<Key, Evidence>;
+  mutedUserIds: readonly string[];
+}) {
+  const { message, problem, idempotencyKey, flapSummary } = context;
+  const { systemId, environmentId, fieldPath } = problem.key;
+  const { systemName } = problem.evidenceLatest;
+  const drift = problem.key.anomalyKind === "drift";
+  const noun = drift ? "Trend drift" : "Anomaly";
+  const recovered = message === "recovered";
+  const title =
+    message === "recovered"
+      ? `${noun} recovered: ${systemName}`
+      : message === "flapping"
+        ? `${noun} keeps coming back: ${systemName}`
+        : message === "still-open"
+          ? `${noun} still active: ${systemName}`
+          : `${noun} detected: ${systemName}`;
+  const body = recovered
+    ? `**${fieldPath}** is back to normal.` + (flapSummary ? ` It ${flapSummary}.` : "")
+    : message === "flapping"
+      ? `**${fieldPath}** became anomalous again shortly after recovering. You will hear once it stayed normal.`
+      : (problem.summary ?? `**${fieldPath}** is anomalous.`);
+  const systemUrl = resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
+  return {
+    alertTypeId: anomalyAlertType.alertTypeId,
+    about: [anomalyAlertType.about(catalogSystemTarget, systemId)],
+    excludeUserIds: [...mutedUserIds],
+    ...(environmentId ? { originEnvironmentId: environmentId } : {}),
+    title,
+    body,
+    importance: recovered ? ("info" as const) : ("warning" as const),
+    action: { label: "View problem", url: problem.href },
+    // Env-qualified so two failing environments of one (system, field) stay
+    // independent cards; the env-less slice keeps the two-segment key.
+    collapseKey:
+      environmentId === null
+        ? anomalyCollapseKey(systemId, fieldPath)
+        : anomalyCollapseKey(systemId, fieldPath, environmentId),
+    subjects: [createSystemSubject({ id: systemId, name: systemName, url: systemUrl })],
+    idempotencyKey,
+  };
+}
+
+/**
+ * Report a suppression change of a confirmed anomaly: suppressing clears its
+ * problem (a person accepted the new level), un-suppressing opens it again.
+ * Rows that are not confirmed anomalies have no problem and report nothing.
+ */
+export async function reportAnomalySuppressionChange({
+  row,
+  suppressed,
+  problems,
+  catalogClient,
+  logger,
+}: {
+  row: {
+    systemId: string;
+    environmentId: string | null;
+    configurationId: string;
+    fieldPath: string;
+    kind: "spike" | "drift";
+    state: string;
+    observedValue: string;
+    baselineValue: number | null;
+    startedAt: Date;
+  };
+  suppressed: boolean;
+  problems: AnomalyProblems;
+  catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
+  logger: Logger;
+}): Promise<void> {
+  if (row.state !== "anomaly") return;
+  await reportAnomalyProblem({
+    edge: suppressed ? "suppressed" : "unsuppressed",
+    anomalyKind: row.kind,
+    systemId: row.systemId,
+    environmentId: row.environmentId,
+    configurationId: row.configurationId,
+    fieldPath: row.fieldPath,
+    observedValue: row.observedValue,
+    baselineMean: row.baselineValue ?? 0,
+    startedAt: row.startedAt,
+    problems,
+    catalogClient,
+    logger,
+  });
+}

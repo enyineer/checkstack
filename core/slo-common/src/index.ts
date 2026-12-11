@@ -79,6 +79,9 @@ export {
   sloDigestTarget,
   sloDigestAlertType,
   sloDigestCollapseKey,
+  sloBreachAlertType,
+  sloBreachCollapseKey,
   createSloDigestSubject,
   type SloDigestResource,
 } from "./notifications";
+export * from "./problems";

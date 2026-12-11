@@ -24,6 +24,8 @@
     "@checkstack/healthcheck-frontend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
