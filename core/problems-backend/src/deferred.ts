@@ -1,3 +1,4 @@
+import type { Logger } from "@checkstack/backend-api";
 import type { ProblemEvidence, ProblemKey, ProblemKind } from "@checkstack/problems-common";
 import type {
   ProblemKindHandle,
@@ -5,21 +6,38 @@ import type {
   ProblemsExtensionPoint,
 } from "./extension-point";
 
+/** Bounds for calls made before `registerOn`. */
+export interface DeferredProblemKindLimits {
+  /** Calls that may wait for registration at once; more are rejected. Default 100. */
+  maxPending?: number;
+  /** How long one call waits for registration before it is rejected. Default 5 minutes. */
+  waitMs?: number;
+}
+
+const DEFAULT_MAX_PENDING = 100;
+const DEFAULT_WAIT_MS = 5 * 60_000;
+
 /**
  * A kind handle usable before the kind is registered. Kinds are contributed
  * from `init` (the plugin loader refuses `getExtensionPoint` in `register()`),
  * but jobs, workers and closures are often wired in `register()`. Declare the
- * kind there, pass it (or `.handle`) around as a handle, and `registerOn` the extension point in
- * `init`; calls made before that wait for it.
+ * kind there, pass it (or `.handle`) around as a handle, and `registerOn` the
+ * extension point in `init`; calls made before that wait for it.
+ *
+ * A call before `init` is a wiring smell (a report the platform cannot yet
+ * store), so waiting is bounded: at most `maxPending` calls wait at once (more
+ * are rejected), each for at most `waitMs` (then it is rejected, e.g. when
+ * `registerOn` is never called), and `registerOn` logs how many calls waited
+ * and how many were rejected.
  *
  * ```ts
  * register(env) {
  *   const lag = deferProblemKind(queueLagProblem, { notify: async (context) => { ... } });
  *   env.registerJob({ ..., run: () => lag.handle.report(...) });
  *   env.registerInit({
- *     deps: {},
- *     init: async () => {
- *       lag.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+ *     deps: { logger: coreServices.logger },
+ *     init: async ({ logger }) => {
+ *       lag.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
  *     },
  *   });
  * }
@@ -28,34 +46,93 @@ import type {
 export function deferProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
   kind: ProblemKind<TKey, TEvidence>,
   registration: ProblemKindRegistration<TKey, TEvidence> = {},
+  limits: DeferredProblemKindLimits = {},
 ) {
-  let attach: ((handle: ProblemKindHandle<TKey, TEvidence>) => void) | undefined;
-  const ready = new Promise<ProblemKindHandle<TKey, TEvidence>>((resolve) => {
-    attach = resolve;
-  });
+  const maxPending = limits.maxPending ?? DEFAULT_MAX_PENDING;
+  const waitMs = limits.waitMs ?? DEFAULT_WAIT_MS;
+  let real: ProblemKindHandle<TKey, TEvidence> | undefined;
+  let pending = 0;
+  let rejected = 0;
+  const waiters = new Set<(handle: ProblemKindHandle<TKey, TEvidence>) => void>();
+
+  const resolveHandle = (): Promise<ProblemKindHandle<TKey, TEvidence>> => {
+    if (real) return Promise.resolve(real);
+    if (pending >= maxPending) {
+      rejected++;
+      return Promise.reject(
+        new Error(
+          `Problem kind ${kind.kindId} is not registered yet and ${maxPending} calls already wait for it; ` +
+            "this call is rejected. Register the kind with registerOn() at the start of init.",
+        ),
+      );
+    }
+    pending++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        waiters.delete(onReady);
+        pending--;
+        rejected++;
+        reject(
+          new Error(
+            `Problem kind ${kind.kindId} was not registered within ${waitMs} ms; ` +
+              "call registerOn() at the start of init.",
+          ),
+        );
+      }, waitMs);
+      timer.unref?.();
+      const onReady = (handle: ProblemKindHandle<TKey, TEvidence>) => {
+        clearTimeout(timer);
+        pending--;
+        resolve(handle);
+      };
+      waiters.add(onReady);
+    });
+  };
+
   const handle: ProblemKindHandle<TKey, TEvidence> = {
     report: async (input) => {
-      const real = await ready;
-      return real.report(input);
+      const ready = await resolveHandle();
+      return ready.report(input);
     },
     deleteForSubject: async (match) => {
-      const real = await ready;
-      return real.deleteForSubject(match);
+      const ready = await resolveHandle();
+      return ready.deleteForSubject(match);
     },
     findActive: async (key) => {
-      const real = await ready;
-      return real.findActive(key);
+      const ready = await resolveHandle();
+      return ready.findActive(key);
     },
   };
   return {
     ...handle,
     /** The handle alone (the deferred object is itself a handle too). */
     handle,
-    /** Register the kind (call once, from `init`); returns the real handle. */
-    registerOn: (extensionPoint: Pick<ProblemsExtensionPoint, "register">) => {
-      const real = extensionPoint.register(kind, registration);
-      attach?.(real);
-      return real;
+    /**
+     * Register the kind (call once, from `init`); returns the real handle and
+     * releases the calls that waited. Logs the calls made before it.
+     */
+    registerOn: (
+      extensionPoint: Pick<ProblemsExtensionPoint, "register">,
+      { logger }: { logger: Pick<Logger, "warn" | "error"> },
+    ) => {
+      if (real) throw new Error(`Problem kind ${kind.kindId} is already registered`);
+      real = extensionPoint.register(kind, registration);
+      const registered = real;
+      const released = waiters.size;
+      for (const onReady of waiters) onReady(registered);
+      waiters.clear();
+      if (rejected > 0) {
+        logger.error(
+          `Problem kind ${kind.kindId}: ${rejected} call(s) made before init were rejected ` +
+            `(more than ${maxPending} waiting, or waiting longer than ${waitMs} ms); those reports are lost.`,
+        );
+      }
+      if (released > 0) {
+        logger.warn(
+          `Problem kind ${kind.kindId}: ${released} call(s) were made before init and waited for registration.`,
+        );
+      }
+      return registered;
     },
   };
 }

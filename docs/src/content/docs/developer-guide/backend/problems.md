@@ -151,13 +151,15 @@ register(env) {
   const queueStuck = deferProblemKind(queueStuckProblem, { notify });
   createRouter({ onQueueDeleted: (queueId) => queueStuck.deleteForSubject({ queueId }) });
   env.registerInit({
-    deps: {},
-    init: async () => {
-      queueStuck.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+    deps: { logger: coreServices.logger },
+    init: async ({ logger }) => {
+      queueStuck.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
     },
   });
 }
 ```
+
+A call before `init` is a wiring smell, so waiting is bounded. At most 100 calls wait at once and each waits at most 5 minutes; a call past either bound is rejected with an error naming the kind (for example when `registerOn` is never called). `registerOn` logs a warning with the number of calls that waited and an error with the number that were rejected. Pass `{ maxPending, waitMs }` as the third argument of `deferProblemKind` to change the bounds.
 
 `report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored. The rest of the handle:
 

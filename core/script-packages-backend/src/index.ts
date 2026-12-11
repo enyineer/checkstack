@@ -162,7 +162,7 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
         // The installed tree is one resource with no per-object grants: a
         // person hears about it with the script-packages read rule (audit
         // findings are read-level), a team channel while a current manager of

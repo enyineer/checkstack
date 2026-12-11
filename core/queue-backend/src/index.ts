@@ -67,7 +67,7 @@ export default createBackendPlugin({
         signalService,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        lagProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        lagProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
         logger.debug("📋 Initializing Queue Settings Backend...");
 
         // 4. Register oRPC router

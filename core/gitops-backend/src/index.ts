@@ -150,7 +150,7 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        syncProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        syncProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
         // Providers carry no per-object grants: a person hears about one with
         // the provider read rule, a team channel while a current manager of
         // the team holds it.

@@ -215,7 +215,7 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        sourceProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        sourceProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(telemetryTourContribution);
