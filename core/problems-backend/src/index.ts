@@ -5,6 +5,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import {
   pluginMetadata,
   problemRetentionSettings,
+  problemHooks,
   problemsCapabilities,
   problemsContract,
 } from "@checkstack/problems-common";
@@ -13,7 +14,7 @@ import { problemsExtensionPoint } from "./extension-point";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
 import { createProblemStore } from "./store";
-import { createOutboxStore, dispatchOutbox } from "./outbox";
+import { createOutboxStore, dispatchOutbox, type ProblemTriggerEmitter } from "./outbox";
 import { createProblemsRouter } from "./router";
 import { buildProblemsGuidance } from "./guidance";
 import { findGateProblems } from "./gate-guard";
@@ -107,8 +108,15 @@ export default createBackendPlugin({
           return first.filter((userId) => rest.every((list) => list.includes(userId)));
         };
 
-        const drain = () =>
-          dispatchOutbox({ db, outbox, registry, defaultFollowers, logger });
+        // Automation triggers ride hooks, which can only be emitted once every
+        // plugin is up. Until then the outbox is left alone (rows stay pending
+        // and the next dispatch job or the minutely sweep sends them), so no
+        // row is stamped without its trigger.
+        let emitTrigger: ProblemTriggerEmitter | undefined;
+        const drain = async () => {
+          if (!emitTrigger) return { dispatched: 0, failed: 0 };
+          return dispatchOutbox({ db, outbox, registry, defaultFollowers, emitTrigger, logger });
+        };
 
         const timers = env.registerWorker({
           ...timerWorker,
@@ -187,10 +195,16 @@ export default createBackendPlugin({
         }
 
         logger.debug("✅ Problems backend initialized");
-        return { store };
+        return {
+          store,
+          bindTriggerEmitter: (emitter: ProblemTriggerEmitter) => {
+            emitTrigger = emitter;
+          },
+        };
       },
-      afterPluginsReady: async ({ logger, initResult }) => {
-        const { store } = initResult;
+      afterPluginsReady: async ({ logger, initResult, emitHook }) => {
+        const { store, bindTriggerEmitter } = initResult;
+        bindTriggerEmitter(({ event, payload }) => emitHook(problemHooks[event], payload));
 
         // Boot guard: every gate names rules and types that exist here.
         const issues = findGateProblems({

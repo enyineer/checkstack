@@ -61,6 +61,20 @@ describe("automation guidance", () => {
     expect(section?.body).toContain("derived from the system and environment");
   });
 
+  test("the problems section teaches the problem lifecycle triggers", () => {
+    const body = buildAutomationGuidance().find((s) => s.id === "problems")?.body ?? "";
+    for (const id of [
+      "automation.problem_opened",
+      "automation.problem_escalated",
+      "automation.problem_flapping",
+      "automation.problem_recovered",
+      "automation.problem_closed",
+    ]) {
+      expect(body).toContain(id);
+    }
+    expect(body).toContain("trigger.payload.severity == 'critical'");
+  });
+
   test("every placeholder and guard tool resolves against the automation tools", () => {
     expect(buildGuidance().validate()).toEqual([]);
   });

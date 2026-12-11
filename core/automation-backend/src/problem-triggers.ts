@@ -1,0 +1,88 @@
+/**
+ * Automation triggers on the problem lifecycle: opened, recovered, flapping,
+ * closed and escalated. The problems platform emits one `problemHooks` hook
+ * per lifecycle event from its outbox (at least once, after the problem's
+ * notifications and link hooks), and these triggers ride them.
+ *
+ * automation-backend owns them because the problems platform cannot import
+ * automation-backend (automation already depends on problems for its own
+ * problem kinds), so the hooks and the payload schema live in
+ * `@checkstack/problems-common` and only the trigger wiring lives here.
+ */
+import { entityRef } from "@checkstack/automation-common";
+import {
+  PROBLEM_TRIGGER_EVENTS,
+  ProblemTriggerPayloadSchema,
+  problemHooks,
+  type ProblemTriggerEvent,
+  type ProblemTriggerPayload,
+} from "@checkstack/problems-common";
+import { defineTrigger, type DefinedTrigger } from "./action-types";
+
+/** Local trigger ids (`automation.<id>` once registered). */
+export const PROBLEM_TRIGGER_IDS: Readonly<Record<ProblemTriggerEvent, string>> = {
+  opened: "problem_opened",
+  recovered: "problem_recovered",
+  flapping: "problem_flapping",
+  closed: "problem_closed",
+  escalated: "problem_escalated",
+};
+
+/**
+ * The payload as an automation sees it: the problems platform's schema with
+ * `systemId` marked as a catalog system, so a run is about the problem's
+ * system (targets and "This run's system" work) and platform problems
+ * (no system) have no subject.
+ */
+export const problemTriggerPayloadSchema = ProblemTriggerPayloadSchema.extend({
+  systemId: entityRef("catalog.system")
+    .nullable()
+    .describe("The catalog system the problem is about, null for platform problems."),
+});
+
+const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description: string }>> = {
+  opened: {
+    label: "Problem opened",
+    description:
+      "Fires when a new problem opens: a health check starts failing, an anomaly, a breached SLO, an offline satellite or any other problem kind. Fires even while its notifications are muted.",
+  },
+  recovered: {
+    label: "Problem recovered",
+    description:
+      "Fires when a problem passes again and starts its recovery time. It may still fail again before it closes; use Problem closed for \"it is over\". Passes while the problem is flapping do not fire it.",
+  },
+  flapping: {
+    label: "Problem flapping",
+    description: "Fires when a problem comes back soon after it closed and is now flapping.",
+  },
+  closed: {
+    label: "Problem closed",
+    description:
+      "Fires when a problem stayed healthy for its recovery time (or, after flapping, its stable time) and is over.",
+  },
+  escalated: {
+    label: "Problem escalated",
+    description: "Fires when an open problem's severity rises, e.g. from warning to critical.",
+  },
+};
+
+function problemTrigger(event: ProblemTriggerEvent) {
+  return defineTrigger<ProblemTriggerPayload>({
+    id: PROBLEM_TRIGGER_IDS[event],
+    label: LABELS[event].label,
+    description: LABELS[event].description,
+    category: "Problems",
+    icon: "TriangleAlert",
+    payloadSchema: problemTriggerPayloadSchema,
+    hook: problemHooks[event],
+    // Per problem: windows count per problem, and `wait_for_trigger` on
+    // Problem closed resumes for the same problem that opened the run.
+    contextKey: (payload) => payload.problemId,
+    contextKeyLabel: "problem",
+  });
+}
+
+/** Every problem lifecycle trigger, in lifecycle order. */
+export function createProblemTriggers(): DefinedTrigger[] {
+  return PROBLEM_TRIGGER_EVENTS.map((event) => problemTrigger(event));
+}

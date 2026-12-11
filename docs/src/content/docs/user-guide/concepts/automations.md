@@ -65,6 +65,7 @@ A trigger is the entry point. The kinds you will use most:
 - **Schedules**: a cron pattern (`0 9 * * 1` for Monday 9am) or a fixed interval.
 - **State changes**: an incident was created, updated, or resolved; a system became degraded, healthy, or changed health.
 - **Numeric thresholds**: a metric (latency, p95, a collector value) crossed an above/below bound.
+- **Problems**: a [problem](/checkstack/user-guide/concepts/problems/) of any kind opened, escalated, started flapping, recovered or closed. See [React to problems](/checkstack/user-guide/concepts/problems/#react-to-problems-with-automations).
 - **External systems**: for example a Jira issue was created, gained or lost a label, or was closed. See [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/).
 
 Triggers can be refined so they fire only when you mean it:

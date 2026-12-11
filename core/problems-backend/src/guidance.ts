@@ -16,6 +16,7 @@ export function buildProblemsGuidance(): AiGuidanceSection[] {
         "Explain states plainly: Recovering means it passed again and closes after its recovery time unless it fails again (nobody is notified about a relapse). Flapping means it came back soon after closing; people got one flapping message and will get one recovered message once it has stayed healthy for the stable time.",
         "The list only contains problems this user may read; an empty list is not an all-clear for things they cannot see. Say what you checked.",
         "Problems are opened and closed by the plugins that detect them; there is no tool to close one by hand. To stop notifications, change the follow (or mute) instead.",
+        "To do something automatically when a problem opens, escalates, flaps, recovers or closes, build an automation on the problem lifecycle triggers (automation.problem_opened, ..._escalated, ..._flapping, ..._recovered, ..._closed); the automation guidance explains their payload and filters.",
       ].join("\n\n"),
       tools: [
         "problems.listProblems",

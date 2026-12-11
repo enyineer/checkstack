@@ -13,3 +13,4 @@ export * from "./slots";
 export * from "./scope";
 export * from "./tour";
 export * from "./capabilities";
+export * from "./triggers";

@@ -1,0 +1,90 @@
+import { describe, expect, it } from "bun:test";
+import {
+  PROBLEM_TRIGGER_EVENTS,
+  ProblemEventTypeSchema,
+  ProblemTriggerPayloadSchema,
+  problemHooks,
+  problemTriggerEventOf,
+} from "@checkstack/problems-common";
+import { buildProblemTriggerPayload } from "./outbox";
+import { carriesToOutbox, LINK_HOOK_EVENT_TYPES } from "./store";
+
+const problem = {
+  id: "p-1",
+  kindId: "healthcheck.check-failing",
+  key: { configurationId: "cfg-1", systemId: "sys-1", environmentId: null },
+  title: "Login page failing",
+  summary: "503 from /login",
+  severity: "critical" as const,
+  state: "closed" as const,
+  systemId: "sys-1",
+  environmentId: null,
+  openedAt: new Date("2026-06-01T09:00:00Z"),
+  closedAt: new Date("2026-06-01T09:30:00Z"),
+  flapCount: 0,
+  flapStartedAt: null,
+  occurrence: 2,
+  evidenceAtOpen: {},
+  evidenceLatest: {},
+  evidenceAtClose: {},
+  href: "/problems/p-1",
+};
+
+describe("problem automation triggers", () => {
+  it("maps exactly the trigger events from the timeline", () => {
+    const mapped = Object.fromEntries(
+      ProblemEventTypeSchema.options.map((eventType) => [eventType, problemTriggerEventOf({ eventType })]),
+    );
+    expect(mapped).toEqual({
+      opened: "opened",
+      failing: null,
+      recovering: "recovered",
+      relapsed: null,
+      reopened: "flapping",
+      escalated: "escalated",
+      deescalated: null,
+      closed: "closed",
+      muted: null,
+      unmuted: null,
+      linked: null,
+      unlinked: null,
+    });
+    // Every trigger event is reachable from some timeline event.
+    expect(new Set(Object.values(mapped).filter(Boolean))).toEqual(new Set(PROBLEM_TRIGGER_EVENTS));
+  });
+
+  it("has one hook per event, namespaced under problems", () => {
+    expect(Object.keys(problemHooks).toSorted()).toEqual([...PROBLEM_TRIGGER_EVENTS].toSorted());
+    for (const event of PROBLEM_TRIGGER_EVENTS) {
+      expect(problemHooks[event].id).toBe(`problems.problem.${event}`);
+    }
+  });
+
+  it("carries a recovering event to the outbox only when the problem is plainly recovering", () => {
+    expect(carriesToOutbox({ type: "recovering", stateAfter: "recovering" })).toBe(true);
+    expect(carriesToOutbox({ type: "recovering", stateAfter: "flapping" })).toBe(false);
+    expect(carriesToOutbox({ type: "opened", stateAfter: "open" })).toBe(true);
+    expect(carriesToOutbox({ type: "relapsed", stateAfter: "open" })).toBe(false);
+    // Linked incidents do not hear about recovering (their timeline is unchanged).
+    expect(LINK_HOOK_EVENT_TYPES.has("recovering")).toBe(false);
+  });
+
+  it("builds a payload that satisfies the trigger's schema", () => {
+    const payload = buildProblemTriggerPayload({
+      event: "closed",
+      problem,
+      kindLabel: "Health check failing",
+      note: "Recovered",
+    });
+    expect(ProblemTriggerPayloadSchema.parse(payload)).toEqual(payload);
+    expect(payload).toMatchObject({
+      event: "closed",
+      problemId: "p-1",
+      kindLabel: "Health check failing",
+      openedAt: "2026-06-01T09:00:00.000Z",
+      closedAt: "2026-06-01T09:30:00.000Z",
+      occurrence: 2,
+      note: "Recovered",
+    });
+  });
+});

@@ -398,6 +398,22 @@ expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false
 
 Every kind, with its key, recovery time, gate and default followers, is listed in [Problem kinds](/checkstack/user-guide/reference/problem-kinds/). Each lives in its owning plugin's `*-common/src/problems.ts`, with the reporter and message wording in `*-backend/src/problems.ts`. Automations open their own problems with the `automation.open_problem` and `automation.close_problem` actions (see [Open problems from automations](/checkstack/user-guide/guides/open-problems-from-automations/)).
 
+## Automation triggers
+
+The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_closed` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system.
+
+| Hook | Timeline event | Notes |
+| --- | --- | --- |
+| `problems.problem.opened` | `opened` | |
+| `problems.problem.escalated` | `escalated` | `note` is `"<old> -> <new>"`. |
+| `problems.problem.flapping` | `reopened` | |
+| `problems.problem.recovered` | `recovering` | Only when the problem is `recovering`; a pass while flapping writes no outbox row. |
+| `problems.problem.closed` | `closed` | |
+
+The hook is emitted after the kind's `notify` and the link hooks, so a failing notify retries the row without starting automations twice; delivery is at least once (a crash between the emit and the stamp emits it again). Mutes do not apply: a muted problem still fires its triggers. The outbox drains only once every plugin is up (hooks can be emitted from `afterPluginsReady` on); rows written earlier wait for the next dispatch job or the minutely sweep. `createProblemsTestEnv` records every emitted trigger in `env.triggers`.
+
+The problems platform cannot import automation-backend (automation depends on problems for its own kinds), so the hooks and the payload schema live in `problems-common` and the trigger wiring lives in automation-backend.
+
 ## Read API and AI
 
 The `problems` contract (`/api/problems/v1`) has `listProblems`, `getProblemCounts`, `getProblem`, `listProblemKinds`, `listLinkedProblems` and the retention settings. Every read applies each kind's gate before pagination; a problem the caller cannot read is `NOT_FOUND`. The procedures are exposed as AI tools, and the `problems` guidance section explains when to use them.

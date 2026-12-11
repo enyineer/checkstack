@@ -35,6 +35,8 @@ import type {
   ProblemKey,
   ProblemKind,
   ProblemMessage,
+  ProblemTriggerEvent,
+  ProblemTriggerPayload,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
@@ -75,6 +77,7 @@ function setup({ now }: { now: { value: Date } }) {
   const registry = createProblemsRegistry();
   const service = createProblemsService({ registry });
   const sent: Sent[] = [];
+  const triggers: Array<{ event: ProblemTriggerEvent; payload: ProblemTriggerPayload }> = [];
   const timers: Array<{ problemId: string; closeAt: Date }> = [];
   const register = <TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
     kind: ProblemKind<TKey, TEvidence>,
@@ -123,6 +126,9 @@ function setup({ now }: { now: { value: Date } }) {
       registry,
       now: () => now.value,
       defaultFollowers: async () => ["admin-1"],
+      emitTrigger: async (emitted) => {
+        triggers.push(emitted);
+      },
       logger: { warn: () => {} },
     });
   /** Advance the clock and fire every due timer (what the timer jobs do). */
@@ -133,7 +139,7 @@ function setup({ now }: { now: { value: Date } }) {
     }
     await drain();
   };
-  return { service, store, outbox, sent, timers, health, satellite, anomaly, drain, advance, registry, mutedSystems, mute };
+  return { service, store, outbox, sent, triggers, timers, health, satellite, anomaly, drain, advance, registry, mutedSystems, mute };
 }
 
 const systemKey = { systemId: "sys-1", environmentId: null };
@@ -222,6 +228,70 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(env.sent.map((s) => s.message)).toEqual(["opened", "recovered", "flapping", "recovered"]);
     const rows = await pool.query("SELECT count(*)::int AS n FROM problems");
     expect(rows.rows[0].n).toBe(1); // a reopen within W continues the same problem
+  });
+
+  it("GUARD: emits the automation triggers opened, escalated, recovered, closed and flapping once each", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const report = (condition: "bad" | "clear", severity: "error" | "critical" = "error") =>
+      env.health.report({
+        key: systemKey,
+        condition,
+        severity,
+        title: "Checkout failing",
+        evidence: { failingChecks: condition === "bad" ? ["http"] : [] },
+        observedAt: now.value,
+      });
+    const opened = await report("bad");
+    await env.drain();
+    now.value = new Date(now.value.getTime() + MIN);
+    await report("bad", "critical");
+    await env.drain();
+    now.value = new Date(now.value.getTime() + MIN);
+    await report("clear", "critical");
+    await env.drain();
+    await env.advance(3 * MIN); // closes after R = 2 min
+    expect(env.triggers.map((t) => t.event)).toEqual(["opened", "escalated", "recovered", "closed"]);
+    const [first, escalated, , closed] = env.triggers;
+    expect(first!.payload).toMatchObject({
+      event: "opened",
+      problemId: opened.problemId!,
+      kindId: fixtureHealthKind.kindId,
+      kindLabel: fixtureHealthKind.label,
+      title: "Checkout failing",
+      severity: "error",
+      systemId: "sys-1",
+      href: `/problems/${opened.problemId}`,
+      closedAt: null,
+      occurrence: 1,
+    });
+    expect(escalated!.payload.note).toBe("error -> critical");
+    expect(closed!.payload.closedAt).not.toBeNull();
+    // A redrain sends nothing twice.
+    await env.drain();
+    expect(env.triggers).toHaveLength(4);
+
+    // It comes back within W: one flapping trigger, and passes while flapping
+    // do not fire `recovered`; the final close fires `closed` once.
+    await report("bad", "critical");
+    await env.drain();
+    await env.advance(5 * MIN);
+    await report("clear", "critical");
+    await env.drain();
+    await env.advance(5 * MIN);
+    await report("bad", "critical");
+    await env.drain();
+    await env.advance(5 * MIN);
+    await report("clear", "critical");
+    await env.advance(60 * MIN);
+    expect(env.triggers.map((t) => t.event)).toEqual([
+      "opened",
+      "escalated",
+      "recovered",
+      "closed",
+      "flapping",
+      "closed",
+    ]);
   });
 
   it("applies a redelivered sourceEventId once", async () => {

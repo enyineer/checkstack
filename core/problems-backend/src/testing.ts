@@ -45,6 +45,8 @@ export function createProblemsTestEnv({
   /** The clock: move `now.value` and call `advance` to fire close timers. */
   now: { value: Date };
 }) {
+  /** Every automation trigger the outbox emitted, in order (`problemHooks`). */
+  const triggers: Array<{ event: ProblemTriggerEvent; payload: ProblemTriggerPayload }> = [];
   const registry = createProblemsRegistry();
   const service = createProblemsService({ registry });
   const store = createProblemStore({ db });
@@ -81,6 +83,9 @@ export function createProblemsTestEnv({
       registry,
       now: () => now.value,
       defaultFollowers: async () => [],
+      emitTrigger: async (emitted) => {
+        triggers.push(emitted);
+      },
       logger: { warn: () => {} },
     });
 
@@ -99,7 +104,7 @@ export function createProblemsTestEnv({
     await drain();
   };
 
-  return { extensionPointFor, drain, advance, sweepMutes };
+  return { extensionPointFor, drain, advance, sweepMutes, triggers };
 }
 
 /**
@@ -122,6 +127,8 @@ import {
   type ProblemKind,
   type ProblemMessage,
   type ProblemSummary,
+  type ProblemTriggerEvent,
+  type ProblemTriggerPayload,
 } from "@checkstack/problems-common";
 import type {
   ProblemKindHandle,
