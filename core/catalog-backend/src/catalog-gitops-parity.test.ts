@@ -712,6 +712,52 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     expect(git.systemGroups).toEqual([{ groupId: "g-b", systemId: "sys-1" }]);
   });
 
+  it("N7: a link from another provider's System to this provider's Group survives this provider's syncs", async () => {
+    // Provider A owns Group "shared" (g-shared) and System sys-a; provider B
+    // owns System sys-b. A reference resolves to the object whatever provider
+    // manages it, so B's System may join A's Group. Links are declared on the
+    // System side only: each System's sync diffs ITS OWN memberships, so A's
+    // syncs never remove B's link and B's syncs never touch A's System.
+    const world = createWorld();
+    await world.store.createSystem({ name: "A" }, "sys-a");
+    await world.store.createSystem({ name: "B" }, "sys-b");
+    await world.store.createGroup({ name: "Shared" }, "g-shared");
+    await world.store.createGroup({ name: "Other" }, "g-other");
+    world.refs.set("Group:shared", "g-shared");
+    world.refs.set("Group:other", "g-other");
+
+    // B: sys-b joins A's group.
+    await world.gitops.extension({
+      namespace: systemGroupsExtensionStatic.namespace,
+      systemId: "sys-b",
+      refs: [{ kind: "Group", name: "shared" }],
+    });
+    // A re-syncs its Group and its System (which declares other groups).
+    await world.gitops.reconcile({
+      kind: "Group",
+      name: "shared",
+      existingEntityId: "g-shared",
+    });
+    await world.gitops.extension({
+      namespace: systemGroupsExtensionStatic.namespace,
+      systemId: "sys-a",
+      refs: [{ kind: "Group", name: "other" }],
+    });
+    expect(world.systemGroups).toContainEqual({ groupId: "g-shared", systemId: "sys-b" });
+    expect(world.systemGroups).toContainEqual({ groupId: "g-other", systemId: "sys-a" });
+
+    // B moving its System elsewhere changes only sys-b's memberships.
+    await world.gitops.extension({
+      namespace: systemGroupsExtensionStatic.namespace,
+      systemId: "sys-b",
+      refs: [{ kind: "Group", name: "other" }],
+    });
+    expect(world.systemGroups.toSorted((x, y) => x.systemId.localeCompare(y.systemId))).toEqual([
+      { groupId: "g-other", systemId: "sys-a" },
+      { groupId: "g-other", systemId: "sys-b" },
+    ]);
+  });
+
   it("System.environments sets memberships like the API", async () => {
     const setup = async () => {
       const world = createWorld();

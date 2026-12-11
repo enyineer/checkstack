@@ -144,6 +144,12 @@ A reference must name the kind the field expects: a health check reference where
 
 The reconciler builds a dependency graph from these refs and visits descriptors in topological order, so by the time `payment-api` is reconciled, `payment-db-check` already exists.
 
+### References across repositories
+
+A reference resolves to the object whatever repository manages it, so one repository can use what another declares: a team's system can join a group, use an environment or assign a health check that the platform repository owns. This is deliberate, for shared groups, environments and checks.
+
+A link is always declared on the referencing object (a system lists its groups, environments, health checks and dependencies; an SLO names its system), and each sync changes only the links of the objects its own repository manages. So the owning repository's syncs never remove a link another repository declared, and another repository can never change the links of an object it does not manage. To keep other repositories from linking to an object, do not share it: give each team its own group or environment.
+
 ## UI vs YAML in practice
 
 A few honest trade-offs:
