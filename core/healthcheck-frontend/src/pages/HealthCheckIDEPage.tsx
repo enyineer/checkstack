@@ -59,6 +59,7 @@ import {
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { resolvePersistedConfigId } from "./configEditing.logic";
+import { TestNowButton } from "../components/editor/TestNowSheet";
 import { useAssignmentEditor } from "../hooks/useAssignmentEditor";
 import { AssignmentTreeSection } from "../components/assignments/AssignmentTreeSection";
 import { AssignmentPanels } from "../components/assignments/AssignmentPanels";
@@ -721,6 +722,28 @@ const HealthCheckIDEPageContent = () => {
               target={healthCheckTarget}
               resourceKey={persistedConfigId}
               label={formState.name || persistedConfigId}
+            />
+          )}
+          {activeStrategyId && configPlaneReader && (
+            <TestNowButton
+              strategyId={activeStrategyId}
+              config={formState.strategyConfig}
+              collectors={formState.collectors}
+              availableCollectors={availableCollectors}
+              {...(persistedConfigId ? { existingConfigurationId: persistedConfigId } : {})}
+              {...(previewSystemId ? { systemId: previewSystemId } : {})}
+              {...(previewEnvironmentId ? { environmentId: previewEnvironmentId } : {})}
+              disabled={!strategyConfigValid}
+              onAddRule={({ entryId, rule }) =>
+                setFormState((prev) => ({
+                  ...prev,
+                  collectors: prev.collectors.map((entry) =>
+                    entry.id === entryId
+                      ? { ...entry, assertions: [...(entry.assertions ?? []), rule] }
+                      : entry,
+                  ),
+                }))
+              }
             />
           )}
           <SaveBlockersSummary
