@@ -476,9 +476,11 @@ export const notificationInteractionActions = pgTable(
 );
 
 /**
- * Chat-platform identity -> Checkstack user, per channel. Created only by a
- * logged-in user confirming a link request, so a click is never attributed to a
- * user who did not prove they own the chat account.
+ * Chat-platform identity -> Checkstack user, per channel. Created only by the
+ * signed-in recipient of a button confirming the code the unlinked click
+ * replied with (`coreServices.verification`, purpose `notification.chat-link`),
+ * so a click is never attributed to a user who did not prove they own the chat
+ * account.
  */
 export const notificationChannelIdentities = pgTable(
   "notification_channel_identities",
@@ -492,24 +494,6 @@ export const notificationChannelIdentities = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.strategyQualifiedId, t.externalUserId] }),
     userIdx: index("notification_channel_identities_user_idx").on(t.userId),
-  }),
-);
-
-/** A pending "link this chat account" request created by an unmapped click. */
-export const notificationChannelLinkRequests = pgTable(
-  "notification_channel_link_requests",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    strategyQualifiedId: text("strategy_qualified_id").notNull(),
-    externalUserId: text("external_user_id").notNull(),
-    displayName: text("display_name"),
-    expiresAt: timestamp("expires_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-  },
-  (t) => ({
-    expiresIdx: index("notification_channel_link_requests_expires_idx").on(
-      t.expiresAt,
-    ),
   }),
 );
 

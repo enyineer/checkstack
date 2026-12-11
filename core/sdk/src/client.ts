@@ -1472,8 +1472,8 @@ export interface CheckstackClient {
   };
   notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getUnreadCount" | "getUserDeliveryChannels" | "listAlertTypes" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "unfollow" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
     /**
-     * Bind a chat account to the signed-in user from a link request.
-     * Side effects: Links the chat identity to the caller so notifications and chat commands reach them.
+     * Bind a chat account to the signed-in user with the code from the chat reply.
+     * Side effects: Links the chat identity to the caller so their button clicks act as them.
      */
     confirmChatLink: InferClient<typeof NotificationApi>["confirmChatLink"];
     /**
@@ -1487,7 +1487,7 @@ export interface CheckstackClient {
      */
     deleteNotificationThread: InferClient<typeof NotificationApi>["deleteNotificationThread"];
     /**
-     * Look up a pending chat-account link request from its link URL.
+     * Look up a pending chat-account link from its link URL.
      */
     getChatLinkRequest: InferClient<typeof NotificationApi>["getChatLinkRequest"];
     /**

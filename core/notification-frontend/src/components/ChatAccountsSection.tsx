@@ -11,6 +11,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Input,
+  Label,
   LoadingSpinner,
   SettingsSection,
   formatDateTime,
@@ -20,11 +22,13 @@ import {
 import { usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import { LINK_CHANNEL_PARAM, readLinkRequestId } from "./deliverySchedule.logic";
+import { chatLinkResultMessage, isCompleteChatLinkCode } from "./chatLink.logic";
 
 /**
  * Settings > Personal > Notifications > Linked chat accounts: the Slack,
  * Discord and Telegram accounts whose Acknowledge button acts as you. Opening
- * the link a chat click produced (`?linkChannel=<id>`) shows a confirm dialog.
+ * the link a chat click produced (`?linkChannel=<id>`) asks for the code the
+ * click reply showed.
  */
 export function ChatAccountsSection() {
   const client = usePluginClient(NotificationApi);
@@ -41,15 +45,15 @@ export function ChatAccountsSection() {
       <SettingsSection
         id="chat-accounts"
         title="Linked chat accounts"
-        description="The Acknowledge button on chat messages acts as you in Checkstack, with your own permissions. Click it once in a chat app and follow the link to connect that account."
+        description="The Acknowledge button on chat messages acts as you in Checkstack, with your own permissions. Click it once in a chat app, open the link it replies with and enter its code to connect that account."
       >
         {isLoading ? (
           <LoadingSpinner />
         ) : accounts.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No chat accounts are linked. They appear here after you click an
-            Acknowledge button in Slack, Discord or Telegram and confirm the
-            link.
+            Acknowledge button in Slack, Discord or Telegram and enter the code
+            it replies with.
           </p>
         ) : (
           <div className="space-y-2">
@@ -91,12 +95,16 @@ export function ChatAccountsSection() {
   );
 }
 
-/** The confirm step of linking: only the signed-in person can bind the account. */
+/**
+ * The confirm step of linking: the signed-in recipient of the button enters
+ * the code the chat reply showed, proving they hold that chat account.
+ */
 function ChatLinkConfirmDialog() {
   const client = usePluginClient(NotificationApi);
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const requestId = readLinkRequestId({ search: params.toString() });
+  const [code, setCode] = useState("");
   const [result, setResult] = useState<string | undefined>();
 
   const { data: request, isLoading } = client.getChatLinkRequest.useQuery(
@@ -109,6 +117,7 @@ function ChatLinkConfirmDialog() {
     next.delete(LINK_CHANNEL_PARAM);
     setParams(next, { replace: true });
     setResult(undefined);
+    setCode("");
   };
 
   const confirm = client.confirmChatLink.useMutation({
@@ -117,17 +126,23 @@ function ChatLinkConfirmDialog() {
       if (data.status === "linked") {
         toastSuccess(toast, "Chat account linked");
         close();
-      } else if (data.status === "linked-to-other-user") {
-        setResult(
-          "This chat account is already linked to another Checkstack user. Ask them to unlink it first.",
-        );
-      } else {
-        setResult("This link expired. Click the button in chat again.");
+        return;
       }
+      setResult(chatLinkResultMessage({ result: data }));
     },
   });
 
   if (!requestId) return null;
+  const pending = request?.status === "pending" ? request : undefined;
+  const canSubmit =
+    pending !== undefined &&
+    isCompleteChatLinkCode({ code }) &&
+    !confirm.isPending;
+  const submit = () => {
+    if (!pending || !canSubmit) return;
+    setResult(undefined);
+    confirm.mutate({ id: pending.id, code });
+  };
 
   return (
     <Dialog
@@ -140,37 +155,56 @@ function ChatLinkConfirmDialog() {
         <DialogHeader>
           <DialogTitle>Link your chat account</DialogTitle>
           <DialogDescription>
-            Confirm that this chat account is yours. Its Acknowledge button
-            will then act as you, with your permissions.
+            Enter the code the chat reply showed. The account's Acknowledge
+            button will then act as you, with your permissions.
           </DialogDescription>
         </DialogHeader>
         {isLoading ? (
           <LoadingSpinner />
-        ) : request ? (
-          <div className="rounded-md border border-border bg-surface-inset p-3 text-sm">
-            <p className="font-medium">{request.channelName}</p>
-            <p className="text-muted-foreground">
-              {request.displayName ?? request.externalUserId}
-            </p>
-          </div>
+        ) : pending ? (
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit();
+            }}
+          >
+            <div className="rounded-md border border-border bg-surface-inset p-3 text-sm">
+              <p className="font-medium">{pending.channelName}</p>
+              <p className="text-muted-foreground">
+                {pending.displayName ?? pending.externalUserId}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="chat-link-code">Code</Label>
+              <Input
+                id="chat-link-code"
+                autoFocus
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                placeholder="123 456"
+                maxLength={20}
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                }}
+              />
+            </div>
+          </form>
         ) : (
           <Alert variant="warning">
-            This link is no longer valid. Click the Acknowledge button in chat
-            again to get a new one.
+            {request?.status === "other-user"
+              ? "This link was sent for another Checkstack account. Sign in as the person the alert was sent to."
+              : "This link is no longer valid. Click the Acknowledge button in chat again to get a new code."}
           </Alert>
         )}
         {result && <Alert variant="error">{result}</Alert>}
         <DialogFooter>
           <Button variant="outline" onClick={close}>
-            {request ? "Cancel" : "Close"}
+            {pending ? "Cancel" : "Close"}
           </Button>
-          {request && (
-            <Button
-              disabled={confirm.isPending}
-              onClick={() => {
-                confirm.mutate({ id: request.id });
-              }}
-            >
+          {pending && (
+            <Button disabled={!canSubmit} onClick={submit}>
               {confirm.isPending ? "Linking..." : "Link this account"}
             </Button>
           )}

@@ -20,6 +20,7 @@ import {
   QuietHoursSchema,
   LinkedChatAccountSchema,
   ChatLinkRequestSchema,
+  ConfirmChatLinkResultSchema,
 } from "./schemas";
 import {
   AlertTypeRecordSchema,
@@ -1019,8 +1020,8 @@ export const notificationContract = {
 
   getChatLinkRequest: proc({
     docs: {
-      summary: "Look up a pending chat-account link request from its link URL",
-      description: "The signed-in person opens a link produced by a chat click; this reads what is being linked so they can confirm it.",
+      summary: "Look up a pending chat-account link from its link URL",
+      description: "The signed-in person opens a link produced by an unlinked chat click; this reads what is being linked so they can enter the code the click reply showed. Only the Checkstack user the button was sent to sees the details; anyone else gets `other-user`.",
     },
     ai: {
       exclude:
@@ -1030,19 +1031,19 @@ export const notificationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ id: ResourceIdSchema.describe("Link request id from the link URL.") }))
-    .output(ChatLinkRequestSchema.nullable()),
+    .input(z.object({ id: ResourceIdSchema.describe("Link id from the link URL.") }))
+    .output(ChatLinkRequestSchema),
 
   confirmChatLink: proc({
     docs: {
-      summary: "Bind a chat account to the signed-in user from a link request",
+      summary: "Bind a chat account to the signed-in user with the code from the chat reply",
       sideEffects: [
-        "Links the chat identity to the caller so notifications and chat commands reach them.",
+        "Links the chat identity to the caller so their button clicks act as them.",
       ],
       notes: [
-        "Returns `expired` or `linked-to-other-user` instead of linking when the request cannot be used.",
+        "The 6-digit code was shown only to the chat account; only the Checkstack user the button was sent to can confirm it. A wrong code returns `wrong-code` with the attempts left; too many wrong codes return `locked`.",
+        "Returns `expired`, `locked`, `other-user` or `linked-to-other-user` instead of linking when the link cannot be used.",
       ],
-      idempotent: true,
     },
     ai: {
       exclude:
@@ -1052,12 +1053,17 @@ export const notificationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ id: ResourceIdSchema.describe("Link request id from the link URL.") }))
-    .output(
+    .input(
       z.object({
-        status: z.enum(["linked", "expired", "linked-to-other-user"]),
+        id: ResourceIdSchema.describe("Link id from the link URL."),
+        code: z
+          .string()
+          .min(6)
+          .max(20)
+          .describe("The 6-digit code the chat reply showed; spaces are ignored."),
       }),
-    ),
+    )
+    .output(ConfirmChatLinkResultSchema),
 
   // Send a test notification to the current user via a specific strategy
   sendTestNotification: proc({

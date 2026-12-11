@@ -173,6 +173,7 @@ function buildRouterForReads({
 }): ReturnType<typeof createNotificationRouter> {
   return createNotificationRouter({
     database: db as never,
+    verification: {} as never,
     configService: {} as never,
     signalService: makeSignalService() as never,
     strategyRegistry: { getStrategies: () => [] } as never,
@@ -478,6 +479,7 @@ function buildRouterForDispatch({
 }): ReturnType<typeof createNotificationRouter> {
   return createNotificationRouter({
     database: db as never,
+    verification: {} as never,
     configService: {} as never,
     signalService: signalService as never,
     strategyRegistry: {
@@ -877,6 +879,7 @@ describe("notification router · notifyFollowers (config hoisting)", () => {
     });
     const router = createNotificationRouter({
       database: db as never,
+      verification: {} as never,
       configService: configService as never,
       signalService: makeSignalService() as never,
       strategyRegistry: makeStrategyRegistry([
@@ -1070,6 +1073,7 @@ function buildRouterForSendTransactional({
 
   return createNotificationRouter({
     database: db as never,
+    verification: {} as never,
     configService: configService as never,
     signalService: makeSignalService() as never,
     strategyRegistry: makeStrategyRegistry(strategies),

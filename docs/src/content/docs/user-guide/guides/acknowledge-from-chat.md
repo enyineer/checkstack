@@ -16,13 +16,13 @@ This page covers what users see, how a chat account is linked, and what an admin
 
 ## Link your chat account (once per channel)
 
-Checkstack must know which Checkstack user a chat account belongs to. A chat platform's user id is never trusted on its own, so you confirm the link while signed in:
+Checkstack must know which Checkstack user a chat account belongs to. A chat platform's user id is never trusted on its own, so you confirm the link while signed in, with a code only your chat account sees:
 
-1. Click **Acknowledge** in chat. If your account is not linked you get a private reply with a link.
-2. Open the link. You land on **Settings > Personal > Notifications** and a dialog asks you to confirm.
-3. Click **Link this account**, then click **Acknowledge** in chat again.
+1. Click **Acknowledge** on an alert that was sent to you. If your chat account is not linked you get a private reply with a link and a 6-digit code.
+2. Open the link and sign in as the person the alert was sent to. You land on **Settings > Personal > Notifications** and a dialog asks for the code.
+3. Enter the code, click **Link this account**, then click **Acknowledge** in chat again.
 
-The link is valid for 15 minutes. Linked accounts are listed under **Linked chat accounts** on the same page, where you can unlink them. A chat account that is already linked to someone else cannot be taken over.
+The code works for 15 minutes and only for the Checkstack account the alert was sent to. After five wrong codes it locks; click the button again for a new one. Linked accounts are listed under **Linked chat accounts** on the same page, where you can unlink them. A chat account that is already linked to someone else cannot be taken over.
 
 ## Administrator setup
 

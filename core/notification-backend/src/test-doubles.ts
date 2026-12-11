@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
+import {
+  normalizeVerificationCode,
+  type VerificationIssueInput,
+  type VerificationService,
+} from "@checkstack/backend-api";
 import type {
   ChannelIdentity,
   InteractionStore,
-  LinkRequest,
   StoredAction,
 } from "./interaction-stores";
 import type {
@@ -160,16 +164,13 @@ export function createMemoryThreadStore(): ThreadStore & {
 
 export function createMemoryInteractionStore(): InteractionStore & {
   actions: Map<string, StoredAction>;
-  linkRequests: Map<string, LinkRequest>;
   identities: ChannelIdentity[];
 } {
   const actions = new Map<string, StoredAction>();
-  const linkRequests = new Map<string, LinkRequest>();
   const identities: ChannelIdentity[] = [];
   const replays = new Set<string>();
   return {
     actions,
-    linkRequests,
     identities,
     async createActions({ actionId, params, strategyQualifiedId, recipients, expiresAt }) {
       const handles = new Map<string, string>();
@@ -239,23 +240,95 @@ export function createMemoryInteractionStore(): InteractionStore & {
         if (identities[i]?.userId === userId) identities.splice(i, 1);
       }
     },
-    async createLinkRequest({ strategyQualifiedId, externalUserId, displayName, expiresAt }) {
-      const id = randomUUID();
-      linkRequests.set(id, {
-        id,
-        strategyQualifiedId,
-        externalUserId,
-        displayName,
-        expiresAt,
-      });
-      return id;
-    },
-    async getLinkRequest({ id }) {
-      return linkRequests.get(id);
-    },
-    async deleteLinkRequest({ id }) {
-      linkRequests.delete(id);
-    },
     async pruneExpired() {},
+  };
+}
+
+interface FakeChallenge {
+  input: VerificationIssueInput;
+  code: string;
+  attempts: number;
+  expiresAt: Date;
+}
+
+/**
+ * In-memory stand-in for `coreServices.verification` with its contract:
+ * user- and purpose-bound, single use, attempt-limited, re-issue replaces.
+ * The real service (hashing, shared rate limits, audit) is tested in
+ * core/backend. `issued` exposes the plain codes a delivery would carry.
+ */
+export function createFakeVerificationService({
+  now = () => new Date(),
+  rateLimited = false,
+}: {
+  now?: () => Date;
+  rateLimited?: boolean;
+} = {}): VerificationService & {
+  challenges: Map<string, FakeChallenge>;
+  issued: Array<{ challengeId: string; code: string; input: VerificationIssueInput }>;
+} {
+  const challenges = new Map<string, FakeChallenge>();
+  const issued: Array<{ challengeId: string; code: string; input: VerificationIssueInput }> = [];
+  let counter = 0;
+  return {
+    challenges,
+    issued,
+    async issue(input) {
+      if (rateLimited) {
+        return { ok: false, reason: "rate-limited", retryAfterMs: 120_000 };
+      }
+      for (const [id, open] of challenges) {
+        if (
+          open.input.purpose === input.purpose &&
+          open.input.subject === input.subject &&
+          open.input.userId === input.userId
+        ) {
+          challenges.delete(id);
+        }
+      }
+      const challengeId = randomUUID();
+      const code = String(100_000 + ++counter);
+      const expiresAt = new Date(now().getTime() + (input.ttlMs ?? 600_000));
+      challenges.set(challengeId, { input, code, attempts: 0, expiresAt });
+      issued.push({ challengeId, code, input });
+      return { ok: true, challengeId, code, expiresAt, message: `code ${code}` };
+    },
+    async confirm({ userId, purpose, challengeId, code }) {
+      const open = challenges.get(challengeId);
+      if (!open || open.input.purpose !== purpose) {
+        return { ok: false, reason: "not-found" };
+      }
+      if (open.input.userId !== userId) return { ok: false, reason: "not-yours" };
+      if (open.expiresAt <= now()) return { ok: false, reason: "expired" };
+      const max = open.input.maxAttempts ?? 5;
+      if (open.attempts >= max) return { ok: false, reason: "locked" };
+      open.attempts += 1;
+      if (normalizeVerificationCode({ code }) === open.code) {
+        challenges.delete(challengeId);
+        return {
+          ok: true,
+          subject: open.input.subject,
+          context: open.input.context ?? {},
+        };
+      }
+      const attemptsLeft = max - open.attempts;
+      return attemptsLeft === 0
+        ? { ok: false, reason: "locked" }
+        : { ok: false, reason: "wrong", attemptsLeft };
+    },
+    async inspect({ userId, purpose, challengeId }) {
+      const open = challenges.get(challengeId);
+      if (!open || open.input.purpose !== purpose) return;
+      if (open.input.userId !== userId) return { status: "not-yours" };
+      const attemptsLeft = (open.input.maxAttempts ?? 5) - open.attempts;
+      if (open.expiresAt <= now() || attemptsLeft <= 0) return;
+      return {
+        status: "pending",
+        subject: open.input.subject,
+        context: open.input.context ?? {},
+        expiresAt: open.expiresAt,
+        attemptsLeft,
+      };
+    },
   };
 }

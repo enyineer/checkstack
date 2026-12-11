@@ -14,10 +14,14 @@ import {
   signOAuthState,
   implementContract,
   notFound,
+  type VerificationService,
 } from "@checkstack/backend-api";
+import { CHAT_LINK_PURPOSE, parseChatLinkContext } from "./chat-link";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
+  type ChatLinkRequest,
+  type ConfirmChatLinkResult,
   type DeliverySchedule,
   NOTIFICATION_RECEIVED,
   NOTIFICATION_READ,
@@ -205,6 +209,8 @@ export interface NotificationRouterDeps {
   threadStore?: ThreadStore;
   interactionStore?: InteractionStore;
   acknowledgeActions?: AcknowledgeActionRegistry;
+  /** Platform verification codes (chat-account linking). */
+  verification: VerificationService;
   /** Prebuilt delivery orchestration (index.ts shares it with the flush job). */
   externalDelivery?: ExternalDelivery;
 }
@@ -249,6 +255,7 @@ export const createNotificationRouter = ({
   interactionStore = createInteractionStore({ db: database }),
   acknowledgeActions = createAcknowledgeActionRegistry(),
   externalDelivery,
+  verification,
 }: NotificationRouterDeps) => {
   const logAccessResolverError = (error: unknown) => {
     logger.error(
@@ -1810,37 +1817,74 @@ export const createNotificationRouter = ({
       },
     ),
 
-    getChatLinkRequest: os.getChatLinkRequest.handler(async ({ input }) => {
-      const request = await interactionStore.getLinkRequest({ id: input.id });
-      if (!request || request.expiresAt <= new Date()) return null;
-      return {
-        id: request.id,
-        strategyId: request.strategyQualifiedId,
-        channelName: resolveOptionalText(
-          strategyRegistry.getStrategy(request.strategyQualifiedId)?.label,
-          ) ?? request.strategyQualifiedId,
-        externalUserId: request.externalUserId,
-        displayName: request.displayName,
-        expiresAt: request.expiresAt,
-      };
-    }),
+    getChatLinkRequest: os.getChatLinkRequest.handler(
+      async ({ input, context }): Promise<ChatLinkRequest> => {
+        const challenge = await verification.inspect({
+          userId: (context.user as RealUser).id,
+          purpose: CHAT_LINK_PURPOSE,
+          challengeId: input.id,
+        });
+        if (!challenge) return { status: "expired" };
+        if (challenge.status === "not-yours") return { status: "other-user" };
+        const link = parseChatLinkContext(challenge.context);
+        if (!link) return { status: "expired" };
+        return {
+          status: "pending",
+          id: input.id,
+          strategyId: link.strategyId,
+          channelName:
+            resolveOptionalText(
+              strategyRegistry.getStrategy(link.strategyId)?.label,
+            ) ?? link.strategyId,
+          externalUserId: link.externalUserId,
+          displayName: link.displayName ?? null,
+          expiresAt: challenge.expiresAt,
+          attemptsLeft: challenge.attemptsLeft,
+        };
+      },
+    ),
 
-    confirmChatLink: os.confirmChatLink.handler(async ({ input, context }) => {
-      const userId = (context.user as RealUser).id;
-      const request = await interactionStore.getLinkRequest({ id: input.id });
-      if (!request || request.expiresAt <= new Date()) {
-        return { status: "expired" as const };
-      }
-      const linked = await interactionStore.linkIdentity({
-        strategyQualifiedId: request.strategyQualifiedId,
-        externalUserId: request.externalUserId,
-        userId,
-        displayName: request.displayName,
-      });
-      if (!linked.ok) return { status: "linked-to-other-user" as const };
-      await interactionStore.deleteLinkRequest({ id: request.id });
-      return { status: "linked" as const };
-    }),
+    confirmChatLink: os.confirmChatLink.handler(
+      async ({ input, context }): Promise<ConfirmChatLinkResult> => {
+        const userId = (context.user as RealUser).id;
+        const confirmed = await verification.confirm({
+          userId,
+          purpose: CHAT_LINK_PURPOSE,
+          challengeId: input.id,
+          code: input.code,
+        });
+        if (!confirmed.ok) {
+          switch (confirmed.reason) {
+            case "wrong": {
+              return {
+                status: "wrong-code",
+                attemptsLeft: confirmed.attemptsLeft,
+              };
+            }
+            case "locked": {
+              return { status: "locked" };
+            }
+            case "not-yours": {
+              return { status: "other-user" };
+            }
+            default: {
+              return { status: "expired" };
+            }
+          }
+        }
+        const link = parseChatLinkContext(confirmed.context);
+        if (!link) return { status: "expired" };
+        const linked = await interactionStore.linkIdentity({
+          strategyQualifiedId: link.strategyId,
+          externalUserId: link.externalUserId,
+          userId,
+          displayName: link.displayName ?? null,
+        });
+        return linked.ok
+          ? { status: "linked" }
+          : { status: "linked-to-other-user" };
+      },
+    ),
 
     sendTestNotification: os.sendTestNotification.handler(
       async ({ input, context }) => {

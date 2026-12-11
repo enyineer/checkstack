@@ -60,6 +60,7 @@ import {
   createThreadStore,
 } from "./delivery-stores";
 import { createInteractionStore } from "./interaction-stores";
+import { AuthApi } from "@checkstack/auth-common";
 import { createExternalDelivery } from "./external-delivery";
 import { createInteractionsHandler } from "./interactions-handler";
 import { flushDueDigests, pruneDeliveryState } from "./digest-flush";
@@ -218,6 +219,7 @@ export default createBackendPlugin({
         auth: coreServices.auth,
         rpcClientAsUser: coreServices.rpcClientAsUser,
         settings: coreServices.settings,
+        verification: coreServices.verification,
       },
       init: async ({
         logger,
@@ -230,6 +232,7 @@ export default createBackendPlugin({
         auth,
         rpcClientAsUser,
         settings,
+        verification,
       }) => {
         // ─── Automation Platform: triggers + artifact type ─────────────────
         const automationTriggers = env.getExtensionPoint(
@@ -307,6 +310,7 @@ export default createBackendPlugin({
           interactionStore,
           acknowledgeActions,
           externalDelivery,
+          verification,
         });
         // The retention get / update procedures are served by the platform.
         env.registerSettings(retentionSettings);
@@ -323,6 +327,15 @@ export default createBackendPlugin({
             interactions: interactionStore,
             acknowledgeActions,
             rpcClientAsUser,
+            verification,
+            getUser: async ({ userId }) => {
+              const user = await rpcClient
+                .forPlugin(AuthApi)
+                .getUserById({ userId });
+              return user
+                ? { name: user.name ?? user.email, email: user.email }
+                : undefined;
+            },
             logger,
             getBaseUrl,
           }),
