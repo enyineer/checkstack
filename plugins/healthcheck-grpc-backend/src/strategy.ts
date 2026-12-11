@@ -19,6 +19,7 @@ import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -69,7 +70,10 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_IDENTIFIER_CHARS)
     .default("")
     .describe("Service name to check (empty for server health)"),
-  useTls: z.boolean().default(false).describe("Use TLS connection"),
+  useTls: z.boolean().default(false).describe(
+      "Connect with TLS (encrypted)",
+    )
+    .meta({ title: "Use TLS" }),
 });
 
 export type GrpcConfig = z.infer<typeof grpcConfigSchema>;
@@ -268,10 +272,20 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "grpc";
   transport = grpcTransportPlugin;
-  label = "gRPC Health Check";
+  label = "gRPC";
   description =
-    "gRPC server health check using the standard Health Checking Protocol";
+    "Ask a gRPC server for its health using the standard gRPC health protocol";
   category = StrategyCategory.APPLICATION;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "grpc",
+      label: "gRPC service",
+      description: "Call the standard gRPC health service.",
+      icon: "Radio",
+      collectors: [{ collectorId: "healthcheck-grpc.health" }],
+    },
+  ];
 
   private grpcClient: GrpcHealthClient;
 

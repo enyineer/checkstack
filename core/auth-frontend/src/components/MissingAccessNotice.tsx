@@ -6,7 +6,8 @@ import {
   AlertDescription,
   AlertIcon,
 } from "@checkstack/ui";
-import { useApi, accessApiRef } from "@checkstack/frontend-api";
+import { useApi, accessApiRef, usePluginClient } from "@checkstack/frontend-api";
+import { AuthApi } from "@checkstack/auth-common";
 import { ExplainAccessLink } from "./ExplainAccessLink";
 import { useAccessTrail } from "../hooks/useAccessTrail";
 import {
@@ -70,6 +71,14 @@ export const MissingAccessNotice: React.FC<MissingAccessNoticeProps> = ({
     inheritedFrom,
     enabled: isAuthenticated,
   });
+  const authClient = usePluginClient(AuthApi);
+  const { data: myTeams } = authClient.getMyTeams.useQuery(undefined, {
+    enabled: isAuthenticated,
+  });
+  const viewerTeamIds = React.useMemo(
+    () => (myTeams?.teams ?? []).map((team) => team.id),
+    [myTeams],
+  );
   const lines = inheritedFrom
     ? buildInheritedLines({
         parents: trail.parents,
@@ -84,12 +93,14 @@ export const MissingAccessNotice: React.FC<MissingAccessNoticeProps> = ({
     teams: collectAccessTeams({
       direct: trail.direct,
       inherited: lines.map((l) => ({
+        teamId: l.teamId,
         teamName: l.teamName,
         role: l.role,
         parentName: l.parentName,
         parentLabel: inheritedFrom?.parentLabel,
       })),
     }),
+    viewerTeamIds,
   });
   // A guest has no teams to ask and a sign-in page is the honest next step, which
   // the page's own sign-in prompt already provides.

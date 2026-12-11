@@ -4,7 +4,9 @@ import {
   readAssertionSet,
   type AssertionSet,
   type CollectorResultContract,
+  type RuleMatchMode,
   type RuleSeverity,
+  type RuleValue,
 } from "@checkstack/common";
 import {
   computeAssertionKey,
@@ -38,6 +40,20 @@ export interface CollectorAssertionEvaluation {
  * runs. The returned verdict is the worst failing severity (degraded or
  * unhealthy).
  */
+/** JSON type of a configured rule value (kept so a display shows 400, not "400"). */
+function valueTypeOf(value: RuleValue): "number" | "boolean" | "string" {
+  return typeof value === "number" ? "number" : typeof value === "boolean" ? "boolean" : "string";
+}
+
+/** The rule's match mode, recorded so a display can say "every value of ...". */
+function matchOf(config: { match?: RuleMatchMode; index?: number } | undefined): {
+  match?: RuleMatchMode;
+  index?: number;
+} {
+  if (!config?.match) return {};
+  return config.match === "index" ? { match: "index", index: config.index ?? 0 } : { match: config.match };
+}
+
 export function evaluateCollectorAssertionOutcomes({
   assertions,
   result,
@@ -56,8 +72,10 @@ export function evaluateCollectorAssertionOutcomes({
 
   // Severity of each rule: its own (top level) or its group's.
   const severityByRule = new Map<string, RuleSeverity>();
+  const configById = new Map<string, { match?: RuleMatchMode; index?: number }>();
   for (const { rule, group } of flattenAssertionSet(set)) {
     severityByRule.set(rule.id, group?.severity ?? rule.severity ?? "unhealthy");
+    configById.set(rule.id, { match: rule.match, index: rule.index });
   }
 
   const outcomes: AssertionOutcome[] = evaluation.rules.map((rule) => ({
@@ -65,7 +83,8 @@ export function evaluateCollectorAssertionOutcomes({
     field: rule.field,
     ...(rule.jsonPath?.trim() ? { jsonPath: rule.jsonPath.trim() } : {}),
     operator: rule.operator,
-    ...(rule.value === undefined ? {} : { value: String(rule.value) }),
+    ...(rule.value === undefined ? {} : { value: String(rule.value), valueType: valueTypeOf(rule.value) }),
+    ...matchOf(configById.get(rule.ruleId)),
     passed: rule.state === "pass",
     ...(rule.actual === undefined
       ? {}

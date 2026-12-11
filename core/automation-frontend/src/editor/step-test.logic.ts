@@ -6,6 +6,24 @@ import {
   type StepTestResult,
 } from "@checkstack/automation-common";
 
+/**
+ * Whether an action has its own script test (so the generic "Test this step"
+ * panel is skipped). Keyed on `x-script-testable`, the field that renders the
+ * script test, NOT on `x-editor-types`: a webhook body is a multi-type editor
+ * too, and keying on that hid "Test this step" from every action with a
+ * JSON/YAML body.
+ */
+export function hasOwnScriptTest(schema: Record<string, unknown>): boolean {
+  const properties = schema["properties"];
+  if (properties === null || typeof properties !== "object") return false;
+  return Object.values(properties).some(
+    (property: unknown) =>
+      property !== null &&
+      typeof property === "object" &&
+      Reflect.get(property, "x-script-testable") === true,
+  );
+}
+
 /** The editable fake context a step test starts with. */
 export function initialStepTestContextText({
   exampleScope,

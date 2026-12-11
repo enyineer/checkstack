@@ -118,9 +118,6 @@ function FieldOverrideRow({
   const value = effectiveFieldConfig({ meta, override });
   const overridden = isFieldOverridden(override);
   const schema = rowFormSchema({ base: baseSchema, meta, value });
-  const parts = meta.path.split(".");
-  const fieldName = parts.pop() ?? meta.path;
-
   return (
     <AccordionItem
       value={meta.path}
@@ -132,17 +129,24 @@ function FieldOverrideRow({
     >
       <AccordionTrigger className="px-5 py-4 hover:no-underline">
         <div className="mr-4 flex flex-1 items-center justify-between gap-4">
-          <div className="space-y-1 text-left">
-            {parts.length > 0 && (
-              <div className="font-mono text-xs text-muted-foreground">{parts.join(" / ")}</div>
-            )}
+          <div className="min-w-0 space-y-0.5 text-left">
+            {/* Label first (what a person calls the field), its check item
+                and the stored result path secondary. */}
             <div
               className={cn(
-                "font-mono text-sm font-semibold tracking-tight",
+                "text-sm font-semibold tracking-tight",
                 overridden && "text-primary",
               )}
             >
-              {fieldName}
+              {meta.label}
+              {meta.source && (
+                <span className="ml-1.5 font-normal text-muted-foreground">
+                  ({meta.source})
+                </span>
+              )}
+            </div>
+            <div className="truncate font-mono text-xs text-muted-foreground" title={meta.path}>
+              {meta.path}
             </div>
           </div>
           <div className="flex items-center gap-3">

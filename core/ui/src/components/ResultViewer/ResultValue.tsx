@@ -3,6 +3,7 @@ import { cn } from "../../utils";
 import { Button } from "../Button";
 import { ValueSectionView } from "./SectionViews";
 import type { ResultPick, ResultViewerMode } from "./types";
+import { PickDescribeContext, type DescribePick } from "./PickPopover";
 
 export interface ResultValueProps {
   /** The structured value to show (JSON-like). */
@@ -13,6 +14,8 @@ export interface ResultValueProps {
   hideLabel?: boolean;
   mode?: ResultViewerMode;
   onPick?: (pick: ResultPick) => void;
+  /** The rule sentence a pick's popover suggests (default "<label> <operator> <value>"). */
+  describePick?: DescribePick;
   /** Start in the raw (pretty-printed text) view. */
   defaultRaw?: boolean;
   className?: string;
@@ -31,32 +34,35 @@ export function ResultValue({
   hideLabel,
   mode = "inspect",
   onPick,
+  describePick,
   defaultRaw = false,
   className,
 }: ResultValueProps) {
   const viewerId = useId();
   const [raw, setRaw] = useState(defaultRaw);
   return (
-    <div className={cn("rounded-md border border-border bg-card p-2", className)} data-result-value="">
-      <div className="mb-1 flex items-center gap-2">
-        {!hideLabel && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
-        <Button
-          size="sm"
-          variant={raw ? "secondary" : "ghost"}
-          className="ml-auto h-6 px-2 text-xs"
-          aria-pressed={raw}
-          onClick={() => setRaw((current) => !current)}
-        >
-          Raw
-        </Button>
+    <PickDescribeContext.Provider value={describePick}>
+      <div className={cn("rounded-md border border-border bg-card p-2", className)} data-result-value="">
+        <div className="mb-1 flex items-center gap-2">
+          {!hideLabel && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
+          <Button
+            size="sm"
+            variant={raw ? "secondary" : "ghost"}
+            className="ml-auto h-6 px-2 text-xs"
+            aria-pressed={raw}
+            onClick={() => setRaw((current) => !current)}
+          >
+            Raw
+          </Button>
+        </div>
+        <ValueSectionView
+          section={{ kind: "value", id: "value", label, value }}
+          viewerId={viewerId}
+          mode={mode}
+          {...(onPick ? { onPick } : {})}
+          forceRaw={raw}
+        />
       </div>
-      <ValueSectionView
-        section={{ kind: "value", id: "value", label, value }}
-        viewerId={viewerId}
-        mode={mode}
-        {...(onPick ? { onPick } : {})}
-        forceRaw={raw}
-      />
-    </div>
+    </PickDescribeContext.Provider>
   );
 }

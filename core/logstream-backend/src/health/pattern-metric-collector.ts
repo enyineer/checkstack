@@ -220,7 +220,7 @@ export class PatternMetricCollector
   id = PATTERN_METRIC_COLLECTOR_ID;
   label = "Pattern metric";
   description =
-    "Aggregate one log pattern's numeric `<*>` value over a window (assertable)";
+    "Aggregate one log pattern's numeric `<*>` value over a window";
 
   supportedPlugins = [logstreamTransportPlugin];
   allowMultiple = true;

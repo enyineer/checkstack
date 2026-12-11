@@ -21,8 +21,12 @@ export const baseStrategyConfigSchema = z.object({
     .max(MAX_TIMEOUT_MS)
     .default(30_000)
     .describe(
-      "Execution timeout in milliseconds (100 to 600000, default 30000)",
-    ),
+      "How long the whole check may take before it counts as failed, in milliseconds (100 to 600000, default 30000)",
+    )
+    // Titled by scope: a check item can carry its own, shorter timeout
+    // ("Request timeout", "Script timeout"), and two bare "Timeout" fields
+    // side by side read as a duplicate.
+    .meta({ title: "Check timeout" }),
 });
 
 /**

@@ -94,6 +94,36 @@ export function scriptTestEnvelope(result: ScriptTestPanelResult): ResultEnvelop
   };
 }
 
+/**
+ * Short label for the collapsed panel header after a run, derived from the
+ * envelope the panel renders, so a host's own envelope mapping (e.g. a
+ * health-check collector's "a non-zero exit is a result" semantics) drives it.
+ */
+export function collapsedRunLabel(envelope: ResultEnvelope): string {
+  switch (envelope.verdict) {
+    case "passed": {
+      return "Passed";
+    }
+    case "degraded": {
+      return "Degraded";
+    }
+    case "failed": {
+      return "Failed";
+    }
+    case "transportFailure":
+    case "error": {
+      return "Did not complete";
+    }
+  }
+}
+
+/** Badge tone for {@link collapsedRunLabel}. */
+export function collapsedRunTone(
+  envelope: ResultEnvelope,
+): "secondary" | "destructive" {
+  return envelope.verdict === "passed" ? "secondary" : "destructive";
+}
+
 /** Build the failure result the panel shows when `onRun` rejects. */
 export function rejectionResult(error: unknown): ScriptTestPanelResult {
   return {

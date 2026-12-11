@@ -41,6 +41,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   fieldErrors,
   keepExistingSecretFields,
   idPrefix,
+  part,
 }) => {
   // Track previous validity to avoid redundant callbacks
   const prevValidRef = React.useRef<boolean | undefined>(undefined);
@@ -125,6 +126,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       errors={shownErrors}
       keepExistingSecretFields={keepExistingSecretFields}
       idPrefix={idPrefix}
+      {...(part ? { part } : {})}
       shared={{
         optionsResolvers: resolvers,
         resolversDependencyKey,

@@ -218,7 +218,7 @@ test.describe("Health checks (empty state)", () => {
     await expect(page.getByText("No health checks yet")).toBeVisible();
     await expect(
       page.getByText(
-        "The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you.",
+        "Create your first check with the quick start: pick what to check and fill in only the essentials. Then fine-tune it in the editor, or pick a system and create and start it right away.",
       ),
     ).toBeVisible();
     await expect(

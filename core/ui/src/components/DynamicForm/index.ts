@@ -8,6 +8,7 @@ export {
   type FormHostValue,
 } from "./FormHost";
 export { waitForResolver } from "./optionsResolvers.logic";
+export { describeFormPart, type FormPart } from "./formLayout.logic";
 export {
   validateAgainstJsonSchema,
   validateWithZod,

@@ -19,6 +19,7 @@ import { fractionToPercent, percentToFraction } from "./relativeChange.logic";
 
 const latency: AnomalyFieldMeta = {
   path: "responseTimeMs",
+  label: "Response time",
   type: "number",
   unit: "ms",
   defaultEnabled: true,
@@ -26,7 +27,7 @@ const latency: AnomalyFieldMeta = {
   defaultSensitivity: "low",
   defaultMinAbsoluteDelta: 50,
 };
-const status: AnomalyFieldMeta = { path: "status", type: "string", defaultEnabled: true };
+const status: AnomalyFieldMeta = { path: "status", label: "Status", type: "string", defaultEnabled: true };
 
 const base = anomalyFieldConfigForm.toJsonSchema() as {
   properties: Record<string, Record<string, unknown>>;

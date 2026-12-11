@@ -51,14 +51,12 @@ Membership saves immediately as you toggle it. The system now belongs to both en
 ## 3. Create the HTTP health check with a templated URL
 
 1. Open **Monitors > Health checks** (`/health-checks`) and click **Create check**.
-2. Select the **HTTP/HTTPS Health Check** strategy.
-3. In the editor, under **General**:
-   - **Name**: `Payments API /healthz`
-   - **Interval (seconds)**: `60`
+2. Under **What to check**, click the **Website or API** chip.
+3. Set **Name** to `Payments API /healthz`, and under **Where it runs** set **How often** to every minute.
 
 ### Add the HTTP request check item
 
-1. If the tree has no check item yet, select **Add check item...** and choose **HTTP request**.
+1. If there is no check item yet, select **Also check** and choose **HTTP request**.
 2. In the item's **URL** field, enter:
 
    ```text
@@ -66,7 +64,7 @@ Membership saves immediately as you toggle it. The system now belongs to both en
    ```
 
 3. Set **Method** to `GET`.
-4. In the item's **Assertions** section, add **Status code** equals `200`.
+4. In the **Rules** section, keep or add **Status code** equals `200`.
 5. Leave the other fields at their defaults.
 
 The URL field is marked `x-templatable`. At run time, before the HTTP request is made, the executor renders `{{ environment.baseUrl }}` against the resolved environment's custom fields. The result for staging is `https://staging.example.com/healthz`; for production it is `https://api.example.com/healthz`.
@@ -74,20 +72,20 @@ The URL field is marked `x-templatable`. At run time, before the HTTP request is
 Templating is not limited to HTTP. Most connection and target fields across the built-in check types support `{{ … }}`, so the same "one config, many environments" pattern works for a database host, an SSH command, a DNS hostname, a gRPC host, and more. The available variables are the selected environment's custom fields (`{{ environment.<key> }}`), the check metadata (`{{ check.id }}`, `{{ check.name }}`, `{{ check.intervalSeconds }}`), and the system metadata (`{{ system.id }}`, `{{ system.name }}`).
 
 > [!TIP]
-> A field that accepts templating shows a small **Templating** badge next to its label, and typing `{{` offers autocomplete for the available variables. When a check item has templatable fields, the editor also shows a **Preview as: &lt;environment&gt;** picker next to both the **Strategy configuration** heading and each check item's **Configuration** heading. Pick an environment and a **Preview** line appears under each templatable field, resolving the template against that environment's custom fields so you can confirm the substitution looks right before saving. The picker lists the system's environments when you opened the editor from a system, otherwise every environment.
+> A field that accepts templating shows a small **Templating** badge next to its label, and typing `{{` offers autocomplete for the available variables. Pick a system and an environment under **Test as** in the editor's test panel and a **Preview** line appears under each templatable field, resolving the template against that environment's custom fields so you can confirm the substitution looks right before saving. **Test now** then runs the check against that environment.
 
 ### Assign to the system
 
-1. In the tree, select **Assignment > Systems** and tick the `Payments API` system.
-2. Save the health check.
+1. Under **Where it runs**, click **Add system** and pick the `Payments API` system.
+2. Click **Save and start**.
 
 ---
 
 ## 4. Configure the environment fan-out
 
-Open the `Payments API /healthz` check from the **Health checks** list. The editor's **Assignment** section lists the `Payments API` system with its per-system panels - open its **Execution** panel.
+Open the `Payments API /healthz` check from the **Health checks** list. Under **Where it runs**, **For all systems** sets the environments for every system; to change them for `Payments API` alone, select its row and choose **Override** next to **Environments**.
 
-The **Environments** section offers three modes:
+**Environments** offers three modes:
 
 | Mode | Meaning |
 |---|---|

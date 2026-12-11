@@ -28,8 +28,9 @@ const DEFAULT_PROMPT: ConfirmOptions = {
 
 /**
  * `useUnsavedChangesGuard` - the one discard-changes guard for editors. It
- * installs the `beforeunload` guard while `dirty`, resolves any router-blocked
- * navigation through the shared confirm (`proceed` on yes, `reset` on no), and
+ * installs the `beforeunload` guard while `dirty`, holds an in-app navigation
+ * to another page and resolves it through the shared confirm (`proceed` on
+ * yes, `reset` on no), and
  * hands the editor `confirmDiscard()` for its own Cancel / close affordance.
  * It replaces the per-page `[discardOpen]` state plus `<ConfirmationModal>`.
  */
@@ -42,7 +43,7 @@ export function useUnsavedChangesGuard({
     isBlocked,
     confirmDiscard: proceed,
     cancelDiscard: reset,
-  } = useUnsavedChanges({ isDirty: dirty });
+  } = useUnsavedChanges({ isDirty: dirty, blockNavigation: true });
 
   const options: ConfirmOptions = { ...DEFAULT_PROMPT, ...prompt };
   const { title, description, confirmLabel, cancelLabel, variant } = options;

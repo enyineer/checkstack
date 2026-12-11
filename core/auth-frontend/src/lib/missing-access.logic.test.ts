@@ -76,7 +76,51 @@ describe("describeMissingAccess", () => {
   });
 });
 
+describe("describeMissingAccess viewer's own teams", () => {
+  it("never suggests asking a team the viewer belongs to", () => {
+    // Regression: a member of QA (Editor on one of the two systems a health
+    // check runs on) read "ask a member of team QA" although that team cannot
+    // edit the check either - and the viewer is in it.
+    expect(
+      describeMissingAccess({
+        subject: "this health check",
+        action: "edit",
+        teams: [{ teamId: "qa", teamName: "QA", role: "editor", via: "System Test 2" }],
+        viewerTeamIds: ["qa"],
+      }),
+    ).toBe(
+      "You can view this health check but not edit it (needs the Editor role): ask an administrator.",
+    );
+  });
+
+  it("still suggests other teams", () => {
+    expect(
+      describeMissingAccess({
+        subject: "this check",
+        action: "edit",
+        teams: [
+          { teamId: "qa", teamName: "QA", role: "owner" },
+          { teamId: "sre", teamName: "SRE", role: "owner" },
+        ],
+        viewerTeamIds: ["qa"],
+      }),
+    ).toContain("ask an Owner of team SRE.");
+  });
+});
+
 describe("collectAccessTeams", () => {
+  it("keeps team ids when known", () => {
+    expect(
+      collectAccessTeams({
+        direct: [{ teamId: "a", teamName: "A", relation: "viewer" }],
+        inherited: [{ teamId: "b", teamName: "B", role: "owner", parentName: "Checkout" }],
+      }),
+    ).toEqual([
+      { teamId: "a", teamName: "A", role: "viewer" },
+      { teamId: "b", teamName: "B", role: "owner", via: "System Checkout" },
+    ]);
+  });
+
   it("merges direct and inherited teams, tagging the system", () => {
     expect(
       collectAccessTeams({

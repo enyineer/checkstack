@@ -183,7 +183,7 @@ describe("HealthCollector", () => {
       const collector = new HealthCollector();
 
       expect(collector.id).toBe("health");
-      expect(collector.label).toBe("gRPC Health Check");
+      expect(collector.label).toBe("gRPC health");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

@@ -32,17 +32,11 @@
     "forms.field-renderer": [
       "anomaly.field-renderer.relative-change"
     ],
-    "healthcheck.assignment.ide.node": [
-      "anomaly.assignment-ide.node"
+    "healthcheck.editor.assignment-section": [
+      "anomaly.editor.anomaly-exceptions"
     ],
-    "healthcheck.assignment.ide.panel": [
-      "anomaly.assignment-ide.panel"
-    ],
-    "healthcheck.config.ide.node": [
-      "anomaly.config-ide.node"
-    ],
-    "healthcheck.config.ide.panel": [
-      "anomaly.config-ide.panel"
+    "healthcheck.editor.section": [
+      "anomaly.editor.anomaly-defaults"
     ],
     "notification.follow-details": [
       "anomaly.follow-details.anomaly-system"

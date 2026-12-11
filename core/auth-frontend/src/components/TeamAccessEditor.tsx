@@ -549,9 +549,11 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
             subject,
             action: "share",
             teams: typedAccessList.map((a) => ({
+              teamId: a.teamId,
               teamName: a.teamName,
               role: a.role,
             })),
+            viewerTeamIds: [...myTeamIds],
           })}{" "}
           {explainLink ?? (
             <ExplainAccessLink

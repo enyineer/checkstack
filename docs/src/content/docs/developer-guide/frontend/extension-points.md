@@ -740,6 +740,49 @@ ext.metadata(OptionsResolverSlot, {
 
 Full guide: [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/).
 
+##### `HealthCheckEditorSectionSlot` and `AssignmentSettingsSectionSlot` (health check editor)
+
+The health check editor is one page with ONE Save. A plugin adds its own settings to it through two typed slots from `@checkstack/healthcheck-frontend`:
+
+- `HealthCheckEditorSectionSlot`: a section in the editor's **More** area, for check-level settings (context `{ configurationId?, strategyId, readOnly, registerPart }`; `configurationId` is `undefined` while the check is being created).
+- `AssignmentSettingsSectionSlot`: a section in the per-system settings sheet (context `{ configurationId, systemId, readOnly, registerPart }`).
+
+A filler renders its own titled section and never its own Save button. While it holds unsaved changes it registers an `EditorSavePart` with `registerPart`; the page's Save writes the check first, then calls every registered part's `save({ configurationId })` (in create mode that is the new check's id) and lists each part's result. A `save` that throws keeps the part staged and the page offers Retry. `useEditorPartRegistration` registers while `dirty` is true and unregisters when the section is clean or unmounts:
+
+```tsx
+import {
+  HealthCheckEditorSectionSlot,
+  useEditorPartRegistration,
+  type HealthCheckEditorSectionContext,
+} from "@checkstack/healthcheck-frontend";
+
+function MyDefaultsSection({ configurationId, readOnly, registerPart }: HealthCheckEditorSectionContext) {
+  const editor = useEditorForm({ /* load the plugin's settings for configurationId */ });
+  const save = client.updateMySettings.useMutation();
+  useEditorPartRegistration({
+    registerPart,
+    id: "my-plugin.defaults",
+    label: "My defaults",
+    dirty: editor.dirty && !readOnly,
+    save: async ({ configurationId: savedId }) => {
+      await save.mutateAsync({ configurationId: savedId, config: editor.form });
+      editor.markSaved();
+    },
+  });
+  return <section className="rounded-lg border bg-card p-4">{/* title + form */}</section>;
+}
+
+ext.slot(HealthCheckEditorSectionSlot, {
+  id: "editor.my-defaults",
+  load: () => import("./MyDefaultsSection").then((m) => ({ default: m.MyDefaultsSection })),
+});
+```
+
+The anomaly plugin's **Anomaly defaults** and per-system **Anomaly exceptions** are the reference fillers (`core/anomaly-frontend/src/components/AnomalyDefaultsSection.tsx`, `AnomalyExceptionsSection.tsx`).
+
+> [!WARNING]
+> BREAKING: the IDE slots `HealthCheckConfigIDENodeSlot`, `HealthCheckConfigIDEPanelSlot`, `AssignmentIDENodeSlot` and `AssignmentIDEPanelSlot` (with `HealthCheckConfigIDEContext` / `AssignmentIDEContext`) are removed together with the tree editor. Render one section through the slots above and save through `registerPart`.
+
 ##### `HealthCheckConfigOptionsResolverSlot` and `AutomationOptionsResolverSlot` (removed)
 
 > [!WARNING]

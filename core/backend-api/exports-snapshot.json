@@ -322,6 +322,7 @@
       "SpawnHardening": "interface",
       "SsrfBlockedError": "class",
       "StrategyOAuthConfig": "interface",
+      "StrategyTemplate": "interface",
       "TDigestState": "type",
       "TarballPluginSource": "type",
       "TimePrecision": "const",

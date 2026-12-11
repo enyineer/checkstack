@@ -92,6 +92,7 @@ interface ResultViewerProps {
   result: ResultEnvelope;
   mode?: "inspect" | "pick"; // default "inspect"
   onPick?: (pick: ResultPick) => void;
+  describePick?: (pick: ResultPick) => string; // the popover's rule sentence
   compareTo?: ResultEnvelope;
   compareLabel?: string; // "the last healthy run"
   onRunAgain?: () => void;
@@ -107,19 +108,29 @@ The container carries its own `bg-card` surface, so it is safe to mount on any p
 
 ## Pick values to build rules
 
-In `pick` mode every scalar value in a tree becomes a real button with an accessible name like `Add rule for $.data.status, value "ok", text`. The buttons are not extra tab stops: focus a tree row and press Enter to pick it.
+In `pick` mode every scalar value in a tree (and every unmasked header value) becomes a real button with an accessible name like `Add rule for $.data.status, value "ok", text`. Picking is a two-step gesture so a stray click never adds a rule:
+
+- **Click** a value: a small popover opens, anchored to the value, with the suggested rule sentence and **Add rule** (focused) and **Cancel**. **Add rule** calls `onPick`; Escape or a click outside closes it.
+- **Shift+click** a value: `onPick` is called directly, without the popover.
+
+The buttons are not extra tab stops. In the tree, focus a row and press **Enter** to open its popover, or **Shift+Enter** to add the rule directly. When the popover closes, focus returns to the tree row.
 
 ```tsx
 <ResultViewer
   result={result}
   mode="pick"
+  describePick={(pick) => describePickedRule({ pick, entryIds, assertableOf })}
   onPick={({ sectionId, path, value, suggestedOperator }) =>
     addRule({ field: sectionId, jsonPath: path, operator: suggestedOperator ?? "equals", value })
   }
 />
 ```
 
-`suggestedOperator` follows the value type (`equals` for text and numbers, `isTrue` / `isFalse`, `isNull`, `isEmpty` / `isNotEmpty`). When the envelope lists `assertable` fields, picks of those fields also carry their `label` and `unit`.
+`describePick` supplies the sentence the popover shows; pass the same sentence your `onPick` will produce, so what the user confirms is what gets added. Without it the popover shows `defaultPickSentence(pick)` (exported from `@checkstack/ui`), built with `ruleSentence` from `@checkstack/common`, the one rule-sentence implementation every surface uses: numbers are never quoted, a JSONPath reads as a field (`Field data.ok is true`) and a multi-value path always says its quantifier (`Every value of field items[*].ok in the response body is true`). `ResultValue` takes the same `describePick` prop, and `PickableValue` is the building block for a custom viewer that wants the same popover.
+
+`suggestedOperator` follows the value type (`equals` for text and numbers, `isTrue` / `isFalse`, `isNull`, `isEmpty` / `isNotEmpty`); a number with a `unit` is a measurement and gets `lessThan` a headroom bound (`suggestMeasuredBound`: about 2.5x the reading, rounded up). When the envelope lists `assertable` fields, picks of those fields also carry their `label` and `unit`. In the health check editor, `ruleFromPick` (`@checkstack/healthcheck-frontend`) turns a pick into a rule whose id is unique within the target check item and whose operator and "compare as" type suit the value (numbers compare as numbers, text as text, booleans with is true / is false), and `describePickedRule` gives the matching popover sentence. A pick of a measured field (`duration`, `bytes`, `percent`, or a number with a unit) becomes `is less than` a headroom bound rather than equality with the reading.
+
+The rules panel shows each outcome with `outcomeSentence` (the same sentence) and `outcomePresentation`, which reads a group member in its group's terms: inside **None of** a member that holds is **Matched (counts against)** and one that does not is **Did not match**, both neutral; a miss inside a passing **Any of** is **Did not hold**. The detail line says only what was seen (`Got 200 (number).`).
 
 ## Compare two runs
 
@@ -163,7 +174,20 @@ ext.slot(ResultViewerSlot, {
 
 A filler receives `{ entryId, label, value, mode, onPick, failingPaths }`: `value` is the collector's result fields (the envelope's value section with the same id as the collector entry), `onPick` turns a value into a rule in pick mode, and `failingPaths` marks values a rule failed on. Parse `value` with zod: stored results are dynamic data. Captured detail such as the TLS `chain` or the SQL `rows` arrives as JSON text in an ephemeral field; read it leniently and drop entries that do not parse.
 
-In `@checkstack/healthcheck-frontend`, `useCollectorCustomView({ result, viewerKinds })` builds the `renderCustomView` for a run or a Test now result: it renders each collector's winning filler (lazy-loaded) above `standard`. The run detail and the editor's Test now both use it.
+In `@checkstack/healthcheck-frontend`, `useCollectorCustomView({ result, viewerKinds })` builds the `renderCustomView` for a run or a Test now result: it renders each collector's winning filler (lazy-loaded) above `standard`. The run detail and the editor's Test now both use it. For a worked example of a pickable filler, see [Extend the health check editor](/checkstack/developer-guide/frontend/extend-health-check-editor/).
+
+### Script test panel
+
+`ScriptTestPanel` (`@checkstack/ui`) renders a script test run through `ResultViewer`. By default an error or timeout fails the run. A host with its own semantics passes `toEnvelope` (map the run to an envelope), `outcomeNote` (one line on how to read the result) and `onPick` (pick mode). The health-check script collectors use this: a non-zero exit is a completed run whose `exitCode` the rules grade, and the returned fields land in a pickable **Result** section.
+
+```tsx
+<ScriptTestPanel
+  onRun={run}
+  toEnvelope={(result) => collectorScriptEnvelope({ kind: "shell", run: result })}
+  outcomeNote="A non-zero exit code is a result your rules grade."
+  onPick={addRuleFromPick}
+/>
+```
 
 ## Structured values without a verdict
 
@@ -202,7 +226,7 @@ The filter bar above each tree takes a JSONPath (it starts with `$`) or plain te
 
 ## Keyboard and screen readers
 
-The tree follows the WAI-ARIA tree view pattern: one tab stop with roving focus, Up / Down, Right / Left to expand, collapse or move to the parent, Home / End, `*` to expand siblings, and type-ahead. Every row exposes its true `aria-level`, `aria-setsize` and `aria-posinset` even when virtualized. A failing value is linked to its rule sentence with `aria-describedby`, and a polite live region announces the verdict after a re-run.
+The tree follows the WAI-ARIA tree view pattern (`role="tree"` with `treeitem` rows and `aria-expanded` on containers): one tab stop with roving focus, Up / Down, Right / Left to expand, collapse or move to the parent, Home / End, `*` to expand siblings, and type-ahead. Enter toggles a container; on a value in pick mode it opens the "add rule" popover, and Shift+Enter adds the rule directly. Every row exposes its true `aria-level`, `aria-setsize` and `aria-posinset` even when virtualized. A failing value is linked to its rule sentence with `aria-describedby`, and a polite live region announces the verdict after a re-run.
 
 Shortcuts work while focus is inside the viewer (press `?` for the list):
 

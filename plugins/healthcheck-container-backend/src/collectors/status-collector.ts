@@ -144,7 +144,7 @@ export class ContainerStatusCollector
   id = "container-status";
   label = "Container status";
   description =
-    "State, health, exit code and restart count of the container (all assertable)";
+    "State, health, exit code and restart count of the container";
 
   supportedPlugins = [containerTransportPlugin];
 

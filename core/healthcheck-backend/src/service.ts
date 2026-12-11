@@ -24,7 +24,21 @@ import {
   isSourceSliceEffective,
   runSliceKeyOf,
   type RunSliceKey,
+  type AssignmentDefaults,
+  type AssignmentValues,
+  type InheritableAssignmentField,
+  readInheritedFields,
 } from "@checkstack/healthcheck-common";
+import {
+  normalizeAssignmentDefaults,
+  planDefaultsPropagation,
+  readAssignmentDefaults,
+  removeSatelliteFromDefaults,
+  resolveAssignmentWrite,
+  resolveRetentionWrite,
+  type PropagationRewrite,
+  type StoredAssignment,
+} from "./assignment-inheritance";
 import {
   assertValidAssertionSets,
   normalizedEntries,
@@ -45,7 +59,6 @@ import {
   systemHealthChecks,
   healthCheckRuns,
   healthCheckAggregates,
-  VersionedStateThresholds,
 } from "./schema";
 import * as schema from "./schema";
 import {
@@ -106,6 +119,58 @@ import {
 
 // Drizzle type helper - uses SafeDatabase to prevent relational query API usage
 type Db = SafeDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+type AssignmentRow = InferSelectModel<typeof systemHealthChecks>;
+
+/** An assignment row's effective values and inherited settings. */
+async function readStoredAssignment(row: AssignmentRow): Promise<StoredAssignment> {
+  return {
+    values: {
+      stateThresholds: row.stateThresholds
+        ? await stateThresholds.parse(row.stateThresholds)
+        : null,
+      recoverySeconds: row.recoverySeconds,
+      includeLocal: row.includeLocal,
+      satelliteIds: row.satelliteIds,
+      environmentIds: row.environmentIds,
+      notificationPolicy: row.notificationPolicy,
+      retentionConfig: row.retentionConfig,
+    },
+    inheritedFields: readInheritedFields(row.inheritedFields),
+  };
+}
+
+/** The assignment columns that hold the inheritable settings. */
+function assignmentValueColumns(values: AssignmentValues) {
+  return {
+    stateThresholds: values.stateThresholds
+      ? stateThresholds.create(values.stateThresholds)
+      : null,
+    recoverySeconds: values.recoverySeconds,
+    includeLocal: values.includeLocal,
+    satelliteIds: values.satelliteIds,
+    environmentIds: values.environmentIds,
+    notificationPolicy: values.notificationPolicy,
+    retentionConfig: values.retentionConfig,
+  };
+}
+
+interface UpdateConfigurationOptions {
+  /**
+   * Whether a blank/absent `x-secret` field means "keep the stored value"
+   * (the UI editor round-trips the REDACTED config, so this is `true` by
+   * default). GitOps is DECLARATIVE - the authored source is the whole
+   * truth, so an omitted secret field means "not set". Pass `false` there
+   * so absent secrets are removed rather than silently re-restored.
+   */
+  mergeSecrets?: boolean;
+}
+
+/** The assignment rows a check-level defaults change rewrote. */
+export interface AssignmentDefaultsPropagation {
+  rewrites: PropagationRewrite[];
+}
 
 /**
  * Narrow a migrated config (typed `unknown` by the versioning chain) to a
@@ -270,6 +335,8 @@ export class HealthCheckService {
           collectors: collectorsToStore ?? undefined,
           intervalSeconds: data.intervalSeconds,
           isTemplate: false, // Defaulting for now
+          assignmentDefaults:
+            normalizeAssignmentDefaults(data.assignmentDefaults) ?? null,
         })
         .returning();
       return this.mapConfig(config);
@@ -407,17 +474,26 @@ export class HealthCheckService {
   async updateConfiguration(
     id: string,
     input: UpdateHealthCheckConfiguration,
-    options?: {
-      /**
-       * Whether a blank/absent `x-secret` field means "keep the stored value"
-       * (the UI editor round-trips the REDACTED config, so this is `true` by
-       * default). GitOps is DECLARATIVE - the authored source is the whole
-       * truth, so an omitted secret field means "not set". Pass `false` there
-       * so absent secrets are removed rather than silently re-restored.
-       */
-      mergeSecrets?: boolean;
-    },
+    options?: UpdateConfigurationOptions,
   ): Promise<HealthCheckConfiguration | undefined> {
+    const result = await this.updateConfigurationDetailed(id, input, options);
+    return result?.configuration;
+  }
+
+  /**
+   * {@link updateConfiguration}, also reporting the assignment rows a change
+   * of `assignmentDefaults` rewrote (in the same transaction as the config
+   * row), so the caller can run the per-system side effects an assignment
+   * write needs (reschedule, satellite resync, status recompute).
+   */
+  async updateConfigurationDetailed(
+    id: string,
+    input: UpdateHealthCheckConfiguration,
+    options?: UpdateConfigurationOptions,
+  ): Promise<
+    | { configuration: HealthCheckConfiguration; propagation: AssignmentDefaultsPropagation }
+    | undefined
+  > {
     const mergeSecrets = options?.mergeSecrets ?? true;
     assertValidAssertionSets({
       collectors: input.collectors,
@@ -428,7 +504,8 @@ export class HealthCheckService {
       : input;
 
     const applyUpdate = async (): Promise<
-      HealthCheckConfiguration | undefined
+      | { configuration: HealthCheckConfiguration; propagation: AssignmentDefaultsPropagation }
+      | undefined
     > => {
       let body = data;
       // Deferred until AFTER the row is written: deletes internal secrets
@@ -518,21 +595,54 @@ export class HealthCheckService {
         }
       }
 
-      const [config] = await this.db
-        .update(healthCheckConfigurations)
-        .set({
-          ...body,
-          updatedAt: new Date(),
-        })
-        .where(eq(healthCheckConfigurations.id, id))
-        .returning();
+      const { assignmentDefaults, ...rest } = body;
+      const { config, rewrites } =
+        assignmentDefaults === undefined
+          ? await this.db
+              .update(healthCheckConfigurations)
+              .set({ ...rest, updatedAt: new Date() })
+              .where(eq(healthCheckConfigurations.id, id))
+              .returning()
+              .then(([updated]) => ({ config: updated, rewrites: [] }))
+          : // A defaults change rewrites every inheriting assignment in the
+            // SAME transaction, so no reader ever sees new defaults with old
+            // per-system values (or the reverse).
+            await this.db.transaction(async (tx) => {
+              const [before] = await tx
+                .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+                .from(healthCheckConfigurations)
+                .where(eq(healthCheckConfigurations.id, id))
+                .for("update");
+              const [updated] = await tx
+                .update(healthCheckConfigurations)
+                .set({
+                  ...rest,
+                  assignmentDefaults:
+                    normalizeAssignmentDefaults(assignmentDefaults) ?? null,
+                  updatedAt: new Date(),
+                })
+                .where(eq(healthCheckConfigurations.id, id))
+                .returning();
+              const propagated =
+                updated && before
+                  ? await this.propagateAssignmentDefaults({
+                      tx,
+                      configurationId: id,
+                      previous: readAssignmentDefaults(before.assignmentDefaults),
+                      next: readAssignmentDefaults(updated.assignmentDefaults),
+                    })
+                  : [];
+              return { config: updated, rewrites: propagated };
+            });
 
       // The row now holds the new markers; delete the internal secrets this
       // edit orphaned. Post-write so a dangling marker can never outlive its
       // secret.
       if (config) await pruneOrphans?.();
 
-      return config ? this.mapConfig(config) : undefined;
+      return config
+        ? { configuration: await this.mapConfig(config), propagation: { rewrites } }
+        : undefined;
     };
 
     // Serialize the read-modify-write-prune per config id so a concurrent
@@ -719,62 +829,140 @@ export class HealthCheckService {
      * stored value on update (Automatic on insert).
      */
     recoverySeconds?: number | null;
+    /**
+     * The settings that follow the check's `assignmentDefaults`. Omitted: a
+     * new assignment inherits every setting this call does not name, an
+     * existing one keeps what it inherited minus what this call names (see
+     * `resolveInheritedFields`). Values sent for an inherited setting are
+     * replaced by the defaults' values.
+     */
+    inherit?: InheritableAssignmentField[];
   }) {
     const {
       systemId,
       configurationId,
       enabled = true,
-      recoverySeconds,
-      stateThresholds: stateThresholds_,
-      satelliteIds,
       satelliteEnvironmentIds,
-      environmentIds,
-      includeLocal = true,
-      notificationPolicy,
+      inherit,
     } = props;
 
-    // Preserve the null/[]/list distinction faithfully. `undefined` props
-    // mean "not provided" -> treat as `null` ("all current environments"),
-    // the default fan-out behavior. `[]` is kept verbatim (opt-out).
-    const environmentIdsValue: string[] | null = environmentIds ?? null;
-
-    // Wrap thresholds in versioned config if provided
-    const versionedThresholds: VersionedStateThresholds | undefined =
-      stateThresholds_ ? stateThresholds.create(stateThresholds_) : undefined;
-
-    await this.db
-      .insert(systemHealthChecks)
-      .values({
-        systemId,
-        configurationId,
-        enabled,
-        stateThresholds: versionedThresholds,
-        satelliteIds: satelliteIds ?? undefined,
-        satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
-        environmentIds: environmentIdsValue,
-        includeLocal,
-        notificationPolicy: notificationPolicy ?? undefined,
-        recoverySeconds: recoverySeconds ?? null,
-      })
-      .onConflictDoUpdate({
-        target: [
-          systemHealthChecks.systemId,
-          systemHealthChecks.configurationId,
-        ],
-        set: {
-          enabled,
-          stateThresholds: versionedThresholds,
-          satelliteIds: satelliteIds ?? undefined,
-          satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
-          environmentIds: environmentIdsValue,
-          includeLocal,
-          notificationPolicy: notificationPolicy ?? undefined,
-          // undefined = not provided: drizzle leaves the stored value.
-          recoverySeconds,
-          updatedAt: new Date(),
-        },
+    await this.db.transaction(async (tx) => {
+      // Lock the configuration row: a concurrent defaults change rewrites the
+      // inheriting assignments under the same row lock, so this write either
+      // sees the new defaults or is rewritten by that change.
+      const [configuration] = await tx
+        .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+        .from(healthCheckConfigurations)
+        .where(eq(healthCheckConfigurations.id, configurationId))
+        .for("update");
+      const [existingRow] = await tx
+        .select()
+        .from(systemHealthChecks)
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+      const { values, inheritedFields } = resolveAssignmentWrite({
+        existing: existingRow ? await readStoredAssignment(existingRow) : undefined,
+        body: props,
+        inherit,
+        defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
       });
+      const columns = {
+        ...assignmentValueColumns(values),
+        inheritedFields,
+        enabled,
+      };
+
+      await tx
+        .insert(systemHealthChecks)
+        .values({
+          systemId,
+          configurationId,
+          ...columns,
+          satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
+        })
+        .onConflictDoUpdate({
+          target: [
+            systemHealthChecks.systemId,
+            systemHealthChecks.configurationId,
+          ],
+          set: {
+            ...columns,
+            satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
+            updatedAt: new Date(),
+          },
+        });
+    });
     await notifyLinksChanged();
+  }
+
+  /**
+   * The settings an assignment inherits from its check's defaults, or
+   * `undefined` when the system is not assigned the check.
+   */
+  async getInheritedFields({
+    systemId,
+    configurationId,
+  }: {
+    systemId: string;
+    configurationId: string;
+  }): Promise<InheritableAssignmentField[] | undefined> {
+    const [row] = await this.db
+      .select({ inheritedFields: systemHealthChecks.inheritedFields })
+      .from(systemHealthChecks)
+      .where(
+        and(
+          eq(systemHealthChecks.systemId, systemId),
+          eq(systemHealthChecks.configurationId, configurationId),
+        ),
+      );
+    return row ? readInheritedFields(row.inheritedFields) : undefined;
+  }
+
+  /**
+   * Rewrite every assignment of a configuration that inherits a setting whose
+   * default changed (inside the caller's transaction). Overrides are never
+   * touched. Returns the rewritten rows for the caller's side effects.
+   */
+  private async propagateAssignmentDefaults({
+    tx,
+    configurationId,
+    previous,
+    next,
+  }: {
+    tx: Tx;
+    configurationId: string;
+    previous: AssignmentDefaults | undefined;
+    next: AssignmentDefaults | undefined;
+  }): Promise<PropagationRewrite[]> {
+    const rows = await tx
+      .select()
+      .from(systemHealthChecks)
+      .where(eq(systemHealthChecks.configurationId, configurationId))
+      .for("update");
+    const assignments = await Promise.all(
+      rows.map(async (row) => ({
+        systemId: row.systemId,
+        enabled: row.enabled,
+        ...(await readStoredAssignment(row)),
+      })),
+    );
+    const rewrites = planDefaultsPropagation({ previous, next, assignments });
+    for (const rewrite of rewrites) {
+      await tx
+        .update(systemHealthChecks)
+        .set({ ...assignmentValueColumns(rewrite.values), updatedAt: new Date() })
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, rewrite.systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+    }
+    return rewrites;
   }
 
   /**
@@ -807,24 +995,28 @@ export class HealthCheckService {
     notificationPolicy?: NotificationPolicy;
     /** Recovery time in seconds; `null`/absent = Automatic. */
     recoverySeconds?: number | null;
+    /** The settings that follow the new check's defaults (see associateSystem). */
+    inherit?: InheritableAssignmentField[];
   }): Promise<HealthCheckConfiguration> {
     const {
       configuration,
       systemId,
       enabled = true,
-      recoverySeconds,
-      stateThresholds: stateThresholds_,
-      satelliteIds,
       satelliteEnvironmentIds,
-      environmentIds,
-      includeLocal = true,
-      notificationPolicy,
+      inherit,
     } = props;
 
-    // Preserve the null/[]/list distinction faithfully (see associateSystem).
-    const environmentIdsValue: string[] | null = environmentIds ?? null;
-    const versionedThresholds: VersionedStateThresholds | undefined =
-      stateThresholds_ ? stateThresholds.create(stateThresholds_) : undefined;
+    // The new assignment inherits every setting the call does not name (or
+    // exactly `inherit`), taking the new check's defaults for those.
+    const assignmentDefaults = normalizeAssignmentDefaults(
+      configuration.assignmentDefaults,
+    );
+    const assignment = resolveAssignmentWrite({
+      existing: undefined,
+      body: props,
+      inherit,
+      defaults: assignmentDefaults,
+    });
 
     // Extract inline secrets into the encrypted internal store BEFORE insert -
     // identical to createConfiguration. Without this, the first-check wizard
@@ -864,6 +1056,7 @@ export class HealthCheckService {
             collectors: collectorsToStore ?? undefined,
             intervalSeconds: configuration.intervalSeconds,
             isTemplate: false,
+            assignmentDefaults: assignmentDefaults ?? null,
           })
           .returning();
 
@@ -871,13 +1064,9 @@ export class HealthCheckService {
           systemId,
           configurationId: config.id,
           enabled,
-          stateThresholds: versionedThresholds,
-          satelliteIds: satelliteIds ?? undefined,
+          ...assignmentValueColumns(assignment.values),
+          inheritedFields: assignment.inheritedFields,
           satelliteEnvironmentIds: satelliteEnvironmentIds ?? undefined,
-          environmentIds: environmentIdsValue,
-          includeLocal,
-          notificationPolicy: notificationPolicy ?? undefined,
-          recoverySeconds: recoverySeconds ?? null,
         });
 
         return config;
@@ -989,15 +1178,43 @@ export class HealthCheckService {
       }
     }
 
-    await this.db
-      .update(systemHealthChecks)
-      .set({ retentionConfig, updatedAt: new Date() })
-      .where(
-        and(
-          eq(systemHealthChecks.systemId, systemId),
-          eq(systemHealthChecks.configurationId, configurationId),
-        ),
-      );
+    // A value is a per-system override; null returns the assignment to the
+    // check's default retention (it inherits again).
+    await this.db.transaction(async (tx) => {
+      const [configuration] = await tx
+        .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+        .from(healthCheckConfigurations)
+        .where(eq(healthCheckConfigurations.id, configurationId))
+        .for("update");
+      const [row] = await tx
+        .select()
+        .from(systemHealthChecks)
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+      if (!row) return;
+      const next = resolveRetentionWrite({
+        existing: await readStoredAssignment(row),
+        retentionConfig,
+        defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
+      });
+      await tx
+        .update(systemHealthChecks)
+        .set({
+          retentionConfig: next.values.retentionConfig,
+          inheritedFields: next.inheritedFields,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(systemHealthChecks.systemId, systemId),
+            eq(systemHealthChecks.configurationId, configurationId),
+          ),
+        );
+    });
   }
 
   /**
@@ -1056,6 +1273,8 @@ export class HealthCheckService {
         includeLocal: systemHealthChecks.includeLocal,
         notificationPolicy: systemHealthChecks.notificationPolicy,
         recoverySeconds: systemHealthChecks.recoverySeconds,
+        retentionConfig: systemHealthChecks.retentionConfig,
+        inheritedFields: systemHealthChecks.inheritedFields,
       })
       .from(systemHealthChecks)
       .innerJoin(
@@ -1083,6 +1302,8 @@ export class HealthCheckService {
         includeLocal: row.includeLocal,
         notificationPolicy: row.notificationPolicy ?? undefined,
         recoverySeconds: row.recoverySeconds,
+        retentionConfig: row.retentionConfig ?? null,
+        inheritedFields: readInheritedFields(row.inheritedFields),
       });
     }
     return results;
@@ -1106,6 +1327,8 @@ export class HealthCheckService {
         includeLocal: systemHealthChecks.includeLocal,
         notificationPolicy: systemHealthChecks.notificationPolicy,
         recoverySeconds: systemHealthChecks.recoverySeconds,
+        retentionConfig: systemHealthChecks.retentionConfig,
+        inheritedFields: systemHealthChecks.inheritedFields,
       })
       .from(systemHealthChecks)
       .where(eq(systemHealthChecks.configurationId, configurationId));
@@ -1129,6 +1352,8 @@ export class HealthCheckService {
         includeLocal: row.includeLocal,
         notificationPolicy: row.notificationPolicy ?? undefined,
         recoverySeconds: row.recoverySeconds,
+        retentionConfig: row.retentionConfig ?? null,
+        inheritedFields: readInheritedFields(row.inheritedFields),
       });
     }
     return results;
@@ -2987,6 +3212,7 @@ export class HealthCheckService {
   private async mapConfig(
     row: InferSelectModel<typeof healthCheckConfigurations>,
   ): Promise<HealthCheckConfiguration> {
+    const assignmentDefaults = readAssignmentDefaults(row.assignmentDefaults);
     return {
       id: row.id,
       name: row.name,
@@ -2995,6 +3221,7 @@ export class HealthCheckService {
       collectors: await this.migrateCollectorEntries(row.collectors),
       intervalSeconds: row.intervalSeconds,
       paused: row.paused,
+      ...(assignmentDefaults ? { assignmentDefaults } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -3055,6 +3282,27 @@ export class HealthCheckService {
    * Called when a satellite is deleted via the satellite.removed hook.
    */
   async scrubSatelliteFromAssociations(satelliteId: string): Promise<void> {
+    // Check-level defaults first, so no new inheriting assignment picks up
+    // the deleted satellite.
+    const configurations = await this.db
+      .select({
+        id: healthCheckConfigurations.id,
+        assignmentDefaults: healthCheckConfigurations.assignmentDefaults,
+      })
+      .from(healthCheckConfigurations)
+      .where(isNotNull(healthCheckConfigurations.assignmentDefaults));
+    for (const configuration of configurations) {
+      const next = removeSatelliteFromDefaults({
+        defaults: readAssignmentDefaults(configuration.assignmentDefaults),
+        satelliteId,
+      });
+      if (next === false) continue;
+      await this.db
+        .update(healthCheckConfigurations)
+        .set({ assignmentDefaults: next ?? null, updatedAt: new Date() })
+        .where(eq(healthCheckConfigurations.id, configuration.id));
+    }
+
     // Get all associations that reference this satellite
     const associations = await this.db
       .select({

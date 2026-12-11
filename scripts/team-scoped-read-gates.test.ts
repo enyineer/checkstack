@@ -9,14 +9,18 @@ import {
 } from "../core/common/src/index.ts";
 
 /**
- * Guard: a frontend that reads a bulk-by-parent (`parentRecord`) procedure never decides whether to
- * call it (or what to show) with `useAccess(<the procedure's own rule>)`. That
- * checks the GLOBAL rule only, so a team member who reaches the data through a
- * team grant is shown nothing, or a wrong default. The bug this pins: the
- * system page header gated `triage.getIssues` on `useAccess(triageAccess.issues)`
- * and showed "Up" to a team member while the system was down. Use
- * `useProcedureAccess(contract.proc)` / `useGatedQuery`, which derive the gate
- * (team path included) from the contract.
+ * Guard: an access rule that guards a bulk-by-parent (`parentRecord`) read is
+ * never checked with `useAccess(<rule>)` anywhere in a frontend. That checks
+ * the GLOBAL rule only, so a team member who reaches the data through a team
+ * grant is shown nothing, or a wrong default. The bugs this pins: the system
+ * page header gated `triage.getIssues` on `useAccess(triageAccess.issues)` and
+ * showed "Up" to a team member while the system was down; the Health checks
+ * list, catalog badges, dependency panels and the recent-activity feed gated
+ * health status on `useAccess(healthCheckAccess.status)` and showed "No data"
+ * to team members. Use `useProcedureAccess(contract.proc)` / `useGatedQuery`,
+ * which derive the gate (team path included) from the contract; for a
+ * global-only procedure of the same rule that resolves to the same verdict, so
+ * nothing is lost by always naming the procedure.
  */
 
 const ROOT = join(import.meta.dir, "..");
@@ -116,34 +120,61 @@ async function teamScopedReads(): Promise<TeamScopedRead[]> {
   }));
 }
 
+/** `useAccess(<path>)` calls in `source` for any of `rulePaths`, also split over lines. */
+function globalRuleGates({
+  source,
+  rulePaths,
+}: {
+  source: string;
+  rulePaths: string[];
+}): string[] {
+  return rulePaths.filter((rulePath) =>
+    new RegExp(
+      String.raw`useAccess\(\s*${rulePath.replaceAll(".", String.raw`\.`)}\s*[,)]`,
+    ).test(source),
+  );
+}
+
 describe("team-scoped reads in the frontend", () => {
-  test("are never gated on their own rule held globally (useAccess)", async () => {
+  test("their rules are never gated as a global rule (useAccess)", async () => {
     const reads = await teamScopedReads();
     expect(reads.some((read) => read.procedure === "getIssues")).toBe(true);
+    expect(reads.some((read) => read.procedure === "getBulkSystemHealthStatus")).toBe(true);
+    const rulePaths = [...new Set(reads.flatMap((read) => read.rulePaths))];
+    expect(rulePaths).toContain("healthCheckAccess.status");
+    expect(rulePaths).toContain("triageAccess.issues");
     const offenders: string[] = [];
     for (const pattern of FRONTENDS) {
       for await (const file of new Glob(pattern).scan(ROOT)) {
         if (/\.(?:test|stories)\.tsx?$/.test(file)) continue;
         const source = readFileSync(join(ROOT, file), "utf8");
         if (!source.includes("useAccess(")) continue;
-        for (const read of reads) {
-          if (
-            !source.includes(`.${read.procedure}.useQuery(`) &&
-            !source.includes(`.${read.procedure}.useGatedQuery(`)
-          ) {
-            continue;
-          }
-          for (const path of read.rulePaths) {
-            const pattern = new RegExp(
-              String.raw`useAccess\(\s*${path.replaceAll(".", String.raw`\.`)}\s*[,)]`,
-            );
-            if (pattern.test(source)) {
-              offenders.push(`${file}: ${read.procedure} gated on useAccess(${path})`);
-            }
-          }
+        for (const rulePath of globalRuleGates({ source, rulePaths })) {
+          offenders.push(`${file}: useAccess(${rulePath})`);
         }
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  test("recognises the pattern, also split over lines", () => {
+    const rulePaths = ["healthCheckAccess.status"];
+    expect(
+      globalRuleGates({ source: "accessApi.useAccess(\n  healthCheckAccess.status,\n);", rulePaths }),
+    ).toEqual(rulePaths);
+    expect(globalRuleGates({ source: "accessApi.useAccess(healthCheckAccess.status)", rulePaths })).toEqual(
+      rulePaths,
+    );
+    expect(
+      globalRuleGates({
+        source: "accessApi.useProcedureAccess(HealthCheckApi.contract.getBulkSystemHealthStatus)",
+        rulePaths,
+      }),
+    ).toEqual([]);
+    expect(globalRuleGates({ source: "readAccess: healthCheckAccess.status,", rulePaths })).toEqual([]);
+    // A longer path that merely starts with the rule path is a different rule.
+    expect(
+      globalRuleGates({ source: "useAccess(healthCheckAccess.statusAdmin)", rulePaths }),
+    ).toEqual([]);
   });
 });

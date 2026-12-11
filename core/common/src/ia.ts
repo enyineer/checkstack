@@ -245,6 +245,8 @@ export const RESERVED_MOUNTS = {
     "auth",
     "automation",
     "gitops",
+    // Settings > Platform > Health checks (platform notification defaults).
+    "healthcheck",
     "integration",
     "logstream",
     "metricstream",

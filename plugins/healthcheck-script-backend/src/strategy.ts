@@ -15,6 +15,7 @@ import {
   baseStrategyConfigSchema,
   defaultShellScriptRunner,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -296,9 +297,28 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "script";
   transport = scriptTransportPlugin;
-  label = "Script health check";
-  description = "Execute local scripts or commands for health checking";
+  label = "Script";
+  description = "Run a script or command and check its result";
   category = StrategyCategory.INFRASTRUCTURE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "typescript",
+      label: "TypeScript script",
+      description: "Run a TypeScript snippet and check what it returns.",
+      icon: "FileCode",
+      featured: 5,
+      collectors: [{ collectorId: "healthcheck-script.inline-script" }],
+    },
+    {
+      id: "shell",
+      label: "Shell script",
+      description: "Run a shell command and check its exit code and output.",
+      icon: "Terminal",
+      featured: 6,
+      collectors: [{ collectorId: "healthcheck-script.execute" }],
+    },
+  ];
 
   private executor: ScriptExecutor;
 

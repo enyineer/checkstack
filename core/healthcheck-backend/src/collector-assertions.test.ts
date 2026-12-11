@@ -30,6 +30,22 @@ describe("evaluateCollectorAssertionOutcomes", () => {
     expect(evaluation.outcomes).toEqual([]);
   });
 
+  it("records the value's type and the match mode, so a display can say the rule as written", () => {
+    const evaluation = evaluateCollectorAssertionOutcomes({
+      assertions: [
+        { field: "statusCode", operator: "lessThan", value: 400 },
+        { field: "body", jsonPath: "$.items[*].s", match: "any", operator: "equals", value: "down" },
+        { field: "body", jsonPath: "$.items[*].s", match: "index", index: 1, operator: "equals", value: "down" },
+      ],
+      result,
+      contract,
+    });
+    expect(evaluation.outcomes[0]).toMatchObject({ value: "400", valueType: "number" });
+    expect(evaluation.outcomes[0]?.match).toBeUndefined();
+    expect(evaluation.outcomes[1]).toMatchObject({ value: "down", valueType: "string", match: "any" });
+    expect(evaluation.outcomes[2]).toMatchObject({ match: "index", index: 1 });
+  });
+
   it("uses the contract's labels and units in messages, never internal names", () => {
     const evaluation = evaluateCollectorAssertionOutcomes({
       assertions: [{ field: "responseTimeMs", operator: "lessThan", value: 500 }],

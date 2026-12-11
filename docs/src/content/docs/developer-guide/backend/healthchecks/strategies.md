@@ -121,6 +121,37 @@ export abstract class HealthCheckStrategyBase<
 }
 ```
 
+`label` is the type name people see in the editor, the health check list's **Type** column and the review summary ("runs an SSH check every minute"). Write it in sentence case and without "health check" (`"SSH"`, `"HTTP or HTTPS"`, `"TLS certificate"`); write `description` as a plain sentence of what the type does. Both are also served to AI agents.
+
+### Templates (optional)
+
+A strategy can declare `templates`: ready-made starting points the "new health
+check" picker offers, such as "Website or API" for the HTTP strategy. A template
+carries a label, an optional description and Lucide icon, an optional strategy
+config and the collectors (by fully qualified id) the new check starts with.
+`featured` places it in the picker's featured row; positions are unique across
+all strategies. `getStrategies` serves the templates with the strategy's
+`icon`. The guard test `scripts/strategy-templates.test.ts` checks that every
+template collector is registered and supports the strategy, that template ids
+are unique per strategy and that featured positions are unique.
+
+```typescript
+import type { StrategyTemplate } from "@checkstack/backend-api";
+
+export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> {
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "website",
+      label: "Website or API",
+      description: "Request a URL and check the status code, response time and content.",
+      icon: "Globe",
+      featured: 1,
+      collectors: [{ collectorId: "healthcheck-http.request" }],
+    },
+  ];
+}
+```
+
 Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
 
 ## Transport Clients
@@ -231,7 +262,9 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
 ```
 
 > [!NOTE]
-> The `timeout` field is inherited from `baseStrategyConfigSchema` with a default of 30 seconds and a minimum of 100ms. You don't need to define it in your schema.
+> The `timeout` field is inherited from `baseStrategyConfigSchema` with a default of 30 seconds and a minimum of 100ms, titled **Check timeout**. You don't need to define it in your schema. A check item that has its own timeout titles it by scope (for example **Request timeout**), so the two never read as a duplicate.
+
+Give a field a `title` (`.meta({ title: "Blocked IP ranges" })`, or `label` with the `field.*` builders) whenever the humanized key would read as jargon (`egressDenyCidrs` -> "Egress deny cidrs"). Keep the `description` precise, because agents read it as the JSON Schema description, but plain: say what the field does for the person, not how it is implemented.
 
 ### Secret Fields
 
@@ -456,8 +489,8 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   typeof sshAggregatedFields
 > {
   id = "ssh";
-  label = "SSH health check";
-  description = "SSH server connectivity";
+  label = "SSH";
+  description = "Connect to a server over SSH and run a command";
 
   config = new Versioned({ version: 1, schema: sshConfigSchema });
   result = new Versioned({ version: 1, schema: sshResultSchema });

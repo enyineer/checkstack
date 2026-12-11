@@ -1,5 +1,9 @@
 import type { JsonSchemaProperty } from "../DynamicForm/types";
-import type { EditorStarterTemplates, ShellEnvVar } from "../DynamicForm/types";
+import type {
+  EditorStarterTemplates,
+  ShellEnvVar,
+  StarterTemplateChoice,
+} from "../DynamicForm/types";
 import { jsonSchemaToTypeScript } from "./generateTypeDefinitions";
 
 /**
@@ -76,17 +80,49 @@ export interface ScriptEditorContext {
  * ambient `declare const context` reference the same generated type so
  * users get accurate autocomplete from either entry point.
  */
-function buildHealthCheckTypes(configType: string): string {
+function buildHealthCheckTypes({
+  configType,
+  secretEnvNames = [],
+}: {
+  configType: string;
+  /** Env var names of the check's secret -> env mapping (`process.env.X`). */
+  secretEnvNames?: ReadonlyArray<string>;
+}): string {
+  const secretEnvBlock =
+    secretEnvNames.length === 0
+      ? ""
+      : `
+declare namespace NodeJS {
+  interface ProcessEnv {
+${secretEnvNames
+  .map(
+    (name) =>
+      `    /** Secret injected for this run from the check's secret mapping (masked in the output). */\n    readonly ${JSON.stringify(name)}: string;`,
+  )
+  .join("\n")}
+  }
+}
+`;
   return `
-/** Result emitted by an inline health-check script. */
+/**
+ * Result emitted by an inline health-check script. Returning \`true\`, a
+ * number (used as \`value\`) or nothing also counts as success.
+ */
 interface HealthCheckScriptResult {
-  /** Whether the health check passed. */
+  /**
+   * Your verdict. \`false\` (or throwing) fails the run with \`message\`
+   * before any rule is checked; \`true\` hands the result to the rules.
+   */
   success: boolean;
-  /** Optional status message — surfaces in the run detail. */
+  /** Optional status message, shown on the run and assertable as "Message". */
   message?: string;
-  /** Optional numeric value — feeds the value chart + anomaly detection. */
+  /**
+   * Optional number, assertable as "Value" (e.g. "Value is less than
+   * 100") and plotted on the value chart. Non-numbers are ignored.
+   */
   value?: number;
 }
+${secretEnvBlock}
 
 /**
  * Runtime context exposed to inline health-check scripts. \`config\` is
@@ -250,17 +286,86 @@ const HEALTHCHECK_INLINE_TS_STARTER = `import { loadavg } from "node:os";
 
 // Inline health checks run in a fresh Bun subprocess and have the full
 // Node/Bun standard library available. \`context.config\` is typed from
-// this collector's configuration schema — try autocompleting it below.
+// this collector's configuration schema - try autocompleting it below.
+//
+// Return a number as \`value\` and grade it with a rule (for example
+// "Value is less than 0.6"), so the threshold is editable without code.
 
 export default defineHealthCheck(() => {
   const load = loadavg()[0];
   return {
-    success: load < 0.6,
+    success: true,
     message: \`1m load average is \${load.toFixed(2)}\`,
     value: load,
   };
 });
 `;
+
+/** Minimal inline starter: the smallest valid health-check script. */
+const HEALTHCHECK_INLINE_SUCCESS_STARTER = `// \`defineHealthCheck\` checks the returned shape as you type:
+//   success  - your verdict. false (or a throw) fails the run with \`message\`.
+//   message  - shown on the run.
+//   value    - a number your rules can grade and the chart plots.
+// \`context\` holds this check's config, check, system and environment.
+
+export default defineHealthCheck(async (ctx) => {
+  return {
+    success: true,
+    message: \`Hello from \${ctx.system.name}\`,
+  };
+});
+`;
+
+/** Inline starter: fetch a JSON endpoint and report a field. */
+const HEALTHCHECK_INLINE_FETCH_STARTER = `// Fetch a JSON endpoint and check a field. The base URL comes from the
+// environment's custom fields when the run has one (\`baseUrl\`), so one
+// check works for every environment of a system.
+
+export default defineHealthCheck(async (ctx) => {
+  const baseUrl =
+    typeof ctx.environment?.fields.baseUrl === "string"
+      ? ctx.environment.fields.baseUrl
+      : "https://example.com";
+  const res = await fetch(\`\${baseUrl}/health\`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) {
+    return { success: false, message: \`HTTP \${res.status}\` };
+  }
+  const body: { status?: string; queueDepth?: number } = await res.json();
+  return {
+    success: body.status === "ok",
+    message: \`status: \${body.status ?? "missing"}\`,
+    // A number the rules can grade, e.g. "Value is less than 100".
+    value: body.queueDepth,
+  };
+});
+`;
+
+/**
+ * Named inline (TS/JS) starters. The first seeds an empty field; the
+ * field's "Start from" menu offers all of them.
+ */
+const HEALTHCHECK_INLINE_STARTERS: StarterTemplateChoice[] = [
+  {
+    id: "return-success",
+    label: "Return success",
+    description: "The smallest valid script.",
+    content: HEALTHCHECK_INLINE_SUCCESS_STARTER,
+  },
+  {
+    id: "fetch-json",
+    label: "Fetch a URL and check JSON",
+    description: "Call an endpoint, check a field, report a value.",
+    content: HEALTHCHECK_INLINE_FETCH_STARTER,
+  },
+  {
+    id: "read-value",
+    label: "Read a value",
+    description: "Report the load average as a value to grade.",
+    content: HEALTHCHECK_INLINE_TS_STARTER,
+  },
+];
 
 /**
  * Default shell template for health checks. Uses `awk` + `if` to fail
@@ -280,9 +385,10 @@ export default defineHealthCheck(() => {
  */
 const HEALTHCHECK_SHELL_STARTER = `#!/bin/sh
 # Shell health checks run through \`sh -c\`, so pipes, redirects,
-# command substitution, conditionals, etc. all work. Exit 0 = healthy,
-# anything else = unhealthy. stdout/stderr are captured and shown on
-# the run.
+# command substitution, conditionals, etc. all work. The exit code is
+# recorded as \`exitCode\`: by default the check is healthy only when it
+# is 0 (change the rule to accept other codes). stdout/stderr are
+# captured and shown on the run.
 
 # 1-minute load average, portable across Linux + macOS.
 load=$(uptime | sed 's/.*load average[s]*: //' | awk '{ print $1 }' | tr -d ',')
@@ -293,6 +399,53 @@ if awk -v l="$load" -v t=0.60 'BEGIN { exit (l+0 > t) ? 0 : 1 }'; then
 fi
 echo "Load OK: $load"
 `;
+
+/** Minimal shell starter: the exit code of one command is the result. */
+const HEALTHCHECK_SHELL_EXIT_STARTER = `#!/bin/sh
+# The exit code of the script is recorded as \`exitCode\`. By default the
+# check is healthy only when it is 0; change the rule to accept others.
+# A script that cannot start or runs past its timeout fails the run.
+# Type \`$CHECKSTACK_\` for this run's check, system and environment.
+
+echo "Checking $CHECKSTACK_SYSTEM_NAME"
+test -d /tmp
+`;
+
+/** Shell starter: request a URL with curl and fail on an HTTP error. */
+const HEALTHCHECK_SHELL_CURL_STARTER = `#!/bin/sh
+# Request a health endpoint. \`curl -f\` exits non-zero (22) on an HTTP
+# error status, which the default "exit code is 0" rule grades as
+# unhealthy. The base URL comes from the environment's \`baseUrl\` field
+# when the run has one.
+
+url="\${CHECKSTACK_ENV_BASE_URL:-https://example.com}/health"
+curl -fsS --max-time 5 "$url"
+`;
+
+/**
+ * Named shell starters. The first seeds an empty field; the field's
+ * "Start from" menu offers all of them.
+ */
+const HEALTHCHECK_SHELL_STARTERS: StarterTemplateChoice[] = [
+  {
+    id: "exit-code",
+    label: "Check an exit code",
+    description: "The script's exit code is the result.",
+    content: HEALTHCHECK_SHELL_EXIT_STARTER,
+  },
+  {
+    id: "curl",
+    label: "Fetch a URL",
+    description: "curl a health endpoint, fail on an HTTP error.",
+    content: HEALTHCHECK_SHELL_CURL_STARTER,
+  },
+  {
+    id: "read-value",
+    label: "Read a value",
+    description: "Check the load average against a limit.",
+    content: HEALTHCHECK_SHELL_STARTER,
+  },
+];
 
 /**
  * Default inline TS template for integration scripts. Uses
@@ -431,6 +584,31 @@ export function customShellEnvVars(env: unknown): ShellEnvVar[] {
 }
 
 /**
+ * Env var names of a secret -> env mapping (the `x-secret-env` field, e.g.
+ * `{ "API_TOKEN": "${{ secrets.token }}" }`). Only valid shell identifiers
+ * are kept. Defensive about the loosely-typed form value.
+ */
+export function secretEnvNames(secretEnv: unknown): string[] {
+  if (
+    typeof secretEnv !== "object" ||
+    secretEnv === null ||
+    Array.isArray(secretEnv)
+  ) {
+    return [];
+  }
+  return Object.keys(secretEnv).filter((name) => SHELL_IDENTIFIER.test(name));
+}
+
+/** `$`-completion hints for the secret env vars a script declares. */
+function secretShellEnvVars(secretEnv: unknown): ShellEnvVar[] {
+  return secretEnvNames(secretEnv).map((name) => ({
+    name,
+    description:
+      "Secret from this check's secret mapping, injected for the run only and masked in the output.",
+  }));
+}
+
+/**
  * Vars injected by the integration platform on every delivery. Per-
  * payload-field `PAYLOAD_*` vars are appended at call time based on the
  * concrete event schema.
@@ -515,23 +693,40 @@ export function healthcheckScriptContext(input: {
    * Typed `unknown` because it comes from the loosely-typed form value.
    */
   customEnv?: unknown;
+  /**
+   * The collector's current secret -> env mapping (the `x-secret-env`
+   * field, e.g. `{ "API_TOKEN": "${{ secrets.token }}" }`). Its env var
+   * names are typed on `process.env` (TS/JS) and surfaced as
+   * `$`-completions (shell). Names only: secret values never reach the
+   * editor. Typed `unknown` because it comes from the loosely-typed form
+   * value.
+   */
+  secretEnv?: unknown;
 }): ScriptEditorContext {
   const configType = input.collectorConfigSchema
     ? jsonSchemaToTypeScript(input.collectorConfigSchema)
     : "Record<string, unknown>";
 
   return {
-    typeDefinitions: buildHealthCheckTypes(configType),
+    typeDefinitions: buildHealthCheckTypes({
+      configType,
+      secretEnvNames: secretEnvNames(input.secretEnv),
+    }),
     starterTemplates: {
-      typescript: HEALTHCHECK_INLINE_TS_STARTER,
-      javascript: HEALTHCHECK_INLINE_TS_STARTER,
-      shell: HEALTHCHECK_SHELL_STARTER,
+      typescript: HEALTHCHECK_INLINE_STARTERS,
+      // The fetch starter carries a TS type annotation; plain JS gets the rest.
+      javascript: HEALTHCHECK_INLINE_STARTERS.filter(
+        (choice) => choice.id !== "fetch-json",
+      ),
+      shell: HEALTHCHECK_SHELL_STARTERS,
     },
-    // Most-relevant-first: the user's own declared env, then this check's
-    // run-context metadata, then the generic OS whitelist (the suggest list
-    // is ordered by insertion index, so order here is what the user sees).
+    // Most-relevant-first: the user's own declared env and secrets, then
+    // this check's run-context metadata, then the generic OS whitelist (the
+    // suggest list is ordered by insertion index, so order here is what the
+    // user sees).
     shellEnvVars: [
       ...customShellEnvVars(input.customEnv),
+      ...secretShellEnvVars(input.secretEnv),
       ...HEALTHCHECK_RUN_CONTEXT_VARS,
       ...SAFE_SHELL_VARS,
     ],
@@ -576,6 +771,8 @@ export const _internals = {
   INTEGRATION_CORE_VARS,
   HEALTHCHECK_INLINE_TS_STARTER,
   HEALTHCHECK_SHELL_STARTER,
+  HEALTHCHECK_INLINE_STARTERS,
+  HEALTHCHECK_SHELL_STARTERS,
   INTEGRATION_INLINE_TS_STARTER,
   INTEGRATION_SHELL_STARTER,
   buildHealthCheckTypes,

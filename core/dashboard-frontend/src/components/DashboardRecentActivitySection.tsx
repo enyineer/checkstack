@@ -5,7 +5,7 @@ import { SectionHeader, TerminalFeed, type TerminalEntry } from "@checkstack/ui"
 import { Terminal } from "lucide-react";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
-  healthCheckAccess,
+  HealthCheckApi,
 } from "@checkstack/healthcheck-common";
 import { useSignal } from "@checkstack/signal-frontend";
 import { buildRunActivityContent } from "../logic/recentActivity";
@@ -45,7 +45,11 @@ export const DashboardRecentActivitySection: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   // The feed shows health-check results: hidden from a visitor (e.g. an
   // anonymous one) whose role lacks the health check status rule.
-  const statusAccess = accessApi.useAccess(healthCheckAccess.status);
+  // Derived from the status procedure (keyed by system), so a team-scoped
+  // user with a grant on some systems sees their systems' results too.
+  const statusAccess = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthStatus,
+  );
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
 
   const { data: entitiesData } = catalogClient.getEntities.useQuery(

@@ -21,7 +21,7 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
-| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Findability, Usage reporting | `/settings/...` |
+| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Health checks, Findability, Usage reporting | `/settings/...` |
 
 **Monitors**, **Explore** and **Settings** also have a landing page (`/monitors`, `/explore`, `/settings`) that lists their pages with a count where one helps, such as how many checks are failing.
 
@@ -77,11 +77,11 @@ The visual graph of every dependency between systems (`/systems/map`). Click a s
 
 ### Health checks
 
-The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on), **Runs** (every run across checks, `/health-checks/runs`) and **Configure** (platform notification defaults, admins only). **Create check** opens the strategy picker at `/health-checks/new`: a grid of every strategy registered by an installed `healthcheck-*` plugin.
+The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health checks** (`/settings/health-checks`, admins only). **Create check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
 
 ### Health check editor
 
-The full-screen editor for a health check configuration (`/health-checks/<configId>`): pick a strategy (HTTP, TCP, DNS, script, etc.), fill in the strategy-specific config, set the run schedule, and define the assertions that grade each run. The editor's **Assignment** section manages which systems the check runs against, each with its per-system settings (state thresholds, environment fan-out, satellites, notifications).
+One page with one **Save** for a new check (`/health-checks/new`) and an existing one (`/health-checks/<configId>`): **What to check** (the type as chips plus **More types**, its settings and the check items), **Rules** (when a run is healthy), **Where it runs** (the systems, locations, environments and schedule, with per-system overrides), **Alerting** (thresholds, recovery and notifications) and **More** (retention, ownership and plugin sections such as anomaly defaults). A test panel runs the draft and turns picked values into rules. See [The health check editor](/checkstack/user-guide/concepts/health-checks/#the-health-check-editor).
 
 ### Health check history and runs
 
@@ -189,6 +189,8 @@ Settings collects everything you configure rather than operate, in three section
 **Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Create satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
 
 ### Usage reporting and Findability
+
+**Settings > Platform > Health checks** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Unhealthy after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 
 **Settings > Platform > Usage reporting** (`/settings/usage-reporting`): choose what anonymous usage data this instance shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
 

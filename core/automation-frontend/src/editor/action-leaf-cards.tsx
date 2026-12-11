@@ -44,6 +44,7 @@ import { TriggerFilterField } from "./TriggerFilterField";
 import { useActionOptionResolvers } from "./useActionOptionResolvers";
 import { automationScriptTestRenderer } from "./ScriptTestRenderer";
 import { StepTestPanel } from "./StepTestPanel";
+import { hasOwnScriptTest } from "./step-test.logic";
 import {
   useScriptPackageTypeAcquisition,
   useSdkTypeInjection,
@@ -198,7 +199,7 @@ export const ProviderActionBody: React.FC<{
         sdkTypesResetKey={sdkTypesResetKey}
         importablePackages={importablePackages}
       />
-      {!hasCodeEditor(selected.configSchema) && (
+      {!hasOwnScriptTest(selected.configSchema) && (
         <StepTestPanel
           action={value}
           supportsDryRun={selected.supportsDryRun === true}
@@ -207,18 +208,6 @@ export const ProviderActionBody: React.FC<{
     </div>
   );
 };
-
-/** Script actions already have their own test panel; the generic one skips them. */
-function hasCodeEditor(schema: Record<string, unknown>): boolean {
-  const properties = schema["properties"];
-  if (properties === null || typeof properties !== "object") return false;
-  return Object.values(properties).some(
-    (property) =>
-      property !== null &&
-      typeof property === "object" &&
-      "x-editor-types" in property,
-  );
-}
 
 export const VariablesActionBody: React.FC<{
   value: VariablesInput;

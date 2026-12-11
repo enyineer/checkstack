@@ -12,7 +12,17 @@ import { Users2, AlertCircle } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 
-/** Sentinel select value for "no owning team" (global resource). */
+/** The no-team option, named by what it means rather than "global". */
+const NO_TEAM_LABEL = "No team (access by role)";
+
+/**
+ * Who can see and edit an object that belongs to no team: exactly the people
+ * whose role grants the type's read / manage rule (no team grant applies).
+ */
+const NO_TEAM_ACCESS =
+  "Everyone whose role lets them view this kind of item can see it, and only people whose role lets them manage it can edit it.";
+
+/** Sentinel select value for "no owning team" (access by role only). */
 const GLOBAL_VALUE = "__global__";
 
 export interface TeamOwnershipPickerProps {
@@ -140,8 +150,8 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         </Label>
         <p className="text-sm text-muted-foreground">
           {restrictedEmpty
-            ? "None of your teams manage the selected system(s), so there is no team to assign. This will be created as a global resource."
-            : "You are not a member of any team, so there is no team to assign. This will be created as a global resource."}
+            ? `None of your teams manage the selected system(s), so it will not belong to a team. ${NO_TEAM_ACCESS}`
+            : `You are not a member of any team, so it will not belong to a team. ${NO_TEAM_ACCESS}`}
         </p>
       </div>
     );
@@ -167,12 +177,12 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       >
         <SelectTrigger aria-label={label}>
           <SelectValue
-            placeholder={allowGlobal ? "No team (global)" : "Select a team"}
+            placeholder={allowGlobal ? NO_TEAM_LABEL : "Select a team"}
           />
         </SelectTrigger>
         <SelectContent>
           {allowGlobal && (
-            <SelectItem value={GLOBAL_VALUE}>No team (global)</SelectItem>
+            <SelectItem value={GLOBAL_VALUE}>{NO_TEAM_LABEL}</SelectItem>
           )}
           {teams.map((team) => (
             <SelectItem key={team.id} value={team.id}>
@@ -182,8 +192,9 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        The owning team becomes its Owner: it can change it and share it with
-        other teams. Everyone who can read it still can.
+        {selectValue === GLOBAL_VALUE
+          ? NO_TEAM_ACCESS
+          : "The owning team becomes its Owner: it can change it and share it with other teams. Everyone who can read it still can."}
       </p>
       {error && (
         <p className="flex items-center gap-1.5 text-xs text-destructive">

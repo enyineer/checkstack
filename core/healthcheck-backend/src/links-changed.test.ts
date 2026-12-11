@@ -16,8 +16,13 @@ function serviceWith({ rows = [] as unknown[] }) {
     }),
     delete: () => ({ where: () => Promise.resolve() }),
     select: () => ({
-      from: () => ({ where: () => Promise.resolve(rows) }),
+      from: () => ({
+        where: () =>
+          // `.for("update")` row locks inside the assignment transaction.
+          Object.assign(Promise.resolve(rows), { for: () => Promise.resolve(rows) }),
+      }),
     }),
+    transaction: <T,>(fn: (tx: unknown) => Promise<T>) => fn(db),
   };
   return new HealthCheckService(db as never, {} as never, {} as never);
 }

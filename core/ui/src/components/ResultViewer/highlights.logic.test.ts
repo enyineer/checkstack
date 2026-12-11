@@ -1,10 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import type { ResultEnvelope, ResultRuleOutcome } from "@checkstack/common";
 import {
+  defaultPickSentence,
   failingHighlights,
   highlightsFromRules,
   indexHighlights,
   orderRuleBlocks,
+  outcomePresentation,
+  outcomeSentence,
   pickLabel,
   ruleCounts,
   ruleDomId,
@@ -75,13 +78,33 @@ describe("orderRuleBlocks", () => {
 
 describe("ruleCounts", () => {
   it("counts by state", () => {
-    expect(ruleCounts([rule({ state: "fail" }), rule({ state: "fail" }), rule({ state: "pass" })])).toEqual({
+    expect(
+      ruleCounts({ rules: [rule({ state: "fail" }), rule({ state: "fail" }), rule({ state: "pass" })] }),
+    ).toEqual({
       pass: 1,
       fail: 2,
       error: 0,
       skipped: 0,
     });
-    expect(ruleCounts(undefined).pass).toBe(0);
+    expect(ruleCounts({ rules: undefined }).pass).toBe(0);
+  });
+
+  it("counts a group once by its own outcome, not its members", () => {
+    // A None-of member whose rule does not hold is what the group wants: the
+    // run passes, so the header must not say "1 failing".
+    const counts = ruleCounts({
+      rules: [
+        rule({ ruleId: "top", state: "pass" }),
+        rule({ ruleId: "n1", groupId: "none", state: "fail" }),
+        rule({ ruleId: "a1", groupId: "any", state: "fail" }),
+        rule({ ruleId: "a2", groupId: "any", state: "pass" }),
+      ],
+      groups: [
+        { groupId: "none", mode: "none", severity: "unhealthy", state: "pass" },
+        { groupId: "any", mode: "any", severity: "unhealthy", state: "pass" },
+      ],
+    });
+    expect(counts).toEqual({ pass: 3, fail: 0, error: 0, skipped: 0 });
   });
 });
 
@@ -145,5 +168,76 @@ describe("verdictSentence", () => {
         rules: [rule({ state: "fail" }), rule({ state: "pass" })],
       }),
     ).toBe("Result: failed, 1 rule failing");
+  });
+});
+
+describe("outcomeSentence", () => {
+  const base = { ruleId: "r", field: "statusCode", label: "Status code", operator: "lessThan" as const, state: "fail" as const };
+
+  it("never quotes numbers and names a path as a field with its quantifier", () => {
+    expect(outcomeSentence({ ...base, value: 400 })).toBe("Status code is less than 400");
+    expect(outcomeSentence({ ...base, value: "400" })).toBe("Status code is less than 400");
+    expect(
+      outcomeSentence({ ...base, field: "body", label: "Response body", jsonPath: "$.items[*].type", match: "any", operator: "equals", value: "all" }),
+    ).toBe('Any value of field items[*].type in the response body is "all"');
+  });
+});
+
+describe("outcomePresentation", () => {
+  const rule = { ruleId: "r", field: "statusCode", label: "Status code", operator: "equals" as const, value: 500 };
+
+  it("says what was seen in one sentence, without repeating the rule", () => {
+    const shown = outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch", actual: "200", actualType: "number", message: "Status code should be 500, but was 200" } });
+    expect(shown).toEqual({ label: "Failed", tone: "fail", flagged: true, detail: "Got 200 (number)." });
+    expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "notFound" } }).detail).toBe("Field not present in the result.");
+  });
+
+  it("shows a None of member neutrally: a match counts against, a miss is fine", () => {
+    const group = { mode: "none" as const, state: "pass" as const };
+    expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch", actual: "200", actualType: "number" }, group })).toEqual({
+      label: "Did not match",
+      tone: "neutral",
+      flagged: false,
+    });
+    expect(
+      outcomePresentation({ rule: { ...rule, state: "pass", actual: "500", actualType: "number" }, group: { mode: "none", state: "fail" } }),
+    ).toEqual({ label: "Matched (counts against)", tone: "neutral", flagged: false, detail: "Got 500 (number)." });
+    // A missing field still fails the group.
+    expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "notFound" }, group }).flagged).toBe(true);
+  });
+
+  it("does not flag a miss inside a passing Any of group", () => {
+    expect(
+      outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch" }, group: { mode: "any", state: "pass" } }),
+    ).toMatchObject({ label: "Did not hold", flagged: false });
+  });
+});
+
+describe("defaultPickSentence", () => {
+  it("reads <label> <operator> <value>, with the unit for numbers", () => {
+    expect(defaultPickSentence({ path: "$.statusCode", value: 503, label: "Status code" })).toBe("Status code is 503");
+    expect(defaultPickSentence({ path: "$.data.status", value: "down" })).toBe('Field data.status is "down"');
+  });
+
+  it("bounds a measurement with headroom instead of pinning one reading", () => {
+    expect(defaultPickSentence({ path: "$.t", value: 120, label: "Response time", unit: "ms" })).toBe(
+      "Response time is less than 300 ms",
+    );
+    expect(suggestOperator(22, "ms")).toBe("lessThan");
+    expect(suggestOperator(22)).toBe("equals");
+    // An explicit equality from the host is kept.
+    expect(defaultPickSentence({ path: "$.t", value: 120, label: "Response time", unit: "ms", suggestedOperator: "equals" })).toBe(
+      "Response time is 120 ms",
+    );
+  });
+
+  it("drops the value for value-less operators and honours the suggested operator", () => {
+    expect(defaultPickSentence({ path: "$.ok", value: true })).toBe("Field ok is true");
+    expect(defaultPickSentence({ path: "$.items", value: [1] })).toBe("Field items is not empty");
+    expect(defaultPickSentence({ path: "$.n", value: 3, suggestedOperator: "greaterThan" })).toBe("Field n is greater than 3");
+  });
+
+  it("clips long values", () => {
+    expect(defaultPickSentence({ path: "$.s", value: "x".repeat(200) }).length).toBeLessThan(80);
   });
 });

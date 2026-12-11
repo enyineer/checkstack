@@ -74,7 +74,9 @@ function createCapturingDb(
   });
   const rows = options.stored ? [options.stored] : [];
   const emptyWhere = Object.assign(Promise.resolve(rows), {
-    where: () => Promise.resolve(rows),
+    where: () =>
+      // `.for("update")` row locks inside the assignment transactions.
+      Object.assign(Promise.resolve(rows), { for: () => Promise.resolve(rows) }),
   });
   const update = () => ({
     set: (values: Record<string, unknown>) => {
@@ -91,13 +93,14 @@ function createCapturingDb(
     options.executed?.push(query);
   };
   let tail: Promise<unknown> = Promise.resolve();
+  const select = () => ({ from: () => emptyWhere });
   return {
     insert,
     update,
-    select: () => ({ from: () => emptyWhere }),
+    select,
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
-      if (!options.serialize) return fn({ insert, execute });
-      const run = tail.then(() => fn({ insert, execute }));
+      if (!options.serialize) return fn({ insert, execute, select, update });
+      const run = tail.then(() => fn({ insert, execute, select, update }));
       tail = run.catch(() => {});
       return run;
     },

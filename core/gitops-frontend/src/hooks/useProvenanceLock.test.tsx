@@ -33,9 +33,20 @@ function LockProbe() {
   );
 }
 
+/** A create page: no entity id yet, so nothing to look up. */
+function NewEntityProbe() {
+  const single = useProvenanceLock({ kind: "System", entityId: undefined });
+  return <p>{single.isLoading ? "loading" : `new:${single.isLocked}`}</p>;
+}
+
 const probePlugin = createFrontendPlugin({
   metadata: { pluginId: "lockprobe" },
   routes: [{ route: routes.routes.page, gate: { signedIn: true }, element: <LockProbe /> }],
+});
+
+const newEntityPlugin = createFrontendPlugin({
+  metadata: { pluginId: "lockprobe" },
+  routes: [{ route: routes.routes.page, gate: { signedIn: true }, element: <NewEntityProbe /> }],
 });
 
 const synced: Provenance = {
@@ -83,5 +94,17 @@ describe("provenance lock hooks", () => {
       apis: [gitopsApi],
     });
     expect(await view.findByText("single:true bulk:true")).toBeTruthy();
+  });
+
+  it("is not loading on a create page with no entity id, and never looks one up", async () => {
+    const view = await renderPlugin({
+      plugin: newEntityPlugin,
+      route: routes.routes.page,
+      as: userPersona({ rules: [gitopsAccess.provenance.read.qualifiedId] }),
+      apis: [gitopsApi],
+    });
+    expect(await view.findByText("new:false")).toBeTruthy();
+    const procedures = view.calls.map((call) => `${call.pluginId}.${call.procedure}`);
+    expect(procedures).not.toContain("gitops.getProvenance");
   });
 });

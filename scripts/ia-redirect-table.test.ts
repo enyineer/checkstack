@@ -31,7 +31,10 @@ import {
   gitopsLegacyRedirects,
   gitopsRoutes,
 } from "../core/gitops-common/src/routes.ts";
-import { healthcheckRoutes } from "../core/healthcheck-common/src/routes.ts";
+import {
+  healthcheckLegacyRedirects,
+  healthcheckRoutes,
+} from "../core/healthcheck-common/src/routes.ts";
 import { incidentRoutes } from "../core/incident-common/src/routes.ts";
 import { integrationRoutes } from "../core/integration-common/src/routes.ts";
 import { logstreamRoutes } from "../core/logstream-common/src/routes.ts";
@@ -106,6 +109,10 @@ const rules = buildRedirectRules({
       pluginId: "catalog",
       redirect,
     })),
+    ...healthcheckLegacyRedirects.map((redirect) => ({
+      pluginId: "healthcheck",
+      redirect,
+    })),
   ],
 });
 const canonicalPaths = routes.map((route) => route.fullPath);
@@ -177,6 +184,11 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/gitops/kinds", "/settings/developer/kind-registry"],
   ["/settings/kind-registry", "/settings/developer/kind-registry"],
   ["/healthcheck/config?action=create", "/health-checks?action=create"],
+  // The former Configure tab (platform notification defaults) moved to
+  // Settings > Platform > Health checks (function redirect,
+  // `healthcheckLegacyRedirects`; the index page forwards its own
+  // `/health-checks?tab=configure`).
+  ["/healthcheck/config?tab=configure", "/settings/health-checks"],
   [
     "/healthcheck/config/create?strategy=http&systemId=s1",
     "/health-checks/new?strategy=http&systemId=s1",

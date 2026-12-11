@@ -114,6 +114,27 @@ function verdictOf({
   return status === "degraded" ? "degraded" : "failed";
 }
 
+/**
+ * The configured value with its JSON type restored (outcomes store it as
+ * text), so a rule reads "less than 400", not "less than \"400\"". Outcomes
+ * recorded before `valueType` existed keep the text.
+ */
+export function typedRuleValue({
+  value,
+  valueType,
+}: {
+  value: string | undefined;
+  valueType: "number" | "boolean" | "string" | undefined;
+}): string | number | boolean | undefined {
+  if (value === undefined) return undefined;
+  if (valueType === "number") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : value;
+  }
+  if (valueType === "boolean") return value === "true" ? true : value === "false" ? false : value;
+  return value;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -221,14 +242,16 @@ export function runToResultEnvelope({
             }
           : undefined
         : { sectionId, path: `$.${sourceField}` };
-      const fieldLabel = info?.contract?.assertable.find((field) => field.field === sourceField)?.label;
+      const declared = info?.contract?.assertable.find((field) => field.field === sourceField);
+      const fieldLabel = declared?.label;
+      const value = typedRuleValue({ value: data.value, valueType: data.valueType });
       rules.push({
         ruleId: data.ruleId ?? `${entryId}#${index}`,
         ...(data.groupId ? { groupId: data.groupId } : {}),
         field: sourceField,
         ...(data.jsonPath ? { jsonPath: data.jsonPath } : {}),
         operator: operator.data,
-        ...(data.value === undefined ? {} : { value: data.value }),
+        ...(value === undefined ? {} : { value }),
         state: data.state ?? (data.passed ? "pass" : "fail"),
         ...(data.reason ? { reason: data.reason } : {}),
         ...(data.actual === undefined ? {} : { actual: data.actual }),
@@ -236,6 +259,9 @@ export function runToResultEnvelope({
         ...(location ? { location } : {}),
         ...(data.message ? { message: data.message } : {}),
         ...(fieldLabel ? { label: fieldLabel } : {}),
+        ...(declared?.unit ? { unit: declared.unit } : {}),
+        ...(data.match ? { match: data.match } : {}),
+        ...(data.index === undefined ? {} : { index: data.index }),
         itemId: entryId,
         itemLabel: label,
         ...(data.severity ? { severity: data.severity } : {}),

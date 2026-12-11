@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
-import { CatalogApi } from "@checkstack/catalog-common";
 import {
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
+  lucideIconSchema,
+  resolveRoute,
+} from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import {
+  healthcheckRoutes,
+  type HealthCheckStrategyDto,
+} from "@checkstack/healthcheck-common";
+import { ScopedResourcePicker } from "@checkstack/auth-frontend";
+import {
   Button,
   Dialog,
   DialogContent,
@@ -15,429 +19,345 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DurationInput,
-  Input,
+  DynamicForm,
+  DynamicIcon,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Stepper,
-  withToast,
+  cn,
+  type JsonSchema,
   toastSuccess,
-  useStepper,
   useToast,
-  type StepperStep,
+  withToast,
 } from "@checkstack/ui";
-import { Globe, Layers, Server } from "lucide-react";
 import { HealthCheckApi } from "../api";
 import { useCollectors } from "../hooks/useCollectors";
 import {
-  DEFAULT_INTERVAL_SECONDS,
-  HTTP_REQUEST_COLLECTOR_ID,
-  HTTP_STRATEGY_ID,
-  buildHttpCheckConfiguration,
-  resolveCheckName,
+  buildCreateAndAssignInput,
+  buildQuickStartDraft,
+  createAndStartBlocker,
+  quickStartChoices,
+  quickStartFieldsSchema,
+  quickStartProblems,
+  type QuickStartChoice,
+  type QuickStartProblem,
 } from "./FirstCheckWizard.logic";
-
-/**
- * Steps of the first-check wizard. The 1-1 onboarding path: choose or name a
- * system, point an HTTP check at a URL, review, and create the check + the
- * assignment in one go.
- */
-const WIZARD_STEPS: StepperStep[] = [
-  { id: "system", title: "System", description: "What you are monitoring" },
-  { id: "check", title: "Health check", description: "The URL to probe" },
-  { id: "review", title: "Review", description: "Create and start" },
-];
-
-/** Whether the check attaches to a brand-new system or an existing one. */
-type SystemMode = "new" | "existing";
+import type { QuickStartRouterState } from "./editor/quick-start-draft";
 
 export interface FirstCheckWizardProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called after a check is successfully created + assigned. */
-  onCreated?: () => void;
+}
+
+function TypeChip({
+  choice,
+  selected,
+  onSelect,
+}: {
+  choice: QuickStartChoice;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const icon = lucideIconSchema.safeParse(choice.template.icon ?? choice.strategy.icon);
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={cn(
+        "flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-left text-sm transition-colors",
+        "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected ? "border-primary ring-1 ring-primary" : "border-border",
+      )}
+    >
+      <DynamicIcon
+        name={icon.success ? icon.data : undefined}
+        className="h-4 w-4 shrink-0 text-muted-foreground"
+      />
+      <span className="font-medium">{choice.template.label}</span>
+    </button>
+  );
+}
+
+export interface QuickStartBodyProps {
+  choices: ReadonlyArray<QuickStartChoice>;
+  loading: boolean;
+  choice: QuickStartChoice | undefined;
+  onPick: (choice: QuickStartChoice) => void;
+  /** The starter check item's schema has loaded (or there is none). */
+  fieldsReady: boolean;
+  strategyFields: JsonSchema | undefined;
+  itemFields: JsonSchema | undefined;
+  strategyValues: Record<string, unknown>;
+  itemValues: Record<string, unknown>;
+  onStrategyValuesChange: (values: Record<string, unknown>) => void;
+  onItemValuesChange: (values: Record<string, unknown>) => void;
+  /** The system picker (a caller-scoped resource picker in the app). */
+  systemPicker: ReactNode;
+  /** Problems to show (after a "Create and start" attempt). */
+  problems: ReadonlyArray<QuickStartProblem>;
+}
+
+/** The quick start's content: type chips, the essential fields, the system. */
+export function QuickStartBody({
+  choices,
+  loading,
+  choice,
+  onPick,
+  fieldsReady,
+  strategyFields,
+  itemFields,
+  strategyValues,
+  itemValues,
+  onStrategyValuesChange,
+  onItemValuesChange,
+  systemPicker,
+  problems,
+}: QuickStartBodyProps) {
+  return (
+    <div className="space-y-5 py-2">
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">What to check</legend>
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading check types...</p>
+        ) : choices.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No check types offer a quick start. Open the editor to pick from
+            every installed type.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {choices.map((candidate) => (
+              <TypeChip
+                key={candidate.key}
+                choice={candidate}
+                selected={candidate.key === choice?.key}
+                onSelect={() => onPick(candidate)}
+              />
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      {choice && fieldsReady && (
+        <div className="space-y-4">
+          {choice.template.description && (
+            <p className="text-sm text-muted-foreground">
+              {choice.template.description}
+            </p>
+          )}
+          {strategyFields && (
+            <DynamicForm
+              key={`${choice.key}:strategy`}
+              schema={strategyFields}
+              value={strategyValues}
+              onChange={onStrategyValuesChange}
+            />
+          )}
+          {itemFields && (
+            <DynamicForm
+              key={`${choice.key}:item`}
+              schema={itemFields}
+              value={itemValues}
+              onChange={onItemValuesChange}
+            />
+          )}
+          {!strategyFields && !itemFields && (
+            <p className="text-sm text-muted-foreground">
+              This type needs no settings to start.
+            </p>
+          )}
+        </div>
+      )}
+
+      {choice && (
+        <div className="space-y-2">
+          <Label htmlFor="quick-start-system">System (optional)</Label>
+          {systemPicker}
+          <p className="text-sm text-muted-foreground">
+            The check runs on the systems it is assigned to. You can add more
+            in the editor.
+          </p>
+        </div>
+      )}
+
+      {problems.length > 0 && (
+        <ul className="space-y-1 text-sm text-destructive" role="alert">
+          {problems.map((problem) => (
+            <li key={`${problem.part}:${problem.path}`}>
+              {problem.path ? `${problem.path}: ` : ""}
+              {problem.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /**
- * A guided "create a check" flow. It creates an HTTP health check and the
- * assignment between it and a system - either a brand-new system (the first-run
- * case) or an existing one (onboarding into an established instance) - in one
- * confirmation, so an operator goes straight to a running check without learning
- * the strategy picker, the editor, and the assignment screen first.
- *
- * It deliberately covers only the common 1-1 HTTP case. Power flows (other
- * strategies, multiple collectors, per-environment fan-out) stay in the full
- * editor.
+ * The health check quick start: pick a type (the strategies' featured
+ * templates), fill in only what that type cannot work without (rendered from
+ * the config schemas), optionally pick a system, then continue in the full
+ * editor with the draft, or create and start the check right away.
  */
-export function FirstCheckWizard({
-  open,
-  onOpenChange,
-  onCreated,
-}: FirstCheckWizardProps) {
+export function FirstCheckWizard({ open, onOpenChange }: FirstCheckWizardProps) {
   const toast = useToast();
-  const catalogClient = usePluginClient(CatalogApi);
+  const navigate = useNavigate();
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const stepper = useStepper({ count: WIZARD_STEPS.length });
 
-  const [systemMode, setSystemMode] = useState<SystemMode>("new");
-  const [systemName, setSystemName] = useState("");
-  const [existingSystemId, setExistingSystemId] = useState("");
-  const [url, setUrl] = useState("");
-  const [checkName, setCheckName] = useState("");
-  const [intervalSeconds, setIntervalSeconds] = useState(
-    DEFAULT_INTERVAL_SECONDS,
+  const strategiesQuery = healthCheckClient.getStrategies.useQuery(
+    {},
+    { enabled: open },
+  );
+  const choices = useMemo(
+    () => quickStartChoices({ strategies: strategiesQuery.data ?? [] }),
+    [strategiesQuery.data],
   );
 
-  // Only fetched while the wizard is open (and really only needed for the
-  // "existing system" branch).
-  const systemsQuery = catalogClient.listSystems.useQuery({}, { enabled: open });
-  const systems = systemsQuery.data?.systems ?? [];
+  const [choiceKey, setChoiceKey] = useState<string>();
+  const [strategyValues, setStrategyValues] = useState<Record<string, unknown>>({});
+  const [itemValues, setItemValues] = useState<Record<string, unknown>>({});
+  const [systemId, setSystemId] = useState<string>();
+  const [attempted, setAttempted] = useState(false);
 
-  // The request collector's own default rules (its result contract), so the
-  // wizard never hard-codes what "healthy" means for an HTTP check.
-  const { collectors } = useCollectors(HTTP_STRATEGY_ID, { enabled: open });
-  const requestDefaults = collectors.find(
-    (collector) => collector.id === HTTP_REQUEST_COLLECTOR_ID,
-  )?.result.defaults;
-
-  const createSystemMutation = catalogClient.createSystem.useMutation();
-  const createAndAssignMutation = healthCheckClient.createAndAssign.useMutation();
-  const isCreating =
-    createSystemMutation.isPending || createAndAssignMutation.isPending;
-
-  const trimmedSystemName = systemName.trim();
-  const trimmedUrl = url.trim();
-  const selectedSystem = systems.find((s) => s.id === existingSystemId);
-  const targetSystemName =
-    systemMode === "new" ? trimmedSystemName : (selectedSystem?.name ?? "");
-  const effectiveCheckName = resolveCheckName({
-    checkName,
-    systemName: targetSystemName,
+  const choice = choices.find((candidate) => candidate.key === choiceKey);
+  const { collectors: collectorDefs } = useCollectors(choice?.strategy.id ?? "", {
+    enabled: open,
   });
+  const starter = choice?.template.collectors[0];
+  const starterDef = collectorDefs.find((def) => def.id === starter?.collectorId);
+
+  const strategyFields = choice
+    ? quickStartFieldsSchema({
+        schema: choice.strategy.configSchema,
+        prefilled: choice.template.config,
+      })
+    : undefined;
+  const itemFields = starterDef
+    ? quickStartFieldsSchema({ schema: starterDef.configSchema, prefilled: starter?.config })
+    : undefined;
+
+  const draft = choice
+    ? buildQuickStartDraft({ choice, strategyValues, itemValues, systemId })
+    : undefined;
+  const problems =
+    draft && choice
+      ? quickStartProblems({ draft, strategy: choice.strategy, collectorDefs })
+      : [];
+
+  const createAndAssign = healthCheckClient.createAndAssign.useMutation();
 
   const reset = () => {
-    setSystemMode("new");
-    setSystemName("");
-    setExistingSystemId("");
-    setUrl("");
-    setCheckName("");
-    setIntervalSeconds(DEFAULT_INTERVAL_SECONDS);
-    stepper.reset();
+    setChoiceKey(undefined);
+    setStrategyValues({});
+    setItemValues({});
+    setSystemId(undefined);
+    setAttempted(false);
   };
-
   const handleOpenChange = (next: boolean) => {
     if (!next) reset();
     onOpenChange(next);
   };
 
-  const canAdvanceFromSystem =
-    systemMode === "new"
-      ? trimmedSystemName.length > 0
-      : existingSystemId.length > 0;
-  const canAdvanceFromCheck = trimmedUrl.length > 0;
+  const pick = (next: QuickStartChoice) => {
+    if (next.key === choiceKey) return;
+    setChoiceKey(next.key);
+    setStrategyValues({});
+    setItemValues({});
+    setAttempted(false);
+  };
 
-  const handleCreate = async () => {
-    // Resolve the target system: an existing one as picked, or a freshly
-    // created one. createAndAssign is atomic on the healthcheck side; for a
-    // new system the createSystem call precedes it.
-    const created = await withToast(
-      toast,
-      (async () => {
-        let systemId: string;
-        let systemLabel: string;
-        if (systemMode === "existing") {
-          systemId = existingSystemId;
-          systemLabel = selectedSystem?.name ?? "the system";
-        } else {
-          const system = await createSystemMutation.mutateAsync({
-            name: trimmedSystemName,
-          });
-          systemId = system.id;
-          systemLabel = system.name;
-        }
-
-        await createAndAssignMutation.mutateAsync({
-          systemId,
-          enabled: true,
-          configuration: buildHttpCheckConfiguration({
-            url,
-            checkName,
-            systemName: targetSystemName,
-            intervalSeconds,
-            collectorId: crypto.randomUUID(),
-            ...(requestDefaults ? { defaults: requestDefaults } : {}),
-          }),
-        });
-        return systemLabel;
-      })(),
-      { fail: "Could not create the health check" },
-    );
-    if (!created.ok) return;
-    toastSuccess(
-      toast,
-      `Created "${effectiveCheckName}" and started monitoring ${created.value}`,
-    );
-    onCreated?.();
+  const continueInEditor = () => {
+    if (!draft) return;
+    const state: QuickStartRouterState = { quickStartDraft: draft };
+    navigate(resolveRoute(healthcheckRoutes.routes.create), { state });
     handleOpenChange(false);
   };
+
+  const createAndStart = async (strategy: HealthCheckStrategyDto) => {
+    setAttempted(true);
+    if (!draft || !choice || !systemId || problems.length > 0) return;
+    const result = await withToast(
+      toast,
+      createAndAssign.mutateAsync(
+        buildCreateAndAssignInput({
+          draft,
+          systemId,
+          fallbackName: choice.template.label || strategy.displayName,
+          collectorDefs,
+          newId: () => crypto.randomUUID(),
+        }),
+      ),
+      { fail: "Could not create the health check" },
+    );
+    if (!result.ok) return;
+    toastSuccess(toast, "Health check created and started");
+    handleOpenChange(false);
+  };
+
+  const fieldsReady = !starter || starterDef !== undefined;
+  const blocker = createAndStartBlocker({ hasType: choice !== undefined, systemId });
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Create a health check</DialogTitle>
+          <DialogTitle>Quick start</DialogTitle>
           <DialogDescription>
-            Pick a system, point a check at a URL, and we will create and start
-            monitoring it for you.
+            The shorter way to a health check: pick what to check and fill in
+            only the essentials. Continue in the editor to fine-tune rules and
+            alerting, or pick a system and create and start it right away.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="py-2">
-          <Stepper
-            steps={WIZARD_STEPS}
-            activeStep={stepper.activeStep}
-            onStepSelect={stepper.goTo}
-          />
-        </div>
+        <QuickStartBody
+          choices={choices}
+          loading={strategiesQuery.isLoading}
+          choice={choice}
+          onPick={pick}
+          fieldsReady={fieldsReady}
+          strategyFields={strategyFields}
+          itemFields={itemFields}
+          strategyValues={strategyValues}
+          itemValues={itemValues}
+          onStrategyValuesChange={setStrategyValues}
+          onItemValuesChange={setItemValues}
+          systemPicker={
+            <ScopedResourcePicker
+              id="quick-start-system"
+              resourceType={catalogResourceTypes.system}
+              action="manage"
+              noun="system"
+              value={systemId}
+              onChange={setSystemId}
+            />
+          }
+          problems={attempted ? problems : []}
+        />
 
-        <div className="min-h-[15rem] space-y-4 py-2">
-          {stepper.activeStep === 0 && (
-            <div className="space-y-4">
-              <div className="inline-flex rounded-md border border-input p-0.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={systemMode === "new" ? "primary" : "ghost"}
-                  onClick={() => setSystemMode("new")}
-                >
-                  New system
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={systemMode === "existing" ? "primary" : "ghost"}
-                  onClick={() => setSystemMode("existing")}
-                >
-                  Existing system
-                </Button>
-              </div>
-
-              {systemMode === "new" ? (
-                <div className="space-y-2">
-                  <Label htmlFor="wizard-system-name">System name</Label>
-                  <Input
-                    id="wizard-system-name"
-                    autoFocus
-                    placeholder="e.g. Payments API"
-                    value={systemName}
-                    onChange={(event) => setSystemName(event.target.value)}
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    A system is the thing you are monitoring. Its health, SLOs,
-                    and incidents all hang off it.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <Label htmlFor="wizard-existing-system">System</Label>
-                  <Select
-                    value={existingSystemId}
-                    onValueChange={setExistingSystemId}
-                  >
-                    <SelectTrigger id="wizard-existing-system">
-                      <SelectValue
-                        placeholder={
-                          systemsQuery.isLoading
-                            ? "Loading systems..."
-                            : "Select a system"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {systems.map((system) => (
-                        <SelectItem key={system.id} value={system.id}>
-                          {system.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {!systemsQuery.isLoading && systems.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      No systems yet. Switch to <strong>New system</strong> to
-                      create your first one.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <Alert variant="info">
-                <AlertIcon>
-                  <Layers className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Need prod and staging?</AlertTitle>
-                  <AlertDescription>
-                    Do not create one system per stage. Use one system and attach{" "}
-                    <a
-                      href={docsPath(APP_DOC_SLUGS.environments)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-2 hover:no-underline"
-                    >
-                      Environments
-                    </a>{" "}
-                    to it - a single check then runs once per environment.
-                  </AlertDescription>
-                </AlertContent>
-              </Alert>
-            </div>
+        <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-end">
+          {blocker && (
+            <p id="quick-start-create-hint" className="mr-auto text-sm text-muted-foreground">
+              {blocker}
+            </p>
           )}
-
-          {stepper.activeStep === 1 && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="wizard-url">URL to monitor</Label>
-                <Input
-                  id="wizard-url"
-                  autoFocus
-                  placeholder="https://api.example.com/healthz"
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                />
-                <p className="text-sm text-muted-foreground">
-                  We send an HTTP request and apply the request collector&apos;s
-                  default rules (a 200 response). You can add more rules later in
-                  the editor.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="wizard-check-name">Check name</Label>
-                  <Input
-                    id="wizard-check-name"
-                    placeholder={
-                      targetSystemName
-                        ? `${targetSystemName} reachability`
-                        : "e.g. API reachability"
-                    }
-                    value={checkName}
-                    onChange={(event) => setCheckName(event.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="wizard-interval">Interval</Label>
-                  <DurationInput
-                    id="wizard-interval"
-                    storedAs="s"
-                    value={intervalSeconds}
-                    onChange={(next) =>
-                      setIntervalSeconds(Math.max(1, Math.round(next ?? 0)))
-                    }
-                    presets={["30s", "1m", "5m", "15m", "1h"]}
-                    min="1s"
-                    max="30d"
-                    unitAriaLabel="Interval unit"
-                  />
-                </div>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                This creates a simple HTTP{" "}
-                <a
-                  href={docsPath(APP_DOC_SLUGS.healthChecks)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-2 hover:no-underline"
-                >
-                  health check
-                </a>{" "}
-                that passes when the URL returns HTTP 200. For other strategies
-                (TCP, database, script), multiple collectors, or custom
-                assertions, use the{" "}
-                <strong className="font-medium text-foreground">
-                  Create Check
-                </strong>{" "}
-                button instead.
-              </p>
-            </div>
-          )}
-
-          {stepper.activeStep === 2 && (
-            <div className="space-y-4">
-              <dl className="space-y-3 text-sm">
-                <div className="flex items-start gap-3">
-                  <Server className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <dt className="text-muted-foreground">
-                      System {systemMode === "new" ? "(new)" : "(existing)"}
-                    </dt>
-                    <dd className="font-medium">{targetSystemName}</dd>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Globe className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <dt className="text-muted-foreground">
-                      {effectiveCheckName}
-                    </dt>
-                    <dd className="font-medium break-all">{trimmedUrl}</dd>
-                    <dd className="text-muted-foreground">
-                      HTTP, every {intervalSeconds}s, expecting a 200 response
-                    </dd>
-                  </div>
-                </div>
-              </dl>
-              <Alert variant="info">
-                <AlertIcon>
-                  <Layers className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>What happens next</AlertTitle>
-                  <AlertDescription>
-                    Creating this assigns the check to the system and starts it
-                    immediately. The first result appears within a few seconds.
-                  </AlertDescription>
-                </AlertContent>
-              </Alert>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="flex items-center justify-between sm:justify-between">
           <Button
             type="button"
-            variant="ghost"
-            onClick={stepper.back}
-            disabled={stepper.isFirst || isCreating}
+            variant="outline"
+            onClick={() => {
+              if (choice) void createAndStart(choice.strategy);
+            }}
+            disabled={blocker !== undefined || createAndAssign.isPending}
+            aria-describedby={blocker ? "quick-start-create-hint" : undefined}
           >
-            Back
+            {createAndAssign.isPending ? "Creating..." : "Create and start"}
           </Button>
-          {stepper.isLast ? (
-            <Button
-              type="button"
-              onClick={() => void handleCreate()}
-              disabled={
-                isCreating || !canAdvanceFromSystem || !canAdvanceFromCheck
-              }
-            >
-              {isCreating ? "Creating..." : "Create and start"}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={stepper.next}
-              disabled={
-                stepper.activeStep === 0
-                  ? !canAdvanceFromSystem
-                  : !canAdvanceFromCheck
-              }
-            >
-              Next
-            </Button>
-          )}
+          <Button
+            type="button"
+            onClick={continueInEditor}
+            disabled={!draft || createAndAssign.isPending}
+          >
+            Continue in editor
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

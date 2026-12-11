@@ -33,6 +33,7 @@ import {
   NotificationPolicySchema,
   RecoverySecondsSchema,
   TestNowInputSchema,
+  InheritableAssignmentFieldSchema,
 } from "./schemas";
 import {
   GetBulkSystemHeartbeatInputSchema,
@@ -164,10 +165,13 @@ export type HealthStateResponse = z.infer<typeof HealthStateSchema>;
 // --- Collector script testing (in-UI) ---
 
 /**
- * Curated check/system metadata a collector script reads. Every part is
- * optional so a partial sample still runs.
+ * Curated check/system/environment metadata a collector script reads. Every
+ * part is optional so a partial sample still runs. Mirrors the real run's
+ * `CollectorRunContext`: `system.metadata` (the system's custom fields) and
+ * `environment` (id, name, custom `fields`) reach the TypeScript `context`
+ * and the shell `CHECKSTACK_SYSTEM_*` / `CHECKSTACK_ENV_*` variables.
  */
-const CollectorTestRunContextSchema = z.object({
+export const CollectorTestRunContextSchema = z.object({
   check: z
     .object({
       id: ResourceIdSchema,
@@ -176,9 +180,23 @@ const CollectorTestRunContextSchema = z.object({
     })
     .optional(),
   system: z
-    .object({ id: ResourceIdSchema, name: z.string().max(255) })
+    .object({
+      id: ResourceIdSchema,
+      name: z.string().max(255),
+      metadata: z.record(z.string().max(200), z.unknown()).optional(),
+    })
+    .optional(),
+  environment: z
+    .object({
+      id: ResourceIdSchema,
+      name: z.string().max(255),
+      fields: z.record(z.string().max(200), z.unknown()),
+    })
     .optional(),
 });
+export type CollectorTestRunContextDto = z.infer<
+  typeof CollectorTestRunContextSchema
+>;
 
 export const CollectorScriptTestInputSchema = z.object({
   kind: z.enum(["typescript", "shell"]),
@@ -679,6 +697,10 @@ export const healthCheckContract = {
           includeLocal: z.boolean(),
           /** Per-association notification policy (omitted = platform defaults) */
           notificationPolicy: NotificationPolicySchema.optional(),
+          /** Retention of this assignment's run data (null = platform default). */
+          retentionConfig: RetentionConfigSchema.nullable(),
+          /** The settings that follow the check's defaults (the rest are overrides). */
+          inheritedFields: z.array(InheritableAssignmentFieldSchema),
         }),
       ),
     ),
@@ -785,6 +807,10 @@ export const healthCheckContract = {
           includeLocal: z.boolean(),
           /** Per-association notification policy (omitted = platform defaults) */
           notificationPolicy: NotificationPolicySchema.optional(),
+          /** Retention of this assignment's run data (null = platform default). */
+          retentionConfig: RetentionConfigSchema.nullable(),
+          /** The settings that follow the check's defaults (the rest are overrides). */
+          inheritedFields: z.array(InheritableAssignmentFieldSchema),
         }),
       ),
     ),

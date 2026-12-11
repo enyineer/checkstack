@@ -132,11 +132,32 @@ export type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & {
 };
 
 /**
- * Default starter templates per editor language. Used to populate empty
- * multi-type editor fields so users see a working example instead of a
- * blank canvas. Keyed by `EditorType` (e.g. "typescript", "shell").
+ * One named starter for a script editor language (e.g. "Return success",
+ * "Fetch a URL and check JSON"). The first choice of a language seeds an
+ * empty field; the rest are offered in the field's "Start from" menu while
+ * the script is empty or still an unchanged starter.
  */
-export type EditorStarterTemplates = Partial<Record<EditorType, string>>;
+export interface StarterTemplateChoice {
+  /** Stable id (unique within the language). */
+  id: string;
+  /** Sentence-case label shown in the menu. */
+  label: string;
+  /** Optional one-line hint. */
+  description?: string;
+  /** The script source the choice installs. */
+  content: string;
+}
+
+/**
+ * Starter templates per editor language. Used to populate empty
+ * multi-type editor fields so users see a working example instead of a
+ * blank canvas. Keyed by `EditorType` (e.g. "typescript", "shell"). A value
+ * is either one starter string, or a list of named choices (the first one
+ * seeds the empty field, all of them show in a "Start from" menu).
+ */
+export type EditorStarterTemplates = Partial<
+  Record<EditorType, string | ReadonlyArray<StarterTemplateChoice>>
+>;
 
 export interface DynamicFormProps {
   schema: JsonSchema;
@@ -283,6 +304,14 @@ export interface DynamicFormProps {
   keepExistingSecretFields?: string[];
   /** Prefix of field DOM ids. Set it when a page shows several forms. */
   idPrefix?: string;
+  /**
+   * Render only one part of the form: `essential` (required fields without
+   * a default) or `rest` (everything else, flat). A page that splits a form
+   * renders it twice with the same value and `onChange`; validity
+   * (`onValidChange`) always covers the WHOLE schema, so wire it on one.
+   * Omit for the whole form.
+   */
+  part?: "essential" | "rest";
 }
 
 /** Props for the FormField component */

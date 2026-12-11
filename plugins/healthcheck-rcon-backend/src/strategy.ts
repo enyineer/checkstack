@@ -22,6 +22,7 @@ import {
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -214,10 +215,20 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "rcon";
   transport = rconTransportPlugin;
-  label = "RCON health check";
+  label = "Game server (RCON)";
   description =
-    "Game server connectivity via RCON protocol (Minecraft, CS:GO, etc.)";
+    "Connect to a game server over RCON (Minecraft, CS:GO and others) and run commands";
   category = StrategyCategory.GAMING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "rcon",
+      label: "Game server (RCON)",
+      description: "Send an RCON command to a game server.",
+      icon: "Gamepad2",
+      collectors: [{ collectorId: "healthcheck-rcon.command" }],
+    },
+  ];
 
   private rconClient: RconClient;
 

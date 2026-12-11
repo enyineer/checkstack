@@ -133,7 +133,7 @@ export class LogStreamHealthStrategy
   id = LOGSTREAM_STRATEGY_ID;
   transport = logstreamTransportPlugin;
   label = "Log stream";
-  description = "Assert on windowed metrics derived from a log stream";
+  description = "Check metrics computed from a log stream over a time window";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
   // endpoint validates its output against StrategyCategorySchema, and a
   // non-enum string 500s the whole strategy picker. The base interface types

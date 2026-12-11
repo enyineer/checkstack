@@ -29,7 +29,10 @@ const minecraftServerConfigSchema = z.object({
   includeTps: z
     .boolean()
     .default(false)
-    .describe("Include TPS (Paper/Spigot servers only)"),
+    .describe(
+      "Include the server's ticks per second, TPS (Paper and Spigot servers only)",
+    )
+    .meta({ title: "Include ticks per second" }),
 });
 
 export type MinecraftServerConfig = z.infer<typeof minecraftServerConfigSchema>;

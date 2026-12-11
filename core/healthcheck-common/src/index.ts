@@ -3,7 +3,11 @@ export * from "./assertion-analytics";
 export * from "./access";
 export * from "./capabilities";
 export * from "./schemas";
+export * from "./editor-forms";
+export * from "./draft-summary";
+export * from "./platform-defaults";
 export * from "./notification-defaults-settings";
+export * from "./settings";
 export * from "./run-timing-phases";
 export * from "./zod-health-result";
 export * from "./run-envelope";
@@ -25,36 +29,10 @@ export * from "./status-page-widgets";
 // `HealthCheckStrategyDto` and `CollectorDto` are the single source of truth in
 // `./schemas` (inferred from their Zod schemas) and re-exported above.
 
-import type { CollectorConfigEntry } from "./schemas";
 import { SystemHealthStatusSchema } from "./schemas";
 
-/**
- * Represents a Health Check Configuration (the check definition/template).
- * NOTE: This is derived from Zod schema but kept as interface for explicit type documentation.
- */
-export interface HealthCheckConfiguration {
-  id: string;
-  name: string;
-  strategyId: string;
-  config: Record<string, unknown>;
-  intervalSeconds: number;
-  collectors?: CollectorConfigEntry[];
-  paused: boolean;
-  /**
-   * READ-ONLY, populated only on REDACTED reads: which `x-secret` fields
-   * actually have a stored value, so the editor shows the "a secret is stored"
-   * hint / Clear only where one exists (a redacted read returns blank for both
-   * stored-inline and never-set secrets). `strategy` lists top-level strategy
-   * secret keys; `collectors` maps a collector entry id to its populated keys.
-   * Absent on writes and on non-redacted internal reads.
-   */
-  configuredSecrets?: {
-    strategy: string[];
-    collectors: Record<string, string[]>;
-  };
-  createdAt: Date;
-  updatedAt: Date;
-}
+// `HealthCheckConfiguration` is inferred from `HealthCheckConfigurationSchema`
+// in `./schemas` (re-exported above) - one source of truth for the shape.
 
 // HealthCheckRun and HealthCheckStatus types are now exported from ./schemas
 
@@ -62,7 +40,11 @@ export * from "./rpc-contract";
 export * from "./system-signals";
 export * from "./plugin-metadata";
 export * from "./notifications";
-export { healthcheckRoutes } from "./routes";
+export {
+  healthcheckRoutes,
+  healthcheckLegacyRedirects,
+  healthChecksIndexLegacyTarget,
+} from "./routes";
 
 // =============================================================================
 // REALTIME SIGNALS

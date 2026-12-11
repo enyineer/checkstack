@@ -20,7 +20,7 @@ export const healthcheckTourContribution = defineTourContribution({
     promise: "Health checks probe your systems on a schedule and report their state.",
     order: 30,
     since: "1.0.0",
-    covers: [healthcheckRoutes.routes.config],
+    covers: [healthcheckRoutes.routes.config, healthcheckRoutes.routes.healthChecks],
     levels: [
     {
       level: "view",

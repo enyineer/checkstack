@@ -14,6 +14,7 @@ import {
   type InferAggregatedResult,
   baseStrategyConfigSchema,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -208,9 +209,19 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "ping";
   transport = pingTransportPlugin;
-  label = "Ping health check";
-  description = "ICMP ping check for network reachability and latency";
+  label = "Ping";
+  description = "Ping a host (ICMP) to check it is reachable and how fast it answers";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "ping",
+      label: "Ping",
+      description: "Ping a host and check packet loss and latency.",
+      icon: "Activity",
+      collectors: [{ collectorId: "healthcheck-ping.ping" }],
+    },
+  ];
 
   config: Versioned<PingConfig> = new Versioned({
     version: 2,

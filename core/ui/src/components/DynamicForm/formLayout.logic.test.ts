@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { JsonSchema } from "./types";
 import {
   changedAdvancedLabels,
+  describeFormPart,
   errorForField,
   hasErrorIn,
   layoutForm,
@@ -72,5 +73,44 @@ describe("errors", () => {
     expect(
       hasErrorIn({ fields: [{ key: "headers", propSchema: { type: "array" } }], errors }),
     ).toBe(true);
+  });
+});
+
+describe("form parts", () => {
+  const split: JsonSchema = {
+    type: "object",
+    properties: {
+      url: { type: "string", minLength: 1 },
+      timeout: { type: "number", default: 5000 },
+      method: { type: "string" },
+      proxy: { type: "string", "x-advanced": true },
+    },
+    required: ["url", "timeout"],
+  };
+  const keys = (part: "essential" | "rest") =>
+    layoutForm({ schema: split, values: {}, part }).flatMap((section) => [
+      ...section.fields.map((field) => field.key),
+      ...section.advanced.map((field) => `advanced:${field.key}`),
+    ]);
+
+  it("essential holds only the required fields without a default", () => {
+    expect(keys("essential")).toEqual(["url"]);
+  });
+
+  it("rest holds everything else, flat (no nested More options)", () => {
+    expect(keys("rest")).toEqual(["timeout", "method", "proxy"]);
+  });
+
+  it("describes the rest part: changed values and errors", () => {
+    expect(describeFormPart({ schema: split, values: { url: "", timeout: 5000 }, part: "rest" })).toEqual({
+      fieldCount: 3,
+      changed: [],
+      hasErrors: false,
+    });
+    const changed = describeFormPart({ schema: split, values: { url: "x", timeout: 9000, method: "POST" }, part: "rest" });
+    expect(changed.changed).toEqual(["Timeout", "Method"]);
+    // A missing required URL is an essential error, not a rest one.
+    expect(describeFormPart({ schema: split, values: {}, part: "rest" }).hasErrors).toBe(false);
+    expect(describeFormPart({ schema: split, values: {}, part: "essential" }).hasErrors).toBe(true);
   });
 });

@@ -26,6 +26,9 @@ export const HealthCheckLandingStat: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const scope = useGlobalScope();
 
+  // Derived from the matrix procedure (status read keyed by system), so a
+  // team-scoped user with a grant on some systems sees their stat; a
+  // global-only rule check hid it from every team user.
   const accessApi = useApi(accessApiRef);
   const { allowed: canReadStatus } = accessApi.useProcedureAccess(
     HealthCheckApi.contract.getBulkSystemHealthMatrix,
@@ -39,9 +42,10 @@ export const HealthCheckLandingStat: React.FC = () => {
     () => (systemsQuery.data?.systems ?? []).map((system) => system.id),
     [systemsQuery.data],
   );
-  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
+  // The gated query derives the same verdict from the contract itself.
+  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useGatedQuery(
     { systemIds },
-    { enabled: canReadStatus && systemIds.length > 0 },
+    { enabled: systemIds.length > 0 },
   );
 
   if (!canReadStatus) return <></>;

@@ -64,11 +64,9 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/)
 
-- `healthcheck.assignment.ide.node` (`@checkstack/healthcheck-frontend`): Extension slot for adding per-assignment items to the check editor's Assignment section (one slot mount per assigned system).
-- `healthcheck.assignment.ide.panel` (`@checkstack/healthcheck-frontend`): Panel counterpart of `AssignmentIDENodeSlot`: rendered when a per-system extension node is selected, with the same adapted context.
-- `healthcheck.config.ide.node` (`@checkstack/healthcheck-frontend`): Extension slot for adding items to the Health Check Configuration IDE tree
-- `healthcheck.config.ide.panel` (`@checkstack/healthcheck-frontend`): Extension slot for rendering the panel of a Health Check Configuration IDE item
 - `healthcheck.diagram` (`@checkstack/healthcheck-frontend`): Extension slot for custom health check diagrams.
+- `healthcheck.editor.assignment-section` (`@checkstack/healthcheck-frontend`): A titled section a plugin adds to the per-system settings sheet of the check editor (e.g. "Anomaly exceptions").
+- `healthcheck.editor.section` (`@checkstack/healthcheck-frontend`): A titled section a plugin adds to the check editor's "More" area (check level, e.g. "Anomaly defaults").
 - `plugin.healthcheck.config-details` (`@checkstack/healthcheck-common`): Slot for read-only metadata on a health-check configuration's detail/history view.
 - `plugin.healthcheck.result-viewer` (`@checkstack/healthcheck-common`): Custom per-collector result viewers.
 - `plugin.healthcheck.run-detail-extras` (`@checkstack/healthcheck-common`): Slot on the run detail panel (single-run view) for other plugins to add per-run actions or context - e.g. tracestream-frontend contributes a "View trace" jump when a collector recorded a `traceId` for the run (use `extractRunTraceIds` from this package to read them).

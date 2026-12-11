@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import { metricAnomalyEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
@@ -8,12 +7,8 @@ import {
   extensionScope,
 } from "@checkstack/frontend-api";
 import {
-  AssignmentIDENodeSlot,
-  AssignmentIDEPanelSlot,
-  HealthCheckConfigIDENodeSlot,
-  HealthCheckConfigIDEPanelSlot,
-  type AssignmentIDEContext,
-  type HealthCheckConfigIDEContext
+  AssignmentSettingsSectionSlot,
+  HealthCheckEditorSectionSlot,
 } from "@checkstack/healthcheck-frontend";
 import {
   SystemStateBadgesSlot,
@@ -35,28 +30,12 @@ import { SystemAnomalyBadge } from "./components/SystemAnomalyBadge";
 import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomalyDataFiller";
 import { anomalySystemHubExtensions } from "./system-hub";
 import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
-import { IDETreeNode } from "@checkstack/ui";
-import { Activity } from "lucide-react";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
 import { RelativeChangeField } from "./components/RelativeChangeField";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
 const ext = extensionScope(pluginMetadata);
 
-
-// Heavy IDE panels — lazy-loaded so they stay out of the initial bundle and
-// load only when their IDE node is actually selected (the eager guards below
-// decide that), not whenever the IDE panel slot renders.
-const AnomalyTemplatePanel = lazy(() =>
-  import("./components/AnomalyTemplatePanel").then((m) => ({
-    default: m.AnomalyTemplatePanel,
-  })),
-);
-const AnomalyConfigPanel = lazy(() =>
-  import("./components/AnomalyConfigPanel").then((m) => ({
-    default: m.AnomalyConfigPanel,
-  })),
-);
 
 export const plugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -93,56 +72,22 @@ export const plugin = createFrontendPlugin({
     }),
     // System hub: Anomalies tab.
     ...anomalySystemHubExtensions,
-    ext.slot(HealthCheckConfigIDENodeSlot, {
-      id: "config-ide.node",
-      component: (context: HealthCheckConfigIDEContext) => (
-        <IDETreeNode
-          nodeId={`anomaly-template:${context.configurationId}`}
-          label="Anomaly defaults"
-          icon={Activity}
-          selected={context.selectedNode === `anomaly-template:${context.configurationId}`}
-          onClick={() => context.onSelectNode(`anomaly-template:${context.configurationId}`)}
-        />
-      ),
+    // Health check editor: check-level "Anomaly defaults" and the per-system
+    // "Anomaly exceptions", both saved by the editor's one Save. Lazy so the
+    // settings forms load only when the editor renders the section.
+    ext.slot(HealthCheckEditorSectionSlot, {
+      id: "editor.anomaly-defaults",
+      load: () =>
+        import("./components/AnomalyDefaultsSection").then((m) => ({
+          default: m.AnomalyDefaultsSection,
+        })),
     }),
-    ext.slot(HealthCheckConfigIDEPanelSlot, {
-      id: "config-ide.panel",
-      component: (context: HealthCheckConfigIDEContext) => {
-        if (!context.selectedNode?.startsWith("anomaly-template:")) {
-          return <></>;
-        }
-        return (
-          <Suspense fallback={null}>
-            <AnomalyTemplatePanel context={context} />
-          </Suspense>
-        );
-      },
-    }),
-    ext.slot(AssignmentIDENodeSlot, {
-      id: "assignment-ide.node",
-      component: (context: AssignmentIDEContext) => (
-        <IDETreeNode
-          nodeId={`anomaly:${context.configurationId}`}
-          label="Anomaly exceptions"
-          icon={Activity}
-          selected={context.selectedNode === `anomaly:${context.configurationId}`}
-          onClick={() => context.onSelectNode(`anomaly:${context.configurationId}`)}
-          indent
-        />
-      ),
-    }),
-    ext.slot(AssignmentIDEPanelSlot, {
-      id: "assignment-ide.panel",
-      component: (context: AssignmentIDEContext) => {
-        if (!context.selectedNode?.startsWith("anomaly:")) {
-          return <></>;
-        }
-        return (
-          <Suspense fallback={null}>
-            <AnomalyConfigPanel context={context} />
-          </Suspense>
-        );
-      },
+    ext.slot(AssignmentSettingsSectionSlot, {
+      id: "editor.anomaly-exceptions",
+      load: () =>
+        import("./components/AnomalyExceptionsSection").then((m) => ({
+          default: m.AnomalyExceptionsSection,
+        })),
     }),
     // A relative change floor (a fraction of the baseline) is edited as a
     // percentage wherever the per-field anomaly form is rendered.

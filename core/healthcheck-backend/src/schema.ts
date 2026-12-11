@@ -16,6 +16,8 @@ import type {
   StateThresholds,
   CollectorConfigEntry,
   NotificationPolicy,
+  AssignmentDefaults,
+  InheritableAssignmentField,
 } from "@checkstack/healthcheck-common";
 import type { VersionedRecord } from "@checkstack/backend-api";
 
@@ -50,6 +52,14 @@ export const healthCheckConfigurations = pgTable(
     isTemplate: boolean("is_template").default(false),
     /** Whether this configuration is paused (execution skipped for all systems) */
     paused: boolean("paused").default(false).notNull(),
+    /**
+     * Check-level assignment defaults: the thresholds, recovery time,
+     * locations, environments, notification policy and retention every
+     * assigned system uses unless it overrides them. NULL = platform defaults.
+     * Read leniently through `AssignmentDefaultsSchema`.
+     */
+    assignmentDefaults:
+      jsonb("assignment_defaults").$type<AssignmentDefaults>(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     /**
@@ -165,6 +175,16 @@ export const systemHealthChecks = pgTable(
      */
     notificationPolicy:
       jsonb("notification_policy").$type<NotificationPolicy>(),
+    /**
+     * The settings of this assignment that follow the check's
+     * `assignmentDefaults` (the rest are explicit per-system overrides). The
+     * row's own columns always hold the EFFECTIVE value; when the defaults
+     * change, every inheriting row is rewritten in the same transaction.
+     */
+    inheritedFields: jsonb("inherited_fields")
+      .$type<InheritableAssignmentField[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },

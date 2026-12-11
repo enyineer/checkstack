@@ -35,7 +35,10 @@ const bannerConfigSchema = z.object({
     .min(100)
     .max(MAX_TIMEOUT_MS)
     .default(5000)
-    .describe("Timeout for banner read in milliseconds (100 to 600000)"),
+    .describe(
+      "How long to wait for the server's greeting (banner), in milliseconds (100 to 600000)",
+    )
+    .meta({ title: "Greeting timeout" }),
 });
 
 export type BannerConfig = z.infer<typeof bannerConfigSchema>;

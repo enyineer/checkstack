@@ -547,13 +547,12 @@ These keys are valid on both per-run (`healthResult*`) and aggregated
 | `x-chart-false-label` | Optional | Counterpart for `false`, e.g. `"failing"`. |
 
 > [!IMPORTANT]
-> These annotations also drive the **assertion builder**: `x-chart-label` is
-> the field name operators pick from, `x-chart-unit` renders as the value
-> suffix ("must be less than `500` ms"), the boolean labels phrase the
-> conditions ("must be successful"), and `x-chart-priority` orders the field
-> picker and seeds new conditions. A well-annotated result schema is what
-> makes your collector's assertions readable to non-technical operators - a
-> field without `x-chart-label` falls back to a humanized field name.
+> The health check editor's **rule editor** does not read these chart
+> annotations: its field picker, operators, units and default rules come from
+> the collector's result contract (`defineCollectorResult({ assertable,
+> defaults })`). Declare a sentence-case `label`, a `kind` and a `unit` there,
+> so a rule reads "Response time is less than 500 ms" in the editor, the
+> failure message and the AI dry-run summary alike.
 
 > [!TIP]
 > When `x-chart-good-direction` is unset, the frontend falls back to

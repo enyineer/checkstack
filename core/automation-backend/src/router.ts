@@ -61,7 +61,11 @@ import {
 import type { AutomationStore } from "./automation-store";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
-import { collectDefinitionIssues } from "./validate-definition";
+import {
+  collectActionConfigIssues,
+  collectDefinitionIssues,
+  formatDefinitionIssues,
+} from "./validate-definition";
 import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
@@ -263,6 +267,27 @@ export function createAutomationRouter(deps: RouterDeps) {
       : Promise.resolve(automation);
 
   const os = implementContract(automationContract);
+
+  /**
+   * Reject a definition whose step configs break their action's schema, with
+   * every issue at once. The editor already refuses to save these; without
+   * this an API / SDK / MCP caller could persist one (validateDefinition
+   * reported it, create / update stored it anyway).
+   */
+  async function assertActionConfigsValid(definition: {
+    actions: Parameters<typeof collectActionConfigIssues>[0]["actions"];
+  }): Promise<void> {
+    const issues = await collectActionConfigIssues({
+      actions: definition.actions,
+      actionRegistry,
+    });
+    if (issues.length > 0) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `Invalid automation definition: ${formatDefinitionIssues(issues)}`,
+        data: { issues },
+      });
+    }
+  }
 
   /**
    * Enforce bind authority: the caller may only set an automation's `runAs`
@@ -550,6 +575,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       // it would cause a strict-object Drizzle insert to fail or silently
       // insert an unknown column).
       const { teamId: _teamId, ...storeInput } = input;
+      await assertActionConfigsValid(storeInput.definition);
       await assertCanBindRunAs(storeInput.runAs, context);
       assertSecretReferencesAllowed({
         context,
@@ -606,6 +632,9 @@ export function createAutomationRouter(deps: RouterDeps) {
         });
       }
       if (input.definition !== undefined) {
+        // Only a changed definition is re-checked: a stored config that went
+        // stale must not block a rename or a run-as change.
+        if (definitionChanged) await assertActionConfigsValid(input.definition);
         assertSecretReferencesAllowed({
           context,
           previous: existing.definition,

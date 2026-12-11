@@ -690,7 +690,7 @@ export class MetricWindowCollector
   id = METRIC_WINDOW_COLLECTOR_ID;
   label = "Metric window";
   description =
-    "Windowed metric values for a stream selection, aggregated and assertable. " +
+    "Windowed metric values for a stream selection, aggregated. " +
     "Optionally divides by a second (denominator) selection for error rates, " +
     "saturation and mean latency from histogram _sum/_count";
 

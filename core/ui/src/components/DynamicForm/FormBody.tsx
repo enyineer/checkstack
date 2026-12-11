@@ -11,6 +11,7 @@ import {
   errorForField,
   hasErrorIn,
   layoutForm,
+  type FormPart,
   type LaidOutField,
 } from "./formLayout.logic";
 
@@ -47,6 +48,8 @@ export interface FormBodyProps {
   keepExistingSecretFields?: readonly string[];
   /** Prefix of field DOM ids (`${idPrefix}-${key}`). */
   idPrefix?: string;
+  /** Only this part of the form (see `FormPart`). */
+  part?: FormPart;
   shared: SharedFieldProps;
 }
 
@@ -69,9 +72,10 @@ export const FormBody: React.FC<FormBodyProps> = ({
   errors,
   keepExistingSecretFields,
   idPrefix = "field",
+  part,
   shared,
 }) => {
-  const sections = layoutForm({ schema, values: value });
+  const sections = layoutForm({ schema, values: value, ...(part ? { part } : {}) });
   // The script field and its `x-secret-env` field are top-level siblings in
   // an action config, so resolve the mapping once at the root and forward it
   // to every field; a testable script field passes it to the test panel.

@@ -39,7 +39,8 @@ const snmpCollectorConfigSchema = z.object({
     .max(MAX_PATH_CHARS)
     .describe(
       "Object identifier (OID) to query, e.g. 1.3.6.1.2.1.1.3.0. Supports templating, e.g. {{ environment.oid }}",
-    ),
+    )
+    .meta({ title: "OID" }),
 });
 
 export type SnmpCollectorConfig = z.infer<typeof snmpCollectorConfigSchema>;

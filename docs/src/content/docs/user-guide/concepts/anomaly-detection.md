@@ -57,7 +57,7 @@ When an anomaly is noisy or expected, you can quiet it without retuning:
 **Monitors > Anomalies** (`/anomalies`) has two tabs:
 
 - **Detected** lists anomalies newest first. Switch between **Open** (confirmed or suspicious, not suppressed), **Suppressed** and **History** (everything in the time range picked in the top bar). Each row shows the system, the check, the field, how far the reading deviated and since when. You can suppress or unsuppress an anomaly from its row when you hold the **Suppress anomalies** capability (the Responder role and above, or a team owning the system) and can see the system. Add `?system=<id>` to list one system's anomalies; the system page's **Anomalies** tab links here with it set (**All anomalies**).
-- **Rules** lists the detection settings per health check: whether a check has its own template, whether detection is on, a summary of the settings and the systems that override them. **Edit settings** opens the check's anomaly template in the health check editor.
+- **Rules** lists the detection settings per health check: whether a check has its own template, whether detection is on, a summary of the settings and the systems that override them. **Edit settings** opens the health check editor, where **Anomaly defaults** (under **More**) holds the check's settings for every system and each system's settings sheet holds its **Anomaly exceptions**. Both save with the editor's **Save**.
 
 The **Monitors** landing page shows how many anomalies are open.
 

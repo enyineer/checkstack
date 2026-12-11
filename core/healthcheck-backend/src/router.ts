@@ -408,7 +408,20 @@ export const createHealthCheckRouter = (opts: {
         id: r.qualifiedId, // Return fully qualified ID
         displayName: resolveText(r.strategy.label),
         description: resolveOptionalText(r.strategy.description),
+        icon: r.strategy.icon,
         category: (r.strategy.category ?? "other") as StrategyCategory,
+        templates: r.strategy.templates?.map((template) => ({
+          id: template.id,
+          label: resolveText(template.label),
+          description: resolveOptionalText(template.description),
+          icon: template.icon,
+          featured: template.featured,
+          config: template.config,
+          collectors: template.collectors.map((collector) => ({
+            collectorId: collector.collectorId,
+            config: collector.config,
+          })),
+        })),
         setupInstructions: r.strategy.setupInstructions,
         configSchema: toJsonSchema(r.strategy.config.schema),
         resultSchema: r.strategy.result
@@ -602,18 +615,20 @@ export const createHealthCheckRouter = (opts: {
         // A changed strategy config or collector list is re-checked against
         // the other checks (never against itself); an edit that touches
         // neither cannot create a duplicate.
-        const config =
+        const result =
           stored && (input.body.config || input.body.collectors)
             ? await guardedByDuplicateCheck({
                 strategyConfig: input.body.config ?? stored.config,
                 collectors: input.body.collectors ?? stored.collectors,
                 existingConfigurationId: input.id,
-                write: () => service.updateConfiguration(input.id, input.body),
+                write: () =>
+                  service.updateConfigurationDetailed(input.id, input.body),
               })
-            : await service.updateConfiguration(input.id, input.body);
-        if (!config) {
+            : await service.updateConfigurationDetailed(input.id, input.body);
+        if (!result) {
           throw notFound("Configuration");
         }
+        const config = result.configuration;
         // Diff the REDACTED before/after so no secret value enters the log.
         const redactedAfter = service.redactConfiguration(config);
         await logConfigChange({
@@ -652,6 +667,17 @@ export const createHealthCheckRouter = (opts: {
           action: "updated",
           configurationId: config.id,
         });
+        // Changed check-level defaults rewrote the inheriting assignments:
+        // run the same per-system side effects an assignment write runs
+        // (reschedule, status recompute, satellite resync, client refresh).
+        for (const rewrite of result.propagation.rewrites) {
+          await scheduleAndNotifyAssignment({
+            systemId: rewrite.systemId,
+            configurationId: config.id,
+            enabled: rewrite.enabled,
+            queueManager: context.queueManager,
+          });
+        }
         // The response goes back to the editor: keep it redacted like reads.
         return redactedAfter;
       },
@@ -897,6 +923,7 @@ export const createHealthCheckRouter = (opts: {
         includeLocal: input.body.includeLocal,
         notificationPolicy: input.body.notificationPolicy,
         recoverySeconds: input.body.recoverySeconds,
+        inherit: input.body.inherit,
       });
       await logConfigChange({
         user,
@@ -935,6 +962,7 @@ export const createHealthCheckRouter = (opts: {
             includeLocal: input.includeLocal,
             notificationPolicy: input.notificationPolicy,
             recoverySeconds: input.recoverySeconds,
+            inherit: input.inherit,
           }),
       });
       await logConfigChange({

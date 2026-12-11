@@ -56,8 +56,9 @@ const lookupConfigSchema = z.object({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Custom nameserver (optional). Supports templating, e.g. {{ environment.nameserver }}",
-    ),
+      "Name server to ask instead of the system default (optional). Supports templating, e.g. {{ environment.nameserver }}",
+    )
+    .meta({ title: "Name server" }),
 });
 
 export type LookupConfig = z.infer<typeof lookupConfigSchema>;

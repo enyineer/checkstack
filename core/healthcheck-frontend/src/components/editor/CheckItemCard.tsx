@@ -1,0 +1,154 @@
+import React from "react";
+import type { CollectorConfigEntry, CollectorDto } from "@checkstack/healthcheck-common";
+import {
+  Button,
+  DynamicForm,
+  healthcheckScriptContext,
+  listSecretFieldKeys,
+  type FormPart,
+  type TemplateCompletionProvider,
+} from "@checkstack/ui";
+import { useScriptPackageTypeAcquisition, useSdkTypeInjection } from "@checkstack/script-packages-frontend";
+import { useSecretNames } from "@checkstack/secrets-frontend";
+import { Trash2 } from "lucide-react";
+
+export interface CheckItemCardProps {
+  /**
+   * Which fields to show: `essential` (the card: header plus the fields the
+   * user must fill; reports validity for the WHOLE item) or `rest` (every
+   * other field, for the page's one "More options"). Default `essential`.
+   */
+  part?: FormPart;
+  entry: CollectorConfigEntry;
+  collectorDef: CollectorDto | undefined;
+  /**
+   * Edit: this entry's secret keys that HAVE a stored value. A blank secret
+   * input then means "keep it". `undefined` (older backend) marks every
+   * schema secret keep-existing; create passes `[]`.
+   */
+  storedSecretKeys: string[] | undefined;
+  onConfigChange: (config: Record<string, unknown>) => void;
+  onValidChange: (valid: boolean) => void;
+  onRemove: () => void;
+  /** Hide "Remove" (the only item, or read-only). */
+  removable: boolean;
+  readOnly: boolean;
+  showInlineErrors: boolean;
+  templatePreviewContext?: Record<string, unknown>;
+  templateCompletionProvider?: TemplateCompletionProvider;
+  /** Fingerprint of the strategy config, so cross-form pickers re-fetch. */
+  resolversDependencyKey: string;
+}
+
+/**
+ * One check item (collector) of "What to check": its config form with
+ * script context, secrets and package types. Its rules live in the Rules
+ * section; a script is tried with the page's one test panel ("Test now").
+ */
+export function CheckItemCard({
+  part = "essential",
+  entry,
+  collectorDef,
+  storedSecretKeys,
+  onConfigChange,
+  onValidChange,
+  onRemove,
+  removable,
+  readOnly,
+  showInlineErrors,
+  templatePreviewContext,
+  templateCompletionProvider,
+  resolversDependencyKey,
+}: CheckItemCardProps): React.ReactElement {
+  const { acquireTypes, acquireResetKey, importablePackages } = useScriptPackageTypeAcquisition();
+  const { sdkTypes, sdkTypesResetKey } = useSdkTypeInjection();
+  const { secretNames } = useSecretNames();
+  // Report through a ref: the parent's callback is new every render.
+  const onValidChangeRef = React.useRef(onValidChange);
+  onValidChangeRef.current = onValidChange;
+  const reportValid = React.useCallback((valid: boolean) => onValidChangeRef.current(valid), []);
+  // An item without a config schema is always valid.
+  React.useEffect(() => {
+    if (part === "essential" && !collectorDef?.configSchema) reportValid(true);
+  }, [part, collectorDef?.configSchema, reportValid]);
+
+  const scriptContext = collectorDef
+    ? healthcheckScriptContext({
+        collectorConfigSchema: collectorDef.configSchema,
+        customEnv: entry.config.env,
+        secretEnv: entry.config.secretEnv,
+      })
+    : undefined;
+  const label = collectorDef?.displayName ?? entry.collectorId;
+
+  const fields =
+    collectorDef?.configSchema && scriptContext ? (
+      <fieldset disabled={readOnly} className="min-w-0">
+        <DynamicForm
+          schema={collectorDef.configSchema}
+          value={entry.config}
+          onChange={onConfigChange}
+          // Validity covers the whole item: report it once, from the card.
+          {...(part === "essential" ? { onValidChange: reportValid } : {})}
+          part={part}
+          showInlineErrors={showInlineErrors}
+          idPrefix={`hc-item-${entry.id}`}
+          templatePreviewContext={templatePreviewContext}
+          resolversDependencyKey={resolversDependencyKey}
+          {...scriptContext}
+          // After the script context: the `environment.* / check.* / system.*`
+          // completion is wired ONLY to `x-templatable` fields.
+          templateCompletionProvider={templateCompletionProvider}
+          templatableFieldsOnly
+          secretNames={secretNames}
+          keepExistingSecretFields={storedSecretKeys ?? listSecretFieldKeys(collectorDef.configSchema)}
+          acquireTypes={acquireTypes}
+          acquireResetKey={acquireResetKey}
+          sdkTypes={sdkTypes}
+          sdkTypesResetKey={sdkTypesResetKey}
+          importablePackages={importablePackages}
+        />
+      </fieldset>
+    ) : null;
+
+  if (part === "rest") {
+    return (
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold">{label}</h4>
+        {fields}
+      </div>
+    );
+  }
+
+  return (
+    <article
+      id={`hc-item-${entry.id}`}
+      aria-label={label}
+      className="scroll-mt-20 space-y-4 rounded-md border border-border bg-surface-inset p-4"
+    >
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold">{label}</h3>
+          {collectorDef?.description && <p className="text-xs text-muted-foreground">{collectorDef.description}</p>}
+          {!collectorDef && (
+            <p className="text-xs text-status-down-text">
+              This check item&apos;s plugin is not installed. Remove it or install the plugin.
+            </p>
+          )}
+        </div>
+        {removable && !readOnly && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-destructive hover:text-destructive"
+            onClick={onRemove}
+            aria-label={`Remove ${label}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
+      </header>
+      {fields}
+    </article>
+  );
+}

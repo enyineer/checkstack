@@ -108,7 +108,12 @@ export function patternPreviewEnvelope({
             {
               kind: "stream",
               id: "samples",
-              label: "Matching lines",
+              // The backend returns at most a few samples; say so when the
+              // count is higher, or "Matches 6" sits over "3 lines".
+              label:
+                samples.length < matchCount
+                  ? `Example matches (${samples.length} of ${matchCount})`
+                  : "Matching lines",
               stream: "log",
               text: samples.map((sample) => sample.body).join("\n"),
             },

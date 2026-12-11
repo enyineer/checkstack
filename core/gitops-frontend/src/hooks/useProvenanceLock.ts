@@ -22,12 +22,14 @@ export const useProvenanceLock = (params: {
   // refuses edits to a managed entity.
   const {
     data: provenance,
-    isLoading,
+    isLoading: queryLoading,
     accessLoading,
   } = gitopsClient.getProvenance.useGatedQuery(
     { kind: params.kind, entityId: params.entityId ?? "" },
     { enabled: !!params.entityId },
   );
+  // No entity yet (a create page): nothing to look up, so never "loading".
+  const isLoading = !!params.entityId && (accessLoading || queryLoading);
 
   return {
     /** Whether this entity is managed by GitOps */
@@ -35,6 +37,6 @@ export const useProvenanceLock = (params: {
     /** Full provenance data (or null) */
     provenance,
     /** Whether the provenance query (or its access verdict) is still loading */
-    isLoading: accessLoading || isLoading,
+    isLoading,
   };
 };

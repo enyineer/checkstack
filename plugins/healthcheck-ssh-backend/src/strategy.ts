@@ -24,6 +24,7 @@ import {
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -76,7 +77,8 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
     .optional()
     .describe(
       "Optional pinned server host key fingerprint, e.g. SHA256:... as printed by `ssh-keygen -lf` (MD5 hex is also accepted). When set, the connection fails if the server presents a different host key. Leave empty to accept any host key.",
-    ),
+    )
+    .meta({ title: "Host key fingerprint" }),
 });
 
 export type SshConfig = z.infer<typeof sshConfigSchema>;
@@ -201,9 +203,19 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "ssh";
   transport = sshTransportPlugin;
-  label = "SSH health check";
-  description = "SSH server connectivity and command execution health check";
+  label = "SSH";
+  description = "Connect to a server over SSH and run a command";
   category = StrategyCategory.INFRASTRUCTURE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "ssh",
+      label: "SSH command",
+      description: "Run a command over SSH and check its exit code and output.",
+      icon: "SquareTerminal",
+      collectors: [{ collectorId: "healthcheck-ssh.command" }],
+    },
+  ];
 
   private sshClient: SshClient;
 

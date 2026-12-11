@@ -92,8 +92,8 @@ Then either point the check straight at that socket (`unix:///run/user/<uid>/pod
 2. Set:
    - **Endpoint** - `http://socket-proxy:2375` (the default), or your Podman socket path.
    - **Container** - the container name or ID to watch.
-3. Add the **Container status** and/or **Container stats** check items and any assertions (for example `running isTrue`, or `cpuPercent lessThan 90`).
-4. Choose where it runs: after saving, open the check's assignment to the system and its **Execution** panel. Leave **Run locally** on to execute on core, and/or enable a satellite on the target host under **Assigned satellites**.
+3. Add the **Container status** and/or **Container stats** check items (**Also check**) and any rules (for example `running isTrue`, or `cpuPercent lessThan 90`).
+4. Choose where it runs under **Where it runs > Locations**: leave **Local (the Checkstack server)** ticked to execute on core, and/or tick a satellite on the target host.
 
 > [!IMPORTANT]
 > If your core runs as several pods across different hosts, a core-local container check runs on whichever pod picks up the job. Point the endpoint at a proxy that resolves to one specific host, or assign the check to a satellite, so it always inspects the host you mean.

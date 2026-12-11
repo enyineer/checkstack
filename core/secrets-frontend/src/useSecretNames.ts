@@ -14,12 +14,14 @@ export function useSecretNames(): {
   isLoading: boolean;
 } {
   const client = usePluginClient(SecretsApi);
-  const query = client.listSecretNames.useQuery(undefined, {
+  // Gated: a caller without secret read (e.g. a team-scoped script author with
+  // no role) gets no suggestions instead of a guaranteed 403.
+  const query = client.listSecretNames.useGatedQuery(undefined, {
     // Names change rarely; cache generously.
     staleTime: 60 * 1000,
   });
   return {
     secretNames: query.data ?? [],
-    isLoading: query.isLoading,
+    isLoading: query.isLoading || query.accessLoading,
   };
 }

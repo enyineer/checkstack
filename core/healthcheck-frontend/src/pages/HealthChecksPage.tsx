@@ -15,6 +15,7 @@ import {
   healthCheckAccess,
   healthCheckResourceTypes,
   healthStatusAlertType,
+  healthChecksIndexLegacyTarget,
   pluginMetadata as healthcheckPluginMetadata,
 } from "@checkstack/healthcheck-common";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -31,7 +32,6 @@ import {
 } from "../components/healthCheckFacets";
 import { FirstCheckWizard } from "../components/FirstCheckWizard";
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
-import { PlatformDefaultsPanel } from "../components/PlatformDefaultsPanel";
 import {
   Button,
   useConfirm,
@@ -83,15 +83,16 @@ type ConfigurationsQueryData = {
 };
 
 /**
- * The Health checks index (Monitors > Health checks) with three tabs:
+ * The Health checks index (Monitors > Health checks) with two tabs:
  *
  * - Checks: every check with its current status (worst over the systems it
  *   runs on, in the selected environment), for anyone who may read checks.
  *   Read-only callers get the secret-redacted list and no row actions.
  * - Runs: the run history across checks (manage capability).
- * - Configure: platform-wide notification defaults (global manage).
  *
- * `/health-checks/runs` opens the Runs tab; Configure is `?tab=configure`.
+ * `/health-checks/runs` opens the Runs tab. The platform notification
+ * defaults live in Settings > Platform > Health checks; the old
+ * `?tab=configure` redirects there.
  */
 const HealthChecksPageContent = ({
   routeTab,
@@ -142,17 +143,13 @@ const HealthChecksPageContent = ({
   const { allowed: canManage } = accessApi.useProcedureAccess(
     HealthCheckApi.contract.createConfiguration,
   );
-  const { allowed: canConfigure } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.setPlatformNotificationDefaults,
-  );
   const scope = useGlobalScope();
 
   const visibleTabs = useMemo(() => {
     const tabs = new Set<HealthCheckTab>(["checks"]);
     if (canManageSurface) tabs.add("runs");
-    if (canConfigure) tabs.add("configure");
     return tabs;
-  }, [canManageSurface, canConfigure]);
+  }, [canManageSurface]);
   const tab = healthCheckTabFromSearch({
     searchParams,
     fallback: routeTab,
@@ -163,9 +160,15 @@ const HealthChecksPageContent = ({
       navigate(resolveRoute(healthcheckRoutes.routes.history));
       return;
     }
-    const base = resolveRoute(healthcheckRoutes.routes.config);
-    navigate(next === "configure" ? `${base}?tab=configure` : base);
+    navigate(resolveRoute(healthcheckRoutes.routes.config));
   };
+
+  // The former Configure tab moved to Settings: a canonical page always wins
+  // over a redirect rule, so the page forwards `?tab=configure` itself.
+  useEffect(() => {
+    const target = healthChecksIndexLegacyTarget({ search: searchParams });
+    if (target) navigate(target, { replace: true });
+  }, [searchParams, navigate]);
 
   // Delete modal state
   const confirm = useConfirm();
@@ -244,16 +247,16 @@ const HealthChecksPageContent = ({
   // Current per-check status: one bulk read over the visible systems, rolled
   // up per check (worst status across its systems) in the selected
   // environment.
-  // The matrix is a STATUS read (`healthcheck.status.read` globally, or a team
-  // grant on a system: `parentRecord`), a different gate from the
-  // configuration list this page is gated on: without it the status column is
-  // simply absent instead of a guaranteed-403 call.
-  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.getBulkSystemHealthMatrix,
-  );
-  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
+  // The matrix is a STATUS read (`healthcheck.status.read`, keyed by system),
+  // a different rule from the configuration list this page is gated on. The
+  // gate is derived from the procedure, so a team-scoped user (a grant on some
+  // systems, no global rule) gets the statuses of the systems they can read;
+  // a caller with neither gets no status column instead of a 403. A global-only
+  // `useAccess` check here hid every status (and the Systems count) from team
+  // users.
+  const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useGatedQuery(
     { systemIds },
-    { enabled: canReadStatus && systemIds.length > 0 },
+    { enabled: systemIds.length > 0 },
   );
   const rollups = useMemo(
     () =>
@@ -405,8 +408,8 @@ const HealthChecksPageContent = ({
     if (confirmed) deleteMutation.mutate({ id });
   };
 
-  // Guided "create your first check" flow (new system + HTTP check + assignment
-  // in one go), surfaced from the empty state for new operators.
+  // The quick start: a type, its essential fields and an optional system,
+  // then the full editor (or create and start right away).
   const [isWizardOpen, setIsWizardOpen] = useState(false);
 
   const pausedIds = useMemo(
@@ -427,7 +430,13 @@ const HealthChecksPageContent = ({
           {tab === "checks" && (
           <>
             {canManage && (
-              <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
+              // The shorter path, kept quiet next to the one primary
+              // "Create check" so the two do not read as duplicates.
+              <Button
+                variant="ghost"
+                onClick={() => setIsWizardOpen(true)}
+                title="The shorter way: pick what to check and the essentials, then open the editor or create and start it"
+              >
                 <Sparkles className="mr-2 h-4 w-4" /> Quick start
               </Button>
             )}
@@ -471,9 +480,6 @@ const HealthChecksPageContent = ({
                 : undefined,
             },
             ...(visibleTabs.has("runs") ? [{ id: "runs", label: "Runs" }] : []),
-            ...(visibleTabs.has("configure")
-              ? [{ id: "configure", label: "Configure" }]
-              : []),
           ]}
           activeTab={tab}
           onTabChange={changeTab}
@@ -482,10 +488,6 @@ const HealthChecksPageContent = ({
 
       <TabPanel id="runs" activeTab={tab}>
         <HealthCheckRunsPanel />
-      </TabPanel>
-
-      <TabPanel id="configure" activeTab={tab}>
-        <PlatformDefaultsPanel />
       </TabPanel>
 
       <TabPanel id="checks" activeTab={tab} className="space-y-4">
@@ -516,12 +518,17 @@ const HealthChecksPageContent = ({
         empty={
         <ListEmptyState
           resource="health checks"
-          description="The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you."
+          description="Create your first check with the quick start: pick what to check and fill in only the essentials. Then fine-tune it in the editor, or pick a system and create and start it right away."
           actions={
             canManage ? (
-              <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" /> Create your first check
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => setIsWizardOpen(true)}>
+                  <Sparkles className="mr-2 h-4 w-4" /> Create your first check
+                </Button>
+                <Button variant="ghost" onClick={handleCreate}>
+                  Open the full editor
+                </Button>
+              </div>
             ) : undefined
           }
         />
@@ -566,11 +573,7 @@ const HealthChecksPageContent = ({
       </QueryBoundary>
       </TabPanel>
 
-      <FirstCheckWizard
-        open={isWizardOpen}
-        onOpenChange={setIsWizardOpen}
-        onCreated={() => void configurationsQuery.refetch()}
-      />
+      <FirstCheckWizard open={isWizardOpen} onOpenChange={setIsWizardOpen} />
     </PageLayout>
   );
 };
@@ -583,7 +586,7 @@ function RunsRoute() {
   return <HealthChecksPageContent routeTab="runs" />;
 }
 
-/** `/health-checks`: the index, Checks tab (or `?tab=configure`). */
+/** `/health-checks`: the index, Checks tab. */
 export const HealthChecksPage = wrapInSuspense(ChecksRoute);
 
 /** `/health-checks/runs`: the same index, opened on the Runs tab. */

@@ -103,6 +103,66 @@ describe("ExecuteCollector", () => {
       expect(failedWanted).toBeNull();
     });
 
+    // Regression (exit code is a metric): `exit 3` is a SUCCESSFUL collection
+    // with `exitCode: 3`. The run is graded by the rules: the collector's own
+    // default rule `exitCode equals 0` fails it, an `exitCode equals 3` rule
+    // passes it.
+    it("exit 3 is a successful collection; the default `exitCode equals 0` rule fails the run", async () => {
+      const collector = new ExecuteCollector();
+      const client = createMockClient({ exitCode: 3, stdout: "degraded" });
+
+      const result = await collector.execute({
+        config: { script: "echo degraded; exit 3", timeout: 5000 },
+        client,
+        pluginId: "test",
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.result.exitCode).toBe(3);
+      expect(result.result.success).toBe(false);
+      expect(result.result.timedOut).toBe(false);
+      expect(result.result.stdout).toBe("degraded");
+
+      // The collector's own default rule is `exitCode equals 0`.
+      expect(collector.resultContract.defaults).toHaveLength(1);
+      const defaultFailure = firstRuleFailure({
+        rules: collector.resultContract.defaults,
+        result: result.result,
+      });
+      expect(defaultFailure).not.toBeNull();
+
+      const explicitZero = firstRuleFailure({
+        rules: [{ field: "exitCode", operator: "equals", value: 0 }],
+        result: result.result,
+      });
+      expect(explicitZero).not.toBeNull();
+
+      const wantsThree = firstRuleFailure({
+        rules: [{ field: "exitCode", operator: "equals", value: 3 }],
+        result: result.result,
+      });
+      expect(wantsThree).toBeNull();
+    });
+
+    // A script that could not be spawned is a transport failure: the runner
+    // error propagates as the collector `error`.
+    it("hard-fails the collector when the script cannot be spawned", async () => {
+      const collector = new ExecuteCollector();
+      const client = createMockClient({
+        exitCode: -1,
+        error: "spawn sh ENOENT",
+      });
+
+      const result = await collector.execute({
+        config: { script: "true", timeout: 5000 },
+        client,
+        pluginId: "test",
+      });
+
+      expect(result.error).toBe("spawn sh ENOENT");
+      expect(result.result.success).toBe(false);
+    });
+
     // A timeout IS a transport failure: the script could not complete. The
     // collector must surface it as an `error`.
     it("hard-fails the collector on a timeout (transport failure)", async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { StepTestResult } from "@checkstack/automation-common";
 import {
+  hasOwnScriptTest,
   describeStepTestResult,
   initialStepTestContextText,
   parseStepTestContext,
@@ -90,5 +91,32 @@ describe("stepTestEnvelope", () => {
     });
     expect(envelope.verdict).toBe("failed");
     expect(envelope.sections[0]?.label).toBe("Output (rejected, not recorded)");
+  });
+});
+
+describe("hasOwnScriptTest", () => {
+  // Regression: the webhook action's body is a multi-type editor
+  // (x-editor-types) and that alone hid "Test this step".
+  it("is false for an action whose only code-like field is a multi-type body", () => {
+    const webhook = {
+      properties: {
+        url: { type: "string" },
+        body: { type: "string", "x-editor-types": ["raw", "json", "yaml", "xml", "formdata"] },
+      },
+    };
+    expect(hasOwnScriptTest(webhook)).toBe(false);
+  });
+
+  it("is true for a script action", () => {
+    const script = {
+      properties: {
+        script: { type: "string", "x-editor-types": ["typescript"], "x-script-testable": true },
+      },
+    };
+    expect(hasOwnScriptTest(script)).toBe(true);
+  });
+
+  it("is false without properties", () => {
+    expect(hasOwnScriptTest({})).toBe(false);
   });
 });

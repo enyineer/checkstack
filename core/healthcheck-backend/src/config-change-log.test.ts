@@ -41,6 +41,16 @@ describe("buildConfigDiff", () => {
     ]);
   });
 
+  it("reports a check-level assignment defaults change by path", () => {
+    const changes = buildConfigDiff({
+      before: base,
+      after: { ...base, assignmentDefaults: { recoverySeconds: 300 } },
+    });
+    expect(changes.map((change) => change.path)).toEqual([
+      "assignmentDefaults.recoverySeconds",
+    ]);
+  });
+
   it("is empty for an unchanged configuration and ignores collector order", () => {
     expect(
       buildConfigDiff({

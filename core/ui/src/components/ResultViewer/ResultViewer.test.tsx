@@ -80,9 +80,24 @@ describe("ResultViewer", () => {
     expect(status.getAttribute("aria-posinset")).toBe("1");
     // Failing value is linked to its rule sentence.
     const describedBy = status.getAttribute("aria-describedby")!;
-    expect(document.getElementById(describedBy)?.textContent).toContain("should be");
+    expect(document.getElementById(describedBy)?.textContent).toContain("Field data.status in the body is");
     // Exactly one row is a tab stop (roving tabindex).
     expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it("leads a labelled field with its label and keeps the key secondary", () => {
+    // Regression: rows read "statusCode (Status code)", camelCase first.
+    const metrics: ResultEnvelope = {
+      verdict: "passed",
+      summary: "Status code is 200",
+      sections: [
+        { kind: "value", id: "metrics", label: "Metrics", value: { statusCode: 200 } },
+      ],
+      assertable: [{ field: "statusCode", label: "Status code", kind: "number", sectionId: "metrics" }],
+    };
+    const { getAllByRole } = render(<ResultViewer result={metrics} />);
+    const row = getAllByRole("treeitem").find((item) => item.dataset.path === "$.statusCode")!;
+    expect(row.textContent).toMatch(/^Status code\s*\(statusCode\): 200$/);
   });
 
   it("collapses and expands with the arrow keys", () => {
@@ -95,10 +110,16 @@ describe("ResultViewer", () => {
     expect(getAllByRole("treeitem")).toHaveLength(1);
   });
 
-  it("picks scalar values in pick mode with a descriptive button", () => {
+  it("opens a popover with the suggested rule on click, and adds it with Add rule", () => {
     const onPick = mock();
-    const { getByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
-    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }));
+    const { getByRole, getByText } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    const value = getByRole("button", { name: 'Add rule for $.data.status, value "down", text' });
+    expect(value.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(value);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(value.getAttribute("aria-expanded")).toBe("true");
+    expect(getByText('Field data.status is "down"')).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
     expect(onPick).toHaveBeenCalledWith({
       sectionId: "body",
       path: "$.data.status",
@@ -107,12 +128,54 @@ describe("ResultViewer", () => {
     });
   });
 
-  it("picks the focused value with Enter", () => {
+  it("uses the host's describePick sentence in the popover", () => {
+    const { getByRole, getByText } = render(
+      <ResultViewer
+        result={jsonResult}
+        mode="pick"
+        onPick={() => {}}
+        describePick={(pick) => `Status should stay ${JSON.stringify(pick.value)}`}
+      />,
+    );
+    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }));
+    expect(getByText('Status should stay "down"')).toBeTruthy();
+  });
+
+  it("adds the rule directly on Shift+click", () => {
     const onPick = mock();
-    const { getAllByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    const { getByRole, queryByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }), { shiftKey: true });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.status", value: "down" }));
+    expect(queryByRole("button", { name: "Add rule" })).toBeNull();
+  });
+
+  it("opens the popover of the focused value with Enter, and adds directly with Shift+Enter", () => {
+    const onPick = mock();
+    const { getAllByRole, getByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
     const count = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
     fireEvent.keyDown(count, { key: "Enter" });
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+    expect(onPick).not.toHaveBeenCalled();
+    expect(getByRole("button", { name: "Add rule" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    const again = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
+    fireEvent.keyDown(again, { key: "Enter", shiftKey: true });
+    expect(onPick).toHaveBeenCalledTimes(2);
+    expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+  });
+
+  it("is an ARIA tree with one tab stop and levels", () => {
+    const { getByRole, getAllByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={() => {}} />);
+    expect(getByRole("tree")).toBeTruthy();
+    const items = getAllByRole("treeitem");
+    expect(items.filter((item) => item.getAttribute("tabindex") === "0")).toHaveLength(1);
+    const data = items.find((item) => item.dataset.path === "$.data")!;
+    expect(data.getAttribute("aria-level")).toBe("1");
+    expect(data.getAttribute("aria-expanded")).toBe("true");
+    const status = items.find((item) => item.dataset.path === "$.data.status")!;
+    expect(status.getAttribute("aria-level")).toBe("2");
+    fireEvent.keyDown(data, { key: "ArrowDown" });
+    expect(getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.status")!.getAttribute("tabindex")).toBe("0");
   });
 
   it("filters by JSONPath and reports the match count", () => {
@@ -204,6 +267,18 @@ describe("ResultViewer", () => {
     expect(getByLabelText("Transport stages")).toBeTruthy();
     expect(getByText("ECONNREFUSED 10.0.0.1:443")).toBeTruthy();
     expect(getByText(": not reached")).toBeTruthy();
+  });
+});
+
+describe("ResultViewer header in a narrow panel", () => {
+  it("lets the summary wrap onto its own line instead of collapsing", () => {
+    // Regression: in the automation step test and the health check Test panel
+    // the summary shrank to "S…" (flex-1 = basis 0) next to the buttons. A
+    // fixed basis makes the wrapping header move it to its own line.
+    const { getByTestId } = render(<ResultViewer result={jsonResult} />);
+    const summary = getByTestId("result-summary");
+    expect(summary.className).toContain("basis-48");
+    expect(summary.className).not.toContain("flex-1");
   });
 });
 

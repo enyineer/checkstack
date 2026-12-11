@@ -16,6 +16,7 @@ import {
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -49,8 +50,9 @@ export const dnsConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Custom nameserver (optional). Supports templating, e.g. {{ environment.nameserver }}",
-    ),
+      "Name server to ask instead of the system default (optional). Supports templating, e.g. {{ environment.nameserver }}",
+    )
+    .meta({ title: "Name server" }),
 });
 
 export type DnsConfig = z.infer<typeof dnsConfigSchema>;
@@ -209,9 +211,19 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
 > {
   id = "dns";
   transport = dnsTransportPlugin;
-  label = "DNS health check";
-  description = "DNS record resolution with response validation";
+  label = "DNS";
+  description = "Look up DNS records and check the answers";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "dns",
+      label: "DNS lookup",
+      description: "Resolve a DNS record and check the answer.",
+      icon: "Search",
+      collectors: [{ collectorId: "healthcheck-dns.lookup" }],
+    },
+  ];
 
   private resolverFactory: ResolverFactory;
 

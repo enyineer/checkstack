@@ -1,6 +1,7 @@
 import React from "react";
 import { LabelWithHelp, type FieldHelpContent } from "../FieldHelp";
 import { Textarea } from "../Textarea";
+import { MarkdownBlock } from "../Markdown";
 // Deep package specifier (not "../CodeEditor"): routes the CodeEditor value
 // through the Module Federation shared singleton (see core/ui/src/index.ts).
 import {
@@ -34,7 +35,13 @@ import type {
   ScriptTestRenderer,
   ShellEnvVar,
 } from "./types";
-import { pickStarterForEmptyField } from "./starterTemplateSelector";
+import {
+  applyStarterChoice,
+  codeFieldDescriptionMode,
+  canOfferStarterChoices,
+  pickStarterForEmptyField,
+  starterChoicesFor,
+} from "./starterTemplateSelector";
 
 export interface MultiTypeEditorFieldProps {
   /** Unique identifier for the field */
@@ -297,19 +304,92 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // Only show dropdown if there's more than one type
   const showDropdown = editorTypes.length > 1;
 
+  // Named starters ("Return success", "Fetch a URL", ...) for the current
+  // language. The menu is an action, not a state: it always shows its
+  // placeholder. Replacing a script the user wrote offers an inline Undo.
+  const starterChoices = React.useMemo(
+    () => starterChoicesFor({ selectedType, starterTemplates }),
+    [selectedType, starterTemplates],
+  );
+  const showStarterChoices = canOfferStarterChoices({
+    value,
+    choices: starterChoices,
+  });
+  const [starterUndo, setStarterUndo] = React.useState<
+    { label: string; appliedContent: string; undoValue: string } | undefined
+  >();
+  // The Undo notice lasts only while the editor still holds the starter it
+  // replaced the script with: the first edit makes the change the user's.
+  const activeStarterUndo =
+    starterUndo && starterUndo.appliedContent === value ? starterUndo : undefined;
+  const handleStarterPick = (choiceId: string) => {
+    const applied = applyStarterChoice({
+      value,
+      choices: starterChoices,
+      choiceId,
+    });
+    if (!applied) return;
+    onChange(applied.content);
+    setStarterUndo(
+      applied.undoValue === undefined
+        ? undefined
+        : {
+            label: applied.label,
+            appliedContent: applied.content,
+            undoValue: applied.undoValue,
+          },
+    );
+  };
+
+  const descriptionMode = codeFieldDescriptionMode({ selectedType });
+
   return (
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <LabelWithHelp htmlFor={id} help={help} subject={label}>
             {label} {isRequired && "*"}
           </LabelWithHelp>
-          {description && (
+          {description && descriptionMode === "inline" && (
             <p className="text-sm text-muted-foreground mt-0.5">
               {description}
             </p>
           )}
+          {description && descriptionMode === "collapsed" && (
+            <details className="group mt-1 text-sm">
+              <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                How scripts work
+              </summary>
+              <div className="mt-2 rounded-md border border-border bg-surface-inset p-3 text-muted-foreground">
+                <MarkdownBlock size="sm">{description}</MarkdownBlock>
+              </div>
+            </details>
+          )}
         </div>
+        {showStarterChoices && (
+          <Select value="" onValueChange={handleStarterPick}>
+            <SelectTrigger
+              className="w-[200px] min-w-0 shrink h-8 text-xs [&>span]:truncate"
+              aria-label={`Start ${label} from a template`}
+            >
+              <SelectValue placeholder="Start from a template..." />
+            </SelectTrigger>
+            <SelectContent>
+              {starterChoices.map((choice) => (
+                <SelectItem key={choice.id} value={choice.id}>
+                  <span className="flex flex-col">
+                    <span>{choice.label}</span>
+                    {choice.description && (
+                      <span className="text-xs text-muted-foreground">
+                        {choice.description}
+                      </span>
+                    )}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {showDropdown && (
           <Select value={selectedType} onValueChange={handleTypeChange}>
             <SelectTrigger className="w-[130px] h-8 text-xs">
@@ -325,6 +405,27 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
           </Select>
         )}
       </div>
+
+      {activeStarterUndo && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-inset px-3 py-1.5 text-xs"
+        >
+          <span className="min-w-0 truncate text-muted-foreground">
+            Replaced your script with &quot;{activeStarterUndo.label}&quot;.
+          </span>
+          <button
+            type="button"
+            className="shrink-0 font-medium text-primary hover:underline"
+            onClick={() => {
+              onChange(activeStarterUndo.undoValue);
+              setStarterUndo(undefined);
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
 
       {/* Render appropriate editor based on selected type */}
       {selectedType === "none" && (

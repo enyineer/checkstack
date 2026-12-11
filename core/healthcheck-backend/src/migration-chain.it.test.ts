@@ -79,13 +79,13 @@ describe.skipIf(!isIntegrationEnabled())("healthcheck migration chain (real Post
       await testDb?.dispose();
     });
 
-    it("applies every migration, the last one being 0026", async () => {
+    it("applies every migration, 0026 right after 0025", async () => {
       const { rows } = await testDb.pool.query<{ n: string }>(
         `SELECT count(*)::text AS n FROM "${testDb.schema}"."__drizzle_migrations"`,
       );
       expect(Number(rows[0]?.n)).toBe(journal.entries.length);
-      expect(journal.entries.at(-1)?.tag).toBe(NEXT_TAG);
-      expect(journal.entries.at(-2)?.tag).toBe(PREVIOUS_TAG);
+      const previousIndex = journal.entries.findIndex((entry) => entry.tag === PREVIOUS_TAG);
+      expect(journal.entries[previousIndex + 1]?.tag).toBe(NEXT_TAG);
     });
 
     it("holds both sides' schema: recovery_seconds and the run-capture table", async () => {
