@@ -4,7 +4,28 @@
  * what a rule would extract); anything else is a plain text search.
  */
 import { extractErrorMessage, queryJsonPath } from "@checkstack/common";
-import type { TreeRow } from "./tree.logic";
+import { countNodes, isContainer, type TreeRow } from "./tree.logic";
+
+/**
+ * Nodes (root included) at which a value is big enough to need the filter
+ * bar. Below it every field is in view at a glance, and an empty "Filter:
+ * $.data.items[*].id" box over five numbers is noise.
+ */
+export const FILTER_MIN_NODES = 16;
+
+/**
+ * Offer the filter bar only for a LARGE or NESTED value: at least
+ * {@link FILTER_MIN_NODES} nodes, or a non-empty container inside a
+ * container (a list of objects, an object of objects). A flat handful of
+ * fields never gets one.
+ */
+export function shouldOfferFilter({ value }: { value: unknown }): boolean {
+  if (!isContainer(value) || typeof value !== "object" || value === null) return false;
+  if (countNodes({ value, cap: FILTER_MIN_NODES }) >= FILTER_MIN_NODES) return true;
+  return Object.values(value).some(
+    (child) => isContainer(child) && typeof child === "object" && child !== null && Object.keys(child).length > 0,
+  );
+}
 
 export type FilterResult =
   | { kind: "none" }

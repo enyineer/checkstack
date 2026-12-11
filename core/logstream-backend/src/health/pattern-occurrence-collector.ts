@@ -26,6 +26,7 @@ import {
   mergeAverage,
   mergeMinMax,
   configString,
+  quoteInstanceValue,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -35,6 +36,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
+  healthResultString,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
@@ -48,7 +50,7 @@ import {
   type LogStreamHealthClient,
 } from "./strategy";
 import type { PatternAlertCounter } from "./pattern-alerts";
-import { buildPatternOccurrence } from "./window";
+import { buildPatternOccurrence, patternEvidence } from "./window";
 
 
 export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
@@ -120,6 +122,32 @@ const patternOccurrenceResultSchema = healthResultSchema({
       "creation when the pattern has never been seen, so an assertion like " +
       "`minutesSinceLastSeen > 60` (pattern went quiet) is meaningful from creation.",
   ),
+  // Evidence for a failed run: WHICH pattern, and the line it last matched.
+  // Optional, so runs stored before these fields still parse.
+  pattern: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Pattern",
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe("The pattern's template, `<*>` marking each variable part."),
+  lastMatchedLine: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Latest matching line",
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe(
+      "The latest log line the pattern matched (credentials redacted, at most " +
+        "500 characters). Absent while the pattern has never matched.",
+    ),
+  lastMatchedAt: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Last matched at",
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe("When the pattern last matched a line (ISO 8601). Absent while it never did."),
 });
 
 export type PatternOccurrenceResultShape = z.infer<
@@ -163,6 +191,9 @@ export const patternOccurrenceResultContract = defineCollectorResult({
   assertable: {
     occurrenceCount: { label: "Occurrences", kind: "number" },
     minutesSinceLastSeen: { label: "Time since last seen", kind: "duration", unit: "min" },
+    pattern: { label: "Pattern", kind: "string" },
+    lastMatchedLine: { label: "Latest matching line", kind: "string" },
+    lastMatchedAt: { label: "Last matched at", kind: "string" },
   },
 });
 
@@ -268,23 +299,37 @@ export class PatternOccurrenceCollector
     const { reader } = client;
     // Include the in-progress minute (`readTo`) so a pattern burst seconds into
     // the current minute counts immediately (see WindowBounds).
-    const [occurrenceCount, lastSeenAt] = await Promise.all([
+    const [occurrenceCount, detail] = await Promise.all([
       reader.readPatternOccurrence({
         patternId: config.patternId,
         from,
         to: readTo,
       }),
-      reader.readPatternLastSeenAt({ patternId: config.patternId }),
+      reader.readPatternDetail({ patternId: config.patternId }),
     ]);
 
-    const result = buildPatternOccurrence({
-      occurrenceCount,
-      now,
-      lastSeenAt,
-      streamCreatedAt: reader.streamCreatedAt,
-    });
+    const result = {
+      ...buildPatternOccurrence({
+        occurrenceCount,
+        now,
+        lastSeenAt: detail?.lastSeenAt ?? null,
+        streamCreatedAt: reader.streamCreatedAt,
+      }),
+      ...patternEvidence({ detail }),
+    };
 
     return { result };
+  }
+
+  /** `“Player <*> was kicked” pattern`, from the template the run read. */
+  describeInstance({
+    result,
+  }: {
+    config: PatternOccurrenceConfig | undefined;
+    result: PatternOccurrenceResultShape | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: result?.pattern, max: 64 });
+    return quoted ? `${quoted} pattern` : undefined;
   }
 
   mergeResult(

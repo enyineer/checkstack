@@ -125,6 +125,88 @@ export function ruleSentence(input: RuleSentenceInput): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
+/**
+ * What a rule expected, worded to follow "expected" in a failure line
+ * ("expected less than 1", "expected 200", "expected to contain \"ok\"").
+ */
+const EXPECTED_PHRASES: Record<RuleOperator, string> = {
+  equals: "",
+  notEquals: "not",
+  lessThan: "less than",
+  lessThanOrEqual: "at most",
+  greaterThan: "greater than",
+  greaterThanOrEqual: "at least",
+  contains: "to contain",
+  notContains: "not to contain",
+  startsWith: "to start with",
+  endsWith: "to end with",
+  matches: "to match the pattern",
+  notMatches: "not to match the pattern",
+  includes: "to include",
+  notIncludes: "not to include",
+  lengthEquals: "this many items:",
+  lengthGreaterThan: "more items than",
+  lengthLessThan: "fewer items than",
+  exists: "to be present",
+  notExists: "to be absent",
+  isNull: "null",
+  isNotNull: "not null",
+  isEmpty: "empty",
+  isNotEmpty: "not empty",
+  isTrue: "true",
+  isFalse: "false",
+};
+
+/** "expected less than 1", "expected 200 ms", "expected to be present". */
+export function expectedPhrase({
+  operator,
+  value,
+  unit,
+  expectedType,
+}: {
+  operator: RuleOperator;
+  value?: unknown;
+  unit?: string;
+  expectedType?: RuleExpectedType;
+}): string {
+  const shown =
+    value === undefined || isValuelessOperator(operator)
+      ? ""
+      : ruleValueText({ value, unit, expectedType });
+  return ["expected", EXPECTED_PHRASES[operator], shown].filter((part) => part.length > 0).join(" ");
+}
+
+/** Input of {@link ruleFailureClause}. */
+export interface RuleFailureClauseInput extends RuleSentenceInput {
+  /**
+   * The observed value as display text (strings JSON-quoted), as a run stores
+   * it. Absent when nothing was read.
+   */
+  actual?: string;
+  /** Why the rule did not hold: `notFound` reads as "missing". */
+  reason?: string;
+}
+
+/**
+ * A failed rule as one plain clause, in the field's label (never its key):
+ * "occurrences 1, expected less than 1", "status code 500, expected 200",
+ * "response time 812 ms, expected less than 500 ms", "field data.ok in the
+ * response body is missing, expected true". Lower-case, so a caller can put
+ * the check item's name in front ("HTTP request: status code 500, ...").
+ */
+export function ruleFailureClause(input: RuleFailureClauseInput): string {
+  const subject = lowerLabel(ruleSubject(input));
+  const expected = expectedPhrase(input);
+  if (input.reason === "notFound" || input.actual === undefined) {
+    return `${subject} is missing, ${expected}`;
+  }
+  const numeric = NUMERIC_TEXT.test(input.actual);
+  let actual = input.actual;
+  if (actual.length > MAX_SHOWN_VALUE) actual = `${actual.slice(0, MAX_SHOWN_VALUE - 1)}…`;
+  const shown = input.unit && numeric ? `${actual} ${input.unit}` : actual;
+  return `${subject} ${shown}, ${expected}`;
+}
+
 const NICE_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
 /** The smallest "round" number (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^n) at or above `value`. */

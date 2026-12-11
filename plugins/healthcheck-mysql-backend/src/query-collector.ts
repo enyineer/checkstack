@@ -13,6 +13,8 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   MAX_COMMAND_CHARS,
+  quoteInstanceValue,
+  firstScriptLine,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -168,6 +170,17 @@ export class QueryCollector implements CollectorStrategy<
   supportedPlugins = [mysqlTransportPlugin];
 
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: QueryConfig | undefined;
+    result: QueryResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.query }) });
+    return quoted ? `Query ${quoted}` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: queryConfigSchema });
   result = new Versioned({ version: 1, schema: queryResultSchema });

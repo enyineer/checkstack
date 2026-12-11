@@ -1,5 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { filterSummary, runFilter, stepMatch, textMatchLines, textMatchRows } from "./filter.logic";
+import {
+  filterSummary,
+  runFilter,
+  shouldOfferFilter,
+  stepMatch,
+  textMatchLines,
+  textMatchRows,
+} from "./filter.logic";
 import { allContainerPaths, flattenVisible } from "./tree.logic";
 
 const value = { data: { items: [{ id: "a1" }, { id: "b2" }], status: "ok" } };
@@ -54,5 +61,23 @@ describe("stepMatch", () => {
     expect(stepMatch({ matches, current: 2, backwards: false })).toBe(0);
     expect(stepMatch({ matches, current: 0, backwards: true })).toBe(2);
     expect(stepMatch({ matches: [], current: 0, backwards: false })).toBe(-1);
+  });
+});
+
+describe("shouldOfferFilter", () => {
+  it("leaves a flat handful of fields without a filter", () => {
+    expect(shouldOfferFilter({ value: { occurrenceCount: 1, minutesSinceLastSeen: 3, pattern: "x" } })).toBe(false);
+    expect(shouldOfferFilter({ value: 42 })).toBe(false);
+    expect(shouldOfferFilter({ value: { empty: {} } })).toBe(false);
+  });
+
+  it("offers it for nested values", () => {
+    expect(shouldOfferFilter({ value })).toBe(true);
+    expect(shouldOfferFilter({ value: [{ id: 1 }] })).toBe(true);
+  });
+
+  it("offers it for many fields", () => {
+    const many = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`f${index}`, index]));
+    expect(shouldOfferFilter({ value: many })).toBe(true);
   });
 });

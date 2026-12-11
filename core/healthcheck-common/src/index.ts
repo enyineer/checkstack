@@ -12,6 +12,7 @@ export * from "./zod-health-result";
 export * from "./check-item-grade";
 export * from "./check-type-label";
 export * from "./run-envelope";
+export * from "./run-explanation";
 export * from "./result-viewers";
 export * from "./strategy-category";
 export * from "./slots";

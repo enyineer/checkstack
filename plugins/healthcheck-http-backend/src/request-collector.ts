@@ -18,6 +18,7 @@ import {
   MAX_LIST_ENTRIES,
   MAX_REQUEST_BODY_CHARS,
   MAX_TIMEOUT_MS,
+  urlForInstanceName,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -295,6 +296,18 @@ export class RequestCollector implements CollectorStrategy<
   supportedPlugins = [httpTransportPlugin];
 
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: RequestConfig | undefined;
+    result: RequestResult | undefined;
+  }): string | undefined {
+    const url = urlForInstanceName({ url: config?.url });
+    if (!config || !url) return undefined;
+    return `${config.method ?? "GET"} ${url}`;
+  }
 
   config = new Versioned({ version: 1, schema: requestConfigSchema });
   result = new Versioned({ version: 1, schema: requestResultSchema });

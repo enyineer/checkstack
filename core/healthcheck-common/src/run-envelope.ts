@@ -10,7 +10,6 @@ import {
   TransportStageIdSchema,
   transportStageSteps,
   type AssertableFieldDto,
-  type CollectorResultContractDto,
   type ResultEnvelope,
   type ResultGroupOutcome,
   type ResultRuleOutcome,
@@ -23,6 +22,13 @@ import {
   CollectorVerdictRecordSchema,
 } from "./assertion-analytics";
 import { collectorErrorOf } from "./check-item-grade";
+import {
+  collectorItemLabels,
+  explainRun,
+  itemEntries,
+  orderedCollectorEntries,
+  type EnvelopeCollectorInfo,
+} from "./run-explanation";
 import { RUN_TIMING_PHASE_LABELS, RUN_TIMING_PHASE_ORDER } from "./schemas";
 
 // ─── Captured raw response (stored in health_check_run_captures) ───────────
@@ -58,6 +64,17 @@ export type RunCaptures = z.infer<typeof RunCapturesSchema>;
 
 // ─── Run -> envelope ────────────────────────────────────────────────────────
 
+/** Longest section / item label an envelope carries (its schema's cap). */
+const MAX_SECTION_LABEL_CHARS = 100;
+
+function clipLabel(label: string): string {
+  return label.length > MAX_SECTION_LABEL_CHARS
+    ? `${label.slice(0, MAX_SECTION_LABEL_CHARS - 1)}…`
+    : label;
+}
+
+export type { EnvelopeCollectorInfo } from "./run-explanation";
+
 const TransportRecordSchema = z.object({
   stage: TransportStageIdSchema,
   timedOut: z.boolean().optional(),
@@ -78,14 +95,6 @@ const RunShapeSchema = z.object({
     })
     .optional(),
 });
-
-/** What the builder needs to know about each collector entry of the check. */
-export interface EnvelopeCollectorInfo {
-  entryId: string;
-  /** Collector display name ("HTTP request"). */
-  label: string;
-  contract?: CollectorResultContractDto;
-}
 
 /** Section id of a collector's result fields. */
 export function collectorSectionId(entryId: string): string {
@@ -178,6 +187,10 @@ export function runToResultEnvelope({
     transport !== undefined || (metadata.connected === false && shape.status !== "healthy");
 
   const infoById = new Map(collectors.map((info) => [info.entryId, info]));
+  const storedEntries = orderedCollectorEntries({ run, collectors });
+  const itemLabels = collectorItemLabels({ entries: itemEntries(storedEntries), collectors });
+  // With several check items, a captured section says whose it is.
+  const severalItems = storedEntries.length > 1;
   const sections: ResultSection[] = [];
   const rules: ResultRuleOutcome[] = [];
   const groups: ResultGroupOutcome[] = [];
@@ -185,10 +198,14 @@ export function runToResultEnvelope({
   const itemErrors: NonNullable<ResultEnvelope["itemErrors"]> = [];
   const assertable: Array<AssertableFieldDto & { sectionId?: string }> = [];
 
-  for (const [entryId, raw] of Object.entries(metadata.collectors ?? {})) {
+  for (const [entryId, raw] of storedEntries) {
     if (!isRecord(raw)) continue;
     const info = infoById.get(entryId);
-    const label = info?.label ?? (typeof raw._collectorId === "string" ? raw._collectorId : entryId);
+    const label = clipLabel(
+      itemLabels.get(entryId) ??
+        info?.label ??
+        (typeof raw._collectorId === "string" ? raw._collectorId : entryId),
+    );
     const sectionId = collectorSectionId(entryId);
     sections.push({ kind: "value", id: sectionId, label, value: visibleCollectorFields(raw) });
     const collectorError = collectorErrorOf(raw);
@@ -199,9 +216,10 @@ export function runToResultEnvelope({
     const capture = captures?.[entryId];
     for (const section of capture?.sections ?? []) {
       const id = captureSectionId({ entryId, field: section.field });
-      const fieldLabel =
+      const ownLabel =
         info?.contract?.assertable.find((field) => field.field === section.field)?.label ??
         section.field;
+      const fieldLabel = clipLabel(severalItems ? `${label} · ${ownLabel}` : ownLabel);
       if (section.kind === "body") {
         sections.push({
           kind: "body",
@@ -240,14 +258,16 @@ export function runToResultEnvelope({
       const data = outcome.data;
       const sourceField = data.field.endsWith(".$") ? data.field.slice(0, -2) : data.field;
       const capturedSource = capture?.sections.some((section) => section.field === sourceField);
-      const location = data.jsonPath
-        ? capturedSource
+      // Every rule jumps somewhere: into the captured body at its path, else
+      // to its field in the item's own section (so a click on a rule always
+      // selects the item it belongs to).
+      const location =
+        data.jsonPath && capturedSource
           ? {
               sectionId: captureSectionId({ entryId, field: sourceField }),
               path: data.actualPath ?? data.jsonPath,
             }
-          : undefined
-        : { sectionId, path: `$.${sourceField}` };
+          : { sectionId, path: `$.${sourceField}` };
       const declared = info?.contract?.assertable.find((field) => field.field === sourceField);
       const fieldLabel = declared?.label;
       const value = typedRuleValue({ value: data.value, valueType: data.valueType });
@@ -289,7 +309,11 @@ export function runToResultEnvelope({
     return typeof ms === "number" ? [{ id: key, label: RUN_TIMING_PHASE_LABELS[key], ms }] : [];
   });
 
+  // The headline names the check item and the rule in field labels; the
+  // stored message is the fallback (a passing run, a run with no rules).
+  const explained = explainRun({ run, collectors }).headline;
   const summary =
+    explained ??
     shape.message ??
     metadata.error ??
     (shape.status === "healthy" ? "All rules passed" : "Check failed");

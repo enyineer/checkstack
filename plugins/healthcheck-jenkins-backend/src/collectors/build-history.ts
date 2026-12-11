@@ -11,6 +11,7 @@ import {
   aggregatedAverage,
   type InferAggregatedResult,
   MAX_PATH_CHARS,
+  quoteInstanceValue,
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
@@ -220,6 +221,17 @@ export class BuildHistoryCollector implements CollectorStrategy<
 
   supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: BuildHistoryConfig | undefined;
+    result: BuildHistoryResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: config?.jobName });
+    return quoted ? `Builds of ${quoted}` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: buildHistoryConfigSchema });
   result = new Versioned({ version: 1, schema: buildHistoryResultSchema });

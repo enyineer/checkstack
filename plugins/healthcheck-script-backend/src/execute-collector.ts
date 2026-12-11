@@ -20,6 +20,8 @@ import {
   MAX_VALUE_CHARS,
   maxEntries,
   migrationChain,
+  quoteInstanceValue,
+  firstScriptLine,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -377,6 +379,17 @@ export class ExecuteCollector implements CollectorStrategy<
   supportedPlugins = [scriptTransportPlugin];
 
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: ExecuteConfig | undefined;
+    result: ExecuteResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.script }) });
+    return quoted ? `Script ${quoted}` : undefined;
+  }
 
   config = new Versioned({
     version: 2,

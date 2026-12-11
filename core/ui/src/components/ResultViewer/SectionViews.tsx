@@ -30,6 +30,7 @@ import {
 import {
   filterSummary,
   runFilter,
+  shouldOfferFilter,
   stepMatch,
   textMatchLines,
   textMatchRows,
@@ -257,19 +258,24 @@ const TreeWithFilter = forwardRef<
     }
   };
 
+  // A flat handful of fields needs no filter; a large or nested value does.
+  const offerFilter = useMemo(() => shouldOfferFilter({ value: props.value }), [props.value]);
+
   return (
     <div className="flex flex-col gap-2">
-      <FilterBar
-        inputRef={inputRef}
-        query={query}
-        onQuery={(next) => {
-          setQuery(next);
-          setMatchIndex(-1);
-        }}
-        summary={filterSummary({ filter, textMatches: textMatches.length })}
-        onStep={step}
-        placeholder="Filter: $.data.items[*].id or text"
-      />
+      {offerFilter && (
+        <FilterBar
+          inputRef={inputRef}
+          query={query}
+          onQuery={(next) => {
+            setQuery(next);
+            setMatchIndex(-1);
+          }}
+          summary={filterSummary({ filter, textMatches: textMatches.length })}
+          onStep={step}
+          placeholder="Filter: $.data.items[*].id or text"
+        />
+      )}
       <ResultTree
         ref={treeRef}
         value={props.value}

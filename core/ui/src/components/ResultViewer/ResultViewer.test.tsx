@@ -398,3 +398,74 @@ describe("item errors", () => {
     expect(getByText("Disk almost full")).toBeTruthy();
   });
 });
+
+// A check with several items of one collector (five pattern-occurrence
+// collectors, two HTTP requests): each rule sits under its item, and a click
+// on the item or the rule selects that item's tab.
+describe("several check items", () => {
+  const twoItems: ResultEnvelope = {
+    verdict: "failed",
+    summary: "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
+    sections: [
+      { kind: "value", id: "collector:a", label: "“Player <*> joined” pattern", value: { occurrenceCount: 2 } },
+      { kind: "value", id: "collector:b", label: "“Player <*> was kicked” pattern", value: { occurrenceCount: 1 } },
+    ],
+    rules: [
+      {
+        ruleId: "ra",
+        field: "occurrenceCount",
+        label: "Occurrences",
+        operator: "lessThan",
+        value: 3,
+        state: "pass",
+        actual: "2",
+        itemId: "a",
+        itemLabel: "“Player <*> joined” pattern",
+        location: { sectionId: "collector:a", path: "$.occurrenceCount" },
+      },
+      {
+        ruleId: "rb",
+        field: "occurrenceCount",
+        label: "Occurrences",
+        operator: "lessThan",
+        value: 1,
+        state: "fail",
+        actual: "1",
+        itemId: "b",
+        itemLabel: "“Player <*> was kicked” pattern",
+        location: { sectionId: "collector:b", path: "$.occurrenceCount" },
+      },
+    ],
+    decidedBy: ["rb"],
+  };
+
+  it("groups the rules under each item, the failing item first", () => {
+    const { getAllByTestId } = render(<ResultViewer result={twoItems} />);
+    const items = getAllByTestId("rules-item");
+    expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
+      "“Player <*> was kicked” pattern",
+      "“Player <*> joined” pattern",
+    ]);
+    expect(items[0]?.textContent).toContain("1 failing");
+  });
+
+  it("selects the item's tab from its heading", () => {
+    const { getByRole } = render(<ResultViewer result={twoItems} />);
+    // The failing item's tab is selected first.
+    expect(getByRole("tab", { name: /was kicked/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(getByRole("button", { name: "“Player <*> joined” pattern" }));
+    expect(getByRole("tab", { name: /joined/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows no filter box over a flat handful of fields", () => {
+    const { queryByPlaceholderText } = render(<ResultViewer result={twoItems} />);
+    expect(queryByPlaceholderText("Filter: $.data.items[*].id or text")).toBeNull();
+  });
+
+  it("wraps a long summary instead of cutting it off", () => {
+    const { getByTestId } = render(<ResultViewer result={twoItems} />);
+    const summary = getByTestId("result-summary");
+    expect(summary.className).not.toContain("truncate");
+    expect(summary.className).toContain("line-clamp-3");
+  });
+});

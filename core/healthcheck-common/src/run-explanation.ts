@@ -1,0 +1,418 @@
+/**
+ * Why a stored health-check run ended the way it did, in plain words. ONE
+ * builder for every surface that explains a run: the run detail headline and
+ * rule list (through `runToResultEnvelope`), the run-history rows, the
+ * failing-rule filter and the AI / MCP run tools (`getRunById`,
+ * `getDetailedHistory` carry it as `explanation`).
+ *
+ * Two rules keep a failed run readable:
+ *
+ * - Every check item (collector instance) has its own name. A check with five
+ *   pattern-occurrence collectors names each by its pattern, never five times
+ *   "Pattern occurrence" ({@link collectorItemLabels}).
+ * - Every rule is said in its field's LABEL and attributed to its item:
+ *   "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
+ *   never "occurrenceCount: expected ...".
+ */
+import {
+  RuleOperatorSchema,
+  ruleFailureClause,
+  ruleSentence,
+  ruleSubject,
+  type CollectorResultContractDto,
+  type RuleOperator,
+} from "@checkstack/common";
+import { z } from "zod";
+import {
+  AssertionOutcomeSchema,
+  CollectorVerdictRecordSchema,
+  type AssertionOutcome,
+} from "./assertion-analytics";
+import { collectorErrorOf } from "./check-item-grade";
+
+// ─── Schemas (served on getRunById / getDetailedHistory) ───────────────────
+
+export const RunExplanationItemSchema = z.object({
+  /** The collector entry id (the key of the item in the run result). */
+  entryId: z.string(),
+  /** Fully-qualified collector id, when known. */
+  collectorId: z.string().optional(),
+  /** The item's distinguishing name ("GET https://api/health"). */
+  label: z.string(),
+  /** Why the item could not complete (a transport failure), when it could not. */
+  error: z.string().optional(),
+});
+export type RunExplanationItem = z.infer<typeof RunExplanationItemSchema>;
+
+export const RunExplanationRuleSchema = z.object({
+  ruleId: z.string(),
+  /** Stable across runs (field, path, operator, value): the failing-rule filter key. */
+  key: z.string(),
+  /** The check item (collector entry) the rule reads. */
+  itemId: z.string(),
+  itemLabel: z.string(),
+  state: z.enum(["pass", "fail", "skipped", "error"]),
+  /** True when this rule (or its group) set the run's verdict. */
+  deciding: z.boolean(),
+  /** The rule as configured, in field labels: "Occurrences is less than 1". */
+  rule: z.string(),
+  /**
+   * What happened, prefixed with the item's name: "“…” pattern: occurrences
+   * 1, expected less than 1" for a failure, the rule itself for a pass.
+   */
+  text: z.string(),
+});
+export type RunExplanationRule = z.infer<typeof RunExplanationRuleSchema>;
+
+export const RunExplanationSchema = z
+  .object({
+    /** One plain sentence saying why a non-passing run did not pass. */
+    headline: z.string().optional(),
+    /** Every check item of the run, with its distinguishing name. */
+    items: z.array(RunExplanationItemSchema),
+    /** Every rule outcome, failing and deciding first. */
+    rules: z.array(RunExplanationRuleSchema),
+  })
+  .describe(
+    "Why the run ended as it did: a one-line headline, each check item (collector) by its distinguishing name, and every rule in field labels attributed to its item.",
+  );
+export type RunExplanation = z.infer<typeof RunExplanationSchema>;
+
+// ─── Check item names ───────────────────────────────────────────────────────
+
+/** What the builders need to know about each collector entry of the check. */
+export interface EnvelopeCollectorInfo {
+  entryId: string;
+  /** Collector display name ("HTTP request"). */
+  label: string;
+  /**
+   * The instance's own name from the collector (`describeInstance`):
+   * "GET https://api/health". Preferred over `label`.
+   */
+  instanceLabel?: string;
+  /** Fully-qualified collector id. */
+  collectorId?: string;
+  /** Position of the entry in the check's config, for stable numbering. */
+  order?: number;
+  contract?: CollectorResultContractDto;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The stored collector entries of a run result, in stored order. */
+export function storedCollectorEntries(
+  run: unknown,
+): Array<[string, Record<string, unknown>]> {
+  if (!isRecord(run) || !isRecord(run.metadata)) return [];
+  const collectors = run.metadata.collectors;
+  if (!isRecord(collectors)) return [];
+  return Object.entries(collectors).flatMap(([id, value]) =>
+    isRecord(value) ? [[id, value] as [string, Record<string, unknown>]] : [],
+  );
+}
+
+/**
+ * The distinguishing name of every check item: the collector's instance name,
+ * else its label. Items that would still read alike are numbered in config
+ * order ("Pattern occurrence #2"), so no two items of one run share a name.
+ */
+export function collectorItemLabels({
+  entries,
+  collectors,
+}: {
+  /** The run's items; `collectorId` (stored) names an item no info covers. */
+  entries: ReadonlyArray<{ entryId: string; collectorId?: string }>;
+  collectors: ReadonlyArray<EnvelopeCollectorInfo>;
+}): Map<string, string> {
+  const byId = new Map(collectors.map((info) => [info.entryId, info]));
+  const base = entries.map(({ entryId, collectorId }, position) => {
+    const info = byId.get(entryId);
+    const name = info?.instanceLabel?.trim() || info?.label || collectorId || entryId;
+    // Config order when known, else the stored order after every known one.
+    return { entryId, name, order: info?.order ?? 1_000_000 + position };
+  });
+  const groups = new Map<string, typeof base>();
+  for (const item of base) {
+    const group = groups.get(item.name) ?? [];
+    group.push(item);
+    groups.set(item.name, group);
+  }
+  const labels = new Map<string, string>();
+  for (const [name, group] of groups) {
+    if (group.length === 1) {
+      labels.set(group[0]!.entryId, name);
+      continue;
+    }
+    const ordered = group.toSorted(
+      (a, b) => a.order - b.order || a.entryId.localeCompare(b.entryId),
+    );
+    for (const [index, item] of ordered.entries()) {
+      labels.set(item.entryId, `${name} #${index + 1}`);
+    }
+  }
+  return labels;
+}
+
+/**
+ * The stored entries in the check's config order (`order` of each info), so
+ * the tabs and items read in the order the check lists them. A stored entry
+ * without a known position keeps its stored order after the known ones.
+ */
+export function orderedCollectorEntries({
+  run,
+  collectors,
+}: {
+  run: unknown;
+  collectors: ReadonlyArray<EnvelopeCollectorInfo>;
+}): Array<[string, Record<string, unknown>]> {
+  const orderById = new Map(collectors.map((info) => [info.entryId, info.order]));
+  const position = (entryId: string, index: number) =>
+    orderById.get(entryId) ?? 1_000_000 + index;
+  return storedCollectorEntries(run)
+    .map((entry, index) => ({ entry, rank: position(entry[0], index) }))
+    .toSorted((a, b) => a.rank - b.rank)
+    .map(({ entry }) => entry);
+}
+
+/** Entry id + stored collector id of each stored entry, for {@link collectorItemLabels}. */
+export function itemEntries(
+  entries: ReadonlyArray<[string, Record<string, unknown>]>,
+): Array<{ entryId: string; collectorId?: string }> {
+  return entries.map(([entryId, stored]) => ({
+    entryId,
+    ...(typeof stored._collectorId === "string" ? { collectorId: stored._collectorId } : {}),
+  }));
+}
+
+// ─── Rules ──────────────────────────────────────────────────────────────────
+
+/** The configured value with its JSON type restored (outcomes store text). */
+function typedValue(outcome: AssertionOutcome): string | number | boolean | undefined {
+  const { value, valueType } = outcome;
+  if (value === undefined) return undefined;
+  if (valueType === "number") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : value;
+  }
+  if (valueType === "boolean") return value === "true" ? true : value === "false" ? false : value;
+  return value;
+}
+
+/** The result field a rule reads (a `field.$` source reads `field`). */
+function sourceFieldOf(field: string): string {
+  return field.endsWith(".$") ? field.slice(0, -2) : field;
+}
+
+interface RuleWords {
+  sentence: string;
+  subject: string;
+  clause: string;
+}
+
+function ruleWords({
+  outcome,
+  operator,
+  contract,
+}: {
+  outcome: AssertionOutcome;
+  operator: RuleOperator;
+  contract?: CollectorResultContractDto;
+}): RuleWords {
+  const field = sourceFieldOf(outcome.field);
+  const declared = contract?.assertable.find((candidate) => candidate.field === field);
+  const input = {
+    label: declared?.label ?? field,
+    ...(outcome.jsonPath ? { jsonPath: outcome.jsonPath } : {}),
+    operator,
+    ...(outcome.value === undefined ? {} : { value: typedValue(outcome) }),
+    ...(declared?.unit ? { unit: declared.unit } : {}),
+    ...(outcome.match ? { match: outcome.match } : {}),
+    ...(outcome.index === undefined ? {} : { index: outcome.index }),
+  };
+  return {
+    sentence: ruleSentence(input),
+    subject: ruleSubject(input),
+    clause: ruleFailureClause({
+      ...input,
+      ...(outcome.actual === undefined ? {} : { actual: outcome.actual }),
+      ...(outcome.reason ? { reason: outcome.reason } : {}),
+    }),
+  };
+}
+
+/** What one rule outcome says, after its item's name. */
+function ruleStateText({
+  state,
+  words,
+  message,
+}: {
+  state: RunExplanationRule["state"];
+  words: RuleWords;
+  message: string | undefined;
+}): string {
+  switch (state) {
+    case "fail": {
+      return words.clause;
+    }
+    case "error": {
+      const detail = errorDetail(message);
+      return `the rule on ${words.subject} could not run${detail ? ` (${detail})` : ""}`;
+    }
+    case "skipped": {
+      return `${words.sentence} (skipped, the field was not present)`;
+    }
+    case "pass": {
+      return words.sentence;
+    }
+  }
+}
+
+/** A stored "Rule cannot run: ..." message without its prefix. */
+function errorDetail(message: string | undefined): string | undefined {
+  return message?.replace(/^Rule cannot run:\s*/i, "").trim() || undefined;
+}
+
+const STATE_ORDER = { fail: 0, error: 1, pass: 2, skipped: 3 } as const;
+
+/**
+ * Explain a stored run. Tolerates every stored run version (pre-v2 outcomes
+ * without ids or states, runs without a verdict record, entries of a
+ * collector that is no longer installed).
+ */
+export function explainRun({
+  run,
+  collectors = [],
+}: {
+  /** The run's stored `result` (status, message, metadata). */
+  run: unknown;
+  collectors?: ReadonlyArray<EnvelopeCollectorInfo>;
+}): RunExplanation {
+  const entries = orderedCollectorEntries({ run, collectors });
+  const infoById = new Map(collectors.map((info) => [info.entryId, info]));
+  const labels = collectorItemLabels({ entries: itemEntries(entries), collectors });
+
+  const items: RunExplanationItem[] = [];
+  const rules: RunExplanationRule[] = [];
+  // Rules that count against the run (a harmless miss inside a passing
+  // "Any of" group does not).
+  const problems = new Set<RunExplanationRule>();
+
+  for (const [entryId, stored] of entries) {
+    const info = infoById.get(entryId);
+    const itemLabel = labels.get(entryId) ?? entryId;
+    const collectorId =
+      info?.collectorId ?? (typeof stored._collectorId === "string" ? stored._collectorId : undefined);
+    const error = collectorErrorOf(stored);
+    items.push({
+      entryId,
+      ...(collectorId ? { collectorId } : {}),
+      label: itemLabel,
+      ...(error ? { error: error.slice(0, 2000) } : {}),
+    });
+
+    const verdict = CollectorVerdictRecordSchema.safeParse(stored._verdict);
+    const decidedBy = new Set(verdict.success ? verdict.data.decidedBy : []);
+    const groupById = new Map(
+      (verdict.success ? verdict.data.groups : []).map((group) => [group.groupId, group]),
+    );
+    const legacyDecided =
+      !verdict.success && typeof stored._assertionFailed === "string" && stored._assertionFailed.length > 0;
+    let sawLegacyFailure = false;
+
+    const outcomes = Array.isArray(stored._assertions) ? stored._assertions : [];
+    for (const [index, candidate] of outcomes.entries()) {
+      const parsed = AssertionOutcomeSchema.safeParse(candidate);
+      if (!parsed.success) continue;
+      const outcome = parsed.data;
+      const operator = RuleOperatorSchema.safeParse(outcome.operator);
+      if (!operator.success) continue;
+      const state = outcome.state ?? (outcome.passed ? "pass" : "fail");
+      const words = ruleWords({ outcome, operator: operator.data, contract: info?.contract });
+      const group = outcome.groupId ? groupById.get(outcome.groupId) : undefined;
+
+      // A member of a deciding "None of" group counts against the run when it
+      // HELD; any other member when it failed.
+      const offending = group?.mode === "none" ? state === "pass" : state === "fail" || state === "error";
+      let deciding =
+        (outcome.ruleId !== undefined && decidedBy.has(outcome.ruleId)) ||
+        (group !== undefined && decidedBy.has(group.groupId) && offending);
+      if (legacyDecided && !sawLegacyFailure && state === "fail") {
+        deciding = true;
+        sawLegacyFailure = true;
+      }
+
+      const text =
+        group?.mode === "none" && state === "pass"
+          ? `${itemLabel}: ${words.sentence}${outcome.actual === undefined ? "" : ` (got ${outcome.actual})`}, but ${group.label ? `“${group.label}”` : "a None of group"} allows none of its rules to hold`
+          : `${itemLabel}: ${ruleStateText({ state, words, message: outcome.message })}`;
+
+      const explained: RunExplanationRule = {
+        ruleId: outcome.ruleId ?? `${entryId}#${index}`,
+        key: outcome.key,
+        itemId: entryId,
+        itemLabel,
+        state,
+        deciding,
+        rule: words.sentence,
+        text,
+      };
+      rules.push(explained);
+      if (deciding || (offending && (group === undefined || group.state !== "pass"))) {
+        problems.add(explained);
+      }
+    }
+  }
+
+  const ordered = rules.toSorted(
+    (a, b) => Number(b.deciding) - Number(a.deciding) || STATE_ORDER[a.state] - STATE_ORDER[b.state],
+  );
+  const headline = headlineOf({
+    run,
+    items,
+    problems: ordered.filter((rule) => problems.has(rule)),
+  });
+  return { ...(headline ? { headline } : {}), items, rules: ordered };
+}
+
+function headlineOf({
+  run,
+  items,
+  problems,
+}: {
+  run: unknown;
+  items: ReadonlyArray<RunExplanationItem>;
+  /** Rules that count against the run, deciding first. */
+  problems: ReadonlyArray<RunExplanationRule>;
+}): string | undefined {
+  const record = isRecord(run) ? run : {};
+  const status = record.status;
+  if (status === "healthy") return undefined;
+  const metadata = isRecord(record.metadata) ? record.metadata : {};
+  const message = typeof record.message === "string" ? record.message : undefined;
+  const runError = typeof metadata.error === "string" ? metadata.error : undefined;
+
+  // The probe could not complete: the item that failed, or the run's error.
+  const failedItem = items.find((item) => item.error !== undefined);
+  if (failedItem) return clip(`${failedItem.label} could not complete: ${failedItem.error}`);
+  if (isRecord(metadata.transport) || metadata.connected === false) {
+    const why = runError ?? message;
+    return why ? clip(why) : undefined;
+  }
+
+  const first = problems[0];
+  if (first) {
+    const more = problems.length - 1;
+    return clip(
+      more > 0 ? `${first.text} (and ${more} more failing rule${more === 1 ? "" : "s"})` : first.text,
+    );
+  }
+  const why = message ?? runError;
+  return why ? clip(why) : undefined;
+}
+
+function clip(text: string): string {
+  const oneLine = text.replaceAll(/\s+/g, " ").trim();
+  return oneLine.length > 2000 ? `${oneLine.slice(0, 1999)}…` : oneLine;
+}

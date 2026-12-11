@@ -1367,7 +1367,7 @@ export interface CheckstackClient {
      */
     getRetentionConfig: InferClient<typeof HealthCheckApi>["getRetentionConfig"];
     /**
-     * Get one health-check run with its full raw result.
+     * Get one health-check run with its full raw result and an `explanation`: why it failed in plain words, each check item (collector) by its distinguishing name, and every rule in field labels….
      */
     getRunById: InferClient<typeof HealthCheckApi>["getRunById"];
     /**

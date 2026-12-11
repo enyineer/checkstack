@@ -20,6 +20,23 @@ import * as schema from "../schema";
 import { logStreams, logPatterns, logPatternBuckets } from "../schema";
 import type { Storage } from "../storage";
 
+/**
+ * One pattern's row as the pattern-occurrence collector reports it: its
+ * template, when it was last seen and the latest line it matched.
+ */
+export interface PatternDetail {
+  template: string;
+  /** When the pattern last matched (its creation time if it never did). */
+  lastSeenAt: Date;
+  /**
+   * The latest matching line (the ingest path refreshes it on every flush,
+   * capped at 2 KiB); the template itself for a user pattern never matched.
+   */
+  sampleBody: string;
+  /** Approximate total matches since the pattern exists (0 = never matched). */
+  totalCount: number;
+}
+
 /** Minimal stream identity a reader is bound to (loaded once at connect). */
 export interface StreamHandle {
   streamId: string;
@@ -51,8 +68,11 @@ export interface LogStreamHealthReader {
     from: Date;
     to: Date;
   }): Promise<number>;
-  /** When one pattern was last seen, or null if the stream has no such pattern. */
-  readPatternLastSeenAt(args: { patternId: string }): Promise<Date | null>;
+  /**
+   * One pattern's template, last-seen time and latest matching line, or null
+   * if the stream has no such pattern. One primary-key row read.
+   */
+  readPatternDetail(args: { patternId: string }): Promise<PatternDetail | null>;
   /**
    * Windowed numeric aggregate of one pattern's `<*>` value at `varIndex`.
    * `min`/`max` are null when the window has no numeric samples (the collector
@@ -170,9 +190,14 @@ export function createDbReader({
       return Number(row?.value ?? 0);
     },
 
-    async readPatternLastSeenAt({ patternId }) {
+    async readPatternDetail({ patternId }) {
       const [row] = await db
-        .select({ lastSeenAt: logPatterns.lastSeenAt })
+        .select({
+          template: logPatterns.template,
+          lastSeenAt: logPatterns.lastSeenAt,
+          sampleBody: logPatterns.sampleBody,
+          totalCount: logPatterns.totalCount,
+        })
         .from(logPatterns)
         .where(
           and(
@@ -181,7 +206,7 @@ export function createDbReader({
           ),
         )
         .limit(1);
-      return row?.lastSeenAt ?? null;
+      return row ?? null;
     },
 
     async readPatternVariableWindow({ patternId, varIndex, from, to }) {

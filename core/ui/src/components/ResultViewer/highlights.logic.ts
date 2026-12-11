@@ -139,6 +139,46 @@ export function orderRuleBlocks({
     .map(({ position: _position, ...block }) => block);
 }
 
+/** The rule blocks of one check item (collector instance). */
+export interface RuleItemBlocks {
+  itemId: string;
+  itemLabel: string;
+  blocks: RuleBlock[];
+  /** Failing + erroring blocks of the item. */
+  failing: number;
+  /** The rule a click on the item jumps to (selects the item's tab). */
+  firstRule: ResultRuleOutcome;
+}
+
+/**
+ * The ordered blocks split by check item, when the result has MORE THAN ONE
+ * item: each item once, in the order its first block appears (so items with
+ * a failing rule come first). Returns `undefined` for a single-item result,
+ * which needs no item headings.
+ */
+export function ruleBlocksByItem(blocks: ReadonlyArray<RuleBlock>): RuleItemBlocks[] | undefined {
+  const byItem = new Map<string, RuleItemBlocks>();
+  for (const block of blocks) {
+    const first = block.kind === "rule" ? block.rule : block.rules[0];
+    if (!first) continue;
+    const itemId = first.itemId ?? "";
+    const entry =
+      byItem.get(itemId) ??
+      ({
+        itemId,
+        itemLabel: first.itemLabel ?? first.itemId ?? "Check",
+        blocks: [],
+        failing: 0,
+        firstRule: first,
+      } satisfies RuleItemBlocks);
+    entry.blocks.push(block);
+    const state = block.kind === "rule" ? block.rule.state : block.group.state;
+    if (state === "fail" || state === "error") entry.failing += 1;
+    byItem.set(itemId, entry);
+  }
+  return byItem.size > 1 ? [...byItem.values()] : undefined;
+}
+
 /**
  * Counts by state for the panel header and the live announcement. A group
  * counts ONCE, by its own outcome: a None-of member that "fails" (its rule

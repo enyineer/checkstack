@@ -8,15 +8,10 @@ import type {
   RateLimiterService,
   RateLimitVerdict,
 } from "@checkstack/backend-api";
-import {
-  extractErrorMessage,
-  resolveText,
-  type ResultEnvelope,
-} from "@checkstack/common";
+import { extractErrorMessage, type ResultEnvelope } from "@checkstack/common";
 import {
   runToResultEnvelope,
   type CollectorConfigEntry,
-  type EnvelopeCollectorInfo,
 } from "@checkstack/healthcheck-common";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import type {
@@ -34,6 +29,7 @@ import { inflateConfigSecrets, type HealthCheckSecretsDeps } from "./config-secr
 import type { EffectiveEnvironment } from "./effective-environments";
 import { liftRunCaptures } from "./run-capture-store";
 import { gradeSatelliteResult } from "./satellite-grading";
+import { envelopeCollectorsFor } from "./run-explanation";
 
 // ─── Rate limit ──────────────────────────────────────────────────────────────
 
@@ -144,26 +140,6 @@ function runContextOf(draft: TestNowDraft): CollectorRunContext {
   };
 }
 
-/** The display info the envelope needs for each collector of the draft. */
-export function envelopeCollectorsOf({
-  collectors,
-  collectorRegistry,
-}: {
-  collectors: ReadonlyArray<CollectorConfigEntry>;
-  collectorRegistry: CollectorRegistry;
-}): EnvelopeCollectorInfo[] {
-  return collectors.map((entry) => {
-    const registered = collectorRegistry.getCollector(entry.collectorId);
-    return {
-      entryId: entry.id,
-      label: registered
-        ? resolveText(registered.collector.label)
-        : entry.collectorId,
-      contract: registered?.collector.resultContract.toDto(),
-    };
-  });
-}
-
 /**
  * Run a draft check ONCE and return the run as a ResultEnvelope. Nothing is
  * persisted: no run row, no aggregate, no capture row, no signal, no
@@ -243,8 +219,9 @@ export async function runTestNow({
           },
         }
       : {}),
-    collectors: envelopeCollectorsOf({
-      collectors: draft.collectors,
+    collectors: await envelopeCollectorsFor({
+      entries: draft.collectors,
+      result,
       collectorRegistry: deps.collectorRegistry,
     }),
     captures,

@@ -54,6 +54,23 @@ Each collector instance in a health check configuration has a unique UUID. When 
 
 This allows multiple collectors of the same type to coexist without data collision.
 
+### Naming each instance (`describeInstance`)
+
+A collector with `allowMultiple = true` MUST implement `describeInstance`, so two instances of it never read alike in the run detail tabs, the rule groups, the failure headline and the AI run tools. It is pure and cheap (no IO) and receives the instance's config and, when the run completed, its result; either can be absent (a stored run of an older shape, a transport failure). Return `undefined` when nothing identifies the instance: the platform then uses the collector label and numbers duplicates in config order (`Pattern occurrence #2`).
+
+```typescript
+import { quoteInstanceValue, urlForInstanceName } from "@checkstack/backend-api";
+
+describeInstance({ config }: { config: RequestConfig | undefined; result: RequestResult | undefined }) {
+  const url = urlForInstanceName({ url: config?.url }); // no credentials, no query string
+  return config && url ? `${config.method} ${url}` : undefined;
+}
+```
+
+Helpers in `@checkstack/backend-api`: `quoteInstanceValue` (one line, clipped, in typographic quotes), `firstScriptLine` (a script's or query's first comment, else its first line of code) and `urlForInstanceName`. Never put a secret into the name: names are computed on read from the CURRENT check config and shown to everyone who can read the run. The healthcheck backend clips a name to 80 characters.
+
+`scripts/run-explanation.test.ts` fails when an `allowMultiple` collector has no `describeInstance`, and when any labelled assertable field of any collector's result contract would be explained in its raw key instead of its label.
+
 ## CollectorStrategy Interface
 
 ```typescript
@@ -79,6 +96,9 @@ interface CollectorStrategy<
 
   /** Allow multiple instances per health check config (default: false) */
   allowMultiple?: boolean;
+
+  /** The name of one instance in a run; required in practice with allowMultiple */
+  describeInstance?(params: { config: TConfig | undefined; result: TResult | undefined }): string | undefined;
 
   /** Collector configuration schema with versioning */
   config: Versioned<TConfig>;

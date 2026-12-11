@@ -357,13 +357,25 @@ The assistant uses the same tool (`healthcheck.testNow`) to try a draft before i
 
 A saved check's page opens with a **Status** panel: the status on each system it runs on (per environment) with its last run and a link to that system's runs, the latest runs, and **All runs** (`/health-checks/<check>/runs`, every run of the check across its systems). It updates live, so the first run after **Save and start** appears without a reload.
 
-A check's run history (open a check on a system, **Runs** in its Status panel, or the **Runs** tab) lists every run newest first, named by check and system (never by id). Each row shows its verdict (Passed, Degraded, Failed, Transport failure or Rule error) and, for a run that did not pass, the rule that decided it.
+A check's run history (open a check on a system, **Runs** in its Status panel, or the **Runs** tab) lists every run newest first, named by check and system (never by id). Each row shows its verdict (Passed, Degraded, Failed, Transport failure or Rule error) and, for a run that did not pass, one plain sentence saying why, for example `“Player <*> was kicked from the game” pattern: occurrences 1, expected less than 1`. A run without an environment shows no environment chip.
 
 - **Filter** by verdict, by location (the core or a satellite) and by rule. Transport failure means the probe could not complete (connection refused, timeout, TLS handshake); Failed means the probe completed and a rule failed. Every filter, including the split between Failed and Transport failure and the rule filter, runs on the server, so the run count and every page show only matching runs. The rule filter offers the rules that failed in the loaded runs; a rule picked from a link stays selected even when it is not among them.
 - When a check runs from more than one location, a **location x time strip** shows one row per location and one cell per run, so "only the Frankfurt satellite fails" is visible at a glance. A hollow cell is a transport failure. Click a cell to open that run.
 - **Keyboard**: `j` / `k` (or the arrow keys) move through runs, `x` marks a run to compare against, `d` toggles the diff.
 
-Opening a run shows its full result in the shared result viewer: the verdict and the rule that decided it first, then the stage the probe reached, any check item that failed with its message, the rules with expected and actual values, the timing per phase with its total, and the captured response (body, headers, the TLS certificate chain, DNS records or the first SQL rows, depending on the check). Degraded results are amber everywhere.
+Opening a run shows its full result in the shared result viewer: the verdict and the sentence that explains it first, then the stage the probe reached, any check item that failed with its message, the rules with expected and actual values, the timing per phase with its total, and the captured response (body, headers, the TLS certificate chain, DNS records or the first SQL rows, depending on the check). Degraded results are amber everywhere.
+
+### How a failed run explains itself
+
+Every surface that explains a run (the headline, the run list, the rule filter and the assistant's run tools) uses the same words:
+
+- **Each check item has its own name.** A check with several collectors of one type names each by what it watches: `GET https://api.example.com/health` for an HTTP request, `“Player <*> joined the game” pattern` for a log pattern, `A example.com` for a DNS lookup, the first comment or line of a script or query. Credentials and query strings are left out of a URL. Items that would still read alike are numbered (`Pattern occurrence #2`), so two tabs never share a name.
+- **Rules are said in field labels**, never in raw result keys: `status code 404, expected 200`, `occurrences 1, expected less than 1`, `response time 812 ms, expected less than 500 ms`. A field the run did not report reads as missing.
+- **Rules are grouped under their check item** when a check has more than one. Click the item's name or a rule to open that item's tab.
+- **The headline** names the item and the deciding rule, adds how many other rules failed, and wraps instead of being cut off. A transport failure names the item that could not complete and why.
+- The filter box over a result appears only for a large or nested result, not over a handful of fields.
+
+A pattern-occurrence run also records the evidence: the pattern itself, the latest line it matched (recognized credentials such as API keys and tokens are redacted, at most 500 characters) and when that line arrived. Runs recorded before this evidence existed still open; their items are numbered instead of named by pattern.
 
 - **Compare** shows what changed against the last healthy run from the same location and environment (or the run you marked with `x`): changed values, headers, timings and rules that flipped.
 - **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.

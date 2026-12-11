@@ -13,6 +13,8 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   MAX_COMMAND_CHARS,
+  quoteInstanceValue,
+  firstScriptLine,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -171,6 +173,17 @@ export class CommandCollector implements CollectorStrategy<
 
   /** Allow multiple command instances per config */
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: CommandConfig | undefined;
+    result: CommandResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.command }) });
+    return quoted ? `Command ${quoted}` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });

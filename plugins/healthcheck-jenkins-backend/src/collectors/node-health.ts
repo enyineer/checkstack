@@ -12,6 +12,7 @@ import {
   aggregatedMinMax,
   type InferAggregatedResult,
   MAX_IDENTIFIER_CHARS,
+  quoteInstanceValue,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -203,6 +204,18 @@ export class NodeHealthCollector implements CollectorStrategy<
 
   supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: NodeHealthConfig | undefined;
+    result: NodeHealthResult | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    const quoted = quoteInstanceValue({ value: config.nodeName });
+    return quoted ? `Node ${quoted}` : "All nodes";
+  }
 
   config = new Versioned({ version: 1, schema: nodeHealthConfigSchema });
   result = new Versioned({ version: 1, schema: nodeHealthResultSchema });

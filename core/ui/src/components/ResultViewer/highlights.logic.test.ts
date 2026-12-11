@@ -9,6 +9,7 @@ import {
   outcomePresentation,
   outcomeSentence,
   pickLabel,
+  ruleBlocksByItem,
   ruleCounts,
   ruleDomId,
   suggestOperator,
@@ -239,5 +240,30 @@ describe("defaultPickSentence", () => {
 
   it("clips long values", () => {
     expect(defaultPickSentence({ path: "$.s", value: "x".repeat(200) }).length).toBeLessThan(80);
+  });
+});
+
+describe("ruleBlocksByItem", () => {
+  it("splits rules by check item, items with a failing rule first", () => {
+    const blocks = orderRuleBlocks({
+      rules: [
+        rule({ ruleId: "a1", state: "pass", itemId: "a", itemLabel: "GET https://a/" }),
+        rule({ ruleId: "b1", state: "fail", itemId: "b", itemLabel: "GET https://b/" }),
+        rule({ ruleId: "a2", state: "pass", itemId: "a", itemLabel: "GET https://a/" }),
+      ],
+    });
+    const items = ruleBlocksByItem(blocks);
+    expect(items?.map((item) => [item.itemLabel, item.failing, item.blocks.length])).toEqual([
+      ["GET https://b/", 1, 1],
+      ["GET https://a/", 0, 2],
+    ]);
+    expect(items?.[0]?.firstRule.ruleId).toBe("b1");
+  });
+
+  it("needs no item headings for a single item", () => {
+    const blocks = orderRuleBlocks({
+      rules: [rule({ ruleId: "a1", itemId: "a" }), rule({ ruleId: "a2", itemId: "a" })],
+    });
+    expect(ruleBlocksByItem(blocks)).toBeUndefined();
   });
 });

@@ -62,12 +62,20 @@ const SIGNAL_CHIP =
 export const RunEnvironmentChip: React.FC<{
   environmentId?: string;
   label?: string;
-}> = ({ environmentId, label }) => {
+  /**
+   * What a run without an environment shows. Only where a heading already
+   * says "Environment" (the table column); a bare "None" among a row's chips
+   * reads as nothing in particular, so elsewhere the chip is left out.
+   */
+  emptyText?: string;
+}> = ({ environmentId, label, emptyText }) => {
   // `label` is resolved by the caller against the FULL environment list, so an
   // absent one means the environment was deleted - see
   // `resolveRunEnvironmentLabel` for why those two cases must stay distinct.
   if (!environmentId) {
-    return <span className="text-xs text-muted-foreground">None</span>;
+    return emptyText ? (
+      <span className="text-xs text-muted-foreground">{emptyText}</span>
+    ) : null;
   }
   return (
     <span className={NEUTRAL_CHIP}>
@@ -343,6 +351,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
       header: "Environment",
       cell: (run) => (
         <RunEnvironmentChip
+          emptyText="None"
           environmentId={run.environmentId}
           label={
             run.environmentId ? envNameById.get(run.environmentId) : undefined

@@ -159,6 +159,17 @@ export class CommandCollector implements CollectorStrategy<
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: CommandConfig | undefined;
+    result: CommandResult | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    return config.args ? `${config.command} ${config.args}` : config.command;
+  }
+
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });
   resultContract = commandResultContract;

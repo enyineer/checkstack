@@ -13,6 +13,7 @@ import {
   configString,
   type InferAggregatedResult,
   MAX_IDENTIFIER_CHARS,
+  quoteInstanceValue,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -152,6 +153,18 @@ export class HealthCollector implements CollectorStrategy<
   supportedPlugins = [grpcTransportPlugin];
 
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: HealthConfig | undefined;
+    result: HealthResult | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    const quoted = quoteInstanceValue({ value: config.service });
+    return quoted ? `Service ${quoted}` : "Server health";
+  }
 
   config = new Versioned({ version: 1, schema: healthConfigSchema });
   result = new Versioned({ version: 1, schema: grpcHealthResultSchema });

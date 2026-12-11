@@ -697,6 +697,21 @@ export class MetricWindowCollector
   supportedPlugins = [metricstreamTransportPlugin];
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: MetricWindowConfig | undefined;
+    result: MetricWindowResultShape | undefined;
+  }): string | undefined {
+    if (!config?.metricName) return undefined;
+    const filters = (config.labelFilters ?? [])
+      .map((filter) => `${filter.key}="${filter.value}"`)
+      .join(", ");
+    const metric = filters ? `${config.metricName}{${filters}}` : config.metricName;
+    return config.denominatorMetricName ? `${metric} / ${config.denominatorMetricName}` : metric;
+  }
+
   config = new Versioned({ version: 1, schema: metricWindowConfigSchema });
   result = new Versioned({ version: 1, schema: metricWindowResultSchema });
   resultContract = metricWindowResultContract;

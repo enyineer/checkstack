@@ -17,6 +17,7 @@ import {
   StateThresholdsSchema,
 } from "./schemas-assignment";
 import { AssignmentDefaultsSchema, InheritableAssignmentFieldSchema } from "./assignment-defaults";
+import { RunExplanationSchema } from "./run-explanation";
 
 export * from "./schemas-assignment";
 export * from "./assignment-defaults";
@@ -478,6 +479,13 @@ export const HealthCheckRunSchema = z.object({
   sourceId: z.string().optional(),
   /** Human-readable source label (e.g. "Local" or "EU West (eu-west-1)") */
   sourceLabel: z.string().optional(),
+  /**
+   * Why the run ended as it did, in plain words: the headline, each check
+   * item by its distinguishing name, every rule in field labels attributed
+   * to its item. Derived on read from the stored result, the check's
+   * collectors and their result contracts (`explainRun`).
+   */
+  explanation: RunExplanationSchema.optional(),
 });
 
 export type HealthCheckRun = z.infer<typeof HealthCheckRunSchema>;

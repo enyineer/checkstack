@@ -221,6 +221,16 @@ export class PingCollector implements CollectorStrategy<
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: PingConfig | undefined;
+    result: PingResult | undefined;
+  }): string | undefined {
+    return config?.host ? `Ping ${config.host}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   result = new Versioned({ version: 1, schema: pingResultSchema });
   resultContract = pingResultContract;

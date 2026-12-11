@@ -38,6 +38,7 @@ import {
   resolveHistoryScope,
 } from "./history-access";
 import { withConfigurationNames } from "./run-names";
+import { withRunExplanations } from "./run-explanation";
 import { keepReadableConfigurations } from "./system-read-filter";
 import {
   canReadConfigurationScope,
@@ -833,13 +834,21 @@ export const createHealthCheckRouter = (opts: {
                 },
               },
         );
-        // Name each run's check, so the run list never shows a raw id.
-        const names = await service.getConfigurationNames({
-          ids: page.runs.map((run) => run.configurationId),
-        });
+        // Name each run's check, so the run list never shows a raw id, and
+        // explain each run (item names, rules in field labels) for the list
+        // rows, the rule filter and the AI run tools.
+        const configurationIds = page.runs.map((run) => run.configurationId);
+        const [names, collectorsByConfiguration] = await Promise.all([
+          service.getConfigurationNames({ ids: configurationIds }),
+          service.getConfigurationCollectors({ ids: configurationIds }),
+        ]);
         return {
           ...page,
-          runs: withConfigurationNames({ runs: page.runs, names }),
+          runs: await withRunExplanations({
+            runs: withConfigurationNames({ runs: page.runs, names }),
+            collectorsByConfiguration,
+            collectorRegistry: context.collectorRegistry,
+          }),
         };
       },
     ),
@@ -852,7 +861,18 @@ export const createHealthCheckRouter = (opts: {
         getRun: (runId) => service.getRunById({ runId }),
         canRead: (scope) =>
           canReadRunScope({ auth: context.auth, user: context.user, ...scope }),
-        read: (run) => run,
+        read: async (run) => {
+          // Explained against the check's current collectors (item names,
+          // rules in field labels), the same words as the list and AI tools.
+          const collectorsByConfiguration =
+            await service.getConfigurationCollectors({ ids: [run.configurationId] });
+          const [explained] = await withRunExplanations({
+            runs: [run],
+            collectorsByConfiguration,
+            collectorRegistry: context.collectorRegistry,
+          });
+          return explained;
+        },
       }),
     ),
 

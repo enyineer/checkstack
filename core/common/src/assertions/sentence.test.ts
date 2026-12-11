@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import {
   isMeasuredField,
   niceCeiling,
+  expectedPhrase,
   readableJsonPath,
+  ruleFailureClause,
   ruleSentence,
   ruleSubject,
   ruleValueText,
@@ -99,5 +101,43 @@ describe("measured readings", () => {
     expect(suggestMeasuredBound({ value: 480, kind: "duration" })).toEqual({ operator: "lessThan", value: 1500 });
     expect(suggestMeasuredBound({ value: 45, kind: "percent" })).toEqual({ operator: "lessThanOrEqual", value: 100 });
     expect(suggestMeasuredBound({ value: 0, kind: "duration" })).toEqual({ operator: "equals", value: 0 });
+  });
+});
+
+describe("expectedPhrase", () => {
+  it("words the operator to follow 'expected'", () => {
+    expect(expectedPhrase({ operator: "lessThan", value: 1 })).toBe("expected less than 1");
+    expect(expectedPhrase({ operator: "equals", value: 200 })).toBe("expected 200");
+    expect(expectedPhrase({ operator: "contains", value: "ok" })).toBe('expected to contain "ok"');
+    expect(expectedPhrase({ operator: "exists" })).toBe("expected to be present");
+    expect(expectedPhrase({ operator: "lessThan", value: 500, unit: "ms" })).toBe("expected less than 500 ms");
+  });
+});
+
+describe("ruleFailureClause", () => {
+  it("names the field by its label, the observed value and what was expected", () => {
+    expect(
+      ruleFailureClause({ label: "Occurrences", operator: "lessThan", value: 1, actual: "1" }),
+    ).toBe("occurrences 1, expected less than 1");
+    expect(
+      ruleFailureClause({ label: "Response time", operator: "lessThan", value: 500, unit: "ms", actual: "812" }),
+    ).toBe("response time 812 ms, expected less than 500 ms");
+  });
+
+  it("keeps an acronym label's case", () => {
+    expect(ruleFailureClause({ label: "HTTP version", operator: "equals", value: "2", actual: '"1.1"' })).toBe(
+      'HTTP version "1.1", expected 2',
+    );
+  });
+
+  it("says a missing value is missing", () => {
+    expect(
+      ruleFailureClause({
+        label: "Response body",
+        jsonPath: "$.ok",
+        operator: "isTrue",
+        reason: "notFound",
+      }),
+    ).toBe("field ok in the response body is missing, expected true");
   });
 });
