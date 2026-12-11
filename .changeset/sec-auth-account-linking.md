@@ -1,6 +1,6 @@
 ---
-"@checkstack/auth-common": minor
-"@checkstack/auth-backend": minor
+"@checkstack/auth-common": major
+"@checkstack/auth-backend": major
 "@checkstack/auth-frontend": patch
 "@checkstack/auth-saml-backend": minor
 "@checkstack/auth-ldap-backend": minor
