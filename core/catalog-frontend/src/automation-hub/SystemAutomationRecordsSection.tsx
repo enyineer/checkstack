@@ -102,7 +102,7 @@ export const SystemAutomationRecordsSection: React.FC<Props> = ({ system }) => {
   const query = client.listArtifacts.useQuery(
     systemRecordsQueryInput({ systemId: system.id }),
   );
-  const typesQuery = client.listArtifactTypes.useQuery();
+  const typesQuery = client.listArtifactTypes.useGatedQuery();
   const types = React.useMemo(() => typesQuery.data?.items ?? [], [typesQuery.data]);
   const typeLabel = React.useCallback(
     (type: string) => artifactTypeLabel({ type, types }),

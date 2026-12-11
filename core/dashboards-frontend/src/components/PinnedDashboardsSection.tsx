@@ -23,7 +23,7 @@ import { PinDashboardsDialog } from "./PinDashboardsDialog";
 /** The grid of one pinned dashboard (loaded on its own, read-only). */
 const PinnedDashboardBody: React.FC<{ id: string }> = ({ id }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data: dashboard, isLoading } = client.getDashboard.useQuery({ id });
+  const { data: dashboard, isLoading } = client.getDashboard.useGatedQuery({ id });
   if (isLoading) return <Skeleton className="h-48 w-full" />;
   if (!dashboard) {
     return (

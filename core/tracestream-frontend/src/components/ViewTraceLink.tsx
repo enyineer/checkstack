@@ -52,7 +52,7 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
   const client = usePluginClient(TracestreamApi);
   // Shared, long-cached gate: no readable/creatable trace stream => no match is
   // ever possible, so skip the per-trace lookup entirely.
-  const { data: pickerStreams } = client.listStreamsForPicker.useQuery(
+  const { data: pickerStreams } = client.listStreamsForPicker.useGatedQuery(
     {},
     { staleTime: STREAM_PROBE_STALE_MS },
   );

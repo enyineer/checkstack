@@ -529,7 +529,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     error,
     refetch,
   } = client.getStatusPage.useQuery({ id }, { gcTime: 0 });
-  const { data: widgetTypesData } = client.listWidgetTypes.useQuery({});
+  const { data: widgetTypesData } = client.listWidgetTypes.useGatedQuery({});
   // Systems / groups / environments come from whichever plugin contributes
   // them (the catalog) through StatusPageScopeSourceSlot.
   const {

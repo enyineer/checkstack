@@ -12,8 +12,8 @@ export function useRunNames(): {
   actionName: (actionId: string) => string;
 } {
   const client = usePluginClient(AutomationApi);
-  const triggers = client.listTriggers.useQuery({});
-  const actions = client.listActions.useQuery({});
+  const triggers = client.listTriggers.useGatedQuery({});
+  const actions = client.listActions.useGatedQuery({});
   return React.useMemo(() => {
     const triggerNames = new Map(
       (triggers.data?.items ?? []).map((t) => [t.qualifiedId, t.displayName]),

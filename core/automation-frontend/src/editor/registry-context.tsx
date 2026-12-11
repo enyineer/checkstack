@@ -102,10 +102,10 @@ export const AutomationRegistryProvider: React.FC<{
   onExampleChoiceChange?: (choice: ExampleDataChoice) => void;
 }> = ({ children, automationId, initialExampleRunId, onExampleChoiceChange }) => {
   const client = usePluginClient(AutomationApi);
-  const triggers = client.listTriggers.useQuery();
-  const actions = client.listActions.useQuery();
-  const artifactTypes = client.listArtifactTypes.useQuery();
-  const outcomes = client.listOutcomes.useQuery();
+  const triggers = client.listTriggers.useGatedQuery();
+  const actions = client.listActions.useGatedQuery();
+  const artifactTypes = client.listArtifactTypes.useGatedQuery();
+  const outcomes = client.listOutcomes.useGatedQuery();
   // ONE example-data choice for every test tool. Example values come from the
   // chosen run (the latest by default), redacted by the backend, which only
   // reads runs of THIS automation. A never-saved automation and the "Schema

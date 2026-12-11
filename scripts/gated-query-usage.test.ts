@@ -11,14 +11,22 @@ import {
 } from "./gated-query-usage.logic";
 
 /**
- * Guard: a frontend never reads a global-only procedure with a plain
- * `useQuery` and no `enabled`. A caller without the global rule (every
- * team-scoped user) gets a guaranteed 403 from it. Use `useGatedQuery`, which
+ * Guard: a frontend never reads a global-only or type-scoped procedure with a
+ * plain `useQuery` and no `enabled`. A caller without the global rule (every
+ * team-scoped user; for a type-scoped one, every caller with no grant of the
+ * type) gets a guaranteed 403 from it. Use `useGatedQuery`, which
  * derives the gate from the same contract and never fires a denied call.
  * See `gated-query-usage.logic.ts`.
  */
 
 const ROOT = join(import.meta.dir, "..");
+
+/**
+ * Gate kinds whose call is DENIED (403) to some signed-in callers before the
+ * handler runs: a global-only rule, and a type-scoped utility (the global rule
+ * or any team grant of the type). Both must be read through `useGatedQuery`.
+ */
+const PRE_GATED_KINDS: ReadonlySet<string> = new Set(["global", "typeScoped"]);
 const CONTRACTS = ["core/*-common/src/rpc-contract.ts", "plugins/*-common/src/rpc-contract.ts"];
 const FRONTENDS = [
   "core/*-frontend/src/**/*.{ts,tsx}",
@@ -54,7 +62,7 @@ async function globalQueryProcedures(): Promise<GlobalQueryProcedure[]> {
           if (!isProcedure(proc)) continue;
           const meta = proc["~orpc"].meta;
           if (meta.userType === "service" || (meta.access ?? []).length === 0) continue;
-          if (resolveProcedureGate({ procedure: proc }).kind !== "global") continue;
+          if (!PRE_GATED_KINDS.has(resolveProcedureGate({ procedure: proc }).kind)) continue;
           found.push({ api, procedure });
         }
       }
@@ -63,7 +71,7 @@ async function globalQueryProcedures(): Promise<GlobalQueryProcedure[]> {
   return found;
 }
 
-describe("global-only reads in the frontend", () => {
+describe("global-only and type-scoped reads in the frontend", () => {
   test("are gated (useGatedQuery or enabled), never a guaranteed 403", async () => {
     const procedures = await globalQueryProcedures();
     expect(procedures.length).toBeGreaterThan(0);
@@ -98,6 +106,17 @@ const q = client.getAnomalies.useQuery({ state: "anomaly" }, { staleTime: 30_000
 client.getAnomalies.useGatedQuery({});
 client.getAnomalies.useQuery({}, { enabled: allowed });`;
     expect(findPlainGlobalQueries({ file: "x.tsx", source, procedures })).toEqual([]);
+  });
+
+  test("reports a call once when two components bind the same client name", () => {
+    const source = `function A() { const client = usePluginClient(AnomalyApi); }
+function B() {
+  const client = usePluginClient(AnomalyApi);
+  return client.getAnomalies.useQuery({});
+}`;
+    expect(findPlainGlobalQueries({ file: "x.tsx", source, procedures })).toEqual([
+      { file: "x.tsx", line: 4, api: "AnomalyApi", procedure: "getAnomalies" },
+    ]);
   });
 
   test("ignores the same procedure name on another plugin's client", () => {

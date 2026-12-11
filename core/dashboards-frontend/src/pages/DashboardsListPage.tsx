@@ -19,7 +19,7 @@ export const DashboardsListPage: React.FC = () => {
   );
   const { allowed: canCreate } = accessApi.useProcedureAccess(DashboardsApi.contract.createDashboard);
 
-  const { data, isLoading } = client.listDashboards.useQuery({});
+  const { data, isLoading } = client.listDashboards.useGatedQuery({});
   const { data: systemsData } = catalogClient.listSystems.useQuery({});
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const systemNames = useMemo(() => new Map(systems.map((s) => [s.id, s.name])), [systems]);

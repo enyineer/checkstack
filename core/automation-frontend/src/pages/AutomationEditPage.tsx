@@ -329,7 +329,7 @@ const AutomationEditContent: React.FC = () => {
   );
 
   // Existing group values for the picker's "pick existing" suggestions.
-  const groupsQuery = client.listAutomationGroups.useQuery();
+  const groupsQuery = client.listAutomationGroups.useGatedQuery();
   const groupSuggestions = groupsQuery.data?.groups ?? [];
   const [yamlText, setYamlText] = React.useState<string>(() =>
     stringifyYaml(STARTER_DEFINITION),
