@@ -1,7 +1,6 @@
 {
   "$comment": "Exported @checkstack/ui components that intentionally have no story of their own (checked by `bun run check:story-coverage`). Every entry needs a reason; the list only shrinks - write the story instead of adding an entry.",
   "components": {
-    "DialogOverlay": "internal part: rendered by DialogContent, shown in Dialog.stories.tsx",
     "DynamicOptionsField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "FormField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "GithubIcon": "icon helper used by BrandIcon",
@@ -9,6 +8,7 @@
     "IDEStatusBar": "internal part: rendered by IDELayout, shown in IDELayout.stories.tsx",
     "IDEValidationDot": "internal part: rendered by IDELayout, shown in IDELayout.stories.tsx",
     "JsonField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
+    "ModalScrim": "internal part: the backdrop rendered by DialogContent and SheetContent, shown in Dialog.stories.tsx and Sheet.stories.tsx",
     "MultiTypeEditorField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "PickOrTemplateField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "RegistryIcon": "icon helper used by DynamicIcon, shown in DynamicIcon.stories.tsx",
@@ -16,7 +16,6 @@
     "SelectScrollDownButton": "internal part: rendered by SelectContent",
     "SelectScrollUpButton": "internal part: rendered by SelectContent",
     "SelectSeparator": "internal part: Select sub-part, shown in Select.stories.tsx",
-    "SheetOverlay": "internal part: rendered by SheetContent, shown in Sheet.stories.tsx",
     "TimelineDot": "internal part: rendered by StatusUpdateTimeline, shown in StatusUpdateTimeline.stories.tsx",
     "ToastProvider": "provider: mounted by the Storybook preview decorator for every story, exercised by Toast.stories.tsx",
     "TypefoxEditor": "internal part: the editor implementation behind CodeEditor, shown in CodeEditor.stories.tsx"
