@@ -23,6 +23,21 @@ export const ResultVerdictSchema = z.enum([
 ]);
 export type ResultVerdict = z.infer<typeof ResultVerdictSchema>;
 
+/**
+ * The ONE word for each verdict of a run or test result, everywhere a run is
+ * shown (run lists, run detail, a check's latest runs, filters, charts). A
+ * run is an event, so it reads Passed / Failed; a system or check is a state
+ * and reads `STATUS_WORD` (Up / Down). `scripts/status-glossary.test.ts`
+ * fails on a hand-written "Healthy" / "Unhealthy" label (UX re-check M1).
+ */
+export const RESULT_VERDICT_WORD: Readonly<Record<ResultVerdict, string>> = {
+  passed: "Passed",
+  degraded: "Degraded",
+  failed: "Failed",
+  transportFailure: "Transport failure",
+  error: "Rule error",
+};
+
 /** Transport stages, in order. */
 export const TRANSPORT_STAGES = ["dns", "connect", "tls", "request", "response"] as const;
 export const TransportStageIdSchema = z.enum(TRANSPORT_STAGES);

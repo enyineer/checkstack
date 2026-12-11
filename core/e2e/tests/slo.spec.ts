@@ -39,11 +39,11 @@ test.describe("SLOs", () => {
 
     const systemDialog = page.getByRole("dialog");
     await expect(
-      systemDialog.getByRole("heading", { name: "Create system" }),
+      systemDialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
     await systemDialog.getByLabel("Name").fill(SYSTEM_NAME);
     await systemDialog
-      .getByRole("button", { name: "Create system" })
+      .getByRole("button", { name: "Add system" })
       .click();
 
     // Toast confirms creation and the dialog closes.
@@ -55,7 +55,7 @@ test.describe("SLOs", () => {
       timeout: 30_000,
     });
 
-    // The "Create your first SLO" CTA only renders on an empty objectives list;
+    // The "New SLO" CTA only renders on an empty objectives list;
     // on a shared DB other specs may have created objectives, so use the
     // always-present "New SLO" header button instead.
     await page.getByRole("button", { name: "New SLO", exact: true }).first().click();

@@ -187,7 +187,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "Edit announcement" : "Create announcement"}
+            {isEdit ? "Edit announcement" : "New announcement"}
           </DialogTitle>
           <DialogDescription>
             {isEdit
@@ -713,7 +713,7 @@ const AnnouncementManageContent: React.FC = () => {
     >
       <Button onClick={handleCreate}>
         <Plus className="h-4 w-4 mr-2" />
-        {listIsEmpty ? "Create your first announcement" : "New announcement"}
+        New announcement
       </Button>
     </Tip>
   );

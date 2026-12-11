@@ -33,7 +33,7 @@ A satellite identifies itself with two pieces of credential material:
 
 The pairing flow:
 
-1. An admin clicks **Create satellite** in the Checkstack UI under **Settings > Platform > Satellites** (`/settings/satellites`). They give it a name and a region label.
+1. An admin clicks **Add satellite** in the Checkstack UI under **Settings > Platform > Satellites** (`/settings/satellites`). They give it a name and a region label.
 2. Checkstack generates the client ID and a fresh token. The token is shown only once; copy it now or rotate later.
 3. The admin deploys the satellite container with three environment variables:
    - `CHECKSTACK_CORE_URL`: the URL of the core Checkstack instance.

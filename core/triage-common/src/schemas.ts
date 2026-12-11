@@ -255,6 +255,11 @@ export type GetIssuesOutput = z.infer<typeof GetIssuesOutputSchema>;
 
 export const GetIssueCountInputSchema = z.object({
   scope: TriageScopeSchema.optional(),
+  /**
+   * The top bar's environment, as Home passes it to `getIssues`, so the
+   * badge counts the same systems Home lists.
+   */
+  environmentId: EnvironmentIdInput,
 });
 export const GetIssueCountOutputSchema = z.object({
   /** Visible (not snoozed) groups nobody acknowledged: the nav badge. */

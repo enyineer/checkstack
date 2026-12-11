@@ -30,7 +30,7 @@ import { Plus } from "lucide-react";
   actions={
     <Button>
       <Plus className="h-4 w-4 mr-2" />
-      Create your first check
+      New health check
     </Button>
   }
 />;
@@ -229,7 +229,7 @@ panel and a "low-power" solid variant; use the solid surface everywhere (see the
 
 ## Create verbs and dialog footers
 
-One verb per create pattern, the same on the page button, the dialog title and the submit button: **New X** for creates (New automation, New status page, New SLO), with deliberate exceptions where the domain has its own verb (**Report incident**, **Schedule maintenance**, **Add system**). The submit of an edit says **Save changes**. `scripts/create-verbs.test.ts` pins these. `DialogFooter` is sticky to the bottom of a scrolling dialog, so the submit is never below the fold.
+One verb per create pattern, on the page button and the dialog title: **New X** for things you build (New health check, New automation, New SLO, New role, New team, New token), **Add X** for inventory (Add system, Add group, Add environment, Add user, Add satellite), and the domain verbs **Report incident** and **Schedule maintenance**. **Create** is a submit word only: it may label the dialog's submit button, never the button that opens the flow and never the dialog or page title. The submit of an edit says **Save changes**. While a list is empty, its empty state carries the one create button and the header hides its own. `scripts/create-verbs.test.ts` scans every frontend and fails on a `Create ...` label on a plus-icon button, a page header action or a title. `DialogFooter` is sticky to the bottom of a scrolling dialog, so the submit is never below the fold.
 
 ## Dates
 

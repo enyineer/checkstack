@@ -172,7 +172,7 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
   };
 
   const title =
-    mode === "edit" ? "Edit role" : mode === "clone" ? "Duplicate as custom role" : "Create role";
+    mode === "edit" ? "Edit role" : mode === "clone" ? "Duplicate as custom role" : "New role";
 
   const availableRules = accessRulesList
     .filter((rule) => !state.extraRules.includes(rule.id))

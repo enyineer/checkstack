@@ -188,18 +188,21 @@ export function StrategyConfigCard({
   return (
     <Card
       className={cn(
-        "overflow-hidden transition-all",
-        localEnabled ? "border-primary/30" : "opacity-80",
+        // A size container: the header lays out for the card's own width, so
+        // it stays readable at 390 and beside the tour panel (UX re-check N3).
+        "@container overflow-hidden transition-all",
+        // A disabled card stays full contrast (opacity failed WCAG contrast).
+        localEnabled ? "border-primary/30" : "border-border",
       )}
     >
       <CardHeader className="p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3 flex-1">
+        <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+          <div className="flex min-w-0 items-start gap-3 @xl:flex-1">
             {/* Expand/Collapse button */}
             {hasSections && (
               <button
                 onClick={handleExpandClick}
-                className="text-muted-foreground hover:text-foreground transition-colors"
+                className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground transition-colors"
                 type="button"
                 aria-label={expanded ? "Collapse settings" : "Expand settings"}
                 aria-expanded={expanded}
@@ -215,18 +218,18 @@ export function StrategyConfigCard({
             {/* Icon */}
             <DynamicIcon
               name={strategy.icon}
-              className="h-5 w-5 text-muted-foreground"
+              className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground"
             />
 
             {/* Title and description */}
-            <div className="flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold">{strategy.displayName}</span>
                 {finalBadges.map((badge, index) => (
                   <Badge
                     key={index}
                     variant={badge.variant}
-                    className={badge.className}
+                    className={cn("whitespace-nowrap", badge.className)}
                   >
                     {badge.label}
                   </Badge>
@@ -243,8 +246,9 @@ export function StrategyConfigCard({
             </div>
           </div>
 
-          {/* Enable/Disable control */}
-          <div className="flex items-center gap-2">
+          {/* Enable/Disable control: its own row below the title on a narrow
+              card, at the end of the title row on a wide one. */}
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {configMissing && hasSections && !expanded && (
               // A channel that needs configuration cannot be switched on yet:
               // say what to do instead of showing a dead switch.

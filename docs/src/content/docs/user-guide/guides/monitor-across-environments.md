@@ -24,7 +24,7 @@ Open **Systems > Environments** in the sidebar (`/systems/environments`).
 2. Set **Name** to `staging`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://staging.example.com`
-4. Click **Create environment**.
+4. Click **Add environment**.
 
 ### Create a production environment
 
@@ -32,7 +32,7 @@ Open **Systems > Environments** in the sidebar (`/systems/environments`).
 2. Set **Name** to `production`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://api.example.com`
-4. Click **Create environment**.
+4. Click **Add environment**.
 
 ---
 
@@ -50,7 +50,7 @@ Membership saves immediately as you toggle it. The system now belongs to both en
 
 ## 3. Create the HTTP health check with a templated URL
 
-1. Open **Monitors > Health checks** (`/health-checks`) and click **Create check**.
+1. Open **Monitors > Health checks** (`/health-checks`) and click **New health check**.
 2. Under **What to check**, click the **Website or API** chip.
 3. Set **Name** to `Payments API /healthz`, and under **Where it runs** set **How often** to every minute.
 

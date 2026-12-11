@@ -151,7 +151,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
               <Link
                 to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                   systemId: system.id,
-                  configurationId: row.id,
+                  configId: row.id,
                 })}
                 title={row.name}
                 className="truncate font-mono text-sm text-foreground no-underline hover:underline"

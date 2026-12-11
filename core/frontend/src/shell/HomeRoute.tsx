@@ -11,7 +11,6 @@ import {
 } from "@checkstack/frontend-api";
 import { PageSkeleton } from "../components/AppSkeletons";
 import { homeSections } from "./home-sections.logic";
-import { useAccessApiKey } from "./RightPanel";
 
 /**
  * The home route (`/`): {@link HomeTopSlot}, then every
@@ -20,25 +19,6 @@ import { useAccessApiKey } from "./RightPanel";
  * With no section at all the {@link DashboardSlot} sections render stacked.
  */
 export function HomeRoute({
-  pluginsInitializing,
-}: {
-  pluginsInitializing: boolean;
-}): React.ReactElement {
-  // Home renders before the auth plugin registers, so the AccessApi starts as
-  // the hook-free stub and is then replaced by the real one, which calls
-  // hooks. Keying on the AccessApi instance remounts Home on that swap
-  // instead of changing its hook order (a fresh install crashed the whole
-  // shell on `/` and never reached onboarding).
-  const accessApiKey = useAccessApiKey();
-  return (
-    <HomeRouteForAccessApi
-      key={accessApiKey}
-      pluginsInitializing={pluginsInitializing}
-    />
-  );
-}
-
-function HomeRouteForAccessApi({
   pluginsInitializing,
 }: {
   pluginsInitializing: boolean;

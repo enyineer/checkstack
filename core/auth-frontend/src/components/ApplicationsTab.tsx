@@ -222,7 +222,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
             {canManageApplications && (
               <Button onClick={() => setCreateAppDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create application
+                New application
               </Button>
             )}
           </CardHeaderRow>
@@ -365,7 +365,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <DialogContent>
           <form onSubmit={handleCreateApplication}>
             <DialogHeader>
-              <DialogTitle>Create application</DialogTitle>
+              <DialogTitle>New application</DialogTitle>
               <DialogDescription className="sr-only">
                 Create a new external application with API key access
               </DialogDescription>

@@ -116,7 +116,7 @@ export function describeThresholds({
   }
   const d = effective.degraded.minFailureCount;
   const u = effective.unhealthy.minFailureCount;
-  return `Degraded after ${d} failed run${d === 1 ? "" : "s"} in a row${about(d)}; Unhealthy after ${u}${about(u)}`;
+  return `Degraded after ${d} failed run${d === 1 ? "" : "s"} in a row${about(d)}; Down after ${u}${about(u)}`;
 }
 
 /** Input of {@link describeHealthCheckDraft}. */

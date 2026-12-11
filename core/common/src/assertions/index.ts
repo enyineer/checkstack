@@ -5,3 +5,4 @@ export * from "./evaluate";
 export * from "./validate";
 export * from "./collector-result";
 export * from "./sentence";
+export * from "./unfinished";

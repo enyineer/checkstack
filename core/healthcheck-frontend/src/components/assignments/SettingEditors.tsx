@@ -1,5 +1,5 @@
 import React from "react";
-import { defineForm } from "@checkstack/common";
+import { STATUS_WORD, defineForm } from "@checkstack/common";
 import {
   DEFAULT_STATE_THRESHOLDS,
   NotificationPolicySchema,
@@ -65,7 +65,7 @@ export function ThresholdsEditor({
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Label htmlFor={id} className="w-24 text-sm">
-          {status === "degraded" ? "Degraded" : "Unhealthy"} after
+          {status === "degraded" ? STATUS_WORD.degraded : STATUS_WORD.down} after
         </Label>
         <NumberInput
           id={id}
@@ -76,7 +76,7 @@ export function ThresholdsEditor({
           invalid={error !== undefined}
           disabled={disabled}
           className="w-20"
-          aria-label={`${status === "degraded" ? "Degraded" : "Unhealthy"} after this many failed runs`}
+          aria-label={`${status === "degraded" ? STATUS_WORD.degraded : STATUS_WORD.down} after this many failed runs`}
           onChange={(next) =>
             onChange({ ...thresholds, [status]: { minFailureCount: next ?? 1 } } as StateThresholds)
           }

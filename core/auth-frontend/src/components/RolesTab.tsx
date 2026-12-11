@@ -250,7 +250,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                 onClick={() => open("create")}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Create role
+                New role
               </Button>
             )}
           </CardHeaderRow>

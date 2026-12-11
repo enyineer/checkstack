@@ -341,7 +341,7 @@ assertion over time so you can see how a specific check has been behaving.
 
 ## Test a draft before saving
 
-**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. It starts at 40% of the window: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximise it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
+**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. It starts at 40% of the window, taller on a short screen so the result always has room to read: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximise it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save. A rule you have not finished yet (for example the empty rule **Add group** starts with) does not block the test: the test runs without it and says which rule it skipped, so you can finish it by picking a value from the result.
 
 - The draft is validated first, with every issue listed at once.
 - Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
@@ -525,13 +525,13 @@ Health checks live under **Monitors > Health checks** (`/health-checks`). The pa
 
 The **Monitors** landing page shows how many checks are failing (down on at least one system).
 
-**Create check** opens the editor at `/health-checks/new`. Its featured type chips are the templates: pick one, fill in the fields it needs, and optionally pick a system to create, assign and start the check in one save. With no checks yet, **Create your first check** on the empty page opens the same create page; there is no separate quick start dialog.
+**New health check** opens the editor at `/health-checks/new`. Its featured type chips are the templates: pick one, fill in the fields it needs, and optionally pick a system to create, assign and start the check in one save. With no checks yet, **New health check** on the empty page opens the same create page; there is no separate quick start dialog.
 
 The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health checks** (`/settings/health-checks`), shown only to users with the global health check manage permission. The old `/health-checks?tab=configure` address redirects there.
 
 | Elsewhere | What you do there |
 |-----------|-------------------|
-| **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/systems/<id>/health-checks/<configId>`), and a run for its full result. |
+| **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/health-checks/<configId>/systems/<id>`, under **Monitors > Health checks** like every other run view), and a run for its full result. |
 | **Health check editor** (`/health-checks/<configId>`) | Attach the check to a system and override its settings for that system under **Where it runs**. |
 
 ## Where to go next

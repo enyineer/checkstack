@@ -121,13 +121,25 @@ describe("TourChapterListView and the help menu section", () => {
   it("offers one tour entry in the account menu with the new chapters counted", () => {
     const onOpenAll = mock();
     const { getByText, queryByText } = render(
-      <TourHelpMenuSectionView chapters={chapters} onOpenAll={onOpenAll} />,
+      <TourHelpMenuSectionView newCount={1} onOpenAll={onOpenAll} />,
     );
     expect(getByText("1 new for you")).not.toBeNull();
     // The chapters are listed in the tour panel, not in the menu.
     expect(queryByText("Incidents (new)")).toBeNull();
     fireEvent.click(getByText("Open the tour"));
     expect(onOpenAll).toHaveBeenCalled();
+  });
+});
+
+describe("tour entry for a brand-new user (UX re-check N7)", () => {
+  it("shows no count when nothing is new (computeNewForYou before the baseline)", () => {
+    // The entry counts what computeNewForYou returns, never the chapters a
+    // person has not done yet: before the baseline that is nothing.
+    const { queryByText } = render(
+      <TourHelpMenuSectionView newCount={0} onOpenAll={() => {}} />,
+    );
+    expect(queryByText(/new for you/)).toBeNull();
+    expect(queryByText("Open the tour")).not.toBeNull();
   });
 });
 

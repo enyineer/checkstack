@@ -4374,6 +4374,18 @@
             ],
             "type": "string"
           },
+          "actions": {
+            "items": {
+              "enum": [
+                "read",
+                "operate",
+                "manage"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
           "objectGrantsOnly": {
             "type": "boolean"
           }
@@ -4384,6 +4396,23 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "byAction": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "read",
+                "operate",
+                "manage"
+              ],
+              "type": "string"
+            },
+            "type": "object"
+          },
           "types": {
             "items": {
               "type": "string"

@@ -74,7 +74,7 @@ describe("CreateUserDialog", () => {
     const testPassword = `Aa1-${crypto.randomUUID()}`;
     typeInto(screen().getByLabelText("Password"), testPassword);
     await waitFor(() =>
-      expectEnabled(screen().getByRole("button", { name: "Create user" })),
+      expectEnabled(screen().getByRole("button", { name: "Add user" })),
     );
     fireEvent.submit(document.body.querySelector("form") as HTMLFormElement);
     await waitFor(() => expect(submitted).toHaveLength(1));

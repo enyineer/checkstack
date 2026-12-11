@@ -163,6 +163,24 @@ describe("pickWelcomeChapters", () => {
   });
 });
 
+describe("computeNewForYou before the baseline (UX re-check N7)", () => {
+  it("counts nothing as new for a brand-new user, however many chapters exist", () => {
+    const usable = Array.from({ length: 20 }, (_, index) => ({
+      chapter: chapter({ key: `c${index}` }),
+      level: "view" as const,
+    }));
+    expect(
+      computeNewForYou({
+        usable,
+        progress: new Map(),
+        muted: new Set(),
+        baselineTaken: false,
+        now: new Date(),
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("computeNewForYou", () => {
   const now = new Date("2026-01-10T00:00:00Z");
   const c = chapter({ version: 2 });

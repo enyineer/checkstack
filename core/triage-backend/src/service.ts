@@ -83,6 +83,7 @@ export interface TriageService {
   getIssueCount(args: {
     principal: AuthUser;
     scope?: TriageScope;
+    environmentId?: string | null;
   }): Promise<GetIssueCountOutput>;
   acknowledge(args: {
     userId: string;
@@ -850,8 +851,8 @@ export function createTriageService({
       return { snoozes, acks };
     },
 
-    async getIssueCount({ principal, scope }) {
-      const result = await getIssues({ principal, input: { scope } });
+    async getIssueCount({ principal, scope, environmentId }) {
+      const result = await getIssues({ principal, input: { scope, environmentId } });
       return {
         ...countGroups({ groups: result.groups }),
         scope: result.scope,

@@ -47,7 +47,7 @@ export function buildAnomalyFailing({
     lastResultAt: null,
     href: resolveRoute(healthcheckRoutes.routes.historyDetail, {
       systemId: row.systemId,
-      configurationId: row.configurationId,
+      configId: row.configurationId,
     }),
   }));
 }

@@ -154,3 +154,18 @@ export function testAvailability({
   if (!configValid) return { canRun: false, reason: "Fix the check type's settings first." };
   return { canRun: true };
 }
+
+/**
+ * The note after a test that ran without the rules the user has not finished
+ * ("Tested without 1 unfinished rule: HTTP request: Rule 1 in group "Any of":
+ * enter the expected value."), or undefined when every rule ran.
+ */
+export function skippedRulesNote({
+  skipped,
+}: {
+  skipped: readonly string[];
+}): string | undefined {
+  if (skipped.length === 0) return undefined;
+  const count = skipped.length === 1 ? "1 unfinished rule" : `${skipped.length} unfinished rules`;
+  return `Tested without ${count}: ${skipped.join("; ")}.`;
+}

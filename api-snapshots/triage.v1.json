@@ -362,6 +362,17 @@
     "getIssueCount": {
       "input": {
         "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scope": {
             "enum": [
               "starred",

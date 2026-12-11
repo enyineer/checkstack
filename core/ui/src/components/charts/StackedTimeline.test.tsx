@@ -44,7 +44,7 @@ describe("StackedTimeline legend", () => {
       />,
     );
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent);
-    expect(items).toEqual(["Healthy", "Unhealthy"]);
+    expect(items).toEqual(["Passed", "Failed"]);
   });
 
   it("omits the legend for a single layer or when disabled", () => {

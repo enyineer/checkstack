@@ -153,8 +153,10 @@ const DialogFooter = ({
   <div
     className={cn(
       // Sticky: a long form keeps its Save/Cancel in view at the bottom of
-      // the scrolling dialog instead of below the fold (UX critic M16).
-      "sticky bottom-0 z-10 -mx-6 mt-4 flex flex-col-reverse border-t border-border bg-card px-6 pt-4 sm:flex-row sm:justify-end sm:space-x-2",
+      // the scrolling dialog instead of below the fold (UX critic M16). It
+      // sticks to the dialog's bottom EDGE, not its padding edge, and covers
+      // the bottom padding itself, so the form never shows through below it.
+      "sticky -bottom-6 z-10 -mx-6 -mb-6 mt-4 flex flex-col-reverse border-t border-border bg-card px-6 pb-6 pt-4 sm:flex-row sm:justify-end sm:space-x-2",
       className,
     )}
     {...props}

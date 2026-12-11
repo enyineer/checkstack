@@ -146,11 +146,11 @@ test.describe("incidents", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create system" }),
+      dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create system" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
 
     await expect(dialog).toBeHidden();
     // The new system appears in the management list. Scope to the desktop table:
@@ -178,10 +178,14 @@ test.describe("incidents", () => {
     await dialog.getByRole("button", { name: "Report incident" }).click();
     await expect(dialog).toBeHidden();
 
-    // A new incident opens on its own page, where updates are posted.
+    // A new incident opens on its own page, where updates are posted, with
+    // no "Discard changes?" prompt in the way (UX re-check N2).
     await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, {
       timeout: NAV_TIMEOUT,
     });
+    await expect(
+      page.getByRole("dialog", { name: "Discard changes?" }),
+    ).toHaveCount(0);
 
     // It is in the table with an "Investigating" status badge (the default
     // status for a freshly reported incident).

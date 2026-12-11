@@ -15,14 +15,12 @@ import {
 } from "@checkstack/catalog-common";
 import {
   Button,
-  EmptyState,
   ListEmptyState,
   PageLayout,
   SegmentedControl,
   Skeleton,
   QueryBoundary,
 } from "@checkstack/ui";
-import { Layers } from "lucide-react";
 import { FollowStatesProvider } from "@checkstack/notification-frontend";
 import { catalogFollowRefs } from "../browse/catalogFollows.logic";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
@@ -39,6 +37,7 @@ import {
 import { healthStatusesEqual } from "../browse/healthStatuses.logic";
 import { CatalogManagement } from "../manage/CatalogManagement";
 import { SystemsTable } from "./SystemsTable";
+import { NoSystemsEmptyState } from "./NoSystemsEmptyState";
 import { SystemPreviewDrawer } from "./SystemPreviewDrawer";
 import {
   buildSystemsTableRows,
@@ -159,15 +158,7 @@ const SystemsBrowse: React.FC<{
   const renderCatalog = () => {
     if (model.isEmptyCatalog) {
       return (
-        <EmptyState
-          icon={<Layers className="size-10" />}
-          title="No systems yet"
-          description="Systems are the things Checkstack keeps an eye on - services, hosts, jobs, databases. Health checks, SLOs and incidents all hang off a system."
-          steps={[
-            "Add your first system.",
-            "Group related systems by team, product area or environment.",
-            "Open a system to see its checks, incidents and recent changes in one place.",
-          ]}
+        <NoSystemsEmptyState
           actions={
             showCreate ? (
               <Button asChild>

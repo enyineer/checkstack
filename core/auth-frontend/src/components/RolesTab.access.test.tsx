@@ -114,7 +114,7 @@ describe("RolesTab", () => {
 
   it("lets a role manager create, edit, duplicate and delete", () => {
     renderTab([READ_ROLES, MANAGE_ROLES]);
-    expectEnabled(screen().getByRole("button", { name: /Create role/ }));
+    expectEnabled(screen().getByRole("button", { name: /New role/ }));
     // The table renders a desktop and a mobile layout; check every copy.
     for (const label of ["Edit On-call", "Delete On-call"]) {
       for (const button of screen().getAllByLabelText(label)) {
@@ -126,7 +126,7 @@ describe("RolesTab", () => {
 
   it("gives a reader no way to change anything", () => {
     renderTab([READ_ROLES]);
-    expect(screen().queryByRole("button", { name: /Create role/ })).toBeNull();
+    expect(screen().queryByRole("button", { name: /New role/ })).toBeNull();
     for (const label of ["Edit On-call", "Delete On-call"]) {
       for (const button of screen().getAllByLabelText(label)) {
         expectDisabled(button);

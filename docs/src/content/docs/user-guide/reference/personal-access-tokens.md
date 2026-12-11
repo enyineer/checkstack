@@ -8,7 +8,7 @@ A personal access token (PAT) lets a script, a CI job or an MCP client call Chec
 ## Create a token
 
 1. Open **Settings > Personal > API tokens**.
-2. Click **Create token**, enter a name that says where it is used (for example `laptop-cli`) and pick a lifetime (1 to 365 days, default 90).
+2. Click **New token**, enter a name that says where it is used (for example `laptop-cli`) and pick a lifetime (1 to 365 days, default 90).
 3. Copy the token. It is shown once and cannot be retrieved again.
 
 Every token expires; there is no "never expires" option. You can hold up to 50 active tokens.

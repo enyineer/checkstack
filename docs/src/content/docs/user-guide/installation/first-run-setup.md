@@ -88,7 +88,7 @@ Systems are the catalog units that everything else attaches to. In the sidebar:
 1. Open **Systems** (`/systems`).
 2. Click **Add system** (on an empty install, **Add your first system**).
 3. Give it a name (for example, `Payments API`) and an optional description.
-4. Click **Create system**.
+4. Click **Add system**.
 
 The system appears in the Systems table. You can add contacts and links now or later on the system page's **Settings** tab.
 
@@ -98,7 +98,7 @@ For the conceptual background, see [Systems and groups](/checkstack/user-guide/c
 
 This is the moment Checkstack starts doing what it is built for. Walk through [Set up your first health check](/checkstack/user-guide/guides/first-health-check/) for a step-by-step guide. The short version:
 
-1. Go to **Monitors > Health checks** (`/health-checks`) and click **Create check**.
+1. Go to **Monitors > Health checks** (`/health-checks`) and click **New health check**.
 2. Pick a strategy (start with HTTP, Ping, or TCP for the simplest cases).
 3. Enter the config (URL, host, port, ...).
 4. Set the interval (60 seconds is a good default).

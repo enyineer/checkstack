@@ -73,10 +73,10 @@ async function createGroup(page: Page, name: string): Promise<void> {
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create group" }),
+    dialog.getByRole("heading", { name: "Add group" }),
   ).toBeVisible();
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create group" }).click();
+  await dialog.getByRole("button", { name: "Add group" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: NAV });
   await expect(page.getByRole("table").getByText(name)).toBeVisible({
     timeout: NAV,
@@ -165,11 +165,11 @@ test("a system-creator team may also create & manage its own groups and environm
     ).click();
     const envDialog = memberPage.getByRole("dialog");
     await expect(
-      envDialog.getByRole("heading", { name: "Create environment" }),
+      envDialog.getByRole("heading", { name: "Add environment" }),
     ).toBeVisible();
     await envDialog.getByLabel("Name").fill(MEMBER_ENV);
     await envDialog
-      .getByRole("button", { name: "Create environment" })
+      .getByRole("button", { name: "Add environment" })
       .click();
     await expect(memberPage.getByRole("dialog")).toHaveCount(0, {
       timeout: NAV,

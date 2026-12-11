@@ -2860,9 +2860,21 @@ export const authContract = {
          * grant).
          */
         objectGrantsOnly: z.boolean().optional(),
+        /**
+         * Also answer for each of these levels in ONE call (`byAction`), for a
+         * caller that needs several levels at once (the tour's access
+         * fingerprint) instead of one request per level.
+         */
+        actions: z.array(TeamActionSchema).max(3).optional(),
       }),
     )
-    .output(z.object({ types: z.array(z.string()) })),
+    .output(
+      z.object({
+        types: z.array(z.string()),
+        /** Present when `actions` was given: the types per requested level. */
+        byAction: z.partialRecord(TeamActionSchema, z.array(z.string())).optional(),
+      }),
+    ),
 
   // Which of the given `resourceIds` (of `objectType`) may the CURRENT caller
   // act on at `action` level via a TEAM grant? The frontend-facing mirror of

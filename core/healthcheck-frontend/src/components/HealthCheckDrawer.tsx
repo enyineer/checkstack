@@ -81,7 +81,7 @@ import {
   bucketAvgLatencyMs,
   bucketHealthyPercent,
   bucketsToStacked,
-  statusToLabel,
+  checkStatusWord,
   statusToKind,
 } from "./healthcheckDisplay.logic";
 import { Clock } from "lucide-react";
@@ -369,7 +369,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               <Link
                 to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                   systemId,
-                  configurationId: item.configurationId,
+                  configId: item.configurationId,
                 })}
                 className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
               >
@@ -395,7 +395,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <HealthStatusPill
                 status={statusToKind({ status: item.state })}
-                label={statusToLabel({ status: item.state })}
+                label={checkStatusWord({ status: item.state })}
               />
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
                 <BannerStat
@@ -601,7 +601,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   <Link
                     to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                       systemId,
-                      configurationId: item.configurationId,
+                      configId: item.configurationId,
                     })}
                     className="text-sm text-primary hover:underline"
                   >
@@ -630,7 +630,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 <Link
                   to={resolveRoute(healthcheckRoutes.routes.historyRun, {
                     systemId,
-                    configurationId: item.configurationId,
+                    configId: item.configurationId,
                     runId: detailRunId,
                   })}
                   className="flex shrink-0 items-center gap-1 text-sm text-primary hover:underline"

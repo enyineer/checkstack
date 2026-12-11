@@ -69,19 +69,19 @@ describe("createRoutes", () => {
       { systemDetail: { path: "/:systemId", ia: TOP } },
       { mount: "/systems" },
     );
-    const health = createRoutes(
-      "healthcheck",
+    const incidents = createRoutes(
+      "incident",
       {
-        run: {
-          path: "/:systemId/health-checks/:configurationId",
-          ia: { parentRoute: catalog.routes.systemDetail, label: "Health check" },
+        forSystem: {
+          path: "/:systemId/incidents",
+          ia: { parentRoute: catalog.routes.systemDetail, label: "Incidents" },
         },
       },
       { mount: "/systems" },
     );
-    expect(health.routes.run.ia).toEqual({
+    expect(incidents.routes.forSystem.ia).toEqual({
       parentRoute: "catalog.systemDetail",
-      label: "Health check",
+      label: "Incidents",
     });
   });
 
@@ -110,18 +110,16 @@ describe("createRoutes", () => {
 
   it("allows a core plugin listed for a reserved noun to co-mount under it", () => {
     const routes = createRoutes(
-      "healthcheck",
+      "incident",
       {
-        check: {
-          path: "/:systemId/health-checks/:configurationId",
+        forSystem: {
+          path: "/:systemId/incidents",
           ia: OPEN,
         },
       },
       { mount: "/systems" },
     );
-    expect(routes.routes.check.fullPath).toBe(
-      "/systems/:systemId/health-checks/:configurationId",
-    );
+    expect(routes.routes.forSystem.fullPath).toBe("/systems/:systemId/incidents");
   });
 
   it("rejects a legacy path missing a canonical param", () => {

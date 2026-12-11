@@ -93,11 +93,11 @@ async function openCollectorConfig(page: Page): Promise<void> {
 }
 
 /**
- * Open Settings > Wall links > Create link, switch to the Dashboard view, type
+ * Open Settings > Wall links > New wall link, switch to the Dashboard view, type
  * a name and pick the seeded dashboard, so the dialog is captured filled in.
  */
 async function openDashboardWallLinkDialog(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Create link" }).first().click();
+  await page.getByRole("button", { name: "New wall link" }).first().click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.locator("#wall-link-name").fill("Lobby TV");
   // The dashboard picker is the dialog's first combobox in the Dashboard view
@@ -157,7 +157,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
       name: "healthcheck-run-history",
       // Deep-link a selected run (trailing path segment) so the master-detail
       // shows the run's charts on the right instead of the empty placeholder.
-      route: `/systems/${refs.systemId}/health-checks/${refs.configurationId}/runs/${refs.historyRunId}`,
+      route: `/health-checks/${refs.configurationId}/systems/${refs.systemId}/runs/${refs.historyRunId}`,
       preActions: async (page) => {
         await page
           .getByRole("tab", { name: /chart/i })

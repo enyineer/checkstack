@@ -91,7 +91,7 @@ export function deriveHealthcheckTriageDrafts({
 
       const href = resolveRoute(healthcheckRoutes.routes.historyDetail, {
         systemId,
-        configurationId: check.configurationId,
+        configId: check.configurationId,
       });
       const base = {
         systemId,

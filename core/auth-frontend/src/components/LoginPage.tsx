@@ -47,7 +47,8 @@ import { useAccessRules } from "../hooks/useAccessRules";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { AuthLandingCard } from "./AuthLandingCard";
-import { useEffect } from "react";
+import { useQuery } from "@checkstack/frontend-api";
+import { credentialAccountQueryKey } from "../lib/credential-account.logic";
 import { safeReturnPath } from "./return-to.logic";
 
 export const LoginPage = () => {
@@ -488,26 +489,23 @@ export const LoginNavbarAction = () => {
   const authApi = useApi(authApiRef);
   const { data: session, isPending } = authApi.useSession();
   const { accessRules, loading: accessRulesLoading } = useAccessRules();
-  const [hasCredentialAccount, setHasCredentialAccount] =
-    useState<boolean>(false);
-  const [credentialLoading, setCredentialLoading] = useState(true);
   const { isLowPower } = usePerformance();
-
-  useEffect(() => {
-    if (!session?.user) {
-      setCredentialLoading(false);
-      return;
-    }
-    getAuthClientLazy().listAccounts().then((result) => {
-      if (result.data) {
-        const hasCredential = result.data.some(
-          (account) => account.providerId === "credential",
-        );
-        setHasCredentialAccount(hasCredential);
-      }
-      setCredentialLoading(false);
-    });
-  }, [session?.user]);
+  const userId = session?.user?.id;
+  // A cached query, not an effect: the effect re-ran on every remount (the
+  // app's remount when the auth plugin loads, StrictMode), so each page load
+  // listed the accounts twice (UX re-check M13).
+  const credentialQuery = useQuery({
+    queryKey: credentialAccountQueryKey({ userId }),
+    queryFn: async () => {
+      const result = await getAuthClientLazy().listAccounts();
+      return (result.data ?? []).some(
+        (account) => account.providerId === "credential",
+      );
+    },
+    enabled: userId !== undefined,
+  });
+  const hasCredentialAccount = credentialQuery.data ?? false;
+  const credentialLoading = userId !== undefined && credentialQuery.isPending;
 
   if (isPending || accessRulesLoading || credentialLoading) {
     return (

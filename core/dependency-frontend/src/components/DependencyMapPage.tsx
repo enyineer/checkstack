@@ -637,7 +637,9 @@ function DependencyMapContent() {
               "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
             )}
           >
-            <details open={!isMobile} className="group/legend">
+            {/* Collapsed by default on every width: open it covered the
+                bottom-left nodes of the map (UX re-check N8). */}
+            <details className="group/legend">
             <summary className="text-xs font-semibold text-muted-foreground cursor-pointer select-none group-open/legend:mb-2">
               Legend
             </summary>

@@ -7,7 +7,8 @@ import {
   type ProblemEvidenceRendererProps,
 } from "@checkstack/problems-common";
 import { StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
-import { statusToKind, statusToLabel } from "../components/healthcheckDisplay.logic";
+import { checkStatusWord, statusToKind } from "../components/healthcheckDisplay.logic";
+import { RESULT_VERDICT_WORD } from "@checkstack/common";
 import { evidenceCollectorRows, evidenceSubject } from "./problem-evidence.logic";
 
 /**
@@ -34,7 +35,7 @@ export function HealthCheckProblemEvidence({
           </p>
         </div>
         <StatusPill status={statusToKind({ status: evidence.status })} size="sm">
-          {statusToLabel({ status: evidence.status })}
+          {checkStatusWord({ status: evidence.status })}
         </StatusPill>
       </div>
       {evidence.failure && <p className="text-sm text-destructive">{evidence.failure}</p>}
@@ -43,7 +44,7 @@ export function HealthCheckProblemEvidence({
           {rows.map((row) => (
             <li key={row.id} className="text-sm">
               <span className="flex items-center gap-2">
-                <StatusGlyph status={row.ok ? "up" : "down"} label={row.ok ? "Passed" : "Failed"} />
+                <StatusGlyph status={row.ok ? "up" : "down"} label={row.ok ? RESULT_VERDICT_WORD.passed : RESULT_VERDICT_WORD.failed} />
                 <code className="text-xs">{row.collectorId}</code>
               </span>
               {row.lines.map((line) => (

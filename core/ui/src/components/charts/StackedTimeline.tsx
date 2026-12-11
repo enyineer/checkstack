@@ -21,9 +21,9 @@ const toneFill: Record<StackTone, string> = {
 };
 
 const DEFAULT_TONE_LABELS: Record<StackTone, string> = {
-  ok: "Healthy",
+  ok: "Passed",
   warn: "Degraded",
-  down: "Unhealthy",
+  down: "Failed",
   unknown: "Unknown",
 };
 

@@ -166,7 +166,7 @@ export function buildHealthProblemNotification({
         name: evidence.checkName,
         url: resolveRoute(healthcheckRoutes.routes.historyDetail, {
           systemId,
-          configurationId,
+          configId: configurationId,
         }),
         status: failing ? evidence.status : "healthy",
       }),

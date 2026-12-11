@@ -581,7 +581,7 @@ export function buildSettingsSearchIndex({
     const pageLabel = resolveText(page.label);
     const pageCrumb = `Settings > ${groupLabel} > ${pageLabel}`;
     const base = { pageId: page.id, pluginId: page.pluginId, group: page.group };
-    entries.push({
+    const pageEntry: SettingsSearchEntry = {
       ...base,
       label: pageLabel,
       breadcrumb: pageCrumb,
@@ -592,9 +592,30 @@ export function buildSettingsSearchIndex({
         field: [],
         description: [resolveText(page.description)],
       },
-    });
+    };
+    entries.push(pageEntry);
     for (const section of page.sections) {
       const sectionLabel = resolveText(section.label);
+      // A field named like its section IS the section: it is found through
+      // the section ("Theme" was listed twice, the field's crumb ending
+      // "Theme > Theme", UX re-check M6).
+      const ownFields = (section.fields ?? []).filter(
+        (field) => !sameLabel({ a: resolveText(field.label), b: sectionLabel }),
+      );
+      const foldedKeywords = [
+        ...(section.keywords ?? []),
+        ...(section.fields ?? [])
+          .filter((field) => sameLabel({ a: resolveText(field.label), b: sectionLabel }))
+          .flatMap((field) => [...(field.keywords ?? [])]),
+      ];
+      // Likewise a section named like its page IS the page: no second entry
+      // and no "Appearance > Appearance" crumb.
+      if (sameLabel({ a: sectionLabel, b: pageLabel })) {
+        pageEntry.text.keyword.push(...foldedKeywords);
+        pageEntry.text.field.push(...ownFields.map((f) => resolveText(f.label)));
+        pushFieldEntries({ entries, base, page, sectionId: section.id, crumb: pageCrumb, fields: ownFields });
+        continue;
+      }
       const sectionCrumb = `${pageCrumb} > ${sectionLabel}`;
       entries.push({
         ...base,
@@ -604,36 +625,57 @@ export function buildSettingsSearchIndex({
         path: resolveSettingsPath({ page, section: section.id }),
         text: {
           label: [sectionLabel],
-          keyword: [...(section.keywords ?? [])],
-          field: (section.fields ?? []).map((f) => resolveText(f.label)),
+          keyword: foldedKeywords,
+          field: ownFields.map((f) => resolveText(f.label)),
           description: section.description
             ? [resolveText(section.description)]
             : [],
         },
       });
-      for (const field of section.fields ?? []) {
-        entries.push({
-          ...base,
-          sectionId: section.id,
-          fieldId: field.id,
-          label: resolveText(field.label),
-          breadcrumb: `${sectionCrumb} > ${resolveText(field.label)}`,
-          path: resolveSettingsPath({
-            page,
-            section: section.id,
-            field: field.id,
-          }),
-          text: {
-            label: [resolveText(field.label)],
-            keyword: [...(field.keywords ?? [])],
-            field: [],
-            description: [],
-          },
-        });
-      }
+      pushFieldEntries({ entries, base, page, sectionId: section.id, crumb: sectionCrumb, fields: ownFields });
     }
   }
   return entries;
+}
+
+/** Two labels that read the same to a person (case and spacing ignored). */
+function sameLabel({ a, b }: { a: string; b: string }): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** One search entry per field of a section, under `crumb`. */
+function pushFieldEntries({
+  entries,
+  base,
+  page,
+  sectionId,
+  crumb,
+  fields,
+}: {
+  entries: SettingsSearchEntry[];
+  base: Pick<SettingsSearchEntry, "pageId" | "pluginId" | "group">;
+  page: ResolvedSettingsPage;
+  sectionId: string;
+  crumb: string;
+  fields: ReadonlyArray<NonNullable<ResolvedSettingsPage["sections"][number]["fields"]>[number]>;
+}): void {
+  for (const field of fields) {
+    const label = resolveText(field.label);
+    entries.push({
+      ...base,
+      sectionId,
+      fieldId: field.id,
+      label,
+      breadcrumb: `${crumb} > ${label}`,
+      path: resolveSettingsPath({ page, section: sectionId, field: field.id }),
+      text: {
+        label: [label],
+        keyword: [...(field.keywords ?? [])],
+        field: [],
+        description: [],
+      },
+    });
+  }
 }
 
 const MATCH_WEIGHT: Record<SettingsSearchMatch, number> = {

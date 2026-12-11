@@ -483,16 +483,14 @@ const AutomationEditContent: React.FC = () => {
   const createMutation = client.createAutomation.useGatedMutation({
     toast: { ok: (data) => `Created ${data.name}`, fail: "Failed to create automation" },
     onSuccess: (data) => {
-      // Saved: clear the dirty flag, then redirect on the next tick so the
-      // unsaved-changes guard has committed `isDirty = false` and doesn't
-      // block the post-create navigation.
+      // Saved: clear the dirty flag and tell the guard, so the post-create
+      // navigation is not held behind "Discard changes?".
       editor.markSaved();
       setSideDirty(false);
-      setTimeout(() => {
-        navigate(
-          resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
-        );
-      }, 0);
+      guard.markSaved();
+      void navigate(
+        resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
+      );
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -512,6 +510,7 @@ const AutomationEditContent: React.FC = () => {
     onSuccess: () => {
       editor.markSaved();
       setSideDirty(false);
+      guard.markSaved();
     },
   });
 
@@ -728,7 +727,7 @@ const AutomationEditContent: React.FC = () => {
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
-  useUnsavedChangesGuard({
+  const guard = useUnsavedChangesGuard({
     dirty: editor.dirty || sideDirty,
     prompt: {
       title: "Discard unsaved changes?",
@@ -847,7 +846,8 @@ const AutomationEditContent: React.FC = () => {
                 <CardTitle className="text-base">General</CardTitle>
               </CardHeader>
               <CardContent className="divide-y divide-border p-0">
-                <MetadataRow title="General">
+                {/* The card is titled General already: no second heading (UX re-check N8). */}
+                <MetadataRow>
                     <AutomationNameField
                       value={name}
                       onChange={(next) => {
@@ -1187,14 +1187,15 @@ const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
 export const AutomationEditPage = wrapInSuspense(AutomationEditContent);
 
 /** One labelled row of the Metadata card: a heading over a 1/2/3-column grid. */
-const MetadataRow: React.FC<{ title: string; children: React.ReactNode }> = ({
+/** A row of settings; `title` only when the row is one of several in its card. */
+const MetadataRow: React.FC<{ title?: string; children: React.ReactNode }> = ({
   title,
   children,
 }) => (
   <section aria-label={title} className="space-y-3 p-4">
-    <h3 className="text-xs font-medium text-muted-foreground">
-      {title}
-    </h3>
+    {title !== undefined && (
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+    )}
     <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
       {children}
     </div>

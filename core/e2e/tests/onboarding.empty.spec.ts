@@ -57,7 +57,7 @@ test.describe("Catalog (empty state)", () => {
     // Following the CTA lands on management with the create dialog open.
     await addFirst.click();
     await expect(
-      page.getByRole("dialog").getByRole("heading", { name: "Create system" }),
+      page.getByRole("dialog").getByRole("heading", { name: "Add system" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 
@@ -163,7 +163,7 @@ test.describe("Announcements (empty state)", () => {
     // paragraph, not a heading).
     await expect(page.getByText("No announcements yet")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create your first announcement" }),
+      page.getByRole("button", { name: "New announcement" }),
     ).toBeVisible();
   });
 });
@@ -180,7 +180,7 @@ test.describe("SLOs (empty state)", () => {
     // renders its title as a paragraph, not a heading.
     await expect(page.getByText("No SLOs yet")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create your first SLO" }),
+      page.getByRole("button", { name: "New SLO" }),
     ).toBeVisible();
 
     // We must not have landed on the catch-all 404.
@@ -204,14 +204,8 @@ test.describe("Health checks (empty state)", () => {
 
     // Page chrome.
     await expect(
-      page.getByRole("heading", { name: "Health Checks", level: 1 }),
+      page.getByRole("heading", { name: "Health checks", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("button", { name: "Create Check" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Quick start" }),
-    ).toBeVisible();
     await expect(page.getByRole("tab", { name: "Runs" })).toBeVisible();
 
     // ListEmptyState renders "No {resource} yet" (a styled <p>, not a heading)
@@ -219,12 +213,14 @@ test.describe("Health checks (empty state)", () => {
     await expect(page.getByText("No health checks yet")).toBeVisible();
     await expect(
       page.getByText(
-        "Create your first check with the quick start: pick what to check and fill in only the essentials. Then fine-tune it in the editor, or pick a system and create and start it right away.",
+        "Pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away.",
       ),
     ).toBeVisible();
+    // ONE "New health check": the empty state's (the header hides its own
+    // while the list is empty). "Create" is a submit word (UX re-check L3).
     await expect(
-      page.getByRole("button", { name: "Create your first check" }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "New health check" }),
+    ).toHaveCount(1);
   });
 
   test("runs tab renders its empty run table initially", async ({ page }) => {
@@ -263,13 +259,13 @@ test.describe("Satellites (empty state)", () => {
       ),
     ).toBeVisible();
 
-    // The empty list shows ONE "Create satellite" button: the empty state's
+    // The empty list shows ONE "Add satellite" button: the empty state's
     // call to action (the header action is hidden while the list is empty).
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page.getByRole("button", { name: "Add satellite", exact: true }),
     ).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page.getByRole("button", { name: "Add satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -293,7 +289,7 @@ test.describe("Satellites (empty state)", () => {
 
     // The numbered onboarding steps render as a list.
     await expect(
-      page.getByText("Create a satellite here to mint a registration token."),
+      page.getByText("Add a satellite here to mint a registration token."),
     ).toBeVisible();
     await expect(
       page.getByText(
@@ -304,16 +300,16 @@ test.describe("Satellites (empty state)", () => {
       page.getByText(/Once it's online, assign health checks to it/),
     ).toBeVisible();
 
-    // The empty state offers the "Create satellite" CTA (inside the
+    // The empty state offers the "Add satellite" CTA (inside the
     // "Registered satellites" region) since the admin has manage access, and it is the ONLY one on the
     // page: the header action is hidden while the list is empty.
     await expect(
       page
         .getByLabel("Registered satellites", { exact: true })
-        .getByRole("button", { name: "Create satellite", exact: true }),
+        .getByRole("button", { name: "Add satellite", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page.getByRole("button", { name: "Add satellite", exact: true }),
     ).toHaveCount(1);
   });
 });
@@ -338,7 +334,7 @@ test.describe("Auth admin (empty state)", () => {
       page.getByText("No external applications configured yet."),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create application" }),
+      page.getByRole("button", { name: "New application" }),
     ).toBeVisible();
   });
 
@@ -361,7 +357,7 @@ test.describe("Auth admin (empty state)", () => {
     // Fresh DB: no teams exist yet.
     await expect(page.getByText("No teams found.")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create team" }),
+      page.getByRole("button", { name: "New team" }),
     ).toBeVisible();
   });
 });

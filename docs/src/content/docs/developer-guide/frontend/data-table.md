@@ -222,13 +222,13 @@ Do NOT pre-filter `data` yourself and hand the table the survivors. `emptyState`
   label: "Status",
   kind: "pills",
   options: [
-    { value: "healthy", label: "Healthy", tone: "ok" },
+    { value: "healthy", label: STATUS_WORD.up, tone: "ok" },
     { value: "failing", label: "Failing", tone: "down" },
   ],
 }
 ```
 
-Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Healthy" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and colouring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
+Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and colouring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
 
 ### Disabling a facet
 

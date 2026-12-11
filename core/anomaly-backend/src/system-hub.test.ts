@@ -30,7 +30,7 @@ describe("buildAnomalyFailing", () => {
         locations: null,
         lastResult: "Observed 950, usually 120.46",
         lastResultAt: null,
-        href: "/systems/sys-1/health-checks/cfg-1",
+        href: "/health-checks/cfg-1/systems/sys-1",
       },
     ]);
   });

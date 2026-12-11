@@ -251,10 +251,7 @@ export const HelpMenuList: Story = {
       aria-label="Help menu"
       className="w-72 rounded-md border border-border bg-popover p-1 shadow-md"
     >
-      <TourHelpMenuSectionView
-        chapters={chapters}
-        onOpenAll={noop}
-      />
+      <TourHelpMenuSectionView newCount={2} onOpenAll={noop} />
     </div>
   ),
 };

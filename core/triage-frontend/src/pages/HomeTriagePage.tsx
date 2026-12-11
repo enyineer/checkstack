@@ -208,7 +208,7 @@ const HomeTriageQueue: React.FC = () => {
       // "Nothing needs attention" in the subtitle (UX critic M2).
       subtitle={
         data && data.groups.length > 0
-          ? summaryText({ totals: data.totals })
+          ? summaryText({ groups: data.groups })
           : undefined
       }
       actions={actions}

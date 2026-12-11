@@ -53,10 +53,10 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create system" }),
+      dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create system" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 
     // Resolve the system's id from the browse view.

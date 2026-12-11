@@ -17,6 +17,8 @@ import {
   taskGridColumns,
   taskKindText,
 } from "./group.logic";
+import { summaryCounts } from "./home-table.logic";
+import { countGroups } from "@checkstack/triage-common";
 
 const now = new Date("2026-12-08T12:00:00Z");
 const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000).toISOString();
@@ -164,16 +166,45 @@ describe("primaryAction", () => {
 });
 
 describe("summary and footer", () => {
-  it("summarizes issues, systems and folded alerts", () => {
+  it("counts the systems that need attention, and the acknowledged ones", () => {
     expect(
-      summaryText({ totals: { issues: 6, systems: 3, folded: 41 } }),
-    ).toBe("6 open problems on 3 systems · 41 alerts folded into them · worst first");
-    expect(summaryText({ totals: { issues: 1, systems: 1, folded: 1 } })).toBe(
-      "1 open problem on 1 system · worst first",
+      summaryText({
+        groups: [
+          group({ systemId: "a", issues: [issue(), issue(), issue()] }),
+          group({ systemId: "b" }),
+          group({
+            systemId: "c",
+            acknowledgement: { byUserId: "u", byName: "Nico", at: minutesAgo(3), note: null },
+          }),
+        ],
+      }),
+    ).toBe("3 systems need attention · 1 acknowledged · worst first");
+    expect(summaryText({ groups: [group()] })).toBe(
+      "1 system needs attention · worst first",
     );
-    expect(summaryText({ totals: { issues: 0, systems: 0, folded: 0 } })).toBe(
-      "Nothing needs attention",
-    );
+    expect(summaryText({ groups: [] })).toBe("Nothing needs attention");
+  });
+
+  // Regression (UX re-check M11): Home read "7 open problems", "3 critical"
+  // and a badge of 3 on one screen. The line, the legend and the badge are
+  // all counted from the same groups now.
+  it("agrees with the tone legend and the sidebar badge", () => {
+    const groups = [
+      group({ systemId: "a", worstSeverity: "critical", issues: [issue(), issue()] }),
+      group({ systemId: "b", worstSeverity: "error" }),
+      group({ systemId: "c", worstSeverity: "warn", status: "degraded" }),
+      group({
+        systemId: "d",
+        worstSeverity: "critical",
+        acknowledgement: { byUserId: "u", byName: "Nico", at: minutesAgo(3), note: null },
+      }),
+    ];
+    const legendTotal = summaryCounts({ groups }).reduce((sum, count) => sum + count.count, 0);
+    const badge = countGroups({ groups });
+    const line = summaryText({ groups });
+    expect(line.startsWith(`${legendTotal} systems need attention`)).toBe(true);
+    expect(legendTotal).toBe(badge.total);
+    expect(line).toContain(`${badge.total - badge.unacknowledged} acknowledged`);
   });
 
   it("counts healthy systems in the scope", () => {

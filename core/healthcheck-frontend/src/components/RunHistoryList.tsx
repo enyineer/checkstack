@@ -2,7 +2,7 @@ import React from "react";
 import { Skeleton, VirtualList, cn } from "@checkstack/ui";
 import { format } from "date-fns";
 import { Archive, GitCompare } from "lucide-react";
-import type { ResultVerdict } from "@checkstack/common";
+import { RESULT_VERDICT_WORD, type ResultVerdict } from "@checkstack/common";
 import type { AggregatedBucket } from "@checkstack/healthcheck-common";
 import type { RunHistoryRow } from "./runHistoryRows.logic";
 import {
@@ -20,11 +20,11 @@ import {
 import { decidingRuleText, runVerdict } from "./run-viewer.logic";
 
 const VERDICT_DISPLAY: Record<ResultVerdict, { kind: HealthDisplayKind; label: string }> = {
-  passed: { kind: "up", label: "Passed" },
-  degraded: { kind: "degraded", label: "Degraded" },
-  failed: { kind: "down", label: "Failed" },
-  transportFailure: { kind: "down", label: "Transport failure" },
-  error: { kind: "down", label: "Rule error" },
+  passed: { kind: "up", label: RESULT_VERDICT_WORD.passed },
+  degraded: { kind: "degraded", label: RESULT_VERDICT_WORD.degraded },
+  failed: { kind: "down", label: RESULT_VERDICT_WORD.failed },
+  transportFailure: { kind: "down", label: RESULT_VERDICT_WORD.transportFailure },
+  error: { kind: "down", label: RESULT_VERDICT_WORD.error },
 };
 
 export interface RunHistoryListProps {

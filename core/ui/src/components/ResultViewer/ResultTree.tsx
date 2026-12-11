@@ -153,9 +153,12 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
     setScrollTo(index);
   }, []);
 
-  // Move DOM focus to the active row once it is mounted (after scroll).
+  // Move DOM focus to the active row once it is mounted (after scroll). Never
+  // while a value's "add rule" popover is open: pulling focus back to a row
+  // is a focus-outside for the popover and closed it on the first click, so a
+  // value pick needed a second click (UX re-check N8).
   useEffect(() => {
-    if (!hasFocus.current) return;
+    if (!hasFocus.current || pickOpenPath !== undefined) return;
     const element = rowRefs.current.get(safeFocus);
     if (element && document.activeElement !== element) element.focus();
   });
@@ -385,7 +388,12 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
                     onPick={(picked) => onPick?.(picked)}
                     unit={described?.unit}
                     pickOpen={pickOpenPath === row.path}
-                    onPickOpenChange={(open) => setPickOpenPath(open ? row.path : undefined)}
+                    onPickOpenChange={(open) => {
+                      // The clicked value's row becomes the active row, so the
+                      // tree's focus and the popover agree on one row.
+                      if (open) setFocusIndex(index);
+                      setPickOpenPath(open ? row.path : undefined);
+                    }}
                     onRestoreFocus={() => {
                       hasFocus.current = true;
                       rowRefs.current.get(index)?.focus();

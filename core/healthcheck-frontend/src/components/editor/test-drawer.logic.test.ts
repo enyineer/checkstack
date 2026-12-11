@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
   MIN_DRAWER_PX,
+  MIN_EDITOR_PX,
+  MIN_RESULT_PX,
+  resultAreaHeight,
   clampDrawerHeight,
   defaultDrawerHeight,
   heightFromKey,
@@ -11,9 +14,27 @@ import {
 // Regression (final UX critique H4): at 1280x900 the fixed 45vh drawer left
 // about 100px for the result.
 describe("test drawer sizing", () => {
-  it("starts at 40% of a laptop viewport and can grow to nearly all of it", () => {
-    expect(defaultDrawerHeight({ viewportHeight: 900 })).toBe(360);
+  it("starts with a usable result area at laptop heights and can grow to nearly all of it", () => {
+    expect(defaultDrawerHeight({ viewportHeight: 900 })).toBe(410);
     expect(maxDrawerHeight({ viewportHeight: 900 })).toBe(804);
+  });
+
+  // Regression (UX re-check H4): at 1280x720 the 40% default left about 100px
+  // of result, three lines of the JSON body.
+  it("leaves a usable result AND a usable editor at 720 and 900", () => {
+    for (const viewportHeight of [720, 768, 800, 900]) {
+      const height = defaultDrawerHeight({ viewportHeight });
+      expect(resultAreaHeight({ height })).toBeGreaterThanOrEqual(MIN_RESULT_PX);
+      expect(viewportHeight - height).toBeGreaterThanOrEqual(MIN_EDITOR_PX);
+    }
+  });
+
+  it("uses 40% on a tall screen", () => {
+    expect(defaultDrawerHeight({ viewportHeight: 1400 })).toBe(560);
+  });
+
+  it("gives the editor its room first on a short screen", () => {
+    expect(defaultDrawerHeight({ viewportHeight: 600 })).toBe(600 - MIN_EDITOR_PX);
   });
 
   it("never shrinks below its controls, even in a tiny viewport", () => {

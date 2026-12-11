@@ -75,7 +75,7 @@ function CreateTokenDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {created ? "Copy your new token" : "Create an API token"}
+            {created ? "Copy your new token" : "New API token"}
           </DialogTitle>
           <DialogDescription>
             {created
@@ -249,7 +249,7 @@ export function ApiTokensPage(): React.ReactElement {
     <SettingsPageLayout
       title="API tokens"
       loading={isLoading}
-      actions={<Button onClick={() => setCreating(true)}>Create token</Button>}
+      actions={<Button onClick={() => setCreating(true)}>New token</Button>}
     >
       <SettingsSection
         id="tokens"

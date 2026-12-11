@@ -3764,13 +3764,27 @@ export const createAuthRouter = (
         return { types: [] };
       }
       const userTeamIds = await resolveUserTeamIds(user.id, user.type);
-      if (userTeamIds.length === 0) return { types: [] };
-      const types = await tupleStore.manageableTypesForTeams({
-        userTeamIds,
-        action: input.action,
-        objectGrantsOnly: input.objectGrantsOnly,
-      });
-      return { types };
+      const actions = [...new Set(input.actions)];
+      if (userTeamIds.length === 0) {
+        return input.actions === undefined
+          ? { types: [] }
+          : { types: [], byAction: Object.fromEntries(actions.map((action) => [action, []])) };
+      }
+      const typesAt = (action: typeof input.action) =>
+        tupleStore.manageableTypesForTeams({
+          userTeamIds,
+          action,
+          objectGrantsOnly: input.objectGrantsOnly,
+        });
+      const [types, ...perAction] = await Promise.all([
+        typesAt(input.action),
+        ...actions.map((action) => typesAt(action)),
+      ]);
+      if (input.actions === undefined) return { types };
+      return {
+        types,
+        byAction: Object.fromEntries(actions.map((action, index) => [action, perAction[index]])),
+      };
     },
   );
 

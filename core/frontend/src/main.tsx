@@ -1,7 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
-import { readBootstrap, type RuntimeConfig } from "@checkstack/frontend-api";
+import {
+  fetchRuntimeConfigOnce,
+  readBootstrap,
+  type RuntimeConfig,
+} from "@checkstack/frontend-api";
 import { isPublicPath } from "./public-path";
 
 /**
@@ -32,10 +36,8 @@ const root = ReactDOM.createRoot(document.querySelector("#root")!);
 
 async function fetchBootConfig(): Promise<RuntimeConfig | undefined> {
   try {
-    const res = await fetch("/api/config", { credentials: "include" });
-    if (!res.ok) return undefined;
-    // Trusted same-origin backend payload; mirrors RuntimeConfigProvider's cast.
-    return (await res.json()) as RuntimeConfig;
+    // Shared with RuntimeConfigProvider: one request per page load.
+    return await fetchRuntimeConfigOnce();
   } catch {
     // Network/parse failure: fall through to the admin app, whose
     // RuntimeConfigProvider surfaces a clear config error.

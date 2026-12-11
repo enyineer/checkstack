@@ -36,7 +36,7 @@ describe("buildSloDigestNotification", () => {
     const n = buildSloDigestNotification({ digest, systemNames: names });
     expect(n.body).toContain("Of 5 SLOs, 2 are healthy, 2 at risk and 1 breaching.");
     expect(n.fields).toEqual([
-      { name: "Healthy", value: "2", inline: true },
+      { name: "On track", value: "2", inline: true },
       { name: "At risk", value: "2", inline: true },
       { name: "Breaching", value: "1", inline: true },
     ]);

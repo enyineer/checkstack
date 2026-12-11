@@ -112,7 +112,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Create user</DialogTitle>
+          <DialogTitle>Add user</DialogTitle>
           <DialogDescription>
             Create a new user account with email and password credentials.
           </DialogDescription>
@@ -204,7 +204,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
               Cancel
             </Button>
             <Button type="submit" disabled={!isValid || loading}>
-              {loading ? "Creating..." : "Create user"}
+              {loading ? "Adding..." : "Add user"}
             </Button>
           </DialogFooter>
         </form>

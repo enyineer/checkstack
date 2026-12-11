@@ -95,7 +95,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {initialData ? "Edit group" : "Create group"}
+              {initialData ? "Edit group" : "Add group"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {initialData
@@ -160,7 +160,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
                 ? "Saving..."
                 : initialData
                 ? "Save changes"
-                : "Create group"}
+                : "Add group"}
             </Button>
           </DialogFooter>
         </form>

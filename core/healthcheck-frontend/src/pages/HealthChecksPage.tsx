@@ -423,6 +423,10 @@ const HealthChecksPageContent = ({
     [configurations],
   );
   const failing = countFailingChecks({ rollups, pausedIds });
+  // While the list is empty its empty state carries the ONE "New health
+  // check" button (as on every other list): no second one in the header.
+  const listEmpty =
+    !systemFilterActive && configurationsQuery.isSuccess && configurations.length === 0;
 
   return (
     <PageLayout
@@ -435,7 +439,7 @@ const HealthChecksPageContent = ({
           <FollowButton everything alertType={healthStatusAlertType} />
           {tab === "checks" && (
           <>
-            {canManage && (
+            {canManage && !listEmpty && (
               <Tip
                 plugin={healthcheckPluginMetadata}
                 id="create"
@@ -457,7 +461,7 @@ const HealthChecksPageContent = ({
                 align="end"
               >
                 <Button onClick={handleCreate}>
-                  <Plus className="mr-2 h-4 w-4" /> Create check
+                  <Plus className="mr-2 h-4 w-4" /> New health check
                 </Button>
               </Tip>
             )}
@@ -515,11 +519,11 @@ const HealthChecksPageContent = ({
         empty={
         <ListEmptyState
           resource="health checks"
-          description="Create your first check: pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away."
+          description="Pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away."
           actions={
             canManage ? (
               <Button onClick={handleCreate}>
-                <Plus className="mr-2 h-4 w-4" /> Create your first check
+                <Plus className="mr-2 h-4 w-4" /> New health check
               </Button>
             ) : undefined
           }

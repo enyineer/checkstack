@@ -214,3 +214,17 @@ The cross-plugin `foreignSignals` opt-in (Pillar 2's realtime analogue) is
 always blanket: a foreign subscriber opts into a plugin's reactivity wholesale
 and its own queries are not keyed on the originating plugin's resource ids.
 Resource scoping applies only to the signal's OWNING plugin.
+
+## One request per read on a page load
+
+A plugin client's `useQuery` / `useGatedQuery` sends each read once per page load. Its query function does not take TanStack's abort signal, so a read that is in flight when its component remounts (the app remounts once when the auth plugin replaces the access placeholder, and StrictMode mounts twice in development) finishes into the cache instead of being cancelled and sent again. For a read outside a plugin client, use `useQuery` from `@checkstack/frontend-api` with a key under your plugin id rather than an effect, which runs again on every remount:
+
+```ts
+const credentialQuery = useQuery({
+  queryKey: [["auth"], "credentialAccount", userId],
+  queryFn: () => hasCredentialAccount({ userId }),
+  enabled: userId !== undefined,
+});
+```
+
+`core/e2e/tests/request-count.spec.ts` loads the main pages with the signal socket held closed and fails when any request is sent twice.

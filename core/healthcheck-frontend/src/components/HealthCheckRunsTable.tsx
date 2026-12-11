@@ -20,7 +20,7 @@ import { HealthStatusPill } from "./HealthStatusPill";
 import { decidingRuleText } from "./run-viewer.logic";
 import { runSubjectLabels } from "./run-subjects.logic";
 import {
-  statusToLabel,
+  runStatusWord,
   statusToKind,
   kindStyles,
 } from "./healthcheckDisplay.logic";
@@ -310,7 +310,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
             )}
             <HealthStatusPill
               status={kind}
-              label={statusToLabel({ status: run.status })}
+              label={runStatusWord({ status: run.status })}
             />
           </>
         );
@@ -438,7 +438,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               <div className="flex items-start justify-between gap-2 pl-2">
                 <HealthStatusPill
                   status={kind}
-                  label={statusToLabel({ status: run.status })}
+                  label={runStatusWord({ status: run.status })}
                 />
                 <span className="text-xs text-muted-foreground">
                   <RunTimestamp timestamp={run.timestamp} align="end" />

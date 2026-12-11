@@ -113,13 +113,13 @@ describe("buildPatternAlertDraft", () => {
 describe("describePatternAlert", () => {
   it("phrases a single occurrence", () => {
     expect(describePatternAlert({ threshold: 1, windowMinutes: 1 })).toBe(
-      "Unhealthy when this pattern appears at least once in a minute. Checked every minute.",
+      "Down when this pattern appears at least once in a minute. Checked every minute.",
     );
   });
 
   it("phrases a count and a longer window", () => {
     expect(describePatternAlert({ threshold: 5, windowMinutes: 15 })).toBe(
-      "Unhealthy when this pattern appears 5 or more times in 15 minutes. Checked every 15 minutes.",
+      "Down when this pattern appears 5 or more times in 15 minutes. Checked every 15 minutes.",
     );
   });
 });

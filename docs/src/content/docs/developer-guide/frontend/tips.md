@@ -109,7 +109,7 @@ of a blank view:
     "Point it at a target and choose how often it runs.",
     "Wire it into a notification channel so failures wake the right people.",
   ]}
-  actions={<Button onClick={onCreate}>Create your first check</Button>}
+  actions={<Button onClick={onCreate}>New health check</Button>}
 />
 ```
 

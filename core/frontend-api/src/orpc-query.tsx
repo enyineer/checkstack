@@ -520,6 +520,31 @@ function useWrappedMutationOptions<TInput, TOutput, TContext>({
 /**
  * Creates the appropriate hook wrapper based on operationType.
  */
+/**
+ * The query options of a read: oRPC's key, with a query function that does
+ * NOT take TanStack's abort signal (UX re-check M13). A query whose function
+ * reads the signal is CANCELLED when its last observer unmounts and fetched
+ * again by the next one, so every remount during a load (the app's remount
+ * when the auth plugin replaces the access placeholder, a route change, a
+ * StrictMode double mount) sent the same read twice. Without the signal the
+ * in-flight read finishes into the cache and the remounted observer reuses
+ * it. Exported for its test.
+ */
+export function readQueryOptions<TInput, TOutput>({
+  proc,
+  input,
+}: {
+  /** The oRPC procedure utils: the key comes from oRPC, the call is plain. */
+  proc: {
+    queryOptions: (options: { input: TInput }) => { queryKey: readonly unknown[] };
+    call: (input: TInput) => Promise<TOutput>;
+  };
+  input: TInput;
+}) {
+  const { queryKey } = proc.queryOptions({ input });
+  return { queryKey, queryFn: () => proc.call(input) };
+}
+
 function createProcedureHook<TInput, TOutput>(
   proc: ProcedureUtils<ClientContext, TInput, TOutput, Error>,
   operationType: "query" | "mutation",
@@ -557,10 +582,7 @@ function createProcedureHook<TInput, TOutput>(
 
   return {
     useQuery: (input, options) => {
-      // Get base query options from oRPC
-      const queryOpts = proc.queryOptions({
-        input: input as TInput,
-      });
+      const queryOpts = readQueryOptions({ proc, input: input as TInput });
       // Spread caller options AFTER to ensure they take precedence (e.g., enabled: false)
       return useQuery({ ...queryOpts, ...options });
     },
@@ -568,7 +590,7 @@ function createProcedureHook<TInput, TOutput>(
       // The query input IS the gate input — one source for both.
       const accessApi = useApi(accessApiRef);
       const gate = accessApi.useProcedureAccess(contractProcedure, input);
-      const queryOpts = proc.queryOptions({ input: input as TInput });
+      const queryOpts = readQueryOptions({ proc, input: input as TInput });
       const query = useQuery({
         ...queryOpts,
         ...options,

@@ -121,10 +121,10 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await page.getByRole("link", { name: "Add system", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create system" }),
+      dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create system" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
     // Covers the create round-trip; the 15s global is not enough under
     // parallel workers against the one shared backend.
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
@@ -346,7 +346,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     const systemDialog = page.getByRole("dialog");
     await systemDialog.getByLabel("Name").fill(OFFPAGE_SYSTEM);
     await systemDialog
-      .getByRole("button", { name: "Create system" })
+      .getByRole("button", { name: "Add system" })
       .click();
     await expect(systemDialog).toBeHidden({ timeout: NAV_TIMEOUT });
 

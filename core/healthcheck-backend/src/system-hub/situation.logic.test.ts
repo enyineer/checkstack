@@ -157,7 +157,7 @@ describe("buildHealthcheckSituation", () => {
         locations: { failing: 1, total: 3, labels: ["EU"] },
         lastResult: "connect ECONNREFUSED",
         lastResultAt: t(12),
-        href: "/systems/sys-1/health-checks/cfg-1",
+        href: "/health-checks/cfg-1/systems/sys-1",
       },
     ]);
   });
@@ -261,7 +261,7 @@ describe("buildHealthcheckActivity", () => {
         title: "Health healthy to down (API)",
         status: "down",
         actor: null,
-        href: "/systems/sys-1/health-checks/cfg-1",
+        href: "/health-checks/cfg-1/systems/sys-1",
       },
       {
         id: "healthcheck:change:ch1",

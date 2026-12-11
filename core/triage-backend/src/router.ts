@@ -109,6 +109,7 @@ export function createTriageRouter({
       service.getIssueCount({
         principal: await issuePrincipalOf(context),
         scope: input.scope,
+        environmentId: input.environmentId,
       }),
     ),
 

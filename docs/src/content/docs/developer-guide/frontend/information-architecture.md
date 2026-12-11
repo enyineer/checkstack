@@ -33,7 +33,7 @@ Each settings page is also described by a settings descriptor that drives the se
 
 ## URL rules
 
-- **Flat nouns.** Top-level URLs are plural nouns a user would say: `/systems`, `/health-checks`, `/slos`, `/incidents`, `/status-pages`, `/automations`. Detail pages append an id (`/incidents/:incidentId`), and per-system views nest under the system (`/systems/:systemId/health-checks/:configurationId`).
+- **Flat nouns.** Top-level URLs are plural nouns a user would say: `/systems`, `/health-checks`, `/slos`, `/incidents`, `/status-pages`, `/automations`. Detail pages append an id (`/incidents/:incidentId`). A page belongs to the area of the thing it shows: a check's run history on one system is a health check page (`/health-checks/:configId/systems/:systemId`), so every run view stays under Monitors.
 - **Settings under `/settings`.** Configuration pages live at `/settings/...` regardless of which plugin owns them (`/settings/secrets`, `/settings/integrations`, `/settings/plugins`).
 - **The assistant** lives at `/assistant`.
 - **Stream detail pages** live under the Signals explorer (`/signals/logs/streams/:streamId`, `ia.parentRoute` is `telemetryRoutes.routes.signals`), while the stream lists that configure them are settings pages (`/settings/telemetry/log-streams`). A reader opens a stream, so its detail page is never placed under the settings list: that would show Settings > Organization > Telemetry to someone who cannot change it.
@@ -41,7 +41,7 @@ Each settings page is also described by a settings descriptor that drives the se
 
 ## Reserved mounts
 
-`RESERVED_MOUNTS` maps each reserved noun to the core plugins allowed to mount routes under it. The first plugin listed owns the noun; the others contribute nested pages (for example `healthcheck` serves `/systems/:systemId/health-checks/:configurationId`, and the stream plugins serve their detail pages under `/signals`).
+`RESERVED_MOUNTS` maps each reserved noun to the core plugins allowed to mount routes under it. The first plugin listed owns the noun; the others contribute nested pages (for example `incident` serves pages under `/systems`, and the stream plugins serve their detail pages under `/signals`).
 
 ```ts
 export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {

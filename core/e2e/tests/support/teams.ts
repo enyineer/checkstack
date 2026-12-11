@@ -15,10 +15,10 @@ export async function createTeamAndOpen({
   page: Page;
   teamName: string;
 }): Promise<void> {
-  await page.getByRole("button", { name: "Create team" }).click();
+  await page.getByRole("button", { name: "New team" }).click();
   const createDialog = page.getByRole("dialog");
   await expect(
-    createDialog.getByRole("heading", { name: "Create team" }),
+    createDialog.getByRole("heading", { name: "New team" }),
   ).toBeVisible();
   await createDialog.getByLabel("Name").fill(teamName);
   await createDialog.getByRole("button", { name: "Create", exact: true }).click();

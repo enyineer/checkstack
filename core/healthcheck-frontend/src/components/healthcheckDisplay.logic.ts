@@ -7,7 +7,12 @@
  * unit-tested without rendering React.
  */
 
-import type { StatusKind } from "@checkstack/common";
+import {
+  RESULT_VERDICT_WORD,
+  STATUS_WORD,
+  type ResultVerdict,
+  type StatusKind,
+} from "@checkstack/common";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import { statusKindStyles, type StackedBucket } from "@checkstack/ui";
 
@@ -43,26 +48,37 @@ export function statusToKind({
   }
 }
 
-/** Human label for a health-check status, used by the leading status pills. */
-export function statusToLabel({
+/**
+ * The word for a check's (or system's) CURRENT status: a state, so it reads
+ * like every other status on the platform (`STATUS_WORD`: Up / Degraded /
+ * Down).
+ */
+export function checkStatusWord({
   status,
 }: {
   status: HealthCheckStatus;
 }): string {
-  switch (status) {
-    case "healthy": {
-      return "Healthy";
-    }
-    case "degraded": {
-      return "Degraded";
-    }
-    case "unhealthy": {
-      return "Unhealthy";
-    }
-    default: {
-      return "Unknown";
-    }
-  }
+  return STATUS_WORD[statusToKind({ status })];
+}
+
+const RUN_STATUS_VERDICT: Readonly<Record<HealthCheckStatus, ResultVerdict>> = {
+  healthy: "passed",
+  degraded: "degraded",
+  unhealthy: "failed",
+};
+
+/**
+ * The word for ONE RUN's stored status: an event, so it reads as a verdict
+ * (`RESULT_VERDICT_WORD`: Passed / Degraded / Failed), the same words the run
+ * detail uses (UX re-check M1: one run read "Unhealthy", "Failed" and "Down"
+ * on three pages).
+ */
+export function runStatusWord({
+  status,
+}: {
+  status: HealthCheckStatus;
+}): string {
+  return RESULT_VERDICT_WORD[RUN_STATUS_VERDICT[status]];
 }
 
 /**

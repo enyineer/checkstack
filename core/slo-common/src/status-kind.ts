@@ -40,7 +40,7 @@ const SLO_TIER_KIND: Readonly<Record<SloStatusTier, StatusKind>> = {
 
 /** The word shown next to an SLO's glyph. */
 export const SLO_TIER_WORD: Readonly<Record<SloStatusTier, string>> = {
-  healthy: "Healthy",
+  healthy: "On track",
   "at-risk": "At risk",
   degraded: "Degraded",
   breaching: "Breaching",

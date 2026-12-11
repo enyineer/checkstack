@@ -250,6 +250,8 @@ const SlosPageContent: React.FC = () => {
   ];
 
   const loading = objectivesQuery.isLoading || systemsQuery.isLoading;
+  // While there are no SLOs the empty state carries the one "New SLO" button.
+  const listEmpty = objectivesQuery.isSuccess && objectives.length === 0;
 
   return (
     <PageLayout
@@ -265,7 +267,7 @@ const SlosPageContent: React.FC = () => {
                 label="SLO digest"
               />
             )}
-            {canCreate && (
+            {canCreate && !listEmpty && (
               <Button onClick={openCreate}>
                 <Plus className="mr-2 h-4 w-4" />
                 New SLO
@@ -338,7 +340,7 @@ const SlosPageContent: React.FC = () => {
                 canCreate ? (
                   <Button variant="secondary" onClick={openCreate}>
                     <Plus className="mr-2 h-4 w-4" />
-                    Create your first SLO
+                    New SLO
                   </Button>
                 ) : undefined
               }

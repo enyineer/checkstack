@@ -54,12 +54,12 @@ test.describe("Systems & Catalog", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create system" }),
+      dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
 
     // With an empty name the submit button is disabled — the form can't be
     // submitted until a name is provided.
-    const submit = dialog.getByRole("button", { name: "Create system" });
+    const submit = dialog.getByRole("button", { name: "Add system" });
     await expect(submit).toBeDisabled();
 
     // Filling only the description keeps the submit disabled (name required).
@@ -89,7 +89,7 @@ test.describe("Systems & Catalog", () => {
     await dialog
       .getByPlaceholder("Describe what this system does...")
       .fill(SYSTEM_DESCRIPTION);
-    await dialog.getByRole("button", { name: "Create system" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
 
     // The dialog closes on success.
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -132,7 +132,7 @@ test.describe("Systems & Catalog", () => {
     await dialog
       .getByPlaceholder("Describe what this system does...")
       .fill(`Second system, same name -${NS}`);
-    await dialog.getByRole("button", { name: "Create system" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
 
     // The backend rejects the duplicate (CONFLICT) and the reason is surfaced to
     // the user as an error toast.
@@ -223,11 +223,11 @@ test.describe("Systems & Catalog", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create group" }),
+      dialog.getByRole("heading", { name: "Add group" }),
     ).toBeVisible();
 
     // The group name is required: submit is disabled until it's filled.
-    const submit = dialog.getByRole("button", { name: "Create group" });
+    const submit = dialog.getByRole("button", { name: "Add group" });
     await expect(submit).toBeDisabled();
     await dialog.getByLabel("Name").fill(GROUP_NAME);
     await expect(submit).toBeEnabled();
@@ -274,10 +274,10 @@ test.describe("Systems & Catalog", () => {
     await page.getByRole("button", { name: "Add environment" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create environment" }),
+      dialog.getByRole("heading", { name: "Add environment" }),
     ).toBeVisible();
     await dialog.getByLabel("Name").fill(ENV_NAME);
-    await dialog.getByRole("button", { name: "Create environment" }).click();
+    await dialog.getByRole("button", { name: "Add environment" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(page.getByRole("table").getByText(ENV_NAME)).toBeVisible();

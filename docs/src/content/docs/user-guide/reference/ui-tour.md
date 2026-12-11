@@ -77,7 +77,7 @@ The visual graph of every dependency between systems (`/systems/map`). Click a s
 
 ### Health checks
 
-The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health checks** (`/settings/health-checks`, admins only). **Create check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
+The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health checks** (`/settings/health-checks`, admins only). **New health check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
 
 ### Health check editor
 
@@ -85,7 +85,7 @@ One page with one **Save** for a new check (`/health-checks/new`) and an existin
 
 ### Health check history and runs
 
-Open a check from a system's **Checks** tab for its history on that system (`/systems/<id>/health-checks/<configId>`). The chart re-aggregates on the fly across raw/hourly/daily storage tiers (see [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/)), so the same page works for "the last hour" and "the last year". Click a point or a row to open a single run (`.../runs/<runId>`) with the strategy-specific result payload (status code, stdout/stderr, query result, ...) plus latency and timestamp.
+Open a check from a system's **Checks** tab for its history on that system (`/health-checks/<configId>/systems/<id>`, under **Monitors > Health checks**). The chart re-aggregates on the fly across raw/hourly/daily storage tiers (see [Retention and limits](/checkstack/user-guide/reference/retention-and-limits/)), so the same page works for "the last hour" and "the last year". Click a point or a row to open a single run (`.../runs/<runId>`) with the strategy-specific result payload (status code, stdout/stderr, query result, ...) plus latency and timestamp.
 
 ### SLOs
 
@@ -186,11 +186,11 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Satellites
 
-**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Create satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
+**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Add satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
 
 ### Usage reporting and Findability
 
-**Settings > Platform > Health checks** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Unhealthy after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
+**Settings > Platform > Health checks** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Down after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 
 **Settings > Platform > Usage reporting** (`/settings/usage-reporting`): choose what anonymous usage data this instance shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
 
