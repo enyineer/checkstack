@@ -120,8 +120,11 @@ export const IdentityAuditActionSchema = z.enum([
   /** The account owner said "This wasn't me": the request is denied. */
   "link-request-reported-not-me",
   /**
-   * A password an administrator chose for the user was removed because an
-   * external identity was linked or directory role sync added roles.
+   * The real person took over an account still on its administrator-set
+   * password (an external identity was linked without a session of the
+   * account, or directory role sync added roles): the password, other sign-in
+   * methods, sessions, personal access tokens, OAuth grants and owned OAuth
+   * clients were revoked. The id predates that scope and is stored.
    */
   "admin-set-password-removed",
   /**

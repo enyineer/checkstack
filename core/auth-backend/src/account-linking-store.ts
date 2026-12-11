@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   isPlaceholderEmail,
@@ -13,6 +13,7 @@ import {
   LINK_FLOW_TTL_MS,
 } from "@checkstack/auth-common";
 import * as schema from "./schema";
+import { revokeEveryCredentialOfUser } from "./account-sessions";
 import {
   decideExternalLogin,
   shouldMarkEmailVerified,
@@ -33,7 +34,10 @@ import {
 
 type Db = SafeDatabase<typeof schema>;
 /** A transaction or the database itself. */
-type Runner = Pick<Db, "select" | "insert" | "update" | "delete">;
+type Runner = Pick<
+  Db,
+  "select" | "selectDistinct" | "insert" | "update" | "delete"
+>;
 
 /** How long a Connect may take between "Connect" and the IdP's answer. */
 export const LINK_INTENT_TTL_MS = 10 * 60 * 1000;
@@ -516,6 +520,7 @@ export async function decideLinkRequests({
   decision,
   actorId,
   mayApproveForTarget,
+  onSessionsRevoked,
   now = new Date(),
 }: {
   db: Db;
@@ -528,14 +533,21 @@ export async function decideLinkRequests({
    * target fails it is reported as `forbidden`; denying is always allowed.
    * REQUIRED, so a new caller cannot forget it and approve fail-open: the
    * break-glass CLI (shell access to the server) passes an explicit
-   * `allowAnyTarget`.
+   * `allowAnyLinkTarget`.
    */
   mayApproveForTarget: (targetUserId: string) => Promise<boolean>;
+  /**
+   * Browser sessions ended because an approval took over an account still on
+   * its administrator-set password (`takeOverBootstrapAccount`); the caller
+   * marks them revoked in the shared auth cache.
+   */
+  onSessionsRevoked: (sessionIds: string[]) => Promise<void>;
   now?: Date;
 }): Promise<Array<{ id: string; outcome: LinkRequestDecisionOutcome }>> {
   const results: Array<{ id: string; outcome: LinkRequestDecisionOutcome }> =
     [];
   for (const id of ids) {
+    const revokedSessionIds: string[] = [];
     const outcome = await db.transaction(async (tx) => {
       const [request] = await tx
         .select()
@@ -578,6 +590,20 @@ export async function decideLinkRequests({
             updatedAt: now,
           });
         }
+        // An administrator approved the real person's identity: the account
+        // is theirs now, so nothing done through an administrator-set
+        // password may outlive the approval.
+        const takeover = await takeOverBootstrapAccount({
+          runner: tx,
+          userId: request.targetUserId,
+          reason: "external-identity-linked",
+          keepAccount: {
+            providerId: request.providerId,
+            accountId: request.accountId,
+          },
+          now,
+        });
+        revokedSessionIds.push(...takeover.revokedSessionIds);
       }
       await tx
         .update(schema.accountLinkRequest)
@@ -606,6 +632,7 @@ export async function decideLinkRequests({
       });
       return decision === "approve" ? ("approved" as const) : ("denied" as const);
     });
+    if (revokedSessionIds.length > 0) await onSessionsRevoked(revokedSessionIds);
     results.push({ id, outcome });
   }
   return results;
@@ -704,127 +731,122 @@ export async function clearInvitedPending({
 }
 
 // ---------------------------------------------------------------------------
-// Administrator-set passwords
+// Administrator-set passwords (the bootstrap state)
 // ---------------------------------------------------------------------------
 
-/** Fingerprint of a stored password hash (`user.admin_password_fingerprint`). */
-export async function passwordHashFingerprint(
-  passwordHash: string,
-): Promise<string> {
-  return hashLinkIntentToken(passwordHash);
-}
-
-/**
- * Whether the credential password is still the one an administrator chose:
- * a fingerprint was recorded and the stored hash still matches it. A password
- * the user changed or reset has a fresh salted hash, so it never matches.
- * Pure; pinned by `admin-set-password.test.ts`.
- */
-export function isAdminSetPasswordInPlace({
-  recordedFingerprint,
-  currentFingerprint,
-}: {
-  recordedFingerprint: string | null;
-  /** Fingerprint of the current credential account's hash; undefined if none. */
-  currentFingerprint: string | undefined;
-}): boolean {
-  if (!recordedFingerprint || !currentFingerprint) return false;
-  return digestsEqual(recordedFingerprint, currentFingerprint);
-}
-
-/** Why an administrator-set password is being removed (audited). */
-export type AdminSetPasswordRemovalReason =
+/** Why a bootstrap account was taken over (audited). */
+export type BootstrapTakeoverReason =
   | "external-identity-linked"
   | "directory-roles-added";
 
+/** Whether `userId` still runs on an administrator-set password. */
+export async function hasAdminSetPassword({
+  runner,
+  userId,
+}: {
+  runner: Runner;
+  userId: string;
+}): Promise<boolean> {
+  const [row] = await runner
+    .select({ adminSetPassword: schema.user.adminSetPassword })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .limit(1);
+  return row?.adminSetPassword ?? false;
+}
+
 /**
- * Policy: a password an administrator chose for a user is a bootstrap
- * credential someone else knows. It must not survive the moment the account
- * becomes the real person's (an external identity is linked) or gains
- * authority from the directory (role sync adds roles). Then the credential
- * account is deleted and the fingerprint cleared, in the caller's transaction,
- * and the removal is audited. A password the user has since changed or reset
- * is kept. Returns whether a password was removed; the caller then ends the
- * user's other sessions (`deleteOtherSessions`), since whoever knew the
- * password may hold one.
+ * Message for a self-service action refused in the bootstrap state.
  */
-export async function removeAdminSetPassword({
+export const BOOTSTRAP_CONNECT_REFUSED_MESSAGE =
+  "An administrator set this account's password. Sign in with this sign-in method from the sign-in page instead (an administrator approves the link), so the password set for you is retired.";
+
+/**
+ * Policy (security re-check M4): a password an administrator chose for a user
+ * is a bootstrap credential someone else knows, and EVERYTHING done through
+ * it may have been done by that someone: a session, a password changed from
+ * that session, a personal access token, an OAuth / MCP grant, an OAuth client.
+ * When the account becomes the real person's - the first external identity
+ * linked WITHOUT a session of this account (an invite's auto-link, an
+ * approved link request), or directory role sync adds roles - all of it is
+ * revoked in the caller's transaction: the password account, every other
+ * sign-in method except the one taking over (`keepAccount`), every session,
+ * token, grant and owned OAuth client. The state is then cleared and the
+ * takeover audited. A no-op (and `taken: false`) when the user is not in the
+ * bootstrap state. Pinned by `bootstrap-takeover.it.test.ts`.
+ */
+export async function takeOverBootstrapAccount({
   runner,
   userId,
   reason,
+  keepAccount,
   now = new Date(),
 }: {
   runner: Runner;
   userId: string;
-  reason: AdminSetPasswordRemovalReason;
+  reason: BootstrapTakeoverReason;
+  /** The identity that takes the account over (kept). */
+  keepAccount: { providerId: string; accountId: string } | undefined;
   now?: Date;
-}): Promise<boolean> {
-  const [row] = await runner
-    .select({ fingerprint: schema.user.adminPasswordFingerprint })
-    .from(schema.user)
-    .where(eq(schema.user.id, userId))
-    .limit(1);
-  if (!row?.fingerprint) return false;
-  const [credential] = await runner
-    .select({ id: schema.account.id, password: schema.account.password })
-    .from(schema.account)
-    .where(
-      and(
-        eq(schema.account.userId, userId),
-        eq(schema.account.providerId, "credential"),
-      ),
-    )
-    .limit(1);
-  const inPlace = isAdminSetPasswordInPlace({
-    recordedFingerprint: row.fingerprint,
-    currentFingerprint: credential?.password
-      ? await passwordHashFingerprint(credential.password)
-      : undefined,
-  });
-  await runner
+}): Promise<{ taken: boolean; revokedSessionIds: string[] }> {
+  // Cheap read first: almost every caller is not in the bootstrap state.
+  if (!(await hasAdminSetPassword({ runner, userId }))) {
+    return { taken: false, revokedSessionIds: [] };
+  }
+  // Conditional clear: exactly one concurrent takeover proceeds.
+  const cleared = await runner
     .update(schema.user)
-    .set({ adminPasswordFingerprint: null })
-    .where(eq(schema.user.id, userId));
-  if (!inPlace || !credential) return false;
-  await runner
-    .delete(schema.account)
-    .where(eq(schema.account.id, credential.id));
+    .set({ adminSetPassword: false })
+    .where(
+      and(eq(schema.user.id, userId), eq(schema.user.adminSetPassword, true)),
+    )
+    .returning({ id: schema.user.id });
+  if (cleared.length === 0) return { taken: false, revokedSessionIds: [] };
+
+  const accounts = await runner
+    .select({
+      id: schema.account.id,
+      providerId: schema.account.providerId,
+      accountId: schema.account.accountId,
+    })
+    .from(schema.account)
+    .where(eq(schema.account.userId, userId));
+  const removedAccounts = accounts.filter(
+    (a) =>
+      !keepAccount ||
+      a.providerId !== keepAccount.providerId ||
+      a.accountId !== keepAccount.accountId,
+  );
+  if (removedAccounts.length > 0) {
+    await runner.delete(schema.account).where(
+      inArray(
+        schema.account.id,
+        removedAccounts.map((a) => a.id),
+      ),
+    );
+  }
+
+  const revoked = await revokeEveryCredentialOfUser({
+    tx: runner,
+    userId,
+    now,
+  });
   await recordIdentityAudit({
     runner,
     actorId: "system",
     action: "admin-set-password-removed",
     targetUserId: userId,
-    details: { reason },
+    details: {
+      reason,
+      removedSignInMethods: removedAccounts.map((a) => a.providerId),
+      endedSessions: revoked.browserSessionIds.length,
+      revokedPersonalAccessTokens: revoked.personalAccessTokenIds.length,
+      revokedOAuthClients: revoked.oauthClientIds.length,
+      disabledOwnedOAuthClients: revoked.ownedOAuthClientIds.length,
+    },
     now,
   });
-  return true;
-}
-
-/**
- * Delete the browser sessions of `userId` except `exceptSessionId` and return
- * the revoked ids (the caller marks them revoked in the shared auth cache).
- */
-export async function deleteOtherSessions({
-  runner,
-  userId,
-  exceptSessionId,
-}: {
-  runner: Runner;
-  userId: string;
-  exceptSessionId: string | undefined;
-}): Promise<string[]> {
-  const rows = await runner
-    .delete(schema.session)
-    .where(
-      exceptSessionId
-        ? and(
-            eq(schema.session.userId, userId),
-            ne(schema.session.id, exceptSessionId),
-          )
-        : eq(schema.session.userId, userId),
-    )
-    .returning({ id: schema.session.id });
-  return rows.map((r) => r.id);
+  return { taken: true, revokedSessionIds: revoked.browserSessionIds };
 }
 
 // ---------------------------------------------------------------------------
@@ -936,7 +958,6 @@ export async function applyExternalLogin({
     name,
     password,
     issuer,
-    connectSessionId: consumed?.sessionId,
     isRegistrationAllowed,
     now,
   });
@@ -961,7 +982,6 @@ async function executeDecision({
   name,
   password,
   issuer,
-  connectSessionId,
   isRegistrationAllowed,
   now,
 }: {
@@ -973,8 +993,6 @@ async function executeDecision({
   name: string;
   password: string | undefined;
   issuer: string | undefined;
-  /** The browser session that started the Connect (kept when others end). */
-  connectSessionId: string | undefined;
   isRegistrationAllowed: () => Promise<boolean>;
   now: Date;
 }): Promise<ExternalLoginOutcome> {
@@ -1014,6 +1032,15 @@ async function executeDecision({
     }
     case "link": {
       const userId = decision.userId;
+      // A Connect from a session of an account still on its administrator-set
+      // password is a bootstrap action: refused (createLinkIntent refuses it
+      // up front; this covers an intent minted before that rule).
+      if (
+        decision.reason === "intent" &&
+        (await hasAdminSetPassword({ runner: db, userId }))
+      ) {
+        return { kind: "refused", reason: "intent-invalid" };
+      }
       const revokedSessionIds = await db.transaction(async (tx) => {
         await tx.insert(schema.account).values({
           id: crypto.randomUUID(),
@@ -1041,22 +1068,19 @@ async function executeDecision({
           details: { providerId, accountId, assertedEmail: email },
           now,
         });
-        // The account is now the real person's: a password an administrator
-        // chose for it must not outlive that.
-        const removed = await removeAdminSetPassword({
+        // An invite's auto-link: the account is now the real person's, so
+        // nothing done through an administrator-set password may outlive
+        // that. (An intent link is the account's own action: never a
+        // takeover; it is refused above in the bootstrap state.)
+        if (decision.reason === "intent") return [];
+        const takeover = await takeOverBootstrapAccount({
           runner: tx,
           userId,
           reason: "external-identity-linked",
+          keepAccount: { providerId, accountId },
           now,
         });
-        return removed
-          ? deleteOtherSessions({
-              runner: tx,
-              userId,
-              exceptSessionId:
-                decision.reason === "intent" ? connectSessionId : undefined,
-            })
-          : [];
+        return takeover.revokedSessionIds;
       });
       return {
         kind: "signed-in",

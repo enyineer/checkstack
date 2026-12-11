@@ -32,14 +32,18 @@ export const user = pgTable(
      */
     invitedPending: boolean("invited_pending").notNull().default(false),
     /**
-     * SHA-256 of the credential account's password hash as an administrator
-     * set it (`createCredentialUser`). While the stored hash still matches, the
-     * password is one someone else chose and may know: it is removed when an
-     * external identity is linked to the user or directory role sync gives
-     * them new roles. A password the user changed or reset no longer matches.
-     * Null when the user chose their own password or never had one.
+     * True while the account still runs on the password an administrator set
+     * (`createCredentialUser`): everything done through it (sessions, a
+     * changed password, personal access tokens, OAuth grants) may have been
+     * done by whoever knew that bootstrap password. A password change does NOT
+     * clear it (the session that changes it descends from the bootstrap
+     * password). It is cleared by the TAKEOVER (`takeOverBootstrapAccount`):
+     * the first external identity linked without a session of this account
+     * (invite auto-link, an approved link request) or directory role sync
+     * adding roles. The takeover revokes every credential the account had.
+     * While it is set, the account cannot Connect another sign-in method.
      */
-    adminPasswordFingerprint: text("admin_password_fingerprint"),
+    adminSetPassword: boolean("admin_set_password").notNull().default(false),
   },
   (t) => ({
     // Email is unique regardless of case: external sign-ins and invites match

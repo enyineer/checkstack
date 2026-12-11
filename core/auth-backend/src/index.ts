@@ -1080,6 +1080,8 @@ export default createBackendPlugin({
                 strategies.find((s) => s.id === providerId)?.displayName ??
                 providerId,
               baseUrl: process.env.BASE_URL,
+              onSessionsRevoked: (sessionIds) =>
+                resolvedAuthCache.markSessionsRevoked(sessionIds),
             }),
             resolveCurrentSessionId: async (headers) => {
               if (!auth || !headers) return;

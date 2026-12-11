@@ -132,6 +132,10 @@ export async function runBreakGlass({
         actorId: BREAK_GLASS_ACTOR,
         // Shell access to the server: the operator may link onto anyone.
         mayApproveForTarget: allowAnyLinkTarget,
+        // A separate process: it cannot mark the shared cookie-cache marker.
+        // The session rows are deleted, so a cookie-cached copy ends within
+        // SESSION_COOKIE_CACHE_MAX_AGE_SECONDS.
+        onSessionsRevoked: async () => {},
       });
       print(`${result.id}: ${result.outcome}`);
       return result.outcome === "approved";

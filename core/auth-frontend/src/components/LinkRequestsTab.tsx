@@ -46,7 +46,7 @@ const AUDIT_LABEL: Record<IdentityAuditAction, string> = {
   "linked-invited-user": "Invited user signed in for the first time",
   "password-login-re-enabled": "Re-enabled password login (break-glass)",
   "admin-set-password-removed":
-    "Removed a password an administrator had set for the user",
+    "Took over an account from its administrator-set password (password, sessions and tokens revoked)",
   "email-deduplicated": "Renamed a duplicate email address (case variant)",
 };
 

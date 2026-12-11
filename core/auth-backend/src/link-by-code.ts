@@ -25,6 +25,7 @@ import * as schema from "./schema";
 import {
   hashLinkIntentToken,
   recordIdentityAudit,
+  takeOverBootstrapAccount,
 } from "./account-linking-store";
 import type {
   LinkCodeChannelRegistry,
@@ -367,12 +368,31 @@ function identityOf(request: LoadedFlow["request"]): string {
   });
 }
 
+/**
+ * PURE: the code channels acceptable for a target. For an account still on its
+ * administrator-set password only email (its verified address) counts: its
+ * chat accounts may have been linked by whoever knew that password. Pinned by
+ * `link-by-code.test.ts`.
+ */
+export function bootstrapSafeChannels<T extends { kind: string }>({
+  channels,
+  adminSetPassword,
+}: {
+  channels: readonly T[];
+  adminSetPassword: boolean;
+}): T[] {
+  return adminSetPassword
+    ? channels.filter((c) => c.kind === "email")
+    : [...channels];
+}
+
 export function createLinkByCodeService({
   db,
   verification,
   channels,
   providerName,
   baseUrl,
+  onSessionsRevoked,
   now = () => new Date(),
 }: {
   db: Db;
@@ -381,15 +401,52 @@ export function createLinkByCodeService({
   /** Display name of a sign-in method ("SAML SSO"); falls back to its id. */
   providerName: (providerId: string) => string;
   baseUrl: string | undefined;
+  /**
+   * Browser sessions ended because the approval took over an account still on
+   * its administrator-set password; marks them revoked in the shared cache.
+   */
+  onSessionsRevoked: (sessionIds: string[]) => Promise<void>;
   now?: () => Date;
 }): LinkByCodeService {
   const targetOf = async (userId: string) => {
     const [row] = await db
-      .select({ email: schema.user.email, emailVerified: schema.user.emailVerified })
+      .select({
+        email: schema.user.email,
+        emailVerified: schema.user.emailVerified,
+        adminSetPassword: schema.user.adminSetPassword,
+      })
       .from(schema.user)
       .where(eq(schema.user.id, userId))
       .limit(1);
-    return row ? { verifiedEmail: verifiedEmailOf(row) } : undefined;
+    return row
+      ? {
+          verifiedEmail: verifiedEmailOf(row),
+          adminSetPassword: row.adminSetPassword,
+        }
+      : undefined;
+  };
+
+  /**
+   * The channels a code may go to. An account still on its administrator-set
+   * password may have had its chat accounts linked by whoever knew that
+   * password, so only its verified email (vouched by the administrator or an
+   * identity provider) can prove the real person there.
+   */
+  const channelsFor = async ({
+    userId,
+    target,
+  }: {
+    userId: string;
+    target: { verifiedEmail: string | undefined; adminSetPassword: boolean };
+  }) => {
+    const listed = await channels.listChannels({
+      userId,
+      verifiedEmail: target.verifiedEmail,
+    });
+    return bootstrapSafeChannels({
+      channels: listed,
+      adminSetPassword: target.adminSetPassword,
+    });
   };
 
   return {
@@ -401,9 +458,9 @@ export function createLinkByCodeService({
       const flow = loaded.flow;
       const target = await targetOf(flow.request.targetUserId);
       if (!target) return { status: "none" };
-      const offered = await channels.listChannels({
+      const offered = await channelsFor({
         userId: flow.request.targetUserId,
-        verifiedEmail: target.verifiedEmail,
+        target,
       });
       let codeSent: { channelId: string; expiresAt: Date } | null = null;
       if (flow.challengeId && flow.channelId) {
@@ -432,10 +489,7 @@ export function createLinkByCodeService({
       const request = flow.request;
       const target = await targetOf(request.targetUserId);
       if (!target) return { ok: false, reason: "no-pending-link" };
-      const offered = await channels.listChannels({
-        userId: request.targetUserId,
-        verifiedEmail: target.verifiedEmail,
-      });
+      const offered = await channelsFor({ userId: request.targetUserId, target });
       if (!offered.some((c) => c.id === channelId)) {
         return { ok: false, reason: "unknown-channel" };
       }
@@ -492,6 +546,17 @@ export function createLinkByCodeService({
       if (!flow) return { ok: false, reason: "no-pending-link" };
       if (!flow.challengeId) return { ok: false, reason: "no-code" };
       const request = flow.request;
+      // The code must have gone to a channel that is still acceptable now
+      // (a chat channel never proves the real person of a bootstrap account).
+      const target = await targetOf(request.targetUserId);
+      if (!target) return { ok: false, reason: "no-pending-link" };
+      const acceptable = await channelsFor({
+        userId: request.targetUserId,
+        target,
+      });
+      if (!acceptable.some((c) => c.id === flow.channelId)) {
+        return { ok: false, reason: "no-code" };
+      }
       const verdict = mapLinkCodeConfirm({
         result: await verification.confirm({
           userId: request.targetUserId,
@@ -503,6 +568,7 @@ export function createLinkByCodeService({
       });
       if (!verdict.ok) return verdict;
 
+      const revokedSessionIds: string[] = [];
       const outcome = await db.transaction(async (tx) => {
         const [locked] = await tx
           .select()
@@ -541,6 +607,19 @@ export function createLinkByCodeService({
             updatedAt: at,
           });
         }
+        // The real person proved a channel the account had before: an
+        // account still on its administrator-set password is theirs now.
+        const takeover = await takeOverBootstrapAccount({
+          runner: tx,
+          userId: locked.targetUserId,
+          reason: "external-identity-linked",
+          keepAccount: {
+            providerId: locked.providerId,
+            accountId: locked.accountId,
+          },
+          now: at,
+        });
+        revokedSessionIds.push(...takeover.revokedSessionIds);
         await tx
           .update(schema.accountLinkRequest)
           .set({
@@ -574,6 +653,7 @@ export function createLinkByCodeService({
       if (outcome === "identity-owned-by-other-user") {
         return { ok: false, reason: "identity-owned-by-other-user" };
       }
+      if (revokedSessionIds.length > 0) await onSessionsRevoked(revokedSessionIds);
       return { ok: true, userId: request.targetUserId };
     },
 

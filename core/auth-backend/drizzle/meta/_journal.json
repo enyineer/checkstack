@@ -148,6 +148,20 @@
       "when": 1796995536455,
       "tag": "0020_skinny_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797000838362,
+      "tag": "0021_fluffy_viper",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797000847777,
+      "tag": "0022_overconfident_fixer",
+      "breakpoints": true
     }
   ]
 }
