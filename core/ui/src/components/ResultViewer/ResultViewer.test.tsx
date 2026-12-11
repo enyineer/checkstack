@@ -1,0 +1,205 @@
+import "@checkstack/test-dom-setup";
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
+import { act, fireEvent, render } from "@testing-library/react";
+import type { ResultEnvelope } from "@checkstack/common";
+import { ResultViewer } from "./ResultViewer";
+import { ResultVerdictLine } from "./Panels";
+
+// happy-dom has no layout; give scroll containers a size so the virtualizer
+// mounts rows.
+const sizeProps = ["offsetHeight", "offsetWidth"] as const;
+const originals = sizeProps.map((prop) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop));
+beforeAll(() => {
+  for (const prop of sizeProps) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => 600 });
+  }
+});
+afterAll(() => {
+  sizeProps.forEach((prop, index) => {
+    const original = originals[index];
+    if (original) Object.defineProperty(HTMLElement.prototype, prop, original);
+  });
+});
+
+/**
+ * Type into a controlled input. Under Bun, react-dom is evaluated before the
+ * DOM setup, so React detects a value change on keyup (see
+ * storedSecretMarker.test.tsx).
+ */
+function typeInto(el: HTMLElement, value: string): void {
+  act(() => {
+    el.focus();
+    fireEvent.focusIn(el);
+  });
+  fireEvent.change(el, { target: { value } });
+  fireEvent.keyUp(el);
+}
+
+const jsonResult: ResultEnvelope = {
+  verdict: "failed",
+  summary: "status should be \"ok\"",
+  durationMs: 312,
+  sections: [
+    {
+      kind: "body",
+      id: "body",
+      label: "Body",
+      contentType: "application/json",
+      text: JSON.stringify({ data: { status: "down", count: 3 } }),
+      byteLength: 40,
+    },
+    { kind: "headers", id: "headers", label: "Headers", entries: [["Authorization", "****"]], masked: ["authorization"] },
+  ],
+  rules: [
+    {
+      ruleId: "r1",
+      field: "body",
+      jsonPath: "$.data.status",
+      operator: "equals",
+      value: "ok",
+      state: "fail",
+      actual: '"down"',
+      actualType: "string",
+      location: { sectionId: "body", path: "$.data.status" },
+    },
+  ],
+  decidedBy: ["r1"],
+};
+
+describe("ResultViewer", () => {
+  it("renders the verdict, the rule and an ARIA tree with true positions", () => {
+    const { getAllByText, getByText, getByRole, getAllByRole } = render(<ResultViewer result={jsonResult} />);
+    expect(getAllByText("Failed").length).toBeGreaterThan(0);
+    expect(getByText("decided the verdict")).toBeTruthy();
+    expect(getByRole("tree", { name: "Body" })).toBeTruthy();
+    const items = getAllByRole("treeitem");
+    const status = items.find((item) => item.dataset.path === "$.data.status")!;
+    expect(status.getAttribute("aria-level")).toBe("2");
+    expect(status.getAttribute("aria-setsize")).toBe("2");
+    expect(status.getAttribute("aria-posinset")).toBe("1");
+    // Failing value is linked to its rule sentence.
+    const describedBy = status.getAttribute("aria-describedby")!;
+    expect(document.getElementById(describedBy)?.textContent).toContain("should be");
+    // Exactly one row is a tab stop (roving tabindex).
+    expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it("collapses and expands with the arrow keys", () => {
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} />);
+    const data = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data")!;
+    expect(data.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(data, { key: "ArrowLeft" });
+    const collapsed = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data")!;
+    expect(collapsed.getAttribute("aria-expanded")).toBe("false");
+    expect(getAllByRole("treeitem")).toHaveLength(1);
+  });
+
+  it("picks scalar values in pick mode with a descriptive button", () => {
+    const onPick = mock();
+    const { getByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }));
+    expect(onPick).toHaveBeenCalledWith({
+      sectionId: "body",
+      path: "$.data.status",
+      value: "down",
+      suggestedOperator: "equals",
+    });
+  });
+
+  it("picks the focused value with Enter", () => {
+    const onPick = mock();
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    const count = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
+    fireEvent.keyDown(count, { key: "Enter" });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+  });
+
+  it("filters by JSONPath and reports the match count", () => {
+    const { getByLabelText, getByText } = render(<ResultViewer result={jsonResult} />);
+    typeInto(getByLabelText("Filter"), "$.data.*");
+    expect(getByText("This path matches 2 values")).toBeTruthy();
+  });
+
+  it("falls back to the standard view when the custom view throws or returns undefined", () => {
+    const thrower = () => {
+      throw new Error("boom");
+    };
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const { getByRole } = render(<ResultViewer result={jsonResult} renderCustomView={thrower} />);
+      expect(getByRole("tree", { name: "Body" })).toBeTruthy();
+    } finally {
+      console.error = originalError;
+    }
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} renderCustomView={() => undefined} />);
+    expect(getAllByRole("tree").length).toBeGreaterThan(0);
+  });
+
+  it("renders a custom view when it returns content", () => {
+    const { getByText } = render(
+      <ResultViewer result={jsonResult} renderCustomView={({ highlights }) => <p>custom {highlights.length}</p>} />,
+    );
+    expect(getByText("custom 1")).toBeTruthy();
+  });
+
+  it("runs again with the r shortcut", () => {
+    const onRunAgain = mock();
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} onRunAgain={onRunAgain} />);
+    fireEvent.keyDown(getAllByRole("treeitem")[0]!, { key: "r" });
+    expect(onRunAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it("notes masked headers", () => {
+    const { getByRole, getByText } = render(<ResultViewer result={jsonResult} />);
+    fireEvent.click(getByRole("tab", { name: /Headers/ }));
+    expect(getByText("(masked: sensitive header)")).toBeTruthy();
+  });
+
+  it("shows a stage stepper and the raw error for transport failures", () => {
+    const { getByText, getByLabelText } = render(
+      <ResultViewer
+        result={{
+          verdict: "transportFailure",
+          summary: "Connection refused",
+          stage: {
+            steps: [
+              { id: "dns", label: "DNS", status: "ok" },
+              { id: "connect", label: "Connect", status: "failed" },
+              { id: "tls", label: "TLS", status: "notReached" },
+            ],
+            rawError: "ECONNREFUSED 10.0.0.1:443",
+          },
+          sections: [],
+        }}
+      />,
+    );
+    expect(getByLabelText("Transport stages")).toBeTruthy();
+    expect(getByText("ECONNREFUSED 10.0.0.1:443")).toBeTruthy();
+    expect(getByText(": not reached")).toBeTruthy();
+  });
+});
+
+describe("ResultVerdictLine", () => {
+  it("says passed with the duration", () => {
+    const { getByText } = render(
+      <ResultVerdictLine result={{ verdict: "passed", summary: "ok", durationMs: 312 }} />,
+    );
+    expect(getByText("Test passed in 312 ms")).toBeTruthy();
+  });
+
+  it("names the failing stage and shows the raw error with a copy button", () => {
+    const { getByText, getByRole } = render(
+      <ResultVerdictLine
+        result={{
+          verdict: "transportFailure",
+          summary: "refused",
+          stage: { steps: [{ id: "connect", label: "Connect", status: "failed" }], rawError: "ECONNREFUSED" },
+        }}
+      />,
+    );
+    expect(getByText("Test failed at Connect")).toBeTruthy();
+    expect(getByText("ECONNREFUSED")).toBeTruthy();
+    expect(getByRole("button", { name: "Copy error" })).toBeTruthy();
+  });
+});

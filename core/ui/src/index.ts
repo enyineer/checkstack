@@ -117,6 +117,7 @@ export * from "./utils/system-label";
 export * from "./formatting";
 export * from "./components/Breadcrumb";
 export * from "./components/CopyableValue";
+export * from "./components/ResultViewer";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
 export * from "./hooks/useUnsavedChanges";
