@@ -7,7 +7,7 @@ import {
 import type { FieldRendererProps } from "@checkstack/frontend-api";
 import { SegmentedControl } from "@checkstack/ui";
 
-import { resourceFieldMode, resourceHintOf } from "./ResourceField.logic";
+import { resourceFieldMode, resourceHintOf, withinParentIdsOf } from "./ResourceField.logic";
 import { ScopedResourcePicker } from "./ScopedResourcePicker";
 
 /**
@@ -27,6 +27,7 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
   disabled,
   schema,
   templating,
+  formValues,
 }) => {
   const hint = resourceHintOf(schema);
   const [chosenTemplate, setChosenTemplate] = React.useState<boolean | undefined>();
@@ -48,6 +49,7 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
     disabled,
     invalid,
     "aria-describedby": errorId,
+    withinParentIds: withinParentIdsOf({ hint, formValues }),
   };
   const picker = multiple ? (
     <ScopedResourcePicker

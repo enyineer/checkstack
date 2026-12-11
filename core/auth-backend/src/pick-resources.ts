@@ -102,6 +102,40 @@ export function excludeFromPickScope({
   return { kind: "ids", ids: new Set([...scope.ids].filter((id) => !excluded.has(id))) };
 }
 
+/**
+ * The scope narrowed to the ids linked to the form's parent (e.g. the health
+ * checks assigned to the picked system). Applied BEFORE paging, like
+ * {@link excludeFromPickScope}; the caller's access still bounds the result.
+ */
+export function restrictPickScope({
+  scope,
+  linkedIds,
+}: {
+  scope: PickScope;
+  linkedIds: ReadonlySet<string>;
+}): PickScope {
+  return {
+    kind: "ids",
+    ids: new Set([...linkedIds].filter((id) => inPickScope({ scope, id }))),
+  };
+}
+
+/**
+ * The child ids linked to any of the parents, or none when the type has no
+ * inheritance edge (it has no parent to search within).
+ */
+export async function linkedChildIds({
+  parentIds,
+  childrenOf,
+}: {
+  parentIds: readonly string[];
+  childrenOf: ((args: { parentIds: string[] }) => Promise<Map<string, string[]>>) | undefined;
+}): Promise<Set<string>> {
+  if (!childrenOf || parentIds.length === 0) return new Set();
+  const children = await childrenOf({ parentIds: [...new Set(parentIds)] });
+  return new Set([...children.values()].flat());
+}
+
 /** The most matches fetched from a resolver for one page of an "all" scope. */
 export const PICK_FETCH_CAP = 500;
 

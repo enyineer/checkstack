@@ -139,6 +139,28 @@ const closeIncidentConfig = z.object({
 });
 ```
 
+### Narrow a picker to a parent with `within`
+
+When a resource only makes sense together with another field of the same form, set `within` to that sibling field's key. The picker then offers only the children of the picked parent, through the resource type's inheritance edge (`childrenOf`), and nothing until a parent is picked. The SLO form uses it so the health check picker lists only the checks assigned to the chosen system:
+
+```ts
+const sloForm = defineForm(
+  z.object({
+    systemId: field.resource({ type: catalogResourceTypes.system, action: "read", label: "System" }),
+    healthCheckConfigurationId: field
+      .resource({
+        type: healthCheckResourceTypes.configuration,
+        action: "read",
+        label: "Health check",
+        within: "systemId",
+      })
+      .optional(),
+  }),
+);
+```
+
+`defineForm` throws when `within` names a field the form does not have, or the field itself. The narrowing is a convenience for the picker: the backend still validates the pair (the SLO router rejects a check that is not assigned to the system).
+
 ## Non-entity lists with `field.options`
 
 A list that is not a team-scoped resource (users, metric names, log patterns) is a typed reference defined in the owner's `*-common`, and contributed by the owner's frontend through `OptionsResolverSlot`. Any form on any page (automation editor, health-check editor, settings) finds it there.

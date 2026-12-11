@@ -14,16 +14,29 @@ import {
 /**
  * The units a person may type a duration in, for a given storage. A number
  * stored in seconds can be typed in seconds up to days; milliseconds also
- * allow ms; the object form only knows seconds, minutes and hours.
+ * allow ms; the object form only knows seconds, minutes and hours. With a
+ * `min` bound, units too fine to matter are dropped: a unit is offered only
+ * when the next coarser unit is larger than the minimum (a window of at least
+ * one minute is never typed in milliseconds or seconds).
  */
 export function editableUnits({
   storedAs,
+  min,
 }: {
   storedAs: DurationStorage;
+  min?: string;
 }): DurationStorageUnit[] {
-  if (storedAs === "object") return ["s", "min", "h"];
-  const floor = DURATION_STORAGE_UNITS.indexOf(storedAs);
-  return DURATION_STORAGE_UNITS.slice(floor);
+  const all: DurationStorageUnit[] =
+    storedAs === "object"
+      ? ["s", "min", "h"]
+      : DURATION_STORAGE_UNITS.slice(DURATION_STORAGE_UNITS.indexOf(storedAs));
+  const minMs = min === undefined ? undefined : parseDurationLiteral(min);
+  if (minMs === undefined) return all;
+  const kept = all.filter((_unit, index) => {
+    const coarser = all[index + 1];
+    return coarser === undefined || DURATION_UNIT_MS[coarser] > minMs;
+  });
+  return kept.length > 0 ? kept : all;
 }
 
 /** `value` as an editable unit of the storage, or undefined when it is not one. */
@@ -49,15 +62,20 @@ export function smallestUnit({ storedAs }: { storedAs: DurationStorage }): Durat
 export function displayUnit({
   ms,
   storedAs,
+  min,
 }: {
   ms: number | undefined;
   storedAs: DurationStorage;
+  /** The input's minimum, which drops units too fine to offer. */
+  min?: string;
 }): DurationStorageUnit {
-  const units = editableUnits({ storedAs });
+  const units = editableUnits({ storedAs, min });
   const smallest = units[0];
   if (ms === undefined) return storedAs === "object" ? "min" : smallest;
   const best = bestDurationUnit({ ms, smallest });
-  return units.includes(best) ? best : units.at(-1) ?? smallest;
+  if (units.includes(best)) return best;
+  // Finer than every offered unit (a min bound dropped it): the finest offered.
+  return DURATION_UNIT_MS[best] < DURATION_UNIT_MS[smallest] ? smallest : (units.at(-1) ?? smallest);
 }
 
 /** The amount shown in the number input for `ms` in `unit`. */

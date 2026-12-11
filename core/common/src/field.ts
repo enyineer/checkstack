@@ -389,6 +389,12 @@ export interface ResourceFieldUi extends FieldUi {
   type: ResourceType;
   /** What the person must be able to do with a resource for it to be offered. */
   action: "read" | "manage";
+  /**
+   * Sibling field holding the parent id(s) to search within (the type's
+   * inheritance parent, e.g. `"systemId"` for health checks): only resources
+   * linked to that parent are offered. See `FieldResourceHint.within`.
+   */
+  within?: string;
 }
 
 function resourceSchema(ui: ResourceFieldUi & { multiple: true }): z.ZodArray<z.ZodString>;
@@ -396,9 +402,14 @@ function resourceSchema(ui: ResourceFieldUi & { multiple?: false }): z.ZodString
 function resourceSchema(
   ui: ResourceFieldUi & { multiple?: boolean },
 ): z.ZodString | z.ZodArray<z.ZodString> {
-  const { type, action, multiple, ...rest } = ui;
+  const { type, action, multiple, within, ...rest } = ui;
   const hint = {
-    "x-resource": { type, action, ...(multiple ? { multiple: true } : {}) },
+    "x-resource": {
+      type,
+      action,
+      ...(multiple ? { multiple: true } : {}),
+      ...(within === undefined ? {} : { within }),
+    },
   } satisfies ConfigMeta;
   // Ids are bounded like every other resource id (`ResourceIdSchema`), so a
   // contract built from the form passes `check:input-bounds`.
@@ -636,9 +647,14 @@ export function defineForm<S extends z.ZodObject>(
   }
   const problems: string[] = [];
   for (const [key, child] of Object.entries(schema.shape)) {
-    const section = getConfigMeta(child as z.ZodTypeAny)?.["x-section"];
+    const meta = getConfigMeta(child as z.ZodTypeAny);
+    const section = meta?.["x-section"];
     if (section !== undefined && !declared.has(section)) {
       problems.push(`field "${key}" names undeclared section "${section}"`);
+    }
+    const within = meta?.["x-resource"]?.within;
+    if (within !== undefined && (within === key || !(within in schema.shape))) {
+      problems.push(`field "${key}" searches within unknown field "${within}"`);
     }
   }
   if (problems.length > 0) {

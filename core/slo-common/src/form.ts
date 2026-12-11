@@ -70,6 +70,8 @@ export const sloObjectiveFormSchema = z.object({
   healthCheckConfigurationId: field
     .resource({
       type: healthCheckResourceTypes.configuration,
+      // Only the checks assigned to the picked system.
+      within: "systemId",
       action: "read",
       label: "Health check",
       description:

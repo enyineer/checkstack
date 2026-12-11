@@ -80,7 +80,10 @@ describe("buildSloKind", () => {
 
   beforeEach(() => {
     stub = stubService();
-    kind = buildSloKind({ getService: () => stub.service });
+    kind = buildSloKind({
+      getService: () => stub.service,
+      listAssignedCheckIds: async ({ systemId }) => (systemId === "sys-1" ? ["hc-1"] : []),
+    });
   });
 
   it("registers under SLO kind", () => {
@@ -141,6 +144,23 @@ describe("buildSloKind", () => {
         healthCheckConfigurationId: "hc-1",
       }),
     });
+  });
+
+  it("rejects an SLO on a health check that is not assigned to its system", async () => {
+    await expect(
+      kind.reconcile({
+        entity: mkEntity("wrong-check", {
+          systemRef: { kind: "System", name: "payments-api" },
+          healthcheckRef: { kind: "Healthcheck", name: "other-http" },
+          target: 99.9,
+          windowDays: 30,
+        }),
+        context: buildContext({
+          resolveEntityRef: refResolver({ "payments-api": "sys-1", "other-http": "hc-2" }),
+        }),
+      }),
+    ).rejects.toThrow(/not assigned to this system/);
+    expect(stub.createObjective).not.toHaveBeenCalled();
   });
 
   it("resolves excluded dependency refs to system ids", async () => {

@@ -108,6 +108,8 @@ import {
   describeSelected,
   pickPage,
   excludeFromPickScope,
+  linkedChildIds,
+  restrictPickScope,
   pickRuleId,
   resolvePickScope,
   type PickAction,
@@ -3319,7 +3321,20 @@ export const createAuthRouter = (
           }),
       });
     try {
-      const pickScope = await scopeFor(input.action);
+      const callerScope = await scopeFor(input.action);
+      // A field that searches within a parent (`x-resource.within`) only
+      // offers what is linked to it: the type's inheritance edge.
+      const edge = inheritance?.get(input.resourceType);
+      const pickScope =
+        input.withinParentIds === undefined
+          ? callerScope
+          : restrictPickScope({
+              scope: callerScope,
+              linkedIds: await linkedChildIds({
+                parentIds: input.withinParentIds,
+                childrenOf: edge ? (args) => edge.childrenOf(args) : undefined,
+              }),
+            });
       const page = await pickPage({
         scope: excludeFromPickScope({ scope: pickScope, excludeIds: input.excludeIds }),
         query: input.query,
@@ -3329,7 +3344,7 @@ export const createAuthRouter = (
         resolveNames: (ids) => resolver.resolveNames(ids),
       });
       if (input.selectedIds.length === 0) return { ...page, selected: [] };
-      const readScope = input.action === "read" ? pickScope : await scopeFor("read");
+      const readScope = input.action === "read" ? callerScope : await scopeFor("read");
       const names = await resolver.resolveNames([...new Set(input.selectedIds)]);
       return {
         ...page,
