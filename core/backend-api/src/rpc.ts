@@ -1163,7 +1163,21 @@ export const autoAuthMiddleware = os.middleware(
               hasGlobalAccess: false,
             }),
           );
-          if (ownRuleSet.size === 0) {
+          // Forbidden only when the caller holds NO team grant of the parent
+          // type at that action. Deciding by the OUTPUT keys alone threw for an
+          // empty result (a system with no maintenance windows in range) at a
+          // team that owns the system: the records were empty, not forbidden.
+          if (
+            ownRuleSet.size === 0 &&
+            (await isCategoricallyUnauthorizedViaS2S({
+              auth: context.auth,
+              userId,
+              userType,
+              resourceType: ps.type,
+              action: teamActionForLevel({ level: rule.level }),
+              hasGlobalAccess: false,
+            }))
+          ) {
             throw new ORPCError("FORBIDDEN", {
               message: `Missing access: ${rule.qualifiedId}`,
             });

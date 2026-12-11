@@ -20,6 +20,7 @@ import { resolveRoute, type IconName } from "@checkstack/common";
 import {
   ACTIVE_PROBLEM_STATES,
   deriveProblemWindows,
+  plainProblemSummary,
   problemsRoutes,
   type ProblemEventType,
   type ProblemScopeClause,
@@ -273,7 +274,8 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
     kindLabel: kind?.label ?? row.kindId,
     icon: kind?.icon ?? "CircleAlert",
     title: row.title,
-    summary: row.summary,
+    // Rows written before summaries were stored plain may still hold markdown.
+    summary: plainProblemSummary({ summary: row.summary }),
     severity: row.severity,
     state: row.state,
     systemId: row.systemId,
@@ -736,7 +738,7 @@ export function rowToSnapshot(row: ProblemRow): RawProblemSnapshot {
     kindId: row.kindId,
     key: row.key,
     title: row.title,
-    summary: row.summary,
+    summary: plainProblemSummary({ summary: row.summary }),
     severity: row.severity,
     state: row.state,
     systemId: row.systemId,

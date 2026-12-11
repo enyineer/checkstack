@@ -3,6 +3,7 @@ import { defineResource, foreignResourceType } from "./access-utils";
 import type { InstanceAccess } from "./access-utils";
 import type { ProcedureMetadataBase } from "./types";
 import {
+  resolveCallGate,
   resolveProcedureGate,
   type ProcedureWithMeta,
 } from "./procedure-gate";
@@ -61,6 +62,24 @@ describe("resolveProcedureGate", () => {
         procedure: procedure(meta([automationAccess.read], ia)),
       });
       expect(gate.kind).toBe("open");
+    }
+  });
+
+  it("gates a CALL of a listFilter list like the backend: global rule or a readable object", () => {
+    // The surface stays open; the call throws without a readable object (G11).
+    const list = procedure(meta([automationAccess.read], { by: "listFilter" }));
+    const gate = resolveCallGate({ procedure: list });
+    expect(gate.kind).toBe("recordScoped");
+    expect(gate.objectType).toBe("automation.automation");
+    expect(gate.action).toBe("read");
+    // record / bulk calls are post-filtered and stay open.
+    for (const ia of [
+      { by: "record", key: "byId" },
+      { by: "bulk", idsParam: "ids" },
+    ] satisfies InstanceAccess[]) {
+      expect(resolveCallGate({ procedure: procedure(meta([automationAccess.read], ia)) }).kind).toBe(
+        "open",
+      );
     }
   });
 

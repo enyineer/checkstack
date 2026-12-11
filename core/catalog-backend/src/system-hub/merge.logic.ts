@@ -263,9 +263,19 @@ export function mergeSituation({
     values.flatMap((v) => (v.downstream ? [v.downstream] : [])),
   );
 
+  // One entry per (page, label): a page that shows the system in several
+  // widgets (a status list, an uptime bar, ...) is one place readers see it,
+  // not one per widget ("Test on Test" five times, "5 components").
   const statusPageComponents =
     statusPages?.outcome === "ok"
-      ? statusPages.value.toSorted(
+      ? [
+          ...new Map(
+            statusPages.value.map((component) => [
+              `${component.statusPageId}\u0000${component.label}`,
+              component,
+            ]),
+          ).values(),
+        ].toSorted(
           (a, b) =>
             a.statusPageName.localeCompare(b.statusPageName) ||
             a.label.localeCompare(b.label),

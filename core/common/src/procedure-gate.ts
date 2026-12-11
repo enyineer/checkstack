@@ -276,3 +276,33 @@ export function resolveProcedureGate({
     }
   }
 }
+
+/**
+ * The gate for ONE CALL of a procedure (`useProcedureAccess`, and so
+ * `useGatedQuery`), which can be stricter than the surface gate
+ * {@link resolveProcedureGate} returns.
+ *
+ * A `listFilter` list is an "open" surface (the page is reachable and shows the
+ * caller's subset), but the call itself throws FORBIDDEN when the caller holds
+ * neither the global rule nor any grant that gives them a readable object of
+ * the type (`autoAuthMiddleware`, G11). Treating the call as open fired a
+ * guaranteed 403 for a team member without such a grant (a system hub's
+ * Automations probe for a team that owns the system but no automation). The
+ * call gate is therefore `recordScoped` on the list's own type: the global rule
+ * OR a team grant on any concrete object of the type (types that follow a
+ * system included), at the rule's own action.
+ */
+export function resolveCallGate({
+  procedure,
+  input,
+}: {
+  procedure: ProcedureWithMeta;
+  input?: unknown;
+}): ProcedureGate {
+  const gate = resolveProcedureGate({ procedure, input });
+  const ia = procedure["~orpc"].meta.instanceAccess;
+  if (gate.kind === "open" && ia?.by === "listFilter") {
+    return { ...gate, kind: "recordScoped" };
+  }
+  return gate;
+}

@@ -3,6 +3,7 @@ import {
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
   planUsableGate,
+  resolveCallGate,
   resolveProcedureGate,
   type AccessRule,
   type Gate,
@@ -184,7 +185,7 @@ export function createPersonaAccessApi({
   }): boolean => {
     let gate: ReturnType<typeof resolveProcedureGate>;
     try {
-      gate = resolveProcedureGate({ procedure, input });
+      gate = resolveCallGate({ procedure, input });
     } catch {
       // No access rule: any caller the userType admits.
       return evaluateGate({ gate: { procedure }, principal });

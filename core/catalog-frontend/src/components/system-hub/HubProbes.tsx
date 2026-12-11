@@ -48,7 +48,7 @@ const AccessGatedProbe: React.FC<{
   input: SystemTabStateInput;
   onReport: ReportState;
 }> = ({ rule, ...probe }) => {
-  const { allowed, loading } = useHubReadAccess({ rule });
+  const { allowed, loading } = useHubReadAccess({ rule, systemId: probe.input.systemId });
   const { onReport, reportKey } = probe;
   useEffect(() => {
     if (!loading && !allowed) {

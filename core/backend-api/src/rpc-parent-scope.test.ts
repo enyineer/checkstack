@@ -299,6 +299,17 @@ describe("parentScope recordKey applies the own rule per record", () => {
     expect(Object.keys(result.bySystem)).toEqual(["s1"]);
   });
 
+  it("team viewer without the global rule: an EMPTY result is empty, not forbidden", async () => {
+    // A system with no records in range (no maintenance windows this week).
+    const emptyProc = implement(contracts.readRecord)
+      .$context<RpcContext>()
+      .use(autoAuthMiddleware)
+      .handler(() => ({ bySystem: {} }));
+    const ctx = ctxFor({ base, accessRules: [], grants: { read: ["s1"] } });
+    const result = await call(emptyProc, { systemIds: ["s1"] }, { context: ctx });
+    expect(result.bySystem).toEqual({});
+  });
+
   it("system read without the incident rule and no team grant: forbidden", async () => {
     const ctx = ctxFor({
       base,
