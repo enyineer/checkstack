@@ -145,6 +145,28 @@ describe("ResultViewer", () => {
     });
   });
 
+  it("keeps the popover open on the first click of a value in a row that was not active (N8)", async () => {
+    const onPick = mock();
+    const { getAllByRole, getByRole } = render(
+      <ResultViewer result={jsonResult} mode="pick" onPick={onPick} />,
+    );
+    const rowAt = (path: string) => getAllByRole("treeitem").find((item) => item.dataset.path === path)!;
+    // A real click focuses the row under the pointer first; the active row is
+    // still the first one, so the tree used to pull focus back to it.
+    act(() => rowAt("$.data").focus());
+    act(() => rowAt("$.data.count").focus());
+    fireEvent.click(pickTrigger({ getAllByRole, path: "$.data.count" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(document.activeElement).not.toBe(rowAt("$.data"));
+    expect(pickTrigger({ getAllByRole, path: "$.data.count" }).dataset.open).toBe("");
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+    // The clicked value's row is the active row now.
+    expect(rowAt("$.data.count").getAttribute("tabindex")).toBe("0");
+  });
+
   it("uses the host's describePick sentence in the popover", () => {
     const { getAllByRole, getByText } = render(
       <ResultViewer
