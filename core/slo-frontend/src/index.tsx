@@ -14,6 +14,7 @@ import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
 import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
+import { sloBreachEvidence } from "./problem-evidence";
 import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
@@ -53,6 +54,7 @@ export default createFrontendPlugin({
   ],
   tour: { contribution: sloTourContribution },
   extensions: [
+    sloBreachEvidence,
     ext.slot(IaLandingStatSlot, {
       id: "landing.breaching-count",
       component: SloLandingStat,

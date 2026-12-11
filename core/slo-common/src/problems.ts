@@ -1,0 +1,35 @@
+import { z } from "zod";
+import { defineProblemKind } from "@checkstack/problems-common";
+import { pluginMetadata } from "./plugin-metadata";
+import { sloAccess, sloResourceTypes } from "./access";
+
+/**
+ * "SLO breached": an objective's error budget is used up (availability below
+ * the target over its window). Opens when a published budget evaluation is at
+ * or below 0 %, recovers once a later one is above it again and stays so for
+ * the recovery time (1 h by default, an error budget moves slowly).
+ *
+ * Read gate: the objective itself (`slo.slo` read, or a team grant on the
+ * objective, which it inherits from its system).
+ */
+export const sloBreachProblem = defineProblemKind(pluginMetadata, {
+  localId: "breach",
+  label: "SLO breached",
+  description: "An objective ran out of error budget: availability is below its target.",
+  icon: "Target",
+  key: z.object({ objectiveId: z.string(), systemId: z.string() }),
+  evidence: z.object({
+    systemName: z.string(),
+    /** Target availability in percent (e.g. 99.9). */
+    target: z.number(),
+    windowDays: z.number().int(),
+    /** Error budget left, in percent of the window's budget (negative = overspent). */
+    budgetRemainingPercent: z.number(),
+    /** When the budget was evaluated (ISO). */
+    evaluatedAt: z.string(),
+  }),
+  gate: { by: "resource", resourceType: sloResourceTypes.slo, rule: sloAccess.slo.read },
+  gateId: (key) => key.objectiveId,
+  systemId: (key) => key.systemId,
+  recovery: { defaultMs: 60 * 60_000 },
+});

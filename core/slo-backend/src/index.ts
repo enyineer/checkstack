@@ -45,6 +45,9 @@ import { SloEngine } from "./slo-engine";
 import { createRouter } from "./router";
 import { createSloCache } from "./cache";
 import { setLinksChangedHook } from "./links-changed";
+import { setObjectiveDeletedHook } from "./objective-deleted";
+import { buildSloBreachProblemDispatch, sloBreachProblemReport } from "./problems";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { DependencyApi } from "@checkstack/dependency-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -97,6 +100,8 @@ import {
 import {
   SLO_DIGEST_RESOURCE,
   sloDigestAlertType,
+  sloBreachAlertType,
+  sloBreachProblem,
   sloDigestTarget,
 } from "@checkstack/slo-common";
 import {
@@ -168,6 +173,24 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(sloCapabilities));
+
+    // ─── Problems: "SLO breached" ─────────────────────────────────────────
+    // Every published budget evaluation reports the objective's condition;
+    // the problems platform owns the lifecycle and calls `notify` from its
+    // outbox for the messages that are due.
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const breachProblems = env
+      .getExtensionPoint(problemsExtensionPoint)
+      .register(sloBreachProblem, {
+        notify: async (context) => {
+          if (!problemNotifications) {
+            throw new Error("Notification client not ready yet; the outbox retries");
+          }
+          await problemNotifications.notifyFollowers(
+            buildSloBreachProblemDispatch({ context }),
+          );
+        },
+      });
 
     const triageNotifier = createTriageChangeNotifier();
     // The same broadcast also re-announces the system hub situation of the
@@ -265,6 +288,7 @@ export default createBackendPlugin({
         const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
         follows.registerTarget(sloDigestTarget);
         follows.registerAlertType(sloDigestAlertType);
+        follows.registerAlertType(sloBreachAlertType);
         env
           .getExtensionPoint(notificationResourceAccessExtensionPoint)
           .register(createSloDigestAccessResolver({ authClient }));
@@ -351,6 +375,9 @@ export default createBackendPlugin({
           },
         });
         setLinksChangedHook(() => sloRegistration.linksChanged());
+        setObjectiveDeletedHook(async ({ objectiveId }) => {
+          await breachProblems.deleteForSubject({ objectiveId });
+        });
 
         const cache = createSloCache({ cacheManager, logger });
         const router = createRouter({
@@ -450,6 +477,7 @@ export default createBackendPlugin({
         initResult,
       }) => {
         const { sloEntity, sharedEngine } = initResult;
+        problemNotifications = notificationClient;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
         const signalService = notifyingSignals(rawSignalService);
@@ -630,6 +658,19 @@ export default createBackendPlugin({
             return status.errorBudgetRemainingPercent;
           },
           serialize: serializeSloEntity,
+          onPublished: async ({ objectiveId, budgetRemainingPercent, evaluatedAt }) => {
+            const objective = await service.getObjective({ id: objectiveId });
+            if (!objective) return;
+            const system = await catalogClient.getSystem({ systemId: objective.systemId });
+            await breachProblems.report(
+              sloBreachProblemReport({
+                objective,
+                systemName: system?.name ?? objective.systemId,
+                budgetRemainingPercent,
+                evaluatedAt,
+              }),
+            );
+          },
           onError: (error) =>
             logger.warn("SLO: failed to publish the error budget to the slo entity", {
               error,

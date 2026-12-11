@@ -223,8 +223,17 @@ export async function publishSloBudget(deps: {
     objectiveId: string;
   }) => Promise<number | undefined>;
   serialize: SloEntitySerializer;
+  /**
+   * Called after every published evaluation (the baseline one included), e.g.
+   * to report the objective's "SLO breached" problem.
+   */
+  onPublished?: (args: {
+    objectiveId: string;
+    budgetRemainingPercent: number;
+    evaluatedAt: Date;
+  }) => Promise<void>;
 }): Promise<void> {
-  const { handle, service, objectiveId, computeLiveBudget, serialize } = deps;
+  const { handle, service, objectiveId, computeLiveBudget, serialize, onPublished } = deps;
   const evaluatedAt = new Date();
   const budgetRemainingPercent = await computeLiveBudget({ objectiveId });
   if (budgetRemainingPercent === undefined) return;
@@ -236,6 +245,7 @@ export async function publishSloBudget(deps: {
       budgetRemainingPercent,
       evaluatedAt,
     });
+    await onPublished?.({ objectiveId, budgetRemainingPercent, evaluatedAt });
     return;
   }
 
@@ -261,6 +271,7 @@ export async function publishSloBudget(deps: {
         },
       }),
   });
+  await onPublished?.({ objectiveId, budgetRemainingPercent, evaluatedAt });
 }
 
 /**
@@ -278,6 +289,11 @@ export function createSloBudgetWriter(deps: {
     objectiveId: string;
   }) => Promise<number | undefined>;
   serialize: SloEntitySerializer;
+  onPublished?: (args: {
+    objectiveId: string;
+    budgetRemainingPercent: number;
+    evaluatedAt: Date;
+  }) => Promise<void>;
   onError?: (error: unknown) => void;
 }): {
   /** The engine's budget writer (`SloEngine.setBudgetWriter`). */

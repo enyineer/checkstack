@@ -3,6 +3,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { notifyLinksChanged } from "./links-changed";
+import { notifyObjectiveDeleted } from "./objective-deleted";
 import {
   aggregateWindowedDowntime,
   type MaintenanceWindowInput,
@@ -172,6 +173,7 @@ export class SloService {
     // Cascade delete handles downtime events, snapshots, streaks
     await this.db.delete(sloObjectives).where(eq(sloObjectives.id, id));
     await notifyLinksChanged();
+    await notifyObjectiveDeleted({ objectiveId: id });
     return true;
   }
 
