@@ -414,12 +414,12 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await page.locator("#email").fill(ADMIN.email);
       await page.locator("#password").fill(ADMIN.password);
       await page.locator("#confirmPassword").fill(ADMIN.password);
-      await page.getByRole("button", { name: "Complete Setup" }).click();
+      await page.getByRole("button", { name: "Complete setup" }).click();
       await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
       await expect(page.getByRole("button", { name: ADMIN.name })).toBeVisible({ timeout: 15_000 });
 
       // --- Install the bundle via the Plugin Manager UI ---
-      await page.goto("/pluginmanager/install");
+      await page.goto("/settings/plugins/install");
       await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
       await page.getByRole("tab", { name: "Tarball Upload" }).click();
       await page.locator("#tarball-file").setInputFiles(bundleTarball);
@@ -434,10 +434,10 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
       // Install lands on the installed list with a success toast.
       await expect(page.getByText(/Installed \d+ package/)).toBeVisible({ timeout: 180_000 });
-      // The installed route is "/" in the pluginmanager namespace, so the page
-      // navigates to `/pluginmanager/` (trailing slash) on success.
-      await page.waitForURL(/\/pluginmanager\/?$/, { timeout: 30_000 });
-      await expect(page.getByRole("cell", { name: primaryName })).toBeVisible({ timeout: 15_000 });
+      // On success the page navigates to the installed list, the Plugins
+      // settings page (`/settings/plugins`).
+      await page.waitForURL(/\/settings\/plugins\/?$/, { timeout: 30_000 });
+      await expect(page.getByRole("cell", { name: primaryName, exact: true })).toBeVisible({ timeout: 15_000 });
 
       // --- (backend) the plugin's API responds ---
       // `listItems` is access-gated (widgetAccess.read), so call it through the
@@ -456,11 +456,9 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       });
       expect(apiOk, `plugin backend API never returned 200.\n${instanceLog}`).toBe(true);
 
-      // --- (frontend) the plugin's route/nav entry + page render ---
-      await page.goto("/");
-      const widgetNav = page.getByRole("link", { name: "Widget" });
-      await expect(widgetNav).toBeVisible({ timeout: 30_000 });
-      await widgetNav.click();
+      // --- (frontend) the plugin's route + page render ---
+      // The runtime-registered route resolves (the plugin mounts at its id).
+      await page.goto(`/${PLUGIN_ID}`);
       await expect(page).toHaveURL(/\/widget/, { timeout: 15_000 });
       // The plugin's page rendered (not a 404/error boundary).
       await expect(page.getByText(/not found|something went wrong/i)).toHaveCount(0);
@@ -495,7 +493,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       );
       expect(catalogRes.status(), `catalog API status ${catalogRes.status()}`).toBe(200);
       // Core nav entries are still present (the external plugin didn't break the shell).
-      await expect(page.getByRole("link", { name: "Catalog" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Systems", exact: true })).toBeVisible();
     }, 300_000);
   },
 );

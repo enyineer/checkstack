@@ -21,10 +21,11 @@ import {
 // stats THROUGH the proxy, and (2) the proxy's read-only `POST=0` actually
 // blocks a write (kill), so a compromised instance cannot control the host.
 //
-// Gated behind CHECKSTACK_IT (the real-services lane) AND a live docker daemon,
-// so the fast `bun test` lane never runs it (the runner also excludes
-// `*.it.test.ts`). In CI it runs in the `integration` job, which is on
-// `ubuntu-latest` with a real docker daemon available.
+// Gated behind CHECKSTACK_IT (the real-services lane), so the fast `bun test`
+// lane never runs it (the runner also excludes `*.it.test.ts`). In CI it runs
+// in the `integration` job, whose runner has a docker daemon. A missing daemon
+// FAILS the suite instead of skipping it: a skip there would mean the test
+// never runs anywhere (scripts/gated-tests-run-in-ci.test.ts).
 
 const PID = process.pid;
 const TARGET = `cs-proxy-it-target-${PID}`;
@@ -47,7 +48,6 @@ function docker(args: string[], timeoutMs = 60_000): DockerResult {
   };
 }
 
-const dockerAvailable = docker(["info"], 15_000).ok;
 
 /** Poll the proxy's /_ping until it answers or the deadline passes. */
 async function waitForProxy(endpoint: string, deadlineMs: number): Promise<void> {
@@ -68,12 +68,18 @@ async function waitForProxy(endpoint: string, deadlineMs: number): Promise<void>
   throw new Error(`socket-proxy did not become ready: ${lastError}`);
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT || !dockerAvailable)(
+describe.skipIf(!process.env.CHECKSTACK_IT)(
   "container health check against a real socket-proxy",
   () => {
     let endpoint = "";
 
     beforeAll(async () => {
+      const info = docker(["info"], 15_000);
+      if (!info.ok) {
+        throw new Error(
+          `this suite needs a running docker daemon (docker info failed): ${info.stderr}`,
+        );
+      }
       // Clean any leftovers from a previous interrupted run.
       docker(["rm", "-f", TARGET, PROXY]);
 

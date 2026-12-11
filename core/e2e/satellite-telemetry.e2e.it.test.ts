@@ -390,7 +390,7 @@ describe.skipIf(!ENABLED)("satellite <-> core telemetry (real two-process)", () 
               ${`sat-e2e-log-source-${crypto.randomUUID()}`}, ${"logstream.push"},
               ${"sat-e2e shipper"}, ${"{}"}::jsonb,
               jsonb_build_array(
-                jsonb_build_object('signal', 'logs', 'streamId', ${streamId})
+                jsonb_build_object('signal', 'logs', 'streamId', ${streamId}::text)
               ),
               ${true}, ${streamToken.tokenHash}, ${streamToken.tokenPrefix}
             )
@@ -459,7 +459,7 @@ describe.skipIf(!ENABLED)("satellite <-> core telemetry (real two-process)", () 
               ${`sat-e2e-trace-source-${crypto.randomUUID()}`}, ${"tracestream.push"},
               ${"sat-e2e shipper"}, ${"{}"}::jsonb,
               jsonb_build_array(
-                jsonb_build_object('signal', 'traces', 'streamId', ${streamId})
+                jsonb_build_object('signal', 'traces', 'streamId', ${streamId}::text)
               ),
               ${true}, ${streamToken.tokenHash}, ${streamToken.tokenPrefix}
             )

@@ -414,6 +414,13 @@ jobs:
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
+      # Unit tests that read Git LFS files (the static favicon test) must see
+      # the real file, not a pointer. Pull only those objects: the repository
+      # is public, so this needs no token and the checkout keeps
+      # persist-credentials: false.
+      - name: Pull the Git LFS files unit tests read
+        run: git lfs pull --include="core/frontend/public/favicon.svg"
+
       # The same harness as local runs (scripts/run-tests.ts): it isolates the
       # files that leak process globals and excludes the e2e and integration
       # lanes, which have their own jobs.
@@ -521,6 +528,20 @@ jobs:
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
+      # Network e2e lane: resolve a real package from the public npm registry,
+      # reconcile it and import it from a script (temp dirs only). Runs BEFORE
+      # the local registry below repoints bun at Verdaccio. Every file gated on
+      # CHECKSTACK_E2E_NETWORK must be listed here
+      # (scripts/gated-tests-run-in-ci.test.ts).
+      - name: Run network e2e tests
+        env:
+          CHECKSTACK_E2E_NETWORK: "1"
+        run: |
+          bun test \
+            core/script-packages-backend/src/e2e-install-reconcile.test.ts \
+            plugins/integration-script-backend/src/run-script-packages-e2e.test.ts \
+            2>&1 | tee -a /tmp/integration-output.txt
+
       # The external-plugin lifecycle test needs the CURRENT tree's
       # @checkstack/* packages served as PUBLISHED tarballs. Verdaccio runs as a
       # background process (it needs a generated config, so not a service
@@ -605,7 +626,87 @@ jobs:
         run: bun run playwright:install --with-deps
 
       - name: Run integration tests
-        run: bun test it.test 2>&1 | tee /tmp/integration-output.txt
+        run: bun test it.test 2>&1 | tee -a /tmp/integration-output.txt
+
+      # The lanes below are *.it.test.ts suites behind a second env var; the
+      # step above runs them skipped. Each must run in some CI step
+      # (scripts/gated-tests-run-in-ci.test.ts), and each runs even when an
+      # earlier lane failed, so one run reports all of them.
+
+      # Ingest load guards: event-loop and DB-pool responsiveness under
+      # sustained multi-thousand-rows/s ingest (bounds sized for CI runners).
+      - name: Run ingest load guards
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_LOAD_TESTS: "1"
+        run: bun test load-guard.it.test 2>&1 | tee -a /tmp/integration-output.txt
+
+      # Real two-process satellite -> core telemetry: boots the backend and a
+      # satellite agent against a throwaway database on the service Postgres.
+      # Deterministic, NON-SECRET values: the backend only needs some key.
+      - name: Run satellite telemetry e2e
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_SATELLITE_E2E: "1"
+          DATABASE_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
+          ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
+        run: bun test core/e2e/satellite-telemetry.e2e.it.test.ts 2>&1 | tee -a /tmp/integration-output.txt
+
+      # MCP wire conformance: boots the backend on a throwaway database, seeds
+      # a narrowed OAuth token and drives initialize / tools/list / tools/call.
+      - name: Run MCP conformance tests
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_IT_MCP: "1"
+          DATABASE_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
+          ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
+        run: bun test core/ai-backend/src/mcp/mcp-conformance.it.test.ts 2>&1 | tee -a /tmp/integration-output.txt
+
+      # Full external-plugin install: scaffold, pack, install through the
+      # Plugin Manager UI of a real instance (built SPA + backend booted with
+      # the repo `.env`) and check it loads. Uses the local registry above.
+      - name: Build the frontend for the plugin install e2e
+        if: ${{ !cancelled() }}
+        run: bun run --filter @checkstack/frontend build
+
+      - name: Run external plugin install e2e
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_E2E_INSTALL: "1"
+        run: |
+          cat > .env <<'ENV'
+          DATABASE_URL=postgres://checkstack:checkstack@localhost:5432/checkstack
+          BASE_URL=http://localhost:3199
+          ENCRYPTION_MASTER_KEY=0000000000000000000000000000000000000000000000000000000000000000
+          BETTER_AUTH_SECRET=checkstack-it-ci-deterministic-secret
+          LOG_LEVEL=info
+          ENV
+          bun test --timeout 1800000 core/create-checkstack-plugin/src/external-plugin-install.e2e.it.test.ts \
+            2>&1 | tee -a /tmp/integration-output.txt
+
+      # Script sandbox lane: real bwrap fork-bomb containment and rootless
+      # slirp4netns egress. Ubuntu 24.04 blocks unprivileged user namespaces
+      # through AppArmor; lift that for this throwaway runner. With the lane on,
+      # a host that still lacks a primitive FAILS the suites, never skips them.
+      # Last, so a containment regression cannot take other lanes down with it.
+      - name: Install script sandbox primitives
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap slirp4netns nftables util-linux
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Run script sandbox tests
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_IT_SANDBOX: "1"
+        run: |
+          bun test \
+            core/backend-api/src/script-sandbox/rootless-egress.it.test.ts \
+            core/backend-api/src/script-sandbox/forkbomb.it.test.ts \
+            2>&1 | tee -a /tmp/integration-output.txt
 
       - name: Stop local registry
         if: always()

@@ -68,7 +68,7 @@ The sampler's per-minute counters span the roughly 120 flushes in a minute, so i
 
 ### Responsiveness load guard
 
-`src/ingest/load-guard.it.test.ts` is an integration guard that hammers the real end-to-end ingest path (native handler, auth, parse/normalize, buffer, flush worker, storage) against real Postgres and asserts that high ingest volume does not degrade the rest of the application. It runs ONLY in the explicit load-testing lane (`bun run test:load`, which sets `CHECKSTACK_LOAD_TESTS=1` on top of `CHECKSTACK_IT=1`), in its own throwaway schema, and takes about 15 seconds. It is deliberately excluded from the normal `bun test` and CI lanes - it saturates the machine by design and exists to diagnose performance regressions on demand, not to gate every run.
+`src/ingest/load-guard.it.test.ts` is an integration guard that hammers the real end-to-end ingest path (native handler, auth, parse/normalize, buffer, flush worker, storage) against real Postgres and asserts that high ingest volume does not degrade the rest of the application. It runs ONLY in the load-testing lane (`CHECKSTACK_LOAD_TESTS=1` on top of `CHECKSTACK_IT=1`), in its own throwaway schema, and takes about 15 seconds. It saturates the machine by design, so it stays out of `bun run test` and the main integration step; the CI `integration` job runs it in a step of its own, and `bun run test:load` runs it locally when you chase a performance regression.
 
 The guard has two deliberately separated phases:
 

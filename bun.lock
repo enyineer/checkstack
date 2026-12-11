@@ -829,7 +829,7 @@
       "dependencies": {
         "@orpc/contract": "^1.15.7",
         "jsonpath-plus": "^10.4.0",
-        "lucide-react": "^1.17.0",
+        "lucide-react": "1.33.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
