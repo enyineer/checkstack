@@ -1,5 +1,6 @@
 export { ResultViewer, type ResultViewerProps } from "./ResultViewer";
 export { ResultVerdictLine, type ResultVerdictLineProps } from "./Panels";
+export { ResultValue, type ResultValueProps } from "./ResultValue";
 export type {
   ResultPick,
   ResultViewerMode,
