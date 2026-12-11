@@ -260,15 +260,73 @@ env.getExtensionPoint(configRegistryValidatorExtensionPoint).register({
 
 The dry run then rejects an invalid draft with every issue at once, each with a path and a fix: an unknown part id (naming the registered ones), a field the part does not have, a wrong type, a value out of bounds. `mode: "patch"` checks only the fields sent; `secretsKept` accepts an omitted secret on update.
 
+Three more shapes use the same marker:
+
+- **Configs inside array items.** `registryConfig({ registry, typeKey: "type" })` names the part through a sibling key of the same array item (a status page layout block). The dry run validates each item and reports issues at `draftLayout.<i>.config.<field>`.
+- **Registry-served config forms.** A registry entry (a GitOps provider type, a secrets backend) carries a `defineForm` schema. The backend serves `form.toJsonSchema()`, and rejects an invalid save with `configValidationError({ what, issues })` from `@checkstack/backend-api`, which carries every issue keyed by field. The frontend renders the served schema with `DynamicForm`, calls `prepareConfigSubmit` from `@checkstack/ui` before sending (inline errors, blank kept secrets dropped) and `configSaveErrors` on a rejection.
+- **Secret fields in such forms.** Blank or omitted keeps the stored value, `SECRET_CLEAR_SENTINEL` clears it, and loaded values never include secrets.
+
+## Durations, numbers and pipes
+
+- `field.duration({ storedAs: "d", min: "1d", max: "90d", integer: true })` keeps a whole-unit column whole (`retentionDays`, `windowMinutes`) and rejects a fraction with "Must be a whole number of days.". `ms` storage is always whole.
+- Do not chain `.int()`, `.min()`, `.trim()` or `.describe()` after a `field.*` builder: a clone-producing call drops the hints. Put the constraint in the builder, or wrap a constrained schema with `field.ui(schema, { ... })`.
+- To add a duration hint without narrowing a released contract bound (`field.duration` adds `.nonnegative()`), wrap the original number: `field.ui(withConfigMeta(z.number().positive(), { "x-duration": { storedAs: "s" } }), { label: "Timeout" })`.
+- There is no bytes kind. Store bytes with `field.number({ unit: "bytes" })`; when people edit in MB, convert in a view form (see `sandboxPolicyForm` in `@checkstack/script-packages-common`).
+- Hints survive `.optional()`, `.nullable()`, `.default()`, `.prefault()`, `z.preprocess` and `.pipe`, including the hints of fields nested in a prefaulted object.
+- The generic renderer edits a plain number whose key ends in `Ms`, `Seconds`, `Secs`, `Minutes`, `Mins`, `Hours` or `Days` with the duration input in that unit. Opt out with `x-duration: false` or an explicit `x-unit`. Number fields show their schema bounds as a hint ("Between 1 and 100.") instead of native `min` / `max` attributes.
+
+## Settings pages
+
+Every `defineSettings` with a UI is rendered by `SettingsForm` from `@checkstack/ui`, which is built on `SchemaForm` and typed from the schema: `onSave` receives `z.output<S>`, and returning `mutateAsync(...)` keeps Save busy. Describe the fields with `field.*` and `defineForm` sections in the `*-common`. A settings section's deep-link field id is the schema key; `SettingsForm` renders it as `id="field-<key>"`.
+
+```tsx
+<SettingsForm
+  settings={findabilitySettings}
+  value={data}
+  onSave={(next) => updateSettings.mutateAsync(next)}
+/>
+```
+
+## Hand-built forms
+
+Some surfaces stay hand-built (a builder canvas, a dependency graph editor). They use the same pieces:
+
+- **Caller-scoped pickers.** `ScopedResourcePicker` from `@checkstack/auth-frontend` (`resourceType`, `action: "read" | "manage"`, `excludeIds`, `multiple`) is the shared `ResourcePicker` over `auth.pickResources`, the same source a `field.resource` field uses. `excludeIds` is applied on the server before paging. To show names for ids you already hold, use `useResourceNames({ resourceType, ids })` instead of loading the whole list.
+- **Primitives.** `FormRow`, `FieldGroup`, `NumberInput`, `DurationInput`, `Select` and `KeyValueEditor` (`keyLabel`, `valueLabel`, `addLabel`, `emptyText`; duplicate keys are marked inline) from `@checkstack/ui`.
+- **Errors.** Validation never goes in a toast: show it with `FormError` under the field, revealed on the first submit, and show save errors with a `FormError` above the footer.
+- **No branching on built-in ids.** A frontend never switches or compares over `BUILTIN_*_IDS`. Derive defaults (`schema.parse({})`), editors and behaviour from the part's schema or its declared metadata.
+
+Plugin field kinds in use today: `telemetry.sample-rate` (a fraction from 0 to 1 edited as a percentage) and `tracestream.sampling-policy` (the trace tail-sampling policy). Status page widgets declare editor parts for keys the shared form cannot draw: `defineWidgetEditorPart({ id, schema })` in the owning `*-common`, attached with `withWidgetEditorParts(schema, [part])`, and a renderer contributed with `defineStatusWidgetEditorPart({ id, part, component })`.
+
+## GitOps kinds from the same form
+
+A GitOps kind derives its spec from the editor form with `toGitOpsSpec({ form, refs?, omit?, rename?, override?, describe?, keepDefaults? })` from `@checkstack/gitops-common`, so the kind, the form and the propose tool cannot drift. `refs` swaps a `field.resource` field for an entity reference (`{ kind: System, name }`). Defaulted fields become optional in the spec. A form with object-level checks must be used unchanged (`keepDefaults`, no mapping). The SLO, health check, automation, satellite, system, group and environment kinds are derived this way, and `scripts/fixtures/gitops-kind-examples.json` freezes the documented examples so existing YAML keeps parsing.
+
+```ts
+import { toGitOpsSpec } from "@checkstack/gitops-common";
+import { sloObjectiveForm } from "@checkstack/slo-common";
+
+export const sloSpec = toGitOpsSpec({
+  form: sloObjectiveForm,
+  refs: {
+    systemId: { as: "systemRef", kind: "System", description: "The system the SLO is for." },
+  },
+  describe: { target: "Availability target in percent, for example 99.9." },
+});
+```
+
 ## Guards
 
-`bun run check:forms` runs the repo-wide guards (they also run in `bun run test`):
+`bun run check:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
 
 | Guard | Fails when |
 | --- | --- |
-| `scripts/form-hints.test.ts` | a registered config schema does not convert to JSON Schema, or a NEW field lacks a label, enum labels or `field.duration` for a time span (ratchet baseline in `scripts/fixtures/form-hints-baseline.json`) |
-| `scripts/form-controls.test.ts` | frontend code adds a native `<select>` or a number input for a time span (ratchet baseline per file) |
+| `scripts/form-hints.test.ts` | a registered config schema does not convert to JSON Schema, or a field lacks a label, enum labels or `field.duration` for a time span |
+| `scripts/form-controls.test.ts` | frontend code has a native `<select>` or a number input for a time span |
 | `scripts/form-references.test.ts` | a `field.resource` type is not registered, a `field.options` ref is not defined in a `*-common` or not contributed by a frontend, or a `field.custom` kind has no renderer |
 | `scripts/registry-config-validators.test.ts` | a `registryConfig` marker has no validator, or the generated dry run does not report every issue of an invalid config |
-
-When a ratchet guard reports a fixed finding, re-record its baseline (`UPDATE_FORM_HINTS_BASELINE=1` or `UPDATE_FORM_CONTROLS_BASELINE=1` with the test) so the gain is kept. Never re-record to hide a new finding.
+| `scripts/settings-forms.test.ts` | a `defineSettings` is not rendered through `SettingsForm` / `SchemaForm` (apart from an allowlist entry with a reason), or a settings deep link names a field that does not exist |
+| `scripts/builtin-id-branches.test.ts` | a frontend switches or compares over a registry's `BUILTIN_*_IDS` |
+| `scripts/validation-toasts.test.ts` | a `toast.error` / `toast.warning` carries validation wording |
+| `scripts/automation-config-enums.test.ts` | an automation action or trigger accepts an out-of-enum config value in the dry run |
+| `scripts/collector-assertable-paths.test.ts` | a collector's assertable paths are not top-level result fields, or a JSON root is missing |

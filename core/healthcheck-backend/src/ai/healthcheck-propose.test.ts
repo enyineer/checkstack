@@ -5,6 +5,7 @@ import {
   extractCollectorScriptSource,
 } from "./healthcheck-propose";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
+import type { CollectorAssertion } from "@checkstack/healthcheck-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -246,6 +247,56 @@ describe("healthcheck.propose composite tool", () => {
     ).rejects.toThrow(/invalid/i);
   });
 
+  test("dryRun rejects an assertion field the collector does not declare, allowing JSONPath below a JSON root", async () => {
+    const requestCollector = {
+      id: "healthcheck-http.request",
+      displayName: "HTTP request",
+      description: "Request",
+      configSchema: { type: "object", properties: {} },
+      resultSchema: {
+        type: "object",
+        properties: {
+          statusCode: { type: "number" },
+          body: { type: "string", "x-jsonpath": true },
+        },
+      },
+      allowMultiple: false,
+    };
+    const rpcClient = fakeRpcClient({
+      getStrategies: mock(() => Promise.resolve([httpStrategy])),
+      getCollectors: mock(() => Promise.resolve([requestCollector])),
+      createConfiguration: mock(),
+    });
+    const tool = createHealthcheckProposeTool();
+    const draft = (assertions: CollectorAssertion[]) => ({
+      input: {
+        ...validInput,
+        collectors: [
+          { id: "c1", collectorId: "healthcheck-http.request", config: {}, assertions },
+        ],
+      },
+      principal,
+      rpcClient,
+    });
+
+    await expect(
+      tool.dryRun!(
+        draft([
+          { field: "statusCode", operator: "equals", value: 200 },
+          { field: "body.$", jsonPath: "$.items[0].state", operator: "equals", value: "ok" },
+        ]),
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      tool.dryRun!(draft([{ field: "status", operator: "equals", value: 200 }])),
+    ).rejects.toThrow(/collectors\.0\.assertions\.0\.field.*Assertable fields: statusCode, body/s);
+    await expect(
+      tool.dryRun!(
+        draft([{ field: "statusCode.$", jsonPath: "$.x", operator: "exists" }]),
+      ),
+    ).rejects.toThrow(/Query one of: body\.\$/);
+  });
+
   test("execute (apply) creates the configuration via createConfiguration", async () => {
     const created = {
       id: "hc1",
@@ -478,6 +529,20 @@ describe("healthcheck.propose composite tool", () => {
       await expect(run).rejects.toThrow(
         /stateThresholds\.degraded\.minFailureCount: .*Fix:/,
       );
+    });
+
+    test("dryRun rejects a malformed notification policy with its path", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          notificationPolicy: { suppressDeEscalations: "sometimes" as unknown as boolean },
+        },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/notificationPolicy\.suppressDeEscalations: /);
     });
 
     test("dryRun rejects thresholds or policy without assignToSystemId", async () => {

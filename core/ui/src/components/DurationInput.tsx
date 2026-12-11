@@ -19,6 +19,7 @@ import {
   amountIn,
   displayUnit,
   durationBoundsError,
+  editableUnitOf,
   editableUnits,
   msFromStored,
   presetOptions,
@@ -202,7 +203,11 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
           value={unit}
           disabled={disabled}
           onValueChange={(next) => {
-            const nextUnit = next as DurationStorageUnit;
+            // Radix can report "" (e.g. when its hidden native select is reset
+            // inside a <form>); that is not a unit choice and must not wipe
+            // the value.
+            const nextUnit = editableUnitOf({ value: next, storedAs });
+            if (nextUnit === undefined) return;
             setUnit(nextUnit);
             // Keep the typed amount and change its unit ("5" seconds -> "5" minutes).
             if (ms !== undefined) emit(amountIn({ ms, unit }) * unitMs(nextUnit), nextUnit);

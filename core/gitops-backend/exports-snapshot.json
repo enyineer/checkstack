@@ -6,6 +6,8 @@
       "EntityKindDefinition": "interface",
       "EntityKindExtensionDefinition": "interface",
       "EntityKindRegistry": "interface",
+      "GitOpsProviderType": "interface",
+      "GitOpsProviderTypeExtensionPoint": "interface",
       "InternalEntityKindRegistry": "type",
       "KindDocsProblem": "interface",
       "ReconcileContext": "interface",
@@ -13,6 +15,7 @@
       "default": "const",
       "entityKindExtensionPoint": "const",
       "gitopsHooks": "const",
+      "gitopsProviderTypeExtensionPoint": "const",
       "validateKindDocs": "function"
     }
   },

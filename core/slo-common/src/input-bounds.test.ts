@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
 import { sloContract } from "./rpc-contract";
-import { CreateSloObjectiveInputSchema } from "./schemas";
+import { CreateSloObjectiveInputSchema } from "./form";
 
 function inputSchemaFor(procName: keyof typeof sloContract): ZodType {
   const proc = sloContract[procName] as unknown as Record<string, unknown>;

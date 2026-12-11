@@ -5,7 +5,8 @@ import {
 } from "@checkstack/gitops-common";
 import type { SloService } from "./service";
 import type { SloObjective } from "@checkstack/slo-common";
-import { buildSloKind } from "./slo-gitops-kinds";
+import { sloObjectiveFormSchema } from "@checkstack/slo-common";
+import { buildSloKind, sloSpec } from "./slo-gitops-kinds";
 
 const noopLogger = {
   debug: () => {},
@@ -236,5 +237,44 @@ describe("buildSloKind", () => {
   it("delete is a no-op when entityId is missing", async () => {
     await kind.delete!({ entityName: "x", context: buildContext() });
     expect(stub.deleteObjective).not.toHaveBeenCalled();
+  });
+});
+
+describe("SLO spec is derived from the editor form", () => {
+  const refKeys: Record<string, string> = {
+    systemId: "systemRef",
+    healthCheckConfigurationId: "healthcheckRef",
+    excludedDependencyIds: "excludedDependencyRefs",
+  };
+
+  it("carries every form field, resource pickers as entity references", () => {
+    const expected = Object.keys(sloObjectiveFormSchema.shape)
+      .map((key) => refKeys[key] ?? key)
+      .toSorted();
+    expect(Object.keys(sloSpec.specSchema.shape).toSorted()).toEqual(expected);
+  });
+
+  it("uses the form's bounds (a form change reaches GitOps)", () => {
+    const base = { systemRef: { kind: "System", name: "api" }, windowDays: 30 };
+    expect(sloSpec.specSchema.safeParse({ ...base, target: 101 }).success).toBe(false);
+    expect(sloSpec.specSchema.safeParse({ ...base, target: 99.9, windowDays: 4000 }).success).toBe(false);
+    expect(
+      sloSpec.specSchema.safeParse({ ...base, target: 99.9, dependencyExclusion: "loose" }).success,
+    ).toBe(false);
+  });
+
+  it("still accepts the pre-derivation spec shape", () => {
+    expect(
+      sloSpec.specSchema.safeParse({
+        systemRef: { kind: "System", name: "api" },
+        healthcheckRef: { kind: "Healthcheck", name: "api-http" },
+        target: 99.9,
+        windowDays: 30,
+        dependencyExclusion: "self-only",
+        excludedDependencyRefs: [{ kind: "System", name: "db" }],
+        excludeMaintenanceWindows: true,
+        burnRateThresholds: { warningPercent: 60 },
+      }).success,
+    ).toBe(true);
   });
 });

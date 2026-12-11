@@ -200,6 +200,13 @@ export interface RegistryConfigHint {
   /** Dotted path, from the input root, of the id of an existing object whose type applies. */
   objectIdField?: string;
   /**
+   * Key of a SIBLING field (in the same object as the config) naming the
+   * part's type. Use it for configs inside array items, e.g. the blocks of a
+   * status page layout (`{ type, config }`), where no single input path holds
+   * the type.
+   */
+  typeKey?: string;
+  /**
    * `replace`: the value is the whole config (omitted secret fields may keep
    * their stored value on update). `patch`: only the fields sent change.
    */
@@ -227,7 +234,7 @@ export type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
 /**
  * Unwraps a Zod schema to get the inner schema, handling:
  * - ZodOptional
- * - ZodDefault
+ * - ZodDefault / ZodPrefault
  * - ZodNullable
  *
  * Loops so that multi-level wrappers (e.g. `.optional().default()`) are fully
@@ -242,7 +249,7 @@ function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
       current = current.unwrap() as z.ZodTypeAny;
       continue;
     }
-    if (current instanceof z.ZodDefault) {
+    if (current instanceof z.ZodDefault || current instanceof z.ZodPrefault) {
       current = current.def.innerType as z.ZodTypeAny;
       continue;
     }
@@ -265,7 +272,8 @@ export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
     const isWrapper =
       current instanceof z.ZodOptional ||
       current instanceof z.ZodNullable ||
-      current instanceof z.ZodDefault;
+      current instanceof z.ZodDefault ||
+      current instanceof z.ZodPrefault;
     if (!isWrapper) break;
     const meta = configRegistry.get(current);
     if (meta) wrapperMetas.push(meta);
@@ -281,12 +289,12 @@ export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
   return merged;
 }
 
-/** Strip exactly one Optional/Nullable/Default wrapper. */
+/** Strip exactly one Optional/Nullable/Default/Prefault wrapper. */
 function peelOnce(schema: z.ZodTypeAny): z.ZodTypeAny {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
     return schema.unwrap() as z.ZodTypeAny;
   }
-  if (schema instanceof z.ZodDefault) {
+  if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) {
     return schema.def.innerType as z.ZodTypeAny;
   }
   return schema;

@@ -61,7 +61,7 @@ export function SecretsTable({
   grouped: Map<string, SecretUsageEntry>;
   inaccessibleSources: readonly string[];
   usageLoading: boolean;
-  /** Read-through backends (Vault) reject value writes. */
+  /** Read-through backends reject value writes. */
   writable: boolean;
   canManage: (name: string) => boolean;
   ownership: (name: string) => ResourceOwnership | undefined;

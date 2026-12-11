@@ -8,17 +8,13 @@
  * happy-dom).
  */
 
+/**
+ * One editable custom-field row: the shape of the shared key-value editor
+ * (`KeyValueEditor` from `@checkstack/ui`, the renderer of `field.keyValue`).
+ */
 export interface CustomFieldRow {
-  /** Stable client-side id so React keys survive reordering/removal. */
-  rowId: string;
   key: string;
   value: string;
-}
-
-let rowCounter = 0;
-function nextRowId(): string {
-  rowCounter += 1;
-  return `field-${rowCounter}`;
 }
 
 /**
@@ -31,7 +27,6 @@ export function metadataToRows(
 ): CustomFieldRow[] {
   if (!metadata) return [];
   return Object.entries(metadata).map(([key, value]) => ({
-    rowId: nextRowId(),
     key,
     value: stringifyValue(value),
   }));
@@ -44,11 +39,6 @@ function stringifyValue(value: unknown): string {
     return String(value);
   }
   return JSON.stringify(value);
-}
-
-/** Create a fresh empty row (for the "add field" action). */
-export function emptyRow(): CustomFieldRow {
-  return { rowId: nextRowId(), key: "", value: "" };
 }
 
 /**

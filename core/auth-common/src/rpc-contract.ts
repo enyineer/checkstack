@@ -704,6 +704,13 @@ export const authContract = {
           .max(100)
           .default([])
           .describe("Ids already selected in the form, to resolve for display."),
+        excludeIds: z
+          .array(ResourceIdSchema)
+          .max(500)
+          .default([])
+          .describe(
+            "Ids the form rules out (the edited object itself, resources it already links); never offered.",
+          ),
       }),
     )
     .output(

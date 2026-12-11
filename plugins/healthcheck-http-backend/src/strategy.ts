@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -125,10 +126,17 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .describe(
         "Extra CIDR ranges to deny for outbound requests (added on top of the always-on cloud-metadata/link-local block).",
       ),
-    authType: z
-      .enum(HTTP_AUTH_TYPES)
-      .default("none")
-      .describe("Authentication for outbound requests"),
+    authType: field
+      .enum(HTTP_AUTH_TYPES, {
+        label: "Authentication",
+        description: "Authentication for outbound requests",
+        labels: {
+          none: { label: "None", description: "Send no credentials" },
+          basic: { label: "Basic", description: "Username and password" },
+          token: { label: "Bearer token", description: "An Authorization: Bearer token" },
+        },
+      })
+      .default("none"),
     authUsername: configString({
       "x-hidden-when": { authType: ["none", "token", ""] },
     })

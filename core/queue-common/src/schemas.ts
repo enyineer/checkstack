@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { field } from "@checkstack/common";
 
 /**
  * DTO for queue plugin information
@@ -126,20 +127,26 @@ export type LagSeverity = z.infer<typeof LagSeveritySchema>;
  * Queue lag thresholds configuration
  */
 export const QueueLagThresholdsSchema = z.object({
-  warningThreshold: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_000_000)
-    .default(100)
-    .describe("Pending job count to trigger warning"),
-  criticalThreshold: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_000_000)
-    .default(500)
-    .describe("Pending job count to trigger critical alert"),
+  warningThreshold: field
+    .number({
+      label: "Warning at",
+      description: "Pending jobs at which queue lag becomes a warning and opens a Queue lag problem.",
+      unit: "pending jobs",
+      integer: true,
+      min: 1,
+      max: 10_000_000,
+    })
+    .default(100),
+  criticalThreshold: field
+    .number({
+      label: "Critical at",
+      description: "Pending jobs at which queue lag becomes critical.",
+      unit: "pending jobs",
+      integer: true,
+      min: 1,
+      max: 10_000_000,
+    })
+    .default(500),
 });
 
 export type QueueLagThresholds = z.infer<typeof QueueLagThresholdsSchema>;

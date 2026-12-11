@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type SettingsService, secret } from "@checkstack/backend-api";
 import { defineSettings } from "@checkstack/common";
-import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
+import { vaultAuthMethodSchema } from "./vault-config-form";
 
 /**
  * The Vault backend's own connection config, persisted via its

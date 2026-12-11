@@ -10,8 +10,7 @@ import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
 import * as schema from "../schema";
 import { reconcileProvider } from "./reconciler";
-import { githubScraper } from "../scrapers/github-scraper";
-import { gitlabScraper } from "../scrapers/gitlab-scraper";
+import type { GitOpsProviderTypeRegistry } from "../provider-types";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { GitopsSyncOutcomeReporter } from "../problems";
@@ -26,6 +25,8 @@ interface SyncWorkerDeps {
   db: Db;
   logger: Logger;
   kindRegistry: InternalEntityKindRegistry;
+  /** Registered repository provider types; a provider's type picks its scraper. */
+  providerTypes: GitOpsProviderTypeRegistry;
   secretStore: SecretStore;
   /**
    * The outcome of every sync run (the "GitOps sync failing" problem).
@@ -41,7 +42,7 @@ interface SyncWorkerDeps {
 export function createSyncWorker(
   deps: SyncWorkerDeps,
 ): WorkerDefinition<SyncJobPayload> {
-  const { db, logger, kindRegistry, secretStore, onSyncOutcome } = deps;
+  const { db, logger, kindRegistry, providerTypes, secretStore, onSyncOutcome } = deps;
   const reportOutcome = async (outcome: { providerId: string; error: string | null }) => {
     if (!onSyncOutcome) return;
     try {
@@ -64,6 +65,7 @@ export function createSyncWorker(
           db,
           logger,
           kindRegistry,
+          providerTypes,
           secretStore,
         });
 
@@ -113,9 +115,10 @@ async function runSyncForProvider(params: {
   db: Db;
   logger: Logger;
   kindRegistry: InternalEntityKindRegistry;
+  providerTypes: GitOpsProviderTypeRegistry;
   secretStore: SecretStore;
 }) {
-  const { providerId, db, logger, kindRegistry, secretStore } = params;
+  const { providerId, db, logger, kindRegistry, providerTypes, secretStore } = params;
 
   const rows = await db
     .select()
@@ -127,8 +130,16 @@ async function runSyncForProvider(params: {
     throw new Error(`Provider not found: ${providerId}`);
   }
 
-  const scraper =
-    provider.type === "github" ? githubScraper : gitlabScraper;
+  const providerType = providerTypes.get(provider.type);
+  if (!providerType) {
+    throw new Error(
+      `Provider ${providerId} has type "${provider.type}", which no installed plugin provides. Available: ${providerTypes
+        .list()
+        .map((entry) => entry.id)
+        .join(", ")}.`,
+    );
+  }
+  const scraper = providerType.scraper;
 
   // Decrypt authToken from database (stored encrypted via DynamicForm secret field)
   let authToken: string | undefined;

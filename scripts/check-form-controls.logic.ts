@@ -16,6 +16,9 @@ const LABEL_WINDOW = 6;
 const TIME_WORD =
   /\b(?:ms|millis(?:econds?)?|secs?|seconds?|mins?|minutes?|hours?|hrs?|days?|interval|timeout)\b/i;
 
+/** A JSX `min` / `max` bounds prop, e.g. `min={1}` or `max="100"`. */
+const BOUND_PROP = /\b(?:min|max)=(?:\{[^}\n]*\}|"[^"\n]*"|'[^'\n]*')/g;
+
 /** Remove comments so a mention in a comment does not count. */
 function stripComments(source: string): string {
   return source
@@ -39,9 +42,11 @@ export function auditFormControls({
         .slice(Math.max(0, index - 3), index + 1)
         .join("\n");
       if (!/<(?:Input|input)\b/.test(opening)) continue;
+      // `min={1}` / `max="10"` are bounds props, not the unit "min(utes)".
       const window = lines
         .slice(Math.max(0, index - LABEL_WINDOW), index + LABEL_WINDOW + 1)
-        .join("\n");
+        .join("\n")
+        .replaceAll(BOUND_PROP, "");
       if (TIME_WORD.test(window)) timeNumber++;
     }
   }

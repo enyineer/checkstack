@@ -3,6 +3,7 @@ import {
   Label,
   LoadingSpinner,
   Button,
+  FormError,
   Select,
   SelectContent,
   SelectItem,
@@ -12,7 +13,7 @@ import {
 import { ShieldCheck, AlertCircle, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import type { TeamRole } from "@checkstack/common";
+import { extractErrorMessage, type TeamRole } from "@checkstack/common";
 import { Badge } from "@checkstack/ui";
 import { teamRoleLabel } from "../lib/team-roles.logic";
 import { grantName } from "../lib/grant-label.logic";
@@ -65,13 +66,16 @@ const GrantTypeGroup: React.FC<{
   const missing = new Set(nameData?.missing);
 
   const setAccess = authClient.writeRelation.useMutation({
-    toast: { fail: "Failed to update" },
     onSuccess: onChanged,
   });
   const removeAccess = authClient.removeRelation.useMutation({
-    toast: { fail: "Failed to revoke" },
     onSuccess: onChanged,
   });
+  // A failed change or revoke is shown under the group (never toast-only).
+  const failedChange = setAccess.error ?? removeAccess.error;
+  const changeError = failedChange
+    ? extractErrorMessage(failedChange, "Could not change this access.")
+    : undefined;
 
   const nameFor = (id: string) =>
     grantName({
@@ -134,6 +138,7 @@ const GrantTypeGroup: React.FC<{
             </div>
           ))}
       </div>
+      <FormError>{changeError}</FormError>
     </div>
   );
 };
@@ -160,8 +165,11 @@ export const TeamResourceGrantsEditor: React.FC<
   const { data: kindsData } = authClient.getResourceKinds.useQuery({});
 
   const addGrant = authClient.writeRelation.useMutation({
-    toast: { ok: "Access granted", fail: "Failed to grant access" },
+    toast: { ok: "Access granted" },
   });
+  const addError = addGrant.error
+    ? extractErrorMessage(addGrant.error, "Could not grant access.")
+    : undefined;
 
   const header = (
     <Label className="flex items-center gap-1.5">
@@ -254,7 +262,7 @@ export const TeamResourceGrantsEditor: React.FC<
       )}
 
       {canManage && (
-        <div className="space-y-2 rounded-md border border-dashed p-2">
+        <div className="space-y-2 rounded-md border border-dashed bg-card p-2">
           <p className="text-xs font-medium">Grant access to a resource</p>
           <div className="flex gap-2">
             <Select value={addType} onValueChange={setAddType}>
@@ -290,6 +298,7 @@ export const TeamResourceGrantsEditor: React.FC<
             ariaLabel="Role for the new grant"
             showSummary
           />
+          <FormError>{addError}</FormError>
           <p className="text-[11px] text-muted-foreground">
             Pick a type, then search for the object, then the role the team
             holds on it. Use this for things that are not attached to a system

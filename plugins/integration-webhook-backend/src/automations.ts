@@ -34,7 +34,7 @@ import {
   redactHeaders,
   type DefinedActionOf,
 } from "@checkstack/automation-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, field } from "@checkstack/common";
 import type { DeliveryHealthTracker, DeliveryOutcome } from "./delivery-health";
 
 type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
@@ -67,31 +67,49 @@ export const webhookSendConfigSchema = z.object({
     .url()
     .max(2048)
     .describe("Endpoint URL"),
-  method: z
-    .enum(["POST", "PUT", "PATCH"])
+  method: field
+    .enum(["POST", "PUT", "PATCH"], {
+      labels: {
+        POST: { label: "POST", description: "Send new data. What most receivers expect." },
+        PUT: { label: "PUT", description: "Replace the resource at the URL." },
+        PATCH: { label: "PATCH", description: "Change part of the resource at the URL." },
+      },
+    })
     .default("POST")
     .describe("HTTP method"),
-  contentType: withConfigMeta(
-    z.enum(["application/json", "application/x-www-form-urlencoded"]),
-    {
-      "x-help": {
+  contentType: field
+    .enum(["application/json", "application/x-www-form-urlencoded"], {
+      labels: {
+        "application/json": { label: "JSON", description: "application/json" },
+        "application/x-www-form-urlencoded": {
+          label: "Form encoded",
+          description: "application/x-www-form-urlencoded (key=value pairs)",
+        },
+      },
+      help: {
         summary: "Tells the receiver how the body is encoded.",
         details:
           "It must match the body you write: JSON for a JSON body, form encoding for key=value pairs. A mismatch usually gets a 400 or 415 response.",
         example: "application/json",
       },
-    },
-  )
+    })
     .default("application/json")
     .describe("Content-Type of the request body"),
-  authType: withConfigMeta(z.enum(["none", "bearer", "basic", "header"]), {
-    "x-help": {
-      summary: "How the request proves who it is. The matching fields appear below.",
-      details:
-        "bearer sends Authorization: Bearer <token>, basic sends a username and password, header sends one custom header such as X-API-Key.",
-      example: "bearer",
-    },
-  })
+  authType: field
+    .enum(["none", "bearer", "basic", "header"], {
+      labels: {
+        none: "None",
+        bearer: { label: "Bearer token", description: "Authorization: Bearer <token>" },
+        basic: { label: "Basic auth", description: "A username and password" },
+        header: { label: "Custom header", description: "One header such as X-API-Key" },
+      },
+      help: {
+        summary: "How the request proves who it is. The matching fields appear below.",
+        details:
+          "bearer sends Authorization: Bearer <token>, basic sends a username and password, header sends one custom header such as X-API-Key.",
+        example: "bearer",
+      },
+    })
     .default("none")
     .describe("Authentication method"),
   bearerToken: secret({

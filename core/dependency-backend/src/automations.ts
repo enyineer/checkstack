@@ -46,6 +46,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   dependencyResourceTypes,
   DerivedStateSchema,
+  IMPACT_TYPE_LABELS,
   ImpactTypeSchema,
 } from "@checkstack/dependency-common";
 
@@ -173,6 +174,7 @@ const impactTypeSchema = withConfigMeta(
     "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
   ),
   {
+    "x-enum-labels": IMPACT_TYPE_LABELS,
     "x-help": {
       summary: "How much a problem upstream changes the target's shown status.",
       details:

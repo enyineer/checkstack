@@ -1,3 +1,4 @@
+import React from "react";
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import { PUBLIC_GATE } from "@checkstack/common";
 import {
@@ -5,6 +6,8 @@ import {
   statusPageRoutes,
   statusPublicRoutes,
   statusPageContract,
+  defineStatusWidgetEditorPart,
+  eventFeedScopeEditorPart,
 } from "@checkstack/status-page-common";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
@@ -25,9 +28,25 @@ export {
   type LoadRendererRemotes,
 } from "./remote-renderers";
 
+/** The event-feed scope tree, loaded with the builder that renders it. */
+const EventFeedScopeEditor = React.lazy(() =>
+  import("./components/EventFeedScopeEditor").then((m) => ({
+    default: m.EventFeedScopeEditor,
+  })),
+);
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   tour: { contribution: statusPageTourContribution },
+  extensions: [
+    // The scope tree of the event-feed widgets (incidents, maintenance, and
+    // any widget built on `eventFeedWidgetConfigSchema`).
+    defineStatusWidgetEditorPart({
+      id: "statuspage.event-feed-scope.editor",
+      part: eventFeedScopeEditorPart,
+      component: EventFeedScopeEditor,
+    }),
+  ],
   routes: [
     {
       route: statusPageRoutes.routes.list,

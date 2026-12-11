@@ -2,17 +2,10 @@ import React from "react";
 import type {
   ConditionInput,
   ConditionMatch,
-  Duration,
   OutcomeCondition,
 } from "@checkstack/automation-common";
-import {
-  DurationInput,
-  DynamicForm,
-  Label,
-  SegmentedControl,
-  Toggle,
-  type DurationValue,
-} from "@checkstack/ui";
+import { DynamicForm, Label, SegmentedControl, Toggle } from "@checkstack/ui";
+import { DwellInput } from "./DwellInput";
 import { isSubjectTarget } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
 import { useOptionalAutomationDefinition } from "./AutomationDefinitionContext";
@@ -206,9 +199,9 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
             </Label>
           </div>
           {value.outcome.for !== undefined && (
-            <DurationInput
-              value={value.outcome.for as DurationValue}
-              onChange={(next) => patch({ for: (next as Duration | undefined) ?? undefined })}
+            <DwellInput
+              value={value.outcome.for}
+              onChange={(next) => patch({ for: next })}
               disabled={disabled}
             />
           )}

@@ -17,6 +17,8 @@ export {
   type IncidentContract,
 } from "./rpc-contract";
 export {
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
   IncidentStatusEnum,
   IncidentSeverityEnum,
   IncidentHealthOverrideEnum,
@@ -117,3 +119,4 @@ export {
   problemLinkedUpdateText,
   problemEventUpdateText,
 } from "./problem-links";
+export { IncidentsConfigSchema } from "./status-page-widget";

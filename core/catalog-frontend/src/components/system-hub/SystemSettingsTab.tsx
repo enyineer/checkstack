@@ -124,7 +124,8 @@ export const SystemSettingsTab: React.FC<{
   const canEdit = canManageSystem && !isGitOpsLocked;
 
   const updateSystem = client.updateSystem.useGatedMutation({
-    toast: { ok: "System updated", fail: "Failed to update system" },
+    // A failed update is shown inline in the SystemEditor (mutateAsync below).
+    toast: { ok: "System updated" },
     gateInput: { id: system.id },
     onSuccess: () => {
       setEditorOpen(false);
@@ -288,7 +289,7 @@ export const SystemSettingsTab: React.FC<{
         mode="edit"
         onSave={async (data) => {
           // Ownership is create-only: an edit never carries teamId.
-          updateSystem.mutate({
+          await updateSystem.mutateAsync({
             id: system.id,
             data: {
               name: data.name,

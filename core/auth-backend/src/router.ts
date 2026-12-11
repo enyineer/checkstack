@@ -107,6 +107,7 @@ import { resolvableResourceIds } from "./resource-name-scope";
 import {
   describeSelected,
   pickPage,
+  excludeFromPickScope,
   pickRuleId,
   resolvePickScope,
   type PickAction,
@@ -3320,7 +3321,7 @@ export const createAuthRouter = (
     try {
       const pickScope = await scopeFor(input.action);
       const page = await pickPage({
-        scope: pickScope,
+        scope: excludeFromPickScope({ scope: pickScope, excludeIds: input.excludeIds }),
         query: input.query,
         limit: input.limit,
         offset: input.offset,

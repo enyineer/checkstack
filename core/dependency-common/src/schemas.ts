@@ -21,6 +21,32 @@ export const ImpactTypeSchema = z.enum([
 export type ImpactType = z.infer<typeof ImpactTypeSchema>;
 
 /**
+ * Human labels of every impact type, for every picker and badge (the editor,
+ * the map's edge panel, scope rows). Typed from the enum, so a new impact type
+ * does not compile until it has a label.
+ */
+export const IMPACT_TYPE_LABELS: Record<
+  ImpactType,
+  { label: string; description: string }
+> = {
+  informational: {
+    label: "Info",
+    description:
+      "Shows the link; the upstream's problems never change this system's status.",
+  },
+  degraded: {
+    label: "Degraded",
+    description:
+      "This system shows as degraded while the upstream has a problem.",
+  },
+  critical: {
+    label: "Critical",
+    description:
+      "Degraded when the upstream is degraded, down when it is down.",
+  },
+};
+
+/**
  * Derived warning state computed from dependency evaluation.
  */
 export const DerivedStateSchema = z.enum(["info", "degraded", "down"]);
@@ -136,6 +162,40 @@ export const CreateHealthCheckRuleInputSchema = z.object({
 });
 
 /**
+ * Indexes of scope cells that repeat an earlier cell's (check, environment)
+ * slice. Two cells on one slice contradict each other (which severity wins?),
+ * so the contract rejects them and the editor flags the later row. ONE rule for
+ * the UI, the AI dry run and the API.
+ */
+export function duplicateScopeCellIndexes(
+  cells: ReadonlyArray<{ healthCheckId?: string | null; environmentId?: string | null }>,
+): number[] {
+  const seen = new Set<string>();
+  const duplicates: number[] = [];
+  for (const [index, cell] of cells.entries()) {
+    const key = `${cell.healthCheckId ?? "*"}|${cell.environmentId ?? "*"}`;
+    if (seen.has(key)) duplicates.push(index);
+    seen.add(key);
+  }
+  return duplicates;
+}
+
+/** A list of scope cells, at most one per (check, environment) slice. */
+const ScopeCellsInputSchema = z
+  .array(CreateHealthCheckRuleInputSchema)
+  .max(100)
+  .superRefine((cells, ctx) => {
+    for (const index of duplicateScopeCellIndexes(cells)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [index],
+        message:
+          "Another scope cell already watches this check and environment. Remove one or change it.",
+      });
+    }
+  });
+
+/**
  * Input for creating a new dependency.
  */
 export const CreateDependencyInputSchema = z
@@ -157,9 +217,7 @@ export const CreateDependencyInputSchema = z
     label: LabelSchema.optional().describe(
       "Short note on why the dependency exists.",
     ),
-    healthCheckRules: z
-      .array(CreateHealthCheckRuleInputSchema)
-      .max(100)
+    healthCheckRules: ScopeCellsInputSchema
       .optional()
       .default([])
       .describe(
@@ -185,9 +243,7 @@ export const UpdateDependencyInputSchema = z.object({
   label: LabelSchema.nullable()
     .optional()
     .describe("New label, or null to clear it."),
-  healthCheckRules: z
-    .array(CreateHealthCheckRuleInputSchema)
-    .max(100)
+  healthCheckRules: ScopeCellsInputSchema
     .optional()
     .describe("New scope cells (replace the old ones)."),
 });

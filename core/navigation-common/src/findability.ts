@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { field } from "@checkstack/common";
 
 /**
  * Findability telemetry (PLAN.md M4 / M22): aggregate, on-instance counters
@@ -95,21 +96,37 @@ export const FINDABILITY_RETENTION_DEFAULT_DAYS = 90;
 export const FINDABILITY_RETENTION_MIN_DAYS = 7;
 export const FINDABILITY_RETENTION_MAX_DAYS = 365;
 
+/**
+ * The findability settings, rendered by the Settings > Platform > Findability
+ * form (`SettingsForm`) and validated by `setFindabilitySettings` from this
+ * one schema.
+ */
 export const FindabilitySettingsSchema = z.object({
   /** Collect at all. Off by default; while off the app sends nothing. */
-  enabled: z.boolean(),
+  enabled: field.boolean({
+    label: "Collect findability telemetry",
+    description: "Off by default. While off, browsers send nothing.",
+  }),
   /**
    * Store normalized palette search terms (lowercased, numbers masked,
    * truncated) with the search counters. Off by default: without it, search
    * counters are kept per route only.
    */
-  recordSearchTerms: z.boolean(),
+  recordSearchTerms: field.boolean({
+    label: "Keep normalized search terms",
+    description:
+      "Lowercased, numbers masked, cut to 48 characters. Off: search counts are kept per page only.",
+  }),
   /** Days of daily counters kept; older days are deleted hourly. */
-  retentionDays: z
-    .number()
-    .int()
-    .min(FINDABILITY_RETENTION_MIN_DAYS)
-    .max(FINDABILITY_RETENTION_MAX_DAYS),
+  retentionDays: field.duration({
+    label: "Retention",
+    description: "Daily counters older than this are deleted.",
+    storedAs: "d",
+    integer: true,
+    presets: ["7d", "30d", "90d", "180d", "365d"],
+    min: `${FINDABILITY_RETENTION_MIN_DAYS}d`,
+    max: `${FINDABILITY_RETENTION_MAX_DAYS}d`,
+  }),
 });
 export type FindabilitySettings = z.infer<typeof FindabilitySettingsSchema>;
 

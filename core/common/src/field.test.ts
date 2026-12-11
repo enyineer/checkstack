@@ -14,6 +14,7 @@ import {
   registryConfig,
 } from "./field";
 import { toJsonSchema } from "./schema-utils";
+import { MAX_RESOURCE_ID_CHARS } from "./ids";
 import { getConfigMeta, getSecretId, isSecretSchema } from "./zod-config";
 
 type Json = Record<string, unknown>;
@@ -124,6 +125,10 @@ describe("field helpers serialize their hints into JSON Schema", () => {
     });
     expect(one.safeParse("").success).toBe(false);
     expect(many.parse(["a", "b"])).toEqual(["a", "b"]);
+    // Ids are bounded (check:input-bounds): an oversized id is rejected.
+    const tooLong = "x".repeat(MAX_RESOURCE_ID_CHARS + 1);
+    expect(one.safeParse(tooLong).success).toBe(false);
+    expect(many.safeParse([tooLong]).success).toBe(false);
   });
 
   it("references options resolvers and custom kinds by their typed ids", () => {
@@ -188,6 +193,17 @@ describe("field.duration", () => {
     const retention = field.duration({ storedAs: "d", min: "1d", max: "365d" });
     expect(retention.safeParse(0).success).toBe(false);
     expect(retention.safeParse(30).success).toBe(true);
+  });
+
+  it("keeps a whole-number column whole with `integer`", () => {
+    const days = field.duration({ storedAs: "d", integer: true, min: "1d", max: "365d" });
+    expect(days.safeParse(30).success).toBe(true);
+    const fractional = days.safeParse(1.5);
+    expect(fractional.success).toBe(false);
+    expect(fractional.error?.issues[0]?.message).toBe("Must be a whole number of days.");
+    expect(props(z.object({ days })).days).toMatchObject({ type: "integer" });
+    // Without it a fraction of the unit is allowed, as before.
+    expect(field.duration({ storedAs: "min" }).safeParse(1.5).success).toBe(true);
   });
 
   it("stores the single-unit object form without changing stored data", () => {
@@ -263,8 +279,20 @@ describe("registryConfig", () => {
     });
   });
 
+  it("names the part through a sibling key for configs inside array items", () => {
+    const block = z.object({
+      type: z.string(),
+      config: registryConfig({ registry: providers, typeKey: "type" }),
+    });
+    expect(getRegistryConfigHint(block.shape.config)).toEqual({
+      registry: "test.providers",
+      typeKey: "type",
+      mode: "replace",
+    });
+  });
+
   it("requires a way to find the part", () => {
-    expect(() => registryConfig({ registry: providers })).toThrow(/typeField or objectIdField/);
+    expect(() => registryConfig({ registry: providers })).toThrow(/typeField, objectIdField or typeKey/);
   });
 });
 

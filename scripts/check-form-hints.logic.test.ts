@@ -4,7 +4,6 @@ import { field } from "../core/common/src/field.ts";
 import { toJsonSchema } from "../core/common/src/schema-utils.ts";
 import {
   auditFormSchema,
-  compareWithBaseline,
   isHumanizableKey,
 } from "./check-form-hints.logic.ts";
 
@@ -65,10 +64,3 @@ describe("auditFormSchema", () => {
   });
 });
 
-describe("compareWithBaseline", () => {
-  test("reports new and fixed findings", () => {
-    expect(
-      compareWithBaseline({ findings: ["a", "c"], baseline: ["a", "b"] }),
-    ).toEqual({ added: ["c"], fixed: ["b"] });
-  });
-});

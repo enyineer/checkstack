@@ -220,7 +220,10 @@ function createMockHealthCheckRegistry() {
 function createMockCollectorRegistry() {
   const collectors = new Map<
     string,
-    { qualifiedId: string; collector: { config: Versioned<unknown> } }
+    {
+      qualifiedId: string;
+      collector: { config: Versioned<unknown>; result: Versioned<unknown> };
+    }
   >();
 
   collectors.set("collector-hardware.cpu", {
@@ -229,6 +232,10 @@ function createMockCollectorRegistry() {
       config: new Versioned({
         version: 1,
         schema: cpuCollectorConfigSchema,
+      }),
+      result: new Versioned({
+        version: 1,
+        schema: z.object({ usagePercent: z.number() }),
       }),
     },
   });
@@ -626,6 +633,48 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
     // Regression guard: GitOps must invalidate the status cache (a create could
     // affect any system's rollup), otherwise every pod serves stale health.
     expect(mockCache.invalidateAllSystems).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Healthcheck GitOps Kind: assertion fields", () => {
+  it("validate rejects an assertion on a field the collector does not declare", async () => {
+    const kind = buildHealthcheckKind({
+      createService: () => createMockService() as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => createMockCollectorRegistry() as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => emptyReconcileDbStub(),
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    const issues = await kind.validate?.({
+      entity: {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Healthcheck",
+        metadata: { name: "cpu" },
+        spec: {
+          strategy: "postgres",
+          intervalSeconds: 30,
+          config: { host: "db.local", database: "test", user: "root", password: "pass" },
+          collectors: [
+            {
+              collectorId: "collector-hardware.cpu",
+              config: { warningThreshold: 90 },
+              assertions: [
+                { field: "usagePercent", operator: "lessThan", value: 90 },
+                { field: "usage", operator: "lessThan", value: 90 },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    expect(issues).toEqual([
+      {
+        path: "collectors[0].assertions[1].field",
+        message: expect.stringContaining("Assertable fields: usagePercent"),
+      },
+    ]);
   });
 });
 

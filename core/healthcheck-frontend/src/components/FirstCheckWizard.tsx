@@ -15,6 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DurationInput,
   Input,
   Label,
   Select,
@@ -316,17 +317,18 @@ export function FirstCheckWizard({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="wizard-interval">Interval (seconds)</Label>
-                  <Input
+                  <Label htmlFor="wizard-interval">Interval</Label>
+                  <DurationInput
                     id="wizard-interval"
-                    type="number"
-                    min={1}
+                    storedAs="s"
                     value={intervalSeconds}
-                    onChange={(event) =>
-                      setIntervalSeconds(
-                        Math.max(1, Number(event.target.value) || 0),
-                      )
+                    onChange={(next) =>
+                      setIntervalSeconds(Math.max(1, Math.round(next ?? 0)))
                     }
+                    presets={["30s", "1m", "5m", "15m", "1h"]}
+                    min="1s"
+                    max="30d"
+                    unitAriaLabel="Interval unit"
                   />
                 </div>
               </div>

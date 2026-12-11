@@ -134,6 +134,10 @@ const systemUpdateMetadataConfigSchema = z.object({
    *   - `replace`: overwrite the entire metadata object.
    */
   strategy: withConfigMeta(z.enum(["merge", "replace"]), {
+    "x-enum-labels": {
+      merge: { label: "Merge", description: "Set these keys and keep the others." },
+      replace: { label: "Replace", description: "Overwrite the whole metadata object." },
+    },
     "x-help": {
       summary: "Whether the keys below are added to the existing metadata or replace all of it.",
       details:

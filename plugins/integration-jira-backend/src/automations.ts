@@ -30,7 +30,11 @@ import {
   connectionStoreRef,
   type ConnectionStore,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, field } from "@checkstack/common";
+import {
+  JIRA_STATUS_CATEGORIES,
+  JIRA_STATUS_CATEGORY_LABELS,
+} from "./lifecycle/issue-snapshot";
 import {
   jiraAccess } from "@checkstack/integration-jira-common";
 
@@ -329,14 +333,16 @@ export const jiraSearchIssuesConfigSchema = z
       .max(255)
       .optional()
       .describe('Match an exact status name (e.g. "Open")'),
-    statusCategory: withConfigMeta(z.enum(["new", "indeterminate", "done"]), {
-      "x-help": {
-        summary: "Only issues in one of Jira's three status groups.",
-        details:
-          "Works across every workflow, unlike a status name. To find open tickets, search new and indeterminate separately or use JQL such as statusCategory != Done.",
-        example: "indeterminate",
-      },
-    })
+    statusCategory: field
+      .enum(JIRA_STATUS_CATEGORIES, {
+        labels: JIRA_STATUS_CATEGORY_LABELS,
+        help: {
+          summary: "Only issues in one of Jira's three status groups.",
+          details:
+            "Works across every workflow, unlike a status name. To find open tickets, search new and indeterminate separately or use JQL such as statusCategory != Done.",
+          example: "indeterminate",
+        },
+      })
       .optional()
       .describe(
         "Match a status category: new = To Do, indeterminate = In Progress, done = Done",

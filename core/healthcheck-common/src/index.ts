@@ -15,6 +15,7 @@ export * from "./environment-slices";
 export * from "./run-slices";
 export * from "./heartbeat";
 export * from "./problems";
+export * from "./status-page-widgets";
 
 // --- DTOs for API Responses ---
 //
@@ -175,3 +176,4 @@ export * from "./health-metrics-frame";
 export * from "./status-kind";
 export * from "./tour";
 export * from "./ai-tools";
+export * from "./assertable-paths";

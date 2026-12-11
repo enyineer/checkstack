@@ -25,6 +25,9 @@ A secret backend implements `SecretBackend` and registers with `secretBackendExt
 ```ts
 interface SecretBackend {
   readonly id: string;
+  /** Shown in the storage picker, e.g. "Local encrypted store". */
+  readonly label: string;
+  readonly description?: string;
   get(input: { name: string }): Promise<string | undefined>;
   set?(input: {
     name: string;
@@ -34,19 +37,33 @@ interface SecretBackend {
   }): Promise<void>;
   delete?(input: { name: string }): Promise<void>;
   list(): Promise<SecretMetadata[]>; // metadata only, NEVER values
+  test?(): Promise<{ ok: boolean; message: string }>;
+  /** A backend with a connection (an external store) describes it here. */
+  config?: SecretBackendConfig;
+}
+
+interface SecretBackendConfig {
+  /** zod + field.* hints; credentials are `field.secret`. */
+  form: DefinedForm;
+  /** Store validated values. A secret left out is kept; `clearSecrets` lists the cleared ones. */
+  configure(input: { values: Record<string, unknown>; clearSecrets: string[] }): Promise<void>;
+  /** The stored values WITHOUT secrets, plus which secret fields are stored. */
+  load(): Promise<{ values: Record<string, unknown>; storedSecretFields: string[] } | undefined>;
+  /** Check a draft without saving it (the `testBackend` dry run). */
+  testDraft?(input: { values: Record<string, unknown> }): Promise<{ ok: boolean; message: string }>;
 }
 ```
 
-The active backend is config-selected (persisted via `ConfigService`, set in Settings > Organization > Secrets); the local backend is the default when no external backend is configured. Read-through backends (e.g. Vault) implement `get` / `list` plus the optional `test` / `configure` / `getConfigMeta`. Switching the active backend re-routes resolution dynamically (see `createActiveBackendStore`).
+The active backend is config-selected (persisted via `ConfigService`, set in Settings > Organization > Secrets); the local backend is the default when no external backend is configured. Read-through backends implement `get` / `list` plus the optional `test` and `config`. The secrets platform (`secrets-common`, `secrets-frontend`) names no concrete backend: `getBackendConfig` serves every registered backend with its label and its `config.form` as JSON Schema, and the settings drawer renders that form with `DynamicForm`. The same form validates `setBackendConfig` (a `CONFIG_VALIDATION` error with every issue keyed by field) and the AI dry run (the `secrets.backends` config registry). A guard test (`scripts/secrets-platform-backend-neutral.test.ts`) fails when a backend's name appears in the platform packages. Switching the active backend re-routes resolution dynamically (see `createActiveBackendStore`).
 
 ## Vault backend
 
-`@checkstack/secrets-backend-vault` is an optional, opt-in `SecretBackend` against HashiCorp Vault. Install the plugin and select `vault` as the active backend.
+`@checkstack/secrets-backend-vault` is an optional, opt-in `SecretBackend` against HashiCorp Vault. Install the plugin and select HashiCorp Vault as the active backend. Its connection form (`vaultConfigForm` in the plugin) has the address, KV mount, namespace (advanced), auth method (token, AppRole, OIDC / JWT), role and auth mount (hidden for token auth) and the write-only credential.
 
 - **Auth:** token, AppRole (`role_id` + `secret_id`), and OIDC/JWT (`role` + JWT) are all supported. The client logs in once, caches the session until the lease TTL (capped), and re-logs in on expiry.
 - **Reads:** `get(name)` maps the name via the backend's own `secret_index` table (name to a KV v2 path + key), reads `<mount>/data/<path>`, and returns the chosen key. `list()` returns the index metadata only, NEVER values. Vault is read-through (no `set` / `delete`); secrets are authored in Vault and indexed here.
 - **Caching:** resolved values are cached in memory with a capped TTL so rotated values are re-read; the cache is cleared on config change. Nothing is persisted to disk.
-- **`testBackend`** validates auth/connectivity and returns status only.
+- **`testBackend`** validates auth/connectivity and returns status only. With a `config` it is a dry run: the draft is validated against the form, then tested (a blank credential uses the stored one) without saving it or recording a last check.
 
 > [!IMPORTANT]
 > **Bootstrapping the Vault auth credential (the chicken/egg).** The Vault auth secret (token / AppRole `secret_id` / OIDC JWT) cannot live in Vault. It is stored as a `secret()` field in the Vault backend's own `ConfigService` config, so it is encrypted at rest with the platform AES-GCM master key (env-provided, `ENCRYPTION_MASTER_KEY`) and stripped by `getRedacted`. It is write-only over the API (`setBackendConfig`), never returned in any DTO, and never logged.
@@ -169,8 +186,8 @@ The RPC contract exposes only metadata:
 - `listSecrets` returns `SecretMetadata` (`id`, `name`, `description`, `hasValue`, `backend`, timestamps) - never the value. Internal secrets (see below) are excluded.
 - `listSecretNames` returns names only (for editor autocomplete + the env-mapping UI).
 - `setSecret` is write-only (create or rotate); `deleteSecret` removes by name.
-- `getBackendConfig` returns the active backend id, the available ids, a `writable` capability boolean, and (for Vault, to `secrets.secret.manage` holders, wildcard admins and services only) the connection metadata with `hasCredential` - never the credential. Read-only callers do not receive the Vault address, mounts, role, or namespace. `writable` is `true` only when the active backend implements both `set` and `delete` (the local backend); read-through backends (Vault) report `false`, and the admin UI hides its create / rotate / delete controls accordingly instead of inviting writes that always fail.
-- `setBackendConfig` accepts the Vault credential as write-only input (stored encrypted, never returned); `testBackend` returns connectivity/auth status only.
+- `getBackendConfig` returns the active backend id, every registered backend (`id`, `label`, `writable`, `configured`, and its `configSchema`), a `writable` capability boolean, and (to `secrets.secret.manage` holders, wildcard admins and services only) each backend's stored connection values in `configs` with `storedSecretFields` - never a credential. Read-only callers do not receive any address, mount, role, or namespace. `writable` is `true` only when the active backend implements both `set` and `delete` (the local backend); read-through backends report `false`, and the admin UI hides its create / rotate / delete controls accordingly instead of inviting writes that always fail.
+- `setBackendConfig` takes `{ activeBackend, config? }`. The config is validated against the backend's form; a credential is write-only (blank keeps the stored one, the clear sentinel removes it) and never returned. Activating a configurable backend that was never configured is refused. `testBackend` returns connectivity/auth status only.
 
 There is no `getSecret` / `resolveSecret` on the browser-facing contract. Resolution to values is the service-only `coreServices.secrets` (`resolver` / `internal`).
 

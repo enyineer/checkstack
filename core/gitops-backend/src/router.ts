@@ -1,11 +1,17 @@
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { encrypt, implementContract, notFound } from "@checkstack/backend-api";
-import { gitopsContract, deriveSourceUrl } from "@checkstack/gitops-common";
+import {
+  configValidationError,
+  encrypt,
+  implementContract,
+  notFound,
+} from "@checkstack/backend-api";
+import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
+import { describeProviderTypes, type GitOpsProviderTypeRegistry } from "./provider-types";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
@@ -26,6 +32,8 @@ export interface GitOpsRouterDeps {
   database: SafeDatabase<typeof schema>;
   queueManager: QueueManager;
   kindRegistry: InternalEntityKindRegistry;
+  /** Registered repository provider types (GitHub, GitLab, ...). */
+  providerTypes: GitOpsProviderTypeRegistry;
   /** Central Secrets platform resolver (service-only). */
   secretResolver: SecretResolverService;
   /** A provider was deleted (its "GitOps sync failing" problems go with it). */
@@ -36,13 +44,14 @@ export const createGitOpsRouter = ({
   database: db,
   queueManager,
   kindRegistry,
+  providerTypes,
   secretResolver,
   onProviderDeleted,
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
 
   type ProviderMeta = {
-    type: "github" | "gitlab";
+    type: string;
     baseUrl: string | null;
   };
 
@@ -61,12 +70,11 @@ export const createGitOpsRouter = ({
   ) => {
     const provider = providers.get(row.providerId);
     const sourceUrl = provider
-      ? deriveSourceUrl({
-          providerType: provider.type,
+      ? (providerTypes.get(provider.type)?.sourceUrl?.({
           baseUrl: provider.baseUrl,
           repository: row.repository,
           filePath: row.filePath,
-        })
+        }) ?? null)
       : null;
     return { ...row, warnings: row.warnings ?? [], sourceUrl };
   };
@@ -146,6 +154,10 @@ export const createGitOpsRouter = ({
 
   // ─── Provider Management ─────────────────────────────────────────────
 
+  const listProviderTypes = os.listProviderTypes.handler(async () =>
+    describeProviderTypes(providerTypes),
+  );
+
   const listProviders = os.listProviders.handler(async () => {
     const rows = await db.select().from(schema.providers);
     return rows.map((r) => ({
@@ -154,6 +166,7 @@ export const createGitOpsRouter = ({
       target: r.target,
       pathPattern: r.pathPattern,
       baseUrl: r.baseUrl,
+      hasAuthToken: r.authToken !== null && r.authToken !== "",
       syncInterval: r.syncInterval,
       deletionPolicy: r.deletionPolicy,
       lastSyncAt: r.lastSyncAt,
@@ -162,25 +175,43 @@ export const createGitOpsRouter = ({
     }));
   });
 
+  /** Validate a config against its provider type's form (every issue at once). */
+  const parseConfig = ({ type, config }: { type: string; config: Record<string, unknown> }) => {
+    const providerType = providerTypes.get(type);
+    if (!providerType) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `Unknown provider type "${type}". Available: ${providerTypes
+          .list()
+          .map((entry) => entry.id)
+          .join(", ")}.`,
+      });
+    }
+    const parsed = parseProviderConfig({ form: providerType.configForm, config });
+    if (!parsed.ok) {
+      throw configValidationError({ what: `${providerType.label} provider config`, issues: parsed.issues });
+    }
+    return parsed;
+  };
+
   const createProvider = os.createProvider.handler(async ({ input }) => {
+    const { value, token } = parseConfig({ type: input.type, config: input.config });
     const id = uuidv4();
-    const syncInterval = input.syncInterval ?? 300;
     await db.insert(schema.providers).values({
       id,
       type: input.type,
-      target: input.target,
-      pathPattern: input.pathPattern,
-      baseUrl: input.baseUrl ?? null,  
-      authToken: input.authToken ? encrypt(input.authToken) : null,  
-      syncInterval,
-      deletionPolicy: input.deletionPolicy ?? "orphan",
+      target: value.target,
+      pathPattern: value.pathPattern,
+      baseUrl: value.baseUrl ?? null,
+      authToken: token.action === "replace" ? encrypt(token.token) : null,
+      syncInterval: value.syncInterval,
+      deletionPolicy: value.deletionPolicy,
     });
 
     // Schedule recurring sync for the new provider
     await scheduleSyncForProvider({
       queueManager,
       providerId: id,
-      syncIntervalSeconds: syncInterval,
+      syncIntervalSeconds: value.syncInterval,
     });
 
     return { id };
@@ -192,36 +223,33 @@ export const createGitOpsRouter = ({
       .from(schema.providers)
       .where(eq(schema.providers.id, input.id));
 
-    if (!existing[0]) {
+    const current = existing[0];
+    if (!current) {
       throw notFound("Provider", { id: input.id });
     }
 
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
-    if (input.data.target !== undefined) updates.target = input.data.target;
-    if (input.data.pathPattern !== undefined)
-      updates.pathPattern = input.data.pathPattern;
-    if (input.data.baseUrl !== undefined) updates.baseUrl = input.data.baseUrl;
-    if (input.data.authToken !== undefined) {
-      // null = explicitly clear token, string = encrypt and store
-       
-      updates.authToken = input.data.authToken ? encrypt(input.data.authToken) : null;
-    }
-    if (input.data.syncInterval !== undefined)
-      updates.syncInterval = input.data.syncInterval;
-    if (input.data.deletionPolicy !== undefined)
-      updates.deletionPolicy = input.data.deletionPolicy;
-
+    // The whole config is replaced; only the token is kept when omitted.
+    const { value, token } = parseConfig({ type: current.type, config: input.config });
     await db
       .update(schema.providers)
-      .set(updates)
+      .set({
+        updatedAt: new Date(),
+        target: value.target,
+        pathPattern: value.pathPattern,
+        baseUrl: value.baseUrl ?? null,
+        syncInterval: value.syncInterval,
+        deletionPolicy: value.deletionPolicy,
+        ...(token.action === "keep"
+          ? {}
+          : { authToken: token.action === "replace" ? encrypt(token.token) : null }),
+      })
       .where(eq(schema.providers.id, input.id));
 
-    // If syncInterval changed, reschedule the recurring job
-    if (input.data.syncInterval !== undefined) {
+    if (value.syncInterval !== current.syncInterval) {
       await scheduleSyncForProvider({
         queueManager,
         providerId: input.id,
-        syncIntervalSeconds: input.data.syncInterval,
+        syncIntervalSeconds: value.syncInterval,
       });
     }
 
@@ -453,6 +481,7 @@ export const createGitOpsRouter = ({
     getProvenance,
     listProvenance,
     listSyncedProvenance,
+    listProviderTypes,
     listProviders,
     createProvider,
     updateProvider,

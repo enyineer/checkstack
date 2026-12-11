@@ -24,12 +24,13 @@
       "SecretRotationStatus": "type",
       "SecretUsage": "type",
       "SecretsApi": "const",
+      "SecretsBackendConfigValues": "type",
+      "SecretsBackendInfo": "type",
       "SecretsChangedPayload": "type",
       "SecretsContract": "type",
       "SetBackendConfigInput": "type",
+      "TestBackendInput": "type",
       "TestBackendResult": "type",
-      "VaultAuthMethod": "type",
-      "VaultConfigMeta": "type",
       "authorizeSecretReferences": "function",
       "backendConfigDtoSchema": "const",
       "buildTestSecretEnv": "function",
@@ -64,6 +65,9 @@
       "secretTestPlaceholder": "function",
       "secretUsageSchema": "const",
       "secretsAccess": "const",
+      "secretsBackendConfigValuesSchema": "const",
+      "secretsBackendInfoSchema": "const",
+      "secretsBackendRegistry": "const",
       "secretsCapabilities": "const",
       "secretsChangedHook": "const",
       "secretsChangedPayloadSchema": "const",
@@ -74,10 +78,9 @@
       "secretsRoutes": "const",
       "secretsSettingsPage": "const",
       "setBackendConfigInputSchema": "const",
+      "testBackendInputSchema": "const",
       "testBackendResultSchema": "const",
-      "toSecretTemplate": "function",
-      "vaultAuthMethodSchema": "const",
-      "vaultConfigMetaSchema": "const"
+      "toSecretTemplate": "function"
     }
   },
   "patterns": []

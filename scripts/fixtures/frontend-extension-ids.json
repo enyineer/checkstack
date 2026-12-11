@@ -455,14 +455,16 @@
     ]
   },
   "statuspage": {
+    "statuspage.widgetEditorPart": [
+      "statuspage.event-feed-scope.editor"
+    ],
     "tips.tour.chapters": [
       "statuspage.tour"
     ]
   },
   "telemetry": {
-    "plugin.telemetry.source-config": [
-      "telemetry.log-to-metric-config",
-      "telemetry.log-to-trace-config"
+    "forms.field-renderer": [
+      "telemetry.field-renderer.sample-rate"
     ],
     "problems.evidence": [
       "problems.evidence.telemetry.source-failing"
@@ -505,6 +507,9 @@
     ],
     "dashboards.dataSource": [
       "tracestream.traces.dataSource"
+    ],
+    "forms.field-renderer": [
+      "tracestream.field-renderer.sampling-policy"
     ],
     "forms.options-resolver": [
       "tracestream.options.service-names",

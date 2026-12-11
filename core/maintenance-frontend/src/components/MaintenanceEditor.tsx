@@ -6,18 +6,14 @@ import {
   accessApiRef,
   useMentions,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import {
   maintenanceAccess,
   maintenanceRoutes,
 } from "@checkstack/maintenance-common";
-import type { System } from "@checkstack/catalog-common";
-import {
-  catalogAccess,
-  catalogResourceTypes,
-} from "@checkstack/catalog-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   Dialog,
   DialogContent,
@@ -31,18 +27,21 @@ import {
   MarkdownEditor,
   Checkbox,
   DateTimePicker,
+  DurationInput,
   FormError,
-  SystemMultiSelect,
   useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import {
+  ScopedResourcePicker,
   TeamOwnershipPicker,
   teamCreateErrorMessage,
-  useManageableResources,
 } from "@checkstack/auth-frontend";
 import {
   deriveMaintenanceFieldErrors,
+  endAtForDuration,
   isMaintenanceFormValid,
+  moveWindowStart,
+  windowDurationMs,
   type MaintenanceFormField,
 } from "./maintenanceEditor.logic";
 
@@ -50,7 +49,6 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   maintenance?: MaintenanceWithSystems;
-  systems: System[];
   onSave: () => void;
   /**
    * Systems to pre-select when opening in CREATE mode (no `maintenance`). Lets a
@@ -65,7 +63,6 @@ export const MaintenanceEditor: React.FC<Props> = ({
   open,
   onOpenChange,
   maintenance,
-  systems,
   onSave,
   presetSystemIds,
 }) => {
@@ -78,10 +75,14 @@ export const MaintenanceEditor: React.FC<Props> = ({
   // but never written here.
   const { onMentionSearch } = useMentions();
 
-  // Stable ids for label/field association (datetime + systems group).
+  // Stable ids for label/field association (datetime, duration, systems).
   const startLabelId = useId();
   const endLabelId = useId();
-  const systemsLabelId = useId();
+  const durationId = useId();
+  const systemsId = useId();
+  const systemsErrorId = useId();
+  const startErrorId = useId();
+  const endErrorId = useId();
 
   // Owning-team picker state (create mode only)
   const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
@@ -100,19 +101,12 @@ export const MaintenanceEditor: React.FC<Props> = ({
   );
   const [suppressNotifications, setSuppressNotifications] = useState(false);
 
-  // Systems offered in the picker: everything for a global maintenance manager,
-  // otherwise only systems the user manages, plus any already attached (so
-  // existing links stay visible when editing even if now unmanaged). The backend
-  // requires manage on EVERY referenced system, so filtering here keeps the
-  // picker consistent with what the create/update accepts.
-  const { manageable: selectableSystems } = useManageableResources({
-    items: systems,
-    getId: (s) => s.id,
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    keepIds: selectedSystemIds,
-    allowAllOverride: allowGlobal,
-  });
+  // Systems offered in the picker (server-side, caller-scoped): every system
+  // the caller can see for a global maintenance manager, otherwise only the
+  // systems the caller manages, which is what the backend accepts. Systems
+  // already attached stay visible ("No longer accessible" when unmanaged).
+  // The same picker renders the automation "create maintenance" action's systems.
+  const systemPickAction = allowGlobal ? "read" : "manage";
 
   // Inline validation: a per-field error map is the single source of truth for
   // both the inline FormError messages and submit-validity. Errors are only
@@ -288,6 +282,13 @@ export const MaintenanceEditor: React.FC<Props> = ({
   };
 
   const saving = createMutation.isPending || updateMutation.isPending;
+  // A failed save is shown in the form (not only as a toast). The owning-team
+  // error is already shown on the team picker, so it is not repeated here.
+  const saveFailure = createMutation.error ?? updateMutation.error;
+  const saveError =
+    saveFailure && submitAttempted && !ownerTeamError
+      ? extractErrorMessage(saveFailure, "Could not save.")
+      : undefined;
 
   const titleError = showError("title");
   const systemsError = showError("systems");
@@ -360,26 +361,35 @@ export const MaintenanceEditor: React.FC<Props> = ({
                     className="grid gap-2"
                     role="group"
                     aria-labelledby={startLabelId}
+                    aria-describedby={startError ? startErrorId : undefined}
                   >
                     <Label id={startLabelId} required>
-                      Start Date &amp; Time
+                      Start
                     </Label>
                     <DateTimePicker
                       value={startAt}
                       onChange={(date) => {
                         markTouched("startAt");
-                        setStartAt(date);
+                        // Rescheduling keeps the window's length.
+                        const moved = moveWindowStart({
+                          startAt,
+                          endAt,
+                          nextStart: date,
+                        });
+                        setStartAt(moved.startAt);
+                        setEndAt(moved.endAt);
                       }}
                     />
-                    <FormError>{startError}</FormError>
+                    <FormError id={startErrorId}>{startError}</FormError>
                   </div>
                   <div
                     className="grid gap-2"
                     role="group"
                     aria-labelledby={endLabelId}
+                    aria-describedby={endError ? endErrorId : undefined}
                   >
                     <Label id={endLabelId} required>
-                      End Date &amp; Time
+                      End
                     </Label>
                     <DateTimePicker
                       value={endAt}
@@ -389,25 +399,48 @@ export const MaintenanceEditor: React.FC<Props> = ({
                       }}
                       minDate={startAt}
                     />
-                    <FormError>{endError}</FormError>
+                    <FormError id={endErrorId}>{endError}</FormError>
                   </div>
                 </div>
 
-                <div
-                  className="grid gap-2"
-                  role="group"
-                  aria-labelledby={systemsLabelId}
-                >
-                  <Label id={systemsLabelId} required>
+                <div className="grid gap-2">
+                  <Label htmlFor={durationId}>Duration</Label>
+                  <DurationInput
+                    id={durationId}
+                    storedAs="ms"
+                    value={windowDurationMs({ startAt, endAt })}
+                    onChange={(durationMs) => {
+                      markTouched("endAt");
+                      const nextEnd = endAtForDuration({ startAt, durationMs });
+                      if (nextEnd) setEndAt(nextEnd);
+                    }}
+                    presets={["30m", "1h", "2h", "4h", "1d"]}
+                    min="1m"
+                    max="365d"
+                    unitAriaLabel="Duration unit"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Sets the end from the start. Moving the start keeps the
+                    duration.
+                  </p>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor={systemsId} required>
                     Affected systems
                   </Label>
-                  <SystemMultiSelect
-                    systems={selectableSystems}
-                    selectedIds={[...selectedSystemIds]}
+                  <ScopedResourcePicker
+                    id={systemsId}
+                    resourceType={catalogResourceTypes.system}
+                    action={systemPickAction}
+                    noun="system"
+                    multiple
+                    value={[...selectedSystemIds]}
                     onChange={handleSystemChange}
-                    labelledBy={systemsLabelId}
+                    invalid={Boolean(systemsError)}
+                    aria-describedby={systemsError ? systemsErrorId : undefined}
                   />
-                  <FormError>{systemsError}</FormError>
+                  <FormError id={systemsErrorId}>{systemsError}</FormError>
                 </div>
 
                 {/* Notification Suppression Toggle */}
@@ -480,6 +513,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
               )}
             </div>
 
+            <FormError>{saveError}</FormError>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={requestClose}>
                 Cancel

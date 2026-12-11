@@ -34,7 +34,7 @@ import {
   LoadingSpinner,
   EmptyState,
   useConfirm,
-  useToast,
+  FormError,
   cn,
   QueryBoundary,
 } from "@checkstack/ui";
@@ -73,7 +73,6 @@ function toInput(form: SkillFormState): CreateSkillInput {
 const SkillsContent: React.FC = () => {
   const client = usePluginClient(AiApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
     aiAccess.skillRead,
@@ -88,6 +87,8 @@ const SkillsContent: React.FC = () => {
 
   const [form, setForm] = React.useState<SkillFormState | undefined>();
   const [editingId, setEditingId] = React.useState<string | undefined>();
+  // Inline errors of the skill form (never toast-only): shown after a submit.
+  const [submitAttempted, setSubmitAttempted] = React.useState(false);
   const confirm = useConfirm();
   // The skill whose full details (prompts, output fields) are open in a modal.
   const [viewing, setViewing] = React.useState<AiSkill | undefined>();
@@ -120,10 +121,12 @@ const SkillsContent: React.FC = () => {
 
   const startCreate = () => {
     setEditingId(undefined);
+    setSubmitAttempted(false);
     setForm({ ...EMPTY_FORM });
   };
   const startEdit = (skill: AiSkill) => {
     setEditingId(skill.id);
+    setSubmitAttempted(false);
     setForm({
       name: skill.name,
       description: skill.description,
@@ -146,8 +149,8 @@ const SkillsContent: React.FC = () => {
   };
   const submit = () => {
     if (!form) return;
+    setSubmitAttempted(true);
     if (!form.name.trim() || !form.description.trim() || form.targets.length === 0) {
-      toast.error("Name, description, and at least one target are required.");
       return;
     }
     if (editingId) {
@@ -158,6 +161,16 @@ const SkillsContent: React.FC = () => {
   };
 
   const saving = createMutation.isPending || updateMutation.isPending;
+  const nameError =
+    submitAttempted && form && !form.name.trim() ? "Enter a name." : undefined;
+  const descriptionError =
+    submitAttempted && form && !form.description.trim()
+      ? "Describe what this skill is for."
+      : undefined;
+  const targetsError =
+    submitAttempted && form && form.targets.length === 0
+      ? "Pick at least one target."
+      : undefined;
 
   return (
     <PageLayout
@@ -194,22 +207,38 @@ const SkillsContent: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1">
-                <Label>Name</Label>
+                <Label htmlFor="skill-name" required>
+                  Name
+                </Label>
                 <Input
+                  id="skill-name"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Incident commander"
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={nameError ? "skill-name-error" : undefined}
                 />
+                <FormError id="skill-name-error">{nameError}</FormError>
               </div>
               <div className="space-y-1">
-                <Label>Description</Label>
+                <Label htmlFor="skill-description" required>
+                  Description
+                </Label>
                 <Input
+                  id="skill-description"
                   value={form.description}
                   onChange={(e) =>
                     setForm({ ...form, description: e.target.value })
                   }
                   placeholder="What this skill is for and when to use it"
+                  aria-invalid={descriptionError ? true : undefined}
+                  aria-describedby={
+                    descriptionError ? "skill-description-error" : undefined
+                  }
                 />
+                <FormError id="skill-description-error">
+                  {descriptionError}
+                </FormError>
               </div>
               <div className="space-y-1">
                 <Label>Targets</Label>
@@ -227,6 +256,7 @@ const SkillsContent: React.FC = () => {
                     </label>
                   ))}
                 </div>
+                <FormError>{targetsError}</FormError>
               </div>
               <div className="space-y-1">
                 <Label>System prompt</Label>

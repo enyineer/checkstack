@@ -2110,10 +2110,10 @@
         },
         "required": [
           "enabled",
+          "writeTools",
           "allowDynamicClientRegistration",
           "dcrRateLimitMax",
           "dcrRateLimitWindowSeconds",
-          "writeTools",
           "accessTokenTtlSeconds",
           "refreshTokenTtlSeconds"
         ],
@@ -4358,6 +4358,15 @@
             ],
             "type": "string"
           },
+          "excludeIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
           "limit": {
             "maximum": 50,
             "minimum": 1,
@@ -5460,10 +5469,10 @@
         },
         "required": [
           "enabled",
+          "writeTools",
           "allowDynamicClientRegistration",
           "dcrRateLimitMax",
           "dcrRateLimitWindowSeconds",
-          "writeTools",
           "accessTokenTtlSeconds",
           "refreshTokenTtlSeconds"
         ],

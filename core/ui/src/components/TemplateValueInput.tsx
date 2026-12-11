@@ -289,6 +289,8 @@ export interface TemplateValueInputProps {
   disabled?: boolean;
   /** Forwarded to the input. */
   autoFocus?: boolean;
+  /** Accessible name of the input when no `<label>` points at it. */
+  "aria-label"?: string;
 }
 
 /**
@@ -316,6 +318,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   className,
   disabled,
   autoFocus,
+  "aria-label": ariaLabel,
 }) => {
   const [focused, setFocused] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -526,6 +529,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         placeholder={placeholder}
         disabled={disabled}
         autoFocus={autoFocus}
+        aria-label={ariaLabel}
         invalid={Boolean(syntaxError)}
         aria-describedby={syntaxError || showHint ? captionId : undefined}
         role="combobox"

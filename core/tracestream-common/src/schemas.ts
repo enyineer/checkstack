@@ -1,11 +1,18 @@
 import {
+  telemetrySampleRateKind,
   NormalizedSpanEventSchema,
   NormalizedSpanLinkSchema,
   TelemetrySpanKindSchema,
   TelemetrySpanStatusCodeSchema,
 } from "@checkstack/telemetry-common";
 import { z } from "zod";
-import { MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
+import {
+  defineFieldKind,
+  field,
+  MAX_RESOURCE_ID_CHARS,
+  ResourceIdSchema,
+  withConfigMeta,
+} from "@checkstack/common";
 import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema } from "./ids";
 
 // =============================================================================
@@ -20,27 +27,67 @@ import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema }
  */
 export const TraceSamplingConfigSchema = z.object({
   /** Always retain a trace that has at least one error span. */
-  keepErrorTraces: z.boolean().default(true),
+  keepErrorTraces: field
+    .boolean({
+      label: "Keep every trace with an error",
+      description: "Retain a trace when at least one of its spans failed.",
+    })
+    .default(true),
   /**
    * Retain any trace whose root duration is at least this many ms. `null`
    * disables the slow-trace rule (only error + baseline sampling then apply).
    */
-  slowTraceThresholdMs: z.number().min(0).max(3_600_000).nullable().default(1000),
+  // Rendered as a duration in ms; built from the plain number (not
+  // `field.duration`, which adds `.int()`) so a stored fractional threshold
+  // keeps loading.
+  slowTraceThresholdMs: field
+    .ui(
+      withConfigMeta(z.number().min(0).max(3_600_000), {
+        "x-duration": { storedAs: "ms", presets: ["500ms", "1s", "5s"], max: "1h" },
+      }),
+      {
+        label: "Keep traces slower than",
+        description:
+          "Retain a trace whose root span takes at least this long. Off keeps no trace for being slow.",
+      },
+    )
+    .nullable()
+    .default(1000),
   /** Fraction (0..1) of the remaining (non-error, non-slow) traces to retain. */
-  baselineSampleRate: z.number().min(0).max(1).default(0.01),
+  baselineSampleRate: field
+    .custom(telemetrySampleRateKind, {
+      label: "Baseline sample rate",
+      description:
+        "Share of the remaining traces retained, as a fraction from 0 to 1.",
+    })
+    .default(0.01),
   /**
    * Hard ceiling on retained traces per stream per hour (overflow is dropped to
    * summary only). `null` = no ceiling beyond the sampling rules above.
    */
-  maxRetainedTracesPerHour: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_000_000)
+  maxRetainedTracesPerHour: field
+    .number({
+      label: "Max retained traces per hour",
+      description: "Hard ceiling on retained traces; the rest keep only their summary. Off means no ceiling.",
+      unit: "traces/h",
+      integer: true,
+      min: 1,
+      max: 10_000_000,
+    })
     .nullable()
     .default(null),
 });
 export type TraceSamplingConfig = z.infer<typeof TraceSamplingConfigSchema>;
+
+/**
+ * The tail-sampling policy as one form field: the trace stream frontend
+ * renders it as a policy editor (rule toggles, the threshold as a duration, the
+ * sample rate as a percentage) with a plain-language summary.
+ */
+export const traceSamplingPolicyKind = defineFieldKind({
+  id: "tracestream.sampling-policy",
+  valueSchema: TraceSamplingConfigSchema,
+});
 
 /**
  * Per-stream sampling, cardinality, rate and retention policy. Every field has
@@ -56,41 +103,162 @@ export type TraceSamplingConfig = z.infer<typeof TraceSamplingConfigSchema>;
  */
 export const TraceStreamConfigSchema = z.object({
   /** Hours to keep in-flight (not-yet-complete) trace assembly state. */
-  hotRetentionHours: z.number().int().min(1).max(72).default(6),
+  hotRetentionHours: field
+    .duration({
+      label: "In-flight assembly window",
+      description: "How long an incomplete trace is assembled before it is completed anyway.",
+      storedAs: "h",
+      presets: ["1h", "6h", "24h"],
+      min: "1h",
+      max: "72h",
+      section: "retention",
+      advanced: true,
+    })
+    .int()
+    .default(6),
   /** Days to keep raw spans of RETAINED traces. */
-  retainedTraceRetentionDays: z.number().int().min(1).max(90).default(7),
+  retainedTraceRetentionDays: field
+    .duration({
+      label: "Retained traces",
+      description: "How long the spans of retained traces are kept.",
+      storedAs: "d",
+      presets: ["3d", "7d", "30d"],
+      min: "1d",
+      max: "90d",
+      section: "retention",
+    })
+    .int()
+    .default(7),
   /** Days to keep lightweight trace summaries (every trace, retained or not). */
-  summaryRetentionDays: z.number().int().min(1).max(365).default(30),
+  summaryRetentionDays: field
+    .duration({
+      label: "Trace summaries",
+      description: "How long the summary of every trace (retained or not) is kept.",
+      storedAs: "d",
+      presets: ["7d", "30d", "90d"],
+      min: "1d",
+      max: "365d",
+      section: "retention",
+    })
+    .int()
+    .default(30),
   /** Hours to keep minute-grain operation buckets before rolling to hourly. */
-  minuteRetentionHours: z.number().int().min(1).max(24 * 30).default(48),
+  minuteRetentionHours: field
+    .duration({
+      label: "Minute buckets",
+      description: "How long minute operation buckets are kept before they roll up to hourly buckets.",
+      storedAs: "h",
+      presets: ["24h", "48h", "7d"],
+      min: "1h",
+      max: "30d",
+      section: "retention",
+    })
+    .int()
+    .default(48),
   /** Days to keep hourly operation buckets and important events. */
-  hourlyRetentionDays: z.number().int().min(1).max(730).default(90),
+  hourlyRetentionDays: field
+    .duration({
+      label: "Hourly buckets and events",
+      description: "How long hourly operation buckets and important events are kept.",
+      storedAs: "d",
+      presets: ["30d", "90d", "365d"],
+      min: "1d",
+      max: "730d",
+      section: "retention",
+    })
+    .int()
+    .default(90),
   /**
    * Seconds to wait after the last span of a trace before force-completing it
    * (assembling + sampling) when no root span has arrived.
    */
-  completionGraceSeconds: z.number().int().min(5).max(600).default(30),
+  completionGraceSeconds: field
+    .duration({
+      label: "Completion grace period",
+      description: "How long to wait after the last span before a trace without a root span is completed.",
+      storedAs: "s",
+      presets: ["15s", "30s", "1m", "5m"],
+      min: "5s",
+      max: "10m",
+      section: "sampling",
+      advanced: true,
+    })
+    .int()
+    .default(30),
   /**
    * Tail-based sampling policy (see {@link TraceSamplingConfigSchema}).
    * `prefault` (not `default`) so an omitted `sampling` is PARSED through the
    * nested schema and picks up its per-field defaults - zod v4's `.default`
    * short-circuits parsing and would store a bare `{}` instead.
    */
-  sampling: TraceSamplingConfigSchema.prefault({}),
+  sampling: field
+    .custom(traceSamplingPolicyKind, {
+      label: "Sampling policy",
+      description: "Which complete traces keep their spans. Every trace keeps its summary.",
+      section: "sampling",
+    })
+    .prefault({}),
   /** Max distinct service names tracked per stream (overflow surfaced). */
-  serviceCap: z.number().int().min(1).max(100_000).default(100),
+  serviceCap: field
+    .number({
+      label: "Service cap",
+      description: "Maximum distinct service names tracked.",
+      unit: "services",
+      integer: true,
+      min: 1,
+      max: 100_000,
+      section: "caps",
+    })
+    .default(100),
   /** Max distinct operation (span name) values tracked per service. */
-  operationCapPerService: z.number().int().min(1).max(100_000).default(500),
+  operationCapPerService: field
+    .number({
+      label: "Operations per service",
+      description: "Maximum distinct operations (span names) tracked per service.",
+      unit: "operations",
+      integer: true,
+      min: 1,
+      max: 100_000,
+      section: "caps",
+    })
+    .default(500),
   /** Hard cap on spans assembled into a single trace (overflow dropped). */
-  maxSpansPerTrace: z.number().int().min(1).max(1_000_000).default(2000),
+  maxSpansPerTrace: field
+    .number({
+      label: "Max spans per trace",
+      description: "Spans assembled into one trace; the rest are dropped.",
+      unit: "spans",
+      integer: true,
+      min: 1,
+      max: 1_000_000,
+      section: "caps",
+    })
+    .default(2000),
   /** Truncate a single span's serialized size to this many bytes. */
-  maxSpanBytes: z.number().int().min(256).max(1_048_576).default(32_768),
+  maxSpanBytes: field
+    .number({
+      label: "Max span size",
+      description: "A larger span is truncated to this size.",
+      unit: "bytes",
+      integer: true,
+      min: 256,
+      max: 1_048_576,
+      section: "caps",
+      advanced: true,
+    })
+    .default(32_768),
   /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
-  softRateLimitPerMinute: z
-    .number()
-    .int()
-    .min(0)
-    .max(10_000_000)
+  softRateLimitPerMinute: field
+    .number({
+      label: "Soft rate limit",
+      description: "Spans accepted per minute before senders are asked to back off. 0 turns the limit off.",
+      unit: "spans/min",
+      integer: true,
+      min: 0,
+      max: 10_000_000,
+      section: "caps",
+      advanced: true,
+    })
     .default(60_000),
 });
 export type TraceStreamConfig = z.infer<typeof TraceStreamConfigSchema>;

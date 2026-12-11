@@ -1,19 +1,43 @@
 import { describe, expect, it } from "bun:test";
-import type { BackendConfigDto } from "@checkstack/secrets-common";
+import type { BackendConfigDto, SecretsBackendInfo } from "@checkstack/secrets-common";
 import {
+  backendLabel,
   classifyBackendPosture,
   presentWritability,
   storageStatusLine,
 } from "./secretsDisplay.logic";
 
+const LOCAL: SecretsBackendInfo = {
+  id: "local",
+  label: "Local encrypted store",
+  writable: true,
+  configured: true,
+};
+
+const external = (configured: boolean): SecretsBackendInfo => ({
+  id: "external",
+  label: "External store",
+  writable: false,
+  configured,
+  configSchema: { type: "object", properties: {} },
+});
+
 const baseConfig = (
   overrides: Partial<BackendConfigDto> = {},
 ): BackendConfigDto => ({
   activeBackend: "local",
-  availableBackends: ["local"],
+  backends: [LOCAL],
   writable: true,
   ...overrides,
 });
+
+const externalConfig = (overrides: Partial<BackendConfigDto> = {}) =>
+  baseConfig({
+    activeBackend: "external",
+    backends: [LOCAL, external(true)],
+    writable: false,
+    ...overrides,
+  });
 
 describe("classifyBackendPosture", () => {
   it("is unknown while config is loading", () => {
@@ -24,45 +48,26 @@ describe("classifyBackendPosture", () => {
     expect(classifyBackendPosture(baseConfig())).toBe("up");
   });
 
-  it("is degraded when Vault is active but plugin is unavailable", () => {
+  it("is degraded when the active backend's plugin is unavailable", () => {
+    expect(classifyBackendPosture(baseConfig({ activeBackend: "external" }))).toBe("degraded");
+  });
+
+  it("is degraded when the active backend needs a config that was never saved", () => {
     expect(
-      classifyBackendPosture(
-        baseConfig({
-          activeBackend: "vault",
-          availableBackends: ["local"],
-        }),
-      ),
+      classifyBackendPosture(externalConfig({ backends: [LOCAL, external(false)] })),
     ).toBe("degraded");
   });
 
-  it("is degraded when Vault is active and available but has no address", () => {
-    expect(
-      classifyBackendPosture(
-        baseConfig({
-          activeBackend: "vault",
-          availableBackends: ["local", "vault"],
-          writable: false,
-        }),
-      ),
-    ).toBe("degraded");
+  it("is up when the active external backend is configured", () => {
+    expect(classifyBackendPosture(externalConfig())).toBe("up");
   });
+});
 
-  it("is up when Vault is active, available, and has an address", () => {
-    expect(
-      classifyBackendPosture(
-        baseConfig({
-          activeBackend: "vault",
-          availableBackends: ["local", "vault"],
-          writable: false,
-          vault: {
-            address: "https://vault.example.com:8200",
-            mount: "secret",
-            authMethod: "token",
-            hasCredential: true,
-          },
-        }),
-      ),
-    ).toBe("up");
+describe("backendLabel", () => {
+  it("uses the label the backend registered, falling back to its id", () => {
+    expect(backendLabel({ config: externalConfig(), backendId: "external" })).toBe("External store");
+    expect(backendLabel({ config: externalConfig(), backendId: "gone" })).toBe("gone");
+    expect(backendLabel({ config: undefined, backendId: "local" })).toBe("local");
   });
 });
 
@@ -92,18 +97,6 @@ describe("presentWritability", () => {
 describe("storageStatusLine", () => {
   const formatAgo = () => "2 minutes ago";
   const checkedAt = new Date("2026-01-01T00:00:00Z");
-  const vaultConfig = (overrides: Partial<BackendConfigDto> = {}) =>
-    baseConfig({
-      activeBackend: "vault",
-      availableBackends: ["local", "vault"],
-      vault: {
-        address: "https://vault.example.com",
-        mount: "secret",
-        authMethod: "token",
-        hasCredential: true,
-      },
-      ...overrides,
-    });
 
   it("is a loading placeholder without config", () => {
     expect(storageStatusLine({ config: undefined, formatAgo }).state).toBe(
@@ -111,7 +104,7 @@ describe("storageStatusLine", () => {
     );
   });
 
-  it("reports a local store as ready", () => {
+  it("reports a backend with nothing to configure as ready", () => {
     expect(storageStatusLine({ config: baseConfig(), formatAgo })).toEqual({
       status: "up",
       backendLabel: "Local encrypted store",
@@ -122,12 +115,12 @@ describe("storageStatusLine", () => {
   it("reports a passing check as connected with its age", () => {
     expect(
       storageStatusLine({
-        config: vaultConfig({ lastCheck: { ok: true, checkedAt } }),
+        config: externalConfig({ lastCheck: { ok: true, checkedAt } }),
         formatAgo,
       }),
     ).toEqual({
       status: "up",
-      backendLabel: "HashiCorp Vault",
+      backendLabel: "External store",
       state: "connected",
       checked: "checked 2 minutes ago",
     });
@@ -135,24 +128,21 @@ describe("storageStatusLine", () => {
 
   it("reports a failed check as down", () => {
     const line = storageStatusLine({
-      config: vaultConfig({ lastCheck: { ok: false, checkedAt } }),
+      config: externalConfig({ lastCheck: { ok: false, checkedAt } }),
       formatAgo,
     });
     expect(line.status).toBe("down");
     expect(line.state).toBe("last check failed");
   });
 
-  it("flags an unconfigured vault and an untested one", () => {
+  it("flags an unconfigured backend and an untested one", () => {
     expect(
       storageStatusLine({
-        config: baseConfig({
-          activeBackend: "vault",
-          availableBackends: ["local", "vault"],
-        }),
+        config: externalConfig({ backends: [LOCAL, external(false)] }),
         formatAgo,
       }).status,
     ).toBe("degraded");
-    expect(storageStatusLine({ config: vaultConfig(), formatAgo }).state).toBe(
+    expect(storageStatusLine({ config: externalConfig(), formatAgo }).state).toBe(
       "not checked yet",
     );
   });

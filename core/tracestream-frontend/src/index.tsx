@@ -1,10 +1,13 @@
 import { traceErrorSpikeEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
+  defineFieldRenderer,
   extensionScope,
+  FieldRendererSlot,
   IaLandingStatSlot,
   OptionsResolverSlot,
 } from "@checkstack/frontend-api";
+import { SamplingPolicyField } from "./components/SamplingPolicyField";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
 import { tracestreamSystemHubExtensions } from "./system-hub";
@@ -15,6 +18,7 @@ import {
   tracestreamAccess,
   tracestreamResourceTypes,
   tracestreamSettingsSection,
+  traceSamplingPolicyKind,
 } from "@checkstack/tracestream-common";
 import { tracestreamOptionsResolverExtensions } from "./health-options-resolvers";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
@@ -51,6 +55,11 @@ export default createFrontendPlugin({
   tour: { contribution: tracestreamTourContribution },
   extensions: [
     traceErrorSpikeEvidence,
+    // The tail-sampling policy of the stream settings form.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.sampling-policy",
+      ...defineFieldRenderer({ kind: traceSamplingPolicyKind, component: SamplingPolicyField }),
+    }),
     // The Traces tab of Explore > Signals (multi-stream reads).
     // "N trace streams" on the Explore > Signals landing card.
     ext.slot(IaLandingStatSlot, {

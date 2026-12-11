@@ -9,6 +9,7 @@ export {
   type MaintenanceContract,
 } from "./rpc-contract";
 export {
+  MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   MaintenanceVisibilityEnum,
   type MaintenanceVisibility,
@@ -86,3 +87,4 @@ export const MAINTENANCE_UPDATED = createSignal({
 export * from "./status-kind";
 export * from "./tour";
 export { maintenanceMessages } from "./messages";
+export { MaintenanceConfigSchema } from "./status-page-widget";

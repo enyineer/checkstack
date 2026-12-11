@@ -1058,7 +1058,7 @@ export interface CheckstackClient {
      */
     updateDependency: InferClient<typeof DependencyApi>["updateDependency"];
   };
-  gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviders" | "listSyncedProvenance" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
+  gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviderTypes" | "listProviders" | "listSyncedProvenance" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
     /**
      * Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted.
      * Side effects: Removes or irreversibly changes stored data.
@@ -1104,7 +1104,11 @@ export interface CheckstackClient {
      */
     listProvenanceEvents: InferClient<typeof GitOpsApi>["listProvenanceEvents"];
     /**
-     * List the configured repository sync providers (GitHub or GitLab) with their target, path pattern, sync interval, deletion policy and last sync result.
+     * List the repository provider types (for example GitHub, GitLab) available on this instance, each with the JSON Schema of its config.
+     */
+    listProviderTypes: InferClient<typeof GitOpsApi>["listProviderTypes"];
+    /**
+     * List the configured repository sync providers with their type, target, path pattern, sync interval, deletion policy and last sync result.
      */
     listProviders: InferClient<typeof GitOpsApi>["listProviders"];
     /**
@@ -1121,7 +1125,7 @@ export interface CheckstackClient {
      */
     triggerSync: InferClient<typeof GitOpsApi>["triggerSync"];
     /**
-     * Update a repository sync provider's target, path pattern, base URL, token, interval or deletion policy.
+     * Replace a repository sync provider's config (target, path pattern, base URL, interval, deletion policy).
      * Side effects: Writes data.
      */
     updateProvider: InferClient<typeof GitOpsApi>["updateProvider"];
@@ -2075,7 +2079,7 @@ export interface CheckstackClient {
      */
     deleteSecret: InferClient<typeof SecretsApi>["deleteSecret"];
     /**
-     * Get which secrets backend is active (local or Vault), which are available, whether secrets are writable and the result of the last connectivity check.
+     * Get which secrets backend is active, every available backend with the JSON Schema of its connection config, whether secrets are writable, the stored connection values (managers only, never….
      */
     getBackendConfig: InferClient<typeof SecretsApi>["getBackendConfig"];
     /**
@@ -2097,7 +2101,7 @@ export interface CheckstackClient {
     markSecretRotated: InferClient<typeof SecretsApi>["markSecretRotated"];
     /**
      * Choose and configure the secrets backend.
-     * Side effects: Configures the target backend first (for example Vault address and credentials), then makes it the active one.
+     * Side effects: Configures the target backend first (its connection settings and credentials), then makes it the active one.
      */
     setBackendConfig: InferClient<typeof SecretsApi>["setBackendConfig"];
     /**

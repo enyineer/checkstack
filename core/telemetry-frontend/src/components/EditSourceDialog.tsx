@@ -19,12 +19,11 @@ import {
 import {
   buildUpdatePayload,
   deriveInitialInterval,
+  validateSourceEditor,
+  type SourceEditorErrors,
   type SourceEditorValues,
 } from "../lib/source-form.logic";
-import {
-  bindingsToArray,
-  initialBindingSelection,
-} from "../lib/binding-editor.logic";
+import { initialBindingSelection } from "../lib/binding-editor.logic";
 import { BindingEditor } from "./BindingEditor";
 import { SourceConfigFields } from "./SourceConfigFields";
 
@@ -72,14 +71,17 @@ export function EditSourceDialog({
   const [values, setValues] = useState<SourceEditorValues>(() =>
     valuesFromSource({ descriptor, source }),
   );
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<SourceEditorErrors>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [configValid, setConfigValid] = useState(true);
 
   // Reseed once when the dialog opens for this source; a background
   // react-query refetch of `source` while the dialog is open must not wipe
   // the user's in-progress edits.
   useSeedFormOnOpen(open, () => {
     setValues(valuesFromSource({ descriptor, source }));
-    setFormError(null);
+    setErrors({});
+    setSubmitted(false);
   });
 
   const updateMutation = client.updateSource.useGatedMutation({
@@ -90,20 +92,22 @@ export function EditSourceDialog({
     },
   });
 
+  // After the first save attempt, problems follow the edits live.
   const patchValues = (patch: Partial<SourceEditorValues>) =>
-    setValues((prev) => ({ ...prev, ...patch }));
+    setValues((prev) => {
+      const next = { ...prev, ...patch };
+      if (submitted) {
+        setErrors(validateSourceEditor({ descriptor, values: next, configValid }));
+      }
+      return next;
+    });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (values.name.trim().length === 0) {
-      setFormError("Name is required");
-      return;
-    }
-    if (bindingsToArray({ descriptor, selection: values.bindings }).length === 0) {
-      setFormError("Route at least one signal to a stream");
-      return;
-    }
-    setFormError(null);
+    setSubmitted(true);
+    const problems = validateSourceEditor({ descriptor, values, configValid });
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) return;
     updateMutation.mutate({
       id: source.id,
       body: buildUpdatePayload({ descriptor, values, source }),
@@ -123,7 +127,7 @@ export function EditSourceDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <SourceConfigFields
             descriptor={descriptor}
             values={values}
@@ -131,17 +135,20 @@ export function EditSourceDialog({
             keepExistingSecretFields={source.storedSecretFields}
             sourceId={source.id}
             disabled={saving}
+            errors={errors}
+            onConfigValidChange={setConfigValid}
           />
 
-          <BindingEditor
-            descriptor={descriptor}
-            selection={values.bindings}
-            onChange={(bindings) => patchValues({ bindings })}
-            bindingStreamNames={source.bindingStreamNames}
-            disabled={saving}
-          />
-
-          {formError && <FormError>{formError}</FormError>}
+          <div className="space-y-1.5">
+            <BindingEditor
+              descriptor={descriptor}
+              selection={values.bindings}
+              onChange={(bindings) => patchValues({ bindings })}
+              bindingStreamNames={source.bindingStreamNames}
+              disabled={saving}
+            />
+            {errors.bindings && <FormError>{errors.bindings}</FormError>}
+          </div>
 
           <DialogFooter>
             <Button

@@ -4,6 +4,7 @@ import {
   amountIn,
   displayUnit,
   durationBoundsError,
+  editableUnitOf,
   editableUnits,
   msFromStored,
   presetOptions,
@@ -11,6 +12,13 @@ import {
 } from "./DurationInput.logic";
 
 describe("DurationInput logic", () => {
+  it("accepts only an editable unit as a unit choice (an empty select value is ignored)", () => {
+    expect(editableUnitOf({ value: "min", storedAs: "s" })).toBe("min");
+    expect(editableUnitOf({ value: "", storedAs: "s" })).toBeUndefined();
+    expect(editableUnitOf({ value: "ms", storedAs: "s" })).toBeUndefined();
+    expect(editableUnitOf({ value: "h", storedAs: "object" })).toBe("h");
+  });
+
   it("offers units from the stored unit upwards", () => {
     expect(editableUnits({ storedAs: "ms" })).toEqual(["ms", "s", "min", "h", "d"]);
     expect(editableUnits({ storedAs: "s" })).toEqual(["s", "min", "h", "d"]);

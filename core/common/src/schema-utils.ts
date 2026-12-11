@@ -102,10 +102,22 @@ function addSchemaMetadata(
     return;
   }
 
-  // Handle default - unwrap and recurse
-  if (zodSchema instanceof z.ZodDefault) {
+  // Handle default / prefault - unwrap and recurse
+  if (zodSchema instanceof z.ZodDefault || zodSchema instanceof z.ZodPrefault) {
     const innerSchema = zodSchema.def.innerType as z.ZodTypeAny;
     addSchemaMetadata(innerSchema, jsonSchema);
+    return;
+  }
+
+  // Handle a pipe (`z.preprocess(fn, inner)`, `.pipe(...)`): the JSON Schema
+  // describes the side that carries a shape, so its field hints must be read
+  // from there too, or a field under a preprocess loses every `x-*` hint.
+  if (zodSchema instanceof z.ZodPipe) {
+    for (const side of [zodSchema.in, zodSchema.out] as z.ZodTypeAny[]) {
+      if (side instanceof z.ZodTransform) continue;
+      applyConfigMeta(side, jsonSchema);
+      addSchemaMetadata(side, jsonSchema);
+    }
     return;
   }
 

@@ -74,6 +74,11 @@ export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
    */
   rendererRemote?: string;
   /**
+   * The config IS the public data (content widgets whose `resolvePublic`
+   * returns the config), so the builder previews the block from its config.
+   */
+  previewFromConfig?: boolean;
+  /**
    * Validates + defaults the stored config (`RegistryDefinition.config`). Page
    * layouts store a block's config without a version, so it is read as version 1
    * and migrated forward by {@link defineWidgetType} before any handler runs.
@@ -210,6 +215,7 @@ type WidgetTypeMeta = Pick<
   | "category"
   | "binding"
   | "rendererRemote"
+  | "previewFromConfig"
   | "mentionType"
   | "subscriptionCategory"
   | "idNamespace"

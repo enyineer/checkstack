@@ -50,3 +50,4 @@ export * from "./dashboard-frames";
 export * from "./status-kind";
 export * from "./tour";
 export * from "./problems";
+export * from "./settings-form";

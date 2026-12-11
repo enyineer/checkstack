@@ -144,7 +144,7 @@ const SettingsContent: React.FC = () => {
   });
 
   const backend = backendQuery.data;
-  // Read-through backends (Vault) reject value writes. Default to writable
+  // Read-through backends reject value writes. Default to writable
   // while the config loads so the local backend never flickers read-only.
   const writable = backend?.writable ?? true;
   const options = filterOptions({
@@ -203,8 +203,8 @@ const SettingsContent: React.FC = () => {
               <Alert className="mb-4">
                 <AlertTitle>This backend is read-through</AlertTitle>
                 <AlertDescription>
-                  Manage secret values in the external store (for example
-                  Vault). Record a rotation here with Mark rotated so the
+                  Manage secret values in the external store. Record a
+                  rotation here with Mark rotated so the
                   rotation status stays accurate.
                 </AlertDescription>
               </Alert>

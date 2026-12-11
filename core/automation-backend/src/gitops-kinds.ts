@@ -21,6 +21,7 @@ import {
   type AutomationDefinition,
 } from "@checkstack/automation-common";
 
+import { toGitOpsSpec } from "@checkstack/gitops-common";
 import { randomUUID } from "node:crypto";
 import { automations } from "./schema";
 import * as schema from "./schema";
@@ -31,6 +32,17 @@ import {
 } from "./migration/definition-upgrades";
 
 type Db = SafeDatabase<typeof schema>;
+
+/**
+ * GitOps spec for `kind: Automation`: the automation definition itself (the
+ * schema the editor, the API and the AI propose tool validate), derived
+ * unchanged with `toGitOpsSpec` so its whole-definition checks stay intact and
+ * a new resource picker in the definition must be mapped to a reference.
+ */
+export const automationSpec = toGitOpsSpec({
+  form: AutomationDefinitionSchema,
+  keepDefaults: true,
+});
 
 /** Origin marker stamped on GitOps-managed automations. */
 export const GITOPS_MANAGED_BY = "gitops";

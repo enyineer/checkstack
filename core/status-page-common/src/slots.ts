@@ -14,6 +14,7 @@ import {
   createSlotExtension,
   type RpcApi,
 } from "@checkstack/frontend-api";
+import type { WidgetEditorPart } from "./widget-editor-parts";
 
 /**
  * Props a status-page widget renderer receives. A renderer is a PURE, prop-only
@@ -223,3 +224,112 @@ export const StatusPageScopeSourceSlot = createSlot<
   undefined,
   StatusPageScopeSourceMetadata
 >("statuspage.builder.scope-source");
+
+// ===========================================================================
+// Widget editor parts (bespoke editors for a group of config keys)
+// ===========================================================================
+
+/**
+ * Props of a contributed widget editor part. `value` is the part's slice of
+ * the block config, typed from the part's schema; `onChange` emits the next
+ * slice (the builder merges it into the config).
+ */
+export interface StatusWidgetEditorPartProps<T = Record<string, unknown>> {
+  value: T;
+  onChange: (next: T) => void;
+  /** Systems and groups the caller may put on the page (the builder's scope options). */
+  scope: {
+    systems: StatusPageScopeSystem[];
+    groups: StatusPageScopeGroup[];
+  };
+  /** Inline errors of the block config, keyed by config path (`systemIds.0`). */
+  errors: Readonly<Record<string, string>>;
+  /** Prefix for DOM ids, unique per block. */
+  idPrefix: string;
+}
+
+/** Metadata of a {@link StatusWidgetEditorPartSlot} contribution. */
+export interface StatusWidgetEditorPartMetadata {
+  /** The part id (`WidgetEditorPart.id`). */
+  partId: string;
+  /** The config keys the part edits; the shared form skips them. */
+  keys: readonly string[];
+}
+
+/**
+ * Renderers of widget editor parts. The builder looks a widget's declared
+ * parts (`withWidgetEditorParts`) up here by id and renders the shared field
+ * form for every other config key, so no widget id is special-cased in the
+ * builder. Contribute with {@link defineStatusWidgetEditorPart}.
+ */
+export const StatusWidgetEditorPartSlot = createSlot<
+  StatusWidgetEditorPartProps,
+  StatusWidgetEditorPartMetadata
+>("statuspage.widgetEditorPart");
+
+/**
+ * The part's slice of a block config: parsed with the part schema (defaults
+ * applied), keeping every key that parses on its own when the whole slice
+ * does not, so one bad stored value never blanks the others.
+ */
+export function editorPartValue<T extends Record<string, unknown>>({
+  part,
+  config,
+}: {
+  part: WidgetEditorPart<T>;
+  config: Readonly<Record<string, unknown>>;
+}): T {
+  const slice = Object.fromEntries(
+    part.keys
+      .filter((key) => config[key] !== undefined)
+      .map((key) => [key, config[key]]),
+  );
+  // A plain zod object (not a Versioned): the part slice is fresh input.
+  const { schema } = part;
+  const parsed = schema.safeParse(slice);
+  if (parsed.success) return parsed.data;
+  const kept = Object.fromEntries(
+    Object.entries(slice).filter(
+      ([key, value]) => schema.safeParse({ [key]: value }).success,
+    ),
+  );
+  const fallback = schema.safeParse(kept);
+  if (fallback.success) return fallback.data;
+  return schema.parse({});
+}
+
+/**
+ * Contribute the renderer of a widget editor part (declared in your
+ * `*-common` with `defineWidgetEditorPart`). The component's `value` is typed
+ * from the part schema and always parses.
+ *
+ * ```tsx
+ * defineStatusWidgetEditorPart({
+ *   id: "statuspage.event-feed-scope.editor",
+ *   part: eventFeedScopeEditorPart,
+ *   component: EventFeedScopeEditor,
+ * });
+ * ```
+ */
+export function defineStatusWidgetEditorPart<T extends Record<string, unknown>>({
+  id,
+  part,
+  component,
+}: {
+  id: string;
+  part: WidgetEditorPart<T>;
+  component: ComponentType<StatusWidgetEditorPartProps<NoInfer<T>>>;
+}) {
+  function ParsedEditorPart(props: StatusWidgetEditorPartProps): ReactElement {
+    return createElement(component, {
+      ...props,
+      value: editorPartValue({ part, config: props.value }),
+      onChange: (next: T) => props.onChange(next),
+    });
+  }
+  return createSlotExtension(StatusWidgetEditorPartSlot, {
+    id,
+    component: ParsedEditorPart,
+    metadata: { partId: part.id, keys: part.keys },
+  });
+}

@@ -47,7 +47,7 @@
     "check:plugin-pack": "bun run scripts/check-plugin-pack.ts",
     "check:docs-ui-paths": "bun run scripts/check-docs-ui-paths.ts",
     "check:story-coverage": "bun run scripts/check-story-coverage.ts",
-    "check:forms": "bun run scripts/run-tests.ts scripts/form-hints.test.ts scripts/form-controls.test.ts scripts/form-references.test.ts scripts/registry-config-validators.test.ts",
+    "check:forms": "bun run scripts/run-tests.ts scripts/form-hints.test.ts scripts/form-controls.test.ts scripts/form-references.test.ts scripts/registry-config-validators.test.ts scripts/settings-forms.test.ts scripts/check-settings-forms.logic.test.ts scripts/builtin-id-branches.test.ts scripts/check-builtin-id-branches.logic.test.ts scripts/validation-toasts.test.ts scripts/check-validation-toasts.logic.test.ts scripts/automation-config-enums.test.ts scripts/collector-assertable-paths.test.ts",
     "build:public-remotes": "bun run scripts/build-public-remotes.ts",
     "profile:analyze": "bun run core/scripts/src/profiling/analyze-metrics.ts",
     "lint": "bun run lint:code",

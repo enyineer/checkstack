@@ -21,6 +21,7 @@
       "DerivedStateSchema": "const",
       "HealthCheckRule": "type",
       "HealthCheckRuleSchema": "const",
+      "IMPACT_TYPE_LABELS": "const",
       "ImpactType": "type",
       "ImpactTypeSchema": "const",
       "NodePosition": "type",
@@ -38,6 +39,7 @@
       "dependencyTourContribution": "const",
       "dependencyUpstreamCollapseKey": "const",
       "deriveDependencySignals": "function",
+      "duplicateScopeCellIndexes": "function",
       "pluginMetadata": "const"
     }
   },

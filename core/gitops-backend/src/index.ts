@@ -1,4 +1,5 @@
 import {
+  configRegistryValidatorExtensionPoint,
   createBackendPlugin,
   createExtensionPoint,
   coreServices,
@@ -25,6 +26,11 @@ import type {
 } from "@checkstack/gitops-common";
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
+import {
+  createDefaultProviderTypeRegistry,
+  createProviderConfigValidator,
+  type GitOpsProviderType,
+} from "./provider-types";
 import { createGitOpsLockService } from "./lock-service";
 import { createSchemasHandler } from "./schemas-handler";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
@@ -82,6 +88,19 @@ import { buildGitopsSyncProblemDispatch, createGitopsSyncProblemReporter } from 
 export const entityKindExtensionPoint =
   createExtensionPoint<EntityKindRegistry>("gitops.entityKind");
 
+/**
+ * Extension point for repository provider types. GitHub and GitLab are built
+ * in; a plugin adds another host by registering its config form (built with
+ * `gitProviderConfigForm` from `@checkstack/gitops-common`) and its scraper.
+ */
+export interface GitOpsProviderTypeExtensionPoint {
+  registerProviderType(type: GitOpsProviderType): void;
+}
+
+/** Register a repository provider type (its config form and scraper) with GitOps. */
+export const gitopsProviderTypeExtensionPoint =
+  createExtensionPoint<GitOpsProviderTypeExtensionPoint>("gitops.providerType");
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -92,6 +111,12 @@ export default createBackendPlugin({
   register(env) {
     // Create the kind registry
     const kindRegistry = createEntityKindRegistry();
+    const providerTypes = createDefaultProviderTypeRegistry();
+    env.registerExtensionPoint(gitopsProviderTypeExtensionPoint, () => ({
+      registerProviderType(type) {
+        providerTypes.register(type);
+      },
+    }));
     // Register access rules
     env.registerCapabilities(Object.values(gitopsCapabilities));
 
@@ -185,10 +210,27 @@ export default createBackendPlugin({
             createGitOpsSecretReferenceContributor({ getDb: () => db }),
           );
 
+        // The AI dry run of createProvider / updateProvider validates the
+        // config against the provider type's own form.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createProviderConfigValidator({
+            registry: providerTypes,
+            providerTypeOf: async (providerId) => {
+              const [row] = await db
+                .select({ type: schema.providers.type })
+                .from(schema.providers)
+                .where(eq(schema.providers.id, providerId))
+                .limit(1);
+              return row?.type;
+            },
+          }),
+        );
+
         const router = createGitOpsRouter({
           database: db,
           queueManager,
           kindRegistry,
+          providerTypes,
           secretResolver,
           onProviderDeleted: async ({ providerId }) => {
             await syncProblems.deleteForSubject({ providerId });
@@ -290,6 +332,7 @@ export default createBackendPlugin({
             db,
             logger,
             kindRegistry,
+            providerTypes,
             secretStore,
             onSyncOutcome: createGitopsSyncProblemReporter({
               handle: syncProblems,
@@ -316,6 +359,7 @@ export default createBackendPlugin({
 });
 
 export { gitopsHooks } from "./hooks";
+export type { GitOpsProviderType } from "./provider-types";
 export {
   validateKindDocs,
   type KindDocsProblem,

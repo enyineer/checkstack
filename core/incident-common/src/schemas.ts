@@ -6,20 +6,22 @@ import { linkUrlSchema } from "@checkstack/catalog-common";
  * Incident status enum values.
  * Represents the lifecycle stages of an incident.
  */
-export const IncidentStatusEnum = z.enum([
+export const INCIDENT_STATUSES = [
   "investigating",
   "identified",
   "fixing",
   "monitoring",
   "resolved",
-]);
+] as const;
+export const IncidentStatusEnum = z.enum(INCIDENT_STATUSES);
 export type IncidentStatus = z.infer<typeof IncidentStatusEnum>;
 
 /**
  * Incident severity enum values.
  * Represents the impact level of an incident.
  */
-export const IncidentSeverityEnum = z.enum(["minor", "major", "critical"]);
+export const INCIDENT_SEVERITIES = ["minor", "major", "critical"] as const;
+export const IncidentSeverityEnum = z.enum(INCIDENT_SEVERITIES);
 export type IncidentSeverity = z.infer<typeof IncidentSeverityEnum>;
 
 /**

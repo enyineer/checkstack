@@ -8,6 +8,10 @@ import type {
   RegisteredCollector,
 } from "@checkstack/backend-api";
 import {
+  healthResultJSONPath,
+  type CollectorAssertion,
+} from "@checkstack/healthcheck-common";
+import {
   collectConfigurationIssues,
   findCollectorDuplicate,
   collectDuplicateKeys,
@@ -45,7 +49,9 @@ type CheckDuplicate = (params: {
 function makeRegistries({
   validateConfig,
   checkDuplicate,
+  resultSchema = z.object({}),
 }: {
+  resultSchema?: z.ZodType;
   checkDuplicate?: CheckDuplicate;
   validateConfig?: (params: {
     config: unknown;
@@ -76,7 +82,7 @@ function makeRegistries({
     displayName: "File",
     description: "reads a file",
     config: versionedFrom(collectorConfigSchema),
-    result: { schema: z.object({}) },
+    result: { schema: resultSchema },
     supportedPlugins: [{ pluginId: "healthcheck-http" }],
     validateConfig,
     checkDuplicate,
@@ -104,6 +110,58 @@ function makeRegistries({
 
   return { registry, collectorRegistry };
 }
+
+describe("collectConfigurationIssues: assertions", () => {
+  const resultSchema = z.object({
+    statusCode: z.number(),
+    body: healthResultJSONPath({}),
+  });
+  const check = (assertions: CollectorAssertion[]) => {
+    const { registry, collectorRegistry } = makeRegistries({ resultSchema });
+    return collectConfigurationIssues({
+      input: {
+        name: "a",
+        strategyId: "healthcheck-http.http",
+        config: { url: "https://example.test" },
+        intervalSeconds: 60,
+        collectors: [
+          {
+            id: "c1",
+            collectorId: "collector-file.file",
+            config: { path: "/tmp/x" },
+            assertions,
+          },
+        ],
+      },
+      registry,
+      collectorRegistry,
+    });
+  };
+
+  it("accepts a result field and any JSONPath below a declared JSON root", async () => {
+    expect(
+      await check([
+        { field: "statusCode", operator: "equals", value: 200 },
+        { field: "body.$", jsonPath: "$.data[0].id", operator: "exists" },
+        { field: "body", jsonPath: "$.ok", operator: "equals", value: "true" },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects a field that is not an assertable path, with the path and the fix", async () => {
+    const issues = await check([
+      { field: "status", operator: "equals", value: 200 },
+      { field: "statusCode.$", jsonPath: "$.x", operator: "exists" },
+    ]);
+    expect(issues.map((issue) => issue.path)).toEqual([
+      ["collectors", 0, "assertions", 0, "field"],
+      ["collectors", 0, "assertions", 1, "field"],
+    ]);
+    expect(issues[0]?.message).toContain("Assertable fields: statusCode, body");
+    expect(issues[0]?.message).toContain('use field "body.$" with a jsonPath');
+    expect(issues[1]?.message).toContain("Query one of: body.$");
+  });
+});
 
 describe("collectConfigurationIssues", () => {
   it("returns no issues for a fully valid configuration", async () => {

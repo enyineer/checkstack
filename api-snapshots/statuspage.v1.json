@@ -1154,11 +1154,28 @@
                 "category": {
                   "type": "string"
                 },
+                "configSchema": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "defaultConfig": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
                 "displayName": {
                   "type": "string"
                 },
                 "id": {
                   "type": "string"
+                },
+                "previewFromConfig": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -1166,7 +1183,10 @@
                 "displayName",
                 "description",
                 "category",
-                "binding"
+                "binding",
+                "configSchema",
+                "defaultConfig",
+                "previewFromConfig"
               ],
               "type": "object"
             },
@@ -2301,7 +2321,13 @@
           "draftLayout": {
             "items": {
               "properties": {
-                "config": {},
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
                 "id": {
                   "maxLength": 255,
                   "minLength": 1,
@@ -2319,8 +2345,7 @@
               },
               "required": [
                 "id",
-                "type",
-                "config"
+                "type"
               ],
               "type": "object"
             },

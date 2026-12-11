@@ -697,7 +697,6 @@ const MaintenancesPageContent: React.FC = () => {
         open={editorOpen}
         onOpenChange={setEditorOpen}
         maintenance={editingMaintenance}
-        systems={systems}
         onSave={() => setEditorOpen(false)}
       />
     </PageLayout>

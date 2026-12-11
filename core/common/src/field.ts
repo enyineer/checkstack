@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ResourceType } from "./access-utils";
 import {
   DurationObjectSchema,
+  DURATION_UNIT_LABELS,
   DURATION_UNIT_MS,
   formatDuration,
   requireDurationLiteral,
@@ -11,6 +12,7 @@ import {
   type DurationStorageUnit,
 } from "./duration";
 import { toJsonSchema } from "./schema-utils";
+import { MAX_RESOURCE_ID_CHARS } from "./ids";
 import type { EditorType } from "./types";
 import {
   configRegistry,
@@ -224,6 +226,8 @@ export function defineConfigRegistry({
  * - `typeField`: dotted path from the procedure input root to the part id.
  * - `objectIdField`: for an update that does not repeat the type, the dotted
  *   path to the id of the existing object; the validator looks its type up.
+ * - `typeKey`: the key of a sibling field naming the part, for a config inside
+ *   an array item (`{ type, config }` blocks of a layout).
  * - `mode`: `replace` (default) or `patch` (only the sent fields change).
  * - `secretsKept`: an update that keeps the stored value of an omitted secret.
  */
@@ -231,18 +235,20 @@ export function registryConfig({
   registry,
   typeField,
   objectIdField,
+  typeKey,
   mode = "replace",
   secretsKept = false,
 }: {
   registry: ConfigRegistryRef;
   typeField?: string;
   objectIdField?: string;
+  typeKey?: string;
   mode?: "replace" | "patch";
   secretsKept?: boolean;
 }): z.ZodRecord<z.ZodString, z.ZodUnknown> {
-  if (typeField === undefined && objectIdField === undefined) {
+  if (typeField === undefined && objectIdField === undefined && typeKey === undefined) {
     throw new Error(
-      `registryConfig(${registry.id}): give typeField or objectIdField so the dry run can find the part.`,
+      `registryConfig(${registry.id}): give typeField, objectIdField or typeKey so the dry run can find the part.`,
     );
   }
   const schema = z.record(z.string(), z.unknown());
@@ -252,6 +258,7 @@ export function registryConfig({
     ...(secretsKept ? { secretsKept } : {}),
     ...(typeField === undefined ? {} : { typeField }),
     ...(objectIdField === undefined ? {} : { objectIdField }),
+    ...(typeKey === undefined ? {} : { typeKey }),
   };
   configRegistry.add(schema, { "x-registry-config": hint });
   return schema;
@@ -300,6 +307,12 @@ export interface DurationFieldUi<S extends DurationStorageUnit | "object"> exten
   min?: DurationLiteral;
   /** Largest allowed value, e.g. `"24h"`. */
   max?: DurationLiteral;
+  /**
+   * The stored number is a whole number of `storedAs` units (an existing
+   * `.int()` column such as `retentionDays` or `windowMinutes`). `ms` storage
+   * is always whole. Ignored for `storedAs: "object"`.
+   */
+  integer?: boolean;
 }
 
 function durationSchema<S extends DurationStorageUnit | "object">(
@@ -326,6 +339,10 @@ function durationSchema<S extends DurationStorageUnit | "object">(
     const unitMs = DURATION_UNIT_MS[ui.storedAs as DurationStorageUnit];
     let number = z.number().nonnegative();
     if (ui.storedAs === "ms") number = number.int();
+    else if (ui.integer) {
+      const unitName = DURATION_UNIT_LABELS[ui.storedAs as DurationStorageUnit].many;
+      number = number.int({ message: `Must be a whole number of ${unitName}.` });
+    }
     if (minMs !== undefined) number = number.min(minMs / unitMs, { message: tooSmall });
     if (maxMs !== undefined) number = number.max(maxMs / unitMs, { message: tooLarge });
     schema = number;
@@ -383,10 +400,13 @@ function resourceSchema(
   const hint = {
     "x-resource": { type, action, ...(multiple ? { multiple: true } : {}) },
   } satisfies ConfigMeta;
+  // Ids are bounded like every other resource id (`ResourceIdSchema`), so a
+  // contract built from the form passes `check:input-bounds`.
+  const id = () => z.string().min(1).max(MAX_RESOURCE_ID_CHARS);
   if (multiple) {
-    return withUi({ schema: z.array(z.string().min(1)), ui: rest, hints: hint });
+    return withUi({ schema: z.array(id()), ui: rest, hints: hint });
   }
-  return withUi({ schema: z.string().min(1), ui: rest, hints: hint });
+  return withUi({ schema: id(), ui: rest, hints: hint });
 }
 
 /**

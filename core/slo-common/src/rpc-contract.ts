@@ -10,10 +10,13 @@ import {
   SloDailySnapshotSchema,
   SloStreakSchema,
   SloAchievementSchema,
+} from "./schemas";
+import {
   CreateSloObjectiveInputSchema,
   UpdateSloObjectiveInputSchema,
   SLO_MAX_WINDOW_DAYS,
-} from "./schemas";
+  SLO_SUMMARY_TEMPLATE,
+} from "./form";
 
 export const sloContract = {
   // ==========================================================================
@@ -164,7 +167,10 @@ export const sloContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a service-level objective for a system (a target percentage over a rolling window, based on its health checks). The system id comes from {{tool:catalog.listSystems}}.",
+        "Create a service-level objective for a system (a target percentage over a rolling window, based on its health checks). The system id comes from {{tool:catalog.listSystems}}; to measure one health check only, pass a check assigned to that system ({{tool:healthcheck.getSystemAssociations}}).",
+      preview: {
+        summary: `Create SLO: ${SLO_SUMMARY_TEMPLATE}[ for health check {input.healthCheckConfigurationId}].`,
+      },
     },
     userType: "authenticated",
     access: [sloAccess.slo.manage],
@@ -196,7 +202,23 @@ export const sloContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change an existing service-level objective. Find the objective id with {{tool:slo.listObjectives}}.",
+        "Change an existing service-level objective. Omitted fields keep their value. Find the objective id with {{tool:slo.listObjectives}}.",
+      preview: {
+        summary: "Update SLO for system {current.objective.systemId}.",
+        current: {
+          procedure: "getObjective",
+          args: { id: "id" },
+          notFound: "No SLO objective has this id. Find ids with slo.listObjectives.",
+        },
+        diff: {
+          "objective.target": "target",
+          "objective.windowDays": "windowDays",
+          "objective.dependencyExclusion": "dependencyExclusion",
+          "objective.excludedDependencyIds": "excludedDependencyIds",
+          "objective.excludeMaintenanceWindows": "excludeMaintenanceWindows",
+          "objective.burnRateThresholds": "burnRateThresholds",
+        },
+      },
     },
     userType: "authenticated",
     access: [sloAccess.slo.manage],

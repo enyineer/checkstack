@@ -1,13 +1,17 @@
 import React from "react";
 import type { StateThresholds } from "@checkstack/healthcheck-common";
 import {
+  clampRecoverySeconds,
   describeAutomaticRecovery,
-  recoveryMinutesFromSeconds,
-  recoverySecondsFromMinutes,
+  isValidRecoverySeconds,
+  parseRunCount,
+  runCountError,
+  thresholdCountsValid,
 } from "./assignment-editor.logic";
 
 import {
   Button,
+  DurationInput,
   Input,
   Label,
   Select,
@@ -46,6 +50,10 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
   saving,
   isLocked,
 }) => {
+  const windowError =
+    thresholds.mode === "window"
+      ? runCountError({ value: thresholds.windowSize, min: 3, max: 100 })
+      : undefined;
   return (
     <div className="p-6 space-y-4">
       <div>
@@ -138,13 +146,14 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
               <div className="flex items-center gap-2">
                 <Input
                   type="number"
-                  min={3}
-                  max={100}
+                  inputMode="numeric"
+                  aria-label="Window size in runs"
                   value={thresholds.windowSize}
+                  invalid={windowError !== undefined}
                   onChange={(e) =>
                     onChange({
                       ...thresholds,
-                      windowSize: Number.parseInt(e.target.value) || 10,
+                      windowSize: parseRunCount({ raw: e.target.value, fallback: 10 }),
                     })
                   }
                   disabled={saving || isLocked}
@@ -153,6 +162,9 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
                 <span className="text-xs text-muted-foreground">runs</span>
               </div>
             </div>
+            {windowError && (
+              <p className="mt-2 text-xs text-destructive">{windowError}</p>
+            )}
           </div>
 
           <ThresholdCard
@@ -195,15 +207,8 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
               onRecoveryChange(
                 value === "automatic"
                   ? null
-                  : recoverySecondsFromMinutes({
-                      minutes: Math.max(
-                        1,
-                        Math.round(
-                          recoveryMinutesFromSeconds({
-                            seconds: describeAutomaticRecovery({ intervalSeconds }).seconds,
-                          }),
-                        ),
-                      ),
+                  : clampRecoverySeconds({
+                      seconds: describeAutomaticRecovery({ intervalSeconds }).seconds,
                     }),
               )
             }
@@ -219,28 +224,22 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
               <SelectItem value="custom">Custom</SelectItem>
             </SelectContent>
           </Select>
-          {recoverySeconds !== null && (
-            <>
-              <Input
-                type="number"
-                min={1}
-                max={1440}
-                value={recoveryMinutesFromSeconds({ seconds: recoverySeconds })}
-                onChange={(e) =>
-                  onRecoveryChange(
-                    recoverySecondsFromMinutes({
-                      minutes: Number.parseInt(e.target.value) || 1,
-                    }),
-                  )
-                }
-                disabled={saving || isLocked}
-                className="h-8 w-20 text-center"
-                aria-label="Recovery time in minutes"
-              />
-              <span className="text-xs text-muted-foreground">min</span>
-            </>
-          )}
         </div>
+        {recoverySeconds !== null && (
+          <DurationInput
+            storedAs="s"
+            value={recoverySeconds}
+            // Stored as whole seconds; an emptied input keeps the last value.
+            onChange={(next) => {
+              if (next !== undefined) onRecoveryChange(Math.round(next));
+            }}
+            presets={["2m", "5m", "15m", "30m", "1h"]}
+            min="1m"
+            max="24h"
+            disabled={saving || isLocked}
+            unitAriaLabel="Recovery time unit"
+          />
+        )}
         <p className="text-xs text-muted-foreground">
           How long the check must stay healthy before the problem closes. If it
           fails again in that time, the same problem continues and nobody is
@@ -251,7 +250,17 @@ export const ThresholdsPanel: React.FC<ThresholdsPanelProps> = ({
 
       {/* Save Button */}
       <div className="flex justify-end pt-2 border-t">
-        <Button size="sm" onClick={onSave} disabled={saving || isLocked}>
+        <Button
+          size="sm"
+          onClick={onSave}
+          disabled={
+            saving ||
+            isLocked ||
+            !thresholdCountsValid({ thresholds }) ||
+            (recoverySeconds !== null &&
+              !isValidRecoverySeconds({ seconds: recoverySeconds }))
+          }
+        >
           {saving ? "Saving..." : "Save"}
         </Button>
       </div>
@@ -298,6 +307,7 @@ function ThresholdCard({
   disabled?: boolean;
 }) {
   const styles = STATUS_STYLES[status];
+  const error = runCountError({ value, min: 1 });
   return (
     <div className={`p-3 rounded-lg border ${styles.border} ${styles.bg}`}>
       <div className="flex items-center justify-between">
@@ -312,15 +322,18 @@ function ThresholdCard({
           )}
           <Input
             type="number"
-            min={1}
+            inputMode="numeric"
+            aria-label={`${label} threshold`}
             value={value}
-            onChange={(e) => onChange(Number.parseInt(e.target.value) || 1)}
+            invalid={error !== undefined}
+            onChange={(e) => onChange(parseRunCount({ raw: e.target.value, fallback: 1 }))}
             disabled={disabled}
             className="h-8 w-16 text-center"
           />
           <span className="text-xs text-muted-foreground w-20">{suffix}</span>
         </div>
       </div>
+      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
     </div>
   );
 }

@@ -24,6 +24,8 @@
       "ContactTypeSchema": "const",
       "CreateEnvironment": "type",
       "CreateEnvironmentSchema": "const",
+      "CreateGroupInputSchema": "const",
+      "CreateSystemInputSchema": "const",
       "Environment": "type",
       "EnvironmentFieldsAuth": "type",
       "EnvironmentFieldsScope": "type",

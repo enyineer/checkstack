@@ -9,10 +9,16 @@ import {
   DialogTitle,
   DialogFooter,
   Button,
+  FormError,
   Input,
   Label,
   useToast,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  deriveSatelliteFormErrors,
+  hasSatelliteFormErrors,
+} from "./offline-threshold.logic";
 import { Copy, AlertTriangle } from "lucide-react";
 
 interface Props {
@@ -39,9 +45,11 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   const [credentials, setCredentials] = useState<
     CreatedCredentials | undefined
   >();
+  // Inline errors after the first submit; a failed create is shown in the form.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const createMutation = satelliteClient.createSatellite.useMutation({
-    toast: { ok: "Satellite created successfully", fail: "Failed to create satellite" },
+    toast: { ok: "Satellite created successfully" },
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,
@@ -51,15 +59,17 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     },
   });
 
-  const handleSubmit = () => {
-    if (!name.trim()) {
-      toast.error("Name is required");
-      return;
-    }
-    if (!region.trim()) {
-      toast.error("Region is required");
-      return;
-    }
+  const errors = deriveSatelliteFormErrors({ name, region });
+  const nameError = submitAttempted ? errors.name : undefined;
+  const regionError = submitAttempted ? errors.region : undefined;
+  const saveError = createMutation.error
+    ? extractErrorMessage(createMutation.error, "Could not create the satellite.")
+    : undefined;
+
+  const handleSubmit = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    setSubmitAttempted(true);
+    if (hasSatelliteFormErrors(errors)) return;
 
     createMutation.mutate({
       name: name.trim(),
@@ -72,6 +82,8 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     setName("");
     setRegion("");
     setCredentials(undefined);
+    setSubmitAttempted(false);
+    createMutation.reset();
     onOpenChange(false);
   };
 
@@ -228,23 +240,33 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
 
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
-            <Label htmlFor="sat-name">Name</Label>
+            <Label htmlFor="sat-name" required>
+              Name
+            </Label>
             <Input
               id="sat-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="EU West Production"
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? "sat-name-error" : undefined}
             />
+            <FormError id="sat-name-error">{nameError}</FormError>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="sat-region">Region</Label>
+            <Label htmlFor="sat-region" required>
+              Region
+            </Label>
             <Input
               id="sat-region"
               value={region}
               onChange={(e) => setRegion(e.target.value)}
               placeholder="eu-west-1"
+              aria-invalid={regionError ? true : undefined}
+              aria-describedby={regionError ? "sat-region-error" : undefined}
             />
+            <FormError id="sat-region-error">{regionError}</FormError>
             <p className="text-xs text-muted-foreground">
               A descriptive identifier for the geographic location, e.g.
               &quot;eu-west-1&quot;, &quot;us-east-2&quot;, or
@@ -253,11 +275,12 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
           </div>
         </div>
 
+        <FormError>{saveError}</FormError>
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={createMutation.isPending}>
+          <Button onClick={() => handleSubmit()} disabled={createMutation.isPending}>
             {createMutation.isPending ? "Creating..." : "Create satellite"}
           </Button>
         </DialogFooter>

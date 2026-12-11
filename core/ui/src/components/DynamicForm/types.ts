@@ -281,11 +281,18 @@ export interface DynamicFormProps {
    * stay invalid. Drives both the validity boolean and the inline errors.
    */
   keepExistingSecretFields?: string[];
+  /** Prefix of field DOM ids. Set it when a page shows several forms. */
+  idPrefix?: string;
 }
 
 /** Props for the FormField component */
 export interface FormFieldProps {
   id: string;
+  /**
+   * The property key of the field in its object (`retentionDays`). Lets the
+   * renderer read the unit a plain time-keyed number is stored in.
+   */
+  fieldKey?: string;
   label: string;
   propSchema: JsonSchemaProperty;
   value: unknown;

@@ -11,6 +11,7 @@ import { secretUsageSchema } from "./usage";
 import {
   backendConfigDtoSchema,
   setBackendConfigInputSchema,
+  testBackendInputSchema,
   testBackendResultSchema,
 } from "./backend-config";
 
@@ -215,7 +216,7 @@ export const secretsContract = {
 
   /**
    * Record that a secret was rotated OUTSIDE Checkstack (read-through
-   * backends such as Vault, where values change in the external store).
+   * backends, where values change in the external store).
    * Stamps Checkstack's `rotatedAt` to now; never touches the value.
    */
   markSecretRotated: proc({
@@ -235,7 +236,7 @@ export const secretsContract = {
     ai: {
       effect: "mutate",
       description:
-        "Record that a secret was rotated outside Checkstack (for example directly in Vault), resetting its rotation clock. Use only after the value was actually changed in the external store.",
+        "Record that a secret was rotated outside Checkstack (for example directly in an external secret store), resetting its rotation clock. Use only after the value was actually changed in the external store.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -293,7 +294,7 @@ export const secretsContract = {
     ai: {
       effect: "read",
       description:
-        "Get which secrets backend is active (local or Vault), which are available, whether secrets are writable and the result of the last connectivity check. Contains no credentials.",
+        "Get which secrets backend is active, every available backend with the JSON Schema of its connection config, whether secrets are writable, the stored connection values (managers only, never credentials) and the result of the last connectivity check.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.read],
@@ -301,29 +302,32 @@ export const secretsContract = {
   }).output(backendConfigDtoSchema),
 
   /**
-   * Select the active backend and (for Vault) configure the connection.
-   * The Vault auth credential is write-only — accepted here, stored
-   * encrypted, never returned. Platform-wide, so global manage only.
+   * Select the active backend and configure its connection. Secret fields
+   * are write-only: accepted here, stored encrypted, never returned.
+   * Platform-wide, so global manage only.
    */
   setBackendConfig: proc({
     docs: {
       summary: "Choose and configure the secrets backend",
       sideEffects: [
-        "Configures the target backend first (for example Vault address and credentials), then makes it the active one.",
+        "Configures the target backend first (its connection settings and credentials), then makes it the active one.",
       ],
       notes: [
         "Existing secrets are not migrated between backends.",
         "Run `testBackend` to check connectivity afterwards.",
       ],
       errors: [
-        { code: "BAD_REQUEST", when: "The backend is not registered or cannot be configured." },
+        { code: "BAD_REQUEST", when: "The backend is not registered, cannot be configured, or the config is invalid (every issue is listed with its field)." },
       ],
       idempotent: true,
     },
     ai: {
       effect: "mutate",
       description:
-        "Select the active secrets backend and, for Vault, its connection settings. The Vault credential is write-only. Read the current setup with {{tool:secrets.getBackendConfig}} first.",
+        "Select the active secrets backend and set its connection config. Read the backends, their config schema and the current setup with {{tool:secrets.getBackendConfig}} first, and check a draft with {{tool:secrets.testBackend}}. Credentials are write-only.",
+      preview: {
+        summary: "Use the {input.activeBackend} secrets backend.",
+      },
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -345,29 +349,21 @@ export const secretsContract = {
       ],
       notes: [
         "Defaults to the active backend. A backend with no external connectivity always reports ok.",
+        "With `config` it is a dry run of a draft: the draft is validated (every issue with its field) and, when the backend can, connected to; nothing is saved and the last check is not recorded.",
       ],
       idempotent: true,
     },
     ai: {
       effect: "read",
       description:
-        "Check connectivity and authentication for a secrets backend (the active one by default). Returns status only and records it as the last check.",
+        "Check connectivity and authentication for a secrets backend (the active one by default). Returns status only and records it as the last check. Pass a draft `config` to validate and test it before saving with {{tool:secrets.setBackendConfig}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "global" },
   })
-    .input(
-      z.object({
-        backend: z
-          .string()
-          .min(1)
-          .max(100)
-          .optional()
-          .describe("Backend id to test. Defaults to the active backend."),
-      }),
-    )
+    .input(testBackendInputSchema)
     .output(testBackendResultSchema),
 };
 

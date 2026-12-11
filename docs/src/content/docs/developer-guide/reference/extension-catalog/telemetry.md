@@ -75,46 +75,6 @@ createSlotExtension(SignalsExplorerTabSlot, {
 });
 ```
 
-### `plugin.telemetry.source-config`
-
-Slot for a source type to replace the schema-driven config form with a bespoke editor. The generic editor renders DynamicForm from the type's serialized config schema; a filler whose METADATA `sourceTypeId` matches the instance's source type takes over the config section instead (the host filters fillers by metadata, so unrelated fillers are never mounted).
-
-- Export: `SourceConfigSlot` from `@checkstack/telemetry-common`
-- Defined in: `core/telemetry-common/src/slots.ts`
-- Context: `{ /** Qualified source type id of the instance being edited. */ sourceTypeId: string; config: Record<string, unknown>; onConfigChange: (config: Record<string, unknown>) => void; disabled?: boolean; }`
-- Metadata: `{ /** Qualified source type id this bespoke editor implements. */ sourceTypeId: string; }`
-
-Context:
-
-```ts
-/** Qualified source type id of the instance being edited. */
-sourceTypeId: string;
-config: Record<string, unknown>;
-onConfigChange: (config: Record<string, unknown>) => void;
-disabled?: boolean;
-```
-
-Metadata:
-
-```ts
-/** Qualified source type id this bespoke editor implements. */
-sourceTypeId: string;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { SourceConfigSlot } from "@checkstack/telemetry-common";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SourceConfigSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: the context type above
-  metadata: { /* the metadata type above */ },
-});
-```
-
 ## Backend extension points
 
 ### `telemetry.deriveTap`

@@ -21,7 +21,7 @@ import {
   type EventBus,
 } from "@checkstack/backend-api";
 import type { ProblemLinkHandle } from "@checkstack/problems-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, field } from "@checkstack/common";
 import {
   catalogResourceTypes,
   CatalogApi,
@@ -39,6 +39,10 @@ import {
   readConsumedArtifact,
 } from "@checkstack/automation-backend";
 import {
+  INCIDENT_SEVERITIES,
+  INCIDENT_SEVERITY_OPTION_LABELS,
+  INCIDENT_STATUS_LABELS,
+  INCIDENT_STATUSES,
   IncidentSeverityEnum,
   IncidentStatusEnum,
   type IncidentLifecycleAction,
@@ -205,9 +209,11 @@ const incidentCreateConfigSchema = z.object({
     .max(200)
     .describe("Incident title shown on the status page and in notifications"),
   description: z.string().max(10_000).optional().describe("Longer explanation of what is affected"),
-  severity: withConfigMeta(IncidentSeverityEnum.describe("How severe the incident is"), {
-    "x-help": {
-      summary: "How bad the incident is: minor, major or critical.",
+  severity: field.enum(INCIDENT_SEVERITIES, {
+    description: "How severe the incident is",
+    labels: INCIDENT_SEVERITY_OPTION_LABELS,
+    help: {
+      summary: "How bad the incident is: informational (minor), major or critical.",
       details:
         "It labels the incident and its notifications. Map it from the event with a template if the trigger carries a severity, otherwise pick a fixed value.",
       example: "major",
@@ -351,34 +357,32 @@ const incidentAddUpdateConfigSchema = z.object({
     .min(1)
     .max(10_000)
     .describe("The update to post on the incident timeline"),
-  statusChange: withConfigMeta(
-    IncidentStatusEnum.describe(
-      "Optionally move the incident to this status with the update",
-    ),
-    {
-      "x-help": {
+  statusChange: field
+    .enum(INCIDENT_STATUSES, {
+      description: "Optionally move the incident to this status with the update",
+      labels: INCIDENT_STATUS_LABELS,
+      help: {
         summary: "Also move the incident to this status. Leave empty to keep the current one.",
         details:
           "Statuses go investigating, identified, fixing, monitoring, resolved. Choosing resolved closes the incident.",
         example: "monitoring",
       },
-    },
-  ).optional(),
+    })
+    .optional(),
 });
 
 const incidentUpdateStatusConfigSchema = z.object({
   incidentId: targetIncidentId,
-  status: withConfigMeta(
-    IncidentStatusEnum.describe("The status to move the incident to"),
-    {
-      "x-help": {
-        summary: "The new status of the incident.",
-        details:
-          "Statuses go investigating, identified, fixing, monitoring, resolved. Choosing resolved closes the incident, like the resolve action.",
-        example: "identified",
-      },
+  status: field.enum(INCIDENT_STATUSES, {
+    description: "The status to move the incident to",
+    labels: INCIDENT_STATUS_LABELS,
+    help: {
+      summary: "The new status of the incident.",
+      details:
+        "Statuses go investigating, identified, fixing, monitoring, resolved. Choosing resolved closes the incident, like the resolve action.",
+      example: "identified",
     },
-  ),
+  }),
   /**
    * Optional accompanying message. Defaults to a generic transition note
    * so the audit trail is never empty.

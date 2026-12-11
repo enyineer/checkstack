@@ -2,6 +2,7 @@ import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
+import { field } from "@checkstack/common";
 import { InMemoryCache } from "./memory-cache";
 
 const configSchema = z.object({
@@ -12,15 +13,16 @@ const configSchema = z.object({
     .max(10_000_000)
     .default(10_000)
     .describe("Maximum number of cache entries before eviction"),
-  sweepIntervalMs: z
-    .number()
-    .int()
-    .min(0)
-    .max(3_600_000)
-    .default(60_000)
-    .describe(
-      "Interval in ms for background sweep of expired entries. Set to 0 to disable.",
-    ),
+  sweepIntervalMs: field
+    .duration({
+      label: "Sweep interval",
+      description:
+        "How often expired entries are swept in the background (stored in milliseconds). Set to 0 to disable.",
+      storedAs: "ms",
+      presets: ["10s", "30s", "1m", "5m"],
+      max: "1h",
+    })
+    .default(60_000),
 });
 
 export type InMemoryCacheConfig = z.infer<typeof configSchema>;

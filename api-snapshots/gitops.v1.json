@@ -32,49 +32,22 @@
     "createProvider": {
       "input": {
         "properties": {
-          "authToken": {
-            "maxLength": 4096,
-            "type": "string"
-          },
-          "baseUrl": {
-            "format": "uri",
-            "maxLength": 2000,
-            "type": "string"
-          },
-          "deletionPolicy": {
-            "enum": [
-              "orphan",
-              "auto"
-            ],
-            "type": "string"
-          },
-          "pathPattern": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "type": "string"
-          },
-          "syncInterval": {
-            "maximum": 86400,
-            "minimum": 60,
-            "type": "integer"
-          },
-          "target": {
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "type": {
-            "enum": [
-              "github",
-              "gitlab"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
           "type",
-          "target",
-          "pathPattern"
+          "config"
         ],
         "type": "object"
       },
@@ -1188,6 +1161,39 @@
         "type": "object"
       }
     },
+    "listProviderTypes": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "id": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "label": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "configSchema"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
     "listProviders": {
       "input": null,
       "operationType": "query",
@@ -1213,6 +1219,9 @@
                 "auto"
               ],
               "type": "string"
+            },
+            "hasAuthToken": {
+              "type": "boolean"
             },
             "id": {
               "maxLength": 255,
@@ -1251,10 +1260,7 @@
               "type": "string"
             },
             "type": {
-              "enum": [
-                "github",
-                "gitlab"
-              ],
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -1264,6 +1270,7 @@
             "target",
             "pathPattern",
             "baseUrl",
+            "hasAuthToken",
             "syncInterval",
             "deletionPolicy",
             "lastSyncAt",
@@ -1449,53 +1456,10 @@
     "updateProvider": {
       "input": {
         "properties": {
-          "data": {
-            "properties": {
-              "authToken": {
-                "anyOf": [
-                  {
-                    "maxLength": 4096,
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "baseUrl": {
-                "anyOf": [
-                  {
-                    "format": "uri",
-                    "maxLength": 2000,
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "deletionPolicy": {
-                "enum": [
-                  "orphan",
-                  "auto"
-                ],
-                "type": "string"
-              },
-              "pathPattern": {
-                "maxLength": 1000,
-                "minLength": 1,
-                "type": "string"
-              },
-              "syncInterval": {
-                "maximum": 86400,
-                "minimum": 60,
-                "type": "integer"
-              },
-              "target": {
-                "maxLength": 500,
-                "minLength": 1,
-                "type": "string"
-              }
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
             },
             "type": "object"
           },
@@ -1507,7 +1471,7 @@
         },
         "required": [
           "id",
-          "data"
+          "config"
         ],
         "type": "object"
       },
