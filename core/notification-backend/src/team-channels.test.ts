@@ -97,12 +97,16 @@ function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
   };
 }
 
+type ListMode = "none" | "off" | "on" | "throws";
+
 function hookStrategy({
   sent,
   digestsSent,
+  listMode = "none",
 }: {
   sent: ErasedNotificationSendContext[];
   digestsSent: string[][];
+  listMode?: ListMode;
 }) {
   const erased = defineNotificationStrategy({
     id: "hook",
@@ -117,6 +121,15 @@ function hookStrategy({
       }),
       describe: ({ address }) => new URL(address.url).host,
       toRecipient: ({ address }) => ({ contact: address.url, userConfig: undefined }),
+      ...(listMode === "none"
+        ? {}
+        : {
+            canList: () => listMode !== "off",
+            list: async ({ query }: { query: string }) => {
+              if (listMode === "throws") throw new Error("missing_scope");
+              return [{ address: { url: `https://hooks.example/${query}` }, label: `#${query}` }];
+            },
+          }),
     },
     async send(context) {
       sent.push(context as unknown as ErasedNotificationSendContext);
@@ -150,7 +163,9 @@ async function setup({
   vouched = [] as string[],
   confirmResult,
   clock = new Date("2026-12-01T12:00:00Z"),
+  listMode,
 }: {
+  listMode?: ListMode;
   clock?: Date;
   enabled?: boolean;
   rows?: Map<unknown, Row[]>;
@@ -160,7 +175,7 @@ async function setup({
 } = {}) {
   const sent: ErasedNotificationSendContext[] = [];
   const digestsSent: string[][] = [];
-  const strategy = hookStrategy({ sent, digestsSent });
+  const strategy = hookStrategy({ sent, digestsSent, listMode });
   const registry = {
     getStrategy: (id: string) => (id === strategy.qualifiedId ? strategy : undefined),
     getStrategies: () => [strategy],
@@ -781,5 +796,38 @@ describe("team channel schedule, digests and Acknowledge", () => {
   it("recipient ids round-trip and never collide with a user id", () => {
     expect(teamChannelIdOfRecipient(teamChannelRecipient("abc"))).toBe("abc");
     expect(teamChannelIdOfRecipient("user-123")).toBeUndefined();
+  });
+});
+
+describe("team destination picker (strategy list)", () => {
+  it("offers search only when the strategy can list with its config", async () => {
+    const on = await (await setup({ listMode: "on" })).service.listStrategies();
+    const off = await (await setup({ listMode: "off" })).service.listStrategies();
+    const none = await (await setup({ listMode: "none" })).service.listStrategies();
+    expect([on[0]?.supportsSearch, off[0]?.supportsSearch, none[0]?.supportsSearch]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("searches, and a failing list is an empty picker, not an error", async () => {
+    const on = await setup({ listMode: "on" });
+    expect(await on.service.search({ strategyQualifiedId: "test.hook", query: "pay" })).toEqual([
+      { address: { url: "https://hooks.example/pay" }, label: "#pay", description: undefined },
+    ]);
+    const off = await setup({ listMode: "off" });
+    expect(await off.service.search({ strategyQualifiedId: "test.hook", query: "pay" })).toEqual([]);
+    const broken = await setup({ listMode: "throws" });
+    expect(await broken.service.search({ strategyQualifiedId: "test.hook", query: "pay" })).toEqual(
+      [],
+    );
+  });
+
+  it("read-only callers get no stored address", async () => {
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [channelRow()]]]);
+    const { service } = await setup({ rows });
+    const [listed] = await service.list({ teamId: "t1", includeAddress: false });
+    expect(listed?.address).toEqual({});
   });
 });

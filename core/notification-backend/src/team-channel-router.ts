@@ -87,7 +87,13 @@ export function createTeamChannelHandlers({
 
     listTeamChannels: os.listTeamChannels.handler(async ({ input, context }) => {
       await teamChannels.authorizeView({ user: context.user, teamId: input.teamId });
-      return teamChannels.list({ teamId: input.teamId });
+      // The stored address prefills a manager's edit; read-only members get
+      // none of it (a webhook URL is a credential even when not marked secret).
+      const { canManage } = await teamChannels.accessOf({
+        user: context.user,
+        teamId: input.teamId,
+      });
+      return teamChannels.list({ teamId: input.teamId, includeAddress: canManage });
     }),
 
     createTeamChannel: os.createTeamChannel.handler(async ({ input, context }) =>

@@ -106,8 +106,9 @@ export const TeamChannelSchema = z.object({
   /** Alerts held for the channel's next digest. */
   pendingCount: z.number().int().min(0),
   /**
-   * The stored address without its secret fields (webhook URLs, tokens), to
-   * prefill an edit. Leave a secret blank on update to keep it.
+   * The stored address without its secret fields (tokens), to prefill an edit.
+   * Leave a secret blank on update to keep it. Empty for a caller who may only
+   * view the team's channels.
    */
   address: z.record(z.string(), z.unknown()),
 });

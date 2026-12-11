@@ -20,6 +20,8 @@ A team channel sends a team's alerts to one shared place, such as the team's Sla
 
 For Backstage, search for the team's group in the picker (it lists the groups of the Backstage catalog) or type its entity ref, for example `group:default/payments`. Backstage delivers each alert, and the code, to the inbox of every member of the group.
 
+For Slack and Discord, a picker lists the workspace's or server's channels when an admin configured the bot (Slack: the bot token with `channels:read`; Discord: the bot token and the server ID). Pick the channel and you need no webhook: the bot posts there, so invite it to the channel first. Without the bot, paste the channel's webhook URL. Microsoft Teams channels use the Webhook type with a Teams Workflows webhook URL.
+
 The channel receives nothing until it is verified. A Slack team channel needs an address like this:
 
 ```json

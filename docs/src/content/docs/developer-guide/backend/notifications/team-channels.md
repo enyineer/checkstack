@@ -38,15 +38,31 @@ export interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>
     query: string;
     logger: Logger;
   }): Promise<NotificationTeamDestinationOption<TTeamAddress>[]>;
+  canList?(args: { strategyConfig: TConfig }): boolean;
   instructions?: string;
+}
+
+export interface NotificationTeamDestinationOption<TTeamAddress> {
+  address: Partial<TTeamAddress>; // merged into what the manager typed
+  label: string;
+  description?: string;
 }
 ```
 
 - Mark credential fields of the address with `secret()`: the full address is encrypted at rest and the channel row keeps only the redacted copy.
-- Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form.
+- Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form. An option fills only the fields it knows (`Partial<TTeamAddress>`); the picker merges them into what the manager typed. Never put a credential (a webhook URL with its token) in an option: every team manager sees it.
+- Implement `canList` when `list` needs admin config (a bot token). Without it the picker is always offered. A `list` that throws is logged and shown as an empty picker.
 - During `send()` for a team, `userId` is `team:<teamId>`. Do not look it up as a user.
 
-Webhook, Slack, Discord, Telegram, email and Backstage serve teams today. Backstage is the reference for `list`: its team address is a group entity ref (`group:<namespace>/<name>`) and the picker searches the catalog's groups (`plugins/notification-backstage-backend/src/catalog.ts`).
+Webhook, Slack, Discord, Telegram, email and Backstage serve teams today. Three of them implement `list`:
+
+| Strategy | Needs | Option fills | Delivery without a webhook |
+| --- | --- | --- | --- |
+| Backstage | the catalog connection | `entityRef` of a group | always (group inbox) |
+| Slack | admin bot token (`channels:read`, `groups:read`) | `channelId` | `chat.postMessage` through the bot |
+| Discord | admin bot token and server ID | `channelId` | `POST /channels/<id>/messages` through the bot |
+
+A Slack or Discord team address is a webhook URL, a channel id, or both; a channel-only address reaches `send()` as `contact = slack-channel:<id>` / `discord-channel:<id>` with no `userConfig`, and is delivered through the bot. Telegram cannot list chats (the Bot API has no "list my chats" call), email and webhook have nothing to list, and Microsoft Teams does not serve team channels: Microsoft Graph does not let an application post to a channel without a signed-in user or a Bot Framework bot. Use the Webhook channel with a Teams Workflows webhook for a Teams channel instead.
 
 A strategy can serve both people and teams. Backstage reaches a person at a proven personal address (`personal`, see [Delivery strategies](/checkstack/developer-guide/backend/notifications/strategies/)) and a team at a group, through the same `send()`: the `contact` is a `user:` ref for a person and a `group:` ref for a team. The two address types are separate generics, `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>`.
 

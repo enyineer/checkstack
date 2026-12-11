@@ -423,6 +423,12 @@ export function createTeamChannelService({
 
   const listStrategies = async (): Promise<TeamChannelStrategy[]> => {
     const strategies = await availableStrategies();
+    const listable = new Map<string, boolean>();
+    await Promise.all(
+      strategies.map(async (strategy) => {
+        listable.set(strategy.qualifiedId, await canListDestinations(strategy));
+      }),
+    );
     return strategies.flatMap((strategy) => {
       const team = strategy.team;
       if (!team) return [];
@@ -434,10 +440,19 @@ export function createTeamChannelService({
           icon: strategy.icon,
           addressSchema: toJsonSchema(team.address.schema),
           instructions: team.instructions,
-          supportsSearch: team.list !== undefined,
+          supportsSearch: listable.get(strategy.qualifiedId) === true,
         },
       ];
     });
+  };
+
+  /** Whether the strategy's picker works with its current admin config. */
+  const canListDestinations = async (strategy: RegisteredNotificationStrategy): Promise<boolean> => {
+    const team = strategy.team;
+    if (!team?.list) return false;
+    if (!team.canList) return true;
+    const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+    return strategyConfig !== undefined && team.canList({ strategyConfig });
   };
 
   const search = async ({
@@ -452,9 +467,17 @@ export function createTeamChannelService({
       (s) => s.qualifiedId === strategyQualifiedId,
     );
     const list = strategy?.team?.list;
-    if (!strategy || !list) return [];
+    if (!strategy || !list || !(await canListDestinations(strategy))) return [];
     const strategyConfig = await strategyService.getStrategyConfig({ strategy });
-    const options = await list({ strategyConfig, query, logger });
+    let options: Awaited<ReturnType<typeof list>>;
+    try {
+      options = await list({ strategyConfig, query, logger });
+    } catch (error) {
+      logger.warn(
+        `[team-channels] ${strategy.qualifiedId} could not list destinations: ${extractErrorMessage(error)}`,
+      );
+      return [];
+    }
     return options.flatMap((option) => {
       const address = z.record(z.string(), z.unknown()).safeParse(option.address);
       return address.success
@@ -577,7 +600,14 @@ export function createTeamChannelService({
     return addressFingerprint(await addressOf({ strategy, channelId: row.id }));
   };
 
-  const list = async ({ teamId }: { teamId: string }): Promise<TeamChannel[]> => {
+  const list = async ({
+    teamId,
+    includeAddress = true,
+  }: {
+    teamId: string;
+    /** Only for callers who may manage the channel (prefills an edit). */
+    includeAddress?: boolean;
+  }): Promise<TeamChannel[]> => {
     const rows = await database
       .select()
       .from(schema.notificationTeamChannels)
@@ -636,7 +666,7 @@ export function createTeamChannelService({
           strategyAvailable: available.has(row.strategyQualifiedId),
           schedule: scheduleOfRow(row),
           pendingCount: pendingBy.get(teamChannelRecipient(row.id)) ?? 0,
-          address: redactedAddressOf(row),
+          address: includeAddress ? redactedAddressOf(row) : {},
         };
       }),
     );
