@@ -220,6 +220,55 @@ createSlotExtension(HealthCheckConfigDetailsSlot, {
 });
 ```
 
+### `plugin.healthcheck.result-viewer`
+
+Custom per-collector result viewers. A collector names a viewer kind on its result contract; the runs viewer and Test now render that collector's result with the HIGHEST-RANKED filler for the kind, then fall back to the generic `ResultViewer`, then Raw. Fillers must handle partial data (parse `value` with the kind's schema) and render on an opaque surface.
+
+- Export: `ResultViewerSlot` from `@checkstack/healthcheck-common`
+- Defined in: `core/healthcheck-common/src/slots.ts`
+- Context: `ResultViewerSlotContext`
+- Metadata: `ResultViewerSlotMetadata`
+
+Context (`ResultViewerSlotContext`):
+
+```ts
+/** Collector entry id (also the envelope section id of its result). */
+entryId: string;
+/** Collector display name. */
+label: string;
+/** The stored result fields (no `_` annotations). Parse before reading. */
+value: Record<string, unknown>;
+/** `inspect` reads; `pick` turns values into "add rule" buttons. */
+mode: "inspect" | "pick";
+/** Pick mode: called with the path (`$.<field>`) and value of a click. */
+onPick?: (pick: { sectionId: string; path: string; value: unknown; label?: string }) => void;
+/** Paths (`$.<field>`) a failing rule points at, for marking. */
+failingPaths: ReadonlyArray<string>;
+```
+
+Metadata (`ResultViewerSlotMetadata`):
+
+```ts
+/** The `ResultViewerKind` id this filler renders (e.g. "tlsCertificateChain"). */
+viewerKind: string;
+/** Higher wins when several fillers render the same kind (default 0). */
+rank?: number;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { ResultViewerSlot } from "@checkstack/healthcheck-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(ResultViewerSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: ResultViewerSlotContext
+  metadata: { /* ResultViewerSlotMetadata */ },
+});
+```
+
 ### `plugin.healthcheck.run-detail-extras`
 
 Slot on the run detail panel (single-run view) for other plugins to add per-run actions or context - e.g. tracestream-frontend contributes a "View trace" jump when a collector recorded a `traceId` for the run (use `extractRunTraceIds` from this package to read them). Fillers MUST self-hide (render null) when they have nothing to offer for the run; the host mounts every filler for every run.

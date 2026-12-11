@@ -405,7 +405,8 @@
   ],
   "core/satellite-backend/src/hooks.ts": [
    "satellite.capabilityConfigChanged",
-   "satellite.removed"
+   "satellite.removed",
+   "satellite.testRunRequested"
   ],
   "core/automation-backend/src/hooks.ts": [
    "automation.run.announced"

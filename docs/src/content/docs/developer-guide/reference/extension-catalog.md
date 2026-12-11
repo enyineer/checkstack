@@ -66,6 +66,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `healthcheck.diagram` (`@checkstack/healthcheck-frontend`): Extension slot for custom health check diagrams.
 - `healthcheck.editor.config-options-resolver` (`@checkstack/healthcheck-frontend`): Contribution point for health-check-editor dropdown resolvers.
 - `plugin.healthcheck.config-details` (`@checkstack/healthcheck-common`): Slot for read-only metadata on a health-check configuration's detail/history view.
+- `plugin.healthcheck.result-viewer` (`@checkstack/healthcheck-common`): Custom per-collector result viewers.
 - `plugin.healthcheck.run-detail-extras` (`@checkstack/healthcheck-common`): Slot on the run detail panel (single-run view) for other plugins to add per-run actions or context - e.g. tracestream-frontend contributes a "View trace" jump when a collector recorded a `traceId` for the run (use `extractRunTraceIds` from this package to read them).
 
 ### [incident](/checkstack/developer-guide/reference/extension-catalog/incident/)

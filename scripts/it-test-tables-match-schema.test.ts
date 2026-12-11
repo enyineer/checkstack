@@ -29,6 +29,8 @@ const LEGACY_SHAPE_TESTS: Record<string, string> = {
     "creates ad-hoc tables to exercise online index builds, not a plugin schema",
   "core/healthcheck-backend/src/recovery-seconds-migration.it.test.ts":
     "builds the pre-0025 assignment columns to test the minSuccessCount -> recovery time data migration",
+  "core/healthcheck-backend/src/assertion-v2-migration.it.test.ts":
+    "builds the pre-0026 collectors column to test the assertion model v2 data migration",
 };
 
 interface HandTable {

@@ -37,6 +37,7 @@ import {
 import { flattenVisible, allContainerPaths } from "./tree.logic";
 import type { ResultHighlight } from "./highlights.logic";
 import type { ResultPick, ResultViewerMode } from "./types";
+import { TableScroller } from "../TableScroller/TableScroller";
 
 /** Imperative handle the viewer uses for its shortcuts. */
 export interface SectionViewHandle {
@@ -73,7 +74,10 @@ function TextLines({
   label: string;
   className?: string;
 }) {
-  const indexed = useMemo(() => lines.map((text, index) => ({ text, index })), [lines]);
+  const indexed = useMemo(
+    () => lines.map((text, index) => ({ text, index })),
+    [lines],
+  );
   return (
     <div
       role="region"
@@ -88,11 +92,15 @@ function TextLines({
         items={indexed}
         getKey={({ item }) => String(item.index)}
         estimateSize={() => 18}
-        scrollToIndex={activeLine !== undefined && activeLine >= 0 ? activeLine : undefined}
+        scrollToIndex={
+          activeLine !== undefined && activeLine >= 0 ? activeLine : undefined
+        }
         focusable={false}
         className="max-h-[32rem]"
         renderItem={({ item }) => {
-          const matched = needle ? item.text.toLowerCase().includes(needle) : false;
+          const matched = needle
+            ? item.text.toLowerCase().includes(needle)
+            : false;
           return (
             <div
               className={cn(
@@ -101,10 +109,15 @@ function TextLines({
                 item.index === activeLine && "bg-status-info/20",
               )}
             >
-              <span className="w-10 shrink-0 select-none text-right text-muted-foreground" aria-hidden>
+              <span
+                className="w-10 shrink-0 select-none text-right text-muted-foreground"
+                aria-hidden
+              >
                 {item.index + 1}
               </span>
-              <span className="text-foreground">{item.text === "" ? " " : item.text}</span>
+              <span className="text-foreground">
+                {item.text === "" ? " " : item.text}
+              </span>
             </div>
           );
         }}
@@ -176,7 +189,9 @@ const TreeWithFilter = forwardRef<
     mode: ResultViewerMode;
     onPick?: (pick: ResultPick) => void;
     highlights?: ReadonlyMap<string, ResultHighlight>;
-    describePath?: (path: string) => { label?: string; unit?: string } | undefined;
+    describePath?: (
+      path: string,
+    ) => { label?: string; unit?: string } | undefined;
   }
 >(function TreeWithFilter(props, ref) {
   const treeRef = useRef<ResultTreeHandle>(null);
@@ -191,14 +206,20 @@ const TreeWithFilter = forwardRef<
     if (filter.kind !== "text") return [];
     // Text search runs over every node (expanded or not).
     return textMatchRows({
-      rows: flattenVisible({ value: props.value, expanded: allContainerPaths({ value: props.value }) }),
+      rows: flattenVisible({
+        value: props.value,
+        expanded: allContainerPaths({ value: props.value }),
+      }),
       needle: filter.needle,
     });
   }, [filter, props.value]);
   const allRows = useMemo(
     () =>
       filter.kind === "text"
-        ? flattenVisible({ value: props.value, expanded: allContainerPaths({ value: props.value }) })
+        ? flattenVisible({
+            value: props.value,
+            expanded: allContainerPaths({ value: props.value }),
+          })
         : [],
     [filter.kind, props.value],
   );
@@ -225,7 +246,11 @@ const TreeWithFilter = forwardRef<
       return;
     }
     if (filter.kind === "text") {
-      const next = stepMatch({ matches: textMatches.map((_, i) => i), current: matchIndex, backwards });
+      const next = stepMatch({
+        matches: textMatches.map((_, i) => i),
+        current: matchIndex,
+        backwards,
+      });
       setMatchIndex(next);
       const row = allRows[textMatches[next] ?? -1];
       if (row) treeRef.current?.focusPath(row.path);
@@ -279,7 +304,9 @@ const SearchableText = forwardRef<
     () => (needle ? textMatchLines({ lines, needle }) : []),
     [lines, needle],
   );
-  useImperativeHandle(ref, () => ({ focusFilter: () => inputRef.current?.focus() }));
+  useImperativeHandle(ref, () => ({
+    focusFilter: () => inputRef.current?.focus(),
+  }));
   return (
     <div className="flex flex-col gap-2">
       {banner && <TruncationBanner text={banner} />}
@@ -290,13 +317,31 @@ const SearchableText = forwardRef<
           setQuery(next);
           setMatchIndex(-1);
         }}
-        summary={needle ? filterSummary({ filter: { kind: "text", needle }, textMatches: matches.length }) : undefined}
+        summary={
+          needle
+            ? filterSummary({
+                filter: { kind: "text", needle },
+                textMatches: matches.length,
+              })
+            : undefined
+        }
         onStep={(backwards) =>
-          setMatchIndex(stepMatch({ matches: matches.map((_, i) => i), current: matchIndex, backwards }))
+          setMatchIndex(
+            stepMatch({
+              matches: matches.map((_, i) => i),
+              current: matchIndex,
+              backwards,
+            }),
+          )
         }
         placeholder="Search text"
       />
-      <TextLines lines={lines} needle={needle || undefined} activeLine={matches[matchIndex]} label={label} />
+      <TextLines
+        lines={lines}
+        needle={needle || undefined}
+        activeLine={matches[matchIndex]}
+        label={label}
+      />
     </div>
   );
 });
@@ -332,7 +377,10 @@ export const BodySectionView = forwardRef<
     highlights?: ReadonlyMap<string, ResultHighlight>;
     forceRaw?: boolean;
   }
->(function BodySectionView({ section, viewerId, mode, onPick, highlights, forceRaw }, ref) {
+>(function BodySectionView(
+  { section, viewerId, mode, onPick, highlights, forceRaw },
+  ref,
+) {
   const tooBig = prefersRaw({ byteLength: section.text.length });
   const [renderAnyway, setRenderAnyway] = useState(false);
   const wantsTree = !section.binary && (!tooBig || renderAnyway);
@@ -343,9 +391,11 @@ export const BodySectionView = forwardRef<
   });
   const parsed = state.status === "ready" ? state.parsed : undefined;
   const treeable = parsed !== undefined && parsed.format !== "text";
-  const nodeHeavy = treeable && prefersRaw({ byteLength: 0, nodeCount: parsed.nodeCount });
+  const nodeHeavy =
+    treeable && prefersRaw({ byteLength: 0, nodeCount: parsed.nodeCount });
   const [bodyMode, setBodyMode] = useState<BodyMode | undefined>();
-  const defaultMode: BodyMode = treeable && (!nodeHeavy || renderAnyway) ? "tree" : "raw";
+  const defaultMode: BodyMode =
+    treeable && (!nodeHeavy || renderAnyway) ? "tree" : "raw";
   const effectiveMode: BodyMode = forceRaw ? "raw" : (bodyMode ?? defaultMode);
   const innerRef = useRef<SectionViewHandle>(null);
   useImperativeHandle(ref, () => ({
@@ -360,8 +410,15 @@ export const BodySectionView = forwardRef<
     focusFilter: () => innerRef.current?.focusFilter?.(),
   }));
 
-  const banner = truncationNotice({ truncatedAt: section.truncatedAt, byteLength: section.byteLength });
-  const pretty = useMemoPretty({ parsed, text: section.text, enabled: effectiveMode === "pretty" });
+  const banner = truncationNotice({
+    truncatedAt: section.truncatedAt,
+    byteLength: section.byteLength,
+  });
+  const pretty = useMemoPretty({
+    parsed,
+    text: section.text,
+    enabled: effectiveMode === "pretty",
+  });
 
   if (section.binary) {
     return <BinaryView section={section} banner={banner} />;
@@ -377,12 +434,16 @@ export const BodySectionView = forwardRef<
           size="sm"
           options={[
             ...(treeable ? [{ value: "tree" as const, label: "Tree" }] : []),
-            ...(treeable ? [{ value: "pretty" as const, label: "Pretty" }] : []),
+            ...(treeable
+              ? [{ value: "pretty" as const, label: "Pretty" }]
+              : []),
             { value: "raw" as const, label: "Raw" },
           ]}
         />
         {section.contentType && (
-          <span className="font-mono text-xs text-muted-foreground">{section.contentType}</span>
+          <span className="font-mono text-xs text-muted-foreground">
+            {section.contentType}
+          </span>
         )}
         {parsed?.format === "text" && "error" in parsed && parsed.error && (
           <span className="text-xs text-muted-foreground">{parsed.error}</span>
@@ -390,14 +451,22 @@ export const BodySectionView = forwardRef<
       </div>
       {(tooBig || nodeHeavy) && !renderAnyway && (
         <div className="flex items-center gap-2 rounded border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
-          This body is large ({formatBytes(section.byteLength)}), so it opens as raw text.
-          <Button size="sm" variant="secondary" onClick={() => setRenderAnyway(true)}>
+          This body is large ({formatBytes(section.byteLength)}), so it opens as
+          raw text.
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setRenderAnyway(true)}
+          >
             Render as tree anyway
           </Button>
         </div>
       )}
       {state.status === "parsing" && effectiveMode === "tree" ? (
-        <div role="status" className="h-40 rounded border border-border bg-surface-inset p-3 text-xs text-muted-foreground">
+        <div
+          role="status"
+          className="h-40 rounded border border-border bg-surface-inset p-3 text-xs text-muted-foreground"
+        >
           Parsing {formatBytes(section.byteLength)}…
         </div>
       ) : effectiveMode === "tree" && treeable ? (
@@ -449,20 +518,32 @@ function useMemoPretty({
   }, [parsed, text, enabled]);
 }
 
-function BinaryView({ section, banner }: { section: ResultBodySection; banner?: string }) {
-  const rows = useMemo(() => hexPreview({ bytes: base64ToBytes(section.text) }), [section.text]);
+function BinaryView({
+  section,
+  banner,
+}: {
+  section: ResultBodySection;
+  banner?: string;
+}) {
+  const rows = useMemo(
+    () => hexPreview({ bytes: base64ToBytes(section.text) }),
+    [section.text],
+  );
   return (
     <div className="flex flex-col gap-2">
       {banner && <TruncationBanner text={banner} />}
       <p className="text-xs text-muted-foreground">
-        Binary content ({section.contentType ?? "unknown type"}, {formatBytes(section.byteLength)}).
-        It is not rendered as text. First {Math.min(256, section.byteLength)} bytes:
+        Binary content ({section.contentType ?? "unknown type"},{" "}
+        {formatBytes(section.byteLength)}). It is not rendered as text. First{" "}
+        {Math.min(256, section.byteLength)} bytes:
       </p>
       <pre
         aria-label="Hex preview"
         className="overflow-x-auto rounded border border-border bg-surface-inset p-2 font-mono text-xs text-foreground"
       >
-        {rows.map((row) => `${row.offset}  ${row.hex.padEnd(47)}  ${row.ascii}`).join("\n")}
+        {rows
+          .map((row) => `${row.offset}  ${row.hex.padEnd(47)}  ${row.ascii}`)
+          .join("\n")}
       </pre>
     </div>
   );
@@ -481,12 +562,23 @@ export const ValueSectionView = forwardRef<
     onPick?: (pick: ResultPick) => void;
     highlights?: ReadonlyMap<string, ResultHighlight>;
     forceRaw?: boolean;
-    describePath?: (path: string) => { label?: string; unit?: string } | undefined;
+    describePath?: (
+      path: string,
+    ) => { label?: string; unit?: string } | undefined;
   }
 >(function ValueSectionView({ section, forceRaw, ...rest }, ref) {
   const raw = useMemo(() => prettyText(section.value), [section.value]);
-  if (forceRaw) return <SearchableText ref={ref} text={raw} label={section.label} />;
-  return <TreeWithFilter ref={ref} value={section.value} sectionId={section.id} label={section.label} {...rest} />;
+  if (forceRaw)
+    return <SearchableText ref={ref} text={raw} label={section.label} />;
+  return (
+    <TreeWithFilter
+      ref={ref}
+      value={section.value}
+      sectionId={section.id}
+      label={section.label}
+      {...rest}
+    />
+  );
 });
 
 export function HeadersTable({
@@ -500,79 +592,100 @@ export function HeadersTable({
   onPick?: (pick: ResultPick) => void;
   highlights?: ReadonlyMap<string, ResultHighlight>;
 }) {
-  const masked = new Set((section.masked ?? []).map((name) => name.toLowerCase()));
+  const masked = new Set(
+    (section.masked ?? []).map((name) => name.toLowerCase()),
+  );
   const entries = section.entries.toSorted(([a], [b]) =>
     a.toLowerCase().localeCompare(b.toLowerCase()),
   );
   return (
-    <div className="overflow-x-auto rounded border border-border bg-card">
-      <table className="w-full text-left text-xs">
-        <caption className="sr-only">{section.label}</caption>
-        <thead className="bg-surface-inset text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-3 py-1.5 font-medium">Name</th>
-            <th scope="col" className="px-3 py-1.5 font-medium">Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map(([name, value]) => {
-            const path = `$[${JSON.stringify(name.toLowerCase())}]`;
-            const isMasked = masked.has(name.toLowerCase());
-            const highlight = highlights?.get(path);
-            return (
-              <tr key={name} className="border-t border-border">
-                <th scope="row" className="whitespace-nowrap px-3 py-1 font-mono font-normal text-foreground">
-                  {name}
-                </th>
-                <td
-                  className={cn(
-                    "break-all px-3 py-1 font-mono",
-                    highlight?.verdict === "fail" && "underline decoration-status-down decoration-2",
-                  )}
-                >
-                  {mode === "pick" && onPick && !isMasked ? (
-                    <button
-                      type="button"
-                      className="text-left underline decoration-dotted underline-offset-2 hover:bg-hover"
-                      aria-label={`Add rule for header ${name}, value ${JSON.stringify(value)}, text`}
-                      onClick={() =>
-                        onPick({
-                          sectionId: section.id,
-                          path,
-                          value,
-                          label: name,
-                          suggestedOperator: "equals",
-                        })
-                      }
-                    >
-                      {value}
-                    </button>
-                  ) : (
-                    <span className={isMasked ? "text-muted-foreground" : "text-foreground"}>{value}</span>
-                  )}
-                  {isMasked && (
-                    <span className="ml-2 font-sans text-muted-foreground">(masked: sensitive header)</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="overflow-clip rounded border border-border bg-card">
+      <TableScroller label={section.label}>
+        <table className="w-full text-left text-xs">
+          <caption className="sr-only">{section.label}</caption>
+          <thead className="bg-surface-inset text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-3 py-1.5 font-medium">
+                Name
+              </th>
+              <th scope="col" className="px-3 py-1.5 font-medium">
+                Value
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map(([name, value]) => {
+              const path = `$[${JSON.stringify(name.toLowerCase())}]`;
+              const isMasked = masked.has(name.toLowerCase());
+              const highlight = highlights?.get(path);
+              return (
+                <tr key={name} className="border-t border-border">
+                  <th
+                    scope="row"
+                    className="whitespace-nowrap px-3 py-1 font-mono font-normal text-foreground"
+                  >
+                    {name}
+                  </th>
+                  <td
+                    className={cn(
+                      "break-all px-3 py-1 font-mono",
+                      highlight?.verdict === "fail" &&
+                        "underline decoration-status-down decoration-2",
+                    )}
+                  >
+                    {mode === "pick" && onPick && !isMasked ? (
+                      <button
+                        type="button"
+                        className="text-left underline decoration-dotted underline-offset-2 hover:bg-hover"
+                        aria-label={`Add rule for header ${name}, value ${JSON.stringify(value)}, text`}
+                        onClick={() =>
+                          onPick({
+                            sectionId: section.id,
+                            path,
+                            value,
+                            label: name,
+                            suggestedOperator: "equals",
+                          })
+                        }
+                      >
+                        {value}
+                      </button>
+                    ) : (
+                      <span
+                        className={
+                          isMasked ? "text-muted-foreground" : "text-foreground"
+                        }
+                      >
+                        {value}
+                      </span>
+                    )}
+                    {isMasked && (
+                      <span className="ml-2 font-sans text-muted-foreground">
+                        (masked: sensitive header)
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroller>
     </div>
   );
 }
 
-export const StreamView = forwardRef<SectionViewHandle, { section: ResultStreamSection }>(
-  function StreamView({ section }, ref) {
-    const text = useMemo(() => stripAnsi(section.text), [section.text]);
-    return (
-      <SearchableText
-        ref={ref}
-        text={text}
-        label={section.label}
-        banner={truncationNotice({ truncatedAt: section.truncatedAt })}
-      />
-    );
-  },
-);
+export const StreamView = forwardRef<
+  SectionViewHandle,
+  { section: ResultStreamSection }
+>(function StreamView({ section }, ref) {
+  const text = useMemo(() => stripAnsi(section.text), [section.text]);
+  return (
+    <SearchableText
+      ref={ref}
+      text={text}
+      label={section.label}
+      banner={truncationNotice({ truncatedAt: section.truncatedAt })}
+    />
+  );
+});

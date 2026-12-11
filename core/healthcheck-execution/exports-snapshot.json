@@ -3,12 +3,14 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "CollectionVerdict": "type",
       "CollectorOutcome": "interface",
       "HealthCheckCollectionHooks": "interface",
       "HealthCheckCollectionOutcome": "interface",
       "RunHealthCheckCollectionParams": "interface",
       "buildTemplateContext": "function",
-      "runHealthCheckCollection": "function"
+      "runHealthCheckCollection": "function",
+      "worseCollectionVerdict": "function"
     }
   },
   "patterns": []

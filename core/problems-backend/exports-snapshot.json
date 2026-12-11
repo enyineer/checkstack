@@ -19,7 +19,11 @@
       "problemsExtensionPoint": "const"
     },
     "./testing": {
+      "LifecycleDecision": "type",
+      "ProblemRecord": "interface",
       "ProblemsTestExtensionPoint": "type",
+      "applyReport": "function",
+      "applyTimer": "function",
       "createProblemsTestEnv": "function",
       "problemsMigrationsFolder": "const",
       "problemsSchema": "namespace"

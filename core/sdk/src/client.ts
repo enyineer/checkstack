@@ -1110,7 +1110,7 @@ export interface CheckstackClient {
      */
     validateManifest: InferClient<typeof GitOpsApi>["validateManifest"];
   };
-  healthcheck: Omit<InferClient<typeof HealthCheckApi>, "associateSystem" | "createAndAssign" | "createConfiguration" | "deleteConfiguration" | "disassociateSystem" | "getAggregatedHistory" | "getBulkAssignedHealthCheckCounts" | "getBulkHealthState" | "getBulkRunStats" | "getBulkSystemHealthMatrix" | "getBulkSystemHealthStatus" | "getBulkSystemHeartbeat" | "getCollectors" | "getConfiguration" | "getConfigurationAssignments" | "getConfigurations" | "getDetailedAggregatedHistory" | "getDetailedHistory" | "getHealthState" | "getHistory" | "getPlatformNotificationDefaults" | "getRetentionConfig" | "getRunById" | "getRunStats" | "getRunsForAnalysis" | "getStrategies" | "getSystemAssociations" | "getSystemCheckHeartbeats" | "getSystemConfigurations" | "getSystemHealthOverview" | "getSystemHealthStatus" | "pauseConfiguration" | "resolveEnqueueEnvironments" | "resumeConfiguration" | "setPlatformNotificationDefaults" | "testCollectorScript" | "updateConfiguration" | "updateRetentionConfig" | "validateConfiguration"> & {
+  healthcheck: Omit<InferClient<typeof HealthCheckApi>, "associateSystem" | "createAndAssign" | "createConfiguration" | "deleteConfiguration" | "disassociateSystem" | "getAggregatedHistory" | "getBulkAssignedHealthCheckCounts" | "getBulkHealthState" | "getBulkRunStats" | "getBulkSystemHealthMatrix" | "getBulkSystemHealthStatus" | "getBulkSystemHeartbeat" | "getCollectors" | "getConfiguration" | "getConfigurationAssignments" | "getConfigurations" | "getDetailedAggregatedHistory" | "getDetailedHistory" | "getHealthState" | "getHistory" | "getPlatformNotificationDefaults" | "getRetentionConfig" | "getRunById" | "getRunCaptures" | "getRunStats" | "getRunsForAnalysis" | "getStrategies" | "getSystemAssociations" | "getSystemCheckHeartbeats" | "getSystemConfigurations" | "getSystemHealthOverview" | "getSystemHealthStatus" | "pauseConfiguration" | "resolveEnqueueEnvironments" | "resumeConfiguration" | "setPlatformNotificationDefaults" | "testCollectorScript" | "testNow" | "updateConfiguration" | "updateRetentionConfig" | "validateConfiguration"> & {
     /**
      * Assign a health check to a system, or update the assignment.
      * Side effects: Creates or updates the assignment and records it in the configuration change log. When enabled, schedules the recurring run jobs for the system immediately. Recomputes the system's rollup health, emits the assignment-changed hook (satellite sync listens) and broadcasts a realtime refresh.
@@ -1209,6 +1209,10 @@ export interface CheckstackClient {
      */
     getRunById: InferClient<typeof HealthCheckApi>["getRunById"];
     /**
+     * Get the raw response captured for one health-check run (response body, headers).
+     */
+    getRunCaptures: InferClient<typeof HealthCheckApi>["getRunCaptures"];
+    /**
      * Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95).
      */
     getRunStats: InferClient<typeof HealthCheckApi>["getRunStats"];
@@ -1264,6 +1268,10 @@ export interface CheckstackClient {
      * Side effects: Executes the script in the sandbox; nothing is stored.
      */
     testCollectorScript: InferClient<typeof HealthCheckApi>["testCollectorScript"];
+    /**
+     * Run a draft health check once and return its result without saving.
+     */
+    testNow: InferClient<typeof HealthCheckApi>["testNow"];
     /**
      * Change a health check configuration.
      * Side effects: Stores the new version; the response redacts secrets. Records the before and after diff (secrets redacted) in the configuration change log. Drops the per-system health status caches for every system using it and broadcasts a realtime refresh.
