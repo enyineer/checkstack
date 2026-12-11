@@ -94,21 +94,21 @@ describe("the tour model gives each principal the chapters the real UI would", (
     // Regression (UX critic H6): the team-only user was offered Dependencies,
     // Anomalies and SLOs; every "Open it" ended in Access denied because the
     // pages are gated on a global rule the person does not hold.
-    harness.holdTeam({ types: [catalogResourceTypes.system] });
+    harness.holdTeam({ types: [widgetsResourceTypes.widget] });
     registerChapterRoutes({
       chapters: [chapter],
-      gate: { anyRule: [catalogAccess.system.manage] },
+      gate: { anyRule: [widgetsAccess.widget.manage] },
     });
     expect(level(await modelFor())).toBeUndefined();
   });
 
   it("a step whose page the person cannot reach is dropped, the chapter stays", async () => {
-    harness.holdTeam({ types: [catalogResourceTypes.system] });
+    harness.holdTeam({ types: [widgetsResourceTypes.widget] });
     const [first, ...rest] = chapter.covers;
     registerChapterRoutes({
       chapters: [chapter],
       gates: Object.fromEntries(
-        rest.map((route) => [route.id, { anyRule: [catalogAccess.system.manage] }]),
+        rest.map((route) => [route.id, { anyRule: [widgetsAccess.widget.manage] }]),
       ),
     });
     const model = await modelFor();

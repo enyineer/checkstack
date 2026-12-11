@@ -23,6 +23,10 @@ import {
 } from "../core/catalog-backend/src/system-hub/merge.logic.ts";
 import { buildSystemsTableRows } from "../core/catalog-frontend/src/components/systems/systemsTable.logic.ts";
 import { resolveBannerStatus } from "../core/catalog-frontend/src/components/system-hub/outageBanner.logic.ts";
+// The kinds the owning plugins really contribute, so a change to their
+// folding / demotion declarations is caught here too.
+import { CHECK_TRIAGE_KIND } from "../core/healthcheck-backend/src/triage/issue-source.ts";
+import { INCIDENT_TRIAGE_KIND } from "../core/incident-backend/src/triage-source.ts";
 
 const SYSTEM = "jellyfin";
 const NOW = new Date("2026-12-11T12:00:00Z");
@@ -37,7 +41,7 @@ interface Scenario {
 
 const DOWN_CHECK: SourceDrafts = {
   sourceId: "healthcheck",
-  kind: "check",
+  kind: CHECK_TRIAGE_KIND,
   drafts: [{ systemId: SYSTEM, dedupeKey: "https", severity: "error", title: "HTTPS" }],
 };
 
@@ -46,7 +50,7 @@ const incident = (
   status: StatusKind | undefined,
 ): SourceDrafts => ({
   sourceId: "incident",
-  kind: "incident",
+  kind: INCIDENT_TRIAGE_KIND,
   drafts: [{ systemId: SYSTEM, dedupeKey: "inc-12", severity, title: "INC-12", status }],
 });
 
