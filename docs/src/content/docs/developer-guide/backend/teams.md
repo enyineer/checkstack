@@ -776,7 +776,14 @@ fixed delegation - there is no recursive resource hierarchy.
 > `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, dependency
 > `getBulkWarnings`) is `parentRecord` on `catalog.system`; `record` would check
 > system ids against the rule's own type, which nobody can hold a grant on.
-> This is enforced by the conformance test in
+> The same holds for a single id: `getAggregatedHistory` (one check on one
+> system) is `parent` on `catalog.system` with `idParam: "systemId"`.
+> A mode that checks the rule's OWN type (`id`, `record`, `listFilter`, `bulk`,
+> `type`, `create`) needs a rule from `defineResource`: a standalone
+> `defineAccessRule` rule (such as `healthcheck.status`) names a type no grant
+> is keyed on. An id parameter named after another team-scoped type (a
+> `systemId` under an incident rule) belongs to `parent` / `parentRecord`.
+> Both are enforced by the conformance test in
 > `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`.
 
 #### Paginated lists (`listFilter`)

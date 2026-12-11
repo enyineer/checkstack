@@ -3,6 +3,7 @@ import type { AuthService, AuthUser } from "@checkstack/backend-api";
 import {
   resolveStatusRunFilter,
   resolveStatusRunFilterForCaller,
+  statusRunFilterAllows,
 } from "./status-run-access";
 
 /**
@@ -203,5 +204,24 @@ describe("resolveStatusRunFilterForCaller", () => {
       candidateConfigurationIds: configs,
     });
     expect(filter).toEqual({ systemIds: [], configurationIds: [] });
+  });
+});
+
+describe("statusRunFilterAllows (getAggregatedHistory's single slice)", () => {
+  const slice = { systemId: "s1", configurationId: "c1" };
+  test("an unrestricted filter allows it", () => {
+    expect(statusRunFilterAllows({ filter: {}, ...slice })).toBe(true);
+  });
+  test("a filter that keeps both ids allows it", () => {
+    expect(
+      statusRunFilterAllows({
+        filter: { systemIds: ["s1"], configurationIds: ["c1"] },
+        ...slice,
+      }),
+    ).toBe(true);
+  });
+  test("a filter that drops the configuration or the system refuses it", () => {
+    expect(statusRunFilterAllows({ filter: { configurationIds: [] }, ...slice })).toBe(false);
+    expect(statusRunFilterAllows({ filter: { systemIds: ["s2"] }, ...slice })).toBe(false);
   });
 });

@@ -49,6 +49,7 @@ import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
   resolveStatusRunFilterForCaller,
+  statusRunFilterAllows,
   type StatusRunFilter,
 } from "./status-run-access";
 import { runCollectorScriptTest } from "./collector-script-test";
@@ -1000,7 +1001,26 @@ export const createHealthCheckRouter = (opts: {
       }),
     ),
 
-    getAggregatedHistory: os.getAggregatedHistory.handler(async ({ input }) => {
+    getAggregatedHistory: os.getAggregatedHistory.handler(async ({ input, context }) => {
+      // The middleware authorized the system; a team-private configuration
+      // additionally needs a grant (the same rule as getHistory's rows).
+      const filter = await resolveStatusRunFilterForCaller({
+        auth: context.auth,
+        user: context.user,
+        candidateSystemIds: [input.systemId],
+        candidateConfigurationIds: [input.configurationId],
+      });
+      if (
+        !statusRunFilterAllows({
+          filter,
+          systemId: input.systemId,
+          configurationId: input.configurationId,
+        })
+      ) {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Access denied to this health check's history",
+        });
+      }
       return service.getAggregatedHistory(input, {
         includeAggregatedResult: false,
       });

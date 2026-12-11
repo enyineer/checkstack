@@ -33,6 +33,8 @@ interface InstanceAccess {
   by: string;
   /** `id` */
   param?: string;
+  /** `record` */
+  key?: string;
   /** `parent` / `parentRecord` */
   type?: string;
   /** `create` */
@@ -42,7 +44,13 @@ interface InstanceAccess {
   idsParam?: string;
 }
 interface ProcMeta {
-  access?: Array<{ resource: string; pluginId: string }>;
+  access?: Array<{
+    resource: string;
+    pluginId: string;
+    qualifiedId?: string;
+    /** Set on rules minted by `defineResource` (a team-scopable type). */
+    teamScopable?: boolean;
+  }>;
   instanceAccess?: InstanceAccess;
   deletes?: { resourceType: string; idParam?: string; resultsKey?: string };
 }
@@ -135,6 +143,88 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
       });
     }
     expect(validationErrors).toEqual([]);
+  });
+
+  // Modes that authorize against the RULE'S OWN resource type: the ids they
+  // check are looked up as grants on `<rule.pluginId>.<rule.resource>`.
+  const OWN_TYPE_MODES = new Set(["id", "record", "listFilter", "bulk", "type", "create"]);
+
+  it("a procedure scoped on its rule's own type uses a team-scopable rule (defineResource)", () => {
+    // A standalone rule (`defineAccessRule`, e.g. `healthcheck.status`) keys
+    // grants on a type nobody can hold a grant on: team-grant holders are
+    // refused and privacy markers on the real type are never consulted.
+    // `getAggregatedHistory` once checked configuration ids against
+    // `healthcheck.healthcheck.status` this way. Scope such a read on the
+    // object it is about instead (`parent` / `parentRecord`).
+    const bad: string[] = [];
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        const meta = procMeta(proc);
+        const ia = meta?.instanceAccess;
+        if (!ia || !OWN_TYPE_MODES.has(ia.by)) continue;
+        for (const rule of meta?.access ?? []) {
+          if (rule.teamScopable !== true) {
+            bad.push(
+              `${file} :: ${name} (${ia.by}) -> ${rule.qualifiedId ?? `${rule.pluginId}.${rule.resource}`} is not a defineResource rule`,
+            );
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("an id / record / bulk param named after another team-scoped type is not checked against the rule's type", () => {
+    // `{ by: "id", param: "systemId" }` under an incident rule would look the
+    // SYSTEM id up as an incident grant: a mismatch that refuses every team
+    // holder. Such ids belong to `parent` / `parentRecord` on that type.
+    const definedTypes = new Set<string>();
+    for (const { contract } of contracts) {
+      for (const proc of Object.values(contract)) {
+        for (const rule of procMeta(proc)?.access ?? []) {
+          if (rule.teamScopable) definedTypes.add(`${rule.pluginId}.${rule.resource}`);
+        }
+      }
+    }
+    // noun -> types, e.g. "system" -> {catalog.system}; "stream" names one
+    // type per stream plugin, so a "streamId" is fine under any of them.
+    const typesByNoun = new Map<string, Set<string>>();
+    for (const type of definedTypes) {
+      const noun = type.slice(type.indexOf(".") + 1);
+      const types = typesByNoun.get(noun) ?? new Set<string>();
+      types.add(type);
+      typesByNoun.set(noun, types);
+    }
+    expect([...(typesByNoun.get("system") ?? [])]).toEqual(["catalog.system"]);
+
+    const nounOf = (param: string): string | undefined => {
+      const last = param.split(".").at(-1) ?? param;
+      const match = /^(.+?)Ids?$/.exec(last);
+      return match?.[1]?.toLowerCase();
+    };
+    const bad: string[] = [];
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        const meta = procMeta(proc);
+        const ia = meta?.instanceAccess;
+        if (!ia) continue;
+        const param =
+          ia.by === "id" ? ia.param : ia.by === "bulk" ? ia.idsParam : ia.by === "record" ? ia.key : undefined;
+        if (!param) continue;
+        const noun = nounOf(param);
+        const namedTypes = noun ? typesByNoun.get(noun) : undefined;
+        if (!namedTypes) continue;
+        for (const rule of meta?.access ?? []) {
+          const ruleType = `${rule.pluginId}.${rule.resource}`;
+          if (!namedTypes.has(ruleType)) {
+            bad.push(
+              `${file} :: ${name} (${ia.by} "${param}") checks ${[...namedTypes].join("/")} ids as ${ruleType} grants`,
+            );
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it("every parent / create.parent / create.alsoAcceptCreatorOf type is team-scoped somewhere", () => {

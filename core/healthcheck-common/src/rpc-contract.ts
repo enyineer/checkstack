@@ -1352,8 +1352,23 @@ export const healthCheckContract = {
     },
     userType: "public",
     access: [healthCheckAccess.status],
-    // Scoped to a specific health-check configuration by its own id.
-    instanceAccess: { by: "id", param: "configurationId" },
+    // A slice of ONE system's status data: scoped on the system, like the
+    // other per-system status reads. (`by: "id"` on `configurationId` checked
+    // configuration ids against `healthcheck.healthcheck.status`, a type no
+    // grant is ever keyed on: team-grant holders were refused and a
+    // team-private system was not protected.)
+    instanceAccess: {
+      by: "parent",
+      type: catalogResourceTypes.system,
+      action: "read",
+      idParam: "systemId",
+    },
+    // Handler-enforced (status-run-access.ts + its test).
+    accessNote: {
+      summary:
+        "a team-private configuration is denied unless the caller holds a " +
+        "team grant on it (the same row rule as runHistory).",
+    },
   })
     .input(
       z.object({

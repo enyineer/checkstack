@@ -67,6 +67,23 @@ export function resolveStatusRunFilter({
   return filter;
 }
 
+/** PURE: whether a resolved filter lets one (system, configuration) slice through. */
+export function statusRunFilterAllows({
+  filter,
+  systemId,
+  configurationId,
+}: {
+  filter: StatusRunFilter;
+  systemId: string;
+  configurationId: string;
+}): boolean {
+  return (
+    (filter.systemIds === undefined || filter.systemIds.includes(systemId)) &&
+    (filter.configurationIds === undefined ||
+      filter.configurationIds.includes(configurationId))
+  );
+}
+
 /** Whether a rule set grants global `catalog.system` read. */
 export function hasGlobalSystemRead(rules: readonly string[]): boolean {
   return isRuleGranted({ granted: rules, rule: SYSTEM_READ_RULE });
