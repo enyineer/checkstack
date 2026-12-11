@@ -357,6 +357,7 @@ describe("formatReport", () => {
             suggestions: ["/catalog"],
           },
         ],
+        documentedRedirects: 0,
       },
       phrases: [],
       phraseProblems: undefined,

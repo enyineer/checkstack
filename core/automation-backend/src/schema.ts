@@ -10,7 +10,10 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { RunSubject } from "@checkstack/automation-common";
+import type {
+  AutomationDefinition,
+  RunSubject,
+} from "@checkstack/automation-common";
 
 /**
  * Automations — top-level entity. The `definition` column holds the full
@@ -33,10 +36,12 @@ export const automations = pgTable(
     group: text("group"),
     /** "enabled" | "disabled" */
     status: text("status").notNull().default("enabled"),
-    /** Validated AutomationDefinition (zod-checked on write). */
-    definition: jsonb("definition")
-      .notNull()
-      .$type<Record<string, unknown>>(),
+    /**
+     * An AutomationDefinition: zod-checked on write, and re-parsed on read
+     * (`AutomationDefinitionSchema`) because stored JSON may predate a schema
+     * change.
+     */
+    definition: jsonb("definition").notNull().$type<AutomationDefinition>(),
     /**
      * Id of the application (service account) this automation runs as. Every
      * data-access call an action makes authenticates as this bounded identity.

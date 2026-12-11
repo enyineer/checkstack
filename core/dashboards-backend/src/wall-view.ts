@@ -1,5 +1,9 @@
 import type { AuthUser } from "@checkstack/backend-api";
-import { resolveTimeRange, type AccessRule } from "@checkstack/common";
+import {
+  resolveTimeRange,
+  type AccessRule,
+  toRecord,
+} from "@checkstack/common";
 import {
   DASHBOARD_WALL_VIEW,
   DASHBOARD_WIDGET_PANEL_TYPE,
@@ -428,7 +432,7 @@ export function createDashboardWallView(
       return {
         state: "ok",
         title: dashboard.title,
-        payload: payload as unknown as Record<string, unknown>,
+        payload: toRecord(payload),
       };
     },
   };

@@ -13,7 +13,10 @@ import {
   parseStoredConfig,
   type Logger,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  toRecord,
+} from "@checkstack/common";
 import { pluginConfigs } from "../schema";
 import { rootLogger } from "../logger";
 
@@ -248,13 +251,13 @@ export class ConfigServiceImpl implements ConfigService {
       .values({
         pluginId: this.pluginId,
         configId,
-        data: versionedRecord as unknown as Record<string, unknown>,
+        data: toRecord(versionedRecord),
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
         target: [pluginConfigs.pluginId, pluginConfigs.configId],
         set: {
-          data: versionedRecord as unknown as Record<string, unknown>,
+          data: toRecord(versionedRecord),
           updatedAt: new Date(),
         },
       });

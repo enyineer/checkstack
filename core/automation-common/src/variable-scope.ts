@@ -34,6 +34,7 @@
  * references to undeclared variables).
  */
 import type { Expr } from "@checkstack/template-engine";
+import { toRecord } from "@checkstack/common";
 import { parseCondition } from "@checkstack/template-engine";
 import type {
   ActionInfo,
@@ -472,7 +473,7 @@ function entryFromSchemaNode(
       templateRef,
       type: schemaTypeLabel(schema),
       description: schema.description,
-      jsonSchema: schema as unknown as Record<string, unknown>,
+      jsonSchema: toRecord(schema),
       // Both the whole array and its elements are referenceable.
       referenceable: true,
       children: [elementEntry],
@@ -488,7 +489,7 @@ function entryFromSchemaNode(
     templateRef,
     type: schemaTypeLabel(schema),
     description: schema.description,
-    jsonSchema: schema as unknown as Record<string, unknown>,
+    jsonSchema: toRecord(schema),
     children: subEntries,
   } satisfies VariableEntry;
 }

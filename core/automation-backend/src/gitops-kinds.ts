@@ -185,7 +185,7 @@ export async function reconcileAutomation(
           name,
           description: description ?? null,
           group,
-          definition: prepared.definition as unknown as Record<string, unknown>,
+          definition: prepared.definition,
           runAsApplicationId: runAs,
           managedBy: GITOPS_MANAGED_BY,
           updatedAt: new Date(),
@@ -223,7 +223,7 @@ export async function reconcileAutomation(
       description: description ?? null,
       group,
       status: "enabled",
-      definition: prepared.definition as unknown as Record<string, unknown>,
+      definition: prepared.definition,
       runAsApplicationId: runAs,
       managedBy: GITOPS_MANAGED_BY,
     })

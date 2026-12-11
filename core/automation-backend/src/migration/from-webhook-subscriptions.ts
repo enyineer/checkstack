@@ -334,7 +334,7 @@ export async function runWebhookSubscriptionMigration(
         name: sub.name,
         description: sub.description ?? null,
         status: sub.enabled ? "enabled" : "disabled",
-        definition: built.definition as unknown as Record<string, unknown>,
+        definition: built.definition,
         managedBy,
       });
       migrated += 1;

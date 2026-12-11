@@ -57,6 +57,21 @@ async function reconcile(spec: Definition) {
   return { stored: inserted.definition, warnings };
 }
 
+describe("boot upgrade validation", () => {
+  it("leaves a row whose upgraded definition does not validate unchanged and says why", async () => {
+    const before = DEFINITION_UPGRADES[0]?.example.before ?? {};
+    const { db, written } = bootDb([{ id: "a", definition: { ...before, name: 42 } }]);
+    const messages: string[] = [];
+    const result = await runDefinitionUpgradeMigration({
+      db: db as never,
+      logger: { info: (message: string) => messages.push(message) },
+    });
+    expect(result.migrated).toBe(0);
+    expect(written).toEqual([]);
+    expect(messages.join("\n")).toContain("does not validate");
+  });
+});
+
 describe("definition upgrade registry", () => {
   it("has unique ids and at least one upgrade", () => {
     const ids = DEFINITION_UPGRADES.map((upgrade) => upgrade.id);
@@ -80,7 +95,9 @@ describe("definition upgrade registry", () => {
           logger: { info: () => {} },
         });
         expect(result.migrated).toBe(1);
-        expect(written[0]).toEqual(upgrade.example.after);
+        expect(written[0]).toEqual(
+          AutomationDefinitionSchema.parse(upgrade.example.after) as unknown as Definition,
+        );
       });
 
       it("is applied by the GitOps reconcile, with a warning to update the repository", async () => {
