@@ -272,15 +272,19 @@ export function createAutomationRouter(deps: RouterDeps) {
    * Reject a definition whose step configs break their action's schema, with
    * every issue at once. The editor already refuses to save these; without
    * this an API / SDK / MCP caller could persist one (validateDefinition
-   * reported it, create / update stored it anyway).
+   * reported it, create / update stored it anyway). Also rejects the removed
+   * `trigger.eventId` scope alias, so it can never be stored again.
    */
   async function assertActionConfigsValid(definition: {
     actions: Parameters<typeof collectActionConfigIssues>[0]["actions"];
   }): Promise<void> {
-    const issues = await collectActionConfigIssues({
-      actions: definition.actions,
-      actionRegistry,
-    });
+    const issues = [
+      ...collectTriggerEventIdAliasIssues(definition),
+      ...(await collectActionConfigIssues({
+        actions: definition.actions,
+        actionRegistry,
+      })),
+    ];
     if (issues.length > 0) {
       throw new ORPCError("BAD_REQUEST", {
         message: `Invalid automation definition: ${formatDefinitionIssues(issues)}`,

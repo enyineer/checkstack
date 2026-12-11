@@ -36,6 +36,11 @@ import {
   LEGACY_FLAPPING_EVENT,
   rewriteFlappingTriggers,
 } from "./flapping-to-window";
+import {
+  CANONICAL_KEY,
+  REMOVED_ALIAS,
+  rewriteTriggerEventIdAlias,
+} from "./trigger-event-id-alias";
 
 type Db = SafeDatabase<typeof schema>;
 type Definition = Record<string, unknown>;
@@ -136,10 +141,47 @@ export const clearedWindowsReferenceUpgrade: DefinitionUpgrade = {
   },
 };
 
+/**
+ * The removed `trigger.eventId` scope alias. Stored rows were rewritten by
+ * drizzle migration 0019; this keeps a GitOps file that still uses the alias
+ * from writing it back (see `trigger-event-id-alias.ts`).
+ */
+export const triggerEventIdAliasUpgrade: DefinitionUpgrade = {
+  id: "trigger-event-id-alias",
+  upgrade: (definition) => {
+    const outcome = rewriteTriggerEventIdAlias(definition);
+    return { definition: outcome.definition, changes: outcome.rewritten };
+  },
+  repositoryHint: `The run-scope alias "${REMOVED_ALIAS}" was removed: replace every ${REMOVED_ALIAS} (and trigger["eventId"]) with ${CANONICAL_KEY}.`,
+  example: {
+    before: {
+      name: "Alias",
+      triggers: [{ event: "incident.created", filter: 'trigger.eventId == "incident.created"' }],
+      actions: [
+        {
+          action: "automation.log",
+          config: { message: "{{ trigger.eventId }} / {{ trigger['eventId'] }}" },
+        },
+      ],
+    },
+    after: {
+      name: "Alias",
+      triggers: [{ event: "incident.created", filter: 'trigger.event == "incident.created"' }],
+      actions: [
+        {
+          action: "automation.log",
+          config: { message: "{{ trigger.event }} / {{ trigger['event'] }}" },
+        },
+      ],
+    },
+  },
+};
+
 /** Every definition upgrade, oldest first. Append new ones at the end. */
 export const DEFINITION_UPGRADES: readonly DefinitionUpgrade[] = [
   flappingTriggerUpgrade,
   clearedWindowsReferenceUpgrade,
+  triggerEventIdAliasUpgrade,
 ];
 
 export interface AppliedUpgrade {
