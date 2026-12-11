@@ -158,6 +158,7 @@ export {
   notificationResourceAccessExtensionPoint,
   principalKey,
   createRuleGatedAccessResolver,
+  createResourceGatedAccessResolver,
 } from "./resource-access";
 export type {
   NotificationReadPrincipal,
@@ -166,6 +167,7 @@ export type {
   NotificationResourceAccessResolver,
   NotificationResourceAccessExtensionPoint,
   RuleGatedAuthClient,
+  ResourceGatedAuthClient,
 } from "./resource-access";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

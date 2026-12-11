@@ -1268,6 +1268,7 @@
       "version": "0.5.36",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2227,6 +2228,7 @@
       "name": "@checkstack/queue-backend",
       "version": "0.4.36",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2439,6 +2441,7 @@
       "name": "@checkstack/script-packages-backend",
       "version": "0.4.15",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",

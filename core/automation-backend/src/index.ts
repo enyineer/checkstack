@@ -7,7 +7,9 @@ import {
   runOnce,
   type SafeDatabase,
   containsPattern,
+  notificationResourceAccessExtensionPoint,
 } from "@checkstack/backend-api";
+import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationAccess,
   automationResource,
@@ -425,6 +427,12 @@ export default createBackendPlugin({
             .limit(1);
           return row?.name ?? null;
         };
+        // Automations are team-scoped: a person hears about an automation's
+        // problems when they can read it (global rule or a grant), a team
+        // channel when the team holds a grant on it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createAutomationNotificationAccessResolver({ authClient: clients.auth }),
+        );
         const problemsPoint = env.getExtensionPoint(problemsExtensionPoint);
         const runFailingProblems = problemsPoint.register(automationRunFailingProblem, {
           notify: async (context) => {

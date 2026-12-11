@@ -67,7 +67,9 @@ All team channel procedures are `access: []` and authorized in the handler throu
 A team is a read principal of its own (`{ kind: "team", teamId }`), never "the union of its members". A notification resource access resolver answers for teams keyed by `principalKey` (`team:<teamId>`):
 
 - Catalog answers through `auth.filterTeamReadable`: the team's grants, inherited links and public objects.
-- Targets gated by a rule only (the SLO digest, satellites) use `createRuleGatedAccessResolver`: a person needs the rule, a team needs a current manager who holds it (`auth.filterTeamsVouchedByManagers`).
+- Team-scoped targets (automations, telemetry sources) use `createResourceGatedAccessResolver`: a team reads what it holds a grant on, inherits through a linked system, or what is public.
+- Targets gated by a rule only (the SLO digest, satellites, the queue, GitOps providers, script packages) use `createRuleGatedAccessResolver`: a person needs the rule, a team needs a current manager who holds it (`auth.filterTeamsVouchedByManagers`).
+- Incidents, maintenances and health checks have no resolver: they are judged by the catalog systems they carry as parents. `scripts/notification-target-parent-governance.test.ts` pins this with the real subject builders.
 - An alert type may declare `readRules` (anomaly alerts need the anomaly feed rule). For a team it applies the same manager vouch, both at `setTeamFollow` and at send time.
 - A target with no resolver and no governed parent fails closed for teams. Teams cannot follow `everything`. `scripts/notification-target-governance.test.ts` fails when a new notification target is neither resolver-governed nor parent-governed.
 

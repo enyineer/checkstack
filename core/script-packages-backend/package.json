@@ -15,6 +15,7 @@
     "generate": "checkstack-migrate-generate"
   },
   "dependencies": {
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
