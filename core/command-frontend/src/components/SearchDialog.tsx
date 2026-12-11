@@ -250,7 +250,8 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
               setQuery(e.target.value)
             }
             placeholder="Search commands and systems..."
-            className="border-0 bg-transparent focus-visible:ring-0 px-0 text-base placeholder:text-muted-foreground/60"
+            appearance="bare"
+            className="text-base placeholder:text-muted-foreground/60"
           />
         </div>
 

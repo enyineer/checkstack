@@ -107,7 +107,7 @@ export const AssignToSystemPanel: React.FC<AssignToSystemPanelProps> = ({
               placeholder="Filter systems…"
               autoComplete="off"
               aria-label="Filter systems"
-              className="h-8 border-0 bg-transparent px-0 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+              appearance="bare"
             />
           </div>
 

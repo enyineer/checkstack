@@ -53,6 +53,7 @@
     --chart-9: 207.5 60.5% 46.7%; /* #2F7DBF */
     --chart-10: 216 9.8% 10%; /* #17191C */
     --shadow-float: 0 1px 2px rgb(23 25 28 / 0.06), 0 8px 24px -8px rgb(23 25 28 / 0.18);
+    --scrim: rgb(23 25 28 / 0.4);
     --background: 60 14.3% 94.5%; /* #F3F3EF, = ground */
     --foreground: 216 9.8% 10%; /* #17191C, = ink */
     --card: 60 25% 98.4%; /* #FCFCFA, = surface */
@@ -132,6 +133,7 @@
     --chart-9: 209.8 81.1% 68.8%; /* #6FB0F0 */
     --chart-10: 80 6.4% 90.8%; /* #E8E9E6 */
     --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+    --scrim: rgb(0 0 0 / 0.6);
     --background: 210 10% 7.8%; /* #121416, = ground */
     --foreground: 80 6.4% 90.8%; /* #E8E9E6, = ink */
     --card: 210 10.3% 11.4%; /* #1A1D20, = surface */

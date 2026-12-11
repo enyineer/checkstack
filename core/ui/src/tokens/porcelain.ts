@@ -74,6 +74,11 @@ export interface PorcelainPalette {
   selectionAlpha: number;
   /** The one floating-layer shadow (menus, dialogs, drawers). */
   shadowFloat: string;
+  /**
+   * The modal backdrop, alpha included. Always a dark veil: deriving it from
+   * `ink` turned it near-white in dark mode, because ink is light there.
+   */
+  scrim: string;
 }
 
 export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
@@ -115,6 +120,7 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     selectionAlpha: 0.12,
     shadowFloat:
       "0 1px 2px rgb(23 25 28 / 0.06), 0 8px 24px -8px rgb(23 25 28 / 0.18)",
+    scrim: "rgb(23 25 28 / 0.4)",
   },
   dark: {
     ground: "#121416",
@@ -154,6 +160,7 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     selectionAlpha: 0.18,
     shadowFloat:
       "0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.55)",
+    scrim: "rgb(0 0 0 / 0.6)",
   },
 };
 
@@ -227,6 +234,7 @@ export function porcelainCssVariables({
       (hex, i): TokenEntry => ({ name: `chart-${i + 1}`, value: color(hex) }),
     ),
     { name: "shadow-float", value: { kind: "raw", value: p.shadowFloat } },
+    { name: "scrim", value: { kind: "raw", value: p.scrim } },
 
     // Legacy names, re-pointed (kept so plugins restyle for free).
     { name: "background", value: color(p.ground), note: "= ground" },

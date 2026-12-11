@@ -10,17 +10,28 @@ export interface InputProps
    * provided, still wins.
    */
   invalid?: boolean;
+  /**
+   * `bare`: no border, background or focus ring, for an input that sits inside
+   * its own framed row (the command palette, a combobox search). Use this
+   * instead of overriding `border-0` / `ring-0` in `className`: the shared
+   * focus ring keeps a 2px offset that still draws a frame when only the ring
+   * width is zeroed.
+   */
+  appearance?: "field" | "bare";
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, invalid, "aria-invalid": ariaInvalid, ...props }, ref) => {
+  ({ className, type, invalid, appearance = "field", "aria-invalid": ariaInvalid, ...props }, ref) => {
     const isInvalid = ariaInvalid ?? invalid;
     return (
       <input
         type={type}
         aria-invalid={isInvalid}
         className={cn(
-          focusRing, "flex h-8 w-full rounded border border-input bg-card px-2.5 py-1 text-sm placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-8 w-full text-sm placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed disabled:opacity-50",
+          appearance === "bare"
+            ? "border-0 bg-transparent px-0 py-1 outline-none"
+            : [focusRing, "rounded border border-input bg-card px-2.5 py-1"],
           isInvalid &&
             "border-destructive focus:ring-destructive aria-invalid:border-destructive",
           className,

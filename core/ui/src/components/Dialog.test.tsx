@@ -32,3 +32,28 @@ describe("DialogContent flush", () => {
     expect(wrapper.parentElement?.className).toContain("p-6");
   });
 });
+
+describe("stacked dialogs", () => {
+  it("tint the page once: only the bottom dialog's backdrop is coloured", () => {
+    render(
+      <>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Editor</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Confirm</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
+    const scrims = [...document.querySelectorAll("[data-scrim]")].map((el) =>
+      el.getAttribute("data-scrim"),
+    );
+    expect(scrims).toEqual(["tinted", "clear"]);
+    const tinted = document.querySelector('[data-scrim="tinted"]');
+    expect(tinted?.className).toContain("bg-scrim");
+  });
+});

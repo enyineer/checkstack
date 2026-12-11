@@ -96,7 +96,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
             placeholder={placeholder}
             disabled={disabled || !resourceType}
             autoComplete="off"
-            className="border-0 bg-transparent px-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            appearance="bare"
             {...comboboxAnchorProps}
           />
         </div>

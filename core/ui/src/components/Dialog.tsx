@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
-import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
+import { ModalScrim } from "./ModalScrim";
 import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
 
 const Dialog = DialogPrimitive.Root;
@@ -17,27 +17,7 @@ const DialogPortal = DialogPrimitive.Portal;
 
 const DialogClose = DialogPrimitive.Close;
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => {
-  const { isLowPower } = usePerformance();
-  return (
-    <DialogPrimitive.Overlay
-      ref={ref}
-      className={cn(
-        // Ink scrim, no blur (Porcelain: no glass).
-        "fixed inset-0 z-50 bg-ink/40",
-        // Enter-only animation; see `overlayAnimation.ts` for why the overlay
-        // must NOT animate out (orphaned-scrim bug). The Content animates out.
-        !isLowPower && OVERLAY_ENTER_ANIMATION,
-        className,
-      )}
-      {...props}
-    />
-  );
-});
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
+const DialogOverlay = ModalScrim;
 
 const dialogContentVariants = cva(
   "w-full border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",

@@ -41,6 +41,8 @@ export default {
           contrast: hsl("ink-contrast"),
         },
         link: hsl("link"),
+        // The modal backdrop; the token carries its own alpha.
+        scrim: "var(--scrim)",
         selection: hsl("selection"),
         hover: hsl("hover"),
         border: {

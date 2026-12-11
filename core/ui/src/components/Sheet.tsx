@@ -6,34 +6,14 @@ import { X } from "lucide-react";
 import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
-import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
+import { ModalScrim } from "./ModalScrim";
 
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
 const SheetClose = DialogPrimitive.Close;
 const SheetPortal = DialogPrimitive.Portal;
 
-const SheetOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => {
-  const { isLowPower } = usePerformance();
-  return (
-    <DialogPrimitive.Overlay
-      ref={ref}
-      className={cn(
-        // Ink scrim, no blur (Porcelain: no glass).
-        "fixed inset-0 z-50 bg-ink/40",
-        // Enter-only animation; see `overlayAnimation.ts` for why the overlay
-        // must NOT animate out (orphaned-scrim bug). The Content animates out.
-        !isLowPower && OVERLAY_ENTER_ANIMATION,
-        className,
-      )}
-      {...props}
-    />
-  );
-});
-SheetOverlay.displayName = "SheetOverlay";
+const SheetOverlay = ModalScrim;
 
 const sheetContentVariants = cva(
   "fixed z-50 flex flex-col bg-card shadow-float border-l border-border",
