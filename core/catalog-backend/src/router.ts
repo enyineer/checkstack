@@ -1,5 +1,4 @@
 import { ORPCError } from "@orpc/server";
-import { catalogHooks } from "./hooks";
 import {
   readScopeOf,
   type RpcContext,
@@ -8,33 +7,26 @@ import {
 } from "@checkstack/backend-api";
 import {
   catalogContract,
-  catalogSystemTarget,
-  catalogGroupTarget,
-  CATALOG_CHANGED,
   type SystemContact,
   scopeEnvironmentFieldsForCaller } from "@checkstack/catalog-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { EntityService } from "./services/entity-service";
-import { isUniqueViolation } from "./services/pg-errors";
+import {
+  CatalogNameConflictError,
+  CatalogNotFoundError,
+  createCatalogWriteService,
+  type CatalogWriteService,
+} from "./services/catalog-writes";
 import type { SafeDatabase, Logger } from "@checkstack/backend-api";
-import * as schema from "./schema";
+import type * as schema from "./schema";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
-import {
-  extractErrorMessage,
-  filterIdsByReadScope,
-  type InferClient,
-} from "@checkstack/common";
+import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
 import type { CatalogCache } from "./cache";
 import type { EntityHandle } from "@checkstack/automation-backend";
-import {
-  removeCatalogEntity,
-  toCatalogGroupState,
-  toCatalogSystemState,
-  writeCatalogGroupEntity,
-  writeCatalogSystemEntity,
-  type CatalogGroupState,
-  type CatalogSystemState,
+import type {
+  CatalogGroupState,
+  CatalogSystemState,
 } from "./catalog-entity";
 import {
   canReadGroup,
@@ -73,6 +65,11 @@ export interface CatalogRouterDeps {
   getSystemEntity?: () => EntityHandle<CatalogSystemState> | undefined;
   getGroupEntity?: () => EntityHandle<CatalogGroupState> | undefined;
   /**
+   * The shared catalog write service (the same instance the GitOps kinds
+   * use). When omitted (tests), one is built from the deps above.
+   */
+  catalogWrites?: CatalogWriteService;
+  /**
    * System hub fan-out (situation + activity). Optional so existing tests can
    * omit it; without it the hub reads return only catalog's own facts.
    */
@@ -82,6 +79,17 @@ export interface CatalogRouterDeps {
     context: Pick<RpcContext, "user" | "requestHeaders">,
   ) => SystemHubPlatformClients;
 }
+
+/** Map the write service's domain errors to RPC errors. */
+const rethrowAsRpcError = (error: unknown): never => {
+  if (error instanceof CatalogNameConflictError) {
+    throw new ORPCError("CONFLICT", { message: error.message });
+  }
+  if (error instanceof CatalogNotFoundError) {
+    throw notFound(error.entity);
+  }
+  throw error;
+};
 
 /** Platform clients for tests / a missing wiring: every read is "failed". */
 const unavailablePlatformClients: SystemHubPlatformClients = {
@@ -112,6 +120,7 @@ export const createCatalogRouter = ({
   signalService,
   getSystemEntity,
   getGroupEntity,
+  catalogWrites,
   systemHub,
   platformClientsFor,
 }: CatalogRouterDeps) => {
@@ -125,102 +134,22 @@ export const createCatalogRouter = ({
     });
   const clientsFor = platformClientsFor ?? (() => unavailablePlatformClients);
 
-  /**
-   * Fire the `catalog.changed` signal so every client's `[[catalog]]` cache
-   * refreshes after this write. Best-effort: a signal failure must never fail
-   * the mutation (the data is already committed), so swallow + log.
-   */
-  const broadcastChanged = async (payload: {
-    entity: "system" | "group" | "environment" | "membership";
-    action: "created" | "updated" | "deleted";
-    id?: string;
-  }) => {
-    try {
-      await signalService?.broadcast(CATALOG_CHANGED, payload);
-    } catch (error) {
-      logger.warn(
-        `Failed to broadcast catalog.changed signal: ${extractErrorMessage(error, "unknown")}`,
-      );
-    }
-  };
+  // Every catalog write (and its side effects) lives in the shared write
+  // service, which the GitOps kinds call too. Only caller-specific bits
+  // (team ownership, group read checks, ORPCError mapping) stay here.
+  const writes =
+    catalogWrites ??
+    createCatalogWriteService({
+      store: entityService,
+      notificationClient,
+      cache,
+      logger,
+      signalService,
+      getSystemEntity,
+      getGroupEntity,
+    });
+  const { broadcastChanged } = writes;
 
-  // Resource lifecycle: catalog pushes systems and groups into
-  // notification-backend's resource registry. The platform takes over
-  // from there — registering specs, provisioning per-resource groups,
-  // walking parent edges at dispatch time. Catalog never directly
-  // creates per-resource notification groups any more.
-  const upsertSystemResource = async (system: { id: string; name: string }) => {
-    try {
-      await notificationClient.upsertNotificationResource({
-        targetTypeId: catalogSystemTarget.targetTypeId,
-        resource: { resourceKey: system.id, displayLabel: system.name },
-      });
-    } catch (error) {
-      logger.warn(
-        `Failed to upsert notification resource for system ${system.id}: ${extractErrorMessage(error)}`,
-      );
-    }
-  };
-
-  const upsertGroupResource = async (group: { id: string; name: string }) => {
-    try {
-      await notificationClient.upsertNotificationResource({
-        targetTypeId: catalogGroupTarget.targetTypeId,
-        resource: { resourceKey: group.id, displayLabel: group.name },
-      });
-    } catch (error) {
-      logger.warn(
-        `Failed to upsert notification resource for catalog group ${group.id}: ${extractErrorMessage(error)}`,
-      );
-    }
-  };
-
-  const refreshSystemParents = async (systemId: string) => {
-    try {
-      const groups = await entityService.getGroups();
-      const parents = groups
-        .filter((g) => g.systemIds?.includes(systemId))
-        .map((g) => ({
-          parentTargetTypeId: catalogGroupTarget.targetTypeId,
-          parentResourceKey: g.id,
-        }));
-      await notificationClient.setNotificationResourceParents({
-        childTargetTypeId: catalogSystemTarget.targetTypeId,
-        childResourceKey: systemId,
-        parents,
-      });
-    } catch (error) {
-      logger.warn(
-        `Failed to refresh notification parents for system ${systemId}: ${extractErrorMessage(error)}`,
-      );
-    }
-  };
-
-  const removeSystemResource = async (systemId: string) => {
-    try {
-      await notificationClient.removeNotificationResource({
-        targetTypeId: catalogSystemTarget.targetTypeId,
-        resourceKey: systemId,
-      });
-    } catch (error) {
-      logger.warn(
-        `Failed to remove notification resource for system ${systemId}: ${extractErrorMessage(error)}`,
-      );
-    }
-  };
-
-  const removeGroupResource = async (groupId: string) => {
-    try {
-      await notificationClient.removeNotificationResource({
-        targetTypeId: catalogGroupTarget.targetTypeId,
-        resourceKey: groupId,
-      });
-    } catch (error) {
-      logger.warn(
-        `Failed to remove notification resource for catalog group ${groupId}: ${extractErrorMessage(error)}`,
-      );
-    }
-  };
 
   // Implement each contract method
   const getEntities = os.getEntities.handler(async ({ context }) => {
@@ -369,73 +298,18 @@ export const createCatalogRouter = ({
   );
 
   const createSystem = os.createSystem.handler(async ({ input }) => {
-    // Destructure out `teamId` — it is consumed exclusively by the
+    // Destructure out `teamId` - it is consumed exclusively by the
     // autoAuthMiddleware's create-mode pre/post hooks (ownership grant) and
     // must NOT reach the service layer or the DB insert (the `systems` table
-    // has no `teamId` column, and the NewSystem type doesn't include it).
+    // has no `teamId` column).
     const { teamId: _teamId, ...systemInput } = input;
-
-    // Reject duplicate names up front for a clean error on the common path.
-    // The DB also has a unique index on `name` (see migration 0004); the catch
-    // below converts a race-induced unique violation into the same CONFLICT.
-    const nameClash = await entityService.getSystemByName(systemInput.name);
-    if (nameClash) {
-      throw new ORPCError("CONFLICT", {
-        message: `A system named "${systemInput.name}" already exists`,
-      });
-    }
-
-    // Drive the create through the reactive `catalog-system` entity (§10.4):
-    // `apply` performs the REAL `systems` write (the plugin's own db/tx) and
-    // returns the new reactive state; the deriver fires `catalog.created`
-    // from the resulting change. The id is generated up front so the handle
-    // is keyed on it and the create's `prev` snapshot correctly reads the
-    // not-yet-existing row as absent.
-    const systemId = crypto.randomUUID();
-    let result!: Awaited<ReturnType<typeof entityService.createSystem>>;
-    try {
-      await writeCatalogSystemEntity({
-        handle: getSystemEntity?.(),
-        systemId,
-        apply: async () => {
-          result = await entityService.createSystem(systemInput, systemId);
-          return toCatalogSystemState({
-            name: result.name,
-            description: result.description,
-            metadata: result.metadata,
-          });
-        },
-      });
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ORPCError("CONFLICT", {
-          message: `A system named "${systemInput.name}" already exists`,
-        });
-      }
-      throw error;
-    }
-
-    // Push the new system into notification-backend's resource registry.
-    // notification-backend handles all per-spec group provisioning from
-    // this single signal — catalog never authors notification groups
-    // directly.
-    await upsertSystemResource({ id: result.id, name: result.name });
-    await refreshSystemParents(result.id);
-
-    await cache.invalidateTopology();
-    await broadcastChanged({
-      entity: "system",
-      action: "created",
-      id: result.id,
-    });
-
-    return result;
+    return writes
+      .createSystem({ data: systemInput })
+      .catch(rethrowAsRpcError);
   });
 
   const updateSystem = os.updateSystem.handler(async ({ input }) => {
-    // Convert null to undefined and filter out fields. The entity mirror
-    // diffs internally now, so we no longer track `changedFields` for a
-    // hook payload (§10.4).
+    // Convert null to undefined and keep only the fields that were sent.
     const cleanData: Partial<{
       name: string;
       description?: string;
@@ -450,227 +324,34 @@ export const createCatalogRouter = ({
     if (input.data.metadata !== undefined) {
       cleanData.metadata = input.data.metadata ?? undefined;
     }
-
-    // Probe existence first so a missing system still surfaces as NOT_FOUND
-    // without driving an entity write.
-    const exists = await entityService.getSystem(input.id);
-    if (!exists) {
-      throw notFound("System");
-    }
-
-    // Renaming to a name another system already uses is rejected, so the
-    // create-side uniqueness guard cannot be sidestepped via rename. The DB
-    // unique index + the catch below cover the concurrent-rename race.
-    if (cleanData.name !== undefined) {
-      const nameClash = await entityService.getSystemByName(cleanData.name);
-      if (nameClash && nameClash.id !== input.id) {
-        throw new ORPCError("CONFLICT", {
-          message: `A system named "${cleanData.name}" already exists`,
-        });
-      }
-    }
-
-    // Drive the update through the reactive `catalog-system` entity (§10.4).
-    // The REAL update runs INSIDE `apply`, so `prev` is snapshotted before
-    // the write and the deriver fires `catalog.updated` from the resulting
-    // change. The handle diffs internally, so a save-with-no-diff stays a
-    // no-op — preserving the old "don't fire automations on no-op updates"
-    // behavior without the explicit `changedFields` guard.
-    let result!: NonNullable<
-      Awaited<ReturnType<typeof entityService.updateSystem>>
-    >;
-    try {
-      await writeCatalogSystemEntity({
-        handle: getSystemEntity?.(),
-        systemId: input.id,
-        apply: async () => {
-          const updated = await entityService.updateSystem(input.id, cleanData);
-          if (!updated) {
-            throw notFound("System");
-          }
-          result = updated;
-          return toCatalogSystemState({
-            name: result.name,
-            description: result.description,
-            metadata: result.metadata,
-          });
-        },
-      });
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ORPCError("CONFLICT", {
-          message: `A system named "${cleanData.name ?? input.data.name}" already exists`,
-        });
-      }
-      throw error;
-    }
-
-    await cache.invalidateTopology();
-    // Refresh display label in notification-backend on rename so the
-    // settings/audit UI shows the current name.
-    if (input.data.name !== undefined) {
-      await upsertSystemResource({ id: result.id, name: result.name });
-    }
-    await broadcastChanged({
-      entity: "system",
-      action: "updated",
-      id: result.id,
-    });
-
-    return result;
+    return writes
+      .updateSystem({ id: input.id, data: cleanData })
+      .catch(rethrowAsRpcError);
   });
 
   const deleteSystem = os.deleteSystem.handler(async ({ input }) => {
-    const systemId = input.id;
-
-    // Drive the delete through the reactive `catalog-system` entity tombstone
-    // (§10.4). The REAL delete runs INSIDE `apply`, so `prev` is snapshotted
-    // before it and the deriver fires `catalog.deleted` from the tombstone.
-    // Cross-plugin cleanup reactors (incident/dependency/slo/healthcheck)
-    // subscribe to that `catalog-system` tombstone via onEntityChanged.
-    await removeCatalogEntity({
-      handle: getSystemEntity?.(),
-      id: systemId,
-      apply: async () => {
-        await entityService.deleteSystem(systemId);
-      },
-    });
-
-    await removeSystemResource(systemId);
-
-    // Drop catalog topology + this system's contacts so downstream plugins
-    // (e.g. healthcheck) and any frontend that refetches in response see
-    // fresh data.
-    await Promise.all([
-      cache.invalidateTopology(),
-      cache.invalidateContacts(systemId),
-    ]);
-    await broadcastChanged({
-      entity: "system",
-      action: "deleted",
-      id: systemId,
-    });
-
+    await writes.deleteSystem({ id: input.id });
     return { success: true };
   });
 
-  const createGroup = os.createGroup.handler(async ({ input }) => {
-    // Drive the create through the reactive `catalog-group` entity (§10.4):
-    // `apply` performs the REAL `groups` write and returns the new reactive
-    // state; the deriver fires `catalog.group.created`. The id is generated
-    // up front so the handle is keyed on it and the create's `prev` snapshot
-    // reads the not-yet-existing row as absent.
-    const groupId = crypto.randomUUID();
-    let result!: Awaited<ReturnType<typeof entityService.createGroup>>;
-    await writeCatalogGroupEntity({
-      handle: getGroupEntity?.(),
-      groupId,
-      apply: async () => {
-        result = await entityService.createGroup(
-          { name: input.name, metadata: input.metadata },
-          groupId,
-        );
-        return toCatalogGroupState({
-          name: result.name,
-          metadata: result.metadata,
-        });
-      },
-    });
+  const createGroup = os.createGroup.handler(async ({ input }) =>
+    writes.createGroup({
+      data: { name: input.name, metadata: input.metadata },
+    }),
+  );
 
-    await upsertGroupResource({ id: result.id, name: result.name });
-
-    await cache.invalidateTopology();
-    await broadcastChanged({
-      entity: "group",
-      action: "created",
-      id: result.id,
-    });
-
-    // New groups have no systems yet
-    return {
-      ...result,
-      systemIds: [],
-    };
-  });
-
-  const updateGroup = os.updateGroup.handler(async ({ input }) => {
-    // Convert null to undefined for optional fields
-    const cleanData = {
-      ...input.data,
-      metadata: input.data.metadata ?? undefined,
-    };
-    // Probe existence first so a missing group still surfaces as NOT_FOUND
-    // without driving an entity write.
-    const existing = await entityService.getGroups();
-    const existingGroup = existing.find((g) => g.id === input.id);
-    if (!existingGroup) {
-      throw notFound("Group");
-    }
-
-    // Drive the update through the reactive `catalog-group` entity (§10.4).
-    // The REAL update runs INSIDE `apply`, so `prev` is snapshotted before
-    // the write. There is no `catalog.group.updated` hook, so the deriver
-    // fires nothing on a pure update — but the entity state stays current
-    // for scope/conditions.
-    let fullGroup!: NonNullable<
-      Awaited<ReturnType<typeof entityService.getGroups>>[number]
-    >;
-    await writeCatalogGroupEntity({
-      handle: getGroupEntity?.(),
-      groupId: input.id,
-      apply: async () => {
-        const result = await entityService.updateGroup(input.id, cleanData);
-        if (!result) {
-          throw notFound("Group");
-        }
-        // Get the full group with systemIds after update
-        const groups = await entityService.getGroups();
-        const updated = groups.find((g) => g.id === result.id);
-        if (!updated) {
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            message: "Group not found after update",
-          });
-        }
-        fullGroup = updated;
-        return toCatalogGroupState({
-          name: fullGroup.name,
-          metadata: fullGroup.metadata,
-        });
-      },
-    });
-
-    await cache.invalidateTopology();
-    if (input.data.name !== undefined) {
-      await upsertGroupResource({ id: fullGroup.id, name: fullGroup.name });
-    }
-    await broadcastChanged({
-      entity: "group",
-      action: "updated",
-      id: fullGroup.id,
-    });
-
-    return fullGroup;
-  });
+  const updateGroup = os.updateGroup.handler(async ({ input }) =>
+    writes
+      .updateGroup({
+        id: input.id,
+        // Convert null to undefined for optional fields
+        data: { ...input.data, metadata: input.data.metadata ?? undefined },
+      })
+      .catch(rethrowAsRpcError),
+  );
 
   const deleteGroup = os.deleteGroup.handler(async ({ input }) => {
-    const groupId = input.id;
-
-    // Drive the delete through the reactive `catalog-group` entity tombstone
-    // (§10.4). The REAL delete runs INSIDE `apply`; the deriver fires
-    // `catalog.group.deleted` from the tombstone.
-    await removeCatalogEntity({
-      handle: getGroupEntity?.(),
-      id: groupId,
-      apply: async () => {
-        await entityService.deleteGroup(groupId);
-      },
-    });
-
-    await removeGroupResource(groupId);
-
-    await cache.invalidateTopology();
-    await broadcastChanged({ entity: "group", action: "deleted", id: groupId });
-
+    await writes.deleteGroup({ id: input.id });
     return { success: true };
   });
 
@@ -698,30 +379,14 @@ export const createCatalogRouter = ({
       ) {
         throw notFound("Group");
       }
-      await entityService.addSystemToGroup(input);
-      await cache.invalidateTopology();
-      // Push refreshed parent edges so notification-backend's dispatcher
-      // walks the new membership: a follow on the group now covers the system.
-      await refreshSystemParents(input.systemId);
-      await broadcastChanged({
-        entity: "membership",
-        action: "updated",
-        id: input.systemId,
-      });
+      await writes.addSystemToGroup(input);
       return { success: true };
     },
   );
 
   const removeSystemFromGroup = os.removeSystemFromGroup.handler(
     async ({ input }) => {
-      await entityService.removeSystemFromGroup(input);
-      await cache.invalidateTopology();
-      await refreshSystemParents(input.systemId);
-      await broadcastChanged({
-        entity: "membership",
-        action: "updated",
-        id: input.systemId,
-      });
+      await writes.removeSystemFromGroup(input);
       return { success: true };
     },
   );
@@ -921,24 +586,13 @@ export const createCatalogRouter = ({
   );
 
   const createEnvironment = os.createEnvironment.handler(async ({ input }) => {
-    // Strip `teamId` — consumed by the create-mode middleware (ownership grant),
+    // Strip `teamId` - consumed by the create-mode middleware (ownership grant),
     // never reaches the service layer (the `environments` table has no teamId).
     const { teamId: _teamId, ...environmentInput } = input;
-    const created = await entityService.createEnvironment(environmentInput);
-    await broadcastChanged({
-      entity: "environment",
-      action: "created",
-      id: created.id,
-    });
-    // New environments have no systems yet.
-    return { ...created, systemIds: [] };
+    return writes.createEnvironment({ data: environmentInput });
   });
 
   const updateEnvironment = os.updateEnvironment.handler(async ({ input }) => {
-    const existing = await entityService.getEnvironment(input.environmentId);
-    if (!existing) {
-      throw notFound("Environment");
-    }
     const cleanData: Partial<{
       name: string;
       description?: string;
@@ -951,33 +605,18 @@ export const createCatalogRouter = ({
     if (input.data.metadata !== undefined) {
       cleanData.metadata = input.data.metadata;
     }
-    await entityService.updateEnvironment(input.environmentId, cleanData);
-    const updated = await entityService.getEnvironment(input.environmentId);
-    if (!updated) {
-      throw new ORPCError("INTERNAL_SERVER_ERROR", {
-        message: "Environment not found after update",
-      });
-    }
-    await broadcastChanged({
-      entity: "environment",
-      action: "updated",
-      id: input.environmentId,
-    });
-    return updated;
+    return writes
+      .updateEnvironment({ id: input.environmentId, data: cleanData })
+      .catch(rethrowAsRpcError);
   });
 
   const deleteEnvironment = os.deleteEnvironment.handler(
     async ({ input, context }) => {
-    await entityService.deleteEnvironment(input.environmentId);
-    await context.emitHook(catalogHooks.environmentDeleted, {
-      environmentId: input.environmentId,
-    });
-    await broadcastChanged({
-      entity: "environment",
-      action: "deleted",
-      id: input.environmentId,
-    });
-    return { success: true };
+      await writes.deleteEnvironment({
+        id: input.environmentId,
+        emitHook: context.emitHook,
+      });
+      return { success: true };
     },
   );
 
@@ -1006,16 +645,9 @@ export const createCatalogRouter = ({
 
   const setSystemEnvironments = os.setSystemEnvironments.handler(
     async ({ input }) => {
-      // Read current memberships, diff, and apply the adds/removes atomically
-      // in ONE scoped transaction (see EntityService.setSystemEnvironments).
-      await entityService.setSystemEnvironments({
+      await writes.setSystemEnvironments({
         systemId: input.systemId,
         environmentIds: input.environmentIds,
-      });
-      await broadcastChanged({
-        entity: "membership",
-        action: "updated",
-        id: input.systemId,
       });
       return { success: true };
     },

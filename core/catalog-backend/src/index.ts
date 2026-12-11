@@ -89,6 +89,10 @@ import {
 import { createCatalogNotificationAccessResolver } from "./notification-access";
 import { EntityService } from "./services/entity-service";
 import { registerCatalogGitOpsKinds } from "./catalog-gitops-register";
+import {
+  createCatalogWriteService,
+  type CatalogWriteService,
+} from "./services/catalog-writes";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 
 import {
@@ -216,12 +220,21 @@ export default createBackendPlugin({
 
         // GitOps kinds (schema and docs live in catalog-gitops-kinds.ts, the
         // reconcile logic in catalog-gitops-register.ts).
+        // Every GitOps write goes through the SAME write service as the RPC
+        // router (built below, once the cache and entities exist), so the two
+        // paths can never diverge in their side effects.
+        const writesRef: { current?: CatalogWriteService } = {};
+        const catalogEntityService = new EntityService(typedDb);
         registerCatalogGitOpsKinds({
           kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
-          getDb: () => typedDb,
-          getEmitHook: () => storedEmitHook,
+          getWrites: () => {
+            if (!writesRef.current) {
+              throw new Error("Catalog write service is not initialized yet");
+            }
+            return writesRef.current;
+          },
+          getReads: () => catalogEntityService,
         });
-        const catalogEntityService = new EntityService(typedDb);
 
         // Automation targets: catalog provides all four dimensions (systems,
         // groups, environments, teams) for outcome triggers and conditions.
@@ -454,6 +467,18 @@ export default createBackendPlugin({
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
         });
 
+        const catalogWrites = createCatalogWriteService({
+          store: catalogEntityService,
+          notificationClient,
+          cache,
+          logger,
+          signalService,
+          getSystemEntity: () => systemEntity,
+          getGroupEntity: () => groupEntity,
+          getEmitHook: () => storedEmitHook,
+        });
+        writesRef.current = catalogWrites;
+
         // Register oRPC router with notification client and auth client
         const catalogRouter = createCatalogRouter({
           database: typedDb,
@@ -465,6 +490,7 @@ export default createBackendPlugin({
           signalService,
           getSystemEntity: () => systemEntity,
           getGroupEntity: () => groupEntity,
+          catalogWrites,
           systemHub,
           platformClientsFor,
         });

@@ -1,4 +1,3 @@
-import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
 import type { EntityKindRegistry } from "@checkstack/gitops-common";
 import {
   environmentKindStatic,
@@ -7,27 +6,46 @@ import {
   systemGroupsExtensionStatic,
   systemKindStatic,
 } from "./catalog-gitops-kinds";
-import { catalogHooks } from "./hooks";
-import type * as schema from "./schema";
-import { EntityService } from "./services/entity-service";
+import {
+  CatalogNotFoundError,
+  type CatalogWriteService,
+} from "./services/catalog-writes";
+
+/**
+ * The read side the GitOps extensions need to diff memberships (reads only:
+ * every WRITE goes through the shared {@link CatalogWriteService}).
+ */
+export interface CatalogGitOpsReads {
+  getGroupsForSystem: (
+    systemId: string,
+  ) => Promise<ReadonlyArray<{ groupId: string }>>;
+}
 
 /**
  * The catalog's GitOps kinds and extensions, with their reconcile logic. The
  * schema and documentation of each live next to it in `catalog-gitops-kinds.ts`
  * (so the repository-wide kind-docs test can validate them without a database).
  *
- * Called from the plugin's `register()` phase: everything a reconcile needs
- * (the database, the hook emitter) is read lazily, when it first runs, which is
- * always after `init`.
+ * Every write goes through the SAME write service the RPC router uses
+ * (`services/catalog-writes.ts`), so a GitOps write gets every side effect an
+ * API write gets: the reactive entity write / tombstone (cross-plugin cleanup,
+ * `catalog.created` / `catalog.deleted` triggers), notification resources and
+ * parents, cache invalidation, the `catalog.changed` broadcast, the
+ * environment-deleted hook and the system-name uniqueness check. GitOps has no
+ * RPC caller, so per-caller checks (team ownership, group read checks) do not
+ * apply: GitOps is an admin-trusted path.
+ *
+ * The write service and reads are resolved lazily, when a reconcile first
+ * runs (always after `init`).
  */
 export function registerCatalogGitOpsKinds({
   kindRegistry,
-  getDb,
-  getEmitHook,
+  getWrites,
+  getReads,
 }: {
   kindRegistry: EntityKindRegistry;
-  getDb: () => SafeDatabase<typeof schema>;
-  getEmitHook: () => EmitHookFn | undefined;
+  getWrites: () => CatalogWriteService;
+  getReads: () => CatalogGitOpsReads;
 }): void {
   // Register kind: System
   kindRegistry.register({
@@ -36,28 +54,28 @@ export function registerCatalogGitOpsKinds({
     // Schema + docs live in catalog-gitops-kinds.ts.
     ...systemKindStatic,
     reconcile: async ({ entity, existingEntityId, context }) => {
-      const entityService = new EntityService(getDb());
+      const writes = getWrites();
       const displayName = entity.metadata.title ?? entity.metadata.name;
-      const description = entity.metadata.description;
-      const metadata = entity.spec.fields ?? {};
+      const data = {
+        name: displayName,
+        description: entity.metadata.description,
+        metadata: entity.spec.fields ?? {},
+      };
 
       if (existingEntityId) {
-        await entityService.updateSystem(existingEntityId, {
-          name: displayName,
-          description,
-          metadata,
-        });
-        context.logger.info(
-          `GitOps: updated System "${displayName}" (id: ${existingEntityId})`,
-        );
-        return { entityId: existingEntityId };
+        try {
+          await writes.updateSystem({ id: existingEntityId, data });
+          context.logger.info(
+            `GitOps: updated System "${displayName}" (id: ${existingEntityId})`,
+          );
+          return { entityId: existingEntityId };
+        } catch (error) {
+          // The tracked system is gone: converge by creating it again.
+          if (!(error instanceof CatalogNotFoundError)) throw error;
+        }
       }
 
-      const system = await entityService.createSystem({
-        name: displayName,
-        description,
-        metadata,
-      });
+      const system = await writes.createSystem({ data });
       context.logger.info(
         `GitOps: created System "${displayName}" (id: ${system.id})`,
       );
@@ -65,8 +83,7 @@ export function registerCatalogGitOpsKinds({
     },
     delete: async ({ entityId, context }) => {
       if (!entityId) return;
-      const entityService = new EntityService(getDb());
-      await entityService.deleteSystem(entityId);
+      await getWrites().deleteSystem({ id: entityId });
       context.logger.info(`GitOps: deleted System (id: ${entityId})`);
     },
   });
@@ -77,9 +94,7 @@ export function registerCatalogGitOpsKinds({
     reconcile: async ({ entity, extensionSpec, entityId, context }) => {
       if (!extensionSpec || extensionSpec.length === 0) return;
 
-      const entityService = new EntityService(getDb());
-      const systemEntityId = entityId;
-
+      const writes = getWrites();
       const desiredGroupIds = new Set<string>();
 
       for (const entry of extensionSpec) {
@@ -87,37 +102,32 @@ export function registerCatalogGitOpsKinds({
           kind: entry.kind,
           entityName: entry.name,
         });
-
         if (!groupId) {
           throw new Error(
-            `Cannot resolve ${entry.kind} ref "${entry.name}" — ensure the entity exists`
+            `Cannot resolve ${entry.kind} ref "${entry.name}" - ensure the entity exists`,
           );
         }
-
         desiredGroupIds.add(groupId);
+      }
 
-        await entityService.addSystemToGroup({
-          groupId: groupId,
-          systemId: systemEntityId,
-        });
+      const current = await getReads().getGroupsForSystem(entityId);
+      const currentGroupIds = new Set(current.map((row) => row.groupId));
 
+      for (const groupId of desiredGroupIds) {
+        if (currentGroupIds.has(groupId)) continue;
+        await writes.addSystemToGroup({ groupId, systemId: entityId });
         context.logger.info(
-          `GitOps: associated System "${entity.metadata.name}" with Group "${entry.name}" (${groupId})`
+          `GitOps: associated System "${entity.metadata.name}" with Group ${groupId}`,
         );
       }
 
       // Remove stale associations not in the spec
-      const currentAssociations = await entityService.getGroupsForSystem(systemEntityId);
-      for (const existing of currentAssociations) {
-        if (!desiredGroupIds.has(existing.groupId)) {
-          await entityService.removeSystemFromGroup({
-            groupId: existing.groupId,
-            systemId: systemEntityId,
-          });
-          context.logger.info(
-            `GitOps: removed stale association ${existing.groupId} from System "${entity.metadata.name}"`
-          );
-        }
+      for (const groupId of currentGroupIds) {
+        if (desiredGroupIds.has(groupId)) continue;
+        await writes.removeSystemFromGroup({ groupId, systemId: entityId });
+        context.logger.info(
+          `GitOps: removed stale association ${groupId} from System "${entity.metadata.name}"`,
+        );
       }
     },
   });
@@ -126,22 +136,25 @@ export function registerCatalogGitOpsKinds({
   kindRegistry.register({
     ...groupKindStatic,
     reconcile: async ({ entity, existingEntityId, context }) => {
-      const entityService = new EntityService(getDb());
+      const writes = getWrites();
       const displayName = entity.metadata.title ?? entity.metadata.name;
 
       if (existingEntityId) {
-        await entityService.updateGroup(existingEntityId, {
-          name: displayName,
-        });
-        context.logger.info(
-          `GitOps: updated Group "${displayName}" (id: ${existingEntityId})`,
-        );
-        return { entityId: existingEntityId };
+        try {
+          await writes.updateGroup({
+            id: existingEntityId,
+            data: { name: displayName },
+          });
+          context.logger.info(
+            `GitOps: updated Group "${displayName}" (id: ${existingEntityId})`,
+          );
+          return { entityId: existingEntityId };
+        } catch (error) {
+          if (!(error instanceof CatalogNotFoundError)) throw error;
+        }
       }
 
-      const group = await entityService.createGroup({
-        name: displayName,
-      });
+      const group = await writes.createGroup({ data: { name: displayName } });
       context.logger.info(
         `GitOps: created Group "${displayName}" (id: ${group.id})`,
       );
@@ -149,8 +162,7 @@ export function registerCatalogGitOpsKinds({
     },
     delete: async ({ entityId, context }) => {
       if (!entityId) return;
-      const entityService = new EntityService(getDb());
-      await entityService.deleteGroup(entityId);
+      await getWrites().deleteGroup({ id: entityId });
       context.logger.info(`GitOps: deleted Group (id: ${entityId})`);
     },
   });
@@ -159,28 +171,27 @@ export function registerCatalogGitOpsKinds({
   kindRegistry.register({
     ...environmentKindStatic,
     reconcile: async ({ entity, existingEntityId, context }) => {
-      const entityService = new EntityService(getDb());
+      const writes = getWrites();
       const displayName = entity.metadata.title ?? entity.metadata.name;
-      const description = entity.metadata.description;
-      const metadata = entity.spec.fields ?? {};
+      const data = {
+        name: displayName,
+        description: entity.metadata.description,
+        metadata: entity.spec.fields ?? {},
+      };
 
       if (existingEntityId) {
-        await entityService.updateEnvironment(existingEntityId, {
-          name: displayName,
-          description,
-          metadata,
-        });
-        context.logger.info(
-          `GitOps: updated Environment "${displayName}" (id: ${existingEntityId})`,
-        );
-        return { entityId: existingEntityId };
+        try {
+          await writes.updateEnvironment({ id: existingEntityId, data });
+          context.logger.info(
+            `GitOps: updated Environment "${displayName}" (id: ${existingEntityId})`,
+          );
+          return { entityId: existingEntityId };
+        } catch (error) {
+          if (!(error instanceof CatalogNotFoundError)) throw error;
+        }
       }
 
-      const environment = await entityService.createEnvironment({
-        name: displayName,
-        description,
-        metadata,
-      });
+      const environment = await writes.createEnvironment({ data });
       context.logger.info(
         `GitOps: created Environment "${displayName}" (id: ${environment.id})`,
       );
@@ -188,12 +199,8 @@ export function registerCatalogGitOpsKinds({
     },
     delete: async ({ entityId, context }) => {
       if (!entityId) return;
-      const entityService = new EntityService(getDb());
-      await entityService.deleteEnvironment(entityId);
-      // Same cleanup signal as the admin API, so streams drop the reference.
-      await getEmitHook()?.(catalogHooks.environmentDeleted, {
-        environmentId: entityId,
-      });
+      // Emits the environment-deleted hook, like the admin API.
+      await getWrites().deleteEnvironment({ id: entityId });
       context.logger.info(`GitOps: deleted Environment (id: ${entityId})`);
     },
   });
@@ -204,49 +211,29 @@ export function registerCatalogGitOpsKinds({
     reconcile: async ({ entity, extensionSpec, entityId, context }) => {
       if (!extensionSpec || extensionSpec.length === 0) return;
 
-      const entityService = new EntityService(getDb());
-      const systemEntityId = entityId;
-
-      const desiredEnvironmentIds = new Set<string>();
-
+      const environmentIds: string[] = [];
       for (const entry of extensionSpec) {
         const environmentId = await context.resolveEntityRef({
           kind: entry.kind,
           entityName: entry.name,
         });
-
         if (!environmentId) {
           throw new Error(
-            `Cannot resolve ${entry.kind} ref "${entry.name}" — ensure the entity exists`,
+            `Cannot resolve ${entry.kind} ref "${entry.name}" - ensure the entity exists`,
           );
         }
-
-        desiredEnvironmentIds.add(environmentId);
-
-        await entityService.addSystemToEnvironment({
-          environmentId,
-          systemId: systemEntityId,
-        });
-
-        context.logger.info(
-          `GitOps: associated System "${entity.metadata.name}" with Environment "${entry.name}" (${environmentId})`,
-        );
+        environmentIds.push(environmentId);
       }
 
-      // Remove stale associations not in the spec
-      const currentAssociations =
-        await entityService.getEnvironmentsForSystem(systemEntityId);
-      for (const existing of currentAssociations) {
-        if (!desiredEnvironmentIds.has(existing.environmentId)) {
-          await entityService.removeSystemFromEnvironment({
-            environmentId: existing.environmentId,
-            systemId: systemEntityId,
-          });
-          context.logger.info(
-            `GitOps: removed stale association ${existing.environmentId} from System "${entity.metadata.name}"`,
-          );
-        }
-      }
+      // Same atomic diff-and-apply as the API's setSystemEnvironments: adds
+      // the missing memberships and drops the stale ones.
+      await getWrites().setSystemEnvironments({
+        systemId: entityId,
+        environmentIds,
+      });
+      context.logger.info(
+        `GitOps: set environments of System "${entity.metadata.name}" to ${environmentIds.length} environment(s)`,
+      );
     },
   });
 }
