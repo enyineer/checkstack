@@ -22,6 +22,11 @@ export interface VirtualListProps<T> {
    * themselves (e.g. an ARIA tree with roving tabindex), to keep one tab stop.
    */
   focusable?: boolean;
+  /**
+   * Accessible name of the scroll container. When set, the container is a
+   * named `region` (a focusable scroll area needs a name to be announced).
+   */
+  label?: string;
 }
 
 /**
@@ -39,6 +44,7 @@ export function VirtualList<T>({
   scrollToIndex,
   className,
   focusable = true,
+  label,
 }: VirtualListProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,6 +74,8 @@ export function VirtualList<T>({
     <div
       ref={scrollRef}
       tabIndex={focusable ? 0 : undefined}
+      role={label === undefined ? undefined : "region"}
+      aria-label={label}
       className={cn("overflow-y-auto", focusable && focusRing, className)}
     >
       <div

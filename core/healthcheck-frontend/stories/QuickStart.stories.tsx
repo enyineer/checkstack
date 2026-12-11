@@ -101,12 +101,12 @@ function QuickStartDemo({
         itemValues={itemValues}
         onStrategyValuesChange={setStrategyValues}
         onItemValuesChange={setItemValues}
-        systemPicker={
-          <select className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+        systemPicker={({ id }) => (
+          <select id={id} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
             <option>Payments API</option>
             <option>Billing</option>
           </select>
-        }
+        )}
         problems={problems}
       />
     </div>

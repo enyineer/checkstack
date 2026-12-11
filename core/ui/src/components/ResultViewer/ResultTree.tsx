@@ -272,7 +272,8 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
 
   return (
     <div
-      role="tree"
+      // A tree must own tree items: an empty value is a plain labelled group.
+      role={rows.length === 0 ? "group" : "tree"}
       aria-label={label}
       className={cn("rounded border border-border bg-surface-inset font-mono text-xs", className)}
       onFocus={() => {
@@ -446,7 +447,7 @@ function ValueText({
     <PickableValue
       pick={pick}
       onPick={onPick}
-      tabIndex={-1}
+      trigger="inline"
       ariaLabel={pickLabel({ path: row.path, value: row.value })}
       className={className}
       open={pickOpen}

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
 import type { AssertableFieldDto } from "@checkstack/common";
+import { ResultValue } from "@checkstack/ui";
 import {
   RuleEditor,
   type AssertionItemInput,
@@ -77,9 +78,7 @@ const Harness: React.FC<{
         idPrefix="story"
       />
       <p className="text-xs text-muted-foreground">{valid ? "All rules are valid." : "Some rules need attention."}</p>
-      <pre className="max-h-64 overflow-auto rounded border border-border bg-card p-2 text-xs">
-        {JSON.stringify(value, undefined, 2)}
-      </pre>
+      <ResultValue value={value} label="Stored rules" />
     </div>
   );
 };

@@ -14,12 +14,18 @@ export const PickDescribeContext = createContext<DescribePick | undefined>(undef
 export interface PickableValueProps {
   pick: ResultPick;
   onPick: (pick: ResultPick) => void;
-  /** Accessible name of the value button ("Add rule for $.status, value ..."). */
+  /** Accessible name of the value button ("Add rule for $.status, value ..."). Unused for `inline`. */
   ariaLabel: string;
   className?: string;
   children: React.ReactNode;
-  /** The button is reached by the tree's roving focus, not Tab (-1), or by Tab (0, default). */
-  tabIndex?: number;
+  /**
+   * `button` (default): the value is its own focusable button. `inline`: the
+   * value sits inside an interactive row that owns the keyboard (the result
+   * tree's `treeitem`, where Enter opens the popover), so it is a plain
+   * clickable span - a button inside a treeitem is a nested interactive
+   * control that assistive technology still focuses.
+   */
+  trigger?: "button" | "inline";
   /** Controlled open state (the tree opens it with Enter). Uncontrolled when omitted. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -43,7 +49,7 @@ export function PickableValue({
   ariaLabel,
   className,
   children,
-  tabIndex,
+  trigger = "button",
   open,
   onOpenChange,
   onRestoreFocus,
@@ -57,32 +63,45 @@ export function PickableValue({
   };
   const addRef = useRef<HTMLButtonElement>(null);
   const sentence = isOpen ? (describe?.(pick) ?? defaultPickSentence(pick)) : "";
+  const onTriggerClick = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (event.shiftKey) {
+      setOpen(false);
+      onPick(pick);
+      return;
+    }
+    setOpen(!isOpen);
+  };
+  const triggerClass = cn(
+    className,
+    "rounded-sm text-left underline decoration-dotted decoration-muted-foreground underline-offset-2 hover:bg-hover hover:decoration-solid",
+    trigger === "inline" && "cursor-pointer",
+    isOpen && "bg-hover decoration-solid",
+  );
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <button
-          type="button"
-          tabIndex={tabIndex}
-          aria-label={ariaLabel}
-          aria-haspopup="dialog"
-          aria-expanded={isOpen}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (event.shiftKey) {
-              setOpen(false);
-              onPick(pick);
-              return;
-            }
-            setOpen(!isOpen);
-          }}
-          className={cn(
-            className,
-            "rounded-sm text-left underline decoration-dotted decoration-muted-foreground underline-offset-2 hover:bg-hover hover:decoration-solid",
-            isOpen && "bg-hover decoration-solid",
-          )}
-        >
-          {children}
-        </button>
+        {trigger === "inline" ? (
+          <span
+            data-pick-trigger=""
+            data-open={isOpen ? "" : undefined}
+            onClick={onTriggerClick}
+            className={triggerClass}
+          >
+            {children}
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-label={ariaLabel}
+            aria-haspopup="dialog"
+            aria-expanded={isOpen}
+            onClick={onTriggerClick}
+            className={triggerClass}
+          >
+            {children}
+          </button>
+        )}
       </PopoverAnchor>
       <PopoverContent
         align="start"

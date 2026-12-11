@@ -437,8 +437,8 @@ jobs:
           if-no-files-found: ignore
 
   # Renders every @checkstack/ui story in Chromium, light and dark: a story
-  # that throws fails, and axe-core (WCAG 2.x A/AA) violations not listed in
-  # core/ui/.storybook/a11y-baseline.json fail. The baseline may only shrink.
+  # that throws fails, and any axe-core (WCAG 2.x A/AA) violation fails (there
+  # is no baseline).
   storybook:
     name: Storybook
     needs: [security_deps]
@@ -459,11 +459,8 @@ jobs:
       - name: Install Playwright Chromium
         run: bun run playwright:install --with-deps
 
-      - name: Build Storybook
-        run: bun run --filter @checkstack/ui storybook:build 2>&1 | tail -n 40 | tee -a "$OUT"
-
-      - name: Render stories and check accessibility
-        run: bun run --filter @checkstack/ui storybook:test 2>&1 | tee -a "$OUT"
+      - name: Build Storybook, render stories and check accessibility
+        run: bun run check:storybook 2>&1 | tee -a "$OUT"
 
       - name: Upload output
         if: always()

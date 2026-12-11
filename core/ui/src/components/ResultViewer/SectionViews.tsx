@@ -81,22 +81,21 @@ function TextLines({
   );
   return (
     <div
-      role="region"
-      aria-label={label}
-      tabIndex={0}
       className={cn(
-        "rounded border border-border bg-surface-inset font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rounded border border-border bg-surface-inset font-mono text-xs",
         className,
       )}
     >
+      {/* The scroll container itself is the named, focusable region, so
+          keyboard users can scroll it (axe scrollable-region-focusable). */}
       <VirtualList
+        label={label}
         items={indexed}
         getKey={({ item }) => String(item.index)}
         estimateSize={() => 18}
         scrollToIndex={
           activeLine !== undefined && activeLine >= 0 ? activeLine : undefined
         }
-        focusable={false}
         className="max-h-[32rem]"
         renderItem={({ item }) => {
           const matched = needle

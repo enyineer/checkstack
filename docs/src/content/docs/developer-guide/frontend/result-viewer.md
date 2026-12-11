@@ -108,12 +108,12 @@ The container carries its own `bg-card` surface, so it is safe to mount on any p
 
 ## Pick values to build rules
 
-In `pick` mode every scalar value in a tree (and every unmasked header value) becomes a real button with an accessible name like `Add rule for $.data.status, value "ok", text`. Picking is a two-step gesture so a stray click never adds a rule:
+In `pick` mode every scalar value in a tree, and every unmasked header value, becomes pickable. A header value is a real button with an accessible name like `Add rule for header Content-Type, value "application/json", text`. A tree value is a clickable span instead, because its `treeitem` row owns the keyboard (a button inside a tree row would be a nested interactive control). Picking is a two-step gesture so a stray click never adds a rule:
 
 - **Click** a value: a small popover opens, anchored to the value, with the suggested rule sentence and **Add rule** (focused) and **Cancel**. **Add rule** calls `onPick`; Escape or a click outside closes it.
 - **Shift+click** a value: `onPick` is called directly, without the popover.
 
-The buttons are not extra tab stops. In the tree, focus a row and press **Enter** to open its popover, or **Shift+Enter** to add the rule directly. When the popover closes, focus returns to the tree row.
+Tree values add no tab stops. In the tree, focus a row and press **Enter** to open its popover, or **Shift+Enter** to add the rule directly. When the popover closes, focus returns to the tree row.
 
 ```tsx
 <ResultViewer

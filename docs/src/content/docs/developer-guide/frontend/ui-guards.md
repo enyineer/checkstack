@@ -86,7 +86,7 @@ export const Up: StoryObj<typeof StatusGlyph> = { args: { status: "up" } };
 The Storybook CI job builds the static Storybook of `@checkstack/ui` and renders every story in Chromium, once in the light and once in the dark theme:
 
 - A story that throws (or never finishes rendering) fails.
-- axe-core checks `#storybook-root` against WCAG 2.x A and AA. A violation fails unless the story and rule are listed in `core/ui/.storybook/a11y-baseline.json`, the violations that existed when the guard was introduced. The baseline only shrinks: a listed story that became clean fails until you remove its entry.
+- axe-core checks `#storybook-root` against WCAG 2.x A and AA. Every violation fails: there is no baseline and no per-story opt-out.
 - A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualised lists) can make single axe runs differ.
 
 Run it locally from `core/ui`:
@@ -98,16 +98,9 @@ bun run storybook:test
 bun run storybook:test -- --filter=components-display-card --themes=light
 ```
 
-The preview sets `parameters.a11y.test` to `"error"` for every story. A story that intentionally shows an inaccessible state may opt out with a comment:
+The preview sets `parameters.a11y.test` to `"error"` for every story, which also makes the Storybook a11y panel fail on a violation. A story may not override it (`storybook-a11y.logic.test.ts` fails on `a11y: { test: "off" }` or `"todo"`). Fix the component, or the story's misuse of it: label every control, give a scrollable region a focusable, named container, and keep text at 4.5:1 without dimming it with opacity.
 
-```ts
-export const BrokenMarkup: Story = {
-  // Demonstrates the sanitiser stripping an <img> without alt text.
-  parameters: { a11y: { test: "todo" } },
-};
-```
-
-`"todo"` reports without failing; `"off"` skips the axe check. The same parameter drives the a11y panel in Storybook. Regenerate the baseline only in a reviewed pull request: `bun run storybook:test -- --update-baseline`.
+`bun run check:storybook` at the repo root builds the static Storybook and runs this check; `bun run check` includes it.
 
 ## Docs UI locations
 

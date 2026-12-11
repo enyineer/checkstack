@@ -1,17 +1,18 @@
 import { describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import {
-  baselineKey,
-  buildBaseline,
   evaluateStory,
   formatSummary,
   isFailure,
   selectStories,
   storybookIndexSchema,
+  storyKey,
 } from "./storybook-a11y.logic.ts";
 
 describe("selectStories", () => {
-  it("keeps story entries, drops docs and opted-out stories, sorts ids", () => {
+  it("keeps every story entry (tags cannot opt out), drops docs, sorts ids", () => {
     const index = storybookIndexSchema.parse({
       v: 5,
       entries: {
@@ -19,118 +20,37 @@ describe("selectStories", () => {
         "a--default": { id: "a--default", type: "story" },
         "a--docs": { id: "a--docs", type: "docs" },
         "c--skip": { id: "c--skip", type: "story", tags: ["skip-test"] },
-        "c--not-test": { id: "c--not-test", type: "story", tags: ["!test"] },
       },
     });
-    expect(selectStories({ index })).toEqual(["a--default", "b--default"]);
+    expect(selectStories({ index })).toEqual(["a--default", "b--default", "c--skip"]);
   });
 });
 
-describe("baselineKey", () => {
+describe("storyKey", () => {
   it("suffixes non-light themes", () => {
-    expect(baselineKey({ storyId: "x--y", theme: "light" })).toBe("x--y");
-    expect(baselineKey({ storyId: "x--y", theme: "dark" })).toBe("x--y:dark");
+    expect(storyKey({ storyId: "x--y", theme: "light" })).toBe("x--y");
+    expect(storyKey({ storyId: "x--y", theme: "dark" })).toBe("x--y:dark");
   });
 });
 
 describe("evaluateStory", () => {
-  const baseline = { stories: { "known--story": ["color-contrast"] } };
-
   it("passes a clean story", () => {
-    expect(
-      evaluateStory({ key: "a", mode: "error", violationIds: [], baseline }),
-    ).toEqual({ status: "pass" });
+    expect(evaluateStory({ violationIds: [] })).toEqual({ status: "pass" });
   });
 
-  it("fails a new violation", () => {
-    const outcome = evaluateStory({
-      key: "a",
-      mode: "error",
-      violationIds: ["label", "button-name", "label"],
-      baseline,
-    });
-    expect(outcome).toEqual({
-      status: "fail",
-      newRuleIds: ["button-name", "label"],
-      ruleIds: ["button-name", "label"],
-    });
+  it("fails any violation, sorted and de-duplicated", () => {
+    const outcome = evaluateStory({ violationIds: ["label", "button-name", "label"] });
+    expect(outcome).toEqual({ status: "fail", ruleIds: ["button-name", "label"] });
     expect(isFailure(outcome)).toBe(true);
-  });
-
-  it("accepts baseline violations but fails a new rule on a baselined story", () => {
-    expect(
-      evaluateStory({
-        key: "known--story",
-        mode: "error",
-        violationIds: ["color-contrast"],
-        baseline,
-      }),
-    ).toEqual({ status: "known", ruleIds: ["color-contrast"] });
-    expect(
-      evaluateStory({
-        key: "known--story",
-        mode: "error",
-        violationIds: ["color-contrast", "label"],
-        baseline,
-      }),
-    ).toMatchObject({ status: "fail", newRuleIds: ["label"] });
-  });
-
-  it("fails a baselined story that became clean (stale)", () => {
-    const outcome = evaluateStory({
-      key: "known--story",
-      mode: "error",
-      violationIds: [],
-      baseline,
-    });
-    expect(outcome).toEqual({ status: "stale" });
-    expect(isFailure(outcome)).toBe(true);
-  });
-
-  it("honours the off / todo switches", () => {
-    expect(
-      evaluateStory({ key: "a", mode: "off", violationIds: ["label"], baseline }),
-    ).toEqual({ status: "skipped" });
-    const todo = evaluateStory({
-      key: "a",
-      mode: "todo",
-      violationIds: ["label"],
-      baseline,
-    });
-    expect(todo).toEqual({ status: "todo", ruleIds: ["label"] });
-    expect(isFailure(todo)).toBe(false);
   });
 
   it("reports a render error before anything else", () => {
     const outcome = evaluateStory({
-      key: "a",
-      mode: "off",
-      violationIds: [],
-      baseline,
+      violationIds: ["label"],
       renderError: "storyThrewException: boom",
     });
-    expect(outcome).toEqual({
-      status: "render-error",
-      error: "storyThrewException: boom",
-    });
+    expect(outcome).toEqual({ status: "render-error", error: "storyThrewException: boom" });
     expect(isFailure(outcome)).toBe(true);
-  });
-});
-
-describe("buildBaseline", () => {
-  it("keeps only stories with violations, sorted and de-duplicated", () => {
-    const baseline = buildBaseline({
-      results: [
-        { key: "b", ruleIds: ["label", "color-contrast", "label"] },
-        { key: "a", ruleIds: [] },
-        { key: "a:dark", ruleIds: ["color-contrast"] },
-      ],
-    });
-    expect(baseline.stories).toEqual({
-      "a:dark": ["color-contrast"],
-      b: ["color-contrast", "label"],
-    });
-    expect(Object.keys(baseline.stories)).toEqual(["a:dark", "b"]);
   });
 });
 
@@ -139,19 +59,41 @@ describe("formatSummary", () => {
     const lines = formatSummary({
       outcomes: [
         { key: "a", outcome: { status: "pass" } },
-        {
-          key: "b",
-          outcome: { status: "fail", newRuleIds: ["label"], ruleIds: ["label"] },
-        },
-        { key: "c", outcome: { status: "stale" } },
+        { key: "b", outcome: { status: "fail", ruleIds: ["label"] } },
         { key: "d", outcome: { status: "render-error", error: "boom" } },
       ],
     }).join("\n");
-    expect(lines).toContain("✗ b: new accessibility violations: label");
-    expect(lines).toContain("✗ c: no violations any more");
+    expect(lines).toContain("✗ b: accessibility violations: label");
     expect(lines).toContain("✗ d: story failed to render: boom");
-    expect(lines).toContain(
-      "Stories: 4 checked, 1 clean, 0 baseline, 0 todo, 0 skipped, 1 new violations, 1 stale baseline, 1 render errors.",
-    );
+    expect(lines).toContain("Stories: 3 checked, 1 clean, 1 with violations, 1 render errors.");
+  });
+});
+
+describe("guard: no a11y opt-out in stories", () => {
+  // The runner has no baseline and no per-story switch; a story parameter that
+  // turns the a11y addon's check off or to "todo" would still silence the
+  // addon panel, so it is not allowed either.
+  it("no story or preview sets a11y test to off / todo", () => {
+    const root = path.resolve(import.meta.dirname, "..", "..");
+    const offenders: string[] = [];
+    for (const pkg of readdirSync(root)) {
+      for (const dir of ["stories", "src", ".storybook"]) {
+        const base = path.join(root, pkg, dir);
+        let files: string[] = [];
+        try {
+          files = readdirSync(base, { recursive: true }).map(String);
+        } catch {
+          continue;
+        }
+        for (const file of files) {
+          if (!/\.(stories\.tsx|tsx?)$/.test(file) || file.includes("node_modules")) continue;
+          const source = readFileSync(path.join(base, file), "utf8");
+          if (/a11y\s*:\s*\{[^}]*test\s*:\s*["'](?:off|todo)["']/.test(source)) {
+            offenders.push(path.join(pkg, dir, file));
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

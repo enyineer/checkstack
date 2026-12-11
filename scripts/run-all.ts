@@ -43,6 +43,7 @@ const GROUPS = {
     "check:plugin-pack",
     "check:story-coverage",
     "check:docs-ui-paths",
+    "check:storybook",
   ],
 } as const;
 

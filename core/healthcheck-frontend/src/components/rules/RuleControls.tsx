@@ -251,7 +251,7 @@ export function VerdictChip({
     <span
       className={cn(
         "inline-flex max-w-64 items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs",
-        stale ? "text-muted-foreground opacity-70" : verdict.neutral ? "text-muted-foreground" : VERDICT_CLASS[verdict.state],
+        stale ? "border-dashed text-muted-foreground" : verdict.neutral ? "text-muted-foreground" : VERDICT_CLASS[verdict.state],
       )}
       title={verdict.message ?? verdict.detail}
       data-verdict={verdict.state}

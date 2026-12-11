@@ -36,6 +36,20 @@ function typeInto(el: HTMLElement, value: string): void {
   fireEvent.keyUp(el);
 }
 
+/** The clickable value of a tree row in pick mode. */
+function pickTrigger({
+  getAllByRole,
+  path,
+}: {
+  getAllByRole: (role: string) => HTMLElement[];
+  path: string;
+}): HTMLElement {
+  const row = getAllByRole("treeitem").find((item) => item.dataset.path === path);
+  const trigger = row?.querySelector<HTMLElement>("[data-pick-trigger]");
+  if (!trigger) throw new Error(`no pick trigger for ${path}`);
+  return trigger;
+}
+
 const jsonResult: ResultEnvelope = {
   verdict: "failed",
   summary: "status should be \"ok\"",
@@ -112,12 +126,15 @@ describe("ResultViewer", () => {
 
   it("opens a popover with the suggested rule on click, and adds it with Add rule", () => {
     const onPick = mock();
-    const { getByRole, getByText } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
-    const value = getByRole("button", { name: 'Add rule for $.data.status, value "down", text' });
-    expect(value.getAttribute("aria-haspopup")).toBe("dialog");
+    const { getAllByRole, getByRole, getByText } = render(
+      <ResultViewer result={jsonResult} mode="pick" onPick={onPick} />,
+    );
+    const value = pickTrigger({ getAllByRole, path: "$.data.status" });
+    // Not a nested button inside the treeitem: the row owns the keyboard.
+    expect(value.tagName).toBe("SPAN");
     fireEvent.click(value);
     expect(onPick).not.toHaveBeenCalled();
-    expect(value.getAttribute("aria-expanded")).toBe("true");
+    expect(pickTrigger({ getAllByRole, path: "$.data.status" }).dataset.open).toBe("");
     expect(getByText('Field data.status is "down"')).toBeTruthy();
     fireEvent.click(getByRole("button", { name: "Add rule" }));
     expect(onPick).toHaveBeenCalledWith({
@@ -129,7 +146,7 @@ describe("ResultViewer", () => {
   });
 
   it("uses the host's describePick sentence in the popover", () => {
-    const { getByRole, getByText } = render(
+    const { getAllByRole, getByText } = render(
       <ResultViewer
         result={jsonResult}
         mode="pick"
@@ -137,14 +154,16 @@ describe("ResultViewer", () => {
         describePick={(pick) => `Status should stay ${JSON.stringify(pick.value)}`}
       />,
     );
-    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }));
+    fireEvent.click(pickTrigger({ getAllByRole, path: "$.data.status" }));
     expect(getByText('Status should stay "down"')).toBeTruthy();
   });
 
   it("adds the rule directly on Shift+click", () => {
     const onPick = mock();
-    const { getByRole, queryByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
-    fireEvent.click(getByRole("button", { name: 'Add rule for $.data.status, value "down", text' }), { shiftKey: true });
+    const { getAllByRole, queryByRole } = render(
+      <ResultViewer result={jsonResult} mode="pick" onPick={onPick} />,
+    );
+    fireEvent.click(pickTrigger({ getAllByRole, path: "$.data.status" }), { shiftKey: true });
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.status", value: "down" }));
     expect(queryByRole("button", { name: "Add rule" })).toBeNull();
   });
@@ -303,5 +322,14 @@ describe("ResultVerdictLine", () => {
     expect(getByText("Test failed at Connect")).toBeTruthy();
     expect(getByText("ECONNREFUSED")).toBeTruthy();
     expect(getByRole("button", { name: "Copy error" })).toBeTruthy();
+  });
+});
+
+describe("ResultValue with an empty value", () => {
+  it("renders a labelled group, not a tree without tree items", () => {
+    const { queryByRole, getByRole } = render(<ResultValue value={[]} label="Stored rules" />);
+    expect(queryByRole("tree")).toBeNull();
+    const group = getByRole("group", { name: "Stored rules" });
+    expect(group.textContent).toContain("Empty list");
   });
 });
