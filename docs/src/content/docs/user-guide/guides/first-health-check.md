@@ -108,7 +108,7 @@ flowchart LR
 1. Click **Add system** and pick the `Payments API` system you created in step 2.
 2. Leave **How often** at its default, or set it (every minute is a sensible start). The line below it shows how many runs a day that adds up to.
 
-The settings under **For all systems** and in **Alerting** apply to every system. To change one for `Payments API` alone, select its row and choose **Override** for that setting. The defaults mark the system degraded after 1 failed run and unhealthy after 3.
+The settings under **For all systems** and in **Alerting** apply to every system. To change one for `Payments API` alone, select its row and choose **Override** for that setting. The defaults mark the system degraded after 2 failed runs in a row and unhealthy after 5.
 
 ## 7. Save
 

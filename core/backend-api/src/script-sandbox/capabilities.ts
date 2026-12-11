@@ -293,6 +293,9 @@ function detectEgressIface(platform: SandboxCapabilities["platform"]): string | 
   return null;
 }
 
+/** The TUN device slirp4netns needs to create the namespace's tap0. */
+export const TUN_DEVICE = "/dev/net/tun";
+
 function computeCapabilities(): SandboxCapabilities {
   const platform = detectPlatform();
   const hasPrlimit = platform === "linux" ? hasBinaryOnPath("prlimit") : false;
@@ -339,7 +342,11 @@ function computeCapabilities(): SandboxCapabilities {
     hasBinaryOnPath("slirp4netns") &&
     // The launcher loads the fail-closed filter with `nft` before tap0 exists;
     // without it every allowlisted run would fail rather than degrade.
-    hasBinaryOnPath("nft");
+    hasBinaryOnPath("nft") &&
+    // slirp4netns opens the TUN device to create tap0. A container without
+    // `/dev/net/tun` (Docker's default; pass `--device /dev/net/tun`) cannot
+    // plumb egress, so the path is not offered there.
+    existsSync(TUN_DEVICE);
   return {
     platform,
     euidIsRoot,
