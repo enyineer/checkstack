@@ -226,7 +226,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
         {
           id: "link",
           header: "",
-          headClassName: "w-16",
+          width: "4rem",
           cell: () => (
             <ExternalLink className="h-4 w-4 text-muted-foreground" />
           ),
@@ -243,7 +243,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           {loading && <Spinner size="sm" className="h-3 w-3" />}
         </span>
       ),
-      headClassName: "w-24",
+      width: "6rem",
       cellClassName: "relative",
       cell: (run) => {
         const kind = statusToKind({ status: run.status });

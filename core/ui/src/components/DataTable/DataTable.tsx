@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "../Table";
 import { compareSortValues, toSortValue } from "./helpers";
+import { tableMinWidth } from "./table-min-width";
 import { DataTableFilterBar } from "./DataTableFilterBar";
 import {
   EMPTY_TABLE_FILTERS,
@@ -154,6 +155,15 @@ export function DataTable<TData>({
 
   const rows = table.getRowModel().rows;
 
+  // Below this width the table scrolls sideways instead of squeezing its
+  // flexible columns to nothing (see `table-min-width.ts`).
+  const minWidthNarrow = tableMinWidth({ columns, fixedLayout, includeDesktopOnly: false });
+  const minWidthWide = tableMinWidth({ columns, fixedLayout, includeDesktopOnly: true });
+  const minWidthStyle: React.CSSProperties & Record<`--${string}`, string> = {
+    ...(minWidthNarrow ? { "--dt-min": minWidthNarrow } : {}),
+    ...(minWidthWide ? { "--dt-min-md": minWidthWide } : {}),
+  };
+
   const headerRow = (
     <TableRow>
       {columns.map((col) => {
@@ -168,6 +178,7 @@ export function DataTable<TData>({
               col.truncate && "w-full max-w-0",
               col.headClassName,
             )}
+            style={col.width ? { width: col.width } : undefined}
             aria-sort={
               sorted === "asc"
                 ? "ascending"
@@ -295,7 +306,14 @@ export function DataTable<TData>({
                 "overflow-hidden rounded-lg border border-border bg-card",
             )}
           >
-            <Table className={cn(fixedLayout && "table-fixed")}>
+            <Table
+              className={cn(
+                fixedLayout && "table-fixed",
+                minWidthNarrow && "min-w-[var(--dt-min)]",
+                minWidthWide && "md:min-w-[var(--dt-min-md)]",
+              )}
+              style={minWidthStyle}
+            >
               <TableHeader>{headerRow}</TableHeader>
               <TableBody>{bodyRows}</TableBody>
             </Table>

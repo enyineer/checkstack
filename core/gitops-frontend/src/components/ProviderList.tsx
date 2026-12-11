@@ -272,7 +272,8 @@ export const ProviderList = () => {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cellClassName: "text-right",
       cell: (row) => renderActions(row),
     },

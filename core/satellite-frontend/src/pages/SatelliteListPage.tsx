@@ -163,7 +163,7 @@ const SatelliteListPageContent: React.FC = () => {
   const actionsColumn: DataTableColumn<SatelliteWithStatus> = {
       id: "actions",
       header: "Actions",
-      headClassName: "w-20",
+      width: "5rem",
       cell: (sat) => {
         const lock = getLock({ kind: "Satellite", entityId: sat.id });
         return (

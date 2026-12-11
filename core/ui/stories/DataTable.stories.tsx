@@ -112,7 +112,7 @@ function SelectionExample(): ReactElement {
   const columns: DataTableColumn<Service>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}

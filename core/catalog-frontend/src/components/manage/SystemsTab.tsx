@@ -147,7 +147,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
   const columns: DataTableColumn<System>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -250,7 +250,8 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cellClassName: "text-right",
       cell: (system) => (
         <SystemActions

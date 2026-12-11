@@ -427,7 +427,7 @@ const IncidentsPageContent: React.FC = () => {
       ? [
           {
             id: "select",
-            headClassName: "w-8",
+            width: "2rem",
             header: "",
             cellClassName: "pr-0",
             cell: (incident: IncidentWithSystems) =>
@@ -512,7 +512,7 @@ const IncidentsPageContent: React.FC = () => {
           {
             id: "actions",
             header: "",
-            headClassName: "w-32",
+            width: "8rem",
             cell: rowActions,
           },
         ]

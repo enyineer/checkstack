@@ -359,7 +359,7 @@ const MaintenancesPageContent: React.FC = () => {
       ? [
           {
             id: "select",
-            headClassName: "w-8",
+            width: "2rem",
             header: "",
             cellClassName: "pr-0",
             cell: (maintenance: MaintenanceWithSystems) =>
@@ -432,7 +432,7 @@ const MaintenancesPageContent: React.FC = () => {
           {
             id: "actions",
             header: "",
-            headClassName: "w-32",
+            width: "8rem",
             cell: rowActions,
           },
         ]

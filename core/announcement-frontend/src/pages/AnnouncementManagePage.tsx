@@ -597,7 +597,7 @@ const AnnouncementManageContent: React.FC = () => {
     {
       id: "order",
       header: "Order",
-      headClassName: "w-28",
+      width: "7rem",
       sortValue: (a) => indexById.get(a.id) ?? 0,
       cell: (a) => {
         const index = indexById.get(a.id) ?? 0;
@@ -675,7 +675,7 @@ const AnnouncementManageContent: React.FC = () => {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-24",
+      width: "6rem",
       // The only deliberately unsortable column: an action cluster has no value
       // to order by. Reordering moved out to the "Order" column.
       cell: (a) => (

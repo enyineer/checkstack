@@ -174,7 +174,7 @@ export function EnvironmentsTab(
   const columns: DataTableColumn<Environment>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -249,7 +249,7 @@ export function EnvironmentsTab(
     {
       id: "fields",
       header: "Fields",
-      headClassName: "w-20",
+      width: "5rem",
       cellClassName: "text-sm text-muted-foreground",
       sortValue: (environment) =>
         Object.keys(environment.metadata ?? {}).length,
@@ -264,7 +264,8 @@ export function EnvironmentsTab(
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cell: (environment) => (
         <EnvironmentActions
           environment={environment}

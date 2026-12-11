@@ -142,7 +142,8 @@ export const AllRunsPanel: React.FC = () => {
     {
       id: "actions",
       header: "",
-      headClassName: "w-24 text-right",
+      width: "6rem",
+      headClassName: "text-right",
       cellClassName: "text-right",
       cell: (run) => (
         <RowActions>

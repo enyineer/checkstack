@@ -138,7 +138,7 @@ const JobsTableBody = ({
     {
       id: "id",
       header: "Job ID",
-      headClassName: "w-[140px]",
+      width: "140px",
       cellClassName: "font-mono text-xs whitespace-nowrap",
       cell: (job) => <span title={job.id}>{truncateMiddle(job.id)}</span>,
     },

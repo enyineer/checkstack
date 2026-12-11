@@ -254,7 +254,7 @@ const AutomationListContent: React.FC = () => {
       id: "status",
       header: "",
       // Fits the on/off switch plus the left accent padding.
-      headClassName: "w-20",
+      width: "5rem",
       cellClassName: "relative pl-4",
       cell: (automation) => (
         <>
@@ -311,7 +311,8 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "triggers",
-      headClassName: "w-56",
+      width: "14rem",
+      desktopOnly: true,
       header: "Triggers",
       cell: (automation) => (
         <div className="flex flex-wrap gap-1">
@@ -338,7 +339,7 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "lastRun",
-      headClassName: "w-44",
+      width: "11rem",
       header: "Last run",
       sortValue: (automation) =>
         automation.lastRun ? new Date(automation.lastRun.startedAt).getTime() : 0,
@@ -346,7 +347,8 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "mode",
-      headClassName: "w-24",
+      width: "6rem",
+      desktopOnly: true,
       header: "Mode",
       sortValue: (automation) => automation.definition.mode,
       cell: (automation) => (
@@ -357,7 +359,8 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "updated",
-      headClassName: "w-36",
+      width: "9rem",
+      desktopOnly: true,
       header: "Updated",
       sortValue: (automation) => new Date(automation.updatedAt).getTime(),
       cell: (automation) => (
@@ -371,7 +374,8 @@ const AutomationListContent: React.FC = () => {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-24 text-right",
+      width: "6rem",
+      headClassName: "text-right",
       cellClassName: "text-right",
       cell: (automation) => (
         <div onClick={(e) => e.stopPropagation()}>

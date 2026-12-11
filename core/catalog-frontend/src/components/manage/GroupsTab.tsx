@@ -220,7 +220,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
   const columns: DataTableColumn<Group>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -240,7 +240,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     {
       id: "order",
       header: "Order",
-      headClassName: "w-24",
+      width: "6rem",
       sortValue: (group) => orderIndexById.get(group.id) ?? group.sortOrder,
       cell: (group) => {
         const index = orderIndexById.get(group.id) ?? 0;
@@ -293,7 +293,8 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cell: (group) => (
         <GroupActions
           group={group}

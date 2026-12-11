@@ -239,7 +239,7 @@ const SlosPageContent: React.FC = () => {
     {
       id: "actions",
       header: "",
-      headClassName: "w-24",
+      width: "6rem",
       cell: rowActions,
     },
   ];

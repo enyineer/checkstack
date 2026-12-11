@@ -173,7 +173,7 @@ export const StatusPagesListPage: React.FC = () => {
     {
       id: "actions",
       header: "",
-      headClassName: "w-32",
+      width: "8rem",
       cell: rowActions,
     },
   ];
