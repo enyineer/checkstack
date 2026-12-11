@@ -40,6 +40,29 @@ export function canManageTeamChannels({
   return teamExists ? "allowed" : "team-not-found";
 }
 
+/**
+ * Who may SEE a team's channels and follows (read-only): everyone who may
+ * manage them, plus every current member of the team. Applications and
+ * anonymous callers may not. Pure, pinned per principal kind by the
+ * behavioural test like {@link canManageTeamChannels}.
+ */
+export function canViewTeamChannels({
+  caller,
+  isManager,
+  isMember,
+  teamExists,
+}: {
+  caller: TeamChannelCaller;
+  isManager: boolean;
+  isMember: boolean;
+  teamExists: boolean;
+}): TeamChannelVerdict {
+  const managed = canManageTeamChannels({ caller, isManager, teamExists });
+  if (managed !== "forbidden") return managed;
+  if (caller.kind !== "user" || !isMember) return "forbidden";
+  return teamExists ? "allowed" : "team-not-found";
+}
+
 /** Map an RPC context user onto a {@link TeamChannelCaller}. */
 export function teamChannelCallerOf(
   user:

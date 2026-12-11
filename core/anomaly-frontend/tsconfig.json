@@ -41,6 +41,9 @@
       "path": "../signal-frontend"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../tips-common"
     },
     {

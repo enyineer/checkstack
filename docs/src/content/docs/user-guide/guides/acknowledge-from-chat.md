@@ -22,7 +22,9 @@ Checkstack must know which Checkstack user a chat account belongs to. A chat pla
 2. Open the link and sign in as the person the alert was sent to. You land on **Settings > Personal > Notifications** and a dialog asks for the code.
 3. Enter the code, click **Link this account**, then click **Acknowledge** in chat again.
 
-The code works for 15 minutes and only for the Checkstack account the alert was sent to. After five wrong codes it locks; click the button again for a new one. Linked accounts are listed under **Linked chat accounts** on the same page, where you can unlink them. A chat account that is already linked to someone else cannot be taken over.
+On a **team channel** the alert was not sent to one person, so anyone in the channel may link: whoever opens the link signed in and enters the code links the clicking chat account to their own Checkstack account. The code is shown only to the person who clicked, and each chat account has its own code limit.
+
+The code works for 15 minutes and, for a personal alert, only for the Checkstack account the alert was sent to. After five wrong codes it locks; click the button again for a new one. Linked accounts are listed under **Linked chat accounts** on the same page, where you can unlink them. A chat account that is already linked to someone else cannot be taken over.
 
 ## Administrator setup
 
@@ -35,7 +37,7 @@ Buttons need a Slack app with interactivity turned on. Threads need the app's bo
 1. In your Slack app, open **Interactivity & Shortcuts** and turn it on.
 2. Set the **Request URL** to `https://<your-checkstack>/api/notification/interactions/notification-slack.slack`.
 3. Copy the app's **Signing Secret** (Basic Information) into the Slack channel's **Signing secret** field in Checkstack.
-4. For threads, install the app, copy the **Bot User OAuth Token** into **Bot token**, and give the app `chat:write` and `reactions:write`. Each user then enters the **Channel id** to post in next to their webhook URL.
+4. For threads, install the app, copy the **Bot User OAuth Token** into **Bot token**, and give the app `chat:write` and `reactions:write`. Each user then enters the **Channel id** to post in next to their webhook URL. Add `channels:read` (and `groups:read` for private channels) so team managers can pick a team channel from a list; the bot then posts to that channel without a webhook.
 
 Checkstack verifies every request with the signing secret and rejects anything older than five minutes or already seen. Without a bot token, incident updates are separate messages (an incoming webhook cannot reply in a thread).
 
@@ -46,6 +48,8 @@ Discord only sends button clicks to an application, so the webhook must belong t
 1. In the Discord developer portal open your application and copy its **Public Key** into the Discord channel's **Public key** field in Checkstack.
 2. Set **Interactions Endpoint URL** to `https://<your-checkstack>/api/notification/interactions/notification-discord.discord`. Discord sends a verification request when you save, which Checkstack answers.
 3. Create the webhook from that application (an application-owned webhook) so its messages can carry buttons.
+
+For team channels you can also add the application's **Bot token** and your **Server ID**: team managers then pick a channel from the server's list, and the application's bot posts there (its messages carry buttons too). Invite the bot to the server and allow it View Channel and Send Messages.
 
 Plain webhooks cannot reply to a message, so an update is a new message that quotes the original. When the incident is resolved the original is edited to show it. If the original was deleted, a fresh message is posted.
 

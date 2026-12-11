@@ -1,3 +1,4 @@
+import { CHAT_LINK_CLICKER_PARAM } from "@checkstack/notification-common";
 import type {
   ChannelSchedule,
   DeliveryMode,
@@ -175,4 +176,16 @@ export function readLinkRequestId({
 }): string | undefined {
   const value = new URLSearchParams(search).get(LINK_CHANNEL_PARAM);
   return value && /^[\da-f-]{36}$/i.test(value) ? value : undefined;
+}
+
+/**
+ * `?linkClicker=<strategyId>:<externalUserId>`: the chat account a TEAM
+ * channel button's link code is bound to (the backend's
+ * `LINK_CLICKER_QUERY_PARAM`). Absent for a personal button.
+ */
+export const LINK_CLICKER_PARAM = CHAT_LINK_CLICKER_PARAM;
+
+export function readLinkClicker({ search }: { search: string }): string | undefined {
+  const value = new URLSearchParams(search).get(LINK_CLICKER_PARAM);
+  return value && value.length <= 300 && value.includes(":") ? value : undefined;
 }

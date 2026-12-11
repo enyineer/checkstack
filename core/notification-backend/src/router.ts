@@ -17,7 +17,11 @@ import {
   type VerificationService,
   type RegisteredNotificationStrategy,
 } from "@checkstack/backend-api";
-import { CHAT_LINK_PURPOSE, parseChatLinkContext } from "./chat-link";
+import {
+  CHAT_LINK_PURPOSE,
+  clickerPrincipalFromParam,
+  parseChatLinkContext,
+} from "./chat-link";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
@@ -128,6 +132,11 @@ import {
   createAcknowledgeActionRegistry,
   type AcknowledgeActionRegistry,
 } from "./acknowledge-actions";
+import {
+  createAudienceDispatchClaims,
+  deliverToAudienceSinksOnce,
+  type AudienceDispatchClaims,
+} from "./audience-dispatch";
 import { extractErrorMessage } from "@checkstack/common";
 import { z } from "zod";
 
@@ -217,6 +226,8 @@ export interface NotificationRouterDeps {
   threadStore?: ThreadStore;
   interactionStore?: InteractionStore;
   acknowledgeActions?: AcknowledgeActionRegistry;
+  /** Once-per-key claims of the external-audience fan-out. */
+  audienceClaims?: AudienceDispatchClaims;
   /** Platform verification codes (chat-account linking). */
   verification: VerificationService;
   /** Prebuilt delivery orchestration (index.ts shares it with the flush job). */
@@ -268,6 +279,7 @@ export const createNotificationRouter = ({
   threadStore = createThreadStore({ db: database }),
   interactionStore = createInteractionStore({ db: database }),
   acknowledgeActions = createAcknowledgeActionRegistry(),
+  audienceClaims = createAudienceDispatchClaims({ db: database }),
   externalDelivery,
   verification,
   teamChannels: providedTeamChannels,
@@ -401,8 +413,9 @@ export const createNotificationRouter = ({
 
   /**
    * Fan a `notifyFollowers` out to the registered EXTERNAL-audience sinks
-   * (e.g. status-page email subscribers) exactly once. Fire-and-forget per sink
-   * with contained errors so a sink failure never affects the auth-user path.
+   * (e.g. status-page email subscribers) once per idempotency key (claimed in
+   * Postgres, so a retry on any pod is a no-op). Contained errors per sink so a
+   * sink failure never affects the auth-user path.
    *
    * The event carries only the CONCRETE affected systems; a group-scoped sink
    * expands catalog groups against its own live source at send time. The
@@ -422,6 +435,8 @@ export const createNotificationRouter = ({
       subjects?: NotificationPayload["subjects"];
       action?: { label: string; url: string };
       originEnvironmentId?: string;
+      /** A retried dispatch with the same key reaches no sink twice. */
+      idempotencyKey?: string;
     };
   }): Promise<void> => {
     const sinks = getAudienceSinks();
@@ -452,15 +467,13 @@ export const createNotificationRouter = ({
         : {}),
       ...(input.action?.url ? { link: input.action.url } : {}),
     };
-    await Promise.all(
-      sinks.map(async (sink) => {
-        try {
-          await sink.deliver(event);
-        } catch (error) {
-          logger.error("[audience] sink delivery failed:", error);
-        }
-      }),
-    );
+    await deliverToAudienceSinksOnce({
+      sinks,
+      event,
+      idempotencyKey: input.idempotencyKey,
+      claims: audienceClaims,
+      logger,
+    });
   };
 
   /**
@@ -526,6 +539,10 @@ export const createNotificationRouter = ({
       verification,
       cacheScope: cache.scope,
       getResourceAccessResolver,
+      digests: digestStore,
+      interactions: interactionStore,
+      acknowledgeActions,
+      buildDigest: (args) => delivery.buildDigest(args),
     });
 
   /**
@@ -551,6 +568,7 @@ export const createNotificationRouter = ({
       thread?: { event: "start" | "update" | "resolve" };
       fields?: NotificationPayload["fields"];
       imageUrl?: string;
+      acknowledge?: { actionId: string; params: Record<string, unknown> };
     };
   }): Promise<void> => {
     try {
@@ -585,6 +603,7 @@ export const createNotificationRouter = ({
           input.thread && input.collapseKey
             ? { key: input.collapseKey, event: input.thread.event }
             : undefined,
+        acknowledge: input.acknowledge,
       });
     } catch (error) {
       logger.error(
@@ -2000,8 +2019,12 @@ export const createNotificationRouter = ({
 
     getChatLinkRequest: os.getChatLinkRequest.handler(
       async ({ input, context }): Promise<ChatLinkRequest> => {
+        // A team channel link is bound to the clicking chat account, not to
+        // the signed-in person (see `startClickerChatLink`).
         const challenge = await verification.inspect({
-          userId: (context.user as RealUser).id,
+          userId: input.clicker
+            ? clickerPrincipalFromParam(input.clicker)
+            : (context.user as RealUser).id,
           purpose: CHAT_LINK_PURPOSE,
           challengeId: input.id,
         });
@@ -2009,6 +2032,12 @@ export const createNotificationRouter = ({
         if (challenge.status === "not-yours") return { status: "other-user" };
         const link = parseChatLinkContext(challenge.context);
         if (!link) return { status: "expired" };
+        if (
+          input.clicker &&
+          input.clicker !== `${link.strategyId}:${link.externalUserId}`
+        ) {
+          return { status: "expired" };
+        }
         return {
           status: "pending",
           id: input.id,
@@ -2029,7 +2058,7 @@ export const createNotificationRouter = ({
       async ({ input, context }): Promise<ConfirmChatLinkResult> => {
         const userId = (context.user as RealUser).id;
         const confirmed = await verification.confirm({
-          userId,
+          userId: input.clicker ? clickerPrincipalFromParam(input.clicker) : userId,
           purpose: CHAT_LINK_PURPOSE,
           challengeId: input.id,
           code: input.code,
@@ -2055,6 +2084,14 @@ export const createNotificationRouter = ({
         }
         const link = parseChatLinkContext(confirmed.context);
         if (!link) return { status: "expired" };
+        // A clicker-bound code links exactly the chat account it was issued
+        // for (the URL value must name the same account as the challenge).
+        if (
+          input.clicker &&
+          input.clicker !== `${link.strategyId}:${link.externalUserId}`
+        ) {
+          return { status: "expired" };
+        }
         const linked = await interactionStore.linkIdentity({
           strategyQualifiedId: link.strategyId,
           externalUserId: link.externalUserId,

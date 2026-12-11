@@ -22,9 +22,10 @@ import type { TeamChannelAuthClient, TeamChannelService } from "./team-channels"
 type NotificationImplementer = ReturnType<typeof implementContract<NotificationContract>>;
 
 /**
- * Handlers of the team channel procedures (`teamChannelProcedures`). Every
- * one authorizes through `canManageTeamChannels` (see `team-channel-access.ts`
- * and the contract's `accessNote`).
+ * Handlers of the team channel procedures (`teamChannelProcedures`). The two
+ * list reads authorize through `canViewTeamChannels` (team members too); every
+ * other one through `canManageTeamChannels` (see `team-channel-access.ts` and
+ * the contract's `accessNote`).
  */
 export function createTeamChannelHandlers({
   os,
@@ -65,9 +66,9 @@ export function createTeamChannelHandlers({
   };
 
   return {
-    getTeamChannelAccess: os.getTeamChannelAccess.handler(async ({ input, context }) => ({
-      canManage: await teamChannels.canManage({ user: context.user, teamId: input.teamId }),
-    })),
+    getTeamChannelAccess: os.getTeamChannelAccess.handler(async ({ input, context }) =>
+      teamChannels.accessOf({ user: context.user, teamId: input.teamId }),
+    ),
 
     listTeamChannelStrategies: os.listTeamChannelStrategies.handler(
       async ({ input, context }) => {
@@ -85,17 +86,23 @@ export function createTeamChannelHandlers({
     }),
 
     listTeamChannels: os.listTeamChannels.handler(async ({ input, context }) => {
-      await teamChannels.authorize({ user: context.user, teamId: input.teamId });
-      return teamChannels.list({ teamId: input.teamId });
+      await teamChannels.authorizeView({ user: context.user, teamId: input.teamId });
+      // The stored address prefills a manager's edit; read-only members get
+      // none of it (a webhook URL is a credential even when not marked secret).
+      const { canManage } = await teamChannels.accessOf({
+        user: context.user,
+        teamId: input.teamId,
+      });
+      return teamChannels.list({ teamId: input.teamId, includeAddress: canManage });
     }),
 
     createTeamChannel: os.createTeamChannel.handler(async ({ input, context }) =>
       teamChannels.create({ user: context.user, input }),
     ),
 
-    updateTeamChannel: os.updateTeamChannel.handler(async ({ input, context }) => {
-      await teamChannels.update({ user: context.user, input });
-    }),
+    updateTeamChannel: os.updateTeamChannel.handler(async ({ input, context }) =>
+      teamChannels.update({ user: context.user, input }),
+    ),
 
     deleteTeamChannel: os.deleteTeamChannel.handler(async ({ input, context }) => {
       await teamChannels.remove({ user: context.user, id: input.id });
@@ -250,7 +257,7 @@ export function createTeamChannelHandlers({
     }),
 
     listTeamFollows: os.listTeamFollows.handler(async ({ input, context }) => {
-      await teamChannels.authorize({ user: context.user, teamId: input.teamId });
+      await teamChannels.authorizeView({ user: context.user, teamId: input.teamId });
       const rows = await database
         .select()
         .from(schema.notificationTeamFollows)

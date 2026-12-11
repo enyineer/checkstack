@@ -2,6 +2,7 @@ import type { Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { DigestDeliveryOutcome } from "./external-delivery";
 import type { DigestStore, HeldItem } from "./delivery-stores";
+import { teamChannelIdOfRecipient } from "./team-channels";
 
 /** Most held items one flush tick claims. */
 export const DIGEST_CLAIM_LIMIT = 500;
@@ -132,6 +133,32 @@ export async function flushDueDigests({
     }
   }
   return result;
+}
+
+type DigestDeliver = (args: {
+  userId: string;
+  strategyQualifiedId: string;
+  items: HeldItem[];
+}) => Promise<DigestDeliveryOutcome>;
+
+/**
+ * One deliver callback for both kinds of held item: a person's (the user id)
+ * and a team channel's (`team-channel:<id>`). Both share the claim, lease and
+ * retry machinery of {@link flushDueDigests}.
+ */
+export function routeDigestDelivery({
+  person,
+  teamChannel,
+}: {
+  person: DigestDeliver;
+  teamChannel: (args: { channelId: string; items: HeldItem[] }) => Promise<DigestDeliveryOutcome>;
+}): DigestDeliver {
+  return async (args) => {
+    const channelId = teamChannelIdOfRecipient(args.userId);
+    return channelId === undefined
+      ? person(args)
+      : teamChannel({ channelId, items: args.items });
+  };
 }
 
 /** Finished digest items are kept this long (debugging), then deleted. */

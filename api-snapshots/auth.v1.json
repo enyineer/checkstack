@@ -3177,6 +3177,9 @@
           "isManager": {
             "type": "boolean"
           },
+          "isMember": {
+            "type": "boolean"
+          },
           "teamExists": {
             "type": "boolean"
           },
@@ -3186,6 +3189,7 @@
         },
         "required": [
           "isManager",
+          "isMember",
           "teamExists"
         ],
         "type": "object"

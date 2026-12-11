@@ -268,7 +268,7 @@ function eraseTeamDestination<TConfig, TUserConfig, TTeamAddress>({
 }): NotificationTeamDestination<unknown, unknown, unknown> {
   const parseAddress = (raw: unknown): TTeamAddress =>
     parseNotificationConfig({ versioned: team.address, raw, strategyId, kind: "team" });
-  const { list } = team;
+  const { list, canList } = team;
   return {
     address: team.address,
     instructions: team.instructions,
@@ -278,6 +278,11 @@ function eraseTeamDestination<TConfig, TUserConfig, TTeamAddress>({
       ? {
           list: async ({ strategyConfig, query, logger }) =>
             list({ strategyConfig: parseConfig(strategyConfig), query, logger }),
+        }
+      : {}),
+    ...(canList
+      ? {
+          canList: ({ strategyConfig }) => canList({ strategyConfig: parseConfig(strategyConfig) }),
         }
       : {}),
   };

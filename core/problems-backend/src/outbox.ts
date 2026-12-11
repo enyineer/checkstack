@@ -2,12 +2,16 @@ import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   gateRules,
+  problemTriggerEventOf,
   type ProblemEventType,
   type ProblemMessage,
+  type ProblemTriggerEvent,
+  type ProblemTriggerPayload,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import type { ProblemsDb } from "./store";
-import { rowToSnapshot } from "./store";
+import { LINK_HOOK_EVENT_TYPES, rowToSnapshot } from "./store";
+import type { RawProblemSnapshot } from "./registry";
 import { flapSummary } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 
@@ -132,11 +136,53 @@ export type OutboxStore = ReturnType<typeof createOutboxStore>;
 /** Users holding a kind's gate rules (for `defaultFollowers`). */
 export type DefaultFollowerResolver = (args: { ruleIds: string[] }) => Promise<string[]>;
 
+/** Emits one problem automation trigger (the `problemHooks` hook of `event`). */
+export type ProblemTriggerEmitter = (args: {
+  event: ProblemTriggerEvent;
+  payload: ProblemTriggerPayload;
+}) => Promise<void>;
+
+/** The `trigger.payload` an automation sees for one outbox row. */
+export function buildProblemTriggerPayload({
+  event,
+  problem,
+  kindLabel,
+  note,
+}: {
+  event: ProblemTriggerEvent;
+  problem: RawProblemSnapshot;
+  kindLabel: string;
+  note: string | null;
+}): ProblemTriggerPayload {
+  return {
+    event,
+    problemId: problem.id,
+    kindId: problem.kindId,
+    kindLabel,
+    title: problem.title,
+    summary: problem.summary,
+    severity: problem.severity,
+    state: problem.state,
+    systemId: problem.systemId,
+    environmentId: problem.environmentId,
+    key: problem.key,
+    href: problem.href,
+    openedAt: problem.openedAt.toISOString(),
+    closedAt: problem.closedAt?.toISOString() ?? null,
+    flapCount: problem.flapCount,
+    occurrence: problem.occurrence,
+    note,
+  };
+}
+
 /**
  * Drain due outbox rows: run the kind's `notify` (only when the row carries a
- * message) and the link hooks, THEN stamp the row. A crash between the two
- * leaves the row claimed; it is retried after the lease with the SAME
- * idempotency key, which `notifyFollowers` uses to skip what it already sent.
+ * message), the link hooks and the automation trigger, THEN stamp the row. A
+ * crash between the two leaves the row claimed; it is retried after the lease
+ * with the SAME idempotency key, which `notifyFollowers` uses to skip what it
+ * already sent. The trigger is emitted LAST, so a failing notify or link hook
+ * retries the row without having started automations; only a crash between
+ * the emit and the stamp emits it twice (at least once).
  */
 export async function dispatchOutbox({
   db,
@@ -146,6 +192,7 @@ export async function dispatchOutbox({
   leaseMs = 60_000,
   limit = 50,
   defaultFollowers,
+  emitTrigger,
   logger,
 }: {
   db: ProblemsDb;
@@ -155,6 +202,8 @@ export async function dispatchOutbox({
   leaseMs?: number;
   limit?: number;
   defaultFollowers: DefaultFollowerResolver;
+  /** Emits the automation trigger of a row; omitted, no trigger fires. */
+  emitTrigger?: ProblemTriggerEmitter;
   logger: { warn(message: string): void };
 }): Promise<{ dispatched: number; failed: number }> {
   let dispatched = 0;
@@ -165,7 +214,7 @@ export async function dispatchOutbox({
     if (claimed.length === 0) break;
     for (const row of claimed) {
       try {
-        await deliverRow({ db, row, registry, defaultFollowers });
+        await deliverRow({ db, row, registry, defaultFollowers, emitTrigger });
         await outbox.markDispatched({ id: row.id, now: now() });
         dispatched++;
       } catch (error) {
@@ -186,11 +235,13 @@ async function deliverRow({
   row,
   registry,
   defaultFollowers,
+  emitTrigger,
 }: {
   db: ProblemsDb;
   row: ClaimedOutboxRow;
   registry: ProblemsRegistry;
   defaultFollowers: DefaultFollowerResolver;
+  emitTrigger?: ProblemTriggerEmitter;
 }): Promise<void> {
   const [problem] = await db
     .select()
@@ -200,37 +251,36 @@ async function deliverRow({
   const snapshot = rowToSnapshot(problem);
   const idempotencyKey = outboxIdempotencyKey({ problemId: row.problemId, seq: row.seq });
 
-  if (row.message !== null) {
-    const registered = registry.kind(problem.kindId);
-    if (registered?.notify) {
-      const ruleIds =
-        registered.kind.defaultFollowers === "gate-rule-holders"
-          ? gateRules({ gate: registered.kind.gate }).map((rule) => rule.qualifiedId)
-          : [];
-      await registered.notify({
-        message: row.message,
-        problem: snapshot,
-        idempotencyKey,
-        flapSummary:
-          row.message === "recovered" || row.message === "flapping"
-            ? flapSummary({ record: problem, until: problem.closedAt ?? problem.lastBadAt })
-            : null,
-        defaultFollowerUserIds: ruleIds.length > 0 ? await defaultFollowers({ ruleIds }) : [],
-      });
-    }
+  const registered = registry.kind(problem.kindId);
+  if (row.message !== null && registered?.notify) {
+    const ruleIds =
+      registered.kind.defaultFollowers === "gate-rule-holders"
+        ? gateRules({ gate: registered.kind.gate }).map((rule) => rule.qualifiedId)
+        : [];
+    await registered.notify({
+      message: row.message,
+      problem: snapshot,
+      idempotencyKey,
+      flapSummary:
+        row.message === "recovered" || row.message === "flapping"
+          ? flapSummary({ record: problem, until: problem.closedAt ?? problem.lastBadAt })
+          : null,
+      defaultFollowerUserIds: ruleIds.length > 0 ? await defaultFollowers({ ruleIds }) : [],
+    });
   }
 
-  const links = await db
-    .select()
-    .from(schema.problemLinks)
-    .where(eq(schema.problemLinks.problemId, row.problemId));
-  if (links.length === 0) return;
   const [event] = await db
     .select()
     .from(schema.problemEvents)
     .where(
       and(eq(schema.problemEvents.problemId, row.problemId), eq(schema.problemEvents.seq, row.seq)),
     );
+  const links = LINK_HOOK_EVENT_TYPES.has(row.eventType)
+    ? await db
+        .select()
+        .from(schema.problemLinks)
+        .where(eq(schema.problemLinks.problemId, row.problemId))
+    : [];
   for (const link of links) {
     const hook = registry.linkType(link.linkTypeId)?.registration.onProblemEvent;
     if (!hook) continue;
@@ -242,6 +292,19 @@ async function deliverRow({
       title: problem.title,
       href: snapshot.href,
       idempotencyKey: `${idempotencyKey}:${link.linkTypeId}:${link.objectId}`,
+    });
+  }
+
+  const triggerEvent = problemTriggerEventOf({ eventType: row.eventType });
+  if (emitTrigger && triggerEvent) {
+    await emitTrigger({
+      event: triggerEvent,
+      payload: buildProblemTriggerPayload({
+        event: triggerEvent,
+        problem: snapshot,
+        kindLabel: registered?.kind.label ?? problem.kindId,
+        note: event?.note ?? null,
+      }),
     });
   }
 }

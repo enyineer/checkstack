@@ -8,6 +8,9 @@
       "path": "../ai-backend"
     },
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../backend-api"
     },
     {

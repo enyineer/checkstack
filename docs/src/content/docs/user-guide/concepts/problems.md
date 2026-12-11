@@ -52,6 +52,28 @@ A system's **Problems** tab lists what is failing on it right now (open, recover
 
 A failing health check opens one problem per check, system and environment, after its failure thresholds are reached. Its page shows the failing run, each collector's error and failed assertions, when it opened next to now. The recovery time is set per assignment (Automatic is twice the check interval, between 2 and 30 minutes). See [health checks](/checkstack/user-guide/concepts/health-checks/#problems-and-recovery-time).
 
+## React to problems with automations
+
+Five automation triggers follow every problem, whatever plugin opened it:
+
+| Trigger | Fires when |
+| --- | --- |
+| **Problem opened** (`automation.problem_opened`) | A new problem opens. |
+| **Problem escalated** (`automation.problem_escalated`) | An open problem's severity rises, for example from warning to critical. |
+| **Problem flapping** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
+| **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; passes while it is flapping do not fire it. |
+| **Problem closed** (`automation.problem_closed`) | The problem stayed healthy for its recovery time and is over. Use this one for "resolved". |
+
+They fire even while the problem's notifications are muted (a maintenance window, a suppressing incident). `trigger.payload` carries the problem: `problemId`, `kindId`, `kindLabel`, `title`, `summary`, `severity`, `state`, `systemId` (empty for platform problems), `environmentId`, `href` (the problem page), `openedAt`, `closedAt`, `flapCount`, `occurrence` and `note`. A run is about the problem's system, so a system target narrows the trigger to the systems you pick. Use a filter for the rest:
+
+```yaml
+triggers:
+  - event: automation.problem_opened
+    filter: "trigger.payload.severity == 'critical' && trigger.payload.kindId == 'healthcheck.check-failing'"
+```
+
+Notifications already tell the people who follow a system that its problems opened and recovered, so use these triggers for work a message cannot do. The **AI first look at a critical problem** template (Automations > Templates) asks the AI to read a new critical problem and its system and sends a responder a summary and a first step.
+
 ## Retention
 
 Closed problems are kept for 180 days by default. An admin changes this under **Settings > Platform > Problems**. Open, recovering and flapping problems are never deleted. Deleting a system deletes its problems.

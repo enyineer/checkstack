@@ -191,6 +191,14 @@ export async function writeSloEntity(args: {
 }
 
 /** Per-objective critical section (an advisory xact lock in production). */
+/** One live evaluation of an objective's window. */
+export interface LiveSloBudget {
+  /** Error budget left, in percent of the window's budget. */
+  budgetRemainingPercent: number;
+  /** Availability over the window, in percent (null for an empty window). */
+  availability: number | null;
+}
+
 export type SloEntitySerializer = <T>(args: {
   objectiveId: string;
   fn: () => Promise<T>;
@@ -219,9 +227,7 @@ export async function publishSloBudget(deps: {
   handle: EntityHandle<SloEntityState>;
   service: SloService;
   objectiveId: string;
-  computeLiveBudget: (args: {
-    objectiveId: string;
-  }) => Promise<number | undefined>;
+  computeLiveBudget: (args: { objectiveId: string }) => Promise<LiveSloBudget | undefined>;
   serialize: SloEntitySerializer;
   /**
    * Called after every published evaluation (the baseline one included), e.g.
@@ -230,13 +236,16 @@ export async function publishSloBudget(deps: {
   onPublished?: (args: {
     objectiveId: string;
     budgetRemainingPercent: number;
+    /** Availability over the window, in percent (null for an empty window). */
+    availability: number | null;
     evaluatedAt: Date;
   }) => Promise<void>;
 }): Promise<void> {
   const { handle, service, objectiveId, computeLiveBudget, serialize, onPublished } = deps;
   const evaluatedAt = new Date();
-  const budgetRemainingPercent = await computeLiveBudget({ objectiveId });
-  if (budgetRemainingPercent === undefined) return;
+  const live = await computeLiveBudget({ objectiveId });
+  if (live === undefined) return;
+  const { budgetRemainingPercent, availability } = live;
 
   const published = await service.getBudgetEvaluations([objectiveId]);
   if (!published.has(objectiveId)) {
@@ -245,7 +254,7 @@ export async function publishSloBudget(deps: {
       budgetRemainingPercent,
       evaluatedAt,
     });
-    await onPublished?.({ objectiveId, budgetRemainingPercent, evaluatedAt });
+    await onPublished?.({ objectiveId, budgetRemainingPercent, availability, evaluatedAt });
     return;
   }
 
@@ -271,7 +280,7 @@ export async function publishSloBudget(deps: {
         },
       }),
   });
-  await onPublished?.({ objectiveId, budgetRemainingPercent, evaluatedAt });
+  await onPublished?.({ objectiveId, budgetRemainingPercent, availability, evaluatedAt });
 }
 
 /**
@@ -285,13 +294,13 @@ export async function publishSloBudget(deps: {
 export function createSloBudgetWriter(deps: {
   getHandle: () => EntityHandle<SloEntityState> | undefined;
   service: SloService;
-  computeLiveBudget: (args: {
-    objectiveId: string;
-  }) => Promise<number | undefined>;
+  computeLiveBudget: (args: { objectiveId: string }) => Promise<LiveSloBudget | undefined>;
   serialize: SloEntitySerializer;
   onPublished?: (args: {
     objectiveId: string;
     budgetRemainingPercent: number;
+    /** Availability over the window, in percent (null for an empty window). */
+    availability: number | null;
     evaluatedAt: Date;
   }) => Promise<void>;
   onError?: (error: unknown) => void;

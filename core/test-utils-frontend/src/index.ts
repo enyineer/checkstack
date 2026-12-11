@@ -84,3 +84,8 @@ export {
   type MockApi,
   type RecordedRpcCall,
 } from "./mock-rpc-api";
+
+export {
+  renderProblemEvidence,
+  type ProblemEvidenceRendererLike,
+} from "./problem-evidence";

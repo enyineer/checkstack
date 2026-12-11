@@ -8,25 +8,32 @@
    "announcements"
   ],
   "anomaly": [
+   "anomaly_detected",
    "tuning"
   ],
   "api-docs": [
    "building-integrations"
   ],
   "auth": [
+   "account-linking",
    "designing-roles",
    "explaining-access"
   ],
   "automation": [
+   "ai-triage-critical-problem",
    "building",
+   "continue-work",
    "debugging",
-   "field-reference"
+   "field-reference",
+   "outcomes",
+   "problems"
   ],
   "cache": [],
   "catalog": [
    "created",
    "deleted",
    "investigating-a-system",
+   "record-last-incident-on-systems",
    "system_record",
    "updated"
   ],
@@ -45,6 +52,7 @@
    "writing-files"
   ],
   "healthcheck": [
+   "ai-severity-escalation",
    "assignment",
    "banner",
    "check_failed",
@@ -52,20 +60,31 @@
    "healthcheck.metrics",
    "healthcheck.status",
    "onboarding",
+   "recheck-after-maintenance-or-incident",
    "systemHealth",
+   "system_becomes_degraded",
+   "system_becomes_unhealthy",
    "system_degraded",
    "system_health_changed",
    "system_healthy",
+   "system_recovers",
    "uptime"
   ],
   "incident": [
    "add_update",
+   "ai-summarize-new-incident",
    "create",
    "created",
    "incident",
+   "incident_open",
+   "incident_opened",
+   "incident_resolved",
    "incidents",
+   "open-incident-on-flapping",
+   "open-incident-on-sustained-outage",
    "resolve",
    "resolved",
+   "suppression",
    "update_status",
    "updated"
   ],
@@ -82,9 +101,13 @@
    "window-metrics"
   ],
   "maintenance": [
+   "cleared_windows",
    "created",
+   "extend-maintenance-to-dependent-system",
    "maintenance",
    "maintenance.dashboard.upcoming",
+   "maintenance_ends",
+   "maintenance_starts",
    "updated",
    "window"
   ],
@@ -103,7 +126,12 @@
    "delivered",
    "delivery-schedule",
    "failed",
-   "send_result"
+   "personal-channels",
+   "send_result",
+   "team-channels"
+  ],
+  "problems": [
+   "problems"
   ],
   "queue": [],
   "satellite": [
@@ -125,7 +153,10 @@
   ],
   "slo": [
    "achievement.unlocked",
+   "error_budget_below",
    "slo.objectives",
+   "track-low-error-budget-as-problem",
+   "warn-on-low-error-budget",
    "weekly.digest"
   ],
   "statuspage": [],
@@ -239,6 +270,7 @@
   ],
   "integration-jira": [
    "add_comment",
+   "ai-triage-file-jira-bug",
    "create_issue",
    "issue",
    "issue_created",
@@ -250,6 +282,7 @@
    "issue_unmatched",
    "issue_updated",
    "jira",
+   "jira-comment-transition-on-recovery",
    "mirror-jira-issues-as-incidents",
    "search_issues",
    "transition_issue"
@@ -318,23 +351,41 @@
   "ai": {
    "openai-compatible": 1
   },
+  "announcement": {
+   "announcements": 1
+  },
+  "healthcheck": {
+   "banner": 1,
+   "systemHealth": 1,
+   "groupStatus": 1,
+   "uptime": 1
+  },
   "incident": {
+   "incidents": 1,
    "create": 1,
    "resolve": 1,
    "add_update": 1,
    "update_status": 1
   },
   "logstream": {
+   "syslog": 1,
+   "push": 1,
    "logstream": 1,
    "window-metrics": 1,
    "pattern-occurrence": 1,
    "pattern-metric": 1
   },
+  "maintenance": {
+   "maintenance": 1
+  },
   "metricstream": {
+   "push": 1,
+   "prometheus-scrape": 1,
    "metricstream": 1,
    "metric-window": 1
   },
   "tracestream": {
+   "push": 1,
    "tracestream": 1,
    "trace-window": 1,
    "operation-latency": 1
@@ -447,6 +498,9 @@
   "integration-webhook": {
    "send": 1
   },
+  "k8s-events": {
+   "k8s-events": 1
+  },
   "notification-backstage": {
    "backstage": 2
   },
@@ -528,6 +582,26 @@
    {
     "id": "numeric_state",
     "version": 1
+   },
+   {
+    "id": "problem_opened",
+    "version": null
+   },
+   {
+    "id": "problem_recovered",
+    "version": null
+   },
+   {
+    "id": "problem_flapping",
+    "version": null
+   },
+   {
+    "id": "problem_closed",
+    "version": null
+   },
+   {
+    "id": "problem_escalated",
+    "version": null
    }
   ],
   "automation.builtin-actions": [

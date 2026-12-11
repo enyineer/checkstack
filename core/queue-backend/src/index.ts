@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
 import type { InferClient } from "@checkstack/common";
 import {
   queueCapabilities,
@@ -17,6 +22,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
 import { createQueueRouter } from "./router";
 import { buildQueueLagProblemDispatch, createQueueLagChecker } from "./problems";
+import { createQueueNotificationAccessResolver } from "./notification-access";
 
 /** How often the queue lag is checked (one pod per tick). */
 export const queueLagCheckJob = { id: "lag-check", intervalSeconds: 60 } as const;
@@ -42,7 +48,7 @@ export default createBackendPlugin({
     });
 
     env.registerInit({
-      clients: { notification: NotificationApi },
+      clients: { notification: NotificationApi, auth: AuthApi },
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
@@ -52,7 +58,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
       },
       init: async ({
-        clients: { notification },
+        clients: { notification, auth: authClient },
         logger,
         rpc,
         config,
@@ -61,7 +67,7 @@ export default createBackendPlugin({
         signalService,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        lagProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        lagProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
         logger.debug("📋 Initializing Queue Settings Backend...");
 
         // 4. Register oRPC router
@@ -76,6 +82,12 @@ export default createBackendPlugin({
         const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
         follows.registerTarget(queueTarget);
         follows.registerAlertType(queueLagAlertType);
+        // The queue carries no per-object grants: a person hears about it with
+        // the queue settings read rule, a team channel while a current manager
+        // of the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createQueueNotificationAccessResolver({ authClient }),
+        );
 
         // The pending count comes from the active queue driver: cluster-wide
         // for BullMQ, this pod's own queue for the in-memory driver (which is

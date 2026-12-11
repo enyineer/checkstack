@@ -20,6 +20,9 @@
       "path": "../../core/problems-frontend"
     },
     {
+      "path": "../../core/test-utils-frontend"
+    },
+    {
       "path": "../integration-webhook-common"
     }
   ]

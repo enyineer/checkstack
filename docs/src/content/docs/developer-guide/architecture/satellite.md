@@ -178,6 +178,38 @@ offline. The pod-local live-socket registry exists only to route control
 messages (config pushes, script-package refreshes, shutdowns) to a socket this
 pod physically holds; it is transport infrastructure, never the queryable state.
 
+### Detecting a lost satellite
+
+The heartbeat-check job runs once per tick on whichever pod claims it, so the
+monitor reads only durable columns of `satellites`:
+
+| Column | Written by | Used for |
+| --- | --- | --- |
+| `last_heartbeat_at` | every heartbeat and the `connected` edge; cleared by a clean disconnect | the computed status |
+| `last_connection_event` | each edge (`connected`, `disconnected`, `heartbeat_lost`) | which edge happened last |
+| `last_connection_event_at` | each edge | how long a disconnected satellite has been gone |
+| `connection_id` | the `connected` edge (a random id per authenticated socket) | ignoring the late close of an old socket |
+
+A satellite is lost when it is computed offline and its last edge is
+`connected`, or when its last edge is `disconnected` and older than its offline
+threshold (a clean disconnect that did not come back). The monitor opens the
+"Satellite offline" problem, then flips the edge to `heartbeat_lost`, which
+makes the check idempotent on every pod. A failed problem report skips the
+flip, so the next tick retries both.
+
+Two cross-pod races are closed in durable state, not in memory:
+
+- A `disconnected` edge is applied only when `connection_id` still names the
+  closing socket. During a rolling deploy the satellite reconnects to pod B
+  before pod A's close lands; that late close is a no-op.
+- A heartbeat returns the recorded edge. When it is not `connected` (the
+  monitor saw a pause longer than the threshold, or an older release's late
+  close landed), the WebSocket handler re-applies `connected`, which also
+  clears the offline problem.
+
+`heartbeat-monitor.it.test.ts` pins both races, the clean-disconnect case and
+the migration backfill against a real Postgres.
+
 ## Control messages
 
 Beyond assignments and results, the core can push:

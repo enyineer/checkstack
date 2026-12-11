@@ -27,11 +27,14 @@ export function sloBreachProblemReport({
   objective,
   systemName,
   budgetRemainingPercent,
+  availability,
   evaluatedAt,
 }: {
   objective: { id: string; systemId: string; target: number; windowDays: number };
   systemName: string;
   budgetRemainingPercent: number;
+  /** Availability over the window, in percent (null for an empty window). */
+  availability: number | null;
   evaluatedAt: Date;
 }): ProblemReportInput<Key, Evidence> {
   const exhausted = budgetRemainingPercent <= 0;
@@ -43,12 +46,16 @@ export function sloBreachProblemReport({
     title: `SLO breached: ${systemName} (${slo})`,
     summary:
       `**${systemName}** used up the error budget of its ${slo} objective ` +
-      `(${formatPercent(budgetRemainingPercent)} left). Availability is below the target.`,
+      `(${formatPercent(budgetRemainingPercent)} left). Availability is ` +
+      (availability === null
+        ? "below the target."
+        : `${formatPercent(availability)}, below the target.`),
     evidence: {
       systemName,
       target: objective.target,
       windowDays: objective.windowDays,
       budgetRemainingPercent,
+      ...(availability === null ? {} : { availability }),
       evaluatedAt: evaluatedAt.toISOString(),
     },
     observedAt: evaluatedAt,

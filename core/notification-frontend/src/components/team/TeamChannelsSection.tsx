@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BellOff, Hash, Plus, Send, Trash2 } from "lucide-react";
+import { BellOff, Hash, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -11,6 +11,7 @@ import {
   ConfirmationModal,
   DynamicForm,
   Input,
+  Label,
   LoadingSpinner,
   MarkdownBlock,
   Select,
@@ -18,40 +19,63 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  TimeOfDayInput,
   Toggle,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import type { TeamDetailSectionContext } from "@checkstack/auth-frontend";
 import {
   NotificationApi,
+  type DeliveryMode,
   type TeamChannel,
   type TeamChannelCodeResult,
+  type TeamChannelSchedule,
 } from "@checkstack/notification-common";
 import {
   codeResultMessage,
   confirmFailureMessage,
+  describePending,
+  describeTeamSchedule,
+  editPatch,
+  mergePickedAddress,
   teamChannelStatus,
+  toEditDraft,
+  validateEditDraft,
+  type TeamChannelEditDraft,
 } from "./teamChannels.logic";
+import { listTimeZones, MODE_LABEL } from "../deliverySchedule.logic";
+
+const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
 
 /**
  * A team page section (Settings > Teams and access > a team): the team's
- * shared notification channels and what the team follows. Shown to the
- * team's managers and notification admins only (`getTeamChannelAccess`);
- * everyone else gets nothing, as the backend refuses them too.
+ * shared notification channels and what the team follows. Managers and
+ * notification admins edit them; the team's other members see them read-only
+ * (`getTeamChannelAccess`); everyone else gets nothing, as the backend refuses
+ * them too.
  */
 export function TeamChannelsSection({ teamId, teamName }: TeamDetailSectionContext) {
   const client = usePluginClient(NotificationApi);
   const access = client.getTeamChannelAccess.useQuery({ teamId });
-  if (!access.data?.canManage) return null;
+  if (!access.data?.canView) return null;
+  const readOnly = !access.data.canManage;
   return (
     <>
-      <TeamChannelsCard teamId={teamId} teamName={teamName} />
-      <TeamFollowsCard teamId={teamId} />
+      <TeamChannelsCard teamId={teamId} teamName={teamName} readOnly={readOnly} />
+      <TeamFollowsCard teamId={teamId} readOnly={readOnly} />
     </>
   );
 }
 
-function TeamChannelsCard({ teamId, teamName }: { teamId: string; teamName: string }) {
+function TeamChannelsCard({
+  teamId,
+  teamName,
+  readOnly,
+}: {
+  teamId: string;
+  teamName: string;
+  readOnly: boolean;
+}) {
   const client = usePluginClient(NotificationApi);
   const channels = client.listTeamChannels.useQuery({ teamId });
   const [adding, setAdding] = useState(false);
@@ -73,7 +97,7 @@ function TeamChannelsCard({ teamId, teamName }: { teamId: string; teamName: stri
           <Hash className="h-4 w-4" aria-hidden />
           Channels
         </CardTitle>
-        {!adding && (
+        {!adding && !readOnly && (
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />
             Add channel
@@ -83,8 +107,9 @@ function TeamChannelsCard({ teamId, teamName }: { teamId: string; teamName: stri
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Shared destinations for {teamName}: a Slack, Discord or Telegram channel, a webhook or a
-          shared mailbox. Everyone in the channel sees the alerts this team can see. Delivery is
-          instant: quiet hours and digests do not apply to teams.
+          shared mailbox. Everyone in the channel sees the alerts this team can see. Each channel
+          delivers instantly or as an hourly or daily digest, with its own quiet hours.
+          {readOnly && " Only the team's managers can change them."}
         </p>
 
         {adding && (
@@ -103,8 +128,9 @@ function TeamChannelsCard({ teamId, teamName }: { teamId: string; teamName: stri
         ) : (channels.data ?? []).length === 0 ? (
           !adding && (
             <p className="text-sm text-muted-foreground">
-              This team has no channels yet. Add one to send the team&apos;s alerts to a shared
-              place.
+              {readOnly
+                ? "This team has no channels yet."
+                : "This team has no channels yet. Add one to send the team's alerts to a shared place."}
             </p>
           )
         ) : (
@@ -112,6 +138,8 @@ function TeamChannelsCard({ teamId, teamName }: { teamId: string; teamName: stri
             {(channels.data ?? []).map((channel) => (
               <TeamChannelRow
                 key={channel.id}
+                teamId={teamId}
+                readOnly={readOnly}
                 channel={channel}
                 code={codeFor?.id === channel.id ? codeFor : undefined}
                 onCodeSent={(result) => onCodeSent({ id: channel.id, result })}
@@ -126,11 +154,15 @@ function TeamChannelsCard({ teamId, teamName }: { teamId: string; teamName: stri
 }
 
 function TeamChannelRow({
+  teamId,
+  readOnly,
   channel,
   code,
   onCodeSent,
   onVerified,
 }: {
+  teamId: string;
+  readOnly: boolean;
   channel: TeamChannel;
   code?: { challengeId?: string; note?: string };
   onCodeSent: (result: TeamChannelCodeResult) => void;
@@ -139,6 +171,7 @@ function TeamChannelRow({
   const client = usePluginClient(NotificationApi);
   const status = teamChannelStatus(channel);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string>();
 
@@ -178,6 +211,7 @@ function TeamChannelRow({
 
   const badgeVariant =
     status.kind === "active" ? "outline" : status.kind === "off" ? "secondary" : "destructive";
+  const pending = describePending(channel.pendingCount);
 
   return (
     <li className="space-y-3 p-3">
@@ -187,11 +221,15 @@ function TeamChannelRow({
           <p className="truncate text-xs text-muted-foreground">
             {channel.strategyDisplayName} · {channel.destination}
           </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {describeTeamSchedule(channel.schedule)}
+            {pending && ` · ${pending}`}
+          </p>
         </div>
         <Badge variant={badgeVariant} title={status.hint}>
           {status.label}
         </Badge>
-        {channel.verified && (
+        {!readOnly && channel.verified && (
           <Toggle
             checked={channel.enabled}
             disabled={update.isPending || !channel.strategyAvailable}
@@ -199,24 +237,51 @@ function TeamChannelRow({
             aria-label={`Deliver to ${channel.name}`}
           />
         )}
-        {!channel.verified && channel.strategyAvailable && (
+        {!readOnly && !channel.verified && channel.strategyAvailable && (
           <Button size="sm" variant="secondary" disabled={send.isPending} onClick={() => void sendCode()}>
             <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden />
             {code ? "Send again" : "Send code"}
           </Button>
         )}
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={`Remove ${channel.name}`}
-          onClick={() => setConfirmDelete(true)}
-        >
-          <Trash2 className="h-4 w-4" aria-hidden />
-        </Button>
+        {!readOnly && (
+          <>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Edit ${channel.name}`}
+              disabled={!channel.strategyAvailable}
+              onClick={() => setEditing((open) => !open)}
+            >
+              <Pencil className="h-4 w-4" aria-hidden />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Remove ${channel.name}`}
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+            </Button>
+          </>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">{status.hint}</p>
 
-      {!channel.verified && code && (
+      {editing && (
+        <EditTeamChannelForm
+          teamId={teamId}
+          channel={channel}
+          onClose={() => setEditing(false)}
+          onCodeSent={(result) => {
+            setEditing(false);
+            setError(undefined);
+            setTyped("");
+            onCodeSent(result);
+          }}
+        />
+      )}
+
+      {!readOnly && !channel.verified && code && (
         <div className="space-y-2 rounded-md border border-border bg-surface-inset p-3">
           {code.note && <p className="text-xs text-muted-foreground">{code.note}</p>}
           {code.challengeId && (
@@ -381,7 +446,7 @@ function AddTeamChannelForm({
                       type="button"
                       className="w-full px-3 py-1.5 text-left text-sm hover:bg-hover"
                       onClick={() => {
-                        setAddress(option.address);
+                        setAddress(mergePickedAddress({ current: address, picked: option.address }));
                         if (name.trim() === "") setName(option.label);
                       }}
                     >
@@ -425,7 +490,7 @@ function AddTeamChannelForm({
   );
 }
 
-function TeamFollowsCard({ teamId }: { teamId: string }) {
+function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boolean }) {
   const client = usePluginClient(NotificationApi);
   const follows = client.listTeamFollows.useQuery({ teamId });
   const unfollow = client.unfollowTeam.useMutation({
@@ -439,9 +504,11 @@ function TeamFollowsCard({ teamId }: { teamId: string }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          What the team&apos;s channels hear about. To add something, open its Follow menu and
-          pick this team under Follow for a team. A team only receives alerts about what it can
-          read.
+          What the team&apos;s channels hear about.
+          {readOnly
+            ? " Only the team's managers can change it."
+            : " To add something, open its Follow menu and pick this team under Follow for a team."}{" "}
+          A team only receives alerts about what it can read.
         </p>
         {follows.isLoading ? (
           <LoadingSpinner />
@@ -467,6 +534,7 @@ function TeamFollowsCard({ teamId }: { teamId: string }) {
                   )}
                   <p className="text-xs text-muted-foreground">{follow.targetLabel}</p>
                 </div>
+                {!readOnly && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -481,11 +549,234 @@ function TeamFollowsCard({ teamId }: { teamId: string }) {
                 >
                   {follow.mode === "mute" ? "Unmute" : "Unfollow"}
                 </Button>
+                )}
               </li>
             ))}
           </ul>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Edit a channel in place: name, schedule and address. A changed address is
+ * unverified at once and gets a fresh code, exactly like a new channel (the
+ * row then shows the code input). Secret address fields arrive blank: leave
+ * them blank to keep the stored value.
+ */
+function EditTeamChannelForm({
+  teamId,
+  channel,
+  onClose,
+  onCodeSent,
+}: {
+  teamId: string;
+  channel: TeamChannel;
+  onClose: () => void;
+  onCodeSent: (result: TeamChannelCodeResult) => void;
+}) {
+  const client = usePluginClient(NotificationApi);
+  const strategies = client.listTeamChannelStrategies.useQuery({ teamId });
+  const strategy = useMemo(
+    () => (strategies.data ?? []).find((s) => s.qualifiedId === channel.strategyQualifiedId),
+    [strategies.data, channel.strategyQualifiedId],
+  );
+  const [draft, setDraft] = useState<TeamChannelEditDraft>(() => toEditDraft(channel));
+  const [query, setQuery] = useState("");
+  const search = client.searchTeamDestinations.useQuery(
+    { teamId, strategyQualifiedId: channel.strategyQualifiedId, query },
+    { enabled: strategy?.supportsSearch === true },
+  );
+  const update = client.updateTeamChannel.useMutation({
+    toast: { ok: "Channel saved", fail: "Could not change the channel" },
+  });
+
+  const setAddress = (address: Record<string, unknown>) =>
+    setDraft((current) => ({ ...current, address, addressTouched: true }));
+  const problem = validateEditDraft(draft);
+  const patch = editPatch({ channel, draft });
+
+  const submit = async () => {
+    if (!patch || problem) return;
+    const result = await update.mutateAsync(patch);
+    if (result.code) onCodeSent(result.code);
+    else onClose();
+  };
+
+  return (
+    <form
+      className="space-y-3 rounded-md border border-border bg-surface-inset p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <label className="block space-y-1 text-sm">
+        <span className="text-xs font-medium text-muted-foreground">Name</span>
+        <Input
+          value={draft.name}
+          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+          maxLength={100}
+        />
+      </label>
+
+      <TeamScheduleFields
+        schedule={draft.schedule}
+        onChange={(schedule) => setDraft({ ...draft, schedule })}
+      />
+
+      {strategy && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-muted-foreground">Address</p>
+          {strategy.supportsSearch && (
+            <div className="space-y-2">
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search destinations"
+                aria-label="Search destinations"
+              />
+              <ul className="max-h-40 overflow-y-auto rounded-md border border-border bg-card">
+                {(search.data ?? []).map((option) => (
+                  <li key={option.label}>
+                    <button
+                      type="button"
+                      className="w-full px-3 py-1.5 text-left text-sm hover:bg-hover"
+                      onClick={() =>
+                        setAddress(mergePickedAddress({ current: draft.address, picked: option.address }))
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <DynamicForm schema={strategy.addressSchema} value={draft.address} onChange={setAddress} />
+          <p className="text-xs text-muted-foreground">
+            Secret fields (webhook URLs, tokens) are not shown: leave them blank to keep them. A
+            changed address stops delivery until you confirm the code sent there.
+          </p>
+        </div>
+      )}
+
+      {problem && <p className="text-xs text-status-down-text">{problem}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!patch || !!problem || update.isPending}>
+          Save
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Instant or digest delivery and quiet hours of one team channel. */
+function TeamScheduleFields({
+  schedule,
+  onChange,
+}: {
+  schedule: TeamChannelSchedule;
+  onChange: (schedule: TeamChannelSchedule) => void;
+}) {
+  const { quietHours } = schedule;
+  const zones = useMemo(
+    () => listTimeZones({ include: quietHours.timeZone }),
+    [quietHours.timeZone],
+  );
+  const setQuiet = (patch: Partial<TeamChannelSchedule["quietHours"]>) =>
+    onChange({ ...schedule, quietHours: { ...quietHours, ...patch } });
+
+  return (
+    <div className="space-y-3 rounded-md border border-border bg-card p-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label>Delivery</Label>
+          <Select
+            value={schedule.mode}
+            onValueChange={(mode) => onChange({ ...schedule, mode: mode as DeliveryMode })}
+          >
+            <SelectTrigger aria-label="Delivery">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MODES.map((mode) => (
+                <SelectItem key={mode} value={mode}>
+                  {MODE_LABEL[mode]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {schedule.mode === "daily" && (
+          <div className="space-y-1">
+            <Label>Send the daily digest at</Label>
+            <TimeOfDayInput
+              value={schedule.dailyAt}
+              onChange={(dailyAt) => {
+                if (dailyAt) onChange({ ...schedule, dailyAt });
+              }}
+            />
+          </div>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <Label>Quiet hours</Label>
+        <Toggle
+          checked={quietHours.enabled}
+          onCheckedChange={(enabled) => setQuiet({ enabled })}
+          aria-label="Quiet hours"
+        />
+      </div>
+      {quietHours.enabled && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label>From</Label>
+            <TimeOfDayInput
+              value={quietHours.start}
+              onChange={(start) => {
+                if (start) setQuiet({ start });
+              }}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Until</Label>
+            <TimeOfDayInput
+              value={quietHours.end}
+              onChange={(end) => {
+                if (end) setQuiet({ end });
+              }}
+            />
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Label>Time zone</Label>
+            <Select value={quietHours.timeZone} onValueChange={(timeZone) => setQuiet({ timeZone })}>
+              <SelectTrigger aria-label="Time zone">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {zones.map((zone) => (
+                  <SelectItem key={zone} value={zone}>
+                    {zone}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center justify-between gap-3 sm:col-span-2">
+            <span className="text-sm">Always deliver critical alerts</span>
+            <Toggle
+              checked={quietHours.criticalBypass}
+              onCheckedChange={(criticalBypass) => setQuiet({ criticalBypass })}
+              aria-label="Always deliver critical alerts"
+            />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

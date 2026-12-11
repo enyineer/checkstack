@@ -289,7 +289,7 @@ export default createBackendPlugin({
             // from `lastHeartbeatAt`). The framework snapshots `prev` via
             // `read`, records the transition (durable history), and emits the
             // change; the deriver re-fires the equivalent trigger events.
-            mirror: async ({ satelliteId, lastEvent, lastHeartbeatAt }) => {
+            mirror: async ({ satelliteId, lastEvent, lastHeartbeatAt, connectionId }) => {
               await withEntityWrite({
                 handle: satelliteEntityHandle,
                 id: satelliteId,
@@ -298,6 +298,7 @@ export default createBackendPlugin({
                     satelliteId,
                     lastEvent,
                     lastHeartbeatAt,
+                    connectionId,
                   }),
               });
 

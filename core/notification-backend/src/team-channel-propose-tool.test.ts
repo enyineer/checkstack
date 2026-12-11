@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { ToolValidationError } from "@checkstack/ai-backend";
-import type { TeamChannel } from "@checkstack/notification-common";
+import { DEFAULT_TEAM_CHANNEL_SCHEDULE, type TeamChannel } from "@checkstack/notification-common";
 import { createProposeTeamChannelTool } from "./team-channel-propose-tool";
 import type { TeamChannelService } from "./team-channels";
 
@@ -34,6 +34,9 @@ const existing: TeamChannel = {
   verified: true,
   createdAt: new Date(0),
   strategyAvailable: true,
+  schedule: DEFAULT_TEAM_CHANNEL_SCHEDULE,
+  pendingCount: 0,
+  address: {},
 };
 
 function rpcClient({ canManage }: { canManage: boolean }): RpcClient {
@@ -46,7 +49,13 @@ function rpcClient({ canManage }: { canManage: boolean }): RpcClient {
 }
 
 const user = { type: "user", id: "u" } as unknown as AuthUser;
-const tool = createProposeTeamChannelTool({ teamChannels: { validateDraft } });
+const keptSecretCalls: Array<Record<string, unknown>> = [];
+const withKeptSecrets = async ({ address }: { address: Record<string, unknown> }) => {
+  keptSecretCalls.push(address);
+  // The stored secret fills a blank url.
+  return address.url === "" ? { ...address, url: "https://old.example/stored" } : address;
+};
+const tool = createProposeTeamChannelTool({ teamChannels: { validateDraft, withKeptSecrets } });
 const draft = {
   teamId: "t1",
   strategyQualifiedId: "test.hook",
@@ -111,5 +120,32 @@ describe("notification.proposeTeamChannel dry run", () => {
         rpcClient: rpcClient({ canManage: true }),
       } as never),
     ).rejects.toBeInstanceOf(ToolValidationError);
+  });
+
+  it("an edit that leaves the secret blank keeps the stored address (no new code)", async () => {
+    const preview = await tool.dryRun?.({
+      input: { ...draft, name: "#old", channelId: "c1", address: { url: "" } },
+      principal: user,
+      rpcClient: rpcClient({ canManage: true }),
+    } as never);
+    expect(keptSecretCalls.at(-1)).toEqual({ url: "" });
+    expect(preview?.diff).toEqual([]);
+    expect(preview?.summary).not.toContain("new code");
+  });
+
+  it("diffs a schedule change", async () => {
+    const schedule = { ...DEFAULT_TEAM_CHANNEL_SCHEDULE, mode: "daily" as const };
+    const preview = await tool.dryRun?.({
+      input: {
+        ...draft,
+        name: "#old",
+        channelId: "c1",
+        address: { url: "https://old.example/x" },
+        schedule,
+      },
+      principal: user,
+      rpcClient: rpcClient({ canManage: true }),
+    } as never);
+    expect(preview?.diff?.map((d) => d.path)).toEqual(["schedule"]);
   });
 });

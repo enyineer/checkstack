@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CreateTeamChannelInputSchema,
   NotificationApi,
+  TeamChannelScheduleSchema,
   notificationTeamAiTools,
   type TeamChannel,
   type TeamChannelCodeResult,
@@ -25,12 +26,15 @@ export const ProposeTeamChannelInputSchema = CreateTeamChannelInputSchema.extend
       "Edit this existing channel (its id from the team channel list). Omit to add a new channel.",
     ),
   enabled: z.boolean().optional().describe("Edit only: turn the channel on or off."),
+  schedule: TeamChannelScheduleSchema.optional().describe(
+    "When the channel receives alerts: instant, or an hourly / daily digest, with optional quiet hours. Omit to keep the current schedule (instant for a new channel).",
+  ),
 });
 export type ProposeTeamChannelInput = z.infer<typeof ProposeTeamChannelInputSchema>;
 
 export type ProposeTeamChannelResult =
   | { action: "created"; id: string; code: TeamChannelCodeResult; next: string }
-  | { action: "updated"; id: string; next: string };
+  | { action: "updated"; id: string; code?: TeamChannelCodeResult; next: string };
 
 function draftError(issues: TeamChannelIssue[]): ToolValidationError {
   return new ToolValidationError(
@@ -54,12 +58,12 @@ const CONFIRM_HINT =
 export function createProposeTeamChannelTool({
   teamChannels,
 }: {
-  teamChannels: Pick<TeamChannelService, "validateDraft">;
+  teamChannels: Pick<TeamChannelService, "validateDraft" | "withKeptSecrets">;
 }): RegisteredAiTool<ProposeTeamChannelInput, ProposeTeamChannelResult> {
   return {
     name: notificationTeamAiTools.proposeTeamChannel.name,
     description:
-      "Add a shared channel to a team (a Slack or Discord channel, a mailing list, a webhook, a Telegram group) so the alerts the team follows go there, or edit one (pass channelId). Find teams with {{tool:auth.getMyManagingTeams}} and channel types and their address fields with {{tool:notification.listTeamChannelStrategies}}. The draft is validated (the caller manages the team, the channel type is enabled and serves teams, the address matches its schema and passes the outbound URL guard) and rejected with every problem listed. Applying sends a 6-digit code to the channel; the user confirms it with {{tool:notification.confirmTeamChannel}}. Team channels get only what the team can read, instantly (no quiet hours or digests).",
+      "Add a shared channel to a team (a Slack or Discord channel, a mailing list, a webhook, a Telegram group) so the alerts the team follows go there, or edit one (pass channelId). Find teams with {{tool:auth.getMyManagingTeams}} and channel types and their address fields with {{tool:notification.listTeamChannelStrategies}}. The draft is validated (the caller manages the team, the channel type is enabled and serves teams, the address matches its schema and passes the outbound URL guard) and rejected with every problem listed. Applying sends a 6-digit code to the channel (on an edit only when the address changed); the user confirms it with {{tool:notification.confirmTeamChannel}}. On an edit, leave secret address fields (webhook URLs, tokens) empty to keep the stored ones. Team channels get only what the team can read, on their schedule: instant, or an hourly / daily digest with optional quiet hours.",
     effect: "mutate",
     input: ProposeTeamChannelInputSchema,
     // Offered to every signed-in user: team managers hold no global rule, and
@@ -98,13 +102,19 @@ export function createProposeTeamChannelTool({
       const validated = await teamChannels.validateDraft({
         strategyQualifiedId: input.strategyQualifiedId,
         name: input.name,
-        address: input.address,
+        address: current
+          ? await teamChannels.withKeptSecrets({
+              channelId: current.id,
+              strategyQualifiedId: current.strategyQualifiedId,
+              address: input.address,
+            })
+          : input.address,
       });
       if (!validated.ok) throw draftError(validated.issues);
       const { destination } = validated.draft;
       if (!current) {
         return {
-          summary: `Add "${input.name}" (${destination}) to the team and send it a verification code. Alerts the team follows and can read go there instantly once the code is confirmed.`,
+          summary: `Add "${input.name}" (${destination}) to the team and send it a verification code. Alerts the team follows and can read go there ${input.schedule && input.schedule.mode !== "instant" ? `as an ${input.schedule.mode} digest` : "instantly"} once the code is confirmed.`,
           payload: input,
         };
       }
@@ -117,6 +127,12 @@ export function createProposeTeamChannelTool({
       }
       if (input.enabled !== undefined && input.enabled !== current.enabled) {
         diff.push({ path: "enabled", before: current.enabled, after: input.enabled });
+      }
+      if (
+        input.schedule !== undefined &&
+        JSON.stringify(input.schedule) !== JSON.stringify(current.schedule)
+      ) {
+        diff.push({ path: "schedule", before: current.schedule, after: input.schedule });
       }
       const reverify =
         current.destination === destination ? "" : " The new address needs a new code.";
@@ -131,17 +147,16 @@ export function createProposeTeamChannelTool({
     async execute({ input, rpcClient }) {
       const client = rpcClient.forPlugin(NotificationApi);
       if (input.channelId) {
-        await client.updateTeamChannel({
+        const updated = await client.updateTeamChannel({
           id: input.channelId,
           name: input.name,
           address: input.address,
           ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+          ...(input.schedule === undefined ? {} : { schedule: input.schedule }),
         });
-        return {
-          action: "updated",
-          id: input.channelId,
-          next: "If the address changed, send a code with notification.sendTeamChannelCode and confirm it.",
-        };
+        return updated.code
+          ? { action: "updated", id: input.channelId, code: updated.code, next: CONFIRM_HINT }
+          : { action: "updated", id: input.channelId, next: "Saved. The address is unchanged, so no new code is needed." };
       }
       const created = await client.createTeamChannel({
         teamId: input.teamId,
@@ -149,6 +164,9 @@ export function createProposeTeamChannelTool({
         name: input.name,
         address: input.address,
       });
+      if (input.schedule) {
+        await client.updateTeamChannel({ id: created.id, schedule: input.schedule });
+      }
       return { action: "created", id: created.id, code: created.code, next: CONFIRM_HINT };
     },
   };

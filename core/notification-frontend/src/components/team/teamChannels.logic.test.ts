@@ -1,9 +1,18 @@
 import { describe, expect, it } from "bun:test";
-import type { TeamChannel } from "@checkstack/notification-common";
+import {
+  DEFAULT_TEAM_CHANNEL_SCHEDULE,
+  type TeamChannel,
+} from "@checkstack/notification-common";
 import {
   codeResultMessage,
   confirmFailureMessage,
+  describePending,
+  describeTeamSchedule,
+  editPatch,
+  mergePickedAddress,
   teamChannelStatus,
+  toEditDraft,
+  validateEditDraft,
 } from "./teamChannels.logic";
 
 const channel = (overrides: Partial<TeamChannel> = {}): TeamChannel => ({
@@ -17,6 +26,9 @@ const channel = (overrides: Partial<TeamChannel> = {}): TeamChannel => ({
   verified: true,
   createdAt: new Date(0),
   strategyAvailable: true,
+  schedule: DEFAULT_TEAM_CHANNEL_SCHEDULE,
+  pendingCount: 0,
+  address: {},
   ...overrides,
 });
 
@@ -63,5 +75,74 @@ describe("code messages", () => {
     expect(confirmFailureMessage({ ok: false, reason: "expired" })).toContain("expired");
     expect(confirmFailureMessage({ ok: false, reason: "locked" })).toContain("Too many");
     expect(confirmFailureMessage({ ok: false, reason: "not-found" })).toContain("Send a new one");
+  });
+});
+
+describe("team channel schedule text", () => {
+  it("describes instant, digests and quiet hours", () => {
+    expect(describeTeamSchedule(DEFAULT_TEAM_CHANNEL_SCHEDULE)).toBe("Instant");
+    expect(
+      describeTeamSchedule({ ...DEFAULT_TEAM_CHANNEL_SCHEDULE, mode: "daily", dailyAt: "08:30" }),
+    ).toBe("Daily digest at 08:30");
+    expect(
+      describeTeamSchedule({
+        ...DEFAULT_TEAM_CHANNEL_SCHEDULE,
+        mode: "hourly",
+        quietHours: { ...DEFAULT_TEAM_CHANNEL_SCHEDULE.quietHours, enabled: true },
+      }),
+    ).toBe("Hourly digest, quiet 22:00 to 07:00 (UTC), critical alerts always");
+  });
+  it("counts held alerts", () => {
+    expect(describePending(0)).toBeUndefined();
+    expect(describePending(1)).toBe("1 alert held for the next digest");
+    expect(describePending(4)).toBe("4 alerts held for the next digest");
+  });
+});
+
+describe("team channel edit", () => {
+  it("a picked destination fills its fields and keeps the typed ones", () => {
+    expect(
+      mergePickedAddress({
+        current: { webhookUrl: "https://hooks.slack.com/x", channelId: "C1" },
+        picked: { channelId: "C2" },
+      }),
+    ).toEqual({ webhookUrl: "https://hooks.slack.com/x", channelId: "C2" });
+  });
+
+  it("an unchanged draft saves nothing; a rename sends only the name", () => {
+    const current = channel({ address: { channelId: "C1" } });
+    const draft = toEditDraft(current);
+    expect(editPatch({ channel: current, draft })).toBeUndefined();
+    expect(editPatch({ channel: current, draft: { ...draft, name: " #new " } })).toEqual({
+      id: "c1",
+      name: "#new",
+    });
+  });
+
+  it("a touched address and a changed schedule are sent", () => {
+    const current = channel();
+    const draft = toEditDraft(current);
+    const schedule = { ...draft.schedule, mode: "hourly" as const };
+    expect(
+      editPatch({
+        channel: current,
+        draft: { ...draft, address: { url: "" }, addressTouched: true, schedule },
+      }),
+    ).toEqual({ id: "c1", address: { url: "" }, schedule });
+  });
+
+  it("validates the name and the quiet window", () => {
+    const draft = toEditDraft(channel());
+    expect(validateEditDraft(draft)).toBeUndefined();
+    expect(validateEditDraft({ ...draft, name: " " })).toBe("Give the channel a name.");
+    expect(
+      validateEditDraft({
+        ...draft,
+        schedule: {
+          ...draft.schedule,
+          quietHours: { ...draft.schedule.quietHours, enabled: true, start: "10:00", end: "10:00" },
+        },
+      }),
+    ).toMatch(/different start and end/);
   });
 });

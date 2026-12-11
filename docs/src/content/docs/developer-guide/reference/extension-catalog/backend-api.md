@@ -176,6 +176,30 @@ import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend
 env.getExtensionPoint(notificationAcknowledgeActionExtensionPoint).register(/* action: NotificationAcknowledgeAction<TParams> */);
 ```
 
+### `notification.resourceAccess`
+
+Register a resolver that decides who may receive or follow notifications about a plugin's resource type. Owned by notification-backend.
+
+- Export: `notificationResourceAccessExtensionPoint` from `@checkstack/backend-api`
+- Defined in: `core/backend-api/src/notification-resource-access.ts`
+- Interface: `NotificationResourceAccessExtensionPoint`
+
+Interface (`NotificationResourceAccessExtensionPoint`):
+
+```ts
+register(resolver: NotificationResourceAccessResolver): void;
+```
+
+Usage:
+
+```ts
+import { notificationResourceAccessExtensionPoint } from "@checkstack/backend-api";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(/* resolver: NotificationResourceAccessResolver */);
+```
+
 ### `queue.backend`
 
 Register a queue backend (in-memory, BullMQ, ...) that the queue manager can select.

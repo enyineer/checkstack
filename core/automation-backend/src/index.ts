@@ -1,4 +1,5 @@
 import { createTriggerConfigReader } from "./trigger-config-reader";
+import { problemAutomationTemplates } from "./problem-templates";
 import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
 import {
@@ -7,7 +8,9 @@ import {
   runOnce,
   type SafeDatabase,
   containsPattern,
+  notificationResourceAccessExtensionPoint,
 } from "@checkstack/backend-api";
+import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationAccess,
   automationResource,
@@ -425,6 +428,12 @@ export default createBackendPlugin({
             .limit(1);
           return row?.name ?? null;
         };
+        // Automations are team-scoped: a person hears about an automation's
+        // problems when they can read it (global rule or a grant), a team
+        // channel when the team holds a grant on it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createAutomationNotificationAccessResolver({ authClient: clients.auth }),
+        );
         const problemsPoint = env.getExtensionPoint(problemsExtensionPoint);
         const runFailingProblems = problemsPoint.register(automationRunFailingProblem, {
           notify: async (context) => {
@@ -673,6 +682,12 @@ export default createBackendPlugin({
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
           aiToolExt.register(tool);
+        }
+        // Templates for the problem lifecycle triggers (registered through the
+        // extension point like every other plugin's, so CI validates them).
+        const templateExt = env.getExtensionPoint(automationTemplateExtensionPoint);
+        for (const template of problemAutomationTemplates) {
+          templateExt.register(template);
         }
         // The automation-building playbook lives with the plugin that owns it.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);

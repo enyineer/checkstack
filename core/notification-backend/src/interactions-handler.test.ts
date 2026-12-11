@@ -19,7 +19,8 @@ import {
   createFakeVerificationService,
   createMemoryInteractionStore,
 } from "./test-doubles";
-import { CHAT_LINK_PURPOSE } from "./chat-link";
+import { CHAT_LINK_PURPOSE, clickerPrincipalId } from "./chat-link";
+import { teamChannelRecipient } from "./team-channels";
 import type { StrategyService } from "./strategy-service";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
@@ -67,8 +68,10 @@ function setup({
   execute,
   enabled = true,
   rateLimited = false,
+  issueLimitPerUser,
   knownUsers = { recipient: { name: "Rita Recipient", email: "rita@acme.com" } },
 }: {
+  issueLimitPerUser?: number;
   execute?: (args: { userId: string }) => Promise<{ status: "done" | "already-done"; message: string }>;
   enabled?: boolean;
   rateLimited?: boolean;
@@ -78,6 +81,7 @@ function setup({
   const verification = createFakeVerificationService({
     now: () => NOW,
     rateLimited,
+    issueLimitPerUser,
   });
   const acknowledgeActions = createAcknowledgeActionRegistry();
   const executed: Array<{ userId: string; params: unknown; clientUser: string }> = [];
@@ -127,18 +131,20 @@ function setup({
 async function seedHandle({
   interactions,
   expiresAt = new Date(NOW.getTime() + 3_600_000),
+  recipient = "recipient",
 }: {
   interactions: ReturnType<typeof createMemoryInteractionStore>;
   expiresAt?: Date;
+  recipient?: string;
 }): Promise<string> {
   const handles = await interactions.createActions({
     actionId: "triage.acknowledge",
     params: { systemIds: ["s1"] },
     strategyQualifiedId: QID,
-    recipients: [{ userId: "recipient", notificationId: null }],
+    recipients: [{ userId: recipient, notificationId: null }],
     expiresAt,
   });
-  return handles.get("recipient")!;
+  return handles.get(recipient)!;
 }
 
 function click({
@@ -344,6 +350,58 @@ describe("interactions handler", () => {
     const result = await outcome(await click({ handler, action: handle }));
     expect(result.status).toBe("failed");
     expect(JSON.stringify(result)).not.toContain("hunter2");
+  });
+});
+
+describe("team channel buttons (no single recipient)", () => {
+  it("an unlinked click issues a code bound to the CLICKER, with the clicker in the link", async () => {
+    const { handler, interactions, verification, executed } = setup();
+    const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });
+    const result = await outcome(await click({ handler, action: handle }));
+    expect(result.status).toBe("unlinked");
+    expect(executed).toHaveLength(0);
+    const [issued] = verification.issued;
+    expect(issued?.input.userId).toBe(
+      clickerPrincipalId({ strategyId: QID, externalUserId: "U-SLACK-1" }),
+    );
+    expect(issued?.input.subject).toBe(`${QID}:U-SLACK-1`);
+    expect((result as { linkUrl: string }).linkUrl).toBe(
+      buildLinkUrl({
+        baseUrl: "https://cs.example.com/",
+        challengeId: issued!.challengeId,
+        clicker: `${QID}:U-SLACK-1`,
+      }),
+    );
+  });
+
+  it("the link-code budget is per clicker: one busy clicker never blocks another", async () => {
+    const { handler, interactions } = setup({ issueLimitPerUser: 2 });
+    const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });
+    const statuses: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      statuses.push(
+        (await outcome(await click({ handler, action: handle, user: "U-A", id: `a-${i}` }))).status,
+      );
+    }
+    expect(statuses).toEqual(["unlinked", "unlinked", "failed"]);
+    // Another person clicking the same channel's button still gets a code.
+    expect(
+      (await outcome(await click({ handler, action: handle, user: "U-B", id: "b-0" }))).status,
+    ).toBe("unlinked");
+  });
+
+  it("a linked clicker acts as their own user on a team button", async () => {
+    const { handler, interactions, executed } = setup();
+    interactions.identities.push({
+      strategyQualifiedId: QID,
+      externalUserId: "U-SLACK-1",
+      userId: "ada",
+      displayName: null,
+      linkedAt: NOW,
+    });
+    const handle = await seedHandle({ interactions, recipient: teamChannelRecipient("ch-1") });
+    expect((await outcome(await click({ handler, action: handle }))).status).toBe("done");
+    expect(executed[0]?.userId).toBe("ada");
   });
 });
 

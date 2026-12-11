@@ -53,6 +53,7 @@
     "@checkstack/tsconfig": "workspace:*",
     "@types/react": "^19.0.0",
     "typescript": "^5.0.0",
-    "@storybook/react": "^10.5.9"
+    "@storybook/react": "^10.5.9",
+    "@checkstack/test-utils-frontend": "workspace:*"
   }
 }

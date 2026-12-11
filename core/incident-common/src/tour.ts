@@ -3,7 +3,6 @@ import { pluginMetadata } from "./plugin-metadata";
 import { incidentMessages } from "./messages";
 import { incidentContract } from "./rpc-contract";
 import { incidentRoutes } from "./routes";
-import { problemsRoutes } from "@checkstack/problems-common";
 import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
 
 
@@ -17,7 +16,7 @@ export const incidentTourContribution = defineTourContribution({
     promise: "Incidents tell everyone what is broken and what you are doing about it.",
     order: 40,
     since: "1.0.0",
-    covers: [incidentRoutes.routes.overview, problemsRoutes.routes.list],
+    covers: [incidentRoutes.routes.overview],
     levels: [
     {
       level: "view",
@@ -30,13 +29,6 @@ export const incidentTourContribution = defineTourContribution({
         text: "Incidents lists open and past incidents with the systems they affect.",
         anchor: navAnchor(IaNodes.incidents),
         route: incidentRoutes.routes.overview,
-      },
-      {
-        id: "problems",
-        title: "See what is failing",
-        text: "Problems are opened automatically when a check fails or a signal breaches, and close on their own once it recovers. Each has a permanent page with its evidence and history.",
-        anchor: navAnchor(problemsRoutes.routes.list),
-        route: problemsRoutes.routes.list,
       },
       {
         id: "updates",

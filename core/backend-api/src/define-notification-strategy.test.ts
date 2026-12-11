@@ -320,10 +320,16 @@ describe("defineNotificationStrategy: team destinations", () => {
           listed.push(strategyConfig);
           return [{ address: { room: query }, label: `#${query}` }];
         },
+        canList: ({ strategyConfig }) => strategyConfig.token !== undefined,
       },
     };
     return { strategy, listed };
   }
+
+  it("parses the strategy config for canList", () => {
+    const erased = defineNotificationStrategy(teamStrategy().strategy);
+    expect(erased.team?.canList?.({ strategyConfig: { token: "abc" } })).toBe(true);
+  });
 
   it("parses the stored address before the typed functions run", () => {
     const erased = defineNotificationStrategy(teamStrategy().strategy);

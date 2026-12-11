@@ -42,7 +42,11 @@ export type ProblemsDb = SafeDatabase<typeof schema>;
 type ProblemRow = typeof schema.problems.$inferSelect;
 type Tx = Parameters<Parameters<ProblemsDb["transaction"]>[0]>[0];
 
-/** The timeline events that are carried to the outbox (messages and link hooks). */
+/**
+ * The timeline events that are carried to the outbox (messages, link hooks
+ * and automation triggers). `recovering` is carried too, but only when the
+ * problem is plainly recovering (not flapping); see {@link carriesToOutbox}.
+ */
 export const OUTBOX_EVENT_TYPES: ReadonlySet<ProblemEventType> = new Set([
   "opened",
   "reopened",
@@ -51,6 +55,25 @@ export const OUTBOX_EVENT_TYPES: ReadonlySet<ProblemEventType> = new Set([
   "closed",
   "unmuted",
 ]);
+
+/** The outbox events linked objects (incidents) hear about. */
+export const LINK_HOOK_EVENT_TYPES: ReadonlySet<ProblemEventType> = OUTBOX_EVENT_TYPES;
+
+/**
+ * Whether a timeline event goes to the outbox. A `recovering` event goes only
+ * when the decision leaves the problem `recovering`: it fires the `recovered`
+ * automation trigger, while a pass during flapping stays quiet.
+ */
+export function carriesToOutbox({
+  type,
+  stateAfter,
+}: {
+  type: ProblemEventType;
+  stateAfter: ProblemRecord["state"];
+}): boolean {
+  if (type === "recovering") return stateAfter === "recovering";
+  return OUTBOX_EVENT_TYPES.has(type);
+}
 
 /** The permalink page path of a problem. */
 export function problemHref({ problemId }: { problemId: string }): string {
@@ -213,7 +236,7 @@ async function persistDecision({
   }
   const messageBySeq = new Map(decision.messages.map((m) => [m.seq, m.message]));
   const outbox = decision.events
-    .filter((event) => OUTBOX_EVENT_TYPES.has(event.type))
+    .filter((event) => carriesToOutbox({ type: event.type, stateAfter: decision.record.state }))
     .map((event) => ({
       problemId,
       seq: event.seq,

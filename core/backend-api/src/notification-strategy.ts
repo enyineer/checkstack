@@ -490,8 +490,13 @@ export interface StrategyOAuthConfig<TConfig = unknown> {
 
 /** One pickable destination returned by {@link NotificationTeamDestination.list}. */
 export interface NotificationTeamDestinationOption<TTeamAddress> {
-  /** The address the option stands for (validated against `address`). */
-  address: TTeamAddress;
+  /**
+   * The address fields the option fills. The picker merges them into what the
+   * manager typed, so a list that only knows the channel (a Slack channel id)
+   * leaves the rest (a webhook URL) to the manager. NEVER put a credential in
+   * an option: it is shown to every team manager.
+   */
+  address: Partial<TTeamAddress>;
   /** What the picker shows, e.g. "#payments-alerts" or "group:default/payments". */
   label: string;
   description?: string;
@@ -539,6 +544,11 @@ export interface NotificationTeamDestination<
     query: string;
     logger: Logger;
   }): Promise<NotificationTeamDestinationOption<TTeamAddress>[]>;
+  /**
+   * Whether `list` works with the current admin config (e.g. it needs a bot
+   * token). Without it, a strategy with `list` always offers the picker.
+   */
+  canList?(args: { strategyConfig: TConfig }): boolean;
   /** Markdown shown next to the address form (where to find the webhook URL, ...). */
   instructions?: string;
 }

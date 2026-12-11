@@ -151,13 +151,15 @@ register(env) {
   const queueStuck = deferProblemKind(queueStuckProblem, { notify });
   createRouter({ onQueueDeleted: (queueId) => queueStuck.deleteForSubject({ queueId }) });
   env.registerInit({
-    deps: {},
-    init: async () => {
-      queueStuck.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+    deps: { logger: coreServices.logger },
+    init: async ({ logger }) => {
+      queueStuck.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
     },
   });
 }
 ```
+
+A call before `init` is a wiring smell, so waiting is bounded. At most 100 calls wait at once and each waits at most 5 minutes; a call past either bound is rejected with an error naming the kind (for example when `registerOn` is never called). `registerOn` logs a warning with the number of calls that waited and an error with the number that were rejected. Pass `{ maxPending, waitMs }` as the third argument of `deferProblemKind` to change the bounds.
 
 `report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored. The rest of the handle:
 
@@ -213,7 +215,29 @@ defineProblemEvidenceRenderer(queueStuckProblem, ({ evidence }) => (
 ));
 ```
 
-Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
+Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Evidence is stored JSON, so add a new evidence field as `.optional()` and render it only when present; problems opened before the release keep their old evidence.
+
+Every kind needs a renderer, registered in the frontend plugin, and a test next to it (`problem-evidence.test.tsx` beside `problem-evidence.tsx`). `scripts/problem-evidence-renderers.test.ts` fails the build when a kind has no renderer, a renderer is not registered, or a renderer has no test that renders it. `renderProblemEvidence` from `@checkstack/test-utils-frontend` renders a renderer the way the problem page does (stored evidence parsed first, inside a router):
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { renderProblemEvidence } from "@checkstack/test-utils-frontend";
+import { queueStuckEvidence } from "./problem-evidence";
+
+it("renders the stored evidence", () => {
+  const { text, empty } = renderProblemEvidence({
+    renderer: queueStuckEvidence,
+    evidence: { depth: 1200, oldestJobAgeSec: 340 },
+  });
+  expect(empty).toBe(false);
+  expect(text).toContain("1200");
+});
+
+it("renders nothing for evidence that no longer matches the kind", () => {
+  expect(renderProblemEvidence({ renderer: queueStuckEvidence, evidence: {} }).empty).toBe(true);
+});
+``` Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
 
 ## Show problems in your pages
 
@@ -375,6 +399,22 @@ expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false
 ## Kinds that ship
 
 Every kind, with its key, recovery time, gate and default followers, is listed in [Problem kinds](/checkstack/user-guide/reference/problem-kinds/). Each lives in its owning plugin's `*-common/src/problems.ts`, with the reporter and message wording in `*-backend/src/problems.ts`. Automations open their own problems with the `automation.open_problem` and `automation.close_problem` actions (see [Open problems from automations](/checkstack/user-guide/guides/open-problems-from-automations/)).
+
+## Automation triggers
+
+The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_closed` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system.
+
+| Hook | Timeline event | Notes |
+| --- | --- | --- |
+| `problems.problem.opened` | `opened` | |
+| `problems.problem.escalated` | `escalated` | `note` is `"<old> -> <new>"`. |
+| `problems.problem.flapping` | `reopened` | |
+| `problems.problem.recovered` | `recovering` | Only when the problem is `recovering`; a pass while flapping writes no outbox row. |
+| `problems.problem.closed` | `closed` | |
+
+The hook is emitted after the kind's `notify` and the link hooks, so a failing notify retries the row without starting automations twice; delivery is at least once (a crash between the emit and the stamp emits it again). Mutes do not apply: a muted problem still fires its triggers. The outbox drains only once every plugin is up (hooks can be emitted from `afterPluginsReady` on); rows written earlier wait for the next dispatch job or the minutely sweep. `createProblemsTestEnv` records every emitted trigger in `env.triggers`.
+
+The problems platform cannot import automation-backend (automation depends on problems for its own kinds), so the hooks and the payload schema live in `problems-common` and the trigger wiring lives in automation-backend.
 
 ## Read API and AI
 

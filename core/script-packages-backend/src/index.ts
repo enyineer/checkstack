@@ -1,5 +1,11 @@
 import path from "node:path";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import { createScriptPackagesNotificationAccessResolver } from "./notification-access";
 import {
   createRegistryTokenStore,
   migrateRegistryTokenToPlatform,
@@ -133,7 +139,7 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
-      clients: { notification: NotificationApi },
+      clients: { notification: NotificationApi, auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -145,6 +151,7 @@ export default createBackendPlugin({
         secrets: coreServices.secrets,
       },
       init: async ({
+        clients: { auth: authClient },
         logger,
         database,
         rpc,
@@ -155,7 +162,14 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
+        // The installed tree is one resource with no per-object grants: a
+        // person hears about it with the script-packages read rule (audit
+        // findings are read-level), a team channel while a current manager of
+        // the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createScriptPackagesNotificationAccessResolver({ authClient }),
+        );
         const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 

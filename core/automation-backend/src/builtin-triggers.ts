@@ -38,6 +38,7 @@ import { defineHook, Versioned, type Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { PluginMetadata } from "@checkstack/common";
 import { entityRef } from "@checkstack/automation-common";
+import { createProblemTriggers } from "./problem-triggers";
 
 import {
   defineTrigger,
@@ -359,6 +360,9 @@ export function registerBuiltinTriggers(args: {
   args.registerTrigger(createTimeCronTrigger(deps), args.pluginMetadata);
   args.registerTrigger(createTimeIntervalTrigger(deps), args.pluginMetadata);
   args.registerTrigger(createNumericStateTrigger(), args.pluginMetadata);
+  for (const trigger of createProblemTriggers()) {
+    args.registerTrigger(trigger, args.pluginMetadata);
+  }
 }
 
 /**

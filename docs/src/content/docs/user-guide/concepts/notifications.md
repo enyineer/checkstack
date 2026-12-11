@@ -143,7 +143,7 @@ Incident and maintenance updates stay in one thread on Slack and Telegram (and r
 
 ## Team channels
 
-A team manager can give a team shared channels (a Slack, Discord or Telegram channel, a webhook or a shared mailbox) and let the team follow systems, groups and incidents. A team channel receives only alerts about what the team can read, right away, without quiet hours or digests. See [Send a team's alerts to a shared channel](/checkstack/user-guide/guides/team-channels/).
+A team manager can give a team shared channels (a Slack, Discord or Telegram channel, a webhook or a shared mailbox) and let the team follow systems, groups and incidents. A team channel receives only alerts about what the team can read, on its own schedule (instant, hourly or daily digest, quiet hours), with an Acknowledge button where the channel supports one. See [Send a team's alerts to a shared channel](/checkstack/user-guide/guides/team-channels/).
 
 ## Silencing
 

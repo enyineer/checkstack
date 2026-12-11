@@ -31,7 +31,12 @@ import {
   SLACK_ACK_ACTION_ID,
 } from "./interactions";
 import { buildSlackDigestPayload } from "./digest";
-import { callSlackApi, SLACK_THREAD_GONE_ERRORS } from "./bot-api";
+import {
+  callSlackApi,
+  listSlackChannels,
+  slackChannelOptions,
+  SLACK_THREAD_GONE_ERRORS,
+} from "./bot-api";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -52,7 +57,7 @@ const slackConfigSchemaV1 = z.object({
     .max(512)
     .optional()
     .describe(
-      "Bot token (xoxb-...) of your Slack app with chat:write. Enables threaded incident updates for users who also set a channel ID.",
+      "Bot token (xoxb-...) of your Slack app with chat:write. Enables threaded incident updates for users who also set a channel ID, and (with channels:read / groups:read) lets team managers pick a team channel from a list.",
     ),
 });
 
@@ -76,6 +81,55 @@ const slackUserConfigSchema = z.object({
 
 type SlackUserConfig = z.infer<typeof slackUserConfigSchema>;
 
+/**
+ * A team channel's address: an incoming webhook, or (with the admin's bot
+ * token) just the channel, picked from the channel list. Both together thread
+ * through the bot and keep the webhook for digests when the bot is removed.
+ */
+const slackTeamAddressSchema = z
+  .object({
+    webhookUrl: configString({})
+      .url()
+      .max(2048)
+      .optional()
+      .describe("Slack incoming webhook URL of the team's channel. Optional when you pick a channel."),
+    channelId: configString({})
+      .max(64)
+      .optional()
+      .describe(
+        "Channel ID (for example C0123456789). With the admin's bot token this is enough on its own, and updates of an incident arrive as one thread.",
+      ),
+  })
+  .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
+    message: "Enter the webhook URL or pick a channel.",
+    path: ["webhookUrl"],
+  });
+
+type SlackTeamAddress = z.infer<typeof slackTeamAddressSchema>;
+
+/** `contact` of a team channel addressed by channel only (bot delivery). */
+export const SLACK_CHANNEL_CONTACT_PREFIX = "slack-channel:";
+
+/**
+ * Where a send goes: the user's (or team's) webhook and/or channel. A team
+ * channel without a webhook arrives as `contact = slack-channel:<id>`.
+ */
+export function slackTargetOf({
+  contact,
+  userConfig,
+}: {
+  contact: string;
+  userConfig: Partial<SlackUserConfig> | undefined;
+}): { webhookUrl?: string; channelId?: string } {
+  if (userConfig?.webhookUrl) {
+    return { webhookUrl: userConfig.webhookUrl, channelId: userConfig.channelId };
+  }
+  if (contact.startsWith(SLACK_CHANNEL_CONTACT_PREFIX)) {
+    return { channelId: contact.slice(SLACK_CHANNEL_CONTACT_PREFIX.length) };
+  }
+  return {};
+}
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Instructions
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -96,7 +150,9 @@ settings unlock more:
 - **Bot token** (OAuth & Permissions, scope \`chat:write\`, plus \`reactions:write\` to
   mark resolved threads): lets incident updates arrive as replies in one thread for
   users who also enter a channel ID. Incoming webhooks cannot thread on their own, so
-  without it every update is a new message.
+  without it every update is a new message. Add \`channels:read\` (and \`groups:read\`
+  for private channels) so team managers can pick a team channel from a list instead of
+  pasting a webhook; the bot must be a member of the channel to post there.
 `.trim();
 
 const userInstructions = `
@@ -357,7 +413,7 @@ function createSlackStrategy({
   egress?: WebhookEgressOptions;
   /** Test seam for the Slack Web API (bot mode); production uses global fetch. */
   apiFetch?: typeof fetch;
-} = {}): NotificationStrategy<SlackConfig, SlackUserConfig, undefined, SlackUserConfig> {
+} = {}): NotificationStrategy<SlackConfig, SlackUserConfig, undefined, SlackTeamAddress> {
   /** Deliver through the user's incoming webhook (SSRF guarded). */
   const sendViaWebhook = async ({
     webhookUrl,
@@ -496,15 +552,31 @@ function createSlackStrategy({
     adminInstructions,
     userInstructions,
 
-    // A team channel: an incoming webhook of the team's Slack channel (and
-    // its channel id for threads). `send` reads both from `userConfig`.
+    // A team channel: an incoming webhook of the team's Slack channel and/or
+    // its channel id. With the bot token the channel can be picked from the
+    // list and needs no webhook (`contact` then names the channel).
     team: {
-      address: new Versioned({ version: 1, schema: slackUserConfigSchema }),
+      address: new Versioned({ version: 1, schema: slackTeamAddressSchema }),
       describe: ({ address }) =>
         address.channelId ? `Slack channel ${address.channelId}` : "Slack incoming webhook",
-      toRecipient: ({ address }) => ({ contact: address.webhookUrl, userConfig: address }),
+      toRecipient: ({ address }) =>
+        address.webhookUrl
+          ? {
+              contact: address.webhookUrl,
+              userConfig: { webhookUrl: address.webhookUrl, channelId: address.channelId },
+            }
+          : { contact: `${SLACK_CHANNEL_CONTACT_PREFIX}${address.channelId ?? ""}`, userConfig: undefined },
+      canList: ({ strategyConfig }) => Boolean(strategyConfig.botToken),
+      list: async ({ strategyConfig, query }) => {
+        if (!strategyConfig.botToken) return [];
+        const channels = await listSlackChannels({
+          token: strategyConfig.botToken,
+          fetchImpl: apiFetch,
+        });
+        return slackChannelOptions({ channels, query });
+      },
       instructions:
-        "Create an incoming webhook for the team's Slack channel (Slack app > Incoming Webhooks > Add New Webhook) and paste its URL. Add the channel ID to get incident updates as one thread. The verification code is posted to the channel.",
+        "Pick the team's Slack channel from the list (when your admin configured the bot token, invite the bot to the channel first), or create an incoming webhook for it (Slack app > Incoming Webhooks > Add New Webhook) and paste its URL. A webhook plus the channel ID gets incident updates as one thread. The verification code is posted to the channel.",
     },
 
     interactions: slackInteractionHandler,
@@ -512,50 +584,64 @@ function createSlackStrategy({
     async send(
       context: NotificationSendContext<SlackConfig, SlackUserConfig>,
     ): Promise<NotificationDeliveryResult> {
-      const { userConfig, notification, logger, strategyConfig } = context;
-
-      if (!userConfig?.webhookUrl) {
-        return {
-          success: false,
-          error: "User has not configured their Slack webhook URL",
-        };
-      }
+      const { contact, userConfig, notification, logger, strategyConfig } = context;
+      const target = slackTargetOf({ contact, userConfig });
 
       // Buttons only when the app's signing secret is configured, otherwise a
       // click could never be verified.
       const interactive = slackInteractionHandler.isEnabled({ strategyConfig });
       const payload = buildSlackPayload({ notification, interactive });
 
-      // Bot mode (admin bot token + the user's channel ID): chat.postMessage
-      // returns the message ts, which is what threads need.
-      if (strategyConfig.botToken && userConfig.channelId) {
+      // Bot mode (admin bot token + a channel ID): chat.postMessage returns
+      // the message ts, which is what threads need.
+      if (strategyConfig.botToken && target.channelId) {
         return sendViaBot({
           token: strategyConfig.botToken,
-          channel: userConfig.channelId,
+          channel: target.channelId,
           payload,
           notification,
           logger,
         });
       }
 
-      return sendViaWebhook({ webhookUrl: userConfig.webhookUrl, body: payload, logger });
+      if (!target.webhookUrl) {
+        return {
+          success: false,
+          error: target.channelId
+            ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
+            : "User has not configured their Slack webhook URL",
+        };
+      }
+      return sendViaWebhook({ webhookUrl: target.webhookUrl, body: payload, logger });
     },
 
     async sendDigest(
       context: NotificationDigestSendContext<SlackConfig, SlackUserConfig>,
     ): Promise<NotificationDeliveryResult> {
-      const { userConfig, digest, logger } = context;
-      if (!userConfig?.webhookUrl) {
-        return {
-          success: false,
-          error: "User has not configured their Slack webhook URL",
-        };
+      const { contact, userConfig, digest, logger, strategyConfig } = context;
+      const target = slackTargetOf({ contact, userConfig });
+      const body = buildSlackDigestPayload({ digest });
+      if (target.webhookUrl) {
+        return sendViaWebhook({ webhookUrl: target.webhookUrl, body, logger });
       }
-      return sendViaWebhook({
-        webhookUrl: userConfig.webhookUrl,
-        body: buildSlackDigestPayload({ digest }),
-        logger,
-      });
+      if (strategyConfig.botToken && target.channelId) {
+        const posted = await callSlackApi({
+          method: "chat.postMessage",
+          token: strategyConfig.botToken,
+          body: { ...body, channel: target.channelId },
+          fetchImpl: apiFetch,
+          logger,
+        });
+        return posted.ok
+          ? { success: true, externalId: posted.ts }
+          : { success: false, error: `Slack rejected the message: ${posted.error}` };
+      }
+      return {
+        success: false,
+        error: target.channelId
+          ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
+          : "User has not configured their Slack webhook URL",
+      };
     },
   };
 }
@@ -601,4 +687,4 @@ export {
   createSlackStrategy,
 };
 /** @internal */
-export type { SlackConfig, SlackUserConfig, SlackPayload };
+export type { SlackConfig, SlackUserConfig, SlackPayload, SlackTeamAddress };

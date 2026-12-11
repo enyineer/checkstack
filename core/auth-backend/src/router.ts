@@ -3106,18 +3106,35 @@ export const createAuthRouter = (
       .from(schema.team)
       .where(eq(schema.team.id, input.teamId))
       .limit(1);
-    if (!team) return { isManager: false, teamExists: false };
-    const [row] = await internalDb
-      .select({ teamId: schema.teamManager.teamId })
-      .from(schema.teamManager)
-      .where(
-        and(
-          eq(schema.teamManager.teamId, input.teamId),
-          eq(schema.teamManager.userId, input.userId),
-        ),
-      )
-      .limit(1);
-    return { isManager: !!row, teamExists: true, teamName: team.name };
+    if (!team) return { isManager: false, isMember: false, teamExists: false };
+    const [[managerRow], [memberRow]] = await Promise.all([
+      internalDb
+        .select({ teamId: schema.teamManager.teamId })
+        .from(schema.teamManager)
+        .where(
+          and(
+            eq(schema.teamManager.teamId, input.teamId),
+            eq(schema.teamManager.userId, input.userId),
+          ),
+        )
+        .limit(1),
+      internalDb
+        .select({ teamId: schema.userTeam.teamId })
+        .from(schema.userTeam)
+        .where(
+          and(
+            eq(schema.userTeam.teamId, input.teamId),
+            eq(schema.userTeam.userId, input.userId),
+          ),
+        )
+        .limit(1),
+    ]);
+    return {
+      isManager: !!managerRow,
+      isMember: !!managerRow || !!memberRow,
+      teamExists: true,
+      teamName: team.name,
+    };
   });
 
   // The team principal (see `team-principal.ts`). The team's own read set is

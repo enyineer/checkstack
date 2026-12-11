@@ -2,7 +2,10 @@ import {
   createBackendPlugin,
   createExtensionPoint,
   coreServices,
+  notificationResourceAccessExtensionPoint,
 } from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import { createGitopsNotificationAccessResolver } from "./notification-access";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   pluginMetadata,
@@ -131,7 +134,7 @@ export default createBackendPlugin({
 
     env.registerInit({
       schema,
-      clients: { notification: NotificationApi },
+      clients: { notification: NotificationApi, auth: AuthApi },
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
@@ -139,6 +142,7 @@ export default createBackendPlugin({
         secrets: coreServices.secrets,
       },
       init: async ({
+        clients: { auth: authClient },
         logger,
         database,
         rpc,
@@ -146,7 +150,13 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        syncProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        syncProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
+        // Providers carry no per-object grants: a person hears about one with
+        // the provider read rule, a team channel while a current manager of
+        // the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createGitopsNotificationAccessResolver({ authClient }),
+        );
         const { resolver: secretResolver } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(gitopsTourContribution);

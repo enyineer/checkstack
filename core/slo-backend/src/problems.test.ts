@@ -25,6 +25,7 @@ function harness() {
         objective,
         systemName: "Payments API",
         budgetRemainingPercent,
+        availability: 99.82,
         evaluatedAt: sim.date(),
       }),
     );
@@ -32,6 +33,27 @@ function harness() {
 }
 
 describe("SLO breached problem", () => {
+  it("records the measured availability as evidence and in the summary", () => {
+    const report = sloBreachProblemReport({
+      objective,
+      systemName: "Payments API",
+      budgetRemainingPercent: 0,
+      availability: 99.8234,
+      evaluatedAt: new Date(0),
+    });
+    expect(report.evidence.availability).toBe(99.8234);
+    expect(report.summary).toContain("Availability is 99.823%, below the target.");
+    const empty = sloBreachProblemReport({
+      objective,
+      systemName: "Payments API",
+      budgetRemainingPercent: 0,
+      availability: null,
+      evaluatedAt: new Date(0),
+    });
+    expect("availability" in empty.evidence).toBe(false);
+    expect(empty.summary).toContain("Availability is below the target.");
+  });
+
   it("a budget with something left is not a problem", async () => {
     const { sim, sent, publish } = harness();
     expect((await publish(12)).problemId).toBeNull();

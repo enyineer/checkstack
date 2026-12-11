@@ -10,16 +10,27 @@ import {
   type VerificationService,
 } from "@checkstack/backend-api";
 import { createMemoryConfig, createMockLogger } from "@checkstack/test-utils-backend";
-import { TEAM_CHANNEL_SENDS_PER_MINUTE } from "@checkstack/notification-common";
+import {
+  DEFAULT_TEAM_CHANNEL_SCHEDULE,
+  TEAM_CHANNEL_SENDS_PER_MINUTE,
+} from "@checkstack/notification-common";
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
 import {
   addressFingerprint,
   createTeamChannelService,
+  mergeKeptSecrets,
+  scheduleColumns,
+  scheduleOfRow,
   teamChannelAddressConfigId,
+  teamChannelIdOfRecipient,
+  teamChannelRecipient,
   urlsIn,
   type TeamChannelAuthClient,
 } from "./team-channels";
+import type { NewHeldItem, HeldItem } from "./delivery-stores";
+import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
+import { secret } from "@checkstack/common";
 import { principalKey, type NotificationResourceAccessResolver } from "./resource-access";
 
 // ─── Fakes ──────────────────────────────────────────────────────────────────
@@ -44,7 +55,9 @@ function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
     select: () => ({
       from: (table: unknown) => {
         const value = rows.get(table) ?? [];
-        return Object.assign(thenable(value), { where: () => thenable(value) });
+        return Object.assign(thenable(value), {
+          where: () => Object.assign(thenable(value), { groupBy: () => Promise.resolve(value) }),
+        });
       },
     }),
     insert: (table: unknown) => ({
@@ -68,7 +81,10 @@ function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
       set: (set: Row) => ({
         where: () => {
           updated.push({ table, set });
-          return Promise.resolve();
+          const current = (rows.get(table) ?? [])[0] ?? {};
+          return Object.assign(Promise.resolve(), {
+            returning: () => Promise.resolve([{ ...current, ...set }]),
+          });
         },
       }),
     }),
@@ -81,7 +97,17 @@ function fakeDb({ rows }: { rows: Map<unknown, Row[]> }) {
   };
 }
 
-function hookStrategy({ sent }: { sent: ErasedNotificationSendContext[] }) {
+type ListMode = "none" | "off" | "on" | "throws";
+
+function hookStrategy({
+  sent,
+  digestsSent,
+  listMode = "none",
+}: {
+  sent: ErasedNotificationSendContext[];
+  digestsSent: string[][];
+  listMode?: ListMode;
+}) {
   const erased = defineNotificationStrategy({
     id: "hook",
     label: "Hook",
@@ -95,10 +121,30 @@ function hookStrategy({ sent }: { sent: ErasedNotificationSendContext[] }) {
       }),
       describe: ({ address }) => new URL(address.url).host,
       toRecipient: ({ address }) => ({ contact: address.url, userConfig: undefined }),
+      ...(listMode === "none"
+        ? {}
+        : {
+            canList: () => listMode !== "off",
+            list: async ({ query }: { query: string }) => {
+              if (listMode === "throws") throw new Error("missing_scope");
+              return [{ address: { url: `https://hooks.example/${query}` }, label: `#${query}` }];
+            },
+          }),
     },
     async send(context) {
       sent.push(context as unknown as ErasedNotificationSendContext);
       return { success: true, threadRoot: { externalId: "root-1" } };
+    },
+    async sendDigest(context) {
+      digestsSent.push(context.digest.items.map((item) => item.title));
+      return { success: true };
+    },
+    interactions: {
+      handle: async () => ({
+        kind: "respond",
+        response: { status: 200, body: "" },
+      }),
+      isEnabled: () => true,
     },
   });
   const registered: RegisteredNotificationStrategy = {
@@ -116,7 +162,11 @@ async function setup({
   teamReadable = { t1: ["sys-a"] } as Record<string, string[]>,
   vouched = [] as string[],
   confirmResult,
+  clock = new Date("2026-12-01T12:00:00Z"),
+  listMode,
 }: {
+  listMode?: ListMode;
+  clock?: Date;
   enabled?: boolean;
   rows?: Map<unknown, Row[]>;
   teamReadable?: Record<string, string[]>;
@@ -124,7 +174,8 @@ async function setup({
   confirmResult?: Awaited<ReturnType<VerificationService["confirm"]>>;
 } = {}) {
   const sent: ErasedNotificationSendContext[] = [];
-  const strategy = hookStrategy({ sent });
+  const digestsSent: string[][] = [];
+  const strategy = hookStrategy({ sent, digestsSent, listMode });
   const registry = {
     getStrategy: (id: string) => (id === strategy.qualifiedId ? strategy : undefined),
     getStrategies: () => [strategy],
@@ -162,6 +213,7 @@ async function setup({
   const authClient: TeamChannelAuthClient = {
     isManagerOfTeam: async ({ userId, teamId }) => ({
       isManager: userId === "manager",
+      isMember: userId === "manager" || userId === "member",
       teamExists: teamId !== "gone",
       teamName: "Payments",
     }),
@@ -184,6 +236,16 @@ async function setup({
       ),
   };
   const db = fakeDb({ rows });
+  const held: NewHeldItem[] = [];
+  const handleParams: Array<Record<string, unknown>> = [];
+  const acknowledgeActions = createAcknowledgeActionRegistry();
+  acknowledgeActions
+    .extensionPoint({ plugin: { pluginId: "triage" } as never })
+    .register({
+      id: "triage.acknowledge",
+      paramsSchema: z.object({ systemId: z.string() }),
+      execute: async () => ({ status: "done", message: "ok" }),
+    });
   const configService = createMemoryConfig();
   const team = strategy.team;
   if (team) {
@@ -203,10 +265,35 @@ async function setup({
     verification,
     cacheScope,
     getResourceAccessResolver: (t) => (t === "catalog.system" ? resolver : undefined),
+    digests: {
+      insert: async ({ item }) => {
+        held.push(item);
+      },
+    },
+    interactions: {
+      createActions: async ({ recipients, params }) => {
+        handleParams.push(params);
+        return new Map(recipients.map((r) => [r.userId, `handle-for-${r.userId}`]));
+      },
+    },
+    acknowledgeActions,
+    buildDigest: ({ items }) => ({
+      reason: "daily",
+      items: items.map((item) => ({
+        title: String(item.payload.title),
+        importance: item.importance,
+        type: "notification" as const,
+      })),
+      totalCount: items.length,
+      importance: "info",
+      windowStart: new Date(0).toISOString(),
+      windowEnd: new Date(0).toISOString(),
+    }),
+    now: () => clock,
     lookupFn: async (host) =>
       host === "internal.example" ? [{ address: "169.254.169.254", family: 4 }] : [{ address: "93.184.216.34", family: 4 }],
   });
-  return { service, sent, issued, db };
+  return { service, sent, issued, db, held, handleParams, digestsSent, configService };
 }
 
 const manager = { type: "user", id: "manager", accessRules: [], name: "Mia" } as const;
@@ -227,6 +314,7 @@ function channelRow(overrides: Row = {}) {
     updatedAt: new Date(0),
     lastDeliveredAt: null,
     lastError: null,
+    ...scheduleColumns(DEFAULT_TEAM_CHANNEL_SCHEDULE),
     ...overrides,
   };
 }
@@ -450,5 +538,296 @@ describe("team channel delivery", () => {
     const allowed = await setup({ rows, vouched: ["t1"] });
     await allowed.service.dispatch(args);
     expect(allowed.sent).toHaveLength(1);
+  });
+});
+
+describe("team channel visibility (members read-only)", () => {
+  it("a member may view but not manage; a stranger may do neither", async () => {
+    const { service } = await setup();
+    expect(await service.accessOf({ user: member, teamId: "t1" })).toEqual({
+      canManage: false,
+      canView: true,
+    });
+    expect(await service.accessOf({ user: manager, teamId: "t1" })).toEqual({
+      canManage: true,
+      canView: true,
+    });
+    const stranger = { type: "user", id: "stranger", accessRules: [] } as const;
+    expect(await service.accessOf({ user: stranger, teamId: "t1" })).toEqual({
+      canManage: false,
+      canView: false,
+    });
+    await expect(service.authorizeView({ user: member, teamId: "t1" })).resolves.toBeUndefined();
+    await expect(service.authorizeView({ user: stranger, teamId: "t1" })).rejects.toThrow(
+      /members of this team/,
+    );
+    await expect(service.authorizeView({ user: member, teamId: "gone" })).rejects.toThrow(
+      /not found/,
+    );
+  });
+
+  it("lists the schedule, the held count and the redacted address", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamChannels, [row]],
+      [schema.notificationDigestItems, [{ userId: teamChannelRecipient(row.id), count: 3 }]],
+    ]);
+    const { service } = await setup({ rows });
+    const [listed] = await service.list({ teamId: "t1" });
+    expect(listed?.schedule).toEqual(DEFAULT_TEAM_CHANNEL_SCHEDULE);
+    expect(listed?.pendingCount).toBe(3);
+    expect(listed?.address).toEqual({ url: "https://hooks.example/abc" });
+  });
+});
+
+describe("team channel edit (re-verification like create)", () => {
+  it("a changed address is unverified and gets a fresh code", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service, db, sent, issued } = await setup({ rows });
+    const result = await service.update({
+      user: manager,
+      input: { id: row.id, address: { url: "https://hooks.example/new" } },
+    });
+    expect(result.code?.status).toBe("sent");
+    expect(db.updated.some((u) => u.set.verifiedAt === null)).toBe(true);
+    expect(sent.at(-1)?.contact).toBe("https://hooks.example/new");
+    expect(issued.at(-1)?.subject).toBe(`team-channel:${row.id}`);
+  });
+
+  it("the same address keeps the verification and sends no code", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service, db, sent } = await setup({ rows });
+    const result = await service.update({
+      user: manager,
+      input: { id: row.id, address: { url: "https://hooks.example/abc" }, name: "#renamed" },
+    });
+    expect(result).toEqual({});
+    expect(db.updated.some((u) => u.set.verifiedAt === null)).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("an invalid new address is rejected with the issue", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service } = await setup({ rows });
+    await expect(
+      service.update({ user: manager, input: { id: row.id, address: { url: "nope" } } }),
+    ).rejects.toThrow(/address.url/);
+  });
+
+  it("a member cannot edit", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service } = await setup({ rows });
+    await expect(
+      service.update({ user: member, input: { id: row.id, name: "x" } }),
+    ).rejects.toThrow(/manager of this team/);
+  });
+
+  it("stores a schedule", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]);
+    const { service, db } = await setup({ rows });
+    const schedule = {
+      mode: "daily" as const,
+      dailyAt: "08:30",
+      quietHours: { ...DEFAULT_TEAM_CHANNEL_SCHEDULE.quietHours, enabled: true, timeZone: "Europe/Berlin" },
+    };
+    await service.update({ user: manager, input: { id: row.id, schedule } });
+    const set = db.updated.at(-1)?.set ?? {};
+    expect(scheduleOfRow({ ...row, ...set } as never)).toEqual(schedule);
+  });
+
+  it("mergeKeptSecrets keeps a blank secret and takes typed fields", () => {
+    const addressSchema = z.object({ url: secret(), channelId: z.string().optional() });
+    expect(
+      mergeKeptSecrets({
+        addressSchema,
+        current: { url: "https://stored", channelId: "C1" },
+        input: { url: "", channelId: "C2" },
+      }),
+    ).toEqual({ url: "https://stored", channelId: "C2" });
+    expect(
+      mergeKeptSecrets({
+        addressSchema,
+        current: { url: "https://stored" },
+        input: { url: "https://typed" },
+      }),
+    ).toEqual({ url: "https://typed" });
+  });
+});
+
+describe("team channel schedule, digests and Acknowledge", () => {
+  const follow = {
+    teamId: "t1",
+    targetTypeId: "catalog.system",
+    resourceKey: "sys-a",
+    mode: "follow",
+    alertTypeIds: null,
+    minImportance: "info",
+    environmentIds: null,
+    includeUnscoped: true,
+  };
+  const dispatchArgs = {
+    alertTypeId: "healthcheck.status",
+    readRuleIds: [],
+    about: [{ targetTypeId: "catalog.system", resourceKey: "sys-a" }],
+    environmentId: null,
+    idempotencyKey: undefined,
+  };
+
+  it("a daily channel holds the alert for its digest instead of sending", async () => {
+    const row = channelRow({ deliveryMode: "daily", dailyAt: "09:00" });
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamFollows, [follow]],
+      [schema.notificationTeamChannels, [row]],
+    ]);
+    const { service, sent, held } = await setup({ rows });
+    expect(
+      await service.dispatch({
+        ...dispatchArgs,
+        importance: "warning",
+        payload: { title: "Slow", importance: "warning", type: "notification" },
+      }),
+    ).toEqual({ deliveredChannels: 0 });
+    expect(sent).toHaveLength(0);
+    expect(held).toHaveLength(1);
+    expect(held[0]?.userId).toBe(teamChannelRecipient(row.id));
+    expect(held[0]?.heldBy).toBe("daily");
+    expect(held[0]?.releaseAt.toISOString()).toBe("2026-12-02T09:00:00.000Z");
+  });
+
+  it("quiet hours hold non-critical alerts; critical bypasses them", async () => {
+    const row = channelRow({
+      quietHoursEnabled: true,
+      quietStart: "11:00",
+      quietEnd: "13:00",
+      timeZone: "UTC",
+    });
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamFollows, [follow]],
+      [schema.notificationTeamChannels, [row]],
+    ]);
+    const { service, sent, held } = await setup({ rows });
+    await service.dispatch({
+      ...dispatchArgs,
+      importance: "warning",
+      payload: { title: "Slow", importance: "warning", type: "notification" },
+    });
+    expect(held[0]?.heldBy).toBe("quiet-hours");
+    expect(held[0]?.releaseAt.toISOString()).toBe("2026-12-01T13:00:00.000Z");
+    await service.dispatch({
+      ...dispatchArgs,
+      importance: "critical",
+      payload: { title: "Down", importance: "critical", type: "notification" },
+    });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("attaches an Acknowledge button minted for the channel, not for a person", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamFollows, [follow]],
+      [schema.notificationTeamChannels, [row]],
+    ]);
+    const { service, sent, handleParams } = await setup({ rows });
+    await service.dispatch({
+      ...dispatchArgs,
+      importance: "critical",
+      payload: { title: "Down", importance: "critical", type: "notification" },
+      acknowledge: { actionId: "triage.acknowledge", params: { systemId: "sys-a" } },
+    });
+    expect(sent[0]?.notification.interactive?.acknowledge?.actionId).toBe(
+      `handle-for-${teamChannelRecipient(row.id)}`,
+    );
+    expect(handleParams).toEqual([{ systemId: "sys-a" }]);
+  });
+
+  it("no button for a resolve message or an unknown action", async () => {
+    const row = channelRow();
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamFollows, [follow]],
+      [schema.notificationTeamChannels, [row]],
+    ]);
+    const { service, sent } = await setup({ rows });
+    await service.dispatch({
+      ...dispatchArgs,
+      importance: "critical",
+      payload: { title: "Up", importance: "critical", type: "notification" },
+      thread: { key: "k", event: "resolve" },
+      acknowledge: { actionId: "triage.acknowledge", params: { systemId: "sys-a" } },
+    });
+    await service.dispatch({
+      ...dispatchArgs,
+      importance: "critical",
+      payload: { title: "Down", importance: "critical", type: "notification" },
+      acknowledge: { actionId: "nope.action", params: {} },
+    });
+    expect(sent.map((s) => s.notification.interactive)).toEqual([undefined, undefined]);
+  });
+
+  it("delivers a held digest to the channel and drops it for a removed channel", async () => {
+    const row = channelRow({ deliveryMode: "daily" });
+    const item: HeldItem = {
+      id: "h1",
+      userId: teamChannelRecipient(row.id),
+      strategyQualifiedId: "test.hook",
+      notificationId: null,
+      payload: { title: "Slow", importance: "warning", type: "notification" },
+      importance: "warning",
+      heldBy: "daily",
+      releaseAt: new Date(0),
+      createdAt: new Date(0),
+      attempts: 0,
+    };
+    const present = await setup({ rows: new Map([[schema.notificationTeamChannels, [row]]]) });
+    expect(await present.service.deliverDigest({ channelId: row.id, items: [item] })).toEqual({
+      outcome: "delivered",
+    });
+    expect(present.digestsSent).toEqual([["Slow"]]);
+    const removed = await setup();
+    expect(
+      (await removed.service.deliverDigest({ channelId: row.id, items: [item] })).outcome,
+    ).toBe("dropped");
+  });
+
+  it("recipient ids round-trip and never collide with a user id", () => {
+    expect(teamChannelIdOfRecipient(teamChannelRecipient("abc"))).toBe("abc");
+    expect(teamChannelIdOfRecipient("user-123")).toBeUndefined();
+  });
+});
+
+describe("team destination picker (strategy list)", () => {
+  it("offers search only when the strategy can list with its config", async () => {
+    const on = await (await setup({ listMode: "on" })).service.listStrategies();
+    const off = await (await setup({ listMode: "off" })).service.listStrategies();
+    const none = await (await setup({ listMode: "none" })).service.listStrategies();
+    expect([on[0]?.supportsSearch, off[0]?.supportsSearch, none[0]?.supportsSearch]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("searches, and a failing list is an empty picker, not an error", async () => {
+    const on = await setup({ listMode: "on" });
+    expect(await on.service.search({ strategyQualifiedId: "test.hook", query: "pay" })).toEqual([
+      { address: { url: "https://hooks.example/pay" }, label: "#pay", description: undefined },
+    ]);
+    const off = await setup({ listMode: "off" });
+    expect(await off.service.search({ strategyQualifiedId: "test.hook", query: "pay" })).toEqual([]);
+    const broken = await setup({ listMode: "throws" });
+    expect(await broken.service.search({ strategyQualifiedId: "test.hook", query: "pay" })).toEqual(
+      [],
+    );
+  });
+
+  it("read-only callers get no stored address", async () => {
+    const rows = new Map<unknown, Row[]>([[schema.notificationTeamChannels, [channelRow()]]]);
+    const { service } = await setup({ rows });
+    const [listed] = await service.list({ teamId: "t1", includeAddress: false });
+    expect(listed?.address).toEqual({});
   });
 });

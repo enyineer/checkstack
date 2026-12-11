@@ -422,7 +422,7 @@ export interface CheckstackClient {
      */
     hasCreateCapability: InferClient<typeof AuthApi>["hasCreateCapability"];
     /**
-     * Ask whether a user manages one team (service only).
+     * Ask whether a user manages or belongs to one team (service only).
      */
     isManagerOfTeam: InferClient<typeof AuthApi>["isManagerOfTeam"];
     /**
@@ -1641,7 +1641,7 @@ export interface CheckstackClient {
      */
     getRetentionSettings: InferClient<typeof NotificationApi>["getRetentionSettings"];
     /**
-     * Check whether the current user may manage a team's notification channels and follows (team managers and notification admins may).
+     * Check whether the current user may see (every team member) or manage (team managers and notification admins) a team's notification channels and follows.
      */
     getTeamChannelAccess: InferClient<typeof NotificationApi>["getTeamChannelAccess"];
     /**
@@ -1686,7 +1686,7 @@ export interface CheckstackClient {
      */
     listTeamChannelStrategies: InferClient<typeof NotificationApi>["listTeamChannelStrategies"];
     /**
-     * List a team's notification channels (shared Slack channels, mailing lists, webhooks) with whether each is verified and enabled and when it last delivered.
+     * List a team's notification channels (shared Slack channels, mailing lists, webhooks) with whether each is verified and enabled, its schedule (instant or digest, quiet hours) and when it last delivered.
      */
     listTeamChannels: InferClient<typeof NotificationApi>["listTeamChannels"];
     /**
@@ -1828,8 +1828,8 @@ export interface CheckstackClient {
      */
     updateDeliveryStrategy: InferClient<typeof NotificationApi>["updateDeliveryStrategy"];
     /**
-     * Rename, enable, disable or re-address a team channel.
-     * Side effects: Updates the channel.
+     * Rename, enable, disable, reschedule or re-address a team channel.
+     * Side effects: Updates the channel. Sends a verification code to a changed address.
      */
     updateTeamChannel: InferClient<typeof NotificationApi>["updateTeamChannel"];
     /**

@@ -3,7 +3,7 @@ title: Health checks
 description: Probes that run on a schedule, return a state, and produce metrics. Strategies define the transport; collectors gather domain-specific data.
 ---
 
-A health check is a scheduled probe that asks "is this system OK right now?" Health checks are the source of every healthy or unhealthy reading you see in the UI, every state-change notification, and every long-term availability chart. This page covers the everyday concepts; for authoring custom checks see the [Developer Guide](/checkstack/developer-guide/backend/healthchecks/strategies/).
+A health check is a scheduled probe that asks "is this system OK right now?" Health checks are the source of every healthy or unhealthy reading you see in the UI, every long-term availability chart, and the problems a failing check opens: a check that turns degraded or unhealthy opens a [problem](/checkstack/user-guide/concepts/problems/), which closes once the check stayed healthy for its [recovery time](#problems-and-recovery-time). This page covers the everyday concepts; for authoring custom checks see the [Developer Guide](/checkstack/developer-guide/backend/healthchecks/strategies/).
 
 ## The basics
 

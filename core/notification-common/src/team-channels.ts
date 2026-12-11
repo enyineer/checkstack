@@ -8,13 +8,16 @@ import {
   FollowStateSchema,
   MyFollowSchema,
 } from "./follows";
+import { DeliveryModeSchema, QuietHoursSchema, TimeOfDaySchema } from "./schemas";
 
 /**
  * Team channels: a team's shared destinations (a Slack channel, a mailing
  * list, a Backstage group) and what the team follows. Team managers (and
- * notification admins) configure them; a destination receives nothing until a
- * code sent there was typed back, and only notifications the TEAM can read.
- * Delivery is instant: no quiet hours or digests for teams.
+ * notification admins) configure them; every member of the team sees them
+ * read-only. A destination receives nothing until a code sent there was typed
+ * back, and only notifications the TEAM can read. Each channel has its own
+ * schedule (instant, hourly or daily digest, quiet hours) and carries
+ * Acknowledge buttons where the channel supports them.
  */
 
 /** Hand-authored AI tools of team channels (registered by notification-backend). */
@@ -55,6 +58,33 @@ export const TeamDestinationOptionSchema = z.object({
 });
 export type TeamDestinationOption = z.infer<typeof TeamDestinationOptionSchema>;
 
+/** When a team channel receives its alerts: the same choices a person has per channel. */
+export const TeamChannelScheduleSchema = z.object({
+  mode: DeliveryModeSchema.describe(
+    "instant: deliver right away. hourly / daily: collect the team's alerts and deliver one digest.",
+  ),
+  dailyAt: TimeOfDaySchema.describe(
+    "Local time (in quietHours.timeZone) the daily digest goes out (only used when mode is daily).",
+  ),
+  quietHours: QuietHoursSchema.describe(
+    "Hold non-critical alerts during this window and deliver them as one digest when it ends.",
+  ),
+});
+export type TeamChannelSchedule = z.infer<typeof TeamChannelScheduleSchema>;
+
+/** A new team channel's schedule: instant, no quiet hours. */
+export const DEFAULT_TEAM_CHANNEL_SCHEDULE: TeamChannelSchedule = {
+  mode: "instant",
+  dailyAt: "09:00",
+  quietHours: {
+    enabled: false,
+    timeZone: "UTC",
+    start: "22:00",
+    end: "07:00",
+    criticalBypass: true,
+  },
+};
+
 export const TeamChannelSchema = z.object({
   id: z.string(),
   teamId: z.string(),
@@ -72,6 +102,15 @@ export const TeamChannelSchema = z.object({
   createdAt: z.date(),
   /** False when the strategy is disabled by an admin or no longer installed. */
   strategyAvailable: z.boolean(),
+  schedule: TeamChannelScheduleSchema,
+  /** Alerts held for the channel's next digest. */
+  pendingCount: z.number().int().min(0),
+  /**
+   * The stored address without its secret fields (tokens), to prefill an edit.
+   * Leave a secret blank on update to keep it. Empty for a caller who may only
+   * view the team's channels.
+   */
+  address: z.record(z.string(), z.unknown()),
 });
 export type TeamChannel = z.infer<typeof TeamChannelSchema>;
 
@@ -113,6 +152,14 @@ export const ConfirmTeamChannelResultSchema = z.discriminatedUnion("ok", [
 ]);
 export type ConfirmTeamChannelResult = z.infer<typeof ConfirmTeamChannelResultSchema>;
 
+const viewAccessNote = {
+  summary:
+    "handler-enforced: every member of the team, its managers and holders of the " +
+    "notification admin rule (notification.notification.manage) may read the team's " +
+    "channels and follows (canViewTeamChannels); only managers and admins may change " +
+    "them. Anyone else gets FORBIDDEN, an unknown team NOT_FOUND.",
+};
+
 const manageAccessNote = {
   summary:
     "handler-enforced: only a manager of the team or a holder of the notification " +
@@ -129,7 +176,7 @@ export const teamChannelProcedures = {
     ai: {
       effect: "read",
       description:
-        "Check whether the current user may manage a team's notification channels and follows (team managers and notification admins may).",
+        "Check whether the current user may see (every team member) or manage (team managers and notification admins) a team's notification channels and follows.",
     },
     userType: "user",
     access: [],
@@ -139,7 +186,7 @@ export const teamChannelProcedures = {
     },
   })
     .input(z.object({ teamId: TeamIdSchema }))
-    .output(z.object({ canManage: z.boolean() })),
+    .output(z.object({ canManage: z.boolean(), canView: z.boolean() })),
 
   listTeamChannelStrategies: proc({
     ai: {
@@ -178,11 +225,11 @@ export const teamChannelProcedures = {
     ai: {
       effect: "read",
       description:
-        "List a team's notification channels (shared Slack channels, mailing lists, webhooks) with whether each is verified and enabled and when it last delivered.",
+        "List a team's notification channels (shared Slack channels, mailing lists, webhooks) with whether each is verified and enabled, its schedule (instant or digest, quiet hours) and when it last delivered.",
     },
     userType: "user",
     access: [],
-    accessNote: manageAccessNote,
+    accessNote: viewAccessNote,
   })
     .input(z.object({ teamId: TeamIdSchema }))
     .output(z.array(TeamChannelSchema)),
@@ -212,16 +259,19 @@ export const teamChannelProcedures = {
 
   updateTeamChannel: proc({
     docs: {
-      summary: "Rename, enable, disable or re-address a team channel",
+      summary: "Rename, enable, disable, reschedule or re-address a team channel",
       description:
-        "Changing the address clears the verification; send and confirm a new code before it receives alerts again.",
-      sideEffects: ["Updates the channel."],
+        "Changing the address clears the verification and sends a code to the new address (returned as `code`, the same as on create); confirm it before the channel receives alerts again. Leave a secret address field blank to keep the stored one. `schedule` sets instant delivery or an hourly / daily digest and quiet hours.",
+      sideEffects: [
+        "Updates the channel.",
+        "Sends a verification code to a changed address.",
+      ],
       idempotent: true,
     },
     ai: {
       effect: "mutate",
       description:
-        "Rename a team channel, turn it on or off, or change its address (which needs a new code). Find channel ids with {{tool:notification.listTeamChannels}}.",
+        "Rename a team channel, turn it on or off, set its schedule (instant, hourly or daily digest, quiet hours), or change its address (a code is sent there; ask the user to read it back for {{tool:notification.confirmTeamChannel}}). Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
     userType: "user",
     access: [],
@@ -234,9 +284,15 @@ export const teamChannelProcedures = {
         name: z.string().trim().min(1).max(100).optional(),
         enabled: z.boolean().optional(),
         address: AddressInputSchema.optional(),
+        schedule: TeamChannelScheduleSchema.optional(),
       }),
     )
-    .output(z.void()),
+    .output(
+      z.object({
+        /** Present when the address changed: the code sent to the new address. */
+        code: TeamChannelCodeResultSchema.optional(),
+      }),
+    ),
 
   deleteTeamChannel: proc({
     docs: {
@@ -373,8 +429,15 @@ export const teamChannelProcedures = {
     },
     userType: "user",
     access: [],
-    accessNote: manageAccessNote,
+    accessNote: viewAccessNote,
   })
     .input(z.object({ teamId: TeamIdSchema }))
     .output(z.array(MyFollowSchema)),
 };
+
+/**
+ * Query parameter of a team channel button's link URL naming the clicking chat
+ * account (`<strategyId>:<externalUserId>`) the link code is bound to. Shared
+ * by the backend that builds the URL and the settings page that reads it.
+ */
+export const CHAT_LINK_CLICKER_PARAM = "linkClicker";

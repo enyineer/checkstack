@@ -25,6 +25,11 @@ export const sloBreachProblem = defineProblemKind(pluginMetadata, {
     windowDays: z.number().int(),
     /** Error budget left, in percent of the window's budget (negative = overspent). */
     budgetRemainingPercent: z.number(),
+    /**
+     * Availability over the window when evaluated, in percent (e.g. 99.82).
+     * Optional: problems opened before it was recorded carry none.
+     */
+    availability: z.number().optional(),
     /** When the budget was evaluated (ISO). */
     evaluatedAt: z.string(),
   }),

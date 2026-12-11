@@ -80,7 +80,7 @@ export const satelliteHeartbeatLostTrigger = defineEntityTrigger({
   id: "heartbeat_lost",
   label: "Satellite heartbeat lost",
   description:
-    "Fires when a connected satellite stops sending heartbeats and ages out to offline",
+    "Fires when a satellite stops sending heartbeats, or stays disconnected, past its offline threshold",
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteHeartbeatLostPayloadSchema,

@@ -6,6 +6,7 @@ import {
   type SafeDatabase,
   containsPattern,
   configRegistryValidatorExtensionPoint,
+  notificationResourceAccessExtensionPoint,
 } from "@checkstack/backend-api";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
@@ -29,6 +30,8 @@ import {
 import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { NotificationApi } from "@checkstack/notification-common";
+import { AuthApi } from "@checkstack/auth-common";
+import { createTelemetrySourceNotificationAccessResolver } from "./notification-access";
 import type { InferClient } from "@checkstack/common";
 import {
   buildTelemetrySourceProblemDispatch,
@@ -187,7 +190,7 @@ export default createBackendPlugin({
 
     env.registerInit({
       schema,
-      clients: { notification: NotificationApi },
+      clients: { notification: NotificationApi, auth: AuthApi },
       deps: {
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
@@ -201,7 +204,7 @@ export default createBackendPlugin({
         secrets: coreServices.secrets,
       },
       init: async ({
-        clients: { notification },
+        clients: { notification, auth: authClient },
         database,
         rpc,
         rpcClient,
@@ -214,7 +217,7 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        sourceProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+        sourceProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(telemetryTourContribution);
@@ -269,6 +272,12 @@ export default createBackendPlugin({
         const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
         follows.registerTarget(telemetrySourceTarget);
         follows.registerAlertType(telemetrySourceHealthAlertType);
+        // Sources are team-scoped: a person hears about a source they can read
+        // (global rule or a grant), a team channel about one the team holds a
+        // grant on (or inherits through a linked system).
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createTelemetrySourceNotificationAccessResolver({ authClient }),
+        );
 
         // The AI dry run checks source configs against the source type schema.
         env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(

@@ -11,13 +11,20 @@ import { Glob } from "bun";
  * Every `defineNotificationTarget` must therefore be listed here as either
  * governed by its own resolver (and the resolver registration must name it) or
  * by the parent edges its owner records. Adding a target without deciding
- * this fails the test.
+ * this fails the test. Parent-governed targets are pinned behaviourally (real
+ * subject builders, team read filter) in
+ * `notification-target-parent-governance.test.ts`.
  */
 const GOVERNANCE: Record<string, { by: "resolver"; registeredIn: string } | { by: "parents"; parent: string }> = {
   catalogSystemTarget: { by: "resolver", registeredIn: "core/catalog-backend/src/notification-access.ts" },
   catalogGroupTarget: { by: "resolver", registeredIn: "core/catalog-backend/src/notification-access.ts" },
   satelliteTarget: { by: "resolver", registeredIn: "core/satellite-backend/src/index.ts" },
   sloDigestTarget: { by: "resolver", registeredIn: "core/slo-backend/src/digest-notification.ts" },
+  automationTarget: { by: "resolver", registeredIn: "core/automation-backend/src/notification-access.ts" },
+  gitopsProviderTarget: { by: "resolver", registeredIn: "core/gitops-backend/src/notification-access.ts" },
+  queueTarget: { by: "resolver", registeredIn: "core/queue-backend/src/notification-access.ts" },
+  scriptPackagesTarget: { by: "resolver", registeredIn: "core/script-packages-backend/src/notification-access.ts" },
+  telemetrySourceTarget: { by: "resolver", registeredIn: "core/telemetry-backend/src/notification-access.ts" },
   incidentTarget: { by: "parents", parent: "catalog.system" },
   maintenanceTarget: { by: "parents", parent: "catalog.system" },
   healthCheckTarget: { by: "parents", parent: "catalog.system" },

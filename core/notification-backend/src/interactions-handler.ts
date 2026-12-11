@@ -1,3 +1,4 @@
+import { CHAT_LINK_CLICKER_PARAM } from "@checkstack/notification-common";
 import { ORPCError } from "@orpc/server";
 import type {
   Logger,
@@ -16,12 +17,15 @@ import { notificationRoutes } from "@checkstack/notification-common";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import { createWebhookFetch, validateWebhookUrl } from "./egress";
 import { REPLAY_TTL_MS, type InteractionStore } from "./interaction-stores";
-import { startChatLink } from "./chat-link";
+import { startChatLink, startClickerChatLink } from "./chat-link";
+import { teamChannelIdOfRecipient } from "./team-channels";
 import { postJson } from "./post-json";
 import type { StrategyService } from "./strategy-service";
 
 /** Query parameter the Notifications settings page reads to confirm a link. */
 export const LINK_CHANNEL_QUERY_PARAM = "linkChannel";
+/** Query parameter naming the clicking chat account of a team channel link. */
+export const LINK_CLICKER_QUERY_PARAM = CHAT_LINK_CLICKER_PARAM;
 
 /** Largest interaction body accepted (chat platforms send a few KB). */
 export const MAX_INTERACTION_BODY_BYTES = 256 * 1024;
@@ -53,11 +57,17 @@ export interface InteractionsHandlerDeps {
 export function buildLinkUrl({
   baseUrl,
   challengeId,
+  clicker,
 }: {
   baseUrl: string | undefined;
   challengeId: string;
+  /** Team channel clicks: the chat account the code is bound to. */
+  clicker?: string;
 }): string {
-  const path = `${resolveRoute(notificationRoutes.routes.settings)}?${LINK_CHANNEL_QUERY_PARAM}=${encodeURIComponent(challengeId)}`;
+  const clickerQuery = clicker
+    ? `&${LINK_CLICKER_QUERY_PARAM}=${encodeURIComponent(clicker)}`
+    : "";
+  const path = `${resolveRoute(notificationRoutes.routes.settings)}?${LINK_CHANNEL_QUERY_PARAM}=${encodeURIComponent(challengeId)}${clickerQuery}`;
   return baseUrl ? `${baseUrl.replace(/\/$/, "")}${path}` : path;
 }
 
@@ -236,6 +246,25 @@ export function createInteractionsHandler(
         strategyQualifiedId: qualifiedId,
         externalUserId: parsed.actor.externalUserId,
       });
+      if (!identity && teamChannelIdOfRecipient(handle.recipientUserId) !== undefined) {
+        // A team channel button: no single recipient. The code is bound to
+        // the clicking chat account; whoever types it links it to themselves.
+        let linkUrl = "";
+        const started = await startClickerChatLink({
+          verification,
+          channelName: resolveText(strategy.label),
+          actor: parsed.actor,
+          strategyId: qualifiedId,
+          buildLinkUrl: ({ challengeId, clicker }) => {
+            linkUrl = buildLinkUrl({ baseUrl: getBaseUrl(), challengeId, clicker });
+            return linkUrl;
+          },
+        });
+        if (!started.ok) {
+          return finish({ status: "failed", message: started.message });
+        }
+        return finish({ status: "unlinked", message: started.message, linkUrl });
+      }
       if (!identity) {
         // The button was minted for ONE recipient; only they may adopt the
         // clicking chat account, with the code this private reply shows.

@@ -45,6 +45,7 @@ import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-b
 
 import * as schema from "./schema";
 import { createNotificationRouter } from "./router";
+import { createAudienceDispatchClaims } from "./audience-dispatch";
 import {
   createNotificationAudienceRegistry,
   notificationAudienceExtensionPoint,
@@ -90,7 +91,11 @@ import { createTeamChannelService, TEAM_DELIVERY_RETENTION_MS } from "./team-cha
 import { createProposeTeamChannelTool } from "./team-channel-propose-tool";
 import { createExternalDelivery } from "./external-delivery";
 import { createInteractionsHandler } from "./interactions-handler";
-import { flushDueDigests, pruneDeliveryState } from "./digest-flush";
+import {
+  flushDueDigests,
+  pruneDeliveryState,
+  routeDigestDelivery,
+} from "./digest-flush";
 import { buildNotificationGuidance } from "./guidance";
 import type { DispatchAttemptHookSink } from "./delivery-attempts";
 
@@ -160,6 +165,7 @@ export {
   notificationResourceAccessExtensionPoint,
   principalKey,
   createRuleGatedAccessResolver,
+  createResourceGatedAccessResolver,
 } from "./resource-access";
 export type {
   NotificationReadPrincipal,
@@ -168,6 +174,7 @@ export type {
   NotificationResourceAccessResolver,
   NotificationResourceAccessExtensionPoint,
   RuleGatedAuthClient,
+  ResourceGatedAuthClient,
 } from "./resource-access";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -426,12 +433,18 @@ export default createBackendPlugin({
           cacheScope: cache.scope,
           getResourceAccessResolver: (targetTypeId) =>
             resourceAccessRegistry.get(targetTypeId),
+          digests: digestStore,
+          interactions: interactionStore,
+          acknowledgeActions,
+          buildDigest: (args) => externalDelivery.buildDigest(args),
         });
         env
           .getExtensionPoint(aiToolExtensionPoint)
           .register(createProposeTeamChannelTool({ teamChannels }));
 
+        const audienceClaims = createAudienceDispatchClaims({ db });
         const router = createNotificationRouter({
+          audienceClaims,
           database: db,
           configService: config,
           signalService,
@@ -527,7 +540,10 @@ export default createBackendPlugin({
             const now = new Date();
             const flushed = await flushDueDigests({
               store: digestStore,
-              deliver: (args) => externalDelivery.deliverDigest(args),
+              deliver: routeDigestDelivery({
+                person: (args) => externalDelivery.deliverDigest(args),
+                teamChannel: (args) => teamChannels.deliverDigest(args),
+              }),
               logger,
               now,
               claimToken: randomUUID(),
@@ -544,6 +560,9 @@ export default createBackendPlugin({
               now,
             });
             await teamChannels.prune({
+              before: new Date(now.getTime() - TEAM_DELIVERY_RETENTION_MS),
+            });
+            await audienceClaims.prune({
               before: new Date(now.getTime() - TEAM_DELIVERY_RETENTION_MS),
             });
           },

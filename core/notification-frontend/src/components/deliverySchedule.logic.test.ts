@@ -5,6 +5,7 @@ import {
   describeQuietWindow,
   diffDraft,
   listTimeZones,
+  readLinkClicker,
   readLinkRequestId,
   toDraft,
   validateDraft,
@@ -96,6 +97,14 @@ describe("readLinkRequestId", () => {
       readLinkRequestId({ search: "?linkChannel=11111111-1111-4111-8111-111111111111" }),
     ).toBe("11111111-1111-4111-8111-111111111111");
     expect(readLinkRequestId({ search: "?linkChannel=<script>" })).toBeUndefined();
+  });
+
+  it("reads the team-button clicker only when it names a chat account", () => {
+    expect(
+      readLinkClicker({ search: "?linkChannel=x&linkClicker=notification-slack.slack%3AU1" }),
+    ).toBe("notification-slack.slack:U1");
+    expect(readLinkClicker({ search: "?linkClicker=nocolon" })).toBeUndefined();
+    expect(readLinkClicker({ search: "?linkChannel=x" })).toBeUndefined();
     expect(readLinkRequestId({ search: "" })).toBeUndefined();
   });
 });

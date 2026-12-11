@@ -38,15 +38,31 @@ export interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>
     query: string;
     logger: Logger;
   }): Promise<NotificationTeamDestinationOption<TTeamAddress>[]>;
+  canList?(args: { strategyConfig: TConfig }): boolean;
   instructions?: string;
+}
+
+export interface NotificationTeamDestinationOption<TTeamAddress> {
+  address: Partial<TTeamAddress>; // merged into what the manager typed
+  label: string;
+  description?: string;
 }
 ```
 
 - Mark credential fields of the address with `secret()`: the full address is encrypted at rest and the channel row keeps only the redacted copy.
-- Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form.
+- Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form. An option fills only the fields it knows (`Partial<TTeamAddress>`); the picker merges them into what the manager typed. Never put a credential (a webhook URL with its token) in an option: every team manager sees it.
+- Implement `canList` when `list` needs admin config (a bot token). Without it the picker is always offered. A `list` that throws is logged and shown as an empty picker.
 - During `send()` for a team, `userId` is `team:<teamId>`. Do not look it up as a user.
 
-Webhook, Slack, Discord, Telegram, email and Backstage serve teams today. Backstage is the reference for `list`: its team address is a group entity ref (`group:<namespace>/<name>`) and the picker searches the catalog's groups (`plugins/notification-backstage-backend/src/catalog.ts`).
+Webhook, Slack, Discord, Telegram, email and Backstage serve teams today. Three of them implement `list`:
+
+| Strategy | Needs | Option fills | Delivery without a webhook |
+| --- | --- | --- | --- |
+| Backstage | the catalog connection | `entityRef` of a group | always (group inbox) |
+| Slack | admin bot token (`channels:read`, `groups:read`) | `channelId` | `chat.postMessage` through the bot |
+| Discord | admin bot token and server ID | `channelId` | `POST /channels/<id>/messages` through the bot |
+
+A Slack or Discord team address is a webhook URL, a channel id, or both; a channel-only address reaches `send()` as `contact = slack-channel:<id>` / `discord-channel:<id>` with no `userConfig`, and is delivered through the bot. Telegram cannot list chats (the Bot API has no "list my chats" call), email and webhook have nothing to list, and Microsoft Teams does not serve team channels: Microsoft Graph does not let an application post to a channel without a signed-in user or a Bot Framework bot. Use the Webhook channel with a Teams Workflows webhook for a Teams channel instead.
 
 A strategy can serve both people and teams. Backstage reaches a person at a proven personal address (`personal`, see [Delivery strategies](/checkstack/developer-guide/backend/notifications/strategies/)) and a team at a group, through the same `send()`: the `contact` is a `user:` ref for a person and a `group:` ref for a team. The two address types are separate generics, `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>`.
 
@@ -58,16 +74,20 @@ A new channel, and a channel whose address changed, is unverified and receives n
 
 Every URL in an address passes the outbound egress guard before it is stored, so a manager cannot point a channel at cloud metadata or another blocked host.
 
+`updateTeamChannel` with a changed address works like create: the address is validated (secret fields left blank keep the stored value, `mergeKeptSecrets`), `verifiedAt` is cleared and a fresh code is sent to the new address, returned as `code`. A rename or a schedule change keeps the verification.
+
 ## Who may manage a team's channels
 
-All team channel procedures are `access: []` and authorized in the handler through the pure `canManageTeamChannels`: a manager of the team, a holder of `notification.notification.manage` or a service caller. Anyone else gets `FORBIDDEN`, an unknown team `NOT_FOUND`. The decision is pinned per principal kind in `team-channel-access.test.ts` and documented with an `accessNote` on every procedure.
+All team channel procedures are `access: []` and authorized in the handler. Writes go through the pure `canManageTeamChannels`: a manager of the team, a holder of `notification.notification.manage` or a service caller. The two reads `listTeamChannels` and `listTeamFollows` go through `canViewTeamChannels`, which also lets the team's other members in (read-only); `getTeamChannelAccess` returns both verdicts (`canManage`, `canView`) for the UI. Anyone else gets `FORBIDDEN`, an unknown team `NOT_FOUND`. The decisions are pinned per principal kind in `team-channel-access.test.ts` and documented with an `accessNote` on every procedure.
 
 ## What a team receives
 
 A team is a read principal of its own (`{ kind: "team", teamId }`), never "the union of its members". A notification resource access resolver answers for teams keyed by `principalKey` (`team:<teamId>`):
 
 - Catalog answers through `auth.filterTeamReadable`: the team's grants, inherited links and public objects.
-- Targets gated by a rule only (the SLO digest, satellites) use `createRuleGatedAccessResolver`: a person needs the rule, a team needs a current manager who holds it (`auth.filterTeamsVouchedByManagers`).
+- Team-scoped targets (automations, telemetry sources) use `createResourceGatedAccessResolver`: a team reads what it holds a grant on, inherits through a linked system, or what is public.
+- Targets gated by a rule only (the SLO digest, satellites, the queue, GitOps providers, script packages) use `createRuleGatedAccessResolver`: a person needs the rule, a team needs a current manager who holds it (`auth.filterTeamsVouchedByManagers`).
+- Incidents, maintenances and health checks have no resolver: they are judged by the catalog systems they carry as parents. `scripts/notification-target-parent-governance.test.ts` pins this with the real subject builders.
 - An alert type may declare `readRules` (anomaly alerts need the anomaly feed rule). For a team it applies the same manager vouch, both at `setTeamFollow` and at send time.
 - A target with no resolver and no governed parent fails closed for teams. Teams cannot follow `everything`. `scripts/notification-target-governance.test.ts` fails when a new notification target is neither resolver-governed nor parent-governed.
 
@@ -76,7 +96,13 @@ A team is a read principal of its own (`{ kind: "team", teamId }`), never "the u
 
 ## Delivery
 
-Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. It is instant: quiet hours, digests and Acknowledge buttons apply to people only. Each channel gets one delivery row per notification key (idempotent across retries and pods), follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
+Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. Each channel gets one delivery row per notification key (idempotent across retries and pods), follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
+
+Team channels reuse the personal delivery machinery rather than a copy of it. The recipient id of a channel in that machinery is `team-channel:<channelId>` (`teamChannelRecipient`), which never collides with a user id:
+
+- **Schedule.** Each channel row stores a schedule (`deliveryMode`, `dailyAt`, quiet hours). After claiming the delivery row, `deliverOne` asks the same pure `decideDelivery` a person's channel uses. A hold inserts a `notification_digest_items` row for the channel's recipient id instead of sending.
+- **Digests.** The digest flush job claims held items as before; `routeDigestDelivery` hands a `team-channel:` group to `teamChannels.deliverDigest` (which re-resolves the channel and drops the items when it was removed, turned off or re-addressed) and everything else to the person path. Claims, leases and retries are shared.
+- **Acknowledge.** When `notifyFollowers` carries `acknowledge` and the event is not a resolve, one interaction handle per channel is minted for the channel's recipient id where the strategy reports `interactions.isEnabled`. A click acts as the Checkstack user linked to the clicking chat account. An unlinked click issues the link code with `startClickerChatLink`: the verification user is the clicking chat account (`clickerPrincipalId`), so the per-user issue budget counts per clicker, never per channel, and the link URL carries `linkClicker=<strategyId>:<externalUserId>`. `getChatLinkRequest` / `confirmChatLink` with `clicker` verify against that principal and link the chat account to the signed-in person who typed the code.
 
 ## Where the state lives
 
@@ -86,6 +112,9 @@ Team delivery runs in the same dispatch as personal delivery, after the follow g
 | Full address | Config store, id `team-channel-address:<channelId>`, secrets encrypted |
 | Team follows | `notification_team_follows` |
 | Deliveries (idempotency) | `notification_team_deliveries`, pruned after the retention window |
+| Schedule | Columns of `notification_team_channels` |
+| Held alerts | `notification_digest_items` with `user_id = team-channel:<channelId>` |
+| Acknowledge handles | `notification_interaction_actions` with the channel's recipient id |
 | Threads | `notification_team_thread_messages` |
 | Code rate limit | Shared cache, fixed one-minute window per team |
 

@@ -221,7 +221,22 @@ export const AUTOMATION_PROBLEMS_INSTRUCTION =
   "environment without a system and too many facts are rejected with every issue " +
   "at once. Discover both actions and their config with " +
   "{{tool:automation.getCapabilitySchema}}, then propose with " +
-  "{{tool:automation.propose}}.";
+  "{{tool:automation.propose}}. " +
+  "To REACT to problems that any plugin opens, use the problem lifecycle " +
+  "triggers: automation.problem_opened, automation.problem_escalated, " +
+  "automation.problem_flapping, automation.problem_recovered (it passed again " +
+  "but may still fail before it closes) and automation.problem_closed (it is " +
+  "over; use this for \"resolved\"). They fire for every problem kind, also " +
+  "while its notifications are muted. trigger.payload carries problemId, " +
+  "kindId, kindLabel, title, summary, severity, state, systemId (null for " +
+  "platform problems), environmentId, href, openedAt, closedAt, flapCount, " +
+  "occurrence and note. Narrow with a trigger filter such as " +
+  "trigger.payload.severity == 'critical' or trigger.payload.kindId == " +
+  "'healthcheck.check-failing' (kind ids from " +
+  "the problems listProblemKinds tool), or with a target of systems. Do not " +
+  "build an automation that only notifies people about a problem: following " +
+  "the system already does that. The template ai-triage-critical-problem " +
+  "shows the shape.";
 
 export const AUTOMATION_BUILDING_TOOLS = [
   "automation.propose",

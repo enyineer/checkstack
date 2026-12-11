@@ -4,9 +4,11 @@ import {
   DIGEST_CLAIM_LEASE_MS,
   digestRetryDelayMs,
   flushDueDigests,
+  routeDigestDelivery,
 } from "./digest-flush";
 import type { DigestDeliveryOutcome } from "./external-delivery";
 import { createMemoryDigestStore } from "./test-doubles";
+import { teamChannelRecipient } from "./team-channels";
 
 const logger = {
   debug() {},
@@ -223,5 +225,24 @@ describe("releaseNow", () => {
       deliver: async () => ({ outcome: "delivered" }),
     });
     expect(result.digestsDelivered).toBe(1);
+  });
+});
+
+describe("routeDigestDelivery (people and team channels share the flush)", () => {
+  it("routes team channel recipients to the team deliverer and everyone else to the person one", async () => {
+    const calls: string[] = [];
+    const deliver = routeDigestDelivery({
+      person: async ({ userId }) => {
+        calls.push(`person:${userId}`);
+        return { outcome: "delivered" };
+      },
+      teamChannel: async ({ channelId, items }) => {
+        calls.push(`team:${channelId}:${items.length}`);
+        return { outcome: "delivered" };
+      },
+    });
+    await deliver({ userId: "user-1", strategyQualifiedId: "s", items: [] });
+    await deliver({ userId: teamChannelRecipient("ch-9"), strategyQualifiedId: "s", items: [] });
+    expect(calls).toEqual(["person:user-1", "team:ch-9:0"]);
   });
 });

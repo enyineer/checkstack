@@ -191,25 +191,53 @@ The problems platform passes both for you (see
 ## Read access
 
 A user only receives an alert about something they can read. The plugin that
-owns a target type contributes a resolver for it:
+owns a target type contributes a resolver for it. The extension point and two
+generic resolvers live in `@checkstack/backend-api`, so plugins below
+notification-backend in the dependency graph (automation, GitOps, script
+packages) can register too:
 
 ```ts
-import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
+import {
+  createResourceGatedAccessResolver,
+  createRuleGatedAccessResolver,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/backend-api";
 
-env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
-  {
-    targetTypeIds: ["my-plugin.widget"],
-    async filterReadable({ principals, resourceKeys }) {
-      const readable = new Map<string, Set<string>>();
-      for (const p of principals) {
-        readable.set(p.userId, new Set(await readableWidgets(p, resourceKeys)));
-      }
-      return readable;
-    },
-  },
-  pluginMetadata,
+const access = env.getExtensionPoint(notificationResourceAccessExtensionPoint);
+
+// Team-scoped resources: global read rule, a grant, or the team's own grant.
+access.register(
+  createResourceGatedAccessResolver({
+    targetTypeIds: [widgetTarget.targetTypeId],
+    objectType: widgetResource.type,
+    readRule: widgetResource.rules.read,
+    authClient, // clients.auth (AuthApi)
+  }),
+);
+
+// Rule-only resources: the rule for people, a vouching manager for teams.
+access.register(
+  createRuleGatedAccessResolver({
+    targetTypeIds: [queueTarget.targetTypeId],
+    readRule: queueAccess.settings.read,
+    authClient,
+  }),
 );
 ```
+
+Pick the resolver by the rule that gates the target's problems or alerts:
+
+| Target | Resolver | Read rule |
+| --- | --- | --- |
+| `catalog.system`, `catalog.group` | catalog's own (team grants) | catalog read |
+| `automation.automation` | resource-gated | `automation.automation.read` |
+| `telemetry.source` | resource-gated | `telemetry.source.read` |
+| `satellite.satellite` | rule-gated | satellite read |
+| `slo.digest` | rule-gated | SLO read |
+| `queue.queue` | rule-gated | queue settings read |
+| `gitops.provider` | rule-gated | `gitops.provider.read` |
+| `script-packages.packages` | rule-gated | `script-packages.script-packages.read` |
+| incidents, maintenances, health checks | none: governed by their catalog system parents | - |
 
 A resource whose type has no resolver is judged by its parents: an incident
 is readable when one of its systems is. A resource with no governed type
@@ -221,7 +249,10 @@ above it is readable by everyone signed in. Resolver errors fail closed.
 Status page email subscribers are not users. notification-backend calls each
 `notificationAudienceExtensionPoint` sink once per `notifyFollowers` with the
 affected system ids, taken from the `catalog.system` subjects and parents of
-the alert. See
+the alert. With an `idempotencyKey` the fan-out happens at most once per key:
+the key is claimed in `notification_audience_dispatches` before any sink runs,
+so a retried call on any pod emails nobody twice (claims are pruned with the
+team delivery rows). See
 [Status pages](/checkstack/developer-guide/architecture/status-pages/#anonymous-email-subscriptions).
 
 ## Frontend

@@ -43,6 +43,13 @@ export interface SatelliteConnectionEntitySink {
     satelliteId: string;
     lastEvent: SatelliteConnectionEvent;
     lastHeartbeatAt: Date | null;
+    /**
+     * The authenticated socket writing the edge (random per connection). A
+     * `disconnected` edge is applied only while it is still the satellite's
+     * current connection, so a late close of an old socket on another pod
+     * cannot mark a satellite that already reconnected as disconnected.
+     */
+    connectionId: string;
   }) => Promise<void>;
 }
 
@@ -150,6 +157,8 @@ type TelemetryDedupeEntry =
 interface SatelliteConnection {
   satellite: SatelliteWithStatus;
   ws: WsConnection;
+  /** Random id of this authenticated socket (see {@link SatelliteConnectionEntitySink}). */
+  connectionId: string;
   allowedResults: Set<string>;
   /**
    * Per-connection telemetry batchId dedupe window. An entry is created at
@@ -266,6 +275,8 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
    */
   onConnection(ws: WsConnection): WsConnectionHandlers {
     let authenticatedSatellite: SatelliteWithStatus | undefined;
+    // Random id of this socket once authenticated (see SatelliteConnection).
+    let connectionId = "";
     // Set once the socket was rejected (failed / missing auth, deadline). Frames
     // already queued behind the rejection are ignored, so a single socket can
     // never trigger more than ONE token verification after a failure.
@@ -333,6 +344,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         if (rejected) return; // deadline fired while verifying
 
         authenticatedSatellite = satellite;
+        connectionId = crypto.randomUUID();
         clearTimeout(authDeadline);
 
         // Fetch the authoritative assignment set up-front: it both feeds the
@@ -347,6 +359,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         this.connections.set(satellite.id, {
           satellite,
           ws,
+          connectionId,
           allowedResults: buildAllowedResults(assignments),
           telemetryDedupe: new Map(),
           telemetryBudgetWindowStart: Date.now(),
@@ -382,6 +395,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
               satelliteId: satellite.id,
               lastEvent: "connected",
               lastHeartbeatAt: new Date(),
+              connectionId,
             });
           } catch (error) {
             this.logger.error(
@@ -426,9 +440,25 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       // Post-authentication: handle all message types
       switch (parsed.type) {
         case "heartbeat": {
-          await this.service.updateHeartbeat(authenticatedSatellite.id, {
+          const recorded = await this.service.updateHeartbeat(authenticatedSatellite.id, {
             version: parsed.version,
           });
+          // A heartbeat proves this socket is live. A record that says
+          // otherwise is stale (the monitor saw a pause longer than the
+          // offline threshold, or another pod's late close landed): re-apply
+          // the connected edge, which also clears the offline problem.
+          if (
+            recorded &&
+            recorded.lastConnectionEvent !== "connected" &&
+            this.connectionEntitySink
+          ) {
+            await this.connectionEntitySink.mirror({
+              satelliteId: authenticatedSatellite.id,
+              lastEvent: "connected",
+              lastHeartbeatAt: new Date(),
+              connectionId,
+            });
+          }
           // Re-advertised capabilities converge without a reconnect.
           if (parsed.capabilities !== undefined) {
             await this.service.updateCapabilities(
@@ -628,7 +658,11 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       clearTimeout(authDeadline);
       if (authenticatedSatellite) {
         const closedSatellite = authenticatedSatellite;
-        this.connections.delete(closedSatellite.id);
+        // The satellite may already have reconnected to THIS pod on a new
+        // socket; only forget the entry when it is this socket's.
+        if (this.connections.get(closedSatellite.id)?.connectionId === connectionId) {
+          this.connections.delete(closedSatellite.id);
+        }
         this.logger.info(
           `Satellite disconnected: ${closedSatellite.name} (${closedSatellite.region})`,
         );
@@ -648,6 +682,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
                 satelliteId: closedSatellite.id,
                 lastEvent: "disconnected",
                 lastHeartbeatAt: null,
+                connectionId,
               })
               .catch((error: unknown) => {
                 this.logger.error(
@@ -1082,6 +1117,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
             satelliteId: conn.satellite.id,
             lastEvent: "disconnected",
             lastHeartbeatAt: null,
+            connectionId: conn.connectionId,
           })
           .catch((error: unknown) => {
             this.logger.error(
