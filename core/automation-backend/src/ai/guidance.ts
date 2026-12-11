@@ -199,6 +199,30 @@ export const AUTOMATION_DEBUGGING_INSTRUCTION =
   "it has real side effects, and pass confirm true only then.";
 
 /** The automation tools whose availability makes the playbook relevant. */
+/** How to open and close problems from an automation. */
+export const AUTOMATION_PROBLEMS_INSTRUCTION =
+  "Use the built-in automation.open_problem and automation.close_problem actions " +
+  "when an automation detects trouble that no plugin reports as a problem on its " +
+  "own (health checks, anomalies, SLOs, satellites and streams already do). " +
+  "open_problem needs only a title; severity defaults to error. Set systemId " +
+  "(usually {{ trigger.payload.systemId }}) so the problem shows on that system, " +
+  "and environmentId only together with a systemId. Leave key empty: it is " +
+  "derived from the system and environment, so a later close_problem step with " +
+  "the same systemId (and environmentId) closes the same problem, also from " +
+  "another run. Set an explicit key (such as db-latency) only when one automation " +
+  "tracks several things about one system, and use the same key in both steps. " +
+  "Running open_problem again while it is open updates it (a higher severity " +
+  "sends one escalated message); closing with nothing open changes nothing. " +
+  "close_problem takes recoveryMinutes (default 0) to wait before closing. Both " +
+  "produce the automation.problem artifact { problemId, href, state, key }: link to " +
+  "it in later steps with {{ artifacts.problem.href }} (for example in an incident " +
+  "or a chat message). Attach what you know as facts, a flat map of names to " +
+  "values (at most 50). Validate the draft with a dry run before proposing it: an " +
+  "environment without a system and too many facts are rejected with every issue " +
+  "at once. Discover both actions and their config with " +
+  "{{tool:automation.getCapabilitySchema}}, then propose with " +
+  "{{tool:automation.propose}}.";
+
 export const AUTOMATION_BUILDING_TOOLS = [
   "automation.propose",
   "automation.update",
@@ -237,6 +261,12 @@ export function buildAutomationGuidance(): AiGuidanceSection[] {
       title: "Continue work across runs",
       body: AUTOMATION_CONTINUE_WORK_INSTRUCTION,
       tools: [...AUTOMATION_BUILDING_TOOLS, "automation.listArtifacts"],
+    },
+    {
+      id: "problems",
+      title: "Opening and closing problems",
+      body: AUTOMATION_PROBLEMS_INSTRUCTION,
+      tools: AUTOMATION_BUILDING_TOOLS,
     },
     {
       id: "field-reference",

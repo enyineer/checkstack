@@ -34,9 +34,18 @@ export function deferProblemKind<TKey extends ProblemKey, TEvidence extends Prob
     attach = resolve;
   });
   const handle: ProblemKindHandle<TKey, TEvidence> = {
-    report: async (input) => (await ready).report(input),
-    deleteForSubject: async (match) => (await ready).deleteForSubject(match),
-    findActive: async (key) => (await ready).findActive(key),
+    report: async (input) => {
+      const real = await ready;
+      return real.report(input);
+    },
+    deleteForSubject: async (match) => {
+      const real = await ready;
+      return real.deleteForSubject(match);
+    },
+    findActive: async (key) => {
+      const real = await ready;
+      return real.findActive(key);
+    },
   };
   return {
     ...handle,

@@ -21,6 +21,10 @@ export const automationPrimitiveIds = {
   notifyUser: qualifiedCapabilityId({ pluginMetadata, id: notifyUserAction.id }),
   /** `automation.ai_analyze`: run an AI analysis (needs an AI connection). */
   aiAnalyze: qualifiedCapabilityId({ pluginMetadata, id: aiAnalyzeAction.id }),
+  /** `automation.open_problem`: open (or update) an automation problem. */
+  openProblem: qualifiedCapabilityId({ pluginMetadata, id: "open_problem" }),
+  /** `automation.close_problem`: close the problem an open_problem step opened. */
+  closeProblem: qualifiedCapabilityId({ pluginMetadata, id: "close_problem" }),
   /** `automation.cron`: fire on a cron pattern (`config.cronPattern`). */
   cron: qualifiedCapabilityId({ pluginMetadata, id: TIME_CRON_TRIGGER_ID }),
   /** `automation.interval`: fire every N seconds (`config.intervalSeconds`). */

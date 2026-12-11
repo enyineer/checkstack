@@ -12,6 +12,7 @@ import {
   notifyUserArtifactType,
 } from "./builtin-actions";
 import { aiAnalysisArtifactType, aiAnalyzeAction } from "./ai-action";
+import { createCloseProblemAction, createOpenProblemAction, problemArtifactType } from "./problems";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { toTriggerDefinition, type AnyEntityTriggerSpec } from "./entity/entity-triggers";
 import { createOutcomeRegistry } from "./outcomes/outcome-registry";
@@ -116,6 +117,7 @@ export async function validateTemplateContributions({
   };
   artifactTypes.register(notifyUserArtifactType, AUTOMATION_PLUGIN);
   artifactTypes.register(aiAnalysisArtifactType, AUTOMATION_PLUGIN);
+  artifactTypes.register(problemArtifactType, AUTOMATION_PLUGIN);
 
   registerBuiltinTriggers({
     // The trigger `setup` (the only consumer) never runs in validation.
@@ -125,7 +127,21 @@ export async function validateTemplateContributions({
       triggerRegistry.register(trigger, metadata);
     },
   });
-  for (const action of [logAction, notifyUserAction, aiAnalyzeAction]) {
+  // Validation never executes a step, so the problem actions get an inert handle.
+  const problemDeps = {
+    handle: {
+      report: () => Promise.reject(new Error("not available in template validation")),
+      findActive: () => Promise.resolve(null),
+    },
+    loadAutomationName: () => Promise.resolve(null),
+  };
+  for (const action of [
+    logAction,
+    notifyUserAction,
+    aiAnalyzeAction,
+    createOpenProblemAction(problemDeps),
+    createCloseProblemAction(problemDeps),
+  ]) {
     actionRegistry.register(action, AUTOMATION_PLUGIN);
   }
 

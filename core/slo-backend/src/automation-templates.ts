@@ -62,7 +62,77 @@ export const warnOnLowErrorBudget = defineAutomationTemplate({
   },
 });
 
+/**
+ * Tracks a low error budget as a problem: one problem per objective (its own
+ * key), shown on the system's page and in Problems, closed by the same run
+ * once the budget is back above the threshold. The SLO breach problem covers
+ * an exhausted budget; this is the earlier warning, as a thread people follow.
+ */
+export const trackLowErrorBudgetAsProblem = defineAutomationTemplate({
+  id: "track-low-error-budget-as-problem",
+  name: "Open a problem while an SLO's error budget is low",
+  description:
+    "Opens a warning problem on the system when an SLO of the systems you pick drops below 25% of its error budget, and closes it once the budget is back above 25%. People who follow the system or the problem hear about it.",
+  category: "SLO",
+  icon: "Gauge",
+  definition: {
+    name: "Open a problem while an SLO's error budget is low",
+    description:
+      "Opens a problem when an objective of the chosen systems drops below 25% of its error budget and closes it when the budget recovers.",
+    triggers: [
+      {
+        id: "budget_low",
+        event: ERROR_BUDGET_BELOW,
+        target: { systems: ["REPLACE_SYSTEM"] },
+        behavior: "each",
+        config: { percent: LOW_BUDGET_PERCENT },
+      },
+    ],
+    conditions: [],
+    actions: [
+      {
+        id: "open_problem",
+        action: automationPrimitiveIds.openProblem,
+        config: {
+          title: "SLO error budget below %",
+          severity: "warning",
+          key: "error-budget:{{ trigger.payload.objectiveId }}",
+          systemId: "{{ trigger.payload.systemId }}",
+          summary:
+            "Only {{ trigger.payload.budgetRemainingPercent | default(0) }}% of the error budget of objective {{ trigger.payload.objectiveId }} is left. Consider pausing risky deploys until it recovers.",
+          facts: {
+            budgetRemainingPercent: "{{ trigger.payload.budgetRemainingPercent | default(0) }}",
+          },
+        },
+      },
+      {
+        id: "await_recovery",
+        wait_until: {
+          condition: {
+            not: {
+              outcome: {
+                id: ERROR_BUDGET_BELOW,
+                target: { subject: true },
+                config: { percent: LOW_BUDGET_PERCENT },
+              },
+            },
+          },
+        },
+      },
+      {
+        id: "close_problem",
+        action: automationPrimitiveIds.closeProblem,
+        config: {
+          key: "error-budget:{{ trigger.payload.objectiveId }}",
+          systemId: "{{ trigger.payload.systemId }}",
+        },
+      },
+    ],
+  },
+});
+
 /** Every template this plugin contributes, in gallery order. */
 export const sloAutomationTemplates: AutomationTemplateInput[] = [
   warnOnLowErrorBudget,
+  trackLowErrorBudgetAsProblem,
 ];

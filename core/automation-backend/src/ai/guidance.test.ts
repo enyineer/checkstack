@@ -54,6 +54,13 @@ function buildGuidance() {
 }
 
 describe("automation guidance", () => {
+  test("the problems section names both actions and the derived key", () => {
+    const section = buildAutomationGuidance().find((s) => s.id === "problems");
+    expect(section?.body).toContain("automation.open_problem");
+    expect(section?.body).toContain("automation.close_problem");
+    expect(section?.body).toContain("derived from the system and environment");
+  });
+
   test("every placeholder and guard tool resolves against the automation tools", () => {
     expect(buildGuidance().validate()).toEqual([]);
   });
@@ -68,6 +75,7 @@ describe("automation guidance", () => {
       "Continue work across runs",
       "Automation field reference",
       "Targets and outcomes",
+      "Opening and closing problems",
     ]);
     const body = sections[0]?.body ?? "";
     const reference = sections[2]?.body ?? "";
