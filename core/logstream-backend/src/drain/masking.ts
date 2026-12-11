@@ -51,6 +51,43 @@ const QUOTED_IDENT = new RegExp(
   String.raw`^(?=.{1,${QUOTED_IDENT_MAX}}$)[A-Za-z_][A-Za-z0-9_]*(?:[.:/-][A-Za-z_][A-Za-z0-9_]*)*$`,
 );
 
+/**
+ * Recognized credentials (JWTs, provider-prefixed API keys, Checkstack ingest
+ * tokens). Deliberately conservative: only unambiguous shapes match, so
+ * ordinary words are never touched. Shared by the masking rule and
+ * {@link redactSecretTokens}.
+ */
+const SECRET_TOKEN_REGEX = new RegExp(
+  [
+    // JSON Web Tokens: `eyJ<base64url>.<base64url>.<base64url>` - the header
+    // segment is the base64url of `{"...`, so it always starts with `eyJ`.
+    String.raw`\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}`,
+    // Provider-prefixed API keys / tokens with an unambiguous prefix.
+    String.raw`\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}`, // Stripe
+    String.raw`\bsk-(?:ant|proj)-[A-Za-z0-9_-]{12,}`, // Anthropic / OpenAI project
+    String.raw`\bsk-[A-Za-z0-9]{20,}`, // OpenAI classic
+    String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`, // GitHub PAT / OAuth
+    String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`, // GitHub fine-grained PAT
+    String.raw`\bxox[baprs]-[A-Za-z0-9-]{10,}`, // Slack
+    String.raw`\bglpat-[A-Za-z0-9_-]{16,}`, // GitLab PAT
+    String.raw`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`, // AWS access key id
+    String.raw`\bckls_[A-Za-z0-9]+_[A-Za-z0-9_-]{16,}`, // Checkstack ingest token
+  ].join("|"),
+  "g",
+);
+
+/** What {@link redactSecretTokens} puts in place of a recognized credential. */
+export const REDACTED_SECRET = "[redacted]";
+
+/**
+ * A raw log line with every recognized credential replaced by
+ * {@link REDACTED_SECRET}: for showing a line outside the stream (a health
+ * check's latest matching line), where it is stored with the run.
+ */
+export function redactSecretTokens({ text }: { text: string }): string {
+  return text.replaceAll(new RegExp(SECRET_TOKEN_REGEX.source, "g"), REDACTED_SECRET);
+}
+
 const MASK_RULES: readonly MaskRule[] = [
   // Quoted strings first: their contents (which may embed any other pattern)
   // are opaque parameters. Non-greedy, single- and double-quoted. EXCEPT an
@@ -74,24 +111,7 @@ const MASK_RULES: readonly MaskRule[] = [
   // uuid/number/hex rules so the whole secret is a single `<*>`.
   {
     name: "secret",
-    regex: new RegExp(
-      [
-        // JSON Web Tokens: `eyJ<base64url>.<base64url>.<base64url>` - the header
-        // segment is the base64url of `{"...`, so it always starts with `eyJ`.
-        String.raw`\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}`,
-        // Provider-prefixed API keys / tokens with an unambiguous prefix.
-        String.raw`\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}`, // Stripe
-        String.raw`\bsk-(?:ant|proj)-[A-Za-z0-9_-]{12,}`, // Anthropic / OpenAI project
-        String.raw`\bsk-[A-Za-z0-9]{20,}`, // OpenAI classic
-        String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`, // GitHub PAT / OAuth
-        String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`, // GitHub fine-grained PAT
-        String.raw`\bxox[baprs]-[A-Za-z0-9-]{10,}`, // Slack
-        String.raw`\bglpat-[A-Za-z0-9_-]{16,}`, // GitLab PAT
-        String.raw`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`, // AWS access key id
-        String.raw`\bckls_[A-Za-z0-9]+_[A-Za-z0-9_-]{16,}`, // Checkstack ingest token
-      ].join("|"),
-      "g",
-    ),
+    regex: SECRET_TOKEN_REGEX,
   },
   {
     name: "uuid",

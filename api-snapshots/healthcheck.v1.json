@@ -5283,6 +5283,93 @@
                 "environmentId": {
                   "type": "string"
                 },
+                "explanation": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "headline": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "collectorId": {
+                            "type": "string"
+                          },
+                          "entryId": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entryId",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rules": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "deciding": {
+                            "type": "boolean"
+                          },
+                          "itemId": {
+                            "type": "string"
+                          },
+                          "itemLabel": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "rule": {
+                            "type": "string"
+                          },
+                          "ruleId": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "pass",
+                              "fail",
+                              "skipped",
+                              "error"
+                            ],
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ruleId",
+                          "key",
+                          "itemId",
+                          "itemLabel",
+                          "state",
+                          "deciding",
+                          "rule",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "rules"
+                  ],
+                  "type": "object"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -5652,6 +5739,93 @@
           },
           "environmentId": {
             "type": "string"
+          },
+          "explanation": {
+            "additionalProperties": false,
+            "properties": {
+              "headline": {
+                "type": "string"
+              },
+              "items": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "collectorId": {
+                      "type": "string"
+                    },
+                    "entryId": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entryId",
+                    "label"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "rules": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "deciding": {
+                      "type": "boolean"
+                    },
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "itemLabel": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "rule": {
+                      "type": "string"
+                    },
+                    "ruleId": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "skipped",
+                        "error"
+                      ],
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ruleId",
+                    "key",
+                    "itemId",
+                    "itemLabel",
+                    "state",
+                    "deciding",
+                    "rule",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items",
+              "rules"
+            ],
+            "type": "object"
           },
           "id": {
             "type": "string"

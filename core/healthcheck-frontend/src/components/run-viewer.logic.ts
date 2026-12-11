@@ -15,6 +15,7 @@ import {
   type CollectorDto,
   type EnvelopeCollectorInfo,
   type HealthCheckStatus,
+  type RunExplanation,
 } from "@checkstack/healthcheck-common";
 import type { ResultVerdict } from "@checkstack/common";
 
@@ -27,6 +28,12 @@ export interface ViewerRun {
   sourceLabel?: string;
   environmentId?: string;
   result?: Record<string, unknown>;
+  /**
+   * The server's explanation (item names, rules in field labels). Preferred
+   * over reading `result` whenever present; `result` is the fallback for a
+   * row that came without it.
+   */
+  explanation?: RunExplanation;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -55,17 +62,25 @@ function collectorEntries(
 export function collectorInfosForRun({
   result,
   collectors,
+  explanation,
 }: {
   result: Record<string, unknown> | undefined;
   collectors: ReadonlyArray<CollectorDto>;
+  /** The server's explanation: its item names win over the collector label. */
+  explanation?: RunExplanation;
 }): EnvelopeCollectorInfo[] {
   const byId = new Map(collectors.map((collector) => [collector.id, collector]));
+  const items = explanation?.items ?? [];
+  const named = new Map(items.map((item, order) => [item.entryId, { label: item.label, order }]));
   return collectorEntries(result).map(([entryId, stored]) => {
     const collectorId = typeof stored._collectorId === "string" ? stored._collectorId : undefined;
     const collector = collectorId ? byId.get(collectorId) : undefined;
+    const item = named.get(entryId);
     return {
       entryId,
       label: collector?.displayName ?? collectorId?.split(".").pop() ?? entryId,
+      ...(collectorId ? { collectorId } : {}),
+      ...(item ? { instanceLabel: item.label, order: item.order } : {}),
       ...(collector?.result ? { contract: collector.result } : {}),
     };
   });
@@ -146,9 +161,31 @@ export function failingRules(result: Record<string, unknown> | undefined): Faili
   return out.toSorted((a, b) => Number(b.deciding) - Number(a.deciding));
 }
 
+/**
+ * The failing rules of a run for the list and the rule filter: from the
+ * server's explanation when present (named by check item, in field labels),
+ * else from the stored outcomes. `text` is the rule as configured, so one
+ * rule reads alike across runs.
+ */
+export function runFailingRules(
+  run: Pick<ViewerRun, "result" | "explanation">,
+): FailingRule[] {
+  if (!run.explanation) return failingRules(run.result);
+  return run.explanation.rules
+    .filter((rule) => rule.deciding || rule.state === "fail" || rule.state === "error")
+    .map((rule) => ({
+      key: rule.key,
+      text: `${rule.itemLabel}: ${rule.rule}`,
+      deciding: rule.deciding,
+    }));
+}
+
 /** The one line a list row shows for a non-healthy run. */
-export function decidingRuleText(run: Pick<ViewerRun, "status" | "result">): string | undefined {
+export function decidingRuleText(
+  run: Pick<ViewerRun, "status" | "result" | "explanation">,
+): string | undefined {
   if (run.status === "healthy") return undefined;
+  if (run.explanation?.headline) return run.explanation.headline;
   const rule = failingRules(run.result)[0];
   if (rule) return rule.text;
   const message = run.result?.message;
@@ -162,7 +199,7 @@ export function ruleFilterOptions(
   const byKey = new Map<string, { key: string; text: string; count: number }>();
   for (const run of runs) {
     const seen = new Set<string>();
-    for (const rule of failingRules(run.result)) {
+    for (const rule of runFailingRules(run)) {
       if (seen.has(rule.key)) continue;
       seen.add(rule.key);
       const entry = byKey.get(rule.key) ?? { key: rule.key, text: rule.text, count: 0 };

@@ -23,7 +23,8 @@ import { SQL } from "bun";
 import path from "node:path";
 
 const E2E_DB_NAME = process.env.CHECKSTACK_E2E_DB_NAME ?? "checkstack_e2e";
-const PORT = process.env.PORT ?? "3100";
+// `CHECKSTACK_E2E_PORT` is the one knob playwright.config.ts reads too.
+const PORT = process.env.CHECKSTACK_E2E_PORT ?? process.env.PORT ?? "3100";
 const BASE = `http://localhost:${PORT}`;
 
 const repoRoot = path.resolve(import.meta.dir, "..", "..", "..");

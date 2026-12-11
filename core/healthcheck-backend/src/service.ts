@@ -396,6 +396,27 @@ export class HealthCheckService {
    * id -> name of the given configurations (one query), so a run list can
    * name its check instead of showing an id. Unknown ids are absent.
    */
+  /**
+   * The collector entries of each listed check, for explaining its runs
+   * (`withRunExplanations`). One query for the whole page.
+   */
+  async getConfigurationCollectors({
+    ids,
+  }: {
+    ids: ReadonlyArray<string>;
+  }): Promise<Map<string, CollectorConfigEntry[]>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: healthCheckConfigurations.id,
+        collectors: healthCheckConfigurations.collectors,
+      })
+      .from(healthCheckConfigurations)
+      .where(inArray(healthCheckConfigurations.id, unique));
+    return new Map(rows.map((row) => [row.id, row.collectors ?? []]));
+  }
+
   async getConfigurationNames({
     ids,
   }: {

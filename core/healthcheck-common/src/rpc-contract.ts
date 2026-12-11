@@ -1242,7 +1242,7 @@ export const healthCheckContract = {
     ai: {
       effect: "read",
       description:
-        "Page through the global run history with full run results, filtered by system, check, window, source, environment, status, verdict (failed or transport failure) or failing rule. Use it to inspect why specific runs failed; keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
+        "Page through the global run history with full run results, filtered by system, check, window, source, environment, status, verdict (failed or transport failure) or failing rule. Use it to inspect why specific runs failed: each run's `explanation` says why in plain words (a headline, each check item by name, every rule in field labels attributed to its item). Keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
     },
     userType: "authenticated",
     access: [],
@@ -1332,7 +1332,7 @@ export const healthCheckContract = {
     ai: {
       effect: "read",
       description:
-        "Get one health-check run with its full raw result. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
+        "Get one health-check run with its full raw result and an `explanation`: why it failed in plain words, each check item (collector) by its distinguishing name, and every rule in field labels attributed to its item. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
     },
     userType: "authenticated",
     access: [],

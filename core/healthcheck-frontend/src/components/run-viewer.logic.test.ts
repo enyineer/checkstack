@@ -118,6 +118,65 @@ describe("rule filter options", () => {
   });
 });
 
+describe("the server's explanation", () => {
+  const explanation = {
+    headline: "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
+    items: [
+      { entryId: "a", label: "“Player <*> joined” pattern" },
+      { entryId: "b", label: "“Player <*> was kicked” pattern" },
+    ],
+    rules: [
+      {
+        ruleId: "rb",
+        key: "occurrenceCount|lessThan|1",
+        itemId: "b",
+        itemLabel: "“Player <*> was kicked” pattern",
+        state: "fail" as const,
+        deciding: true,
+        rule: "Occurrences is less than 1",
+        text: "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
+      },
+      {
+        ruleId: "ra",
+        key: "occurrenceCount|lessThan|3",
+        itemId: "a",
+        itemLabel: "“Player <*> joined” pattern",
+        state: "pass" as const,
+        deciding: false,
+        rule: "Occurrences is less than 3",
+        text: "“Player <*> joined” pattern: Occurrences is less than 3",
+      },
+    ],
+  };
+
+  it("is the list row text, naming the item and the field label", () => {
+    expect(
+      decidingRuleText({ status: "unhealthy", result: failingResult(), explanation }),
+    ).toBe(explanation.headline);
+  });
+
+  it("names the rule filter options by item and rule", () => {
+    const options = ruleFilterOptions([run({ id: "1", status: "unhealthy", explanation })]);
+    expect(options).toEqual([
+      { key: "occurrenceCount|lessThan|1", text: "“Player <*> was kicked” pattern: Occurrences is less than 1", count: 1 },
+    ]);
+  });
+
+  it("names each tab by its item", () => {
+    const result = {
+      metadata: {
+        collectors: {
+          a: { _collectorId: "logstream.pattern-occurrence", occurrenceCount: 2 },
+          b: { _collectorId: "logstream.pattern-occurrence", occurrenceCount: 1 },
+        },
+      },
+    };
+    expect(
+      collectorInfosForRun({ result, collectors: [], explanation }).map((info) => info.instanceLabel),
+    ).toEqual(["“Player <*> joined” pattern", "“Player <*> was kicked” pattern"]);
+  });
+});
+
 describe("findLastHealthyRun", () => {
   const target = run({ id: "t", status: "unhealthy", timestamp: at(10), sourceId: "sat-1" });
   it("picks the newest older healthy run at the same location and environment", () => {

@@ -18,6 +18,8 @@ import {
   type CollectorRunContext,
   MAX_SCRIPT_CHARS,
   maxEntries,
+  quoteInstanceValue,
+  firstScriptLine,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -337,6 +339,17 @@ export class InlineScriptCollector implements CollectorStrategy<
   supportedPlugins = [scriptTransportPlugin];
 
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: InlineScriptConfig | undefined;
+    result: InlineScriptResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.script }) });
+    return quoted ? `Script ${quoted}` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: inlineScriptConfigSchema });
   result = new Versioned({ version: 1, schema: inlineScriptResultSchema });

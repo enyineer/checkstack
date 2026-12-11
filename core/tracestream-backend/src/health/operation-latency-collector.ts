@@ -245,6 +245,18 @@ export class OperationLatencyCollector
   supportedPlugins = [tracestreamTransportPlugin];
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: OperationLatencyConfig | undefined;
+    result: OperationLatencyResultShape | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    const operation = [config.serviceName, config.spanName].filter(Boolean).join(" ");
+    return operation ? `${operation} latency` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: operationLatencyConfigSchema });
   result = new Versioned({ version: 1, schema: operationLatencyResultSchema });
   resultContract = operationLatencyResultContract;

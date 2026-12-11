@@ -3,7 +3,8 @@ import { toJsonSchema } from "@checkstack/backend-api";
 import type { StreamSeverityTotals } from "@checkstack/logstream-common";
 import type { CollectorRunContext } from "@checkstack/backend-api";
 import type { LogStreamHealthClient } from "./strategy";
-import type { LogStreamHealthReader } from "./reader";
+import type { LogStreamHealthReader, PatternDetail } from "./reader";
+import { MAX_EVIDENCE_LINE_CHARS } from "./window";
 import { WindowMetricsCollector } from "./window-metrics-collector";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
 import { PatternMetricCollector } from "./pattern-metric-collector";
@@ -40,13 +41,28 @@ const zeroSeverity: StreamSeverityTotals = {
   fatal: 0,
 };
 
+function seenPattern({
+  lastSeenAt,
+  sampleBody = "Player Bob was kicked from the game",
+}: {
+  lastSeenAt: Date;
+  sampleBody?: string;
+}): PatternDetail {
+  return {
+    template: "Player <*> was kicked from the game",
+    sampleBody,
+    lastSeenAt,
+    totalCount: 4,
+  };
+}
+
 interface FakeReads {
   severity?: Partial<StreamSeverityTotals>;
   newPatternCount?: number;
   distinctPatternCount?: number;
   lastReceivedAt?: Date | null;
   occurrenceCount?: number;
-  patternLastSeenAt?: Date | null;
+  patternDetail?: PatternDetail | null;
   variableWindow?: PatternVariableWindow;
   /** When set, the named read rejects (simulating a DB/transport failure). */
   failOn?: keyof LogStreamHealthReader;
@@ -84,9 +100,9 @@ function fakeReader(reads: FakeReads): LogStreamHealthReader {
     readPatternOccurrence: () =>
       fail("readPatternOccurrence") ??
       Promise.resolve(reads.occurrenceCount ?? 0),
-    readPatternLastSeenAt: () =>
-      fail("readPatternLastSeenAt") ??
-      Promise.resolve(reads.patternLastSeenAt ?? null),
+    readPatternDetail: () =>
+      fail("readPatternDetail") ??
+      Promise.resolve(reads.patternDetail ?? null),
     readPatternVariableWindow: () =>
       fail("readPatternVariableWindow") ??
       Promise.resolve(reads.variableWindow ?? zeroVariableWindow),
@@ -220,7 +236,7 @@ describe("PatternOccurrenceCollector", () => {
       config: { patternId: "pat-1", windowSeconds: 600 },
       client: fakeClient({
         occurrenceCount: 12,
-        patternLastSeenAt: new Date("2026-01-01T11:45:00.000Z"),
+        patternDetail: seenPattern({ lastSeenAt: new Date("2026-01-01T11:45:00.000Z") }),
       }),
       pluginId: "logstream.logstream",
       runContext: runContext(60),
@@ -237,7 +253,12 @@ describe("PatternOccurrenceCollector", () => {
       config: { patternId: "custom-circuit-breaker" },
       client: fakeClient({
         occurrenceCount: 0,
-        patternLastSeenAt: new Date("2026-01-01T12:00:00.000Z"),
+        patternDetail: {
+          template: "Circuit breaker <*> opened",
+          sampleBody: "Circuit breaker <*> opened",
+          lastSeenAt: new Date("2026-01-01T12:00:00.000Z"),
+          totalCount: 0,
+        },
       }),
       pluginId: "logstream.logstream",
       runContext: runContext(60),
@@ -245,6 +266,10 @@ describe("PatternOccurrenceCollector", () => {
     expect(outcome.error).toBeUndefined();
     expect(outcome.result.occurrenceCount).toBe(0);
     expect(outcome.result.minutesSinceLastSeen).toBe(3);
+    // Never matched: the pattern is named, but there is no line to show.
+    expect(outcome.result.pattern).toBe("Circuit breaker <*> opened");
+    expect(outcome.result.lastMatchedLine).toBeUndefined();
+    expect(outcome.result.lastMatchedAt).toBeUndefined();
     // Assertions are health conditions (a failing one = unhealthy), so "alert
     // when it happens" is `occurrenceCount equals 0`: healthy while quiet...
     const alertWhenSeen = {
@@ -259,7 +284,7 @@ describe("PatternOccurrenceCollector", () => {
     // ...and unhealthy on the first matching line.
     const fired = await collector.execute({
       config: { patternId: "custom-circuit-breaker" },
-      client: fakeClient({ occurrenceCount: 1, patternLastSeenAt: NOW }),
+      client: fakeClient({ occurrenceCount: 1, patternDetail: seenPattern({ lastSeenAt: NOW }) }),
       pluginId: "logstream.logstream",
       runContext: runContext(60),
     });
@@ -267,6 +292,43 @@ describe("PatternOccurrenceCollector", () => {
     expect(
       ruleOutcome({ rule: alertWhenSeen, result: fired.result }).passed,
     ).toBe(false);
+  });
+
+  it("carries the pattern and its latest line, credentials redacted and size-capped", async () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    const { result } = await collector.execute({
+      config: { patternId: "pat-1" },
+      client: fakeClient({
+        occurrenceCount: 1,
+        patternDetail: seenPattern({
+          lastSeenAt: new Date("2026-01-01T12:02:10.000Z"),
+          sampleBody: `Player Bob was kicked token=sk_live_abcdefghijkl1234 ${"x".repeat(900)}`,
+        }),
+      }),
+      pluginId: "logstream.logstream",
+      runContext: runContext(60),
+    });
+    expect(result.pattern).toBe("Player <*> was kicked from the game");
+    expect(result.lastMatchedAt).toBe("2026-01-01T12:02:10.000Z");
+    expect(result.lastMatchedLine).toStartWith("Player Bob was kicked token=[redacted] ");
+    expect(result.lastMatchedLine).not.toContain("sk_live_");
+    expect(result.lastMatchedLine?.length).toBe(MAX_EVIDENCE_LINE_CHARS);
+    // Every evidence field is valid against the stored result schema.
+    expect(collector.result.schema.safeParse(result).success).toBe(true);
+    // The instance is named by its pattern.
+    expect(collector.describeInstance({ config: { patternId: "pat-1" }, result })).toBe(
+      "“Player <*> was kicked from the game” pattern",
+    );
+  });
+
+  it("still parses a run stored before the evidence fields", () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    expect(
+      collector.result.schema.safeParse({ occurrenceCount: 1, minutesSinceLastSeen: 2 }).success,
+    ).toBe(true);
+    expect(
+      collector.describeInstance({ config: { patternId: "pat-1" }, result: undefined }),
+    ).toBeUndefined();
   });
 
   it("propagates a read failure as a thrown transport error", async () => {

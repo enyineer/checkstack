@@ -123,9 +123,9 @@ describe.skipIf(!isIntegrationEnabled())("logstream health (integration)", () =>
     expect(
       await reader.readPatternOccurrence({ patternId: "pat-a", from, to }),
     ).toBe(5);
-    expect(await reader.readPatternLastSeenAt({ patternId: "pat-a" })).toEqual(
-      new Date("2026-06-01T12:02:00.000Z"),
-    );
+    expect(
+      (await reader.readPatternDetail({ patternId: "pat-a" }))?.lastSeenAt,
+    ).toEqual(new Date("2026-06-01T12:02:00.000Z"));
   });
 
   it("deletes raw events strictly older than the cutoff (boundary)", async () => {

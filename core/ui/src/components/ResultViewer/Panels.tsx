@@ -22,6 +22,8 @@ import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
 import {
   orderRuleBlocks,
+  ruleBlocksByItem,
+  type RuleBlock,
   outcomePresentation,
   outcomeSentence,
   ruleCounts,
@@ -95,9 +97,11 @@ export function VerdictHeader({
     >
       <VerdictPill verdict={result.verdict} />
       {/* A 12rem basis makes the header WRAP the summary onto its own line in a
-          narrow panel (Test panel, step test) instead of squeezing it to "S…". */}
+          narrow panel (Test panel, step test) instead of squeezing it to "S…".
+          The summary is the run's one-line why: it wraps (up to three lines)
+          rather than cutting the rule off mid-sentence. */}
       <span
-        className="min-w-0 grow basis-48 truncate text-sm text-foreground"
+        className="line-clamp-3 min-w-0 grow basis-48 break-words text-sm text-foreground"
         title={result.summary}
         data-testid="result-summary"
       >
@@ -276,6 +280,7 @@ export function RulesPanel({
   if (rules.length === 0) return null;
   const counts = ruleCounts({ rules, groups: result.groups });
   const blocks = orderRuleBlocks({ rules, groups: result.groups });
+  const byItem = ruleBlocksByItem(blocks);
   const decided = new Set(result.decidedBy);
   return (
     <section aria-label="Rules" className="flex flex-col gap-2">
@@ -283,51 +288,102 @@ export function RulesPanel({
         Rules · {counts.fail + counts.error} failing, {counts.pass} passing
         {counts.skipped > 0 ? `, ${counts.skipped} skipped` : ""}
       </h3>
-      <ul className="flex flex-col gap-1.5">
-        {blocks.map((block) =>
-          block.kind === "rule" ? (
-            <RuleRow
-              key={block.rule.ruleId}
-              rule={block.rule}
-              viewerId={viewerId}
-              decided={decided.has(block.rule.ruleId)}
-              onJump={onJump}
-            />
-          ) : (
-            <li key={block.group.groupId} className="rounded border border-border bg-card p-2">
-              <div className="mb-1 flex items-center gap-2 text-xs">
-                <span className={cn("font-medium", STATE_STYLE[block.group.state])}>
-                  {STATE_LABEL[block.group.state]}
-                </span>
-                <span className="text-foreground">
-                  {block.group.label ?? MODE_LABEL[block.group.mode]}
-                </span>
-                {block.group.label && (
-                  <span className="text-muted-foreground">({MODE_LABEL[block.group.mode].toLowerCase()})</span>
+      {byItem ? (
+        // Several check items: each item's rules under its name, so a rule
+        // is never read against the wrong collector. The name selects the
+        // item's tab.
+        <ul className="flex flex-col gap-2">
+          {byItem.map((item) => (
+            <li
+              key={item.itemId}
+              aria-label={item.itemLabel}
+              className="flex flex-col gap-1.5 rounded border border-border bg-card p-2"
+              data-testid="rules-item"
+            >
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                {onJump ? (
+                  <button
+                    type="button"
+                    onClick={() => onJump(item.firstRule)}
+                    className="break-all text-left font-medium text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                  >
+                    {item.itemLabel}
+                  </button>
+                ) : (
+                  <span className="break-all font-medium text-foreground">{item.itemLabel}</span>
                 )}
-                {decided.has(block.group.groupId) && (
-                  <span className="rounded border border-border bg-surface-inset px-1 text-muted-foreground">
-                    decided the verdict
-                  </span>
-                )}
+                <span className={item.failing > 0 ? "text-status-down-text" : "text-muted-foreground"}>
+                  {item.failing > 0 ? `${item.failing} failing` : "all passing"}
+                </span>
               </div>
-              <ul className="flex flex-col gap-1 pl-3">
-                {block.rules.map((rule) => (
-                  <RuleRow
-                    key={rule.ruleId}
-                    rule={rule}
-                    group={block.group}
-                    viewerId={viewerId}
-                    decided={decided.has(rule.ruleId)}
-                    onJump={onJump}
-                  />
-                ))}
-              </ul>
+              <RuleBlockList blocks={item.blocks} decided={decided} viewerId={viewerId} onJump={onJump} />
             </li>
-          ),
-        )}
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        <RuleBlockList blocks={blocks} decided={decided} viewerId={viewerId} onJump={onJump} />
+      )}
     </section>
+  );
+}
+
+/** Rule and group blocks as a list (one item's, or a single-item result's). */
+function RuleBlockList({
+  blocks,
+  decided,
+  viewerId,
+  onJump,
+}: {
+  blocks: ReadonlyArray<RuleBlock>;
+  decided: ReadonlySet<string>;
+  viewerId: string;
+  onJump?: (rule: ResultRuleOutcome) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {blocks.map((block) =>
+        block.kind === "rule" ? (
+          <RuleRow
+            key={block.rule.ruleId}
+            rule={block.rule}
+            viewerId={viewerId}
+            decided={decided.has(block.rule.ruleId)}
+            onJump={onJump}
+          />
+        ) : (
+          <li key={block.group.groupId} className="rounded border border-border bg-card p-2">
+            <div className="mb-1 flex items-center gap-2 text-xs">
+              <span className={cn("font-medium", STATE_STYLE[block.group.state])}>
+                {STATE_LABEL[block.group.state]}
+              </span>
+              <span className="text-foreground">
+                {block.group.label ?? MODE_LABEL[block.group.mode]}
+              </span>
+              {block.group.label && (
+                <span className="text-muted-foreground">({MODE_LABEL[block.group.mode].toLowerCase()})</span>
+              )}
+              {decided.has(block.group.groupId) && (
+                <span className="rounded border border-border bg-surface-inset px-1 text-muted-foreground">
+                  decided the verdict
+                </span>
+              )}
+            </div>
+            <ul className="flex flex-col gap-1 pl-3">
+              {block.rules.map((rule) => (
+                <RuleRow
+                  key={rule.ruleId}
+                  rule={rule}
+                  group={block.group}
+                  viewerId={viewerId}
+                  decided={decided.has(rule.ruleId)}
+                  onJump={onJump}
+                />
+              ))}
+            </ul>
+          </li>
+        ),
+      )}
+    </ul>
   );
 }
 

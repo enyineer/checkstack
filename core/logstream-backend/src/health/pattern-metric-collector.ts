@@ -27,6 +27,7 @@ import {
   mergeMinMax,
   configString,
   configNumber,
+  quoteInstanceValue,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -35,6 +36,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
+  healthResultString,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
@@ -47,7 +49,11 @@ import {
   logstreamTransportPlugin,
   type LogStreamHealthClient,
 } from "./strategy";
-import { buildPatternMetric, type PatternMetricResult } from "./window";
+import {
+  buildPatternMetric,
+  patternEvidence,
+  type PatternMetricResult,
+} from "./window";
 
 
 export const PATTERN_METRIC_COLLECTOR_ID = "pattern-metric";
@@ -149,6 +155,15 @@ const patternMetricResultSchema = healthResultSchema({
       "no line with a numeric value at this position - the value fields then " +
       "report 0, so guard value assertions with `sampleCount > 0`.",
   ),
+  // Which pattern the run read, so the run names its check item. Optional, so
+  // runs stored before it still parse.
+  pattern: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Pattern",
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe("The pattern's template, `<*>` marking each variable part."),
 });
 
 export type PatternMetricResultShape = z.infer<
@@ -205,6 +220,7 @@ export const patternMetricResultContract = defineCollectorResult({
     minValue: { label: "Minimum value", kind: "number" },
     maxValue: { label: "Maximum value", kind: "number" },
     sampleCount: { label: "Sample count", kind: "number" },
+    pattern: { label: "Pattern", kind: "string" },
   },
 });
 
@@ -258,15 +274,32 @@ export class PatternMetricCollector
     // Include the in-progress minute (`readTo`), like the sibling collectors,
     // so a fresh burst counts immediately. Any REJECTION propagates as a
     // transport failure (the DB could not answer); an empty window is a metric.
-    const window = await reader.readPatternVariableWindow({
-      patternId: config.patternId,
-      varIndex: config.variableIndex,
-      from,
-      to: readTo,
-    });
+    const [window, detail] = await Promise.all([
+      reader.readPatternVariableWindow({
+        patternId: config.patternId,
+        varIndex: config.variableIndex,
+        from,
+        to: readTo,
+      }),
+      reader.readPatternDetail({ patternId: config.patternId }),
+    ]);
 
     const result: PatternMetricResult = buildPatternMetric({ window });
-    return { result };
+    const { pattern } = patternEvidence({ detail });
+    return { result: { ...result, ...(pattern ? { pattern } : {}) } };
+  }
+
+  /** `variable 2 of “Request took <*> ms”`, from the template the run read. */
+  describeInstance({
+    config,
+    result,
+  }: {
+    config: PatternMetricConfig | undefined;
+    result: PatternMetricResultShape | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: result?.pattern, max: 64 });
+    if (!quoted) return undefined;
+    return config ? `variable ${config.variableIndex + 1} of ${quoted}` : `${quoted} pattern`;
   }
 
   mergeResult(

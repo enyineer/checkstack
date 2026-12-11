@@ -89,6 +89,16 @@ export class SnmpCollector implements CollectorStrategy<
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: SnmpCollectorConfig | undefined;
+    result: SnmpResult | undefined;
+  }): string | undefined {
+    return config?.oid ? `OID ${config.oid}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: snmpCollectorConfigSchema });
   result = new Versioned({ version: 1, schema: snmpResultSchema });
   resultContract = snmpResultContract;

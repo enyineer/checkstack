@@ -38,8 +38,15 @@ import {
  * Lower-level entrypoints (Postgres + build already provided):
  *  - `bun run test:e2e:file` (`playwright test`) - run a single spec.
  */
+/**
+ * The e2e backend's port: 3100 unless `CHECKSTACK_E2E_PORT` says otherwise, so
+ * a second instance (another worktree, a parallel run) can run the suite next
+ * to one already on 3100. `start-e2e-server.ts` reads the same variable.
+ */
+const E2E_PORT = process.env.CHECKSTACK_E2E_PORT ?? "3100";
+
 export default createPlaywrightConfig({
-  baseURL: "http://localhost:3100",
+  baseURL: `http://localhost:${E2E_PORT}`,
   testDir: "./tests",
   overrides: {
     /**
@@ -119,7 +126,7 @@ export default createPlaywrightConfig({
     webServer: {
       command: "bun --env-file=.env core/e2e/scripts/start-e2e-server.ts",
       cwd: "../../",
-      url: "http://localhost:3100/.checkstack/ready",
+      url: `http://localhost:${E2E_PORT}/.checkstack/ready`,
       timeout: 180_000,
       reuseExistingServer: false,
     },

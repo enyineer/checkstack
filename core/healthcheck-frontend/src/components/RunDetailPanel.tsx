@@ -73,7 +73,11 @@ function useRunEnvelope({
       ...(run.environmentId
         ? { environment: { id: run.environmentId, label: environmentName ?? run.environmentId } }
         : {}),
-      collectors: collectorInfosForRun({ result: run.result, collectors }),
+      collectors: collectorInfosForRun({
+        result: run.result,
+        collectors,
+        ...(run.explanation ? { explanation: run.explanation } : {}),
+      }),
       ...(captures ? { captures } : {}),
     });
   }, [run, captures, collectors, environmentName]);

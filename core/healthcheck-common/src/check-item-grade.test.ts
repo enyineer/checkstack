@@ -74,8 +74,11 @@ describe("runToResultEnvelope item errors", () => {
       ],
     });
     expect(envelope.verdict).toBe("failed");
+    // Two items of one collector read apart (numbered when nothing else
+    // names them), and the headline says which one could not complete.
     expect(envelope.itemErrors).toEqual([
-      { itemId: "s1", itemLabel: "TypeScript script", message: "queue depth 42" },
+      { itemId: "s1", itemLabel: "TypeScript script #1", message: "queue depth 42" },
     ]);
+    expect(envelope.summary).toBe("TypeScript script #1 could not complete: queue depth 42");
   });
 });

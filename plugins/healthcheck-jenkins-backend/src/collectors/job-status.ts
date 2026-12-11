@@ -13,6 +13,7 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   MAX_PATH_CHARS,
+  quoteInstanceValue,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -210,6 +211,17 @@ export class JobStatusCollector implements CollectorStrategy<
 
   supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: JobStatusConfig | undefined;
+    result: JobStatusResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: config?.jobName });
+    return quoted ? `Job ${quoted}` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: jobStatusConfigSchema });
   result = new Versioned({ version: 1, schema: jobStatusResultSchema });

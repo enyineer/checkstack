@@ -186,6 +186,18 @@ export class LookupCollector implements CollectorStrategy<
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: LookupConfig | undefined;
+    result: LookupResult | undefined;
+  }): string | undefined {
+    if (!config?.hostname) return undefined;
+    const lookup = `${config.recordType} ${config.hostname}`;
+    return config.nameserver ? `${lookup} @${config.nameserver}` : lookup;
+  }
+
   config = new Versioned({ version: 1, schema: lookupConfigSchema });
   result = new Versioned({ version: 1, schema: lookupResultSchema });
   resultContract = lookupResultContract;
