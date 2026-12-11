@@ -305,27 +305,53 @@ export function isAssertionGroup(item: AssertionItem): item is AssertionGroup {
 // INPUT FORM (ids optional) + normalization
 // ============================================================================
 
-/** A rule as authored: the id is optional (assigned on normalize). */
+/**
+ * A rule as authored: the id and every defaulted field are optional
+ * (assigned / filled on normalize). Its parsed type keeps them optional, so a
+ * legacy `{ field, operator, value }` literal is a valid authored rule.
+ */
 export const AssertionRuleInputSchema = AssertionRuleSchema.extend({
   id: ruleShape.id.optional(),
+  expectedType: RuleExpectedTypeSchema.optional(),
+  optional: z.boolean().optional(),
+  severity: RuleSeveritySchema.optional(),
 });
 export const GroupMemberRuleInputSchema = GroupMemberRuleSchema.extend({
   id: ruleShape.id.optional(),
+  expectedType: RuleExpectedTypeSchema.optional(),
+  optional: z.boolean().optional(),
 });
 export const AssertionGroupInputSchema = AssertionGroupSchema.extend({
   id: ruleShape.id.optional(),
+  severity: RuleSeveritySchema.optional(),
   rules: z.array(GroupMemberRuleInputSchema).min(1).max(MAX_RULES_PER_GROUP),
 });
 
 /**
- * An authored assertion set: ids optional, defaults applied. Accepts a legacy
- * flat list too (each entry is a top-level rule). Use
+ * An authored assertion set: ids and defaults optional. Accepts a legacy flat
+ * list too (each entry is a top-level rule). Use
  * {@link normalizeAssertionSet} to obtain the stored form.
  */
 export const AssertionSetInputSchema = z
   .array(z.union([AssertionGroupInputSchema, AssertionRuleInputSchema]))
   .max(MAX_RULES_PER_SET)
   .describe(AssertionSetSchema.description ?? "");
+
+/** Internal: the authored form with defaults FILLED (ids still optional). */
+const DefaultedSetSchema = z
+  .array(
+    z.union([
+      AssertionGroupSchema.extend({
+        id: ruleShape.id.optional(),
+        rules: z
+          .array(GroupMemberRuleSchema.extend({ id: ruleShape.id.optional() }))
+          .min(1)
+          .max(MAX_RULES_PER_GROUP),
+      }),
+      AssertionRuleSchema.extend({ id: ruleShape.id.optional() }),
+    ]),
+  )
+  .max(MAX_RULES_PER_SET);
 export type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
 
 /** FNV-1a 32-bit, hex. Deterministic and environment independent. */
@@ -359,7 +385,9 @@ export function deriveRuleId({
  * re-derived so ids stay unique within the set.
  */
 export function normalizeAssertionSet(input: unknown): AssertionSet {
-  const parsed = AssertionSetInputSchema.parse(input ?? []);
+  // Defaults are filled BEFORE ids are derived, so an id never depends on
+  // whether a default was written out.
+  const parsed = DefaultedSetSchema.parse(input ?? []);
   const used = new Set<string>();
   const claim = ({
     id,
@@ -381,7 +409,7 @@ export function normalizeAssertionSet(input: unknown): AssertionSet {
   };
 
   type ParsedItem = (typeof parsed)[number];
-  type ParsedGroup = z.output<typeof AssertionGroupInputSchema>;
+  type ParsedGroup = Extract<ParsedItem, { kind: "group" }>;
   const isGroupInput = (item: ParsedItem): item is ParsedGroup =>
     "kind" in item && item.kind === "group";
   return parsed.map((item, index): AssertionItem => {

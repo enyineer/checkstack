@@ -116,12 +116,12 @@ describe("processSatelliteResult - assertion evaluation at ingest", () => {
     expect(status).toBe("unhealthy");
 
     const entry = collectorEntryOf(resultRecord);
-    expect(entry._assertionFailed).toBe("statusCode equals 200");
+    expect(entry._assertionFailed).toBe("statusCode should be 200, but was 404");
     expect(entry._assertions).toEqual([
       expect.objectContaining({ key: KEY, passed: false, actual: "404" }),
     ]);
     expect((resultRecord as { message: string }).message).toBe(
-      "Check failed: Assertion failed: statusCode equals 200",
+      "Check failed: statusCode should be 200, but was 404",
     );
   });
 
@@ -165,7 +165,7 @@ describe("processSatelliteResult - assertion evaluation at ingest", () => {
     const entry = collectorEntryOf(resultRecord);
     // The JSONPath assertion evaluated against the (ephemeral) body...
     expect(entry._assertions).toEqual([
-      expect.objectContaining({ passed: true, actual: "ok" }),
+      expect.objectContaining({ passed: true, actual: '"ok"' }),
     ]);
     // ...but the body itself never reaches storage.
     expect(entry.body).toBeUndefined();

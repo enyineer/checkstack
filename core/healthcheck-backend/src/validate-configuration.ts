@@ -1,3 +1,4 @@
+import { collectAssertionSetIssues } from "./assertion-sets";
 /**
  * Deep validation of a proposed health-check configuration.
  *
@@ -176,6 +177,14 @@ export async function collectConfigurationIssues({
       });
     }
   }
+
+  // ── Rules (assertion model v2) against each result contract ─────────────
+  issues.push(
+    ...collectAssertionSetIssues({
+      collectors: input.collectors,
+      collectorRegistry,
+    }),
+  );
 
   return issues;
 }

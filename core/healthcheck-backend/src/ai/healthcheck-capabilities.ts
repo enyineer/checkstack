@@ -1,11 +1,8 @@
 import type { RpcClient } from "@checkstack/backend-api";
 import {
-  NumericOperators,
-  StringOperators,
-  BooleanOperators,
-  ArrayOperators,
-  DynamicOperators,
-} from "@checkstack/backend-api";
+  operatorsForKind,
+  type CollectorResultContractDto,
+} from "@checkstack/common";
 import {
   HealthCheckApi,
   healthCheckAccess,
@@ -34,22 +31,25 @@ interface CatalogEntryWithSchema extends RawCapabilityEntry {
   configSchema: Record<string, unknown>;
   /** Health-check collectors carry a result schema (its fields are assertable). */
   resultSchema?: Record<string, unknown>;
+  /** The collector's result contract (assertable fields, default rules). */
+  resultContract?: CollectorResultContractDto;
 }
 
 /**
- * Valid assertion operators per JSON type (and `jsonpath`), surfaced alongside a
- * collector's result schema so the model authors assertions with the canonical
- * operator words instead of guessing. Same vocabulary as the runtime evaluator
- * and the editor's AssertionBuilder (`@checkstack/backend-api` assertion enums).
+ * The rule vocabulary for one collector, from its result contract: every
+ * assertable field with its label, kind, unit and the operators that make
+ * sense for it, plus the default rules a new check starts with. The SAME
+ * table the editor's operator menu and save-time validation use.
  */
-const ASSERTION_OPERATORS: Record<string, string[]> = {
-  number: [...NumericOperators.options],
-  integer: [...NumericOperators.options],
-  string: [...StringOperators.options],
-  boolean: [...BooleanOperators.options],
-  array: [...ArrayOperators.options],
-  jsonpath: [...DynamicOperators.options],
-};
+function describeRuleFields(contract: CollectorResultContractDto) {
+  return {
+    assertable: contract.assertable.map((field) => ({
+      ...field,
+      operators: operatorsForKind(field.kind),
+    })),
+    defaultRules: contract.defaults,
+  };
+}
 
 /**
  * The healthcheck config read rule that gates BOTH capability tools. This is a
@@ -101,6 +101,7 @@ async function fetchCatalog({
         // The collector's result schema: its top-level fields are the
         // assertable fields the model authors assertions against.
         resultSchema: collector.resultSchema,
+        resultContract: collector.result,
         configSummary: summarizeConfigSchema({
           configSchema: collector.configSchema,
         }),
@@ -142,7 +143,12 @@ export function createHealthcheckListCapabilitiesTool(): RegisteredAiTool<
     async execute({ rpcClient }) {
       const rows = await fetchCatalog({ rpcClient });
       const stripped: RawCapabilityEntry[] = rows.map(
-        ({ configSchema: _schema, resultSchema: _result, ...rest }) => rest,
+        ({
+          configSchema: _schema,
+          resultSchema: _result,
+          resultContract: _contract,
+          ...rest
+        }) => rest,
       );
       const { entries, truncated } = applyCapabilitySizeGate({
         entries: stripped,
@@ -203,7 +209,9 @@ export function createHealthcheckGetCapabilitySchemaTool(): RegisteredAiTool<
         ...(match.role === "collector" && match.resultSchema
           ? {
               resultSchema: match.resultSchema,
-              assertionOperators: ASSERTION_OPERATORS,
+              ...(match.resultContract
+                ? describeRuleFields(match.resultContract)
+                : {}),
             }
           : {}),
       };

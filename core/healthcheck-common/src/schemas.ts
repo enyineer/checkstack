@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import {
+  AssertionSetInputSchema,
+  CollectorResultContractDtoSchema,
+  ResourceIdSchema,
+  type AssertionSet,
+} from "@checkstack/common";
 import {
   SatelliteRunResultSchema,
   SatelliteRunStatusSchema,
@@ -50,36 +55,23 @@ export const CollectorDtoSchema = z.object({
   aggregatedResultSchema: z.record(z.string(), z.unknown()).optional(),
   /** Whether multiple instances of this collector are allowed per config */
   allowMultiple: z.boolean(),
+  /**
+   * The collector's result contract: assertable fields (labels, units,
+   * kinds), default rules for a new check and the result viewer kind.
+   */
+  result: CollectorResultContractDtoSchema,
 });
 
 export type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
 /**
- * A single collector assertion with field, operator, and optional value.
+ * A collector's assertion set (model v2): rules and All of / Any of / None of
+ * groups, top level = All of. Authored ids are optional (assigned on save);
+ * a legacy flat list of `{ field, operator, value }` still parses. See
+ * `@checkstack/common` `assertions/model.ts`.
  */
-export const CollectorAssertionSchema = z.object({
-  field: z
-    .string()
-    .max(200)
-    .describe("Field path to assert on (from the collector result schema)."),
-  jsonPath: z
-    .string()
-    .max(500)
-    .optional()
-    .describe("JSONPath expression for jsonpath assertions, e.g. $.status."),
-  operator: z
-    .string()
-    .max(50)
-    .describe("Comparison operator, e.g. equals, lessThan, exists."),
-  value: z
-    .unknown()
-    .optional()
-    .describe(
-      "Expected value (not needed for operators like exists or isTrue).",
-    ),
-});
-
-export type CollectorAssertion = z.infer<typeof CollectorAssertionSchema>;
+export const CollectorAssertionsSchema = AssertionSetInputSchema;
+export type CollectorAssertions = AssertionSet;
 
 /**
  * A collector configuration entry within a health check.
@@ -99,11 +91,9 @@ export const CollectorConfigEntrySchema = z.object({
   config: z
     .record(z.string(), z.unknown())
     .describe("Collector-specific configuration (see the collector's config schema)."),
-  assertions: z
-    .array(CollectorAssertionSchema)
-    .max(100)
-    .optional()
-    .describe("Per-collector assertions, graded against the collector result."),
+  assertions: CollectorAssertionsSchema.optional().describe(
+    "Rules graded against the collector result: rules and groups { kind: group, mode: all|any|none, rules }, each with severity unhealthy|degraded and optional.",
+  ),
 });
 
 export type CollectorConfigEntry = z.infer<typeof CollectorConfigEntrySchema>;

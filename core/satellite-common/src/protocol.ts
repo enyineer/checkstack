@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sandboxPolicySchema } from "@checkstack/common";
+import { sandboxPolicySchema, TransportStageIdSchema } from "@checkstack/common";
 
 // =============================================================================
 // RESULT WIRE SHAPES (Satellite → Core)
@@ -38,6 +38,18 @@ export const SatelliteRunResultSchema = z.object({
     timings: SatelliteRunTimingsSchema.optional(),
     collectors: z.record(z.string(), z.unknown()).optional(),
     error: z.string().optional(),
+    /**
+     * Where a transport failure happened (DNS > Connect > TLS > Request >
+     * Response) and whether it timed out. Present only on a transport
+     * failure.
+     */
+    transport: z
+      .object({
+        stage: TransportStageIdSchema,
+        timedOut: z.boolean(),
+        message: z.string(),
+      })
+      .optional(),
   }),
 });
 
@@ -54,16 +66,12 @@ const SatelliteCollectorConfigSchema = z.object({
   id: z.string(),
   collectorId: z.string(),
   config: z.record(z.string(), z.unknown()),
-  assertions: z
-    .array(
-      z.object({
-        field: z.string(),
-        jsonPath: z.string().optional(),
-        operator: z.string(),
-        value: z.unknown().optional(),
-      }),
-    )
-    .optional(),
+  /**
+   * The collector's rule set. The satellite does not evaluate it (the core
+   * grades results on ingest); it is carried for diagnostics only, so it is
+   * typed loosely to accept every stored version.
+   */
+  assertions: z.array(z.unknown()).optional(),
 });
 
 /**

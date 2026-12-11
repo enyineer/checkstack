@@ -1666,7 +1666,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
       };
     };
     const entry = runResult.metadata.collectors["col-1"];
-    expect(entry._assertionFailed).toBe("code equals 200");
+    expect(entry._assertionFailed).toBe("code should be 200, but was 404");
     expect(entry._assertions?.length).toBe(2);
     expect(entry._assertions?.[0]).toMatchObject({
       field: "ok",

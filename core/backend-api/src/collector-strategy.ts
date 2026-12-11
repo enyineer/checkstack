@@ -1,4 +1,5 @@
 import type {
+  CollectorResultContract,
   RegistryDefinition,
   TransportPluginRef,
 } from "@checkstack/common";
@@ -107,6 +108,15 @@ export interface CollectorStrategy<
 
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;
+
+  /**
+   * What the result looks like to a user: the fields rules may read (labels,
+   * units, kinds), the default rules a new check starts with, how the result
+   * is captured for the runs viewer, and optionally which result viewer
+   * renders it. Declared with `defineCollectorResult` from the SAME schema as
+   * `result`, so a path that is not a result field does not compile.
+   */
+  resultContract: CollectorResultContract<TResult>;
 
   /** Aggregated result schema for bucket storage with merge function */
   aggregatedResult: VersionedAggregated<TAggregatedFields>;

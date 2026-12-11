@@ -1,4 +1,5 @@
 import {
+  describeTransportFailure,
   HealthCheckRegistry,
   Logger,
   type WorkerRegistrar,
@@ -73,7 +74,10 @@ import type { RecentRun } from "./slow-check-classifier";
 import { evaluateSlowCheckAdmission } from "./slow-check-admission";
 import { checkStatusIn, reportHealthCheckProblem } from "./problem-reporter";
 import { recordStateTransition } from "./state-transitions";
-import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
+import {
+  postProcessCollectorResult,
+  runMessage,
+} from "./collector-post-process";
 import type { AssertionOutcome } from "@checkstack/healthcheck-common";
 import {
   writeHealthEntity,
@@ -1247,48 +1251,49 @@ async function executeHealthCheckJob(props: {
             },
             mapResult: ({ entry, registered, collectorResult }) => {
               const collectorError = collectorResult.error;
-              let assertionFailed: string | undefined;
-              let assertionOutcomes: AssertionOutcome[] = [];
-              // The two `collectorResult.result as Record<string, unknown>`
-              // casts below are the same deliberate erase: the registry erases
-              // each collector's TResult generic, and a collector's result is
-              // its `result.schema` object (built with `healthResultSchema`),
-              // never a primitive. Assertions and ephemeral-field stripping
-              // read it field by field against that schema.
-              if (collectorResult.result) {
-                const evaluation = evaluateCollectorAssertionOutcomes({
-                  assertions: entry.assertions,
-                  result: collectorResult.result as Record<string, unknown>,
-                });
-                assertionFailed = evaluation.firstFailureMessage;
-                assertionOutcomes = evaluation.outcomes;
-                if (assertionFailed) {
-                  logger.debug(
-                    `Collector ${entry.id} assertion failed: ${assertionFailed}`,
-                  );
-                }
+              // A collector `error` is a TRANSPORT failure (the probe could
+              // not complete): unhealthy, rules are not evaluated.
+              if (collectorError || !collectorResult.result) {
+                const partial = collectorResult.result
+                  ? stripEphemeralFields(
+                      collectorResult.result as Record<string, unknown>,
+                      registered.collector.result.schema,
+                    )
+                  : {};
+                return {
+                  storageKey: entry.id,
+                  success: false,
+                  verdict: "unhealthy",
+                  error: collectorError ?? "Collector returned no result",
+                  storedResult: {
+                    ...partial,
+                    _collectorId: entry.collectorId,
+                    _collectorError: collectorError,
+                    _transport: describeTransportFailure(
+                      new Error(collectorError ?? "no result"),
+                    ),
+                  },
+                };
               }
-              const strippedResult = stripEphemeralFields(
-                collectorResult.result as Record<string, unknown>,
-                registered.collector.result.schema,
-              );
+              // The registry erases each collector's TResult generic; a
+              // collector's result is its `result.schema` object, never a
+              // primitive. Rules and capture read it field by field.
+              const processed = postProcessCollectorResult({
+                entry,
+                registered,
+                result: collectorResult.result as Record<string, unknown>,
+              });
+              if (processed.failureMessage) {
+                logger.debug(
+                  `Collector ${entry.id} rules failed (${processed.verdict}): ${processed.failureMessage}`,
+                );
+              }
               return {
                 storageKey: entry.id,
-                success: !collectorError && !assertionFailed,
-                error:
-                  collectorError ??
-                  (assertionFailed
-                    ? `Assertion failed: ${assertionFailed}`
-                    : undefined),
-                storedResult: {
-                  _collectorId: entry.collectorId,
-                  _assertionFailed: assertionFailed,
-                  _collectorError: collectorError,
-                  ...(assertionOutcomes.length > 0
-                    ? { _assertions: assertionOutcomes }
-                    : {}),
-                  ...strippedResult,
-                },
+                success: processed.verdict === "healthy",
+                verdict: processed.verdict,
+                error: processed.failureMessage,
+                storedResult: processed.stored,
               };
             },
             mapError: ({ entry, error }) => {
@@ -1297,11 +1302,13 @@ async function executeHealthCheckJob(props: {
               return {
                 storageKey: entry.id,
                 success: false,
+                verdict: "unhealthy",
                 error: errorStr,
                 storedResult: {
                   _collectorId: entry.collectorId,
                   _assertionFailed: undefined,
                   _collectorError: errorStr,
+                  _transport: describeTransportFailure(error),
                 },
               };
             },
@@ -1327,6 +1334,10 @@ async function executeHealthCheckJob(props: {
             metadata: {
               connected: outcome.connected,
               error: finalError,
+              transport: {
+                ...describeTransportFailure(outcome.abortError),
+                ...(finalError === undefined ? {} : { message: finalError }),
+              },
             },
           };
           // Persist the run + aggregate THROUGH the reactive `health` entity:
@@ -1470,7 +1481,9 @@ async function executeHealthCheckJob(props: {
         // A COMPLETED run: the client built and the collectors ran. Its status is
         // decided by the collectors - a collector error or failed assertion
         // downgrades it - exactly as before.
-        const status = outcome.hasCollectorError ? "unhealthy" : "healthy";
+        // Worst collector verdict: a run whose only failures are `degraded`
+        // rules is degraded, never unhealthy.
+        const status = outcome.verdict;
         const totalLatencyMs = outcome.latencyMs;
 
         // Transport sub-phase timings measured AT THE PROBE and already filtered by
@@ -1496,11 +1509,13 @@ async function executeHealthCheckJob(props: {
         // Masked: a collector error / result may echo an inflated config
         // secret (e.g. a URL with an inline token in an error message).
         const result = maskRunValue({
-          status: status as "healthy" | "unhealthy",
+          status,
           latencyMs: totalLatencyMs,
-          message: outcome.hasCollectorError
-            ? `Check failed: ${outcome.errorMessage}`
-            : `Completed in ${totalLatencyMs}ms`,
+          message: runMessage({
+            verdict: status,
+            errorMessage: outcome.errorMessage,
+            latencyMs: totalLatencyMs,
+          }),
           metadata: {
             connected: true,
             connectionTimeMs: outcome.connectionTimeMs,

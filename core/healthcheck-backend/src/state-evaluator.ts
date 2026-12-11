@@ -53,9 +53,16 @@ function evaluateConsecutive(props: {
     if (run.status === "healthy") break;
     consecutiveFailures++;
   }
+  // Only UNHEALTHY runs escalate to unhealthy: a check whose failing rules are
+  // all "degraded" can never make the system unhealthy by repetition.
+  let consecutiveUnhealthy = 0;
+  for (const run of runs) {
+    if (run.status !== "unhealthy") break;
+    consecutiveUnhealthy++;
+  }
 
   // Evaluate thresholds (unhealthy > degraded > healthy)
-  if (consecutiveFailures >= thresholds.unhealthy.minFailureCount) {
+  if (consecutiveUnhealthy >= thresholds.unhealthy.minFailureCount) {
     return "unhealthy";
   }
   if (consecutiveFailures >= thresholds.degraded.minFailureCount) {
@@ -86,9 +93,13 @@ function evaluateWindow(props: {
   // Take only the window size worth of runs
   const windowRuns = runs.slice(0, thresholds.windowSize);
   const failureCount = windowRuns.filter((r) => r.status !== "healthy").length;
+  // A degraded run (only degraded rules failed) never counts toward unhealthy.
+  const unhealthyCount = windowRuns.filter(
+    (r) => r.status === "unhealthy",
+  ).length;
 
   // Evaluate thresholds (unhealthy > degraded > healthy)
-  if (failureCount >= thresholds.unhealthy.minFailureCount) {
+  if (unhealthyCount >= thresholds.unhealthy.minFailureCount) {
     return "unhealthy";
   }
   if (failureCount >= thresholds.degraded.minFailureCount) {

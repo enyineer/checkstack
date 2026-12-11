@@ -9,6 +9,7 @@ import type {
   CollectorRegistry,
   Logger,
 } from "@checkstack/backend-api";
+import { describeTransportFailure } from "@checkstack/backend-api";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import { buildRunContext } from "./run-context";
 import {
@@ -223,7 +224,14 @@ export async function executeAssignment(
           status: "unhealthy",
           latencyMs,
           message,
-          metadata: { connected: false, error: message },
+          metadata: {
+            connected: false,
+            error: message,
+            transport: {
+              ...describeTransportFailure(outcome.abortError ?? message),
+              message,
+            },
+          },
         },
       };
     }

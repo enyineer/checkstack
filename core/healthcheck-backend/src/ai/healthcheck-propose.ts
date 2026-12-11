@@ -189,13 +189,13 @@ export async function validateHealthcheckDraft({
   // then render as empty dropdowns in the editor. Validate them against each
   // collector's RESULT schema + the canonical operator vocabulary so the model
   // gets a precise, self-correcting error instead.
-  const resultSchemasById = new Map<string, Record<string, unknown>>();
+  const contractsById = new Map<string, CollectorDto["result"]>();
   for (const collector of availableCollectors) {
-    resultSchemasById.set(collector.id, collector.resultSchema);
+    contractsById.set(collector.id, collector.result);
   }
   const assertionIssues = validateCollectorAssertions({
     collectors: input.collectors,
-    resultSchemasById,
+    contractsById,
   });
   if (assertionIssues.length > 0) {
     throw new HealthcheckProposeValidationError(

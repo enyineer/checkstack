@@ -305,6 +305,45 @@ export const healthCheckRuns = pgTable(
 );
 
 /**
+ * The raw response of a run (HTTP body capped at 64 KiB with its real byte
+ * count, masked headers, output streams), captured BEFORE ephemeral result
+ * fields are stripped so the runs viewer can show what the server returned.
+ *
+ * Retention: one row per run, kept ONLY for failing (degraded / unhealthy)
+ * runs and for the LAST healthy run per check x system x environment x
+ * location (`source_id`). A newer healthy capture replaces the older one; a
+ * failing run's capture lives exactly as long as its run (ON DELETE CASCADE,
+ * so run retention governs it).
+ */
+export const healthCheckRunCaptures = pgTable(
+  "health_check_run_captures",
+  {
+    runId: uuid("run_id")
+      .primaryKey()
+      .references(() => healthCheckRuns.id, { onDelete: "cascade" }),
+    configurationId: uuid("configuration_id").notNull(),
+    systemId: text("system_id").notNull(),
+    environmentId: text("environment_id"),
+    /** null = local core execution, otherwise the satellite id. */
+    sourceId: text("source_id"),
+    healthy: boolean("healthy").notNull(),
+    /** Per collector storage key: `{ sections: CaptureSection[] }`. */
+    captures: jsonb("captures").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    // "Last healthy capture" replacement and lookup per location slice.
+    sliceIdx: index("health_check_run_captures_slice_idx").on(
+      t.configurationId,
+      t.systemId,
+      t.environmentId,
+      t.sourceId,
+      t.healthy,
+    ),
+  }),
+);
+
+/**
  * Bucket size enum for aggregated data.
  */
 export const bucketSizeEnum = pgEnum("bucket_size", ["hourly", "daily"]);

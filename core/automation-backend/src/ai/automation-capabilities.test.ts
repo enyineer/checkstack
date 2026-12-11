@@ -221,7 +221,7 @@ describe("automation.getCapabilitySchema tool", () => {
       rpcClient: fakeAutomationRpcClient(),
     });
     expect(out.resultSchema).toBeUndefined();
-    expect(out.assertionOperators).toBeUndefined();
+    expect(out.assertable).toBeUndefined();
   });
 
   test("throws a clear error for an unknown kind", async () => {

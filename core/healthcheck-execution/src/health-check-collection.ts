@@ -79,6 +79,23 @@ export function buildTemplateContext(
   };
 }
 
+/** A run's or a collector's graded outcome. */
+export type CollectionVerdict = "healthy" | "degraded" | "unhealthy";
+
+const VERDICT_RANK: Record<CollectionVerdict, number> = {
+  healthy: 0,
+  degraded: 1,
+  unhealthy: 2,
+};
+
+/** The worse of two verdicts. */
+export function worseCollectionVerdict(
+  a: CollectionVerdict,
+  b: CollectionVerdict,
+): CollectionVerdict {
+  return VERDICT_RANK[b] > VERDICT_RANK[a] ? b : a;
+}
+
 /** A collector's finished, storage-ready outcome. */
 export interface CollectorOutcome {
   /** Key under which {@link storedResult} is filed in `collectorResults`. */
@@ -87,6 +104,13 @@ export interface CollectorOutcome {
   success: boolean;
   /** The failure message when `success` is false; drives the run's error. */
   error?: string;
+  /**
+   * The collector's verdict. A failed rule of severity `degraded` makes it
+   * `degraded`; a transport error or an `unhealthy` rule makes it
+   * `unhealthy`. Defaults from `success` (true => healthy, false =>
+   * unhealthy) when the caller does not grade results.
+   */
+  verdict?: CollectionVerdict;
   /** The value stored under `storageKey`, already post-processed by the caller. */
   storedResult: Record<string, unknown>;
 }
@@ -115,6 +139,14 @@ export interface HealthCheckCollectionOutcome {
   latencyMs: number;
   /** Whether any collector failed (or the sequence threw/timed out). */
   hasCollectorError: boolean;
+  /**
+   * The run's verdict: the worst collector verdict. `unhealthy` when the
+   * sequence aborted. A run whose only failures are `degraded` rules is
+   * `degraded`, not `unhealthy`.
+   */
+  verdict: CollectionVerdict;
+  /** The thrown error when {@link aborted}; callers classify its stage. */
+  abortError?: unknown;
   /** The first failure message, when there was one. */
   errorMessage?: string;
   /** Each non-skipped collector's stored result, keyed by its storage key. */
@@ -208,6 +240,7 @@ export async function runHealthCheckCollection<TEntry>({
   const collectorResults: Record<string, unknown> = {};
   let hasCollectorError = false;
   let errorMessage: string | undefined;
+  let verdict: CollectionVerdict = "healthy";
 
   // Captured before `close()` in the finally, so a caller can lift the
   // strategy's sub-phase timings even though the engine owns the client. Only
@@ -311,12 +344,17 @@ export async function runHealthCheckCollection<TEntry>({
           // The per-collector body catches its own errors, so this is a
           // defensive path; treat it as a collector failure.
           hasCollectorError = true;
+          verdict = "unhealthy";
           if (!errorMessage) errorMessage = String(outcome.reason);
           continue;
         }
         const value = outcome.value;
         if ("skipped" in value) continue;
         collectorResults[value.storageKey] = value.storedResult;
+        const collectorVerdict: CollectionVerdict =
+          value.verdict ??
+          (!value.success || value.error ? "unhealthy" : "healthy");
+        verdict = worseCollectionVerdict(verdict, collectorVerdict);
         if (!value.success || value.error) {
           hasCollectorError = true;
           if (!errorMessage) errorMessage = value.error;
@@ -353,6 +391,8 @@ export async function runHealthCheckCollection<TEntry>({
       clientTimings: readClientTimings(),
       latencyMs: Math.round(performance.now() - start),
       hasCollectorError: true,
+      verdict: "unhealthy",
+      abortError: error,
       errorMessage: errorMessage ?? extractErrorMessage(error),
       collectorResults,
     };
@@ -374,6 +414,7 @@ export async function runHealthCheckCollection<TEntry>({
     clientTimings: readClientTimings(),
     latencyMs: Math.round(performance.now() - start),
     hasCollectorError,
+    verdict,
     errorMessage,
     collectorResults,
   };

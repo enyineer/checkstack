@@ -21,7 +21,14 @@ import {
   runSliceKeyOf,
   type RunSliceKey,
 } from "@checkstack/healthcheck-common";
-import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
+import {
+  postProcessCollectorResult,
+  runMessage,
+} from "./collector-post-process";
+import {
+  assertValidAssertionSets,
+  normalizedEntries,
+} from "./assertion-sets";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import type { SettingsService } from "@checkstack/backend-api";
@@ -208,8 +215,18 @@ export class HealthCheckService {
   }
 
   async createConfiguration(
-    data: CreateHealthCheckConfiguration,
+    input: CreateHealthCheckConfiguration,
   ): Promise<HealthCheckConfiguration> {
+    // Rules are validated against each collector's result contract (invalid
+    // regex / path / field rejected at save) and stored with stable ids.
+    assertValidAssertionSets({
+      collectors: input.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
+    const data = {
+      ...input,
+      collectors: normalizedEntries(input.collectors),
+    };
     // Generate the id up front: secret extraction keys internal secrets by
     // configuration id, and the raw values must never reach the row insert.
     const id = crypto.randomUUID();
@@ -383,7 +400,7 @@ export class HealthCheckService {
 
   async updateConfiguration(
     id: string,
-    data: UpdateHealthCheckConfiguration,
+    input: UpdateHealthCheckConfiguration,
     options?: {
       /**
        * Whether a blank/absent `x-secret` field means "keep the stored value"
@@ -396,6 +413,13 @@ export class HealthCheckService {
     },
   ): Promise<HealthCheckConfiguration | undefined> {
     const mergeSecrets = options?.mergeSecrets ?? true;
+    assertValidAssertionSets({
+      collectors: input.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
+    const data: UpdateHealthCheckConfiguration = input.collectors
+      ? { ...input, collectors: normalizedEntries(input.collectors) }
+      : input;
 
     const applyUpdate = async (): Promise<
       HealthCheckConfiguration | undefined
@@ -3261,6 +3285,7 @@ export class HealthCheckService {
     if (collectorsMeta && Object.keys(collectorsMeta).length > 0) {
       const entries: CollectorConfigEntry[] = configRow?.collectors ?? [];
 
+      let runVerdict: "healthy" | "degraded" | "unhealthy" = "healthy";
       let firstFailure: string | undefined;
       const nextCollectorsMeta: Record<string, Record<string, unknown>> = {
         ...collectorsMeta,
@@ -3268,46 +3293,43 @@ export class HealthCheckService {
       for (const entry of entries) {
         const entryResult = nextCollectorsMeta[entry.id];
         if (!entryResult || typeof entryResult !== "object") continue;
-
-        let evaluated: Record<string, unknown> = { ...entryResult };
-        if (entry.assertions?.length) {
-          const evaluation = evaluateCollectorAssertionOutcomes({
-            assertions: entry.assertions,
-            result: evaluated,
-          });
-          evaluated._assertions = evaluation.outcomes;
-          evaluated._assertionFailed = evaluation.firstFailureMessage;
+        // A transport error on the satellite: unhealthy, rules not graded.
+        if (typeof entryResult._collectorError === "string") {
+          runVerdict = "unhealthy";
+          continue;
+        }
+        // The SAME post-processing as the local executor: rules (labels
+        // from the result contract), capture before stripping, ephemeral
+        // stripping. Satellites send raw results.
+        const processed = postProcessCollectorResult({
+          entry,
+          registered: this.collectorRegistry.getCollector(entry.collectorId),
+          result: entryResult,
+        });
+        nextCollectorsMeta[entry.id] = processed.stored;
+        if (processed.verdict !== "healthy") {
           if (
-            evaluation.firstFailureMessage !== undefined &&
-            firstFailure === undefined
+            runVerdict === "healthy" ||
+            (runVerdict === "degraded" && processed.verdict === "unhealthy")
           ) {
-            firstFailure = evaluation.firstFailureMessage;
+            runVerdict = processed.verdict;
+            firstFailure = processed.failureMessage;
           }
         }
-
-        // Parity with the local executor: satellites send raw results, so
-        // ephemeral fields (assertable but never persisted) get stripped
-        // here, AFTER assertions ran against them.
-        const registered = this.collectorRegistry.getCollector(
-          entry.collectorId,
-        );
-        if (registered) {
-          evaluated = stripEphemeralFields(
-            evaluated,
-            registered.collector.result.schema,
-          );
-        }
-        nextCollectorsMeta[entry.id] = evaluated;
       }
 
       resultRecord.metadata = { ...metadata, collectors: nextCollectorsMeta };
 
-      // Mirror the local executor: a failed assertion downgrades a run the
-      // satellite reported healthy.
-      if (firstFailure !== undefined && status === "healthy") {
-        status = "unhealthy";
+      // Mirror the local executor: failed rules downgrade a run the
+      // satellite reported healthy to their worst severity.
+      if (runVerdict !== "healthy" && status === "healthy") {
+        status = runVerdict;
         resultRecord.status = status;
-        resultRecord.message = `Check failed: Assertion failed: ${firstFailure}`;
+        resultRecord.message = runMessage({
+          verdict: runVerdict,
+          errorMessage: firstFailure,
+          latencyMs: 0,
+        });
       }
     }
 

@@ -14,8 +14,14 @@ import { z } from "zod";
 import {
   AssertionRuleInputSchema,
   type AssertionSet,
+  AssertionSetSchema,
   flattenAssertionSet,
   normalizeAssertionSet,
+  LIST_OPERATORS,
+  NUMERIC_OPERATORS,
+  RULE_OPERATORS,
+  TEXT_OPERATORS,
+  type RuleOperator,
 } from "./model";
 import { checkJsonPathSyntax } from "./json-path";
 
@@ -97,6 +103,38 @@ export type DefaultRule<T> = Omit<
   "field"
 > & { field: keyof T & string };
 
+/**
+ * The operators that make sense for a field kind, in menu order. The editor's
+ * operator menu, the AI capability schema and save-time validation hints all
+ * read this one table.
+ */
+export function operatorsForKind(kind: AssertableKind): RuleOperator[] {
+  const presence: RuleOperator[] = ["exists", "notExists", "isNull", "isNotNull"];
+  switch (kind) {
+    case "number":
+    case "duration":
+    case "bytes":
+    case "percent": {
+      return ["equals", "notEquals", ...NUMERIC_OPERATORS, ...presence];
+    }
+    case "string": {
+      return ["equals", "notEquals", ...TEXT_OPERATORS, "isEmpty", "isNotEmpty", ...presence];
+    }
+    case "enum": {
+      return ["equals", "notEquals", ...presence];
+    }
+    case "boolean": {
+      return ["isTrue", "isFalse", "equals", ...presence];
+    }
+    case "list": {
+      return [...LIST_OPERATORS, "isEmpty", "isNotEmpty", ...presence];
+    }
+    case "json": {
+      return [...RULE_OPERATORS];
+    }
+  }
+}
+
 /** The erased, serializable form a registry stores and the frontend reads. */
 export interface CollectorResultContractDto {
   assertable: AssertableFieldDto[];
@@ -107,7 +145,7 @@ export interface CollectorResultContractDto {
 export const CollectorResultContractDtoSchema = z.object({
   assertable: z.array(AssertableFieldDtoSchema),
   viewer: z.string().optional(),
-  defaults: z.array(z.record(z.string(), z.unknown())),
+  defaults: AssertionSetSchema,
 });
 
 /** The typed declaration a collector carries. */

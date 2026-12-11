@@ -434,6 +434,7 @@ export const createHealthCheckRouter = (opts: {
           ? toJsonSchemaWithChartMeta(collector.aggregatedResult.schema)
           : undefined,
         allowMultiple: collector.allowMultiple ?? false,
+        result: collector.resultContract.toDto(),
       }));
     }),
 

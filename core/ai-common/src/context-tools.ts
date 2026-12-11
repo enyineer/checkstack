@@ -232,11 +232,25 @@ export const GetCapabilitySchemaOutputSchema = z.object({
    */
   resultSchema: z.record(z.string(), z.unknown()).optional(),
   /**
-   * Health-check COLLECTORS only: the valid assertion operators per JSON type
-   * (and `jsonpath`). An assertion's `operator` MUST be one of these full words
-   * (e.g. `equals`, `greaterThanOrEqual`), never an abbreviation like `eq`.
+   * Health-check COLLECTORS only: the fields a rule may read, from the
+   * collector's result contract, each with its label, kind, unit and the
+   * operators valid for it. A rule's `operator` MUST be one of these full
+   * words (e.g. `equals`, `greaterThanOrEqual`), never an abbreviation.
    */
-  assertionOperators: z.record(z.string(), z.array(z.string())).optional(),
+  assertable: z
+    .array(
+      z.object({
+        field: z.string(),
+        label: z.string(),
+        kind: z.string(),
+        unit: z.string().optional(),
+        description: z.string().optional(),
+        operators: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  /** Health-check COLLECTORS only: the rules a new check starts with. */
+  defaultRules: z.array(z.unknown()).optional(),
   /**
    * Automation ACTIONS only: the access rules the automation's `runAs` service
    * account must hold for this action to execute (e.g.
