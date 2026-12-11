@@ -6,6 +6,7 @@ import {
   describeTestedFrom,
   sampleFingerprint,
   sampleValuesFor,
+  skippedRulesNote,
   testAvailability,
 } from "./test-panel.logic";
 
@@ -134,5 +135,19 @@ describe("testAvailability", () => {
     expect(testAvailability({ ...ok, configValid: false })).toMatchObject({
       reason: "Fix the check type's settings first.",
     });
+  });
+});
+
+describe("skippedRulesNote (UX re-check N4)", () => {
+  it("says which unfinished rules a test ran without", () => {
+    expect(skippedRulesNote({ skipped: [] })).toBeUndefined();
+    expect(
+      skippedRulesNote({
+        skipped: ['HTTP request: Rule 1 in group "Any of": enter the expected value'],
+      }),
+    ).toBe(
+      'Tested without 1 unfinished rule: HTTP request: Rule 1 in group "Any of": enter the expected value.',
+    );
+    expect(skippedRulesNote({ skipped: ["a", "b"] })).toBe("Tested without 2 unfinished rules: a; b.");
   });
 });

@@ -13,6 +13,7 @@ import {
   checkTypeLabel,
   describeHealthCheckDraft,
   describeThresholds,
+  draftForTest,
   healthCheckAccess,
   healthCheckNameForm,
   healthCheckResourceTypes,
@@ -136,6 +137,7 @@ import {
   defaultTestContext,
   sampleFingerprint,
   sampleValuesFor,
+  skippedRulesNote,
   testAvailability,
   type TestContext,
 } from "../components/editor/test-panel.logic";
@@ -538,11 +540,25 @@ const HealthCheckEditorPageContent = () => {
         ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
       },
       {
-        onSuccess: (result) => setTestRun({ result, testedAt: Date.now(), fingerprint: runFingerprint, context }),
+        onSuccess: (result) => {
+          setTestRun({ result, testedAt: Date.now(), fingerprint: runFingerprint, context });
+          // The server ran without the rules the user has not finished yet
+          // (the same `draftForTest`): say which (UX re-check N4).
+          setPickMessage(
+            skippedRulesNote({
+              skipped: draftForTest({
+                collectors: draft.collectors,
+                collectorLabel: (entry) =>
+                  availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ??
+                  entry.collectorId,
+              }).skipped,
+            }),
+          );
+        },
         onError: (error) => setTestError(error.message),
       },
     );
-  }, [draft, canTest, testContext, fingerprint, testNow, configurationId]);
+  }, [draft, canTest, testContext, fingerprint, testNow, configurationId, availableCollectors]);
 
   const assertableOf = React.useCallback(
     (entryId: string) => {

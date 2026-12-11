@@ -12,7 +12,12 @@ import {
   notFound,
 } from "@checkstack/backend-api";
 import { healthCheckContract } from "@checkstack/healthcheck-common";
-import type { StrategyCategory } from "@checkstack/healthcheck-common";
+import {
+  describeDraftIssue,
+  draftForTest,
+  type CollectorConfigEntry,
+  type StrategyCategory,
+} from "@checkstack/healthcheck-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { describeActor } from "./config-change-log";
 import {
@@ -886,7 +891,7 @@ export const createHealthCheckRouter = (opts: {
               .schema,
         });
       }
-      const merged = input.existingConfigurationId
+      const restored = input.existingConfigurationId
         ? await service.restoreSecretsForValidation({
             existingConfigurationId: input.existingConfigurationId,
             strategyId: input.strategyId,
@@ -895,7 +900,21 @@ export const createHealthCheckRouter = (opts: {
           })
         : { config: input.config, collectors: input.collectors };
 
-      // Validate the WHOLE draft like a save would, and report every issue.
+      // A test skips the rules the user has not finished yet (an "Add group"
+      // rule waiting for a picked value) instead of refusing the whole draft
+      // (UX re-check N4). Saving still requires them.
+      const collectorLabel = (entry: CollectorConfigEntry) => {
+        const label = context.collectorRegistry.getCollector(entry.collectorId)?.collector.label;
+        return label === undefined ? entry.collectorId : resolveText(label);
+      };
+      const testable = draftForTest({
+        collectors: restored.collectors ?? [],
+        collectorLabel,
+      });
+      const merged = { config: restored.config, collectors: testable.collectors };
+
+      // Validate the rest of the draft like a save would, and report every
+      // issue in words.
       const issues = await collectConfigurationIssues({
         input: {
           name: stored?.name ?? "Draft check",
@@ -909,8 +928,10 @@ export const createHealthCheckRouter = (opts: {
       });
       if (issues.length > 0) {
         throw new ORPCError("BAD_REQUEST", {
-          message: `The draft is not valid: ${issues
-            .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+          message: `Fix the check before testing: ${issues
+            .map((issue) =>
+              describeDraftIssue({ issue, collectors: merged.collectors, collectorLabel }),
+            )
             .join("; ")}`,
           data: { issues },
         });
