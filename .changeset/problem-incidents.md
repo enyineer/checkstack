@@ -2,7 +2,6 @@
 "@checkstack/incident-common": minor
 "@checkstack/incident-backend": minor
 "@checkstack/incident-frontend": minor
-"@checkstack/sdk": minor
 ---
 
 Open incidents from problems and link problems to incidents.
