@@ -28,14 +28,8 @@ export default tseslint.config(
       // branch, so these never exist there.
       ".claude/worktrees/**",
       "**/drizzle/**",
-      "**/public/vendor/**",
       "**/*.test.ts*",
       "**/*.e2e.ts",
-      // Workflow orchestration scripts run in the Workflow runtime, where
-      // `agent`/`phase`/`parallel`/`log` are injected globals. They are not
-      // normal app/runtime source, so linting them produces false no-undef
-      // errors. (They are plain JS, not TypeScript - no type checking either.)
-      "**/*.workflow.mjs",
       // Test fixtures: hand-written consumer files (some intentionally
       // uncompilable, e.g. negative resolution cases) exercised by tests, not
       // project source.

@@ -17,8 +17,7 @@
   "scripts": {
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
-    "lint:code": "eslint . --max-warnings 0",
-    "test:e2e": "bunx playwright test"
+    "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "^1.7.7",
@@ -36,7 +35,6 @@
   "devDependencies": {
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
-    "@playwright/test": "^1.60.0",
     "@testing-library/react": "^16.3.2",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
