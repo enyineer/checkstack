@@ -300,7 +300,7 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
             />
           </div>
 
-          <div className="rounded-[var(--d-card-r)] border border-border bg-card">
+          <div className="rounded-lg border border-border bg-card">
             <button
               type="button"
               className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-foreground"

@@ -1,4 +1,4 @@
-import { highestTeamRole, teamRoleRank } from "./team-roles.logic";
+import { teamRoleRank } from "./team-roles.logic";
 import { grantName, lowerLabel } from "./grant-label.logic";
 
 /** One grant a team holds, as `auth.listSubjectRelations` returns it. */
@@ -145,47 +145,6 @@ export function buildSystemRows({
     );
 }
 
-/** Direct grants on non-system resources, grouped by type and named. */
-export function buildOtherGroups({
-  grants,
-  namesByType,
-  missingByType = {},
-  labelFor,
-}: {
-  grants: readonly TeamGrantRow[];
-  namesByType: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  /** Ids the owning plugin confirmed no longer exist, by type. */
-  missingByType?: Readonly<Record<string, readonly string[]>>;
-  labelFor: (resourceType: string) => string;
-}): TeamOtherGroup[] {
-  const byType = new Map<string, TeamOtherGroup>();
-  for (const grant of grants) {
-    const group = byType.get(grant.objectType) ?? {
-      resourceType: grant.objectType,
-      label: labelFor(grant.objectType),
-      grants: [],
-    };
-    group.grants.push({
-      objectId: grant.objectId,
-      name: grantName({
-        objectId: grant.objectId,
-        names: namesByType[grant.objectType] ?? {},
-        missing: new Set(missingByType[grant.objectType]),
-        loaded: true,
-        typeLabel: labelFor(grant.objectType),
-      }).text,
-      role: grant.relation,
-    });
-    byType.set(grant.objectType, group);
-  }
-  return [...byType.values()]
-    .map((g) => ({
-      ...g,
-      grants: g.grants.toSorted((a, b) => a.name.localeCompare(b.name)),
-    }))
-    .toSorted((a, b) => a.label.localeCompare(b.label));
-}
-
 /** "Also covers" entries in the fixed order (incidents first), with counts. */
 export function buildCoverageItems({
   covers,
@@ -213,15 +172,6 @@ export function buildCoverageItems({
           (ORDER_BY_TYPE.get(b.resourceType) ?? 999) ||
         a.resourceType.localeCompare(b.resourceType),
     );
-}
-
-/** The team's highest role over all of its systems, for a one-line summary. */
-export function topSystemRole({
-  systems,
-}: {
-  systems: readonly TeamSystemRow[];
-}): string | undefined {
-  return highestTeamRole({ roles: systems.map((s) => s.role) });
 }
 
 /** "This team looks after 3 systems." / the empty-state sentence. */

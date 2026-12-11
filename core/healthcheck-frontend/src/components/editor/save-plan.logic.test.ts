@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import type { SystemWrite } from "../assignments/staged-systems.logic";
 import {
   buildSavePlan,
-  describeSaveOutcome,
   executeSavePlan,
   stepKey,
   type SaveStep,
@@ -83,9 +82,6 @@ describe("executeSavePlan", () => {
       ["system:s2", "new-id"],
       ["part:p", "new-id"],
     ]);
-    expect(describeSaveOutcome(outcome)).toBe(
-      "Check saved. Payments: saved. Billing: you cannot change this system. Anomaly defaults: saved.",
-    );
   });
 
   it("stops when the check step fails, so a retry can never duplicate the check", async () => {

@@ -23,7 +23,7 @@ export {
   type FormatPercentOptions,
 } from "./number";
 export { formatDuration } from "./duration";
-export { tightenSpaces, THIN_SPACE } from "./spacing";
+export { THIN_SPACE } from "./spacing";
 export {
   formatMetricUnitValue,
   NO_VALUE,

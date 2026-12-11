@@ -39,23 +39,6 @@ export type ActionKind =
   | "find_artifact"
   | "close_artifact";
 
-export const ACTION_KINDS: ActionKind[] = [
-  "action",
-  "choose",
-  "parallel",
-  "repeat",
-  "variables",
-  "condition",
-  "stop",
-  "wait_for_trigger",
-  "wait_until",
-  "sequence",
-  "delay",
-  "set_subject",
-  "find_artifact",
-  "close_artifact",
-];
-
 export interface ActionKindMeta {
   kind: ActionKind;
   label: string;

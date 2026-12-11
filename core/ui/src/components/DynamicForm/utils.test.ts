@@ -11,7 +11,6 @@ import {
   nestedChildrenRequired,
   isFieldHiddenByCondition,
   NONE_SENTINEL,
-  parseSelectValue,
   serializeFormData,
   parseFormData,
   detectEditorType,
@@ -248,28 +247,6 @@ describe("nestedChildrenRequired", () => {
 describe("NONE_SENTINEL", () => {
   it("is a specific string constant", () => {
     expect(NONE_SENTINEL).toBe("__none__");
-  });
-});
-
-describe("parseSelectValue", () => {
-  it("returns undefined for NONE_SENTINEL", () => {
-    expect(parseSelectValue(NONE_SENTINEL)).toBeUndefined();
-  });
-
-  it("returns undefined for '__none__' string", () => {
-    expect(parseSelectValue("__none__")).toBeUndefined();
-  });
-
-  it("returns the value as-is for regular strings", () => {
-    expect(parseSelectValue("some-role-id")).toBe("some-role-id");
-  });
-
-  it("returns empty string as-is", () => {
-    expect(parseSelectValue("")).toBe("");
-  });
-
-  it("returns whitespace as-is", () => {
-    expect(parseSelectValue("  ")).toBe("  ");
   });
 });
 

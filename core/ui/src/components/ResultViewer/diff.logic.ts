@@ -218,15 +218,3 @@ export function diffResultEnvelopes({
   }
   return diff;
 }
-
-/** Whether a diff has anything to show. */
-export function diffIsEmpty(diff: ResultDiff): boolean {
-  return (
-    diff.verdict === undefined &&
-    diff.timings.every((timing) => (timing.deltaMs ?? 0) === 0 && timing.before !== undefined && timing.after !== undefined) &&
-    diff.headers.length === 0 &&
-    diff.values.length === 0 &&
-    diff.rules.length === 0 &&
-    diff.sections.length === 0
-  );
-}

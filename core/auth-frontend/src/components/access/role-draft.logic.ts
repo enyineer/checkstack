@@ -161,20 +161,3 @@ export function validateRoleName({ name }: { name: string }): string | undefined
   if (trimmed.length > 100) return "Use at most 100 characters.";
   return undefined;
 }
-
-/** Whether two editor states describe the same role. */
-export function roleEditorStatesEqual({
-  a,
-  b,
-}: {
-  a: RoleEditorState;
-  b: RoleEditorState;
-}): boolean {
-  if (a.name !== b.name || a.description !== b.description) return false;
-  if (a.basePreset !== b.basePreset) return false;
-  if (a.selected.size !== b.selected.size) return false;
-  for (const id of a.selected) if (!b.selected.has(id)) return false;
-  const rulesA = [...a.extraRules].toSorted().join("\n");
-  const rulesB = [...b.extraRules].toSorted().join("\n");
-  return rulesA === rulesB;
-}

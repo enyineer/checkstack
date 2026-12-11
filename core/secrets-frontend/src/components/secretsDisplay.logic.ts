@@ -84,13 +84,3 @@ export const storageStatusLine = ({
     ? { status: "up", backendLabel: label, state: "ready" }
     : { status: "nodata", backendLabel: label, state: "not checked yet" };
 };
-
-/** Human label for the writable vs. read-through posture pill. */
-export const presentWritability = (
-  config: BackendConfigDto | undefined,
-): { label: string; status: StatusKind } => {
-  if (!config) return { label: "loading", status: "nodata" };
-  return config.writable === false
-    ? { label: "read-through", status: "degraded" }
-    : { label: "writable", status: "up" };
-};

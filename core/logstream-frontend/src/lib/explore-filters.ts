@@ -28,15 +28,6 @@ export interface ExploreFilters {
   to: Date | null;
 }
 
-export const EMPTY_EXPLORE_FILTERS: ExploreFilters = {
-  text: "",
-  severityBands: [],
-  patternId: null,
-  traceId: "",
-  from: null,
-  to: null,
-};
-
 /** Toggle a band in the selection, preserving canonical band order. */
 export function toggleBand(
   bands: SeverityBand[],
@@ -134,11 +125,6 @@ export function toSearchInput({
     ...(cursor ? { cursor } : {}),
     limit: limit ?? 100,
   };
-}
-
-/** The keyset cursor pointing just past a given event `(ts, id)`. */
-export function cursorFromEvent(event: LogEvent): EventCursor {
-  return { ts: event.ts, id: event.id };
 }
 
 /**

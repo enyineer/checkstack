@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { PatternBucketPoint } from "@checkstack/logstream-common";
-import { toPatternSeries, patternGrainSpanMs } from "./pattern-series";
+import { toPatternSeries } from "./pattern-series";
 
 const point = (
   bucketStart: string,
@@ -103,12 +103,5 @@ describe("toPatternSeries", () => {
       { x: at("2026-07-12T10:00:00Z"), y: 1 },
       { x: at("2026-07-12T10:01:00Z"), y: 3 },
     ]);
-  });
-});
-
-describe("patternGrainSpanMs", () => {
-  it("returns the bucket width per grain", () => {
-    expect(patternGrainSpanMs("minute")).toBe(60_000);
-    expect(patternGrainSpanMs("hour")).toBe(3_600_000);
   });
 });

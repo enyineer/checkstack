@@ -368,7 +368,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               tabIndex={interactive ? 0 : undefined}
               aria-current={selected ? "true" : undefined}
               className={cn(
-                "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]",
+                "relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]",
                 interactive &&
                   "cursor-pointer transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selected && "bg-surface-inset",

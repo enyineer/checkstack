@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   accessKindForUserType,
-  isExternallyAccessible,
 } from "./apiDocsStatus.logic";
 
 describe("accessKindForUserType", () => {
@@ -19,19 +18,5 @@ describe("accessKindForUserType", () => {
     expect(accessKindForUserType(undefined)).toBe("nodata");
     expect(accessKindForUserType("")).toBe("nodata");
     expect(accessKindForUserType("something-else")).toBe("nodata");
-  });
-});
-
-describe("isExternallyAccessible", () => {
-  it("is true only for public and authenticated", () => {
-    expect(isExternallyAccessible("public")).toBe(true);
-    expect(isExternallyAccessible("authenticated")).toBe(true);
-  });
-
-  it("is false for internal-only and unknown types", () => {
-    expect(isExternallyAccessible("user")).toBe(false);
-    expect(isExternallyAccessible("service")).toBe(false);
-    expect(isExternallyAccessible(undefined)).toBe(false);
-    expect(isExternallyAccessible("nope")).toBe(false);
   });
 });

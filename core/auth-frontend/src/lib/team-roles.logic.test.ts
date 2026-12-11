@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   TEAM_ROLE_OPTIONS,
-  highestTeamRole,
   offerableTeamRoles,
   roleCan,
   teamRoleLabel,
@@ -58,14 +57,9 @@ describe("team role options", () => {
     expect(roleCan({ role: "creator", action: "read" })).toBe(false);
   });
 
-  it("ranks and picks the highest role", () => {
+  it("ranks roles", () => {
     expect(teamRoleRank({ role: "owner" })).toBeGreaterThan(
       teamRoleRank({ role: "editor" }),
     );
-    expect(highestTeamRole({ roles: ["viewer", "editor", "responder"] })).toBe(
-      "editor",
-    );
-    expect(highestTeamRole({ roles: ["creator"] })).toBeUndefined();
-    expect(highestTeamRole({ roles: [] })).toBeUndefined();
   });
 });

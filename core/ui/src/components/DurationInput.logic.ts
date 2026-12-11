@@ -50,11 +50,6 @@ export function editableUnitOf({
   return editableUnits({ storedAs }).find((unit) => unit === value);
 }
 
-/** The smallest editable unit of a storage. */
-export function smallestUnit({ storedAs }: { storedAs: DurationStorage }): DurationStorageUnit {
-  return storedAs === "object" ? "s" : storedAs;
-}
-
 /**
  * The unit to SHOW a stored value in: the largest whole editable unit, or the
  * smallest editable unit for an empty value.

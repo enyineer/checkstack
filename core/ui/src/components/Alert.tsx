@@ -58,7 +58,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           ref={ref}
           role="alert"
           className={cn(
-            "relative w-full overflow-hidden rounded-[var(--d-card-r)] border bg-card p-[var(--d-pad)]",
+            "relative w-full overflow-hidden rounded-lg border bg-card p-[var(--d-pad)]",
             tone.border,
             className,
           )}

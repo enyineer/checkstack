@@ -207,10 +207,6 @@ export const BUILDING_BLOCK_GROUPS: ReadonlyArray<{
   { category: "Data", kinds: ["variables", "set_subject", "find_artifact", "close_artifact"] },
 ];
 
-export function isBuildingBlockKind(kind: ActionKind): boolean {
-  return kind !== "action";
-}
-
 const CONDITION_GROUP_ORDER: readonly ConditionKindGroup[] = CONDITION_KIND_GROUPS;
 
 /** Sentence case for registry labels that are stored lower case. */

@@ -7,8 +7,6 @@
  * a wrong param is caught by a unit test rather than a dead link.
  */
 
-import { resolveRoute } from "@checkstack/common";
-import { logstreamRoutes } from "@checkstack/logstream-common";
 import { buildSignalsHref } from "@checkstack/telemetry-common";
 
 /** Search-param names the explorer deep link uses. */
@@ -31,28 +29,6 @@ export interface BuildExploreHrefInput {
    * instead of falling back to the last-24h default window. */
   from?: Date;
   to?: Date;
-}
-
-/**
- * Build a deep link to a stream's Explore tab, pre-filtered by trace id and (if
- * given) time window. Omitted facets add no param. The stream id goes in the
- * path (via {@link resolveRoute}); every facet goes in the query string, so
- * values are URL-encoded by `URLSearchParams`.
- */
-export function buildExploreHref({
-  streamId,
-  traceId,
-  from,
-  to,
-}: BuildExploreHrefInput): string {
-  const base = resolveRoute(logstreamRoutes.routes.detail, { streamId });
-  const params = new URLSearchParams({
-    [EXPLORE_PARAMS.tab]: EXPLORE_TAB_VALUE,
-  });
-  if (traceId) params.set(EXPLORE_PARAMS.traceId, traceId);
-  if (from) params.set(EXPLORE_PARAMS.from, from.toISOString());
-  if (to) params.set(EXPLORE_PARAMS.to, to.toISOString());
-  return `${base}?${params.toString()}`;
 }
 
 /**

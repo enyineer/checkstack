@@ -9,17 +9,6 @@ import {
   type TriageIssueKind,
 } from "@checkstack/triage-common";
 
-/**
- * Severity sort weight. Lower sorts first, so the counts and filters read
- * error -> warn -> info, matching the icon-only `StatusBadge` ordering used
- * everywhere else.
- */
-export const TONE_WEIGHT: Record<SystemSignalTone, number> = {
-  error: 0,
-  warn: 1,
-  info: 2,
-};
-
 /** The icon of each issue kind on a problem card. */
 export const KIND_ICON: Readonly<Record<TriageIssueKind, IconName>> = {
   check: "HeartPulse",

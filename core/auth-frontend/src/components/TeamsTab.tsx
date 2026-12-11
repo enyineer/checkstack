@@ -307,7 +307,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                 }
                 renderMobileCard={(team) => (
                   <div className="group">
-                    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
+                    <div className="relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-baseline gap-1.5">

@@ -72,7 +72,7 @@ const TipBannerBody: React.FC<Omit<TipBannerProps, "gate" | "readOnly">> = ({
       className={cn(
         // Porcelain: a flat opaque card. A tip is not a health state, so it
         // carries no status hue or accent stripe, just the neutral lightbulb.
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] @container",
+        "relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] @container",
         className,
       )}
     >

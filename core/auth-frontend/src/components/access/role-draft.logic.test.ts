@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   applyBasePreset,
-  roleEditorStatesEqual,
   seedRoleEditorState,
   toCapabilityDraft,
   validateRoleName,
@@ -109,18 +108,10 @@ describe("toCapabilityDraft", () => {
   });
 });
 
-describe("validateRoleName and equality", () => {
+describe("validateRoleName", () => {
   it("requires a trimmed name of at most 100 characters", () => {
     expect(validateRoleName({ name: "  " })).toBeDefined();
     expect(validateRoleName({ name: "ok" })).toBeUndefined();
     expect(validateRoleName({ name: "x".repeat(101) })).toBeDefined();
-  });
-
-  it("compares states by value", () => {
-    const a = seedRoleEditorState({ catalog: TEST_CATALOG, mode: "create" });
-    expect(roleEditorStatesEqual({ a, b: { ...a, selected: new Set() } })).toBe(true);
-    expect(
-      roleEditorStatesEqual({ a, b: { ...a, selected: new Set(["incident.view"]) } }),
-    ).toBe(false);
   });
 });

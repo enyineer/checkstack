@@ -70,7 +70,7 @@ export function MemoryList({
         {memories.map((m) => (
           <li
             key={m.id}
-            className="space-y-1 rounded-[var(--d-card-r)] border border-border/70 bg-surface-inset p-[var(--d-pad)]"
+            className="space-y-1 rounded-lg border border-border/70 bg-surface-inset p-[var(--d-pad)]"
           >
             {/* Title row spans the full width so the trash icon sits flush right. */}
             <div className="flex items-center gap-2">

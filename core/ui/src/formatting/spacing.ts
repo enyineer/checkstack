@@ -9,12 +9,3 @@
 
 /** U+2009 THIN SPACE: a narrow gap that does not take a full mono cell. */
 export const THIN_SPACE = " ";
-
-/**
- * Replace every space-like character (regular, no-break, narrow no-break) with
- * a thin space, so a number and its unit sit close together in mono text.
- * Use it on short value strings (durations, clock times), not on prose.
- */
-export function tightenSpaces(text: string): string {
-  return text.replaceAll(/\s/g, THIN_SPACE);
-}

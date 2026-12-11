@@ -70,7 +70,7 @@ function formatPluginName(name: string): string {
  * flat Porcelain surface with a 1px border.
  */
 const PANEL_CLASS =
-  "rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]";
+  "rounded-lg border border-border bg-card p-[var(--d-pad)]";
 
 const pluginColumns: DataTableColumn<PluginInfo>[] = [
   {

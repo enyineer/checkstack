@@ -83,11 +83,6 @@ export type TargetMode = "include" | "exclude";
 
 // ─── Registry reading ────────────────────────────────────────────────────
 
-/** The outcome descriptor of a trigger, when it is an outcome. */
-export function outcomeOf(info: TriggerInfo | undefined): TriggerOutcomeInfo | undefined {
-  return info?.outcome;
-}
-
 /**
  * True when the registry entry is offered as an outcome TRIGGER. A
  * condition-only outcome (a flag the backend may add) is not.

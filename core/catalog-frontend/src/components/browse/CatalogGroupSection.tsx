@@ -82,7 +82,7 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
   const canFollowGroup = !section.isUngrouped;
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card">
+    <div className="relative overflow-hidden rounded-lg border border-border bg-card">
       <div className="flex items-center pl-1">
         <button
           type="button"

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
   buildCoverageItems,
-  buildOtherGroups,
   buildSystemRows,
   splitTeamGrants,
   systemsSummary,
-  topSystemRole,
 } from "./team-page.logic";
 
 const grants = [
@@ -46,7 +44,6 @@ describe("team page model", () => {
       "Zulu:owner",
       "Alpha:viewer",
     ]);
-    expect(topSystemRole({ systems: rows })).toBe("owner");
   });
 
   it("never shows a raw id: unresolved is unnamed, confirmed-missing is deleted", () => {
@@ -59,37 +56,6 @@ describe("team page model", () => {
       missing: ["s1"],
     });
     expect(gone[0]).toMatchObject({ name: "Deleted system", deleted: true });
-  });
-
-  it("names a deleted direct grant by its type", () => {
-    const groups = buildOtherGroups({
-      grants: [
-        { objectType: "incident.incident", objectId: "i1", relation: "owner" },
-      ],
-      namesByType: {},
-      missingByType: { "incident.incident": ["i1"] },
-      labelFor: () => "Incident",
-    });
-    expect(groups[0]!.grants[0]!.name).toBe("Deleted incident");
-  });
-
-  it("groups direct grants by type with names", () => {
-    const { other } = splitTeamGrants({ grants, parentTypes: ["catalog.system"] });
-    const groups = buildOtherGroups({
-      grants: other,
-      namesByType: {
-        "automation.automation": { a1: "Nightly restart" },
-        "dashboards.dashboard": { d1: "NOC wall" },
-      },
-      labelFor: (t) =>
-        t === "automation.automation" ? "Automation" : "Dashboard",
-    });
-    expect(groups.map((g) => g.label)).toEqual(["Automation", "Dashboard"]);
-    expect(groups[0]!.grants[0]).toEqual({
-      objectId: "a1",
-      name: "Nightly restart",
-      role: "editor",
-    });
   });
 
   it("counts what the team also covers, in the fixed kind order", () => {

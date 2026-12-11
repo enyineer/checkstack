@@ -4,32 +4,8 @@ import {
   bucketSeries,
   legendSummary,
   niceBucketMs,
-  toChartRows,
   uniqueSeriesIds,
-  valueExtent,
 } from "./chart-data";
-
-describe("toChartRows", () => {
-  it("pivots by time and fills gaps with null", () => {
-    const rows = toChartRows({
-      series: [
-        {
-          id: "a",
-          name: "A",
-          points: [
-            { t: 2, v: 1 },
-            { t: 1, v: 3 },
-          ],
-        },
-        { id: "b", name: "B", points: [{ t: 2, v: 5 }] },
-      ],
-    });
-    expect(rows).toEqual([
-      { t: 1, a: 3, b: null },
-      { t: 2, a: 1, b: 5 },
-    ]);
-  });
-});
 
 describe("uniqueSeriesIds", () => {
   it("suffixes duplicate ids", () => {
@@ -41,27 +17,6 @@ describe("uniqueSeriesIds", () => {
       ],
     });
     expect(out.map((s) => s.id)).toEqual(["x", "x#1", "y"]);
-  });
-});
-
-describe("valueExtent", () => {
-  it("ignores nulls and returns undefined when empty", () => {
-    expect(
-      valueExtent({
-        series: [
-          {
-            id: "a",
-            name: "a",
-            points: [
-              { t: 1, v: null },
-              { t: 2, v: -3 },
-              { t: 3, v: 9 },
-            ],
-          },
-        ],
-      }),
-    ).toEqual({ min: -3, max: 9 });
-    expect(valueExtent({ series: [] })).toBeUndefined();
   });
 });
 

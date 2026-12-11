@@ -215,14 +215,6 @@ export function isFieldHiddenByCondition(
   );
 }
 
-/**
- * Converts a select value to the actual form value.
- * Handles the "None" sentinel value by returning undefined.
- */
-export function parseSelectValue(val: string): string | undefined {
-  return val === NONE_SENTINEL ? undefined : val;
-}
-
 // =============================================================================
 // Multi-Type Editor Utilities
 // =============================================================================

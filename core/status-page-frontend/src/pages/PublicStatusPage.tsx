@@ -220,7 +220,7 @@ const SubscribeSection: React.FC<{
   };
 
   return (
-    <section className="mt-10 rounded-[var(--d-card-r)] border border-border bg-surface p-5">
+    <section className="mt-10 rounded-lg border border-border bg-surface p-5">
       <div className="mb-3 flex items-center gap-2">
         <Mail className="size-4 text-muted-foreground" />
         <h3 className="text-sm font-semibold">Subscribe to updates</h3>

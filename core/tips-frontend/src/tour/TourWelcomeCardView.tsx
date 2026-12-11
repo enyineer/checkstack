@@ -20,7 +20,7 @@ export function TourWelcomeCardView({
   return (
     <section
       aria-labelledby="tour-welcome-title"
-      className="rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]"
+      className="rounded-lg border border-border bg-card p-[var(--d-pad)]"
     >
       <div className="flex items-start gap-3">
         <span

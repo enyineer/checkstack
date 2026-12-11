@@ -11,7 +11,6 @@ import {
   defaultTabFor,
   displayOrder,
   groupAddItems,
-  isBuildingBlockKind,
   moveHighlight,
   outcomeTargetFilter,
   schemaFields,
@@ -420,7 +419,7 @@ describe("building blocks", () => {
   it("cover every action kind except provider actions, exactly once", () => {
     const listed = BUILDING_BLOCK_GROUPS.flatMap((group) => group.kinds);
     const expected = (Object.keys(ACTION_KIND_META) as ActionKind[]).filter(
-      isBuildingBlockKind,
+      (kind) => kind !== "action",
     );
     expect(listed.toSorted()).toEqual(expected.toSorted());
     expect(new Set(listed).size).toBe(listed.length);

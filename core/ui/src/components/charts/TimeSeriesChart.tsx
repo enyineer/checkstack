@@ -306,7 +306,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         role="img"
         aria-label={`${description}: no data`}
         className={cn(
-          "flex items-center justify-center rounded-[var(--d-card-r)] bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
           className,
         )}
         style={{ height }}

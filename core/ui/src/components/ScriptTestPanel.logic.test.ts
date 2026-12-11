@@ -4,8 +4,6 @@ import {
   collapsedRunLabel,
   collapsedRunTone,
   distinctSecretNames,
-  formatReturnValue,
-  hasNoOutput,
   isFailedResult,
   rejectionResult,
   validateSampleContextJson,
@@ -70,35 +68,6 @@ describe("isFailedResult", () => {
   });
   test("a timed-out result is a failure", () => {
     expect(isFailedResult({ ...base, timedOut: true })).toBe(true);
-  });
-});
-
-describe("formatReturnValue", () => {
-  test("pretty-prints an object", () => {
-    expect(formatReturnValue({ a: 1 })).toBe('{\n  "a": 1\n}');
-  });
-  test("renders undefined explicitly", () => {
-    expect(formatReturnValue(undefined)).toBe("undefined");
-  });
-  test("falls back to String() for non-serialisable values", () => {
-    const circular: Record<string, unknown> = {};
-    circular.self = circular;
-    expect(formatReturnValue(circular)).toBe("[object Object]");
-  });
-});
-
-describe("hasNoOutput", () => {
-  test("true when nothing was produced", () => {
-    expect(hasNoOutput(base)).toBe(true);
-  });
-  test("false when there is a return value", () => {
-    expect(hasNoOutput({ ...base, result: null })).toBe(false);
-  });
-  test("false when there is stdout", () => {
-    expect(hasNoOutput({ ...base, stdout: "hi" })).toBe(false);
-  });
-  test("false when there is an error", () => {
-    expect(hasNoOutput({ ...base, error: "x" })).toBe(false);
   });
 });
 

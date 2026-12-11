@@ -101,7 +101,7 @@ import { TightText } from "@checkstack/ui";
 
 - Radius: controls 4px (`rounded`, `rounded-md`), cards and floating layers 6px (`rounded-lg` and up), status glyphs and count pills 0.
 - Borders, not shadows: `shadow-sm`, `shadow` and `shadow-md` render nothing. Only floating layers (menus, popovers, dialogs, sheets, toasts) use `shadow-float` (also reached by `shadow-lg`, `shadow-xl`, `shadow-2xl`).
-- Density: `--d-*` variables on a 4px grid (`--d-control-h`, `--d-row`, `--d-pad`, ...) default to comfortable values; `.density-compact` overrides them. Use them for row heights and paddings that should follow the user's density.
+- Density: `--d-*` variables on a 4px grid (`--d-row`, `--d-pad`, `--d-gap`, `--d-spark-h`) default to comfortable values; `.density-compact` overrides them. Use them for row heights and paddings that should follow the user's density.
 
 ## Dark mode
 

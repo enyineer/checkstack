@@ -220,7 +220,7 @@ const Section: React.FC<{
   action?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ label, action, children }) => (
-  <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface">
+  <section className="overflow-hidden rounded-lg border border-border bg-surface">
     {(label || action) && (
       <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-3">
         <h3 className="text-sm font-semibold text-muted-foreground">
@@ -406,7 +406,7 @@ const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label }) => 
 const ActiveEventCard: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => (
-  <article className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
+  <article className="relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
     {children}
   </article>
 );

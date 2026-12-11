@@ -5,8 +5,6 @@ import {
   ageText,
   countWithUnit,
   downstreamText,
-  durationText,
-  groupMetaText,
   groupStateWord,
   healthyText,
   isQualifiedRuleGranted,
@@ -65,13 +63,6 @@ describe("time text", () => {
     expect(ageText({ since: minutesAgo(180), now })).toBe("3h");
     expect(ageText({ since: minutesAgo(3 * 24 * 60), now })).toBe("3d");
   });
-
-  it("formats durations", () => {
-    expect(durationText({ since: minutesAgo(34), now })).toBe("for 34 min");
-    expect(durationText({ since: minutesAgo(60), now })).toBe("for 1 h");
-    expect(durationText({ since: minutesAgo(50 * 60), now })).toBe("for 2 d");
-    expect(durationText({ since: null, now })).toBe("");
-  });
 });
 
 describe("group header", () => {
@@ -80,15 +71,6 @@ describe("group header", () => {
     expect(
       groupStateWord({ group: group({ status: null, worstSeverity: "warn" }) }),
     ).toBe("Warning");
-  });
-
-  it("joins state, duration and owner team", () => {
-    expect(groupMetaText({ group: group(), now })).toBe(
-      "Down for 34 min · Payments",
-    );
-    expect(
-      groupMetaText({ group: group({ since: null, ownerTeam: null }), now }),
-    ).toBe("Down");
   });
 
   it("says who acknowledged and when", () => {

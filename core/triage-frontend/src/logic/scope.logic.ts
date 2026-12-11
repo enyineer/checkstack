@@ -1,4 +1,4 @@
-import { TriageScopeSchema, type TriageScope } from "@checkstack/triage-common";
+import { type TriageScope } from "@checkstack/triage-common";
 
 /** `?scope=starred|teams|all` selects Home's scope. */
 export const SCOPE_PARAM = "scope";
@@ -11,16 +11,6 @@ export const SCOPE_LABEL: Readonly<Record<TriageScope, string>> = {
   teams: "My teams",
   all: "All",
 };
-
-/** A scope from an untrusted string (URL, storage), or undefined. */
-export function parseScope({
-  value,
-}: {
-  value: string | null | undefined;
-}): TriageScope | undefined {
-  const parsed = TriageScopeSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
 
 /**
  * Options of the scope switch, in {@link SCOPE_ORDER}: the scopes this

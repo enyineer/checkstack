@@ -17,16 +17,13 @@ type Story = StoryObj;
 const DensityDemoSurfaces = () => (
   <div className="flex flex-col gap-[var(--d-gap)] max-w-md">
     <div
-      className="rounded-[var(--d-card-r)] border bg-surface p-[var(--d-pad)]"
+      className="rounded-lg border bg-surface p-[var(--d-pad)]"
       style={{ color: "hsl(var(--surface-foreground))" }}
     >
-      <p className="font-semibold" style={{ fontSize: "var(--d-title)" }}>
+      <p className="text-sm font-semibold">
         Fleet uptime
       </p>
-      <p
-        className="tabular-nums font-bold"
-        style={{ fontSize: "var(--d-num)" }}
-      >
+      <p className="text-2xl tabular-nums font-bold">
         99.98%
       </p>
     </div>

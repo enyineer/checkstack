@@ -90,19 +90,3 @@ export function teamRoleRank({ role }: { role: string }): number {
   const index = (TEAM_ROLES as readonly string[]).indexOf(role);
   return index + 1;
 }
-
-/** The highest of several roles, or undefined for none. */
-export function highestTeamRole({
-  roles,
-}: {
-  roles: readonly string[];
-}): TeamRole | undefined {
-  let best: TeamRole | undefined;
-  for (const role of roles) {
-    if (!(TEAM_ROLES as readonly string[]).includes(role)) continue;
-    if (!best || teamRoleRank({ role }) > teamRoleRank({ role: best })) {
-      best = role as TeamRole;
-    }
-  }
-  return best;
-}

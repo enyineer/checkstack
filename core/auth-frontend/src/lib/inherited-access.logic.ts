@@ -1,5 +1,5 @@
 import type { InheritanceKind } from "@checkstack/common";
-import { roleCan, teamRoleLabel, teamRoleRank } from "./team-roles.logic";
+import { teamRoleLabel, teamRoleRank } from "./team-roles.logic";
 
 /** A parent (system) a child object is attached to. */
 export interface ParentRef {
@@ -182,15 +182,4 @@ export function attachedThingsRuleText({
     return `${base} Incidents and maintenances for several systems follow any one of them.`;
   }
   return `${base} Something attached to several systems can be read through any one of them, and changed only by a team that holds the Editor role on every one.`;
-}
-
-/** Whether any of the lines gives `role` or more on `action`. */
-export function linesAllow({
-  lines,
-  action,
-}: {
-  lines: readonly InheritedLine[];
-  action: "read" | "operate" | "manage" | "share";
-}): boolean {
-  return lines.some((l) => roleCan({ role: l.role, action }));
 }

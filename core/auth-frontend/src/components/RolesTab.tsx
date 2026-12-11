@@ -196,7 +196,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             {presets.map((role) => (
               <li
                 key={role.id}
-                className="flex flex-col gap-2 rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-card p-[var(--d-pad)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -277,7 +277,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               </p>
             }
             renderMobileCard={(role) => (
-              <div className="rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]">
+              <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-foreground">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ResultEnvelope } from "@checkstack/common";
-import { diffIsEmpty, diffResultEnvelopes, diffValues } from "./diff.logic";
+import { diffResultEnvelopes, diffValues } from "./diff.logic";
 
 const envelope = (overrides: Partial<ResultEnvelope>): ResultEnvelope => ({
   verdict: "passed",
@@ -99,10 +99,5 @@ describe("diffResultEnvelopes", () => {
 
   it("lists rule outcome flips", () => {
     expect(diff.rules).toEqual([{ ruleId: "r1", label: "statusCode equals 200", before: "pass", after: "fail" }]);
-  });
-
-  it("is empty for identical envelopes", () => {
-    expect(diffIsEmpty(diffResultEnvelopes({ before, after: before }))).toBe(true);
-    expect(diffIsEmpty(diff)).toBe(false);
   });
 });

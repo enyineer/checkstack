@@ -507,7 +507,7 @@ function DependencyMapContent() {
   }
 
   return (
-    <div className="flex-1 min-h-0 rounded-[var(--d-card-r)] border border-border overflow-hidden bg-surface-inset">
+    <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-surface-inset">
       <ReactFlow<SystemNode, DependencyEdge>
         nodes={nodes}
         edges={edges}
