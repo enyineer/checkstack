@@ -1,3 +1,4 @@
+import { defineTriageIssueKind } from "@checkstack/triage-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -16,6 +17,15 @@ import {
 import * as schema from "./schema";
 import { metricStreamSystemLinks } from "./schema";
 import { createSystemLinkOperations } from "./api/system-links";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const METRIC_TRIAGE_KIND = defineTriageIssueKind({
+  id: "metric",
+  label: "Metric",
+  reason: "Metric alert",
+});
 
 /** Stable triage source id (same as the dashboard signal source). */
 export const METRICSTREAM_TRIAGE_SOURCE_ID = "metricstream";
@@ -53,7 +63,7 @@ export function createMetricstreamTriageSourceFromReaders({
   return createLinkedStreamTriageSource({
     sourceId: METRICSTREAM_TRIAGE_SOURCE_ID,
     title: "Metric streams",
-    kind: "metric",
+    kind: METRIC_TRIAGE_KIND,
     accessRule: metricstreamAccess.read,
     resourceType: metricstreamResourceTypes.stream,
     listLinkedSystemIds: readers.listLinkedSystemIds,

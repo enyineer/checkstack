@@ -7,9 +7,10 @@ import {
   INCIDENT_SIGNAL_SOURCE_ID,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
-import type {
-  TriageIssueDraft,
-  TriageSeverity,
+import {
+  defineTriageIssueKind,
+  type TriageIssueDraft,
+  type TriageSeverity,
 } from "@checkstack/triage-common";
 import {
   filterAccessibleIds,
@@ -20,6 +21,19 @@ import {
   type TriageTaskDraft,
   type TriageTaskSource,
 } from "@checkstack/triage-backend";
+
+/**
+ * The triage issue kind this plugin reports.
+ * An open incident absorbs the system's check failures (they are its alerts),
+ * and is the group's primary action.
+ */
+export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
+  id: "incident",
+  label: "Incident",
+  reason: "Open incident",
+  primaryActionLabel: "Open incident",
+  absorbs: ["check"],
+});
 
 /** The slice of `IncidentService` the triage sources need. */
 export interface OpenIncidentReader {
@@ -67,7 +81,7 @@ export function deriveIncidentTriageDrafts({
         signalToDraft({
           systemId,
           dedupeKey: incident.id,
-          kind: "incident",
+          kind: INCIDENT_TRIAGE_KIND.id,
           severity: SEVERITY[incident.severity],
           signal: { ...signal, label: incident.title, detail: signal.label },
           extra: {
@@ -97,7 +111,7 @@ export function createIncidentTriageSource({
   return {
     sourceId: INCIDENT_SIGNAL_SOURCE_ID,
     title: "Incidents",
-    kind: "incident",
+    kind: INCIDENT_TRIAGE_KIND,
     accessRule: incidentAccess.incident.read,
     readAll: async () =>
       deriveIncidentTriageDrafts({

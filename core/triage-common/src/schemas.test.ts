@@ -33,6 +33,8 @@ const output: GetIssuesOutput = {
           environmentId: null,
           source: "incident",
           kind: "incident",
+          kindLabel: "Incident",
+          kindReason: "Open incident",
           severity: "critical",
           tone: "error",
           status: "down",

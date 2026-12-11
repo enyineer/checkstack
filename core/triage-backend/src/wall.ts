@@ -84,8 +84,8 @@ export function issueStatusOf({
 }
 
 /**
- * A system whose ONLY issues are dependency issues is down "via" its
- * upstream: the first cause (sorted) names it.
+ * A system whose ONLY issues name an upstream cause (`causedBySystemId`) is
+ * down "via" its upstream: the first cause (sorted) names it.
  */
 export function viaSystemIdOf({
   issues,
@@ -93,7 +93,7 @@ export function viaSystemIdOf({
   issues: readonly TriageIssue[];
 }): string | null {
   if (issues.length === 0) return null;
-  if (!issues.every((i) => i.kind === "dependency" && i.causedBySystemId)) {
+  if (!issues.every((i) => i.causedBySystemId)) {
     return null;
   }
   const causes = [...new Set(issues.map((i) => i.causedBySystemId ?? ""))];
@@ -101,8 +101,8 @@ export function viaSystemIdOf({
 }
 
 /**
- * The incident reference a tile names: the most severe open incident's, the
- * oldest first among equals. `null` when no incident issue carries one.
+ * The reference a tile names (an incident's `INC-208`): the most severe
+ * issue's that carries one, the oldest first among equals. `null` when none.
  */
 export function incidentReferenceOf({
   issues,
@@ -110,7 +110,7 @@ export function incidentReferenceOf({
   issues: readonly TriageIssue[];
 }): string | null {
   const incidents = issues.filter(
-    (i) => i.kind === "incident" && i.reference !== undefined,
+    (i) => i.reference !== undefined,
   );
   if (incidents.length === 0) return null;
   const [first] = incidents.toSorted(

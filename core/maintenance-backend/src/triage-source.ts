@@ -8,7 +8,10 @@ import {
   MAINTENANCE_SIGNAL_SOURCE,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
-import type { TriageIssueDraft } from "@checkstack/triage-common";
+import {
+  defineTriageIssueKind,
+  type TriageIssueDraft,
+} from "@checkstack/triage-common";
 import {
   filterAccessibleIds,
   signalToDraft,
@@ -18,6 +21,18 @@ import {
   type TriageTaskDraft,
   type TriageTaskSource,
 } from "@checkstack/triage-backend";
+
+/**
+ * The triage issue kind this plugin reports.
+ * While a maintenance is in progress, the system's check failures are
+ * expected: triage demotes them instead of raising them.
+ */
+export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
+  id: "maintenance",
+  label: "Maintenance",
+  reason: "Maintenance",
+  demotes: ["check"],
+});
 
 /** The slice of `MaintenanceService` the issue source needs. */
 export interface ActiveMaintenanceReader {
@@ -60,7 +75,7 @@ export function deriveMaintenanceTriageDrafts({
         signalToDraft({
           systemId,
           dedupeKey: maintenance.id,
-          kind: "maintenance",
+          kind: MAINTENANCE_TRIAGE_KIND.id,
           severity: "info",
           signal: { ...signal, label: maintenance.title, detail: signal.label },
           extra: { gateResourceId: maintenance.id },
@@ -86,7 +101,7 @@ export function createMaintenanceTriageSource({
   return {
     sourceId: MAINTENANCE_SIGNAL_SOURCE,
     title: "Maintenance",
-    kind: "maintenance",
+    kind: MAINTENANCE_TRIAGE_KIND,
     accessRule: maintenanceAccess.maintenance.read,
     readAll: async () =>
       deriveMaintenanceTriageDrafts({

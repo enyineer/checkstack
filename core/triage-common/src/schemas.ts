@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { statusKindSchema } from "@checkstack/common";
+import { TriageIssueKindSchema } from "./issue-kinds";
 
 /** A system id in an input: a UUID from the catalog, bounded. */
 const SystemIdInput = z
@@ -23,21 +24,6 @@ const EnvironmentIdInput = z
 export const TriageSeveritySchema = z.enum(["critical", "error", "warn", "info"]);
 export type TriageSeverity = z.infer<typeof TriageSeveritySchema>;
 
-/** What kind of thing an issue is (drives the row's kind label on Home). */
-export const TriageIssueKindSchema = z.enum([
-  "check",
-  "incident",
-  "slo",
-  "anomaly",
-  "maintenance",
-  "dependency",
-  "log_pattern",
-  "metric",
-  "trace",
-  "automation",
-  "other",
-]);
-export type TriageIssueKind = z.infer<typeof TriageIssueKindSchema>;
 
 /**
  * Home scope (PLAN.md M8): `starred` (contributed by the navigation plugin),
@@ -88,7 +74,10 @@ export const TriageIssueDraftSchema = z.object({
   accessRule: z.string().optional(),
   /** The open incident this issue IS (incident sources set it so checks can fold into it). */
   relatedIncidentId: z.string().optional(),
-  /** For dependency issues: the upstream system causing this one. */
+  /**
+   * The upstream system causing this one. A system whose ONLY issues name an
+   * upstream folds under it ("Affected downstream") and reads "via" it.
+   */
   causedBySystemId: z.string().optional(),
   /**
    * Instance id the per-principal gate checks against the source's resource
@@ -109,6 +98,12 @@ export const TriageIssueSchema = z.object({
   environmentId: z.string().nullable(),
   source: z.string(),
   kind: TriageIssueKindSchema,
+  /** Row label of the kind, from the contributing plugin ("Incident"). */
+  kindLabel: z.string(),
+  /** The kind as a verdict reason, from the contributing plugin ("Open incident"). */
+  kindReason: z.string(),
+  /** Link label when this issue is its group's primary action ("Open incident"). */
+  primaryActionLabel: z.string().optional(),
   severity: TriageSeveritySchema,
   tone: TriageToneSchema,
   /** Porcelain status kind; `null` for a neutral issue (no glyph). */

@@ -26,8 +26,8 @@ interface TriageIssueSource {
   sourceId: string;
   /** Human title shown to a caller who cannot read the source (`sourceLabels`). */
   title?: string;
-  /** Default kind for drafts that do not set their own. */
-  kind: TriageIssueKind;
+  /** The kind this source reports, from defineTriageIssueKind. */
+  kind: TriageIssueKindDefinition;
   /** Global read rule. Holders (and services) see everything the source reports. */
   accessRule: AccessRule;
   /** Team-grant type the gate checks. Defaults to the type derived from `accessRule`. */
@@ -40,6 +40,31 @@ interface TriageIssueSource {
   cacheTtlMs?: number;
 }
 ```
+
+### Issue kinds
+
+Triage names no domain kind. Each source declares its kind with `defineTriageIssueKind` from `@checkstack/triage-common`: the words Home and the verdict use, and how it relates to other kinds on the same system. Triage applies those relations generically.
+
+```ts
+import { defineTriageIssueKind } from "@checkstack/triage-common";
+
+export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
+  id: "incident",
+  label: "Incident", // row label on Home
+  reason: "Open incident", // the verdict reason when it drives a status
+  primaryActionLabel: "Open incident", // the group's primary action links here
+  absorbs: ["check"], // check issues fold into the worst incident
+});
+
+export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
+  id: "maintenance",
+  label: "Maintenance",
+  reason: "Maintenance",
+  demotes: ["check"], // check issues are expected during a maintenance
+});
+```
+
+Every served issue carries `kindLabel`, `kindReason` and, when its kind declares one, `primaryActionLabel`, so the frontend keeps no per-kind table. A draft may set another declared kind id; an undeclared id gets the plain `Other` / `Issue` words. `scripts/triage-kinds-contributed.test.ts` fails when triage source compares an issue kind to a contributed id or keys a map by kind.
 
 A draft carries the system, a stable `dedupeKey` (an incident id, a check `configurationId:environmentId`, an objective id), a `severity` (`critical` | `error` | `warn` | `info`), a `title`, and optionally `kind`, `status` (a Porcelain `StatusKind`), `detail`, `since`, `environmentId`, `foldedCount` / `foldedUnit`, `href` with the qualified `accessRule` its target needs, `relatedIncidentId`, `causedBySystemId` and `gateResourceId`.
 
@@ -81,9 +106,9 @@ A group's status is the issue verdict of its system. `resolveSystemStatus` (`@ch
 `computeSystemIssues` (pure, in `aggregate.ts`) turns the gated drafts into per-system issue lists:
 
 1. **Merge**: drafts with the same issue id collapse into one (worst severity, summed `foldedCount`).
-2. **Incident folding**: while a system has an open incident, its check issues fold into the worst incident issue (`foldedIssueIds`, `foldedCount` adds up, unit `alerts`). A check worse than the incident is not folded, so a minor incident never hides a down check. SLO, anomaly and stream issues stay separate rows.
-3. **Downstream folding**: a system whose only issues are dependency issues caused by upstream systems that are in the list with a problem of their own is listed under the first such upstream's `downstreamSystemIds` instead of as its own group. In a cycle where both sides only have dependency issues, neither is a root, so nothing is hidden.
-4. **Maintenance**: during an in-progress maintenance, the system's check issues become `info` with status `maintenance` and `expectedDuringMaintenance: true`. They are still shown, never hidden.
+2. **Folding**: for each kind that `absorbs` others (an open incident absorbs check issues), issues of the absorbed kinds fold into the worst issue of the absorbing kind (`foldedIssueIds`, `foldedCount` adds up, unit `alerts`). An issue worse than the target is not folded, so a minor incident never hides a down check. Kinds nobody absorbs (SLO, anomaly, streams) stay separate rows.
+3. **Downstream folding**: a system whose only issues name an upstream cause (`causedBySystemId`, set by the dependency source) caused by upstream systems that are in the list with a problem of their own is listed under the first such upstream's `downstreamSystemIds` instead of as its own group. In a cycle where both sides only have dependency issues, neither is a root, so nothing is hidden.
+4. **Expected issues**: while an issue of a kind that `demotes` others is on the system (an in-progress maintenance demotes check issues), the demoted issues become `info` with status `maintenance` and `expectedDuringMaintenance: true`. They are still shown, never hidden.
 
 Groups sort unacknowledged first, then by worst severity, issue count, oldest `since` and name.
 

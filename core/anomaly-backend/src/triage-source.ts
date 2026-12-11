@@ -9,14 +9,24 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
   healthcheckRoutes } from "@checkstack/healthcheck-common";
-import type {
-  TriageIssueDraft,
-  TriageSeverity,
+import {
+  defineTriageIssueKind,
+  type TriageIssueDraft,
+  type TriageSeverity,
 } from "@checkstack/triage-common";
 import type {
   TriageChangeNotifier,
   TriageIssueSource,
 } from "@checkstack/triage-backend";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const ANOMALY_TRIAGE_KIND = defineTriageIssueKind({
+  id: "anomaly",
+  label: "Anomaly",
+  reason: "Anomaly",
+});
 
 /** The slice of `AnomalyService` the source needs. */
 export interface ActiveAnomalyReader {
@@ -50,7 +60,7 @@ export function deriveAnomalyTriageDrafts({
     const draft: TriageIssueDraft = {
       systemId: row.systemId,
       dedupeKey: `${row.configurationId}:${environmentId ?? ""}:${row.fieldPath}`,
-      kind: "anomaly",
+      kind: ANOMALY_TRIAGE_KIND.id,
       severity: SEVERITY[signal.tone] ?? "info",
       title: signal.label,
       detail: row.fieldPath,
@@ -85,7 +95,7 @@ export function createAnomalyTriageSource({
   return {
     sourceId: ANOMALY_SIGNAL_SOURCE_ID,
     title: "Anomalies",
-    kind: "anomaly",
+    kind: ANOMALY_TRIAGE_KIND,
     accessRule: anomalyAccess.feed.read,
     resourceType: catalogResourceTypes.system,
     readAll: async () =>

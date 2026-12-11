@@ -55,6 +55,7 @@
     "@checkstack/tips-backend": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.1",
     "zod": "^4.2.1"

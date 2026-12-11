@@ -10,7 +10,6 @@ import {
 } from "@checkstack/triage-common";
 import { Button, cn } from "@checkstack/ui";
 import {
-  KIND_LABEL,
   acknowledgementText,
   ageText,
   downstreamText,
@@ -60,7 +59,7 @@ const IssueRow: React.FC<{
       )}
     >
       <span className="text-sm text-muted-foreground">
-        {KIND_LABEL[issue.kind]}
+        {issue.kindLabel}
       </span>
       <span className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">
         {issue.reference && (

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
-  applyMaintenance,
+  applyDemotions,
+  applyFolding,
   buildGroups,
   compareGroups,
   computeSystemIssues,
@@ -9,7 +10,6 @@ import {
   filterByEnvironment,
   fingerprintOf,
   foldDownstream,
-  foldIntoIncidents,
   hashFingerprint,
   isEscalation,
   mergeDrafts,
@@ -18,6 +18,7 @@ import {
   type StoredSnooze,
   type SystemIssueSet,
 } from "./aggregate";
+import { TEST_KINDS, testKind } from "./kinds.test-utils";
 
 const draft = (over: Partial<TriageIssueDraft> & { systemId: string }): TriageIssueDraft => ({
   dedupeKey: "k",
@@ -28,9 +29,9 @@ const draft = (over: Partial<TriageIssueDraft> & { systemId: string }): TriageIs
 
 const src = (
   sourceId: string,
-  kind: SourceDrafts["kind"],
+  kind: string,
   drafts: TriageIssueDraft[],
-): SourceDrafts => ({ sourceId, kind, drafts });
+): SourceDrafts => ({ sourceId, kind: testKind(kind), drafts });
 
 const NOW = new Date("2026-12-07T12:00:00Z");
 
@@ -95,7 +96,7 @@ describe("mergeDrafts (rule 1: dedupe)", () => {
   });
 });
 
-describe("applyMaintenance (rule 4)", () => {
+describe("applyDemotions (rule 4)", () => {
   it("demotes check failures during maintenance but never hides them", () => {
     const issues = mergeDrafts({
       sources: [
@@ -106,7 +107,7 @@ describe("applyMaintenance (rule 4)", () => {
         src("slo", "slo", [draft({ systemId: "a", severity: "error" })]),
       ],
     });
-    const out = applyMaintenance({ issues });
+    const out = applyDemotions({ issues, kinds: TEST_KINDS });
     const check = out.find((i) => i.source === "healthcheck");
     expect(check).toMatchObject({
       severity: "info",
@@ -121,11 +122,11 @@ describe("applyMaintenance (rule 4)", () => {
     const issues = mergeDrafts({
       sources: [src("healthcheck", "check", [draft({ systemId: "a" })])],
     });
-    expect(applyMaintenance({ issues })).toEqual(issues);
+    expect(applyDemotions({ issues, kinds: TEST_KINDS })).toEqual(issues);
   });
 });
 
-describe("foldIntoIncidents (rule 2)", () => {
+describe("applyFolding (rule 2)", () => {
   it("folds check issues into the worst open incident and adds up the alerts", () => {
     const issues = mergeDrafts({
       sources: [
@@ -140,7 +141,7 @@ describe("foldIntoIncidents (rule 2)", () => {
         src("slo", "slo", [draft({ systemId: "a", dedupeKey: "o1" })]),
       ],
     });
-    const out = foldIntoIncidents({ issues });
+    const out = applyFolding({ issues, kinds: TEST_KINDS });
     expect(out.map((i) => i.id).toSorted()).toEqual([
       "incident:a:i1",
       "incident:a:i2",
@@ -162,7 +163,7 @@ describe("foldIntoIncidents (rule 2)", () => {
         src("incident", "incident", [draft({ systemId: "a", severity: "info" })]),
       ],
     });
-    expect(foldIntoIncidents({ issues })).toHaveLength(2);
+    expect(applyFolding({ issues, kinds: TEST_KINDS })).toHaveLength(2);
   });
 });
 
@@ -247,7 +248,7 @@ describe("fingerprints and escalation", () => {
 });
 
 describe("foldDownstream (rule 3)", () => {
-  const set = (systemId: string, drafts: TriageIssueDraft[], kind: SourceDrafts["kind"]): SystemIssueSet => ({
+  const set = (systemId: string, drafts: TriageIssueDraft[], kind: string): SystemIssueSet => ({
     systemId,
     issues: mergeDrafts({ sources: [src(kind, kind, drafts)] }),
     downstreamSystemIds: [],
@@ -496,5 +497,55 @@ describe("issue reference", () => {
       ],
     });
     expect(issues.map((i) => i.reference)).toEqual(["INC-208", undefined]);
+  });
+});
+
+describe("contributed kinds drive the rules", () => {
+  it("folds and demotes by the declared relations, not by kind names", () => {
+    const kinds = new Map([
+      ["alarm", { id: "alarm", label: "Alarm", reason: "Alarm" }],
+      [
+        "outage",
+        { id: "outage", label: "Outage", reason: "Open outage", primaryActionLabel: "Open outage", absorbs: ["alarm"] },
+      ],
+      ["window", { id: "window", label: "Window", reason: "Window", demotes: ["alarm"] }],
+    ]);
+    const source = (kind: string, drafts: TriageIssueDraft[]): SourceDrafts => ({
+      sourceId: kind,
+      kind: kinds.get(kind) ?? { id: kind, label: kind, reason: kind },
+      drafts,
+    });
+    const folded = computeSystemIssues({
+      sources: [
+        source("alarm", [draft({ systemId: "a", severity: "warn" })]),
+        source("outage", [draft({ systemId: "a", severity: "error" })]),
+      ],
+    }).get("a");
+    expect(folded).toHaveLength(1);
+    expect(folded?.[0]).toMatchObject({
+      kind: "outage",
+      kindLabel: "Outage",
+      kindReason: "Open outage",
+      primaryActionLabel: "Open outage",
+      foldedCount: 2,
+    });
+    const demoted = computeSystemIssues({
+      sources: [
+        source("alarm", [draft({ systemId: "a", severity: "error" })]),
+        source("window", [draft({ systemId: "a", severity: "info" })]),
+      ],
+    }).get("a");
+    expect(demoted?.find((i) => i.kind === "alarm")).toMatchObject({
+      severity: "info",
+      status: "maintenance",
+      expectedDuringMaintenance: true,
+    });
+  });
+
+  it("an undeclared draft kind gets the plain fallback words", () => {
+    const [issue] = mergeDrafts({
+      sources: [src("x", "check", [draft({ systemId: "a", kind: "mystery" })])],
+    });
+    expect(issue).toMatchObject({ kind: "mystery", kindLabel: "Other", kindReason: "Issue" });
   });
 });

@@ -16,6 +16,7 @@ import {
   createTriageChangeNotifier,
   type TriageSystemDirectory,
 } from "./extension-points";
+import { testKind } from "./kinds.test-utils";
 
 const meta = { pluginId: "test" };
 const NOW = new Date("2026-12-07T12:00:00Z");
@@ -115,11 +116,11 @@ function setup({
   const registry = createTriageRegistry();
   const hcRead = mock(async () => hcDrafts);
   registry.addSource(
-    { sourceId: "healthcheck", kind: "check", accessRule: hcRule, readAll: hcRead },
+    { sourceId: "healthcheck", kind: testKind("check"), accessRule: hcRule, readAll: hcRead },
     meta,
   );
   registry.addSource(
-    { sourceId: "incident", kind: "incident", accessRule: incRule, readAll: incidentRead },
+    { sourceId: "incident", kind: testKind("incident"), accessRule: incRule, readAll: incidentRead },
     meta,
   );
   registry.setDirectory(
@@ -331,7 +332,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
       {
         sourceId: "dependency",
         title: "Dependency problems",
-        kind: "dependency",
+        kind: testKind("dependency"),
         accessRule: defineAccessRule({ pluginId: "dependency" }, { resource: "dependency", level: "read", description: "d" }),
         readAll: async () => [
           { systemId: "s1", dedupeKey: "d1", severity: "warn", title: "Upstream down" },
@@ -562,7 +563,7 @@ describe("getMyTasks follow-ups", () => {
 describe("registry", () => {
   it("rejects duplicate sources, scopes and directories", () => {
     const registry = createTriageRegistry();
-    const source = { sourceId: "x", kind: "other" as const, accessRule: hcRule, readAll: async () => [] };
+    const source = { sourceId: "x", kind: testKind("other"), accessRule: hcRule, readAll: async () => [] };
     registry.addSource(source, meta);
     expect(() => registry.addSource(source, meta)).toThrow();
     registry.addScope({ scope: "teams", resolveSystemIds: async () => [] }, meta);

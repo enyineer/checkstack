@@ -2,6 +2,7 @@ import { type AccessRule } from "@checkstack/common";
 import type {
   TriageIssueDraft,
   TriageIssueKind,
+  TriageIssueKindDefinition,
   TriageSeverity,
 } from "@checkstack/triage-common";
 import type {
@@ -94,7 +95,7 @@ export function createLinkedStreamTriageSource({
   sourceId: string;
   /** Human title of the source, shown when the caller cannot read it. */
   title?: string;
-  kind: TriageIssueKind;
+  kind: TriageIssueKindDefinition;
   /** The stream read rule; also the link rule. */
   accessRule: AccessRule;
   /** The stream resource type team grants are keyed on. */
@@ -118,7 +119,7 @@ export function createLinkedStreamTriageSource({
       if (systemIds.length === 0) return [];
       return deriveLinkedStreamDrafts({
         statuses: await listLinkedStreamStatuses({ systemIds }),
-        kind,
+        kind: kind.id,
         events,
         href,
         linkAccessRule: accessRule,

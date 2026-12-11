@@ -27,7 +27,7 @@ describe("tracestream triage source", () => {
       },
     });
     expect(source.sourceId).toBe(TRACESTREAM_TRIAGE_SOURCE_ID);
-    expect(source.kind).toBe("trace");
+    expect(source.kind.id).toBe("trace");
     expect(source.accessRule.pluginId).toBe("tracestream");
     expect(source.accessRule.resource).toBe("stream");
     expect(source.resourceType).toBe("tracestream.stream");

@@ -27,7 +27,7 @@ describe("metricstream triage source", () => {
       },
     });
     expect(source.sourceId).toBe(METRICSTREAM_TRIAGE_SOURCE_ID);
-    expect(source.kind).toBe("metric");
+    expect(source.kind.id).toBe("metric");
     expect(source.accessRule.pluginId).toBe("metricstream");
     expect(source.accessRule.resource).toBe("stream");
     expect(source.resourceType).toBe("metricstream.stream");

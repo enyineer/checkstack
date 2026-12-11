@@ -3,7 +3,7 @@ import {
   worstStatus,
   type StatusKind,
 } from "@checkstack/common";
-import type { TriageGroup, TriageIssue, TriageIssueKind } from "./schemas";
+import type { TriageGroup, TriageIssue } from "./schemas";
 
 /**
  * The ONE system status model.
@@ -107,21 +107,6 @@ export function verdictsFromGroups({
   return new Map(groups.map((group) => [group.systemId, group.status]));
 }
 
-/** What kind of issue drives a verdict, in words ("Open incident"). */
-const ISSUE_KIND_WORD: Record<TriageIssueKind, string> = {
-  check: "Failing check",
-  incident: "Open incident",
-  slo: "SLO",
-  anomaly: "Anomaly",
-  maintenance: "Maintenance",
-  dependency: "Dependency problem",
-  log_pattern: "Log alert",
-  metric: "Metric alert",
-  trace: "Trace alert",
-  automation: "Failed automation",
-  other: "Issue",
-};
-
 /**
  * Why a group's verdict is what it is: its worst issue, as
  * `"Open incident: Checkout outage (+2 more)"`. `null` when the group has no
@@ -139,7 +124,7 @@ export function verdictReason({
   group:
     | {
         issues: ReadonlyArray<
-          Pick<TriageIssue, "kind" | "title" | "status">
+          Pick<TriageIssue, "kindReason" | "title" | "status">
         >;
       }
     | undefined;
@@ -152,7 +137,7 @@ export function verdictReason({
     .toSorted((a, b) => compareStatusWorstFirst({ a: a.status, b: b.status }))
     .at(0);
   if (!top) return null;
-  const word = ISSUE_KIND_WORD[top.kind];
+  const word = top.kindReason;
   const more = withStatus.length - 1;
   const base = includeTitle ? `${word}: ${top.title}` : word;
   return more > 0 && includeTitle ? `${base} (+${more} more)` : base;

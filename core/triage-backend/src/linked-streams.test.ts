@@ -4,6 +4,7 @@ import {
   createLinkedStreamTriageSource,
   deriveLinkedStreamDrafts,
 } from "./linked-streams";
+import { testKind } from "./kinds.test-utils";
 
 const rule = defineAccessRule({ pluginId: "logstream" }, { resource: "stream", level: "read", description: "x" });
 const events = {
@@ -61,7 +62,7 @@ describe("createLinkedStreamTriageSource", () => {
     let called = false;
     const source = createLinkedStreamTriageSource({
       sourceId: "logstream",
-      kind: "log_pattern",
+      kind: testKind("log_pattern"),
       accessRule: rule,
       resourceType: "logstream.stream",
       listLinkedSystemIds: async () => [],

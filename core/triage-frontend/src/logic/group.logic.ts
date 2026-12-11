@@ -4,27 +4,11 @@ import type {
   TriageAcknowledgement,
   TriageGroup,
   TriageIssue,
-  TriageIssueKind,
   TriageScope,
   TriageSeverity,
   TriageTask,
 } from "@checkstack/triage-common";
 import { scopeSuffix } from "./scope.logic";
-
-/** The row label of each issue kind (sentence case). */
-export const KIND_LABEL: Readonly<Record<TriageIssueKind, string>> = {
-  check: "Check",
-  incident: "Incident",
-  slo: "SLO",
-  anomaly: "Anomaly",
-  maintenance: "Maintenance",
-  dependency: "Dependency",
-  log_pattern: "Log pattern",
-  metric: "Metric",
-  trace: "Trace",
-  automation: "Automation",
-  other: "Other",
-};
 
 const SEVERITY_WORD: Readonly<Record<TriageSeverity, string>> = {
   critical: "Critical",
@@ -128,10 +112,12 @@ export function primaryAction({
 }: {
   group: TriageGroup;
 }): PrimaryAction | null {
-  const incident = group.issues.find(
-    (issue) => issue.kind === "incident" && issue.href,
+  const primary = group.issues.find(
+    (issue) => issue.primaryActionLabel !== undefined && issue.href,
   );
-  if (incident?.href) return { label: "Open incident", href: incident.href };
+  if (primary?.href && primary.primaryActionLabel) {
+    return { label: primary.primaryActionLabel, href: primary.href };
+  }
   if (group.systemHref) return { label: "Open system", href: group.systemHref };
   return null;
 }

@@ -4,7 +4,10 @@ import {
   automationAccess,
   automationResourceTypes,
   automationRoutes } from "@checkstack/automation-common";
-import type { TriageIssueDraft } from "@checkstack/triage-common";
+import {
+  defineTriageIssueKind,
+  type TriageIssueDraft,
+} from "@checkstack/triage-common";
 import {
   filterAccessibleIds,
   type SystemAccessResolver,
@@ -16,6 +19,15 @@ import {
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { automationRuns, automations } from "./schema";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const AUTOMATION_TRIAGE_KIND = defineTriageIssueKind({
+  id: "automation",
+  label: "Automation",
+  reason: "Failed automation",
+});
 
 /** Stable triage source id. */
 export const AUTOMATION_TRIAGE_SOURCE_ID = "automation";
@@ -101,7 +113,7 @@ export function deriveAutomationTriageDrafts({
     const draft: TriageIssueDraft = {
       systemId: newest.systemId,
       dedupeKey: newest.automationId,
-      kind: "automation",
+      kind: AUTOMATION_TRIAGE_KIND.id,
       severity: "warn",
       title: `Automation failed: ${newest.automationName}`,
       since: oldest.startedAt.toISOString(),
@@ -137,7 +149,7 @@ export function createAutomationTriageSource({
     subscribe: notifier ? (listener) => notifier.subscribe(listener) : undefined,
     sourceId: AUTOMATION_TRIAGE_SOURCE_ID,
     title: "Automation runs",
-    kind: "automation",
+    kind: AUTOMATION_TRIAGE_KIND,
     accessRule: automationAccess.read,
     resourceType: automationResourceTypes.automation,
     readAll: async () => {

@@ -14,6 +14,8 @@ const issue = (over: Partial<TriageIssue>): TriageIssue => ({
   environmentId: null,
   source: "healthcheck",
   kind: "check",
+  kindLabel: "Check",
+  kindReason: "Failing check",
   severity: "error",
   tone: "error",
   status: "down",
