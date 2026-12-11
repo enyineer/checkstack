@@ -69,12 +69,19 @@ interface DialogContentExtraProps {
    * opens (async pickers), so its controls do not jump under the pointer.
    */
   anchor?: DialogAnchor;
+  /**
+   * Edge-to-edge content: no padding and no gap, for a dialog that lays out
+   * its own panes and borders. Use this instead of `className="p-0"`, which
+   * leaves the body's focus-ring gutter hanging outside the dialog and makes
+   * it scroll sideways.
+   */
+  flush?: boolean;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps & DialogContentExtraProps
->(({ className, children, size, hideCloseButton, anchor = "center", onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, hideCloseButton, anchor = "center", flush = false, onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes inside the dialog portal
   // INTO it, otherwise the modal scroll-lock blocks their internal scrolling.
@@ -96,6 +103,7 @@ const DialogContent = React.forwardRef<
           className={cn(
             "pointer-events-auto relative",
             dialogContentVariants({ size }),
+            flush && "p-0",
             !isLowPower &&
               "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             className,
@@ -116,7 +124,15 @@ const DialogContent = React.forwardRef<
                 CodeEditor popout, so a `fillHeight` editor fills the body).
                 Inert for the default (non-flex) dialog: `flex-1` only affects
                 flex items, and `min-h-0` is the block default. */}
-            <div className="-mx-2 px-2 flex min-h-0 flex-1 flex-col gap-6">
+            <div
+              className={cn(
+                "flex min-h-0 flex-1 flex-col",
+                // The gutter keeps focus rings at the edge visible inside the
+                // scrolling content; it lives in the padding, so a flush
+                // dialog (no padding) must not have it.
+                flush ? "gap-0" : "-mx-2 px-2 gap-6",
+              )}
+            >
               {children}
             </div>
             {!hideCloseButton && (

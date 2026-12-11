@@ -229,13 +229,15 @@ export const AddItemDialogView: React.FC<
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl" anchor="top" className="p-0" onKeyDown={onKeyDown}>
+      <DialogContent size="xl" anchor="top" flush onKeyDown={onKeyDown}>
         <DialogHeader className="border-b border-border px-5 pt-5 pb-3">
           <DialogTitle>{DIALOG_TITLE[addPoint]}</DialogTitle>
           <DialogDescription>{DIALOG_DESCRIPTION[addPoint]}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="flex min-w-0 flex-col gap-3 p-4 md:border-r md:border-border">
+        {/* A fixed-height row on desktop: the list and the detail pane each scroll
+            inside it, so a long description never resizes the dialog. */}
+        <div className="grid grid-cols-1 md:h-[min(68dvh,560px)] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-[minmax(0,1fr)]">
+          <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4 md:border-r md:border-border">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -296,7 +298,7 @@ export const AddItemDialogView: React.FC<
               id={listId}
               role="listbox"
               aria-label={activeSpec?.label}
-              className="h-[min(52dvh,440px)] space-y-3 overflow-y-auto pr-1"
+              className="h-[min(52dvh,440px)] space-y-3 overflow-y-auto pr-1 md:h-auto md:min-h-0 md:flex-1"
             >
               {groups.length === 0 ? (
                 <p className="px-1 py-6 text-center text-xs italic text-muted-foreground">
@@ -362,7 +364,7 @@ const AddItemPreview: React.FC<{ item: AddItem | undefined; onAdd: () => void }>
   item,
   onAdd,
 }) => (
-  <div className="hidden min-w-0 flex-col bg-surface-inset p-5 md:flex" aria-live="polite">
+  <div className="hidden min-h-0 min-w-0 flex-col overflow-hidden bg-surface-inset p-5 md:flex" aria-live="polite">
     {item ? (
       <>
         <div className="flex items-start gap-3">

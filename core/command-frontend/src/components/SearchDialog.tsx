@@ -227,9 +227,10 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="lg"
+        flush
         // Porcelain: the palette is a floating layer, so it is the one place
         // that keeps the shared floating shadow; the surface itself is flat.
-        className="p-0 gap-0 overflow-hidden rounded-lg border border-border bg-popover shadow-float"
+        className="overflow-hidden rounded-lg border border-border bg-popover shadow-float"
         hideCloseButton
         onKeyDown={handleKeyDown}
       >

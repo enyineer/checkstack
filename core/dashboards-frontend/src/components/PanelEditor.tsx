@@ -505,7 +505,8 @@ export const PanelEditor: React.FC<PanelEditorProps> = ({
     <DialogContent
       size="full"
       hideCloseButton
-      className="flex h-[90dvh] max-h-[90dvh] w-[96vw] max-w-[96vw] flex-col overflow-hidden p-0"
+      flush
+      className="flex h-[90dvh] max-h-[90dvh] w-[96vw] max-w-[96vw] flex-col overflow-hidden"
     >
       {panel && (
         <PanelEditorBody
