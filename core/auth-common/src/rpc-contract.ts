@@ -15,6 +15,12 @@ import {
 import { registrationSettings } from "./registration-settings";
 import { pluginMetadata } from "./plugin-metadata";
 import {
+  AccountLinkRequestSchema,
+  IdentityAuditEventSchema,
+  LinkedSignInMethodSchema,
+  LinkRequestStatusSchema,
+} from "./account-linking";
+import {
   ExplainAccessInputSchema,
   ExplainAccessOutputSchema,
 } from "./explain-access";
@@ -60,6 +66,10 @@ const UserDtoSchema = z.object({
   email: z.string(),
   name: z.string(),
   roles: z.array(z.string()),
+  /** Whether the address is proven (IdP sign-in asserted it, or an admin marked it). */
+  emailVerified: z.boolean(),
+  /** Admin-created and never signed in (first external sign-in may link). */
+  invitedPending: z.boolean(),
 });
 
 const AccessRuleDtoSchema = z.object({
@@ -111,6 +121,11 @@ const EnabledStrategyDtoSchema = z.object({
       z.object({ type: z.literal("credential") }),
     ])
     .optional(),
+  /**
+   * Whether a signed-in user can connect this method to their account from
+   * Settings > Profile > Sign-in methods.
+   */
+  supportsConnect: z.boolean(),
 });
 
 const RegistrationStatusSchema = z.object({
@@ -136,18 +151,24 @@ const UpsertExternalUserInputSchema = z.object({
   /** All role IDs that are managed by directory mappings (used to remove roles when user leaves groups) */
   managedRoleIds: z.array(ResourceIdSchema).max(500).optional(),
   /**
-   * Whether a login whose email matches an EXISTING user that has no account
-   * for this provider may be linked to that user. Strategies expose this as a
-   * per-strategy setting (`linkExistingAccountsByEmail`). Omitted = `true`
-   * (the historical behavior) so third-party strategies keep working; the
-   * built-in LDAP / SAML strategies always pass their configured value.
+   * Link intent token from a "Connect" the signed-in user started (carried
+   * through SAML RelayState or the LDAP connect form). When present the
+   * identity is linked to that user, or the call fails; it never falls back to
+   * an ordinary sign-in.
    */
-  linkExistingAccountsByEmail: z.boolean().optional(),
+  linkIntent: z.string().min(1).max(200).optional(),
+  /**
+   * The strategy synthesized the email (e.g. LDAP without a mail attribute).
+   * A placeholder is never marked verified.
+   */
+  emailIsPlaceholder: z.boolean().optional(),
 });
 
 const UpsertExternalUserOutputSchema = z.object({
   userId: ResourceIdSchema,
   created: z.boolean(),
+  /** The identity was bound to the user in this call (Connect or admin invite). */
+  linked: z.boolean(),
 });
 
 const CreateSessionInputSchema = z.object({
@@ -290,6 +311,10 @@ export const authContract = {
       name: z.string(),
       email: z.string(),
       hasCredentialAccount: z.boolean(),
+      /** Whether the email is proven (see `emailIsPlaceholder` for directory placeholders). */
+      emailVerified: z.boolean(),
+      /** The directory provided no email; the address is a synthesized placeholder. */
+      emailIsPlaceholder: z.boolean(),
     }),
   ),
 
@@ -969,6 +994,195 @@ export const authContract = {
     .output(z.void()),
 
   // ==========================================================================
+  // ACCOUNT LINKING & EMAIL VERIFICATION
+  // ==========================================================================
+
+  listMySignInMethods: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the sign-in methods (password, GitHub, LDAP, SAML, ...) connected to the caller's own account and when each was connected.",
+    },
+    userType: "user",
+    access: [],
+  }).output(z.object({ methods: z.array(LinkedSignInMethodSchema) })),
+
+  createLinkIntent: proc({
+    docs: {
+      summary: "Start connecting a sign-in method to the caller's account",
+      description:
+        "Mints a short-lived, single-use token bound to the caller's session. The browser carries it through the external flow (SAML RelayState, the LDAP connect form); the strategy presents it to `upsertExternalUser`, which then links that identity to the caller.",
+      sideEffects: ["Stores the SHA-256 of the token for 10 minutes."],
+      idempotent: false,
+    },
+    ai: {
+      exclude:
+        "Browser-only step of the Connect flow: the token must travel through the identity provider in the user's browser, so an agent cannot complete it.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        providerId: ResourceIdSchema.describe(
+          "Sign-in strategy id to connect (e.g. saml, ldap).",
+        ),
+      }),
+    )
+    .output(z.object({ token: z.string(), expiresAt: z.coerce.date() })),
+
+  markEmailVerified: proc({
+    docs: {
+      summary: "Mark users' email addresses verified (admin, audited)",
+      description:
+        "For administrators who trust their directory: records the addresses as verified without waiting for each user's next company sign-in. Placeholders such as `name@ldap.local` are never verified. Each change is written to the identity audit log.",
+      sideEffects: [
+        "Sets the verified flag of each listed user and appends one audit event per user.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Mark one or more users' email addresses as verified (only when you trust the address, e.g. it comes from your company directory). Find user ids and their current verified state with {{tool:auth.getUsers}}. Placeholders like name@ldap.local are skipped. Audited.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        userIds: z
+          .array(ResourceIdSchema)
+          .min(1)
+          .max(500)
+          .describe("Ids of the users to mark verified, from auth.getUsers."),
+      }),
+    )
+    .output(
+      z.object({
+        results: z.array(
+          z.object({
+            userId: ResourceIdSchema,
+            outcome: z.enum([
+              "verified",
+              "already-verified",
+              "placeholder",
+              "not-found",
+            ]),
+          }),
+        ),
+      }),
+    ),
+
+  listAccountLinkRequests: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List account link requests: an external sign-in (LDAP, SAML, GitHub) whose email matches an existing user is never linked automatically; it waits here for an administrator to approve or deny with {{tool:auth.decideAccountLinkRequests}}.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(
+      z
+        .object({
+          status: LinkRequestStatusSchema.optional().describe(
+            "Only requests in this state (default: all).",
+          ),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("Maximum requests to return (default 200)."),
+        })
+        .optional(),
+    )
+    .output(z.object({ requests: z.array(AccountLinkRequestSchema) })),
+
+  decideAccountLinkRequests: proc({
+    docs: {
+      summary: "Approve or deny account link requests (admin, audited)",
+      description:
+        "Approving links the external identity to the existing user, so it signs straight in from then on. Only approve when you know the person behind the external account is that user: the email alone proves nothing.",
+      sideEffects: [
+        "Approve: creates the account link and marks the request approved.",
+        "Deny: marks the request denied; the same identity cannot re-open it until it expires.",
+        "Appends one identity audit event per decided request.",
+      ],
+      notes: [
+        "Per-id results: an expired, already decided or missing request is reported, not fatal.",
+        "An administrator may approve a request that targets their own account.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        ids: z
+          .array(ResourceIdSchema)
+          .min(1)
+          .max(200)
+          .describe("Request ids from auth.listAccountLinkRequests."),
+        decision: z
+          .enum(["approve", "deny"])
+          .describe("approve links the identity; deny rejects it."),
+      }),
+    )
+    .output(
+      z.object({
+        results: z.array(
+          z.object({
+            id: ResourceIdSchema,
+            outcome: z.enum([
+              "approved",
+              "denied",
+              "not-found",
+              "not-pending",
+              "expired",
+              "identity-owned-by-other-user",
+            ]),
+          }),
+        ),
+      }),
+    ),
+
+  getIdentityAuditLog: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Recent identity changes made by administrators or the break-glass CLI: emails marked verified, link requests approved or denied, sign-in methods connected.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(
+      z
+        .object({
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("Maximum events to return, newest first (default 100)."),
+        })
+        .optional(),
+    )
+    .output(z.object({ events: z.array(IdentityAuditEventSchema) })),
+
+  // ==========================================================================
   // STRATEGY MANAGEMENT (userType: "user" with access)
   // ==========================================================================
 
@@ -990,13 +1204,17 @@ export const authContract = {
       ],
       errors: [
         { code: "NOT_FOUND", when: "No strategy has this id." },
+        {
+          code: "PRECONDITION_FAILED",
+          when: "Disabling would leave no administrator with a connected, enabled sign-in method (lockout guard). Connect another method first, or use the break-glass CLI.",
+        },
       ],
       idempotent: true,
     },
     ai: {
       effect: "mutate",
       description:
-        "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first; disabling the wrong strategy can lock users out.",
+        "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first. Disabling is refused when no administrator would still have a connected, enabled sign-in method afterwards.",
     },
     userType: "user",
     access: [authAccess.strategies],
@@ -1153,9 +1371,11 @@ export const authContract = {
   upsertExternalUser: proc({
     docs: {
       summary: "Create or update a user from an external identity provider (auth strategies only)",
-      description: "Called by SSO and directory strategies after a successful external sign-in to create the user or refresh its profile.",
+      description: "Called by SSO and directory strategies after a successful external sign-in to create the user or refresh its profile. An unknown identity whose email matches an existing user is never linked by email: it creates an admin-approved link request and fails with FORBIDDEN, unless a link intent (Connect) is presented or the user is an admin invite that never signed in.",
       sideEffects: [
         "Creates the user or updates the existing profile.",
+        "Marks the stored email verified when the IdP asserted exactly that address (never for placeholders).",
+        "Records a link request (FORBIDDEN) for an unknown identity matching an existing user's email.",
       ],
       idempotent: true,
     },

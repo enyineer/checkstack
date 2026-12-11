@@ -26,3 +26,4 @@ export * from "./guest-presets";
 export * from "./explain-access";
 export * from "./tour";
 export * from "./hooks";
+export * from "./account-linking";

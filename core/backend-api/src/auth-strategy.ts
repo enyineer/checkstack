@@ -55,6 +55,17 @@ export interface AuthStrategy<Config = unknown> {
    * If not provided, it defaults to 'oauth' for non-credential strategies.
    */
   clientFlow?: AuthClientFlow;
+
+  /**
+   * Whether a signed-in user can connect this strategy to their account
+   * ("Connect" under Settings > Profile > Sign-in methods). A `redirect` flow
+   * then receives `?linkIntent=<token>` and a `form` flow a `linkIntent` body
+   * field; the strategy must pass it to `upsertExternalUser` and must not
+   * create a session when one is present. OAuth (better-auth social) strategies
+   * always support Connect; leave this unset for strategies that ignore the
+   * intent.
+   */
+  supportsLinkIntent?: boolean;
 }
 
 /**

@@ -1,0 +1,171 @@
+import { eq } from "drizzle-orm";
+import { APIError, getOAuthState } from "better-auth/api";
+import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import {
+  LINK_REQUEST_PENDING_CODE,
+  LINK_REQUEST_PENDING_MESSAGE,
+} from "@checkstack/auth-common";
+import * as schema from "./schema";
+import { decideSocialAccountCreate } from "./external-login";
+import {
+  clearInvitedPending,
+  recordIdentityAudit,
+  upsertLinkRequest,
+} from "./account-linking-store";
+
+/**
+ * better-auth side of account linking (GitHub and any other social provider).
+ *
+ * better-auth's OAuth callback implicitly links an unknown identity to the
+ * existing user with the same email. We keep its implicit linking switched on
+ * (so the flow reaches us) but decide every account insert ourselves in
+ * `databaseHooks.account.create.before` (verified against better-auth 1.7.29:
+ * `handleOAuthUserInfo` -> `internalAdapter.linkAccount` -> `createWithHooks`,
+ * and a thrown `APIError` with a `code` is turned into an error redirect by
+ * the callback route). The hook tells the cases apart with:
+ *
+ * - a sign-up: `user.create.before` of the SAME request recorded the user id;
+ * - an explicit Connect (`linkSocial`): the server-side, signed OAuth state of
+ *   this callback carries `link.userId`;
+ * - an admin invite: `user.invited_pending`.
+ *
+ * Anything else is an implicit email match: the insert is aborted, a link
+ * request is written, and the user lands on the "waiting for approval" page.
+ */
+
+type Db = SafeDatabase<typeof schema>;
+
+/** The parts of better-auth's hook arguments we read. */
+interface AccountDraft {
+  providerId: string;
+  accountId: string;
+  userId: string;
+}
+interface UserDraft {
+  id?: string;
+  email: string;
+}
+
+export interface SocialLinkingHooks {
+  /** Wrap better-auth's `user.create.before` (after any registration refusal). */
+  onUserCreate(params: {
+    user: UserDraft;
+    context: object | null | undefined;
+  }): { id: string };
+  /** better-auth `account.create.before`. Throws to abort. */
+  onAccountCreate(params: {
+    account: AccountDraft;
+    context: object | null | undefined;
+  }): Promise<void>;
+  /** better-auth `session.create.after`. */
+  onSessionCreated(params: { userId: string }): Promise<void>;
+}
+
+export function createSocialLinkingHooks({
+  db,
+  logger,
+  readLinkUserId = readOAuthLinkUserId,
+}: {
+  db: Db;
+  logger: Logger;
+  /** Reads `link.userId` from the current callback's OAuth state (injectable for tests). */
+  readLinkUserId?: () => Promise<string | undefined>;
+}): SocialLinkingHooks {
+  // Users created by better-auth, per request (keyed by the endpoint context
+  // object, which is the same object for every hook of one request). A WeakMap
+  // so a finished request leaves nothing behind. Request-scoped, never shared
+  // state, so it is correct on any number of pods.
+  const createdInRequest = new WeakMap<object, Set<string>>();
+
+  return {
+    onUserCreate({ user, context }) {
+      const id = user.id ?? crypto.randomUUID();
+      if (context) {
+        const set = createdInRequest.get(context) ?? new Set<string>();
+        set.add(id);
+        createdInRequest.set(context, set);
+      }
+      return { id };
+    },
+
+    async onAccountCreate({ account, context }) {
+      const [target] = await db
+        .select({
+          id: schema.user.id,
+          email: schema.user.email,
+          name: schema.user.name,
+          invitedPending: schema.user.invitedPending,
+        })
+        .from(schema.user)
+        .where(eq(schema.user.id, account.userId))
+        .limit(1);
+      const decision = decideSocialAccountCreate({
+        providerId: account.providerId,
+        userCreatedInThisRequest:
+          !!context &&
+          (createdInRequest.get(context)?.has(account.userId) ?? false),
+        linkIntentUserId: await readLinkUserId(),
+        accountUserId: account.userId,
+        targetInvitedPending: target?.invitedPending ?? false,
+      });
+      if (decision === "allow") {
+        if (target?.invitedPending && account.providerId !== "credential") {
+          await clearInvitedPending({ runner: db, userId: account.userId });
+          await recordIdentityAudit({
+            runner: db,
+            actorId: "system",
+            action: "linked-invited-user",
+            targetUserId: account.userId,
+            details: {
+              providerId: account.providerId,
+              accountId: account.accountId,
+            },
+          });
+        }
+        return;
+      }
+      if (!target) {
+        throw new APIError("FORBIDDEN", { message: "User not found" });
+      }
+      // The asserted email is the one better-auth matched the user on.
+      const request = await upsertLinkRequest({
+        runner: db,
+        providerId: account.providerId,
+        accountId: account.accountId,
+        assertedEmail: target.email,
+        assertedName: undefined,
+        targetUserId: target.id,
+      });
+      logger.warn(
+        `Refused implicit ${account.providerId} account link to an existing user; link request ${request.id} (${request.status}).`,
+      );
+      throw new APIError("FORBIDDEN", {
+        code: LINK_REQUEST_PENDING_CODE,
+        message: LINK_REQUEST_PENDING_MESSAGE,
+      });
+    },
+
+    async onSessionCreated({ userId }) {
+      await clearInvitedPending({ runner: db, userId });
+    },
+  };
+}
+
+/** `link.userId` of the OAuth state of the current callback, if any. */
+async function readOAuthLinkUserId(): Promise<string | undefined> {
+  try {
+    const state = await getOAuthState();
+    const link: unknown = state?.link;
+    if (
+      link &&
+      typeof link === "object" &&
+      "userId" in link &&
+      typeof link.userId === "string"
+    ) {
+      return link.userId;
+    }
+  } catch {
+    // Outside an OAuth request (no request state): not an explicit link.
+  }
+  return undefined;
+}
