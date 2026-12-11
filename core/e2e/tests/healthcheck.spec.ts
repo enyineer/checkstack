@@ -35,7 +35,7 @@ test.describe("health checks", () => {
     await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "New health check", level: 2 }),
+      page.getByRole("heading", { name: "New health check", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     const types = page.getByRole("radiogroup", { name: "Check type" });
     await expect(
@@ -89,7 +89,7 @@ test.describe("health checks", () => {
       timeout: NAV_TIMEOUT,
     });
     await expect(
-      page.getByRole("heading", { name: checkName, level: 2 }),
+      page.getByRole("heading", { name: checkName, level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Scoped to OUR namespaced check; the shared DB may hold rows from other
@@ -111,7 +111,7 @@ test.describe("health checks", () => {
 
     // The editor's title is the check's name; the type is the subtitle.
     await expect(
-      page.getByRole("heading", { name: checkName, level: 2 }),
+      page.getByRole("heading", { name: checkName, level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Form is seeded from the saved configuration.

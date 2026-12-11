@@ -69,7 +69,7 @@ async function createHealthCheck(page: Page, name: string): Promise<void> {
   await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, {
     timeout: NAV,
   });
-  await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible({
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({
     timeout: NAV,
   });
 }
@@ -149,7 +149,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // reads succeed under the team grant) and seeds the saved Name.
     await row.getByRole("button", { name: "Edit configuration" }).click();
     await expect(
-      memberPage.getByRole("heading", { name: CHECK, level: 2 }),
+      memberPage.getByRole("heading", { name: CHECK, level: 1 }),
     ).toBeVisible({ timeout: NAV });
     await expect(memberPage.getByLabel("Name")).toHaveValue(CHECK);
 

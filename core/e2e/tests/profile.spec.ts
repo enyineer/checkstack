@@ -47,7 +47,7 @@ test.describe("auth profile, password & strategies", () => {
     await page.goto("/settings/profile");
 
     await expect(
-      page.getByRole("heading", { name: "Profile", level: 2 }),
+      page.getByRole("heading", { name: "Profile", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
     // The settings shell renders the page description from its descriptor.
     await expect(
@@ -145,7 +145,7 @@ test.describe("auth profile, password & strategies", () => {
     await page.goto("/settings/sign-in");
 
     await expect(
-      page.getByRole("heading", { name: "Sign-in", level: 2 }),
+      page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByRole("tab", { name: "Sign-in strategies" }),

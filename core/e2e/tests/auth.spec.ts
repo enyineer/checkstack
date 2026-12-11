@@ -49,7 +49,7 @@ const NAV_TIMEOUT = 30_000;
 async function openSettingsTab(page: Page, tabName: string): Promise<void> {
   await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
   await expect(
-    page.getByRole("heading", { name: "Teams and access", level: 2 }),
+    page.getByRole("heading", { name: "Teams and access", level: 1 }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
   const tab = page.getByRole("tab", { name: tabName });
   await expect(tab).toBeVisible();
@@ -63,7 +63,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Teams and access", level: 2 }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // The admin sees every access-gated section tab.
@@ -76,7 +76,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // Sign-in strategies, registration and the MCP server are their own page.
     await page.goto("/settings/sign-in", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Sign-in", level: 2 }),
+      page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     for (const name of ["Sign-in strategies", "Registration", "MCP server"]) {
       await expect(
@@ -93,7 +93,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // the registration-management surface; profile.spec only checks the
     // strategy listing + reload button, not these controls.
     await expect(
-      page.getByRole("heading", { name: "Registration", level: 2 }),
+      page.getByRole("heading", { name: "Registration", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("button", { name: "Save registration" }),

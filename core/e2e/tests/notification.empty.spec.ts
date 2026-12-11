@@ -88,7 +88,7 @@ test.describe("notifications & subscriptions", () => {
     // Settings > Personal > Notifications: the shell titles the page from its
     // descriptor and shows one tab per section.
     await expect(
-      page.getByRole("heading", { name: "Notifications", level: 2 }),
+      page.getByRole("heading", { name: "Notifications", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("body")).not.toContainText("Route not found");
 
@@ -128,7 +128,7 @@ test.describe("notifications & subscriptions", () => {
     // routing, not on the personal Notifications page.
     await page.goto("/settings/notification-routing", { waitUntil: "load" });
     await expect(
-      page.getByRole("heading", { name: "Notification routing", level: 2 }),
+      page.getByRole("heading", { name: "Notification routing", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
 
     await expect(

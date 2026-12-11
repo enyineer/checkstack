@@ -80,7 +80,7 @@ test.describe("GitOps & kind registry", () => {
       timeout: 15_000,
     });
     await expect(
-      page.getByRole("heading", { name: "Secrets", level: 2 }).first(),
+      page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
     ).toBeVisible();
   });
 
@@ -89,7 +89,7 @@ test.describe("GitOps & kind registry", () => {
     await page.goto("/settings/developer/kind-registry");
 
     await expect(
-      page.getByRole("heading", { name: "Developer tools", level: 2 }),
+      page.getByRole("heading", { name: "Developer tools", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("tab", { name: "Kind registry" }),

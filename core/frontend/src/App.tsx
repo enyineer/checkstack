@@ -441,6 +441,9 @@ function AppShellLayout() {
   );
 }
 
+/** Target of the "Skip to content" link. */
+const MAIN_CONTENT_ID = "main-content";
+
 function AppChrome({ current }: { current: CurrentRoute }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useSidebarMode();
@@ -448,6 +451,14 @@ function AppChrome({ current }: { current: CurrentRoute }) {
 
   return (
     <div className="bg-background text-foreground font-sans">
+      {/* First focusable element: keyboard users jump past the sidebar and
+          top bar straight to the page (skip-link.test.ts). */}
+      <a
+        href={`#${MAIN_CONTENT_ID}`}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+      >
+        Skip to content
+      </a>
       <RightPanelShortcuts
         panels={rightPanels.panels}
         toggle={rightPanels.toggle}
@@ -476,7 +487,11 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                   the document, made it scrollable, and `scrollIntoView`
                   then scrolled the whole shell, pushing the header and
                   banners off screen (app-shell-containment.test.ts). */}
-              <main className="relative flex flex-1 min-w-0 flex-col overflow-y-auto">
+              <main
+                className="relative flex flex-1 min-w-0 flex-col overflow-y-auto focus:outline-none"
+                id={MAIN_CONTENT_ID}
+                tabIndex={-1}
+              >
                 {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
                     chain so a page can fill the viewport (PageLayout
                     `fillHeight`) and scroll an inner pane instead of the

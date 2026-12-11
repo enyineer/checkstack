@@ -145,9 +145,9 @@ export const NotFound: React.FC<{
 
       {/* Text content */}
       <div className="text-center space-y-3 max-w-md">
-        <h2 className="text-xl md:text-2xl font-semibold text-foreground">
+        <h1 className="text-xl md:text-2xl font-semibold text-foreground">
           Route not found
-        </h2>
+        </h1>
         <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
           {quip}
         </p>

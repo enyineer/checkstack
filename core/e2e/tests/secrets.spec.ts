@@ -55,7 +55,7 @@ test.describe("admin secrets", () => {
     // The page title and the list section are both "Secrets" headings; the
     // page title comes first.
     await expect(
-      page.getByRole("heading", { name: "Secrets", level: 2 }).first(),
+      page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // Create lives in a dialog opened by the page's primary action (local
@@ -122,7 +122,7 @@ test.describe("admin secrets", () => {
     );
 
     await expect(
-      page.getByRole("heading", { name: SECRET_NAME, level: 2 }).first(),
+      page.getByRole("heading", { name: SECRET_NAME, level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // Metadata, rotation state and the Used by section render.

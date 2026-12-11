@@ -38,7 +38,7 @@ test.describe("about area", () => {
 
     // Page title (PageHeader renders the title as an <h2>).
     await expect(
-      page.getByRole("heading", { name: "About Checkstack", level: 2 }),
+      page.getByRole("heading", { name: "About Checkstack", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Never the SPA catch-all.
@@ -112,7 +112,7 @@ test.describe("about area", () => {
 
     await expect(page).toHaveURL(/\/settings\/about$/, { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "About Checkstack", level: 2 }),
+      page.getByRole("heading", { name: "About Checkstack", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 });
