@@ -26,29 +26,6 @@ export function isFailedResult(result: ScriptTestPanelResult): boolean {
   return result.error !== undefined || result.timedOut;
 }
 
-/** Pretty-print a script's return value for display. */
-export function formatReturnValue(value: unknown): string {
-  if (value === undefined) return "undefined";
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * True when a result has nothing to show in the detail body (no error,
- * no return value, no stdout/stderr) - the panel shows "No output." then.
- */
-export function hasNoOutput(result: ScriptTestPanelResult): boolean {
-  return (
-    result.error === undefined &&
-    result.result === undefined &&
-    result.stdout.length === 0 &&
-    result.stderr.length === 0
-  );
-}
-
 /**
  * Validate the editable sample-context JSON. Returns the parse error
  * message, or `null` when the value is empty or valid JSON.

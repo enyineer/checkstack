@@ -6,7 +6,6 @@ import {
   inheritanceRuleText,
   inheritedLineText,
   isPrivateThroughParents,
-  linesAllow,
   toParentRefs,
 } from "./inherited-access.logic";
 
@@ -62,17 +61,6 @@ describe("inherited access lines", () => {
 
   it("returns nothing when the parents' grants were not visible", () => {
     expect(buildInheritedLines({ parents, parentRelations: [] })).toEqual([]);
-  });
-
-  it("answers whether the lines allow an action", () => {
-    const lines = buildInheritedLines({ parents, parentRelations: relations });
-    expect(linesAllow({ lines, action: "share" })).toBe(true);
-    expect(
-      linesAllow({
-        lines: lines.filter((l) => l.role !== "owner"),
-        action: "manage",
-      }),
-    ).toBe(false);
   });
 });
 

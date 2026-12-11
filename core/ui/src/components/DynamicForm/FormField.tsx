@@ -927,7 +927,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => onChange([...items, createNewItem()])}
             className="h-8 gap-1 transition-all hover:bg-accent hover:text-accent-foreground"

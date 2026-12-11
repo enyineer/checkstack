@@ -447,7 +447,7 @@ export function ApiDocsPage() {
                 <div className="rounded-md border border-border bg-card p-6 text-center text-sm text-muted-foreground">
                   No endpoint matches. Try fewer words or switch &quot;App key&quot; to &quot;Everything&quot;.
                   <div className="mt-2">
-                    <Button variant="outline" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
+                    <Button variant="secondary" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
                       Reset filters
                     </Button>
                   </div>

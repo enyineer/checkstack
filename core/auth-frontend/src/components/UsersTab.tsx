@@ -276,7 +276,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             {canMarkVerified && selectedIds.size > 0 && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={selectedVerifiable.length === 0}
                 onClick={() => void handleMarkVerified(selectedVerifiable)}
               >
@@ -321,7 +321,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               }
               renderMobileCard={(user) => (
                 <div className="group">
-                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
+                  <div className="relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <span

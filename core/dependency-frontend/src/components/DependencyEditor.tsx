@@ -242,7 +242,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         </Label>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => setIsAdding(!isAdding)}
           disabled={sourceLocked}

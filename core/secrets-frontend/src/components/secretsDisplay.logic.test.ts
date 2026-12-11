@@ -3,7 +3,6 @@ import type { BackendConfigDto, SecretsBackendInfo } from "@checkstack/secrets-c
 import {
   backendLabel,
   classifyBackendPosture,
-  presentWritability,
   storageStatusLine,
 } from "./secretsDisplay.logic";
 
@@ -68,29 +67,6 @@ describe("backendLabel", () => {
     expect(backendLabel({ config: externalConfig(), backendId: "external" })).toBe("External store");
     expect(backendLabel({ config: externalConfig(), backendId: "gone" })).toBe("gone");
     expect(backendLabel({ config: undefined, backendId: "local" })).toBe("local");
-  });
-});
-
-describe("presentWritability", () => {
-  it("is loading/nodata without config", () => {
-    expect(presentWritability(undefined)).toEqual({
-      label: "loading",
-      status: "nodata",
-    });
-  });
-
-  it("is writable for a writable backend", () => {
-    expect(presentWritability(baseConfig())).toEqual({
-      label: "writable",
-      status: "up",
-    });
-  });
-
-  it("is read-through for a non-writable backend", () => {
-    expect(presentWritability(baseConfig({ writable: false }))).toEqual({
-      label: "read-through",
-      status: "degraded",
-    });
   });
 });
 

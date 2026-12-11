@@ -83,24 +83,10 @@ export interface CatalogViewState {
 /** Everything the browse model needs: the filters plus the view state. */
 export interface BrowseState extends CatalogFilters, CatalogViewState {}
 
-/** The unconstrained filters. */
-export const NO_CATALOG_FILTERS: CatalogFilters = {
-  query: "",
-  group: null,
-  health: null,
-  tag: null,
-};
-
 /** Default view state when no params are present. */
 export const DEFAULT_VIEW_STATE: CatalogViewState = {
   density: "comfortable",
   open: {},
-};
-
-/** Default state when no params are present. */
-export const DEFAULT_BROWSE_STATE: BrowseState = {
-  ...NO_CATALOG_FILTERS,
-  ...DEFAULT_VIEW_STATE,
 };
 
 /**

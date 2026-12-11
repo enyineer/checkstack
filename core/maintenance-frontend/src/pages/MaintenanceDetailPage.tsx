@@ -261,7 +261,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                 {getMaintenanceStatusBadge(maintenance.status)}
                 {canComplete && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={handleComplete}
                     disabled={completeMutation.isPending}

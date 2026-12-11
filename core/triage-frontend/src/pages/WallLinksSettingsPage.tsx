@@ -36,7 +36,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   StatusPill,
-  SystemMultiSelect,
+  ResourcePicker,
   Table,
   TableBody,
   TableCell,
@@ -45,8 +45,9 @@ import {
   TableRow,
   formatDate,
   formatRelativeTime,
+  useLocalResourceSource,
 } from "@checkstack/ui";
-import { WallLinkSystemPicker } from "../components/WallLinkSystemPicker";
+import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
 import {
   WALL_LINK_EXPIRY_CHOICES,
   expiryChoiceLabel,
@@ -60,10 +61,16 @@ import {
 
 type Option = { id: string; name: string };
 
+/** A multiple `ResourcePicker` value as an id list. */
+function toIdList(next: string | string[] | undefined): string[] {
+  if (Array.isArray(next)) return next;
+  return next ? [next] : [];
+}
+
 /**
  * The teams the creator may freeze into a link: the caller's own teams, which
  * is all the backend accepts. Systems are NOT listed here; the dialog's
- * {@link WallLinkSystemPicker} searches and pages them on demand.
+ * system picker searches and pages them on demand ({@link useWallLinkSystemSource}).
  */
 function useTeamOptions(): Option[] {
   const auth = usePluginClient(AuthApi);
@@ -103,6 +110,8 @@ function CreateWallLinkDialog({
     () => viewExtensions.toSorted((a, b) => (a.metadata.order ?? 0) - (b.metadata.order ?? 0)),
     [viewExtensions],
   );
+  const systemSource = useWallLinkSystemSource({ onNamesChange: onSystemNames });
+  const teamSource = useLocalResourceSource({ items: teams });
   const viewExtension = viewChoices.find((entry) => entry.metadata.view === view);
   const TargetPicker = viewExtension?.metadata.TargetPicker;
   const scopeKind = viewExtension ? "dashboard" : kind;
@@ -289,21 +298,24 @@ function CreateWallLinkDialog({
                 />
               )}
               {TargetPicker ? undefined : kind === "systems" ? (
-                <WallLinkSystemPicker
-                  selectedIds={systemIds}
-                  onChange={setSystemIds}
-                  onNamesChange={onSystemNames}
-                  labelledBy="wall-link-scope-label"
+                <ResourcePicker
+                  multiple
+                  noun="system"
+                  value={systemIds}
+                  onChange={(next) => setSystemIds(toIdList(next))}
+                  search={systemSource.search}
+                  resolveSelected={systemSource.resolveSelected}
+                  aria-label="Systems"
                 />
               ) : (
-                <SystemMultiSelect
-                  systems={teams}
-                  selectedIds={teamIds}
-                  onChange={setTeamIds}
-                  labelledBy="wall-link-scope-label"
-                  searchPlaceholder="Search teams..."
-                  emptyText="You are not in any team"
-                  countLabel={(count) => `${count} ${count === 1 ? "team" : "teams"} selected`}
+                <ResourcePicker
+                  multiple
+                  noun="team"
+                  value={teamIds}
+                  onChange={(next) => setTeamIds(toIdList(next))}
+                  search={teamSource.search}
+                  resolveSelected={teamSource.resolveSelected}
+                  aria-label="Teams"
                 />
               )}
               <p className="text-xs text-muted-foreground">
@@ -350,7 +362,7 @@ function CreateWallLinkDialog({
             <Button onClick={() => close(false)}>Done</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={() => close(false)}>
+              <Button variant="secondary" onClick={() => close(false)}>
                 Cancel
               </Button>
               <Button
@@ -416,7 +428,7 @@ function WallLinkTable({
               </TableCell>
               <TableCell>
                 {link.status === "active" && (
-                  <Button variant="outline" size="sm" onClick={() => onRevoke(link)}>
+                  <Button variant="secondary" size="sm" onClick={() => onRevoke(link)}>
                     Revoke
                   </Button>
                 )}

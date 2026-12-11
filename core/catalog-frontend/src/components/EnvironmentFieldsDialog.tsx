@@ -81,7 +81,7 @@ export const EnvironmentFieldsDialog: React.FC<
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </DialogFooter>

@@ -127,7 +127,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
                 {summary.groups.map((group) => (
                   <li
                     key={group.pluginId}
-                    className="rounded-[var(--d-card-r)] border border-border bg-card p-3"
+                    className="rounded-lg border border-border bg-card p-3"
                   >
                     <p className="text-sm font-semibold text-foreground">
                       {group.title}
@@ -266,7 +266,7 @@ const UserTeamRow: React.FC<{
   if (!team || (!member && !manager)) return null;
   const groups = groupGrantsByType({ grants: relations?.grants ?? [] });
   return (
-    <li className="rounded-[var(--d-card-r)] border border-border bg-card p-3">
+    <li className="rounded-lg border border-border bg-card p-3">
       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {team.name}
         {manager && <Badge variant="outline">Team manager</Badge>}

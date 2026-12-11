@@ -63,7 +63,7 @@ export const CategoryRibbon: React.FC<CategoryRibbonProps> = ({
         role="img"
         aria-label={description}
         className={cn(
-          "flex items-center justify-center rounded-[var(--d-card-r)] bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
           className,
         )}
         style={{ height: Math.max(height, 40) }}

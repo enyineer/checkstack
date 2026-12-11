@@ -1,5 +1,4 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import { statusKindStyles } from "@checkstack/ui";
 
 /**
  * Incident severity -> colorblind-safe status for the PUBLIC status page.
@@ -24,9 +23,4 @@ const SEVERITY_STATUS: Record<string, StatusOrNeutral> = {
 /** Resolves a severity string to its status, defaulting to `nodata`. */
 export function severityStatus(severity: string): StatusOrNeutral {
   return SEVERITY_STATUS[severity] ?? "nodata";
-}
-
-/** Text colour class (Porcelain status token) for an incident severity. */
-export function severityPillClass(severity: string): string {
-  return statusKindStyles[severityStatus(severity)].text;
 }

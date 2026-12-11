@@ -103,7 +103,7 @@ export function MutePatternDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={close} disabled={isPending}>
+          <Button variant="secondary" onClick={close} disabled={isPending}>
             Cancel
           </Button>
           <Button

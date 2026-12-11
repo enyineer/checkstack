@@ -66,10 +66,3 @@ export function getProviderConfigExtension(
 export function hasProviderConfigExtension(providerId: string): boolean {
   return registeredExtensions.has(providerId);
 }
-
-/**
- * Get all registered provider config extensions.
- */
-export function getAllProviderConfigExtensions(): ProviderConfigExtension[] {
-  return [...registeredExtensions.values()];
-}

@@ -51,7 +51,7 @@ export const CapabilityMatrix: React.FC<CapabilityMatrixProps> = ({
           <section
             key={section.pluginId}
             aria-label={section.title}
-            className="rounded-[var(--d-card-r)] border border-border bg-card"
+            className="rounded-lg border border-border bg-card"
           >
             <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
               <div className="flex items-baseline gap-2">

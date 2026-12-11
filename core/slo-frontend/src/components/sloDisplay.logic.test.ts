@@ -6,7 +6,6 @@ import {
   classifyStreak,
   consumedBarWidthPercent,
   formatDowntimeDuration,
-  presentSloStatus,
   remainingBudgetPercent,
 } from "./sloDisplay.logic";
 
@@ -100,27 +99,6 @@ describe("classifySloStatus", () => {
       classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 20.1 }),
     ).toBe("healthy");
     expect(classifySloStatus(healthy)).toBe("healthy");
-  });
-});
-
-describe("presentSloStatus", () => {
-  test("maps each tier to its label + status kind", () => {
-    expect(presentSloStatus({ tier: "breaching" })).toEqual({
-      label: "Breaching",
-      status: "down",
-    });
-    expect(presentSloStatus({ tier: "degraded" })).toEqual({
-      label: "Degraded",
-      status: "degraded",
-    });
-    expect(presentSloStatus({ tier: "at-risk" })).toEqual({
-      label: "At risk",
-      status: "degraded",
-    });
-    expect(presentSloStatus({ tier: "healthy" })).toEqual({
-      label: "Healthy",
-      status: "up",
-    });
   });
 });
 

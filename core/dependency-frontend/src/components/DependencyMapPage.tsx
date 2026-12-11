@@ -507,7 +507,7 @@ function DependencyMapContent() {
   }
 
   return (
-    <div className="flex-1 min-h-0 rounded-[var(--d-card-r)] border border-border overflow-hidden bg-surface-inset">
+    <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-surface-inset">
       <ReactFlow<SystemNode, DependencyEdge>
         nodes={nodes}
         edges={edges}
@@ -577,7 +577,7 @@ function DependencyMapContent() {
           )}
           {isAuthenticated && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={handleSave}
               disabled={saveMutation.isPending || !hasUnsaved}
@@ -588,7 +588,7 @@ function DependencyMapContent() {
             </Button>
           )}
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => {
               void refetchDeps();
@@ -601,7 +601,7 @@ function DependencyMapContent() {
             Refresh
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => fitView({ padding: 0.3 })}
             className="bg-card"
@@ -610,7 +610,7 @@ function DependencyMapContent() {
             Fit
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={handleCenterOnSelection}
             disabled={!selectedNodeId}
@@ -627,7 +627,7 @@ function DependencyMapContent() {
             Center on box
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={handleResetLayout}
             title="Re-arrange every box with the automatic layered layout"

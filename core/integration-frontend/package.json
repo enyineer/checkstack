@@ -19,8 +19,6 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/integration-common": "workspace:*",
-    "@checkstack/signal-frontend": "workspace:*",
-    "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.17.0",
     "react": "19.2.7",

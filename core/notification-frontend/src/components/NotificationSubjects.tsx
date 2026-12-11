@@ -57,7 +57,7 @@ export function NotificationSubjects({
           <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="h-6 px-2 text-xs"
             >

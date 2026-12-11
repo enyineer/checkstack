@@ -223,7 +223,7 @@ export function UserChannelCard({
           {requiresOAuth &&
             (isLinked ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void handleDisconnect()}
                 disabled={saving || connecting}
@@ -255,7 +255,7 @@ export function UserChannelCard({
           {/* Enable/Disable toggle */}
           {canEnable() && (
             <Button
-              variant={localEnabled ? "primary" : "outline"}
+              variant={localEnabled ? "primary" : "secondary"}
               size="sm"
               onClick={() => void handleToggle()}
               disabled={saving}

@@ -22,7 +22,6 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/tips-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/triage-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",

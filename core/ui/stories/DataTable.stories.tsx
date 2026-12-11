@@ -43,8 +43,8 @@ const services: Service[] = [
 ];
 
 const statusVariant = {
-  healthy: "success",
-  degraded: "warning",
+  healthy: "secondary",
+  degraded: "outline",
   down: "destructive",
 } as const;
 

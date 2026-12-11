@@ -431,10 +431,3 @@ export const GROUP_MODE_HINTS: Record<GroupMode, string> = {
   any: "at least one rule must hold",
   none: "no rule may hold",
 };
-
-/** Number of rules in the set (group members counted). */
-export function countRules(items: ReadonlyArray<AssertionItemInput>): number {
-  let count = 0;
-  for (const item of items) count += isGroupInput(item) ? item.rules.length : 1;
-  return count;
-}

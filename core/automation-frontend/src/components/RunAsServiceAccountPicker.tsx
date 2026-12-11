@@ -126,7 +126,7 @@ export const RunAsServiceAccountPicker: React.FC<
           actions={
             <>
               <Link to={APPLICATIONS_ADMIN_ROUTE}>
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="secondary">
                   Open Applications admin
                 </Button>
               </Link>

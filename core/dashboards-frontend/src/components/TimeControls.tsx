@@ -104,7 +104,7 @@ export const TimeRangePicker: React.FC<{
     <div className="flex items-center">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-2 rounded-r-none">
+          <Button variant="secondary" size="sm" className="gap-2 rounded-r-none">
             <Clock className="h-4 w-4 text-muted-foreground" />
             <span className="max-w-[18rem] truncate">
               {rangeLabel({ range, resolved })}
@@ -151,7 +151,7 @@ export const TimeRangePicker: React.FC<{
       </Popover>
       <Tooltip content="Zoom out (2x)">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           aria-label="Zoom out time range"
           className="-ml-px rounded-l-none px-2"
@@ -178,7 +178,7 @@ export const RefreshPicker: React.FC<{
     <div className="flex items-center">
       <Tooltip content="Refresh dashboard">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           aria-label="Refresh dashboard"
           className="rounded-r-none px-2"
@@ -192,7 +192,7 @@ export const RefreshPicker: React.FC<{
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             aria-label="Auto refresh interval"
             className={cn(

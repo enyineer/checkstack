@@ -110,7 +110,7 @@ function FieldRuleEditor({
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={
             disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS

@@ -222,7 +222,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
 
         <FormError>{saveError}</FormError>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={updateMutation.isPending}>

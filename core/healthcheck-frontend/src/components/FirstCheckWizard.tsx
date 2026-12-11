@@ -342,7 +342,7 @@ export function FirstCheckWizard({ open, onOpenChange }: FirstCheckWizardProps) 
           )}
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               if (choice) void createAndStart(choice.strategy);
             }}

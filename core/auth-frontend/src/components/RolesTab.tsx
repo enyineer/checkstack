@@ -196,7 +196,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             {presets.map((role) => (
               <li
                 key={role.id}
-                className="flex flex-col gap-2 rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-card p-[var(--d-pad)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -223,7 +223,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                   </span>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={!canCreate.allowed || catalog === undefined}
                     onClick={() => open("clone", role)}
@@ -277,7 +277,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               </p>
             }
             renderMobileCard={(role) => (
-              <div className="rounded-[var(--d-card-r)] border border-border bg-card p-[var(--d-pad)]">
+              <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-foreground">
@@ -333,7 +333,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                 </span>
                 . Choose what they see in Guest access.
               </p>
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="secondary" size="sm">
                 <Link
                   to={resolveRoute(authRoutes.routes.accessSection, {
                     section: "guests",

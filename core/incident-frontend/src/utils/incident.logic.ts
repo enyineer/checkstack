@@ -46,26 +46,6 @@ export type IncidentFormValidation =
   | { ok: true }
   | { ok: false; error: string };
 
-/**
- * Validate the incident editor: a non-blank (trimmed) title and at least one
- * affected system, checked in that order (title first).
- */
-export function validateIncidentForm({
-  title,
-  selectedSystemCount,
-}: {
-  title: string;
-  selectedSystemCount: number;
-}): IncidentFormValidation {
-  if (!title.trim()) {
-    return { ok: false, error: "Title is required" };
-  }
-  if (selectedSystemCount === 0) {
-    return { ok: false, error: "At least one system must be selected" };
-  }
-  return { ok: true };
-}
-
 /** The fields of the incident editor that carry inline validation. */
 export type IncidentFieldKey = "title" | "systems";
 

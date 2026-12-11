@@ -6,7 +6,6 @@ import {
   appendRule,
   canAddItem,
   collectIds,
-  countRules,
   duplicateAt,
   ensureIds,
   groupTargets,
@@ -85,8 +84,6 @@ describe("adding", () => {
     expect("severity" in group.rules[0]!).toBe(false);
     items = appendMember({ items, index: 1, rule: { id: "c", field: "x", operator: "exists" } });
     expect(ids(items)).toEqual(["a", "group-1[b,c]"]);
-    items = appendRule({ items, rule: { id: "d", field: "x", operator: "exists" } });
-    expect(countRules(items)).toBe(4);
   });
 
   it("respects the set and group limits", () => {

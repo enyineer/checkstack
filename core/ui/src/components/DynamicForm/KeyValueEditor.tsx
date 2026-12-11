@@ -160,7 +160,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
       ))}
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={handleAdd}
         className="h-8 gap-1"

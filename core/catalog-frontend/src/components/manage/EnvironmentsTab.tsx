@@ -362,7 +362,7 @@ export function EnvironmentsTab(
             resource="environments"
             description="No environments match the current search."
             actions={
-              <Button variant="outline" onClick={props.onClearFilters}>
+              <Button variant="secondary" onClick={props.onClearFilters}>
                 Clear filters
               </Button>
             }

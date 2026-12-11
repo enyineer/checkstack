@@ -405,7 +405,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             resource="groups"
             description="No groups match the current search."
             actions={
-              <Button variant="outline" onClick={props.onClearFilters}>
+              <Button variant="secondary" onClick={props.onClearFilters}>
                 Clear filters
               </Button>
             }

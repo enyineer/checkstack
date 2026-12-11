@@ -60,44 +60,11 @@ export function ageText({
   return `${Math.floor(ms / DAY_MS)}d`;
 }
 
-/** "for 34 min" / "for 3 h" / "for 2 d"; empty when the start is unknown. */
-export function durationText({
-  since,
-  now,
-}: {
-  since: string | null;
-  now: Date;
-}): string {
-  if (!since) return "";
-  const ms = elapsedMs({ since, now });
-  if (ms === null) return "";
-  if (ms < MINUTE_MS) return "for less than a minute";
-  if (ms < HOUR_MS) return `for ${Math.floor(ms / MINUTE_MS)} min`;
-  if (ms < 2 * DAY_MS) return `for ${Math.floor(ms / HOUR_MS)} h`;
-  return `for ${Math.floor(ms / DAY_MS)} d`;
-}
-
 /** The state word of a group: the status word, or the severity when neutral. */
 export function groupStateWord({ group }: { group: TriageGroup }): string {
   return group.status
     ? STATUS_WORD[group.status]
     : SEVERITY_WORD[group.worstSeverity];
-}
-
-/** "Down for 34 min · Payments" (parts that are unknown are left out). */
-export function groupMetaText({
-  group,
-  now,
-}: {
-  group: TriageGroup;
-  now: Date;
-}): string {
-  const state = [groupStateWord({ group }), durationText({ since: group.since, now })]
-    .filter((part) => part.length > 0)
-    .join(" ");
-  return [state, group.ownerTeam?.name]
-    .filter((part): part is string => !!part && part.length > 0)
-    .join(" · ");
 }
 
 /** `1 alert` / `18 alerts`; strips a plural "s" for one. */

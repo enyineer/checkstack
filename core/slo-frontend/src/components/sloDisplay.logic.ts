@@ -1,5 +1,4 @@
 import type { StatusKind } from "@checkstack/common";
-import type { SloStatusTier } from "@checkstack/slo-common";
 /**
  * Pure, DOM-free display helpers for the SLO dashboard components.
  *
@@ -78,34 +77,9 @@ export {
   type SloStatusTier,
 } from "@checkstack/slo-common";
 
-/** Threshold (in % budget remaining) below which a healthy SLO reads "at risk". */
-export const AT_RISK_BUDGET_REMAINING_PERCENT = 20;
-
 export interface SloStatusPresentation {
   label: string;
   status: Extract<StatusKind, "up" | "degraded" | "down">;
-}
-
-/** Map an {@link SloStatusTier} to its human label + status kind. */
-export function presentSloStatus({
-  tier,
-}: {
-  tier: SloStatusTier;
-}): SloStatusPresentation {
-  switch (tier) {
-    case "breaching": {
-      return { label: "Breaching", status: "down" };
-    }
-    case "degraded": {
-      return { label: "Degraded", status: "degraded" };
-    }
-    case "at-risk": {
-      return { label: "At risk", status: "degraded" };
-    }
-    default: {
-      return { label: "Healthy", status: "up" };
-    }
-  }
 }
 
 /** Streak heat tier, escalating at the 7 / 30 / 90 consecutive-day marks. */

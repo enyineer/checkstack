@@ -2,7 +2,9 @@
  * PURE logic of the "global-only read fired with a plain `useQuery`" guard.
  *
  * A procedure whose rule is global-only (`instanceAccess: { by: "global" }`)
- * answers a caller without that rule with a 403, every time. A frontend that
+ * answers a caller without that rule with a 403, every time; a type-scoped one
+ * (`{ by: "type" }`) does the same to a caller with neither the rule nor any
+ * grant of the type. A frontend that
  * reads it with a plain `client.proc.useQuery(...)` and no `enabled` fires that
  * guaranteed 403 for every team-scoped user (team grants, no global rule): the
  * 1.0 browser verification found it for the anomaly feed, environments,
@@ -46,6 +48,7 @@ export function findPlainGlobalQueries({
     set.add(procedure);
     byApi.set(api, set);
   }
+  const seen = new Set<number>();
   const binding = /\b(?:const|let)\s+(\w+)\s*=\s*usePluginClient\(\s*(\w+)\s*\)/g;
   for (const match of source.matchAll(binding)) {
     const [, client, api] = match;
@@ -54,9 +57,12 @@ export function findPlainGlobalQueries({
     const call = new RegExp(String.raw`\b${escape(client)}\.(\w+)\.useQuery\(`, "g");
     for (const hit of source.matchAll(call)) {
       const procedure = hit[1]!;
-      if (!names.has(procedure)) continue;
+      // Two bindings of the same client name (one per component) match the
+      // same call twice; report each call once.
+      if (!names.has(procedure) || seen.has(hit.index!)) continue;
       const args = callArguments({ source, openParen: hit.index! + hit[0].length - 1 });
       if (/\benabled\b/.test(args)) continue;
+      seen.add(hit.index!);
       offenders.push({
         file,
         line: source.slice(0, hit.index).split("\n").length,

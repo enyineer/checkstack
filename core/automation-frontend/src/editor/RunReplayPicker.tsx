@@ -12,7 +12,6 @@ import {
   cn,
 } from "@checkstack/ui";
 import { AutomationApi } from "@checkstack/automation-common";
-import { extractErrorMessage } from "@checkstack/common";
 import { useAutomationRegistry } from "./registry-context";
 import {
   buildRunOptions,
@@ -132,8 +131,3 @@ export const ExampleDataBar: React.FC = () => {
  * whenever the shared choice changes.
  */
 export const RunReplayPicker: React.FC = () => <ExampleDataPicker compact />;
-
-/** Format a replay-load error for surfacing in the panel. */
-export function formatReplayError(error: unknown): string {
-  return `Failed to load run scope: ${extractErrorMessage(error)}`;
-}

@@ -20,7 +20,6 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
-    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@tanstack/react-query": "^5.100.14",
     "lucide-react": "^1.17.0",

@@ -165,16 +165,3 @@ export async function executeSavePlan({
   }
   return { configurationId: id, results, aborted: false };
 }
-
-/** "Check saved. Payments API: saved. Billing: you cannot change this system." */
-export function describeSaveOutcome(outcome: SaveOutcome): string {
-  return outcome.results
-    .map((result) =>
-      result.ok
-        ? result.key === "config"
-          ? `${result.label} saved.`
-          : `${result.label}: saved.`
-        : `${result.label}: ${result.message ?? "failed"}.`,
-    )
-    .join(" ");
-}

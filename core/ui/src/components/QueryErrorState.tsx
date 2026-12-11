@@ -52,7 +52,7 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
         <AlertDescription>{message}</AlertDescription>
       </AlertContent>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={onRetry}
         className="shrink-0"

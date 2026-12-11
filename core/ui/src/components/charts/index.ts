@@ -36,10 +36,6 @@ export {
 export { nextHiddenSet, downsampleM4 } from "./multi-series.logic";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export {
-  RequestWaterfall,
-  type RequestWaterfallProps,
-} from "./RequestWaterfall";
-export {
   TraceWaterfall,
   type TraceWaterfallProps,
   type WaterfallSpan,
@@ -97,10 +93,6 @@ export {
   projectSeries,
   toPolylineSegments,
   toAreaPaths,
-  layoutWaterfall,
-  summarizeRibbon,
-  clampFraction,
-  semicircleGauge,
   downsampleStacked,
   stackFractions,
   pickTickFormat,
@@ -115,13 +107,8 @@ export {
   type SeriesPoint,
   type Range,
   type PlotBox,
-  type WaterfallPhase,
-  type LaidOutPhase,
-  type WaterfallLayout,
   type RibbonStatus,
   type RibbonCell,
-  type RibbonSummary,
-  type GaugeArc,
   type StackTone,
   type StackedBucket,
   type StackedBar,

@@ -11,9 +11,6 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../gitops-common"
-    },
-    {
       "path": "../gitops-frontend"
     },
     {
@@ -30,9 +27,6 @@
     },
     {
       "path": "../satellite-common"
-    },
-    {
-      "path": "../signal-frontend"
     },
     {
       "path": "../test-utils-frontend"

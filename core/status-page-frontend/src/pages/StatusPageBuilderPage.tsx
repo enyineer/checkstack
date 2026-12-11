@@ -19,7 +19,8 @@ import {
   withToast,
   QueryErrorState,
   useConfirm,
-  SystemMultiSelect,
+  ResourcePicker,
+  useLocalResourceSource,
   SchemaForm,
   Alert,
   AlertDescription,
@@ -528,7 +529,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     error,
     refetch,
   } = client.getStatusPage.useQuery({ id }, { gcTime: 0 });
-  const { data: widgetTypesData } = client.listWidgetTypes.useQuery({});
+  const { data: widgetTypesData } = client.listWidgetTypes.useGatedQuery({});
   // Systems / groups / environments come from whichever plugin contributes
   // them (the catalog) through StatusPageScopeSourceSlot.
   const {
@@ -537,6 +538,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     environments,
     systemAccess,
   } = useStatusPageScopeOptions();
+  const environmentSource = useLocalResourceSource({ items: environments });
   const widgetTypes = useMemo(
     () => widgetTypesData?.widgetTypes ?? [],
     [widgetTypesData],
@@ -834,7 +836,7 @@ export const StatusPageBuilderPage: React.FC = () => {
             </Button>
             {page.published && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => unpublishMutation.mutate({ id })}
                 disabled={busy}
@@ -843,7 +845,7 @@ export const StatusPageBuilderPage: React.FC = () => {
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={save}
               disabled={busy || !dirty}
@@ -957,7 +959,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label id="status-page-environments-label">
+                  <Label htmlFor="status-page-environments">
                     Visible environments
                   </Label>
                   <p className="text-xs text-muted-foreground">
@@ -966,18 +968,18 @@ export const StatusPageBuilderPage: React.FC = () => {
                     systems in the selected environments (a system in several
                     environments appears when any of them is shown).
                   </p>
-                  <SystemMultiSelect
-                    systems={environments}
-                    selectedIds={publishedEnvironmentIds}
-                    onChange={setPublishedEnvironmentIds}
-                    labelledBy="status-page-environments-label"
-                    searchPlaceholder="Search environments…"
-                    emptyText="No environments defined"
-                    countLabel={(n) =>
-                      n === 0
-                        ? "All environments"
-                        : `${n} environment(s) selected`
+                  <ResourcePicker
+                    id="status-page-environments"
+                    multiple
+                    noun="environment"
+                    value={publishedEnvironmentIds}
+                    onChange={(next) =>
+                      setPublishedEnvironmentIds(
+                        Array.isArray(next) ? next : next ? [next] : [],
+                      )
                     }
+                    search={environmentSource.search}
+                    resolveSelected={environmentSource.resolveSelected}
                   />
                 </div>
               </div>

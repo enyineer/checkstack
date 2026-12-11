@@ -141,7 +141,7 @@ function CreateTokenDialog({
             <Button onClick={() => close(false)}>Done</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={() => close(false)}>
+              <Button variant="secondary" onClick={() => close(false)}>
                 Cancel
               </Button>
               <Button
@@ -204,7 +204,7 @@ function TokenTable({
               <TableCell>
                 {token.status === "active" && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => onRevoke(token)}
                   >

@@ -22,8 +22,7 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "react": "19.2.7",
-    "lucide-react": "^1.17.0",
-    "react-router": "^8.5.1"
+    "lucide-react": "^1.17.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

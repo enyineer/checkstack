@@ -24,7 +24,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   onAvailabilityChange,
 }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data, isLoading } = client.listDashboards.useQuery({});
+  const { data, isLoading } = client.listDashboards.useGatedQuery({});
   const dashboards = useMemo(
     () =>
       (data?.dashboards ?? []).toSorted((a, b) => a.title.localeCompare(b.title)),

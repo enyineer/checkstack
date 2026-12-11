@@ -196,7 +196,7 @@ export function SeverityRulesSection({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() =>
@@ -281,7 +281,7 @@ export function SeverityRulesSection({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() =>

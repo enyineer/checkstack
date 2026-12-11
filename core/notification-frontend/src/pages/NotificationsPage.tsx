@@ -196,7 +196,7 @@ export const NotificationsPage = () => {
               onOpenChange={setFilterDropdownOpen}
             >
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   {filter === "all" ? "All" : "Unread"}{" "}
                   <ChevronDown className="h-4 w-4 ml-1" />
                 </Button>
@@ -229,7 +229,7 @@ export const NotificationsPage = () => {
               </PopoverContent>
             </Popover>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={handleMarkAllAsRead}
               disabled={markAllAsReadMutation.isPending}
@@ -426,7 +426,7 @@ export const NotificationsPage = () => {
         {total > pageSize && (
           <div className="flex items-center justify-center gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={page === 0}
               onClick={() => {
@@ -439,7 +439,7 @@ export const NotificationsPage = () => {
               Page {page + 1} of {Math.ceil(total / pageSize)}
             </span>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={(page + 1) * pageSize >= total}
               onClick={() => {

@@ -146,7 +146,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       className={cn(
-        "rounded-[var(--d-card-r)] border border-border bg-card",
+        "rounded-lg border border-border bg-card",
         className,
       )}
     >
@@ -156,7 +156,7 @@ export const StatTile: React.FC<StatTileProps> = ({
           onClick={onToggleExpand}
           aria-expanded={expanded}
           className={cn(
-            "block w-full rounded-[var(--d-card-r)] p-3 text-left",
+            "block w-full rounded-lg p-3 text-left",
             "hover:bg-surface-inset",
             focusRing,
             !isLowPower && "transition-colors",

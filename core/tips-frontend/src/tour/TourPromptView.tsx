@@ -27,7 +27,7 @@ export function TourPromptView({
       role="region"
       aria-label="New for you"
       className={cn(
-        "w-[22rem] max-w-[calc(100vw-2rem)] rounded-[var(--d-card-r)] border border-border bg-card p-3 shadow-float",
+        "w-[22rem] max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-card p-3 shadow-float",
         className,
       )}
     >

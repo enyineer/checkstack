@@ -95,7 +95,11 @@ describe("StreamSourcesSection: test and rotate controls", () => {
   });
 
   it("shows rotate to the holder of the credential rule", async () => {
-    const { queryByLabelText } = await renderSection({ rules: [CREDENTIAL] });
+    // The source types list is type-scoped (read rule or a grant of the type),
+    // so the credential admin also reads sources, as every real role does.
+    const { queryByLabelText } = await renderSection({
+      rules: [ruleId(telemetryAccess.read), CREDENTIAL],
+    });
     expect(queryByLabelText("Rotate webhook secret")).not.toBeNull();
   });
 });

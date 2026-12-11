@@ -146,7 +146,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
 
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => notify([...rows, { envName: "", secretName: "" }])}
         className="h-8 gap-1"

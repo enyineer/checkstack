@@ -138,7 +138,7 @@ export const SharingSection: React.FC<{
           <code className="min-w-0 flex-1 truncate rounded bg-card px-2 py-1 text-xs">{publicUrl}</code>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {

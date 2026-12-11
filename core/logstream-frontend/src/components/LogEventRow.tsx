@@ -88,7 +88,7 @@ export function LogEventRow({
 
           {canCreatePattern && onCreatePattern && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();

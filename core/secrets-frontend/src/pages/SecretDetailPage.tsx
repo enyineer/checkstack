@@ -83,10 +83,10 @@ const DetailContent: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const navigate = useNavigate();
 
-  const secretsQuery = client.listSecrets.useQuery();
+  const secretsQuery = client.listSecrets.useGatedQuery();
   // One call for this secret's usage (the same read the list batches).
-  const usageQuery = client.getSecretUsage.useQuery({ secretNames: [name] });
-  const backendQuery = client.getBackendConfig.useQuery();
+  const usageQuery = client.getSecretUsage.useGatedQuery({ secretNames: [name] });
+  const backendQuery = client.getBackendConfig.useGatedQuery();
 
   const secret: SecretListItem | undefined = React.useMemo(
     () => secretsQuery.data?.find((s) => s.name === name),
@@ -194,7 +194,7 @@ const DetailContent: React.FC = () => {
         ) : (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={markRotated.isPending}
             onClick={() => markRotated.mutate({ name })}
           >
@@ -204,7 +204,7 @@ const DetailContent: React.FC = () => {
         )}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => setPolicyOpen(true)}
         >
           <CalendarClock className="h-4 w-4" />

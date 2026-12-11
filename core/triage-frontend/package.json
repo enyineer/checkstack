@@ -23,7 +23,6 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/problems-frontend": "workspace:*",
-    "@checkstack/tips-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.17.0",

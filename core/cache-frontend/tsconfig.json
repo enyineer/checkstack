@@ -8,9 +8,6 @@
       "path": "../cache-common"
     },
     {
-      "path": "../common"
-    },
-    {
       "path": "../frontend-api"
     },
     {

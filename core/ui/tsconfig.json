@@ -5,7 +5,9 @@
     "src/components/CodeEditor/generated/stdlib-types.json",
     "src/components/CodeEditor/generated/builtin-modules.json",
     "scripts",
-    "tailwind-preset.d.ts"
+    "tailwind-preset.d.ts",
+    "stories",
+    ".storybook"
   ],
   "references": [
     {

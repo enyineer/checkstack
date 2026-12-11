@@ -189,7 +189,7 @@ const RunDetailContent: React.FC = () => {
             </span>
           )}
           {canEdit && (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="secondary" size="sm">
               <Link
                 to={debugInEditorHref({ automationId, runId })}
                 title="Open the editor with this run's data in every test tool"

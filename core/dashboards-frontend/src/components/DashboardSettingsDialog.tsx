@@ -157,7 +157,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
         <div className="flex gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {
@@ -171,7 +171,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {

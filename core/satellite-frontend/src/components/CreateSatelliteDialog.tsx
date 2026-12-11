@@ -148,7 +148,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   className="font-mono text-sm"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
                   onClick={() =>
                     void copyToClipboard(credentials.clientId, "Client ID")
@@ -169,7 +169,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   className="font-mono text-sm"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
                   onClick={() =>
                     void copyToClipboard(credentials.token, "Token")
@@ -277,7 +277,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
 
         <FormError>{saveError}</FormError>
         <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
+          <Button variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
           <Button onClick={() => handleSubmit()} disabled={createMutation.isPending}>

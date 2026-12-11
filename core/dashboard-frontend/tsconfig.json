@@ -17,12 +17,6 @@
       "path": "../catalog-frontend"
     },
     {
-      "path": "../command-common"
-    },
-    {
-      "path": "../command-frontend"
-    },
-    {
       "path": "../common"
     },
     {
@@ -36,9 +30,6 @@
     },
     {
       "path": "../maintenance-common"
-    },
-    {
-      "path": "../notification-common"
     },
     {
       "path": "../queue-frontend"

@@ -8,7 +8,7 @@ import { CardContent, CardHeader, CardTitle } from "../Card";
  * flat (opaque surface + 1px border, no gradient or shadow) on every device.
  */
 export function chartCardChromeClass(): string {
-  return "overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card";
+  return "overflow-hidden rounded-lg border border-border bg-card";
 }
 
 export interface ChartCardProps {

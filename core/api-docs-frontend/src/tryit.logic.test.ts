@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatResponseBody, parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./tryit.logic";
+import { parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./tryit.logic";
 
 const read = {
   id: "catalog.listSystems",
@@ -63,15 +63,6 @@ describe("planTryIt", () => {
     const bad = planTryIt({ endpoint: read, availability: yes, inputText: "{" });
     expect(bad.canSend).toBe(false);
     expect(bad.blockedReason).toContain("Fix the input");
-  });
-});
-
-describe("formatResponseBody", () => {
-  it("pretty-prints JSON and truncates long bodies", () => {
-    expect(formatResponseBody({ text: '{"a":1}' }).body).toBe('{\n  "a": 1\n}');
-    const long = formatResponseBody({ text: "x".repeat(50), max: 10 });
-    expect(long.truncated).toBe(true);
-    expect(long.body.length).toBeLessThan(20);
   });
 });
 

@@ -96,7 +96,7 @@ function SignalBindingRow({
   disabled?: boolean;
 }) {
   const client = usePluginClient(TelemetryApi);
-  const { data, isLoading } = client.listBindableStreams.useQuery({ signal });
+  const { data, isLoading } = client.listBindableStreams.useGatedQuery({ signal });
 
   const bindable = data?.streams ?? [];
   const options = buildStreamOptions({ bindable, selectedId, selectedName });

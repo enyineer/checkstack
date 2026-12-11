@@ -19,7 +19,7 @@ export const SocialProviderButton: React.FC<SocialProviderButtonProps> = ({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       className="w-full"
       onClick={onClick}
     >

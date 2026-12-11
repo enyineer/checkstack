@@ -263,7 +263,7 @@ export const DeliveryAttemptsSection = () => {
               {extractErrorMessage(error, "Unknown error")}
             </span>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 void refetch();
@@ -350,7 +350,7 @@ export const DeliveryAttemptsSection = () => {
       {total > PAGE_SIZE && (
         <div className="flex items-center justify-center gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={page === 0}
             onClick={() => {
@@ -363,7 +363,7 @@ export const DeliveryAttemptsSection = () => {
             Page {page + 1} of {pageCount}
           </span>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={(page + 1) * PAGE_SIZE >= total}
             onClick={() => {

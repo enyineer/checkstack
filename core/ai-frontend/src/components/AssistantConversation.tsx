@@ -718,7 +718,7 @@ export function AssistantConversation({
                   <Button
                     key={prompt}
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => setInput(prompt)}
                   >
                     {prompt}
@@ -760,7 +760,7 @@ export function AssistantConversation({
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 className="h-7 px-2"
                 disabled={streaming}
                 onClick={() => onAnswer(RESUME_PROMPT)}
@@ -881,7 +881,7 @@ export function AssistantConversation({
                 visible BEFORE choosing. */}
             {chatSkills.length > 0 && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="icon"
                 className={activeSkill ? "border-link text-link" : ""}
                 onClick={() => setSkillBrowserOpen(true)}
@@ -973,7 +973,7 @@ export function AssistantConversation({
             <CardContent className="flex flex-col gap-2 overflow-y-auto p-2">
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 className="w-full justify-start"
                 onClick={() => void startNewConversation()}
               >
@@ -1038,7 +1038,7 @@ export function AssistantConversation({
           <div className="max-h-[60vh] space-y-2 overflow-y-auto">
             {activeSkill && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="w-full justify-start"
                 onClick={() => applySkill()}

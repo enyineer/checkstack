@@ -49,7 +49,7 @@ export function StreamSourcesSection({
   const [addOpen, setAddOpen] = useState(false);
 
   const { data: typesData, isLoading: typesLoading } =
-    client.listSourceTypes.useQuery({ signal });
+    client.listSourceTypes.useGatedQuery({ signal });
   const { data: sourcesData, isLoading: sourcesLoading } =
     client.listSources.useQuery({ streamId, signal });
 

@@ -3,7 +3,6 @@ import type {
   RibbonStatus,
   SeriesPoint,
   StackedBucket,
-  WaterfallPhase,
 } from "../../src/components/charts";
 
 /**
@@ -76,16 +75,6 @@ export function sparkValues({
     Math.round(base + i * drift + (rand() - 0.5) * 2 * jitter),
   );
 }
-
-/** A realistic single-run request timing waterfall (Wait is the bottleneck). */
-export const sampleWaterfall: WaterfallPhase[] = [
-  { id: "dns", label: "DNS", durationMs: 12 },
-  { id: "tcp", label: "TCP", durationMs: 37 },
-  { id: "tls", label: "TLS", durationMs: 59 },
-  { id: "req", label: "Request", durationMs: 4 },
-  { id: "wait", label: "Wait (TTFB)", durationMs: 271 },
-  { id: "transfer", label: "Transfer", durationMs: 33 },
-];
 
 /**
  * Half-hour status-count buckets for the stacked timeline: mostly healthy,

@@ -3,7 +3,6 @@ import {
   buildCapabilityMatrix,
   describeLock,
   effectiveOf,
-  matrixTotals,
   sectionToggleState,
   setSectionSelection,
   toggleCapability,
@@ -80,7 +79,6 @@ describe("buildCapabilityMatrix", () => {
       initialEffective: NONE,
     });
     expect(rowOf(sections, "incident.manage").adminLevel).toBe(true);
-    expect(matrixTotals({ sections }).adminLevel).toBe(1);
   });
 
   it("blocks capabilities the admin does not hold, with the missing one named", () => {

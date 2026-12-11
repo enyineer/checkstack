@@ -421,7 +421,7 @@ const PanelEditorBody: React.FC<
                     />
                   ))}
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="gap-1.5"
                     onClick={addQuery}

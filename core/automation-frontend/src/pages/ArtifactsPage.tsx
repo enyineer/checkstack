@@ -155,7 +155,7 @@ const ArtifactsPageContent: React.FC = () => {
       actions={
         automationId && (
           <Link to={resolveRoute(automationRoutes.routes.edit, { automationId })}>
-            <Button variant="outline" size="sm">
+            <Button variant="secondary" size="sm">
               <ChevronLeft className="mr-1 h-4 w-4" />
               Back to automation
             </Button>
@@ -207,7 +207,7 @@ const ArtifactsPageContent: React.FC = () => {
             </div>
             {filters.key && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => setFilters({ ...filters, key: undefined })}
                 aria-label={`Clear the key filter ${keyLabel ?? ""}`.trim()}
@@ -238,7 +238,7 @@ const ArtifactsPageContent: React.FC = () => {
                   title="No artifacts match these filters"
                   description="Try another state or type."
                   actions={
-                    <Button variant="outline" onClick={() => setFilters({ state: "open" })}>
+                    <Button variant="secondary" onClick={() => setFilters({ state: "open" })}>
                       Show open artifacts
                     </Button>
                   }
@@ -273,7 +273,7 @@ const ArtifactsPageContent: React.FC = () => {
               {artifactsQuery.hasNextPage && (
                 <div className="flex justify-center border-t border-border p-3">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => void artifactsQuery.fetchNextPage()}
                     disabled={artifactsQuery.isFetchingNextPage}

@@ -146,7 +146,7 @@ export function Pagination({
       {/* Right side: Page navigation */}
       <div className="flex items-center gap-1">
         <Button
-          variant="outline"
+          variant="secondary"
           size="icon"
           className="h-8 w-8"
           onClick={() => onPageChange(page - 1)}
@@ -167,7 +167,7 @@ export function Pagination({
           ) : (
             <Button
               key={pageNum}
-              variant={pageNum === page ? "primary" : "outline"}
+              variant={pageNum === page ? "primary" : "secondary"}
               size="sm"
               className="h-8 w-8 p-0"
               onClick={() => onPageChange(pageNum)}
@@ -180,7 +180,7 @@ export function Pagination({
         )}
 
         <Button
-          variant="outline"
+          variant="secondary"
           size="icon"
           className="h-8 w-8"
           onClick={() => onPageChange(page + 1)}

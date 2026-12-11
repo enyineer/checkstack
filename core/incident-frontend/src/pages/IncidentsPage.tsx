@@ -655,7 +655,7 @@ const IncidentsPageContent: React.FC = () => {
               {selectedIds.size > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => void handleBulkResolve()}
                     disabled={resolvableSelected.length === 0}
@@ -664,7 +664,7 @@ const IncidentsPageContent: React.FC = () => {
                     Resolve
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => void handleBulkDelete()}
                     disabled={deletableSelected.length === 0}
@@ -724,7 +724,7 @@ const IncidentsPageContent: React.FC = () => {
                     }
                     actions={
                       canCreate ? (
-                        <Button variant="outline" onClick={handleCreate}>
+                        <Button variant="secondary" onClick={handleCreate}>
                           <Plus className="mr-2 h-4 w-4" />
                           Report incident manually
                         </Button>
@@ -739,7 +739,7 @@ const IncidentsPageContent: React.FC = () => {
                   title="No incidents match your filters"
                   description="Resolved incidents are hidden unless you ask for them."
                   actions={
-                    <Button variant="outline" onClick={filters.clear}>
+                    <Button variant="secondary" onClick={filters.clear}>
                       Clear filters
                     </Button>
                   }

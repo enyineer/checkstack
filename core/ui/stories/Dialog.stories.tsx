@@ -53,7 +53,7 @@ export const TopAnchored: Story = {
   render: () => (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline">Open top-anchored dialog</Button>
+        <Button variant="secondary">Open top-anchored dialog</Button>
       </DialogTrigger>
       <DialogContent anchor="top">
         <DialogHeader>
@@ -79,7 +79,7 @@ export const LargeSize: Story = {
   render: () => (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline">Open large dialog</Button>
+        <Button variant="secondary">Open large dialog</Button>
       </DialogTrigger>
       <DialogContent size="lg">
         <DialogHeader>

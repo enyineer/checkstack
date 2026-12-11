@@ -263,7 +263,7 @@ export const ThresholdsField: React.FC<{
             <span className="flex-1 text-xs text-muted-foreground">Base (below all steps)</span>
           </div>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="w-full"
             disabled={value.steps.length >= 10}

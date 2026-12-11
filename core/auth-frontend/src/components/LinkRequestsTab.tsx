@@ -201,7 +201,7 @@ export const LinkRequestsTab: React.FC = () => {
                 <>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={decidable.length === 0}
                     onClick={() =>
                       void decide({ ids: decidable, decision: "deny" })

@@ -4,6 +4,8 @@ import {
   appendPage,
   nextValue,
   removeValue,
+  resolveLocalResources,
+  searchLocalResources,
   selectedIds,
   selectedLabel,
 } from "./ResourcePicker.logic";
@@ -45,5 +47,40 @@ describe("ResourcePicker logic", () => {
   it("labels an unreadable selection by id", () => {
     expect(selectedLabel({ id: "x", name: null, accessible: false })).toBe("x");
     expect(selectedLabel({ id: "x", name: "Shop", accessible: true })).toBe("Shop");
+  });
+});
+
+describe("local resource source", () => {
+  const items = [
+    { id: "3", name: "system-10" },
+    { id: "1", name: "Billing" },
+    { id: "2", name: "system-2" },
+  ];
+
+  it("sorts by name, filters by a case-insensitive substring and pages", () => {
+    expect(searchLocalResources({ items, query: "", offset: 0 }).items.map((i) => i.id)).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+    expect(searchLocalResources({ items, query: " SYSTEM ", offset: 0 }).items.map((i) => i.id)).toEqual([
+      "2",
+      "3",
+    ]);
+    expect(searchLocalResources({ items, query: "", offset: 0, pageSize: 2 })).toEqual({
+      items: [items[1], items[2]],
+      hasMore: true,
+    });
+    expect(searchLocalResources({ items, query: "", offset: 2, pageSize: 2 })).toEqual({
+      items: [items[0]],
+      hasMore: false,
+    });
+  });
+
+  it("keeps a selected id that is no longer listed, marked inaccessible", () => {
+    expect(resolveLocalResources({ items, ids: ["1", "gone"] })).toEqual([
+      { id: "1", name: "Billing", accessible: true },
+      { id: "gone", name: null, accessible: false },
+    ]);
   });
 });

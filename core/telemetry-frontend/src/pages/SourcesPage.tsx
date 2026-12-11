@@ -74,7 +74,7 @@ export function SourcesPage() {
     refetch,
   } = client.listSources.useQuery({});
   const { data: typesData, isLoading: typesLoading } =
-    client.listSourceTypes.useQuery({});
+    client.listSourceTypes.useGatedQuery({});
 
   const sources = useMemo(() => sourcesData?.sources ?? [], [sourcesData]);
   const sourceTypes = useMemo(() => typesData?.sourceTypes ?? [], [typesData]);

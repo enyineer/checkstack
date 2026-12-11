@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { KindDescription } from "@checkstack/gitops-common";
 import {
-  countDocuments,
   exampleFileName,
   groupKinds,
   kindMatches,
@@ -60,9 +59,8 @@ describe("selection", () => {
 });
 
 describe("helpers", () => {
-  it("builds a file name and counts documents", () => {
+  it("builds a file name", () => {
     expect(exampleFileName({ kind: "SLO" })).toBe("slo.yaml");
     expect(exampleFileName({ kind: "HealthCheck" })).toBe("health-check.yaml");
-    expect(countDocuments({ yaml: "a: 1\n---\nb: 2\n---\n# only a comment\n" })).toBe(2);
   });
 });

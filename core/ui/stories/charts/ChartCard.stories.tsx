@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useState } from "react";
+import { useState } from "react";
 import { ChartCard, Sparkline } from "../../src/components/charts";
 import { Badge } from "../../src/components/Badge";
 import { Input } from "../../src/components/Input";

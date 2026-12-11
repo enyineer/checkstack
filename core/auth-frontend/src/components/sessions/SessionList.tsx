@@ -59,7 +59,7 @@ const SessionRow: React.FC<{
         </div>
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => onRevoke(session)}
         disabled={revoking}

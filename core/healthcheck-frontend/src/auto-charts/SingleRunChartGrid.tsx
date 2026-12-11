@@ -213,7 +213,7 @@ function SingleValueTile({ field, value }: SingleValueTileProps) {
       const clamped = Math.min(100, Math.max(0, numValue));
       const unit = field.unit ?? "%";
       return (
-        <div className="rounded-[var(--d-card-r)] border border-border bg-card p-3">
+        <div className="rounded-lg border border-border bg-card p-3">
           <span className="block truncate text-xs text-muted-foreground">
             {field.label}
           </span>

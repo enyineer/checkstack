@@ -82,7 +82,7 @@ export const AnomalyFieldMuteList: React.FC<{
         {canMute && (
           <Button
             type="button"
-            variant={isSystemMuted ? "outline" : "primary"}
+            variant={isSystemMuted ? "secondary" : "primary"}
             size="sm"
             className="h-6 px-2 text-[11px] gap-1"
             disabled={isPending}

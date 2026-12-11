@@ -62,9 +62,9 @@ export default [checkstack.configs.recommended];
 
 ## Story coverage
 
-`bun run check:story-coverage` requires every exported React component under `core/ui/src/components` to be imported by a story in `core/ui/stories/`, or to be named after a story file (`Card.stories.tsx` covers `Card`). Components that intentionally have no story of their own (internal parts such as `DialogOverlay`, providers mounted by the Storybook preview) are listed with a reason in `core/ui/story-coverage-allowlist.json`.
+`bun run check:story-coverage` requires every exported React component under `core/ui/src/components` to be imported by a story in `core/ui/stories/`, or to be named after a story file (`Card.stories.tsx` covers `Card`). There is no allowlist: an internal part (a field renderer, a sub-part of `Select`) gets a story of its own that renders it, and a part used only inside its own module is not exported at all.
 
-The check also fails on stale allowlist entries, so the list only shrinks. For a new component, write the story instead of adding an entry:
+Stories are typechecked with the rest of the code: every package that ships a `stories/` folder lists it in its tsconfig `include` (`core/ui` also lists `.storybook`), so `bun run typecheck` fails when a story uses a prop, variant or export that no longer exists. `scripts/stories-typechecked.test.ts` fails when a package leaves its stories out. For a new component, write the story:
 
 ```tsx
 // core/ui/stories/StatusGlyph.stories.tsx

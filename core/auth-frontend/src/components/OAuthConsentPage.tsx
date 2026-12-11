@@ -179,7 +179,7 @@ export const OAuthConsentPage = () => {
         </CardContent>
         <CardFooter className="flex gap-3">
           <Button
-            variant="outline"
+            variant="secondary"
             className="flex-1"
             disabled={loading !== undefined}
             onClick={() => submit(false)}

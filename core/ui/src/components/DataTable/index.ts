@@ -3,7 +3,6 @@ export { DataTableFilterBar } from "./DataTableFilterBar";
 export type { DataTableColumn, DataTableProps } from "./types";
 export {
   compareSortValues,
-  filterRows,
   rowMatchesSearch,
   toSortValue,
   type SortValue,

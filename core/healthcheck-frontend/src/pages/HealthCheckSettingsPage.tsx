@@ -25,7 +25,7 @@ export function HealthCheckSettingsPage() {
 function NotificationDefaultsSection() {
   const client = usePluginClient(HealthCheckApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = client.getPlatformNotificationDefaults.useQuery(
+  const { data: fetched } = client.getPlatformNotificationDefaults.useGatedQuery(
     undefined,
     { gcTime: 0 },
   );

@@ -50,7 +50,7 @@ export function TipsSettingsSection(): React.ReactElement {
         <div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={isResetting}
             onClick={() => {
               resetAll();

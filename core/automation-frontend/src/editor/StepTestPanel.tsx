@@ -85,7 +85,7 @@ export const StepTestPanel: React.FC<{
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={!parsed.ok || mutation.isPending}
           onClick={() => {
             setConfirming(false);
@@ -96,7 +96,7 @@ export const StepTestPanel: React.FC<{
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={!parsed.ok || mutation.isPending || !supportsDryRun}
           title={supportsDryRun ? undefined : "This action cannot simulate itself"}
           onClick={() => {
@@ -108,7 +108,7 @@ export const StepTestPanel: React.FC<{
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={!parsed.ok || mutation.isPending}
           onClick={() => {
             // Show exactly what would be sent before offering the real run.

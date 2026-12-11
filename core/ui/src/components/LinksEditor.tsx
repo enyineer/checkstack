@@ -266,7 +266,7 @@ export function LinksEditor<T extends HotLink>({
                   )}
                   <div className="flex gap-2 justify-end">
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onClick={cancelEdit}
                       disabled={busy}

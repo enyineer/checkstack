@@ -89,7 +89,7 @@ export function AnomalySettingsForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
+      <div className="flex items-center justify-between rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
         <div className="space-y-0.5">
           <Label className="text-base font-medium">{copy.enabledLabel}</Label>
           <div className="text-sm text-muted-foreground">
@@ -108,7 +108,7 @@ export function AnomalySettingsForm({
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 rounded-[var(--d-card-r)] border border-border/70 bg-card p-[var(--d-pad)]">
+      <div className="grid gap-6 md:grid-cols-2 rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
         <div className="space-y-2">
           <Label htmlFor="baselineWindow" className="text-sm font-medium">
             Baseline window

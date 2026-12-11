@@ -324,7 +324,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                 {newSecretDialog.secret}
               </code>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   void navigator.clipboard.writeText(newSecretDialog.secret);

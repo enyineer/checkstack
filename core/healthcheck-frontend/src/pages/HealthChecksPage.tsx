@@ -560,7 +560,7 @@ const HealthChecksPageContent = ({
                 description="No health checks match the current search or filters."
                 actions={
                   filters.active ? (
-                    <Button variant="outline" onClick={filters.clear}>
+                    <Button variant="secondary" onClick={filters.clear}>
                       Clear filters
                     </Button>
                   ) : undefined

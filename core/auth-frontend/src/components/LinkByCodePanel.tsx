@@ -124,7 +124,7 @@ export const LinkByCodePanel: React.FC<{
       )}
 
       <Button
-        variant={openChannel ? "outline" : "primary"}
+        variant={openChannel ? "secondary" : "primary"}
         onClick={send}
         disabled={!channelId || sendMutation.isPending}
       >

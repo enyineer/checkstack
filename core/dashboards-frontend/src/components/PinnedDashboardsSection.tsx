@@ -23,7 +23,7 @@ import { PinDashboardsDialog } from "./PinDashboardsDialog";
 /** The grid of one pinned dashboard (loaded on its own, read-only). */
 const PinnedDashboardBody: React.FC<{ id: string }> = ({ id }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data: dashboard, isLoading } = client.getDashboard.useQuery({ id });
+  const { data: dashboard, isLoading } = client.getDashboard.useGatedQuery({ id });
   if (isLoading) return <Skeleton className="h-48 w-full" />;
   if (!dashboard) {
     return (
@@ -184,7 +184,7 @@ export const PinnedDashboardsSection: React.FC = () => {
             )}
             {home.canSetGlobal && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="gap-1.5"
                 onClick={() => setGlobalOpen(true)}
@@ -228,7 +228,7 @@ export const PinnedDashboardsSection: React.FC = () => {
           ))}
           {editable && canBrowse && canAddPins({ ids }) && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="gap-1.5"
               onClick={() => setPickerOpen(true)}

@@ -52,7 +52,7 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
   const client = usePluginClient(TracestreamApi);
   // Shared, long-cached gate: no readable/creatable trace stream => no match is
   // ever possible, so skip the per-trace lookup entirely.
-  const { data: pickerStreams } = client.listStreamsForPicker.useQuery(
+  const { data: pickerStreams } = client.listStreamsForPicker.useGatedQuery(
     {},
     { staleTime: STREAM_PROBE_STALE_MS },
   );
@@ -69,7 +69,7 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
   if (matches.length === 1) {
     const match = matches[0];
     return (
-      <Button asChild variant="outline" size="sm">
+      <Button asChild variant="secondary" size="sm">
         <Link to={signalsHref({ match, traceId })}>
           <Waypoints className="mr-1.5 h-4 w-4" />
           View trace
@@ -82,7 +82,7 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground">View trace in</span>
       {matches.map((match) => (
-        <Button key={match.id} asChild variant="outline" size="sm">
+        <Button key={match.id} asChild variant="secondary" size="sm">
           <Link to={signalsHref({ match, traceId })}>
             <Waypoints className="mr-1.5 h-4 w-4" />
             {match.streamName}

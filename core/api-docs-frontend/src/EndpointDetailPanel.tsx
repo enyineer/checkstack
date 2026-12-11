@@ -215,7 +215,7 @@ function TryIt({
         </Alert>
       ) : (
         <Button
-          variant={detail.effect === "read" ? "outline" : "primary"}
+          variant={detail.effect === "read" ? "secondary" : "primary"}
           size="sm"
           onClick={() => void onClick()}
           disabled={sending || !plan.canSend}

@@ -38,10 +38,3 @@ export function accessKindForUserType(userType?: string): AccessKind {
     }
   }
 }
-
-/**
- * Whether an endpoint is reachable via external application tokens.
- */
-export function isExternallyAccessible(userType?: string): boolean {
-  return userType === "authenticated" || userType === "public";
-}

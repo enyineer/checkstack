@@ -15,14 +15,14 @@ import { cn } from "../utils";
  * and gives the `checkstack/no-inline-detail-card-chrome` ESLint rule a single
  * sanctioned home to point authors at.
  *
- * Porcelain: `detailCardSurface` is a FLAT card - the detail-page radius
- * token (`--d-card-r`), a 1px border and the opaque card surface. No gradient,
+ * Porcelain: `detailCardSurface` is a FLAT card - the card radius
+ * (`rounded-lg`), a 1px border and the opaque card surface. No gradient,
  * no shadow (borders, not shadows). It carries its OWN opaque
  * background because the detail page paints a grid backdrop that a transparent
  * box would let bleed through (see the "opaque surfaces" code-style rule).
  */
 export const detailCardSurface =
-  "rounded-[var(--d-card-r)] border border-border bg-card";
+  "rounded-lg border border-border bg-card";
 
 export type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 

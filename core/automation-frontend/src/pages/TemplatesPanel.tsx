@@ -38,7 +38,7 @@ export const TemplatesPanel: React.FC = () => {
   // The page shows this tab only to callers who may create an automation
   // (`useProcedureAccess(createAutomation)`: global manage OR a team-derived
   // create grant), so the panel itself needs no further gate.
-  const query = client.listAutomationTemplates.useQuery();
+  const query = client.listAutomationTemplates.useGatedQuery();
 
   const startBlank = () =>
     navigate(resolveRoute(automationRoutes.routes.createBlank));
@@ -69,7 +69,7 @@ export const TemplatesPanel: React.FC = () => {
             </div>
           </div>
         </div>
-        <Button variant="outline" onClick={startBlank}>
+        <Button variant="secondary" onClick={startBlank}>
           Start blank
           <ArrowRight className="ml-1 h-4 w-4" />
         </Button>

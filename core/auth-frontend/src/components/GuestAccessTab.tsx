@@ -230,7 +230,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               {areas.map((area) => (
                 <li
                   key={area.pluginId}
-                  className="rounded-[var(--d-card-r)] border border-border bg-card p-3"
+                  className="rounded-lg border border-border bg-card p-3"
                 >
                   <p className="text-sm font-semibold text-foreground">
                     {area.title}
@@ -322,7 +322,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => setCustomOpen(false)}
                 >
                   Cancel
@@ -344,7 +344,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               </p>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={!canUpdate.allowed}
                 onClick={openCustom}
@@ -371,7 +371,7 @@ const GuestChoiceCard: React.FC<{
   onApply: () => void;
 }> = ({ id, title, description, current, disabled, onApply }) => (
   <div
-    className={`flex h-full flex-col gap-2 rounded-[var(--d-card-r)] border bg-card p-[var(--d-pad)] ${
+    className={`flex h-full flex-col gap-2 rounded-lg border bg-card p-[var(--d-pad)] ${
       current ? "border-border-strong" : "border-border"
     }`}
   >
@@ -384,7 +384,7 @@ const GuestChoiceCard: React.FC<{
       <Button
         type="button"
         size="sm"
-        variant={current ? "outline" : "primary"}
+        variant={current ? "secondary" : "primary"}
         disabled={disabled}
         onClick={onApply}
         aria-label={`${current ? "In use" : "Apply"}: ${title}`}

@@ -8,7 +8,7 @@ import { formatNumber } from "@checkstack/ui";
  */
 export function DashboardsLandingStat() {
   const client = usePluginClient(DashboardsApi);
-  const { data } = client.listDashboards.useQuery();
+  const { data } = client.listDashboards.useGatedQuery();
   if (!data) return null;
   const count = data.dashboards.length;
   return (

@@ -147,7 +147,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         </div>
         {canRespond && !isFormOpen && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => setShowUpdateForm(true)}
           >

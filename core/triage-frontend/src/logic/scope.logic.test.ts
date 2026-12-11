@@ -1,20 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
   emptyScopeText,
-  parseScope,
   scopeOptions,
   scopeSuffix,
 } from "./scope.logic";
-
-describe("parseScope", () => {
-  it("accepts the three scopes and nothing else", () => {
-    expect(parseScope({ value: "starred" })).toBe("starred");
-    expect(parseScope({ value: "teams" })).toBe("teams");
-    expect(parseScope({ value: "all" })).toBe("all");
-    expect(parseScope({ value: "mine" })).toBeUndefined();
-    expect(parseScope({ value: null })).toBeUndefined();
-  });
-});
 
 describe("scopeOptions", () => {
   it("lists all scopes in order while availability is unknown", () => {

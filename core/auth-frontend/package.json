@@ -25,7 +25,6 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "better-auth": "^1.7.7",
     "lucide-react": "^1.17.0",
@@ -34,6 +33,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@storybook/react": "^10.5.9",
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@playwright/test": "^1.60.0",

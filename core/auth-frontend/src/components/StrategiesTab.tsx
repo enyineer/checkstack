@@ -135,7 +135,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
       )}
       <div className="flex justify-end">
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={handleReloadAuth}
           disabled={!canManageStrategies || reloading}
           className="gap-2"

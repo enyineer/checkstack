@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
 import { StackedTimeline } from "../../src/components/charts";
 import { dailyStatusBuckets, stackedStatusBuckets } from "./sample-data";
 import { LowPowerScope } from "./LowPowerScope";

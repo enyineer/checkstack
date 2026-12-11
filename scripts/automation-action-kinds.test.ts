@@ -1,22 +1,26 @@
 /**
  * Guard: every action primitive the schema accepts is known to the engine
  * and to the editor. A new primitive (`set_subject` was one) must be added
- * to the backend's `detectActionKind` and to the editor's `ACTION_KINDS`,
- * `ACTION_KIND_META`, `makeEmptyAction` and `actionKindOf`; the editor's
- * card switch is not exhaustiveness-checked by the compiler, so a missing
- * kind would silently render no card.
+ * to the backend's `detectActionKind` and to the editor's `ACTION_KIND_META`
+ * (a `Record<ActionKind, ...>`, so its keys are the editor's kinds),
+ * `makeEmptyAction` and `actionKindOf`; the editor's card switch is not
+ * exhaustiveness-checked by the compiler, so a missing kind would silently
+ * render no card.
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { ActionSchema } from "../core/automation-common/src/index.ts";
 import { detectActionKind } from "../core/automation-backend/src/dispatch/action-kind.ts";
 import {
-  ACTION_KINDS,
   ACTION_KIND_META,
   actionKindOf,
   makeEmptyAction,
+  type ActionKind,
 } from "../core/automation-frontend/src/editor/action-helpers.ts";
 import { summarizeAction } from "../core/automation-frontend/src/editor/item-summary.ts";
+
+/** The editor's action kinds: the keys of its exhaustive kind metadata. */
+const ACTION_KINDS = Object.keys(ACTION_KIND_META) as ActionKind[];
 
 /** Keys every action variant shares (not discriminators). */
 const SHARED = new Set(["id", "description", "enabled", "continue_on_error", "config", "else"]);

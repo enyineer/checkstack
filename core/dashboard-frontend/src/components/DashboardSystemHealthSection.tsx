@@ -178,7 +178,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
             title={filterEmptyTitle(activeTone)}
             description="Nothing matches this filter right now. Clear it to see everything that needs attention."
             actions={
-              <Button variant="outline" onClick={() => setActiveTone(null)}>
+              <Button variant="secondary" onClick={() => setActiveTone(null)}>
                 Show all
               </Button>
             }

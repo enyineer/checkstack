@@ -165,8 +165,6 @@ resolveRoute(catalogRoutes.routes.systemDetail, { systemId: "abc-123" });
 
 `resolveRoute` returns the mounted `fullPath` with params filled whole-segment. Backends use the same call for links they put in notifications or redirects (for example the notification OAuth callback lands on `resolveRoute(notificationRoutes.routes.settings)`).
 
-Inside React you can also use the `usePluginRoute()` hook, which additionally resolves a route by id string through the registry.
-
 ## Legacy URLs
 
 Old URLs keep working through client-side redirects that the shell registers before its catch-all route. The redirect uses `replace`, so the old URL does not stay in history, and it preserves the query string and hash.

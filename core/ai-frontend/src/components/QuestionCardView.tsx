@@ -38,7 +38,7 @@ export function QuestionCardView({
             key={option.value}
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={disabled}
             onClick={() => onAnswer(option.value)}
           >

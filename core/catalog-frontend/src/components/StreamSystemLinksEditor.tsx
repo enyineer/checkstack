@@ -1,13 +1,16 @@
 import { useMemo } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { SystemMultiSelect, Label, Button } from "@checkstack/ui";
+import { Label, Button } from "@checkstack/ui";
 import { Plus } from "lucide-react";
 import {
   CatalogApi,
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { useManageableResources } from "@checkstack/auth-frontend";
+import {
+  ScopedResourcePicker,
+  useManageableResources,
+} from "@checkstack/auth-frontend";
 import {
   matchSuggestions,
   DEFAULT_SUGGESTION_CAP,
@@ -63,9 +66,9 @@ export interface StreamSystemLinksEditorProps {
  * Access nuance: a stream inherits team access through EVERY system it links,
  * so the backend lets a caller ADD only systems they can read AND manage
  * (unless they hold the stream plugin's global manage rule, `allowAnyReadable`).
- * `listSystems` already returns exactly the readable systems; the picker then
- * narrows them to the manageable ones. Any already-linked id that is no longer
- * offered is kept visible (labelled by id) so editing does not silently drop it.
+ * The picker searches `auth.pickResources` at that level on the server; the
+ * suggestion chips are narrowed the same way. An already-linked system the
+ * caller can no longer pick stays visible, so editing never silently drops it.
  */
 export function StreamSystemLinksEditor({
   value,
@@ -90,16 +93,6 @@ export function StreamSystemLinksEditor({
     keepIds: value,
     allowAllOverride: allowAnyReadable,
   });
-
-  // Keep-selected: an already-linked system the caller can no longer read is
-  // still shown (labelled by its id) so an edit does not silently drop it.
-  const pickerSystems = useMemo(() => {
-    const known = new Set(readableSystems.map((s) => s.id));
-    const kept = value
-      .filter((id) => !known.has(id))
-      .map((id) => ({ id, name: id }));
-    return [...readableSystems, ...kept];
-  }, [readableSystems, value]);
 
   const matched = useMemo(() => {
     if (!suggestions || suggestions.serviceNames.length === 0) return [];
@@ -127,13 +120,15 @@ export function StreamSystemLinksEditor({
     <fieldset disabled={disabled} className="min-w-0 space-y-3 border-0 p-0">
       <div className="space-y-1.5">
         <Label id="stream-system-links-label">Linked systems</Label>
-        <SystemMultiSelect
-          systems={pickerSystems}
-          selectedIds={value}
+        <ScopedResourcePicker
+          multiple
+          resourceType={catalogResourceTypes.system}
+          action={allowAnyReadable ? "read" : "manage"}
+          noun="system"
+          value={value}
           onChange={onChange}
-          labelledBy="stream-system-links-label"
-          emptyText="No systems available to link"
-          countLabel={(n) => `${n} system(s) linked`}
+          disabled={disabled}
+          aria-label="Linked systems"
         />
       </div>
 
@@ -147,7 +142,7 @@ export function StreamSystemLinksEditor({
               <Button
                 key={system.id}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="h-7 gap-1 px-2 text-xs"
                 onClick={() => addSystem(system.id)}

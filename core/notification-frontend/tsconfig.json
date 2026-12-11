@@ -20,9 +20,6 @@
       "path": "../notification-common"
     },
     {
-      "path": "../signal-frontend"
-    },
-    {
       "path": "../test-utils-frontend"
     },
     {

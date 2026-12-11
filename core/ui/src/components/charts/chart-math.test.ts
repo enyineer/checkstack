@@ -1,23 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
   bandIndexAtX,
-  clampFraction,
   computeDelta,
   deltaSentiment,
   downsampleStacked,
   extentOf,
   layoutDistribution,
-  layoutWaterfall,
   padRange,
   nearestIndexByFraction,
   pickTickFormat,
   pointIndexAtX,
   projectSeries,
   scaleLinear,
-  semicircleGauge,
   stackFractions,
   summarizeCategories,
-  summarizeRibbon,
   toAreaPaths,
   toPolylineSegments,
   type SeriesPoint,
@@ -159,86 +155,6 @@ describe("toAreaPaths", () => {
       baselineY: 50,
     });
     expect(paths.length).toBe(2);
-  });
-});
-
-describe("layoutWaterfall", () => {
-  test("positions phases cumulatively on a shared scale", () => {
-    const { phases, totalMs, slowestId } = layoutWaterfall({
-      phases: [
-        { id: "dns", label: "DNS", durationMs: 12 },
-        { id: "tcp", label: "TCP", durationMs: 38 },
-        { id: "wait", label: "Wait", durationMs: 250 },
-      ],
-    });
-    expect(totalMs).toBe(300);
-    expect(slowestId).toBe("wait");
-    expect(phases[0].startMs).toBe(0);
-    expect(phases[1].startMs).toBe(12);
-    expect(phases[2].startMs).toBe(50);
-    expect(phases[2].widthFraction).toBeCloseTo(250 / 300, 5);
-    expect(phases[2].isSlowest).toBe(true);
-    expect(phases[0].isSlowest).toBe(false);
-  });
-
-  test("the slowest phase is literally the widest fraction", () => {
-    const { phases } = layoutWaterfall({
-      phases: [
-        { id: "a", label: "A", durationMs: 10 },
-        { id: "b", label: "B", durationMs: 90 },
-      ],
-    });
-    const widest = phases.toSorted((x, y) => y.widthFraction - x.widthFraction)[0];
-    expect(widest.isSlowest).toBe(true);
-  });
-
-  test("clamps negative durations to zero and tolerates an all-zero total", () => {
-    const { totalMs, slowestId, phases } = layoutWaterfall({
-      phases: [
-        { id: "a", label: "A", durationMs: -5 },
-        { id: "b", label: "B", durationMs: 0 },
-      ],
-    });
-    expect(totalMs).toBe(0);
-    expect(slowestId).toBeNull();
-    expect(phases.every((p) => p.widthFraction === 0 && !p.isSlowest)).toBe(true);
-  });
-});
-
-describe("summarizeRibbon", () => {
-  test("tallies by status and computes uptime excluding unknown", () => {
-    const s = summarizeRibbon({
-      cells: [
-        { id: "1", status: "ok" },
-        { id: "2", status: "ok" },
-        { id: "3", status: "down" },
-        { id: "4", status: "unknown" },
-      ],
-    });
-    expect(s).toEqual({
-      total: 4,
-      ok: 2,
-      warn: 0,
-      down: 1,
-      unknown: 1,
-      uptimeFraction: 2 / 3,
-    });
-  });
-
-  test("empty / all-unknown ribbon reads as 100% uptime", () => {
-    expect(summarizeRibbon({ cells: [] }).uptimeFraction).toBe(1);
-    expect(
-      summarizeRibbon({ cells: [{ id: "1", status: "unknown" }] }).uptimeFraction,
-    ).toBe(1);
-  });
-});
-
-describe("clampFraction", () => {
-  test("clamps to [0,1] and rejects non-finite", () => {
-    expect(clampFraction(-0.5)).toBe(0);
-    expect(clampFraction(1.5)).toBe(1);
-    expect(clampFraction(0.42)).toBe(0.42);
-    expect(clampFraction(Number.NaN)).toBe(0);
   });
 });
 
@@ -560,26 +476,5 @@ describe("deltaSentiment", () => {
       "neutral",
     );
     expect(deltaSentiment({ direction: "up" })).toBe("neutral");
-  });
-});
-
-describe("semicircleGauge", () => {
-  test("dashOffset reveals the right portion of the arc", () => {
-    const g = semicircleGauge({ width: 200, height: 100, strokeWidth: 10, fraction: 0.5 });
-    expect(g.dashOffset).toBeCloseTo(g.arcLength * 0.5, 5);
-    expect(g.centerX).toBe(100);
-  });
-
-  test("full and empty extremes", () => {
-    const full = semicircleGauge({ width: 200, height: 100, strokeWidth: 10, fraction: 1 });
-    expect(full.dashOffset).toBeCloseTo(0, 5);
-    const empty = semicircleGauge({ width: 200, height: 100, strokeWidth: 10, fraction: 0 });
-    expect(empty.dashOffset).toBeCloseTo(empty.arcLength, 5);
-  });
-
-  test("arc path starts at the left endpoint and sweeps to the right", () => {
-    const g = semicircleGauge({ width: 200, height: 100, strokeWidth: 20, fraction: 1 });
-    // radius = min(100, 100) - 10 = 90; start x = 100 - 90 = 10
-    expect(g.trackPath.startsWith("M10 100 A90 90 0 0 1 190 100")).toBe(true);
   });
 });

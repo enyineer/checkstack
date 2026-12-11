@@ -26,9 +26,6 @@
       "path": "../healthcheck-frontend"
     },
     {
-      "path": "../notification-common"
-    },
-    {
       "path": "../notification-frontend"
     },
     {
@@ -38,13 +35,7 @@
       "path": "../problems-frontend"
     },
     {
-      "path": "../signal-frontend"
-    },
-    {
       "path": "../test-utils-frontend"
-    },
-    {
-      "path": "../tips-common"
     },
     {
       "path": "../ui"

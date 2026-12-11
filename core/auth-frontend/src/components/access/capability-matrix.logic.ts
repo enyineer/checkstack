@@ -264,27 +264,6 @@ export function sectionToggleState({
   return on === free.length ? "all" : "some";
 }
 
-/** Count the headline numbers of a matrix. */
-export function matrixTotals({
-  sections,
-}: {
-  sections: readonly MatrixSection[];
-}): { checked: number; total: number; adminLevel: number } {
-  let checked = 0;
-  let total = 0;
-  let adminLevel = 0;
-  for (const section of sections) {
-    for (const row of section.rows) {
-      total += 1;
-      if (row.checked) {
-        checked += 1;
-        if (row.adminLevel) adminLevel += 1;
-      }
-    }
-  }
-  return { checked, total, adminLevel };
-}
-
 /** Human sentence for a lock, shown as the row's reason. */
 export function describeLock({ lock }: { lock: RowLock }): string {
   switch (lock.kind) {

@@ -111,7 +111,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
             </span>
           </p>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => disconnect.mutate({ strategyId: identity.strategyId })}
             disabled={disconnect.isPending}
@@ -153,7 +153,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => respond.mutate({ strategyId: identity.strategyId, response: "not-me" })}
               disabled={busy}
             >
@@ -235,7 +235,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
                 onChange={(event) => setInput(event.target.value)}
                 className="max-w-sm"
               />
-              <Button type="submit" size="sm" variant="outline" disabled={busy || input.trim().length === 0}>
+              <Button type="submit" size="sm" variant="secondary" disabled={busy || input.trim().length === 0}>
                 <Send className="mr-1 h-4 w-4" />
                 Send code
               </Button>

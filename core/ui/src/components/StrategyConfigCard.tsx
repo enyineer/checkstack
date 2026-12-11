@@ -253,7 +253,7 @@ export function StrategyConfigCard({
               />
             ) : (
               <Button
-                variant={localEnabled ? "primary" : "outline"}
+                variant={localEnabled ? "primary" : "secondary"}
                 size="sm"
                 onClick={() => void handleToggle(!localEnabled)}
                 disabled={isToggleDisabled}

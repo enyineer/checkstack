@@ -425,7 +425,7 @@ const SkillsContent: React.FC = () => {
               {viewing.source === "user" && canManage && (
                 <DialogFooter>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => {
                       const target = viewing;
                       setViewing(undefined);

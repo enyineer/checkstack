@@ -189,42 +189,24 @@
        `comfortable` values; `.density-compact` overrides only these tokens.
        Driven by DensityProvider / useDensity().
        --------------------------------------------------------------------- */
-    --d-control-h: 32px; /* button / input height */
-    --d-nav-row: 34px; /* sidebar row */
     --d-row: 40px; /* list / table row */
     --d-pad: 16px; /* card padding */
     --d-gap: 16px; /* grid + stack gap */
-    --d-num: 26px; /* card KPI size */
-    --d-title: 13px; /* card title size */
-    --d-chip: 12px; /* status chip / badge size */
     --d-spark-h: 20px; /* sparkline / heartbeat height */
-    --d-card-r: 6px; /* deprecated: use rounded-lg */
   }
 
   .density-comfortable {
-    --d-control-h: 32px;
-    --d-nav-row: 34px;
     --d-row: 40px;
     --d-pad: 16px;
     --d-gap: 16px;
-    --d-num: 26px;
-    --d-title: 13px;
-    --d-chip: 12px;
     --d-spark-h: 20px;
-    --d-card-r: 6px;
   }
 
   .density-compact {
-    --d-control-h: 28px;
-    --d-nav-row: 30px;
     --d-row: 32px;
     --d-pad: 12px;
     --d-gap: 8px;
-    --d-num: 20px;
-    --d-title: 13px;
-    --d-chip: 12px;
     --d-spark-h: 16px;
-    --d-card-r: 6px;
   }
 }
 
@@ -280,20 +262,3 @@
   }
 }
 
-/* Bell ring: only applied when reduce motion is off (SubscribeButton gates). */
-@keyframes bell-ring {
-  0% { transform: rotate(0deg); }
-  10% { transform: rotate(15deg); }
-  20% { transform: rotate(-15deg); }
-  30% { transform: rotate(10deg); }
-  40% { transform: rotate(-10deg); }
-  50% { transform: rotate(5deg); }
-  60% { transform: rotate(-5deg); }
-  70% { transform: rotate(0deg); }
-  100% { transform: rotate(0deg); }
-}
-
-.animate-bell-ring {
-  animation: bell-ring 0.5s ease-in-out;
-  transform-origin: top center;
-}

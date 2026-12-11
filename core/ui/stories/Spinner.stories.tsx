@@ -50,7 +50,7 @@ export const InButton: Story = {
         <Spinner size="sm" className="mr-2" />
         Saving...
       </Button>
-      <Button variant="outline" disabled>
+      <Button variant="secondary" disabled>
         <Spinner size="sm" className="mr-2" />
         Loading
       </Button>

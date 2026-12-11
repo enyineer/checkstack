@@ -122,7 +122,7 @@ export const EventCheckDialog: React.FC<{
               )}
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={!parsed || !parsed.ok}
                 onClick={() => parsed?.ok && setSubject({ kind: "payload", payload: parsed.payload })}
               >
@@ -214,7 +214,7 @@ const MemberCheckPicker: React.FC<{
         </div>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={!systemId}
           onClick={() => onCheck({ triggerId: trigger.triggerId, systemId })}
         >

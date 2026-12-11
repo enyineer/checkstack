@@ -190,7 +190,7 @@ export const AllRunsPanel: React.FC = () => {
                 title="No runs match this filter"
                 description="No automation run has that outcome."
                 actions={
-                  <Button variant="outline" onClick={filters.clear}>
+                  <Button variant="secondary" onClick={filters.clear}>
                     Clear filter
                   </Button>
                 }
@@ -235,7 +235,7 @@ export const AllRunsPanel: React.FC = () => {
               Showing {runs.length} of {total} runs
             </span>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setLimit(more)}
               disabled={runsQuery.isFetching}

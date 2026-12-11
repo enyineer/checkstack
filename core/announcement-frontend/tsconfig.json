@@ -8,16 +8,10 @@
       "path": "../announcement-common"
     },
     {
-      "path": "../auth-frontend"
-    },
-    {
       "path": "../common"
     },
     {
       "path": "../frontend-api"
-    },
-    {
-      "path": "../signal-frontend"
     },
     {
       "path": "../status-page-common"

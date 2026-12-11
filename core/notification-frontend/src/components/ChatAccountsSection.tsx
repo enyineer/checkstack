@@ -78,7 +78,7 @@ export function ChatAccountsSection() {
                   </p>
                 </div>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={unlink.isPending}
                   onClick={() => {
@@ -208,7 +208,7 @@ function ChatLinkConfirmDialog() {
         )}
         {result && <Alert variant="error">{result}</Alert>}
         <DialogFooter>
-          <Button variant="outline" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             {pending ? "Cancel" : "Close"}
           </Button>
           {pending && (

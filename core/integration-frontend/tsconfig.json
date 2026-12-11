@@ -14,13 +14,7 @@
       "path": "../integration-common"
     },
     {
-      "path": "../signal-frontend"
-    },
-    {
       "path": "../test-utils-frontend"
-    },
-    {
-      "path": "../tips-frontend"
     },
     {
       "path": "../ui"

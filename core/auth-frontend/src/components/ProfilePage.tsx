@@ -275,7 +275,7 @@ export const ProfilePage = () => {
             }
           >
             {hasCredentialAccount ? (
-              <Button variant="outline" asChild>
+              <Button variant="secondary" asChild>
                 <Link to={resolveRoute(authRoutes.routes.changePassword)}>
                   Change password
                 </Link>

@@ -116,25 +116,6 @@ export function planTryIt({
   };
 }
 
-/** Cap a response body for display (never render an unbounded payload). */
-export function formatResponseBody({
-  text,
-  max = 20_000,
-}: {
-  text: string;
-  max?: number;
-}): { body: string; truncated: boolean } {
-  let pretty = text;
-  try {
-    pretty = JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    // not JSON: show as is
-  }
-  return pretty.length > max
-    ? { body: `${pretty.slice(0, max)}\n...`, truncated: true }
-    : { body: pretty, truncated: false };
-}
-
 /** Body text kept for the viewer (it virtualizes, but a cap keeps memory flat). */
 const TRY_IT_BODY_CAP = 1_000_000;
 

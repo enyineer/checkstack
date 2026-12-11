@@ -123,7 +123,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
           <CopyableValue value={admin.login.redirectUri} label="Redirect URI to register" />
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={admin.login.status === "not-configured" || test.isPending}
             onClick={() => test.mutate({ strategyId, returnUrl: globalThis.location.pathname })}
           >
@@ -258,14 +258,14 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={sync.isPending}
               onClick={() => sync.mutate({ strategyId })}
             >
               <RefreshCw className="mr-1 h-4 w-4" />
               Sync now
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setConfirmInvite(true)}>
+            <Button size="sm" variant="secondary" onClick={() => setConfirmInvite(true)}>
               <Users className="mr-1 h-4 w-4" />
               Invite people
             </Button>

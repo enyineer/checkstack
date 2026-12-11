@@ -128,7 +128,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
       <DialogFooter>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => onOpenChange(false)}
           disabled={saving}
         >
@@ -157,7 +157,7 @@ const DiffColumn: React.FC<{
   return (
     <section
       aria-label={heading}
-      className="rounded-[var(--d-card-r)] border border-border bg-surface-inset p-3"
+      className="rounded-lg border border-border bg-surface-inset p-3"
     >
       <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
         <Icon className="h-3.5 w-3.5" aria-hidden />

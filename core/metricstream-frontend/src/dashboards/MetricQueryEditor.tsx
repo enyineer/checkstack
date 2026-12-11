@@ -199,7 +199,7 @@ export function MetricQueryEditor({
         ))}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={
             !query.metricName || query.labelFilters.length >= maxFilters

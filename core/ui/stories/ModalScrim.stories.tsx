@@ -1,0 +1,40 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import { useState } from "react";
+import { Button } from "../src/components/Button";
+import { Dialog, DialogPortal } from "../src/components/Dialog";
+import { ModalScrim } from "../src/components/ModalScrim";
+
+/**
+ * The backdrop `DialogContent` and `SheetContent` render behind themselves.
+ * It uses the `scrim` token and only the oldest open modal tints the page, so
+ * stacked modals never darken it twice. Pages never mount it directly.
+ */
+const meta: Meta = {
+  title: "Components/Overlays/ModalScrim",
+  tags: ["autodocs"],
+};
+
+export default meta;
+type Story = StoryObj;
+
+const ScrimDemo = () => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Show scrim
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogPortal>
+          <ModalScrim />
+          <div className="fixed left-1/2 top-1/2 z-[60] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-4 shadow-lg">
+            <p className="mb-3 text-sm">The page behind is veiled by the scrim.</p>
+            <Button onClick={() => setOpen(false)}>Close</Button>
+          </div>
+        </DialogPortal>
+      </Dialog>
+    </>
+  );
+};
+
+export const Default: Story = { render: () => <ScrimDemo /> };

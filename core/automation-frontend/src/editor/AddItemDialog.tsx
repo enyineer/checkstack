@@ -444,7 +444,7 @@ export const AddItemButton: React.FC<{
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={disabled}
         className="h-7 text-xs"

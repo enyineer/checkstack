@@ -201,7 +201,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
       )}
       <div className="flex gap-2 justify-end">
         {onCancel && (
-          <Button variant="outline" size="sm" onClick={onCancel}>
+          <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
         )}

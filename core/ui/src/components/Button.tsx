@@ -18,9 +18,6 @@ const buttonVariants = cva(
         primary: "bg-primary text-primary-foreground hover:bg-primary/90",
         secondary:
           "border border-border-strong bg-card text-foreground hover:bg-hover",
-        // Alias of `secondary`, kept so existing call sites keep compiling.
-        outline:
-          "border border-border-strong bg-card text-foreground hover:bg-hover",
         ghost: "text-foreground hover:bg-hover",
         destructive:
           "border border-status-down bg-card text-status-down-text hover:bg-hover",

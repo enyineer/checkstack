@@ -41,7 +41,7 @@ export const toolCardToneStyles: Record<ToolCardTone, ToolCardToneClasses> = {
  * No gradient and no shadow.
  */
 export const toolCardShell =
-  "relative overflow-hidden rounded-[var(--d-card-r)] border border-border " +
+  "relative overflow-hidden rounded-lg border border-border " +
   "bg-card p-[var(--d-pad)]";
 
 /** Recessed inset look for the diff / JSON preview blocks. */

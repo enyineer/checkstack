@@ -88,7 +88,7 @@ function CollectionSection(): React.ReactElement {
       }
       actions={
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => void requestClear()}
           disabled={clear.isPending}
