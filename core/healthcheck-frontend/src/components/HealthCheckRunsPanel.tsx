@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { usePagination, usePaginationSync } from "@checkstack/ui";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { QueryErrorState, usePagination, usePaginationSync } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -37,31 +37,58 @@ export const HealthCheckRunsPanel: React.FC<{
     useEnvironmentLabels();
   // System names for the System column (the same query, and key, the index
   // page issues: it dedupes).
-  const systemsQuery = catalogClient.listSystems.useQuery({});
+  // `readyData`: row labels only (a run of an unknown system shows its fallback).
+  const systemsQuery = catalogClient.listSystems.useGatedQuery({});
+  const systems = readyData(systemsQuery)?.systems;
   const systemNames = React.useMemo(
-    () =>
-      new Map(
-        (systemsQuery.data?.systems ?? []).map((system) => [system.id, system.name]),
-      ),
-    [systemsQuery.data],
+    () => new Map((systems ?? []).map((system) => [system.id, system.name])),
+    [systems],
   );
 
-  const { data, isLoading } = healthCheckClient.getDetailedHistory.useQuery({
+  const runsQuery = healthCheckClient.getDetailedHistory.useGatedQuery({
     ...(configurationId ? { configurationId } : {}),
     limit: pagination.limit,
     offset: pagination.offset,
     sortOrder: "desc",
   });
+  const data = readyData(runsQuery);
   usePaginationSync(pagination, data?.total);
 
   const runs: HealthCheckRunDetailed[] = data?.runs ?? [];
+
+  if (runsQuery.state === "denied") return null;
+  // A failed read is never shown as "No runs yet".
+  if (runsQuery.state === "error") {
+    return (
+      <QueryErrorState
+        error={runsQuery.error}
+        onRetry={() => void runsQuery.refetch()}
+        resource="runs"
+      />
+    );
+  }
+  // The rows name their system: a failed systems read is shown, not papered
+  // over with placeholder names.
+  if (systemsQuery.state === "error") {
+    return (
+      <QueryErrorState
+        error={systemsQuery.error}
+        onRetry={() => void systemsQuery.refetch()}
+        resource="systems"
+      />
+    );
+  }
 
   return (
     <HealthCheckRunsTable
       runs={runs}
       // Hold the rows until the names resolve: a run whose environment or
       // system is merely still loading must never flash a wrong label.
-      loading={isLoading || environmentLabelsLoading || systemsQuery.isLoading}
+      loading={
+        runsQuery.state !== "ready" ||
+        environmentLabelsLoading ||
+        systemsQuery.state === "loading"
+      }
       environmentLabels={environmentLabels}
       subjects={{ systemNames, showCheck: configurationId === undefined }}
       pagination={pagination}

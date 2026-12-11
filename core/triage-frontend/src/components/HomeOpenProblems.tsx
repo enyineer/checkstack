@@ -24,29 +24,39 @@ export const HOME_PROBLEMS_LIMIT = 10;
  */
 export const HomeOpenProblems: React.FC<{
   environmentId: string | null | undefined;
-}> = ({ environmentId }) => (
-  <section aria-labelledby="home-open-problems" className="space-y-2">
-    <div className="flex items-center justify-between gap-2">
-      <h2 id="home-open-problems" className="text-base font-semibold">
-        Open problems
-      </h2>
-      <Link
-        to={resolveRoute(problemsRoutes.routes.list)}
-        className="text-sm text-link underline-offset-2 hover:underline"
-      >
-        All problems
-      </Link>
-    </div>
-    <ProblemsList
-      {...(environmentId ? { environmentId } : {})}
-      limit={HOME_PROBLEMS_LIMIT}
-      emptyTitle="No open problems"
-      // Home already states the overall verdict once; a second large
-      // "nothing" box read as noise (UX critic M2).
-      emptyVariant="line"
-    />
-  </section>
-);
+}> = ({ environmentId }) => {
+  // Problems are signed-in only: a guest's read would be refused, and an
+  // empty list there reads as a false all-clear ("No open problems"). The
+  // heading and its link show only to a caller the list procedure admits; the
+  // list itself handles a failed read.
+  const { allowed } = useApi(accessApiRef).useProcedureAccess(
+    problemsContract.listProblems,
+  );
+  if (!allowed) return null;
+  return (
+    <section aria-labelledby="home-open-problems" className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="home-open-problems" className="text-base font-semibold">
+          Open problems
+        </h2>
+        <Link
+          to={resolveRoute(problemsRoutes.routes.list)}
+          className="text-sm text-link underline-offset-2 hover:underline"
+        >
+          All problems
+        </Link>
+      </div>
+      <ProblemsList
+        {...(environmentId ? { environmentId } : {})}
+        limit={HOME_PROBLEMS_LIMIT}
+        emptyTitle="No open problems"
+        // Home already states the overall verdict once; a second large
+        // "nothing" box read as noise (UX critic M2).
+        emptyVariant="line"
+      />
+    </section>
+  );
+};
 
 /**
  * Home section for a caller who may NOT read the triage queue (neither the
@@ -57,24 +67,24 @@ export const HomeOpenProblems: React.FC<{
  * inside it, so this renders nothing for them (no duplicate).
  *
  * The queue's page header ("Needs attention") is Home's h1 for everyone who
- * gets the queue; for this caller (a guest, a stream-only team member) the
- * section carries the page title instead, so Home is never a page without one.
+ * gets the queue; for this caller (a stream-only team member) the section
+ * carries the page title instead, so Home is never a page without one.
  * Like the queue it declares `pageTitle`, so it also renders Home's top cards
  * (e.g. the guest sign-in card) right under the title, never above it.
  */
 export const HomeOpenProblemsSection: React.FC = () => {
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading } = accessApi.useProcedureAccess(triageContract.getIssues);
-  // Problems are signed-in only: a guest's read would be refused, and an empty
-  // list there reads as a false all-clear ("No open problems"). Show the list
-  // only to a caller the list procedure admits.
-  const problemsAccess = accessApi.useProcedureAccess(problemsContract.listProblems);
+  const queue = accessApi.useProcedureAccess(triageContract.getIssues);
+  // The section exists to show problems: a caller who may not read them (a
+  // guest; problems are signed-in only) gets no section at all. The slot
+  // declares the same read, so Home's shell renders the title for them.
+  const problems = accessApi.useProcedureAccess(problemsContract.listProblems);
   const environmentId = useGlobalScopeOptional()?.environmentId;
-  if (loading || allowed) return null;
+  if (queue.loading || queue.allowed || !problems.allowed) return null;
   return (
     <PageLayout title="Home" maxWidth="5xl">
       <ExtensionSlot slot={HomeTopSlot} />
-      {problemsAccess.allowed && <HomeOpenProblems environmentId={environmentId} />}
+      <HomeOpenProblems environmentId={environmentId} />
     </PageLayout>
   );
 };

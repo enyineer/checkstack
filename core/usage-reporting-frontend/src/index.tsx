@@ -5,6 +5,7 @@ import {
 import { AboutSectionsSlot } from "@checkstack/about-common";
 import {
   pluginMetadata,
+  usageReportingContract,
   usageReportingSettingsPage,
 } from "@checkstack/usage-reporting-common";
 import { AboutUsageReporting } from "./components/AboutUsageReporting";
@@ -36,22 +37,28 @@ export const usageReportingPlugin = createFrontendPlugin({
     ext.headless({
       id: "shell.consent",
       component: ConsentGate,
+      // Inert without the status; the preview is shown inside the prompt.
+      reads: [usageReportingContract.getStatus],
+      optionalReads: [usageReportingContract.previewReport],
     }),
     // Page-view counters (usage level and up). Inert otherwise.
     ext.headless({
       id: "shell.ui-events",
       component: UiEventsRecorder,
+      reads: [usageReportingContract.getStatus],
     }),
     // Error fingerprints (errors level). Inert otherwise.
     ext.headless({
       id: "shell.client-errors",
       component: ClientErrorRecorder,
+      reads: [usageReportingContract.getStatus],
     }),
     // "Usage reporting: <level>" on the About page.
     ext.slot(AboutSectionsSlot, {
       id: "about.status",
       metadata: { priority: 90 },
       component: AboutUsageReporting,
+      reads: [usageReportingContract.getStatus],
     }),
   ],
 });

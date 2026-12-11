@@ -1,5 +1,5 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { QueueApi, queueLagThresholds } from "@checkstack/queue-common";
 import {
   Card,
@@ -19,7 +19,8 @@ import {
 export function LagThresholdsCard(): React.ReactElement {
   const client = usePluginClient(QueueApi);
   // `gcTime: 0`: the form seeds from this query once.
-  const { data } = client.getLagStatus.useGatedQuery(undefined, { gcTime: 0 });
+  // `readyData`: the form's prefill only (it falls back to the schema defaults).
+  const data = readyData(client.getLagStatus.useGatedQuery(undefined, { gcTime: 0 }));
   const save = client.updateLagThresholds.useMutation({
     toast: { ok: "Lag thresholds saved", fail: "Failed to save the lag thresholds" },
   });

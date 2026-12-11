@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { DataTableColumn } from "@checkstack/ui";
 import {
@@ -23,7 +23,8 @@ export function useStreamEnvironmentColumn<TStream>({
   getEnvironmentId: (stream: TStream) => string | null | undefined;
 }): DataTableColumn<TStream> {
   const client = usePluginClient(CatalogApi);
-  const { data } = client.listEnvironments.useGatedQuery({});
+  // Environment names only (a label lookup): no ready list = no names.
+  const data = readyData(client.listEnvironments.useGatedQuery({}));
   return useMemo(() => {
     const environments = data ?? [];
     return {

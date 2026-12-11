@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
 import {
   matchRouteId,
+  readyData,
   subscribeFindabilityEvents,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -30,16 +31,18 @@ const STATUS_STALE_MS = 5 * 60_000;
 export function FindabilityRecorder() {
   const signedIn = useSignedIn();
   const client = usePluginClient(NavigationApi);
-  const status = client.getFindabilityStatus.useQuery(undefined, {
+  const status = client.getFindabilityStatus.useGatedQuery(undefined, {
     enabled: signedIn,
     staleTime: STATUS_STALE_MS,
   });
-  if (!signedIn || status.data?.enabled !== true) return null;
+  // Recording is opt-in: anything but a ready "on" records nothing.
+  const current = readyData(status);
+  if (!signedIn || current?.enabled !== true) return null;
   return (
     <ActiveFindabilityRecorder
       // Remount (fresh tracker) when the admin changes the term setting.
-      key={String(status.data.recordSearchTerms)}
-      recordSearchTerms={status.data.recordSearchTerms}
+      key={String(current.recordSearchTerms)}
+      recordSearchTerms={current.recordSearchTerms}
     />
   );
 }

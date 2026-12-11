@@ -1,5 +1,9 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
@@ -37,11 +41,12 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
     ? hasActiveMaintenance(providerData.maintenances)
     : false;
 
-  const { data: maintenances } =
-    maintenanceClient.getMaintenancesForSystem.useQuery(
-      { systemId: system?.id ?? "" },
-      { enabled: !badgeData && !!system?.id }
-    );
+  const read = maintenanceClient.getMaintenancesForSystem.useGatedQuery(
+    { systemId: system?.id ?? "" },
+    { enabled: !badgeData && !!system?.id }
+  );
+  // A badge only signals a present window; no badge for a failed read.
+  const maintenances = readyData(read);
 
   const localHasActive = maintenances
     ? hasActiveMaintenance(maintenances)

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   LoadingSpinner,
+  QueryBoundary,
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
@@ -42,8 +43,7 @@ export const NotificationRoutingPage = () => {
 function DeliveryChannelsSection() {
   const notificationClient = usePluginClient(NotificationApi);
   const [saving, setSaving] = useState<string | undefined>();
-  const { data: strategies = [], isLoading } =
-    notificationClient.getDeliveryStrategies.useGatedQuery({});
+  const strategiesRead = notificationClient.getDeliveryStrategies.useGatedQuery({});
   const updateStrategy = notificationClient.updateDeliveryStrategy.useMutation({
     toast: { ok: "Updated delivery channel", fail: "Failed to update channel" },
     onSuccess: () => {
@@ -53,24 +53,26 @@ function DeliveryChannelsSection() {
       setSaving(undefined);
     },
   });
-  const list = strategies as DeliveryStrategy[];
-
   return (
     <SettingsSection
       id="channels"
       title="Delivery channels"
       description="The channels people can connect (email, Slack, Telegram, ...), and their configuration."
     >
-      {isLoading ? (
-        <LoadingSpinner />
-      ) : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No delivery channels are installed. Plugins register delivery
-          channels.
-        </p>
-      ) : (
+      <QueryBoundary
+        query={strategiesRead}
+        resource="delivery channels"
+        loading={<LoadingSpinner />}
+        empty={
+          <p className="text-sm text-muted-foreground">
+            No delivery channels are installed. Plugins register delivery
+            channels.
+          </p>
+        }
+      >
+        {(strategies) => (
         <div className="space-y-3">
-          {list.map((strategy) => (
+          {(strategies as DeliveryStrategy[]).map((strategy) => (
             <div key={strategy.qualifiedId} className="space-y-2">
               <StrategyCard
                 strategy={strategy}
@@ -95,7 +97,8 @@ function DeliveryChannelsSection() {
             </div>
           ))}
         </div>
-      )}
+        )}
+      </QueryBoundary>
     </SettingsSection>
   );
 }
@@ -103,7 +106,7 @@ function DeliveryChannelsSection() {
 function RetentionSection() {
   const notificationClient = usePluginClient(NotificationApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = notificationClient.getRetentionSettings.useGatedQuery(
+  const fetched = notificationClient.getRetentionSettings.useGatedQuery(
     {},
     { gcTime: 0 },
   );
@@ -117,13 +120,19 @@ function RetentionSection() {
       title="Retention"
       description="How long notifications are kept before they are deleted."
     >
-      <SettingsForm
-        settings={retentionSettings}
-        value={fetched}
-        onSave={(value) => save.mutate(value)}
-        saving={save.isPending}
-        saveLabel="Save retention"
-      />
+      {/* A failed read shows the error, never a defaults-seeded form that
+          would overwrite the stored retention on save. */}
+      <QueryBoundary query={fetched} resource="retention settings">
+        {(value) => (
+          <SettingsForm
+            settings={retentionSettings}
+            value={value}
+            onSave={(next) => save.mutate(next)}
+            saving={save.isPending}
+            saveLabel="Save retention"
+          />
+        )}
+      </QueryBoundary>
     </SettingsSection>
   );
 }

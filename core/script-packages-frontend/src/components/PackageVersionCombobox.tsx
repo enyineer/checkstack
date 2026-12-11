@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, Tag } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
   Input,
@@ -49,16 +49,16 @@ export const PackageVersionCombobox: React.FC<PackageVersionComboboxProps> = ({
   const client = usePluginClient(ScriptPackagesApi);
   const [open, setOpen] = React.useState(false);
 
-  const versionsQuery = client.getPackageVersions.useQuery(
+  // Suggestions only: with no answer (failed, denied) the field still takes
+  // any version typed by hand.
+  const versionsQuery = client.getPackageVersions.useGatedQuery(
     { name: packageName },
     { enabled: packageName.trim().length > 0 },
   );
 
-  const versions = React.useMemo(
-    () => versionsQuery.data?.versions ?? [],
-    [versionsQuery.data],
-  );
-  const distTags = versionsQuery.data?.distTags;
+  const loaded = readyData(versionsQuery);
+  const versions = React.useMemo(() => loaded?.versions ?? [], [loaded]);
+  const distTags = loaded?.distTags;
   const latest = distTags?.latest;
 
   // Fire `onVersionsLoaded` once per package once its versions resolve, so the
@@ -66,11 +66,11 @@ export const PackageVersionCombobox: React.FC<PackageVersionComboboxProps> = ({
   // flag so re-renders don't re-fire it.
   const notifiedForRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (!versionsQuery.data) return;
+    if (!loaded) return;
     if (notifiedForRef.current === packageName) return;
     notifiedForRef.current = packageName;
     onVersionsLoaded?.({ latest });
-  }, [versionsQuery.data, packageName, latest, onVersionsLoaded]);
+  }, [loaded, packageName, latest, onVersionsLoaded]);
 
   /** Build the tag label(s) for a version (e.g. "latest", "next"). */
   const tagsFor = (version: string): string[] =>

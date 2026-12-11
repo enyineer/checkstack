@@ -1,7 +1,7 @@
 import { TargetNamesProvider } from "./target/TargetNamesContext";
 import React from "react";
 import { HelpButton } from "./HelpLabel";
-import { Card, CardContent, CardHeader, CardTitle } from "@checkstack/ui";
+import { Card, CardContent, CardHeader, CardTitle, QueryErrorState } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import {
   AutomationDefinitionProvider,
@@ -77,7 +77,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
   disabled,
   structuralIssues = [],
 }) => {
-  const { loading, actions } = useAutomationRegistry();
+  const { loading, actions, registryError, retryRegistry } = useAutomationRegistry();
 
   // Live type-check of every inline script action (collapsed cards included),
   // merged with the backend's structural issues so both drive the same
@@ -110,6 +110,13 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
     <TargetNamesProvider definition={value}>
     {hasScriptActions && <ScriptServicesBooter />}
     <div className="space-y-4">
+      {registryError && (
+        <QueryErrorState
+          error={registryError}
+          resource="the automation registry (triggers, actions, outcomes)"
+          onRetry={retryRegistry}
+        />
+      )}
       {loading && (
         <Card className="border-dashed">
           <CardContent className="p-3">

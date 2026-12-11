@@ -37,7 +37,7 @@ export const PUBLIC_STATS_URL = "https://usage.checkstack.dev/";
  */
 export function UsageReportingPage(): React.ReactElement {
   const client = usePluginClient(UsageReportingApi);
-  const status = client.getStatus.useQuery();
+  const status = client.getStatus.useGatedQuery();
   const showLevel = useSettingsSectionShown("level");
   const showNext = useSettingsSectionShown("next-report");
   const showLast = useSettingsSectionShown("last-report");

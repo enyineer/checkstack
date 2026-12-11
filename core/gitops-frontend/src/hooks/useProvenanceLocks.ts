@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { GitOpsApi, type Provenance } from "@checkstack/gitops-common";
 
 export interface ProvenanceLock {
@@ -19,9 +19,10 @@ export const useProvenanceLocks = () => {
   const gitopsClient = usePluginClient(GitOpsApi);
 
   // Gated like `useProvenanceLock`: no rule, no lock lookup (and no 403).
-  const { data, isLoading, accessLoading } =
-    gitopsClient.listSyncedProvenance.useGatedQuery({});
-  const provenances = data?.items;
+  const read = gitopsClient.listSyncedProvenance.useGatedQuery({});
+  // Locks come only from a ready answer; a failed read shows no locks (the
+  // backend still refuses edits to a managed entity).
+  const provenances = readyData(read)?.items;
 
   const lockMap = useMemo(() => {
     const map = new Map<string, Provenance>();
@@ -41,5 +42,5 @@ export const useProvenanceLocks = () => {
     return { isLocked: !!provenance, provenance };
   };
 
-  return { getLock, isLoading: accessLoading || isLoading };
+  return { getLock, isLoading: read.state === "loading" };
 };

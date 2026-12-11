@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router";
 import { User, Mail, CheckCircle, AlertCircle } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -18,6 +18,7 @@ import {
   useEditorForm,
   SettingsPageLayout,
   SettingsSection,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { useSettingsSectionShown } from "@checkstack/frontend-api";
 import { deriveInitial } from "./identity.logic";
@@ -58,11 +59,12 @@ export const ProfilePage = () => {
   }, [sessionPending, isAuthenticated, navigate]);
 
   // Fetch current user profile (only once we know a user is signed in)
-  const { data: profile, isLoading: loadingProfile } =
-    authClient.getCurrentUserProfile.useQuery(
-      {},
-      { enabled: isAuthenticated },
-    );
+  const profileRead = authClient.getCurrentUserProfile.useGatedQuery(
+    {},
+    { enabled: isAuthenticated },
+  );
+  const profile = readyData(profileRead);
+  const loadingProfile = profileRead.state === "loading";
 
   // Populate form once per profile id - ignores background refetches of the
   // same profile so they can't clobber an in-progress edit.
@@ -159,6 +161,14 @@ export const ProfilePage = () => {
               email ? `Signed in as ${email}.` : "Your name and email."
             }
           >
+            {profileRead.state === "error" ? (
+              // Never an empty, saveable form for a profile that failed to load.
+              <QueryErrorState
+                error={profileRead.error}
+                onRetry={() => void profileRead.refetch()}
+                resource="your profile"
+              />
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="flex items-center gap-3">
                 <span
@@ -262,6 +272,7 @@ export const ProfilePage = () => {
                 </Button>
               </div>
             </form>
+            )}
           </SettingsSection>
         )}
         {showPassword && (

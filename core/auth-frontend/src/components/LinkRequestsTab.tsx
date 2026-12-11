@@ -18,8 +18,11 @@ import {
   StatusPill,
   useConfirm,
   formatDateTime,
+  LoadingSpinner,
+  QueryBoundary,
+  QueryErrorState,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
   type AccountLinkRequest,
@@ -62,10 +65,10 @@ export const LinkRequestsTab: React.FC = () => {
   const [status, setStatus] = useState<LinkRequestStatus>("pending");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const { data, isLoading } = authClient.listAccountLinkRequests.useGatedQuery({
+  const requestsRead = authClient.listAccountLinkRequests.useGatedQuery({
     status,
   });
-  const { data: audit } = authClient.getIdentityAuditLog.useGatedQuery({
+  const auditRead = authClient.getIdentityAuditLog.useGatedQuery({
     limit: 50,
   });
   const decideMutation = authClient.decideAccountLinkRequests.useGatedMutation(
@@ -77,7 +80,8 @@ export const LinkRequestsTab: React.FC = () => {
     },
   );
 
-  const requests = data?.requests ?? [];
+  // Rows of a ready read only; the table below renders for that state alone.
+  const requests = readyData(requestsRead)?.requests ?? [];
   const decidable = decidableRequestIds({ requests, selectedIds });
 
   const decide = async ({
@@ -249,6 +253,17 @@ export const LinkRequestsTab: React.FC = () => {
               the external account belongs to that person.
             </AlertDescription>
           </Alert>
+          {requestsRead.state === "error" ? (
+            <QueryErrorState
+              error={requestsRead.error}
+              onRetry={() => void requestsRead.refetch()}
+              resource="link requests"
+            />
+          ) : requestsRead.state === "loading" ? (
+            <div className="flex justify-center py-4">
+              <LoadingSpinner />
+            </div>
+          ) : requestsRead.state === "ready" ? (
           <DataTable
             data={requests}
             columns={columns}
@@ -257,7 +272,7 @@ export const LinkRequestsTab: React.FC = () => {
             defaultSort={{ columnId: "status", direction: "desc" }}
             emptyState={
               <p className="text-muted-foreground">
-                {isLoading ? "Loading..." : `No ${status} link requests.`}
+                {`No ${status} link requests.`}
               </p>
             }
             noResultsState={
@@ -266,6 +281,7 @@ export const LinkRequestsTab: React.FC = () => {
               </p>
             }
           />
+          ) : undefined}
         </CardContent>
       </Card>
 
@@ -274,13 +290,24 @@ export const LinkRequestsTab: React.FC = () => {
           <CardTitle>Identity audit log</CardTitle>
         </CardHeader>
         <CardContent>
-          {(audit?.events ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No identity changes recorded yet.
-            </p>
-          ) : (
+          <QueryBoundary
+            query={auditRead}
+            resource="the identity audit log"
+            loading={
+              <div className="flex justify-center py-4">
+                <LoadingSpinner />
+              </div>
+            }
+            isEmpty={(audit) => audit.events.length === 0}
+            empty={
+              <p className="text-sm text-muted-foreground">
+                No identity changes recorded yet.
+              </p>
+            }
+          >
+            {(audit) => (
             <ul className="divide-y divide-border rounded-md border border-border bg-card">
-              {(audit?.events ?? []).map((event) => (
+              {audit.events.map((event) => (
                 <li
                   key={event.id}
                   className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2 text-sm"
@@ -298,7 +325,8 @@ export const LinkRequestsTab: React.FC = () => {
                 </li>
               ))}
             </ul>
-          )}
+            )}
+          </QueryBoundary>
         </CardContent>
       </Card>
     </div>

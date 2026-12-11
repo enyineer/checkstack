@@ -9,7 +9,7 @@ import {
   useConfirm,
 } from "@checkstack/ui";
 import { LogOut, ShieldCheck } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
   authRoutes,
@@ -29,7 +29,7 @@ export const MySessionsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
   const confirm = useConfirm();
 
-  const { data, isLoading } = authClient.listMySessions.useQuery({});
+  const sessionsRead = authClient.listMySessions.useGatedQuery({});
 
   const revokeMutation = authClient.revokeMySession.useMutation({
     toast: { ok: (result) => result.revoked ? "Access revoked" : "That sign-in had already ended", fail: "Failed to revoke access" },
@@ -74,7 +74,10 @@ export const MySessionsCard: React.FC = () => {
     if (confirmed) revokeAllMutation.mutate({ includeOAuthClients: true });
   };
 
-  const others = (data?.sessions ?? []).filter((s) => !s.current);
+  // Enables "sign out of all other sessions" only for known other sessions.
+  const others = (readyData(sessionsRead)?.sessions ?? []).filter(
+    (s) => !s.current,
+  );
 
   return (
     <Card className="w-full bg-card">
@@ -103,8 +106,7 @@ export const MySessionsCard: React.FC = () => {
       </CardHeader>
       <CardContent>
         <SessionList
-          sessions={data?.sessions}
-          isLoading={isLoading}
+          read={sessionsRead}
           onRevoke={(session) => void requestRevoke(session)}
           revokingId={
             revokeMutation.isPending ? revokeMutation.variables?.id : undefined

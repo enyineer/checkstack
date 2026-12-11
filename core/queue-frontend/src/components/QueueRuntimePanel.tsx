@@ -1,6 +1,6 @@
 import { formatDuration } from "@checkstack/common";
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   QueueApi,
   jobStateToKind,
@@ -113,10 +113,8 @@ const JobsTableBody = ({
   page,
   onPageChange: setPage,
 }: {
-  data: NonNullable<
-    ReturnType<
-      ReturnType<typeof usePluginClient<typeof QueueApi>>["listJobs"]["useQuery"]
-    >["data"]
+  data: Awaited<
+    ReturnType<ReturnType<typeof usePluginClient<typeof QueueApi>>["listJobs"]["call"]>
   >;
   state: JobStateDto;
   page: number;
@@ -375,14 +373,11 @@ const SUB_TABS = [
  */
 export const QueueRuntimePanel = () => {
   const queueClient = usePluginClient(QueueApi);
-  const {
-    data: stats,
-    isLoading,
-    error,
-    refetch,
-  } = queueClient.getStats.useGatedQuery(undefined, {
+  const statsRead = queueClient.getStats.useGatedQuery(undefined, {
     refetchInterval: REFRESH_INTERVAL_MS,
   });
+  const stats = readyData(statsRead);
+  const isLoading = statsRead.state === "loading";
   const [activeSubTab, setActiveSubTab] = useState<JobStateDto>("pending");
 
   return (
@@ -405,11 +400,11 @@ export const QueueRuntimePanel = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {error ? (
+          {statsRead.state === "error" ? (
             <QueryErrorState
-              error={error}
+              error={statsRead.error}
               onRetry={() => {
-                void refetch();
+                void statsRead.refetch();
               }}
               resource="queue stats"
             />

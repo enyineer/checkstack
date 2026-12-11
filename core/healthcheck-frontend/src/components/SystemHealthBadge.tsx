@@ -1,5 +1,5 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
@@ -39,12 +39,15 @@ export const SystemHealthBadge: React.FC<Props> = ({
 
   const providerData = badgeData?.getSystemBadgeData(system?.id ?? "");
 
-  const { data: healthData } = healthCheckClient.getSystemHealthStatus.useQuery(
-    { systemId: system?.id ?? "" },
-    {
-      enabled: !badgeData && !!system?.id,
-      staleTime: 30_000,
-    },
+  // `readyData`: the badge flags problem states only; no badge while unknown.
+  const healthData = readyData(
+    healthCheckClient.getSystemHealthStatus.useGatedQuery(
+      { systemId: system?.id ?? "" },
+      {
+        enabled: !badgeData && !!system?.id,
+        staleTime: 30_000,
+      },
+    ),
   );
 
   const health = providerData?.health ?? healthData;

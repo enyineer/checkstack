@@ -6,9 +6,14 @@ import {
   CardHeader,
   CardTitle,
   LoadingSpinner,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
+import {
+  ExtensionSlot,
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   buildCoverageItems,
@@ -48,54 +53,61 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
 }) => {
   const authClient = usePluginClient(AuthApi);
 
-  const team = authClient.getTeam.useQuery({ teamId });
-  const grants = authClient.listSubjectRelations.useQuery({ teamId });
-  const coverage = authClient.getTeamCoverage.useQuery({ teamId });
-  const kinds = authClient.getResourceKinds.useQuery({});
+  const team = authClient.getTeam.useGatedQuery({ teamId });
+  const grants = authClient.listSubjectRelations.useGatedQuery({ teamId });
+  const coverage = authClient.getTeamCoverage.useGatedQuery({ teamId });
+  const kinds = authClient.getResourceKinds.useGatedQuery({});
+  // Ready data only; the failed states are rendered below (a failed grants
+  // read is never "this team looks after no systems").
+  const coverageData = readyData(coverage);
+  const grantsData = readyData(grants);
+  const kindsData = readyData(kinds);
 
   const parentTypes = useMemo(
-    () => coverage.data?.parentTypes ?? [],
-    [coverage.data],
+    () => coverageData?.parentTypes ?? [],
+    [coverageData],
   );
   const split = useMemo(
-    () =>
-      splitTeamGrants({ grants: grants.data?.grants ?? [], parentTypes }),
-    [grants.data, parentTypes],
+    () => splitTeamGrants({ grants: grantsData?.grants ?? [], parentTypes }),
+    [grantsData, parentTypes],
   );
   const systemType = parentTypes[0];
   const systemIds = useMemo(
     () => split.parents.map((g) => g.objectId),
     [split.parents],
   );
-  const names = authClient.resolveResourceNames.useQuery(
-    { resourceType: systemType ?? "", resourceIds: systemIds },
-    { enabled: !!systemType && systemIds.length > 0 },
+  // Names only label the rows (a neutral fallback: the ids).
+  const namesData = readyData(
+    authClient.resolveResourceNames.useGatedQuery(
+      { resourceType: systemType ?? "", resourceIds: systemIds },
+      { enabled: !!systemType && systemIds.length > 0 },
+    ),
   );
   const kindByType = useMemo(
-    () => new Map((kinds.data?.kinds ?? []).map((k) => [k.resourceType, k])),
-    [kinds.data],
+    () => new Map((kindsData?.kinds ?? []).map((k) => [k.resourceType, k])),
+    [kindsData],
   );
   const systems = useMemo(
     () =>
       buildSystemRows({
         grants: split.parents,
-        names: names.data?.names ?? {},
-        missing: names.data?.missing ?? [],
-        loaded: names.data !== undefined || systemIds.length === 0,
+        names: namesData?.names ?? {},
+        missing: namesData?.missing ?? [],
+        loaded: namesData !== undefined || systemIds.length === 0,
         typeLabel: (systemType && kindByType.get(systemType)?.label) || "System",
       }),
-    [split.parents, names.data, systemIds.length, systemType, kindByType],
+    [split.parents, namesData, systemIds.length, systemType, kindByType],
   );
   const coverageItems = useMemo(
     () =>
       buildCoverageItems({
-        covers: coverage.data?.covers ?? [],
+        covers: coverageData?.covers ?? [],
         kindOf: (t) => kindByType.get(t),
       }),
-    [coverage.data, kindByType],
+    [coverageData, kindByType],
   );
 
-  const detail = team.data;
+  const detail = readyData(team);
   const canManageThisTeam = canManageTeams || isManagerOfTeam;
 
   return (
@@ -115,17 +127,38 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
         </div>
       </div>
 
-      {team.isLoading ? (
+      {team.state === "loading" ? (
         <div className="flex justify-center py-8">
           <LoadingSpinner />
         </div>
+      ) : team.state === "error" ? (
+        <QueryErrorState
+          error={team.error}
+          onRetry={() => void team.refetch()}
+          resource="the team"
+        />
       ) : detail === undefined || detail === null ? (
         <p className="text-muted-foreground">
           This team was not found, or you do not have access to it.
         </p>
       ) : (
         <>
-          {systemType ? (
+          {coverage.state === "error" || grants.state === "error" ? (
+            <QueryErrorState
+              error={
+                coverage.state === "error"
+                  ? coverage.error
+                  : grants.state === "error"
+                    ? grants.error
+                    : undefined
+              }
+              onRetry={() => {
+                void coverage.refetch();
+                void grants.refetch();
+              }}
+              resource="the team's systems"
+            />
+          ) : systemType && grants.state === "ready" ? (
             <TeamSystemsSection
               teamId={teamId}
               parentType={systemType}
@@ -133,7 +166,7 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
               callerInTeam={callerInTeam}
             />
           ) : (
-            coverage.isLoading && (
+            (coverage.state === "loading" || grants.state === "loading") && (
               <div className="flex justify-center py-4">
                 <LoadingSpinner />
               </div>
@@ -142,8 +175,8 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
 
           {systemType && (
             <TeamCoverageSection
-              loading={coverage.isLoading}
-              error={coverage.isError}
+              loading={coverage.state === "loading"}
+              error={coverage.state === "error"}
               items={coverageItems}
             />
           )}

@@ -1,16 +1,20 @@
 import { pickGrain } from "@checkstack/common";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
-  keepPreviousData,
-  useQueries,
-  type UseQueryResult,
-} from "@tanstack/react-query";
-import { usePluginClient } from "@checkstack/frontend-api";
+  mergeReads,
+  readyData,
+  staticRead,
+  useGatedQueries,
+  usePluginClient,
+  type GatedRead,
+} from "@checkstack/frontend-api";
 import {
   MetricstreamApi,
   type GetMetricBucketsResult,
 } from "@checkstack/metricstream-common";
 import {
+  type DataFrame,
   type DataSourceQueryResult,
   type DataSourceUseQueryDataArgs,
 } from "@checkstack/dashboards-common";
@@ -23,32 +27,32 @@ import {
   type MetricQuery,
 } from "@checkstack/metricstream-common";
 
-interface CombinedBuckets {
-  data: Array<GetMetricBucketsResult | undefined>;
-  isLoading: boolean;
-  error: Error | null;
-}
+const IDLE = staticRead<DataFrame[]>({ state: "idle" });
 
 /**
- * Module-level (referentially stable) `combine`: react-query only re-runs it
- * when a result changed, so `data` keeps its identity between renders and the
- * frame memo below does not rebuild on every parent render.
+ * The same array instance while its items are the same references, so a memo
+ * keyed on it does not rebuild on every render (TanStack keeps each query's
+ * `data` reference stable between renders).
  */
-function combineBucketResults(
-  results: Array<UseQueryResult<GetMetricBucketsResult>>,
-): CombinedBuckets {
-  return {
-    data: results.map((r) => r.data),
-    isLoading: results.some((r) => r.isLoading),
-    error: results.find((r) => r.error)?.error ?? null,
-  };
+function useShallowStableArray<T>(items: T[]): T[] {
+  const ref = useRef(items);
+  const previous = ref.current;
+  if (
+    previous.length !== items.length ||
+    items.some((item, index) => item !== previous[index])
+  ) {
+    ref.current = items;
+  }
+  return ref.current;
 }
 
 /**
  * Query runner of the `metricstream.metric` data source. Resolves the metric's
  * type/unit (for rate semantics + units) and, when grouping, the group-by
  * values; then fans out one `getMetricBuckets` read per series. All mapping
- * lives in `metric-data-source.logic.ts`.
+ * lives in `metric-data-source.logic.ts`. The result is ONE read merged from
+ * all of them, so a failed or denied read reaches the panel as such, never as
+ * "no data".
  */
 export function useMetricQueryData({
   query,
@@ -61,15 +65,17 @@ export function useMetricQueryData({
 
   // Metric metadata (type / counter flavor / unit). The name filter is a
   // substring match, so pick the exact name out of the result.
-  const metricInfo = client.listMetricNames.useQuery(
+  const metricInfo = client.listMetricNames.useGatedQuery(
     { streamId: query.streamId, query: query.metricName, limit: 50 },
     { enabled: ready, placeholderData: keepPreviousData },
   );
-  const info = metricInfo.data?.names.find((n) => n.name === query.metricName);
+  const info = readyData(metricInfo)?.names.find(
+    (n) => n.name === query.metricName,
+  );
 
   const pinned = pinnedGroupValue({ query });
   const needsGroupValues = ready && !!query.groupBy && pinned === undefined;
-  const labelValues = client.listLabelValues.useQuery(
+  const labelValues = client.listLabelValues.useGatedQuery(
     {
       streamId: query.streamId,
       metricName: query.metricName,
@@ -84,14 +90,16 @@ export function useMetricQueryData({
     query,
     groupValues: resolveGroupValues({
       query,
-      labelValues: labelValues.data?.values,
+      labelValues: readyData(labelValues)?.values,
     }),
     from,
     to,
     grain: pickGrain({ range: context.timeRange }),
   });
 
-  const buckets = useQueries({
+  const bucketReads = useGatedQueries<GetMetricBucketsResult>({
+    reads: client.getMetricBuckets.procedure,
+    gateInput: { streamId: query.streamId },
     queries: plans.map((plan) => ({
       queryKey: [
         ["metricstream"],
@@ -104,11 +112,12 @@ export function useMetricQueryData({
         },
       ] as const,
       queryFn: () => client.getMetricBuckets.call(plan.input),
-      enabled: ready,
-      placeholderData: keepPreviousData,
     })),
-    combine: combineBucketResults,
+    enabled: ready,
+    // A time-range change keeps the previous buckets on screen while it loads.
+    keepPrevious: true,
   });
+  const bucketData = useShallowStableArray(bucketReads.map((read) => readyData(read)));
 
   const { aggregation, metricName } = query;
   const type = info?.type ?? null;
@@ -122,7 +131,7 @@ export function useMetricQueryData({
       results: series.map(([id, name], i) => ({
         id,
         name,
-        data: buckets.data[i],
+        data: bucketData[i],
       })),
       aggregation,
       kind: { type, counterKind },
@@ -133,7 +142,7 @@ export function useMetricQueryData({
     });
   }, [
     seriesKey,
-    buckets.data,
+    bucketData,
     aggregation,
     type,
     counterKind,
@@ -143,13 +152,14 @@ export function useMetricQueryData({
     to,
   ]);
 
-  if (!ready) return { frames: [], isLoading: false, error: null };
+  if (!ready) return IDLE;
 
-  const error = metricInfo.error ?? labelValues.error ?? buckets.error;
-  const isLoading =
-    metricInfo.isLoading ||
-    (needsGroupValues && labelValues.isLoading) ||
-    buckets.isLoading;
-
-  return { frames, isLoading, error: error?.message ?? null };
+  // The metric metadata, the group-by values (when grouping) and every bucket
+  // read must be ready: a failed one is the panel's error, not a missing line.
+  const reads: GatedRead<unknown>[] = [
+    metricInfo,
+    ...(needsGroupValues ? [labelValues] : []),
+    ...bucketReads,
+  ];
+  return mergeReads<unknown, DataFrame[]>({ reads, combine: () => frames });
 }

@@ -9,7 +9,11 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -119,9 +123,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // A global dashboard's queries each pick a system: offer the readable ones.
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: systemsData } = catalogClient.listSystems.useQuery(
-    {},
-    { enabled: editing && dashboard.systemId === null },
+  // Picker options: without ready data a query offers no system to pick.
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery(
+      {},
+      { enabled: editing && dashboard.systemId === null },
+    ),
   );
   const systems = useMemo(
     () =>

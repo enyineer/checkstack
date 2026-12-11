@@ -1,5 +1,9 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
@@ -39,9 +43,13 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
   const sloClient = usePluginClient(SloApi);
   const badgeCtx = useSloBadgeDataOptional();
 
-  const { data: ownData } = sloClient.getObjectivesForSystem.useQuery(
-    { systemId: system?.id ?? "" },
-    { enabled: !!system?.id && !badgeCtx },
+  // A badge only flags a problem; a failed or denied read shows no badge
+  // (it never claims a healthy state), so the ready data is enough here.
+  const ownData = readyData(
+    sloClient.getObjectivesForSystem.useGatedQuery(
+      { systemId: system?.id ?? "" },
+      { enabled: !!system?.id && !badgeCtx },
+    ),
   );
 
   const data = badgeCtx ? badgeCtx.getObjectives(system?.id ?? "") : ownData;

@@ -7,6 +7,10 @@ import {
 import type { NestedClient, ClientContext } from "@orpc/client";
 import {
   useQuery,
+  useQueries,
+  useInfiniteQuery,
+  keepPreviousData,
+  type InfiniteData,
   useMutation,
   type UseQueryResult,
   type UseMutationResult,
@@ -14,7 +18,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
-export { useQueryClient, useQuery } from "@tanstack/react-query";
+export { useQueryClient } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api-context";
 import { rpcApiRef, accessApiRef } from "./core-apis";
@@ -29,6 +33,12 @@ import type {
   InferClient,
   ProcedureWithMeta,
 } from "@checkstack/common";
+import {
+  readScopeOf,
+  resolveReadState,
+  type GatedRead,
+  type ReadScope,
+} from "./gated-read";
 import type { ContractProcedure, AnyContractRouter } from "@orpc/contract";
 
 // =============================================================================
@@ -127,29 +137,44 @@ export function gatedQueryEnabled({
 }
 
 /**
- * Query procedure hook interface - only exposes useQuery.
+ * Query procedure hook interface. There is deliberately NO plain `useQuery`:
+ * every read is gate-fused, so a component cannot read a procedure without
+ * the caller's verdict, and it cannot reach the data without handling the
+ * `denied` / `loading` / `error` states (see {@link GatedRead}).
  * Input is optional when the procedure has no input schema.
  */
-interface QueryProcedure<TInput, TOutput> {
-  useQuery: (
-    input?: TInput,
-    options?: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn">,
-  ) => UseQueryResult<TOutput, Error>;
+export interface QueryProcedure<TInput, TOutput> {
   /**
-   * Gate-fused query: derives the authorization gate from this procedure's
-   * contract + the SAME `input`, keeps the query disabled until the caller is
-   * authorized (no guaranteed-403 fetch), and returns the query result with the
-   * `{ allowed, accessLoading }` verdict fused on. There is nothing to keep in
-   * sync - the gate IS the call.
+   * Gate-fused read: derives the authorization gate from this procedure's
+   * contract (user type, access rule, instanceAccess mode; per-instance modes
+   * read the id from the SAME `input`), keeps the query disabled until the
+   * caller is authorized (no guaranteed-403 fetch), and returns a
+   * {@link GatedRead}: `data` exists only in the `ready` state.
    */
   useGatedQuery: (
     input?: TInput,
     options?: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn">,
-  ) => UseQueryResult<TOutput, Error> & GateVerdict;
+  ) => GatedRead<TOutput>;
+  /**
+   * ONLY for the access machinery itself (the `core.access` implementation
+   * reading the caller's own access facts: rules, team grants, create
+   * capability). It cannot be gated, because the gate is computed from what it
+   * reads. Every other read uses {@link QueryProcedure.useGatedQuery};
+   * `scripts/gated-query-usage.test.ts` fails on any other use.
+   */
+  useAccessFactQuery: (
+    input: TInput,
+    options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> & {
+      /** Signed-in-only facts pass `isAuthenticated` here (and any own gate). */
+      enabled: boolean;
+    },
+  ) => UseQueryResult<TOutput, Error>;
+  /** The contract procedure, e.g. for a `reads` declaration or a gate. */
+  procedure: ProcedureWithMeta;
   /**
    * Imperative one-shot call, outside React Query. Use inside async
    * callbacks that can't host a hook (e.g. a DynamicForm options
-   * resolver). Prefer `useQuery` for anything rendered.
+   * resolver). Prefer `useGatedQuery` for anything rendered.
    */
   call: (input: TInput) => Promise<TOutput>;
 }
@@ -281,15 +306,17 @@ type WrappedClient<TContract extends AnyContractRouter, TClient> = {
  * Access a plugin's RPC client with TanStack Query integration.
  *
  * Each procedure exposes only the appropriate hook based on its operationType:
- * - `operationType: "query"` → `.useQuery(input, options)`
+ * - `operationType: "query"` → `.useGatedQuery(input, options)` (a
+ *   {@link GatedRead}: handle `denied` / `loading` / `error` before `ready`)
  * - `operationType: "mutation"` → `.useMutation(options)`
  *
  * @example
  * ```tsx
  * const catalog = usePluginClient(CatalogApi);
  *
- * // Queries (only useQuery available)
- * const { data, isLoading } = catalog.getEntities.useQuery({});
+ * // Reads (gate-fused; data only in the ready state)
+ * const entities = catalog.getEntities.useGatedQuery({});
+ * if (entities.state !== "ready") return <QueryBoundary query={entities} ... />;
  *
  * // Mutations (only useMutation available)
  * const deleteMutation = catalog.deleteSystem.useMutation({
@@ -581,30 +608,278 @@ function createProcedureHook<TInput, TOutput>(
   }
 
   return {
-    useQuery: (input, options) => {
-      const queryOpts = readQueryOptions({ proc, input: input as TInput });
-      // Spread caller options AFTER to ensure they take precedence (e.g., enabled: false)
-      return useQuery({ ...queryOpts, ...options });
-    },
-    useGatedQuery: (input, options) => {
-      // The query input IS the gate input — one source for both.
-      const accessApi = useApi(accessApiRef);
-      const gate = accessApi.useProcedureAccess(contractProcedure, input);
-      const queryOpts = readQueryOptions({ proc, input: input as TInput });
-      const query = useQuery({
-        ...queryOpts,
-        ...options,
-        // Never fire a call the caller isn't authorized for (a guaranteed 403).
-        // `allowed` is false while the verdict resolves, so this also waits.
-        enabled: gatedQueryEnabled({
-          callerEnabled: options?.enabled,
-          gateAllowed: gate.allowed,
-        }),
-      });
-      return { ...query, allowed: gate.allowed, accessLoading: gate.loading };
-    },
+    useGatedQuery: (input, options) =>
+      useGatedRead({
+        procedure: contractProcedure,
+        input,
+        options,
+        queryOptions: readQueryOptions({ proc, input: input as TInput }),
+      }),
+    useAccessFactQuery: (input, options) =>
+      useQuery({ ...readQueryOptions({ proc, input }), ...options }),
+    procedure: contractProcedure,
     call: (input) => proc.call(input),
   };
+}
+
+/**
+ * Whether a procedure's result is filtered per caller (so an empty ready
+ * result means "nothing you can see"): a team-scoped list / record read.
+ */
+function isFilteredRead(procedure: ProcedureWithMeta): boolean {
+  const meta = procedure["~orpc"].meta;
+  if ((meta.access ?? []).length === 0) return false;
+  const by = meta.instanceAccess?.by;
+  return by === "listFilter" || by === "record" || by === "parentRecord";
+}
+
+/**
+ * The scope of a read's ready result. A declared filtered mode is complete
+ * ("all") only through the global rule; a RULE-LESS read whose access the
+ * HANDLER enforces (`accessNote`, e.g. `problems.listProblems` filters per
+ * kind) has no rule to prove it complete, so an empty result always means
+ * "nothing you can see". A ruled read with an `accessNote` addendum follows
+ * its declared mode.
+ */
+function readScopeOfProcedure({
+  procedure,
+  viaGlobalRule,
+}: {
+  procedure: ProcedureWithMeta;
+  viaGlobalRule: boolean | undefined;
+}): ReadScope {
+  const meta = procedure["~orpc"].meta;
+  if (meta.accessNote !== undefined && (meta.access ?? []).length === 0) {
+    return "visible";
+  }
+  return readScopeOf({
+    filtered: isFilteredRead(procedure),
+    viaGlobalRule: viaGlobalRule ?? true,
+  });
+}
+
+/**
+ * The gate-fused read behind `useGatedQuery` (and `useGatedCustomQuery`):
+ * the verdict comes from the contract procedure and the SAME input, the
+ * query never fires for a denied caller, and the result is a
+ * {@link GatedRead}.
+ */
+function useGatedRead<TOutput>({
+  procedure,
+  input,
+  options,
+  queryOptions,
+}: {
+  procedure: ProcedureWithMeta;
+  input: unknown;
+  options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> | undefined;
+  queryOptions: { queryKey: readonly unknown[]; queryFn: () => Promise<TOutput> };
+}): GatedRead<TOutput> {
+  const accessApi = useApi(accessApiRef);
+  const gate = accessApi.useProcedureAccess(procedure, input);
+  const query = useQuery({
+    ...queryOptions,
+    ...options,
+    // Never fire a call the caller isn't authorized for (a guaranteed 403).
+    // `allowed` is false while the verdict resolves, so this also waits.
+    enabled: gatedQueryEnabled({
+      callerEnabled: options?.enabled,
+      gateAllowed: gate.allowed,
+    }),
+  });
+  const state = resolveReadState({
+    callerEnabled: (options?.enabled ?? true) === true,
+    allowed: gate.allowed,
+    accessLoading: gate.loading,
+    scope: readScopeOfProcedure({ procedure, viaGlobalRule: gate.viaGlobalRule }),
+    query,
+  });
+  return {
+    ...state,
+    refetch: query.refetch,
+    isFetching: query.isFetching,
+    allowed: gate.allowed,
+    accessLoading: gate.loading,
+  };
+}
+
+/** The optional cache / refresh options of the custom gated reads. */
+function cacheOptions({
+  refetchInterval,
+  staleTime,
+  keepPrevious,
+}: {
+  refetchInterval?: number | false;
+  staleTime?: number;
+  keepPrevious?: boolean;
+}) {
+  return {
+    ...(refetchInterval === undefined ? {} : { refetchInterval }),
+    ...(staleTime === undefined ? {} : { staleTime }),
+    ...(keepPrevious ? { placeholderData: keepPreviousData } : {}),
+  };
+}
+
+/**
+ * Several gate-fused reads of ONE procedure (a fan-out over a dynamic list,
+ * e.g. one history read per targeted check). The gate is the procedure's own,
+ * checked once with `gateInput`; no query fires for a denied caller. Each
+ * result is a {@link GatedRead}, in the order of `queries`.
+ */
+export function useGatedQueries<TOutput>({
+  reads,
+  gateInput,
+  queries,
+  enabled,
+  refetchInterval,
+  staleTime,
+  keepPrevious,
+}: {
+  /** The contract procedure every query function calls. */
+  reads: ProcedureWithMeta;
+  gateInput?: unknown;
+  queries: readonly {
+    queryKey: readonly unknown[];
+    queryFn: () => Promise<TOutput>;
+  }[];
+  enabled?: boolean;
+  refetchInterval?: number | false;
+  staleTime?: number;
+  /**
+   * Keep showing the previous key's data while a new key loads (TanStack
+   * `keepPreviousData`); the read stays `ready` with `isPlaceholderData`.
+   * An error or a denial is never hidden behind it.
+   */
+  keepPrevious?: boolean;
+}): GatedRead<TOutput>[] {
+  const accessApi = useApi(accessApiRef);
+  const gate = accessApi.useProcedureAccess(reads, gateInput);
+  const fire = gatedQueryEnabled({ callerEnabled: enabled, gateAllowed: gate.allowed });
+  const results = useQueries({
+    queries: queries.map((query) => ({
+      queryKey: query.queryKey,
+      queryFn: query.queryFn,
+      enabled: fire,
+      ...cacheOptions({ refetchInterval, staleTime, keepPrevious }),
+    })),
+  });
+  const scope = readScopeOfProcedure({ procedure: reads, viaGlobalRule: gate.viaGlobalRule });
+  return results.map((query) => ({
+    ...resolveReadState({
+      callerEnabled: (enabled ?? true) === true,
+      allowed: gate.allowed,
+      accessLoading: gate.loading,
+      scope,
+      query,
+    }),
+    refetch: query.refetch,
+    isFetching: query.isFetching,
+    allowed: gate.allowed,
+    accessLoading: gate.loading,
+  }));
+}
+
+/** Paging controls of a {@link useGatedInfiniteQuery} read. */
+export interface InfiniteReadControls {
+  fetchNextPage: () => Promise<unknown>;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+}
+
+/**
+ * A gate-fused, cursor-paged read ("load more"): the gate is the procedure the
+ * page function calls, checked with `gateInput`. The result is a
+ * {@link GatedRead} of TanStack's `InfiniteData`, plus the paging controls.
+ */
+export function useGatedInfiniteQuery<TPage, TPageParam>({
+  reads,
+  gateInput,
+  queryKey,
+  queryFn,
+  initialPageParam,
+  getNextPageParam,
+  enabled,
+}: {
+  reads: ProcedureWithMeta;
+  gateInput?: unknown;
+  queryKey: readonly unknown[];
+  queryFn: (props: { pageParam: TPageParam }) => Promise<TPage>;
+  initialPageParam: TPageParam;
+  getNextPageParam: (lastPage: TPage) => TPageParam | undefined;
+  enabled?: boolean;
+}): GatedRead<InfiniteData<TPage, TPageParam>> & InfiniteReadControls {
+  const accessApi = useApi(accessApiRef);
+  const gate = accessApi.useProcedureAccess(reads, gateInput);
+  const query = useInfiniteQuery<
+    TPage,
+    Error,
+    InfiniteData<TPage, TPageParam>,
+    readonly unknown[],
+    TPageParam
+  >({
+    queryKey,
+    // TanStack types `pageParam` as `unknown` in the function context; it is
+    // always `initialPageParam` or a `getNextPageParam` result (TPageParam).
+    queryFn: ({ pageParam }) => queryFn({ pageParam: pageParam as TPageParam }),
+    initialPageParam,
+    getNextPageParam,
+    enabled: gatedQueryEnabled({ callerEnabled: enabled, gateAllowed: gate.allowed }),
+  });
+  return {
+    ...resolveReadState({
+      callerEnabled: (enabled ?? true) === true,
+      allowed: gate.allowed,
+      accessLoading: gate.loading,
+      scope: readScopeOfProcedure({ procedure: reads, viaGlobalRule: gate.viaGlobalRule }),
+      query,
+    }),
+    refetch: query.refetch,
+    isFetching: query.isFetching,
+    allowed: gate.allowed,
+    accessLoading: gate.loading,
+    fetchNextPage: query.fetchNextPage,
+    hasNextPage: query.hasNextPage,
+    isFetchingNextPage: query.isFetchingNextPage,
+  };
+}
+
+/**
+ * A gate-fused read whose data is not ONE procedure call (every page of a
+ * list, a merge of pages): the gate is the procedure the query function
+ * calls, checked with `gateInput`. Use the plugin client's `useGatedQuery`
+ * for a single call.
+ */
+export function useGatedCustomQuery<TOutput>({
+  reads,
+  gateInput,
+  queryKey,
+  queryFn,
+  enabled,
+  refetchInterval,
+  staleTime,
+  keepPrevious,
+}: {
+  /** The contract procedure the query function calls. */
+  reads: ProcedureWithMeta;
+  /** The input the gate reads per-instance ids from (often the filters). */
+  gateInput?: unknown;
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<TOutput>;
+  enabled?: boolean;
+  refetchInterval?: number | false;
+  staleTime?: number;
+  /** See {@link useGatedQueries}. */
+  keepPrevious?: boolean;
+}): GatedRead<TOutput> {
+  return useGatedRead({
+    procedure: reads,
+    input: gateInput,
+    options: {
+      ...(enabled === undefined ? {} : { enabled }),
+      ...cacheOptions({ refetchInterval, staleTime, keepPrevious }),
+    },
+    queryOptions: { queryKey, queryFn },
+  });
 }
 
 // =============================================================================
@@ -640,5 +915,4 @@ export type QueryProcedureOutput<
 > = PluginClient<T>[K] extends QueryProcedure<infer _I, infer O> ? O : never;
 
 /** Result of a gate-fused query, as `useGatedQuery` returns it. */
-export type GatedQueryResult<TOutput> = UseQueryResult<TOutput, Error> &
-  GateVerdict;
+export type GatedQueryResult<TOutput> = GatedRead<TOutput>;

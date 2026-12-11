@@ -17,6 +17,9 @@
       "path": "../secrets-common"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../ui"
     }
   ]

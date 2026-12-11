@@ -1,5 +1,5 @@
 import { SettingsForm, SettingsPageLayout, SettingsSection } from "@checkstack/ui";
-import { usePluginClient, useSettingsSectionShown } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, useSettingsSectionShown } from "@checkstack/frontend-api";
 import { ProblemsApi, problemRetentionSettings } from "@checkstack/problems-common";
 
 /**
@@ -16,7 +16,8 @@ export function ProblemsSettingsPage() {
 function RetentionSection() {
   const client = usePluginClient(ProblemsApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = client.getRetentionSettings.useGatedQuery({}, { gcTime: 0 });
+  // `readyData`: the form's prefill only (it falls back to the schema defaults).
+  const fetched = readyData(client.getRetentionSettings.useGatedQuery({}, { gcTime: 0 }));
   const save = client.setRetentionSettings.useGatedMutation({
     toast: { ok: "Problem retention saved", fail: "Failed to save problem retention" },
   });

@@ -26,6 +26,7 @@ import {
   createPersonaAccessApi,
   type Persona,
 } from "./persona";
+import { createPersonaSessionApi, personaSessionApiRef } from "./persona-session";
 import {
   createMockRpcApi,
   type MockApi,
@@ -208,6 +209,7 @@ export async function renderPlugin({
       debug: () => {},
     })
     .register(accessApiRef, createPersonaAccessApi({ persona: as }))
+    .register(personaSessionApiRef, createPersonaSessionApi({ persona: as }))
     .register(rpcApiRef, createMockRpcApi({ apis, calls }));
   for (const api of plugin?.apis ?? []) {
     registry.registerFactory(api.ref, (apiRegistry) =>

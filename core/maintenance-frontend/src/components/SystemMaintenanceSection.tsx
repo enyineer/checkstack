@@ -19,6 +19,7 @@ import {
   EmptyState,
   ListEmptyState,
   LoadingSpinner,
+  QueryBoundary,
   Card,
   DataTable,
   type DataTableColumn,
@@ -53,23 +54,24 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
   );
 
   // Same key as the section's state probe.
-  const { data: maintenancesData, isLoading: loading } = useAllMaintenances({
+  const read = useAllMaintenances({
     filters: systemMaintenancesQueryInput({ systemId }),
   });
+  // A filtered result (team grants) that is empty is "none you can see".
+  const scope = read.state === "ready" ? read.scope : "all";
 
   // Sort: active maintenances (scheduled / in_progress) first, then by
   // creation date desc. Feeds the DataTable in this order; leaving
   // `defaultSort` unset preserves it until the user clicks a sortable header.
-  const maintenances = (maintenancesData?.items ?? []).toSorted(
-    (a, b) => {
+  const sortMaintenances = (items: MaintenanceWithSystems[]) =>
+    items.toSorted((a, b) => {
       const aActive =
         a.status === "scheduled" || a.status === "in_progress" ? 0 : 1;
       const bActive =
         b.status === "scheduled" || b.status === "in_progress" ? 0 : 1;
       if (aActive !== bActive) return aActive - bActive;
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    },
-  );
+    });
 
   const openMaintenance = (maintenance: MaintenanceWithSystems): void => {
     navigate(
@@ -148,22 +150,34 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
           </Button>
         </div>
       )}
-      {loading ? (
-        <div className="flex justify-center py-8">
-          <LoadingSpinner />
-        </div>
-      ) : (
+      <QueryBoundary
+        query={read}
+        resource="maintenances"
+        loading={
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {(data) => (
       <DataTable
-        data={maintenances}
+        data={sortMaintenances(data.items)}
         columns={columns}
         getRowId={(maintenance) => maintenance.id}
         searchPlaceholder="Search maintenances..."
         onRowClick={openMaintenance}
         emptyState={
-          <EmptyState
-            title="No maintenance history"
-            description="This system has never had a planned maintenance window. When one is scheduled (or completes), it will appear here so you can see how often this system is taken offline and for how long."
-          />
+          scope === "visible" ? (
+            <EmptyState
+              title="No maintenances you can see"
+              description="No maintenance windows you can see are recorded for this system."
+            />
+          ) : (
+            <EmptyState
+              title="No maintenance history"
+              description="This system has never had a planned maintenance window. When one is scheduled (or completes), it will appear here so you can see how often this system is taken offline and for how long."
+            />
+          )
         }
         noResultsState={
           <ListEmptyState
@@ -210,7 +224,8 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
           </Card>
         )}
       />
-      )}
+        )}
+      </QueryBoundary>
     </div>
   );
 };

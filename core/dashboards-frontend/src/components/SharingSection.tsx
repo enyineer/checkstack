@@ -50,15 +50,32 @@ const RolePicker: React.FC<{
   onChange: (roleIds: string[]) => void;
 }> = ({ value, onChange }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data, isLoading, error } = authClient.getRoles.useGatedQuery({});
-  if (isLoading) return <p className="text-xs text-muted-foreground">Loading roles…</p>;
-  if (error || !data) {
+  const read = authClient.getRoles.useGatedQuery({});
+  if (read.state === "loading") {
+    return <p className="text-xs text-muted-foreground">Loading roles…</p>;
+  }
+  if (read.state === "error") {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Roles could not be loaded.{" "}
+        <button
+          type="button"
+          className="text-link underline-offset-2 hover:underline"
+          onClick={() => void read.refetch()}
+        >
+          Retry
+        </button>
+      </p>
+    );
+  }
+  if (read.state !== "ready") {
     return (
       <p className="text-xs text-muted-foreground">
         You need permission to list roles to choose them here.
       </p>
     );
   }
+  const data = read.data;
   return (
     <div className="grid gap-1.5 sm:grid-cols-2">
       {data.map((role) => (

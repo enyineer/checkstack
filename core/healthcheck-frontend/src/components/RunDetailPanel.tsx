@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
+import { ExtensionSlot, readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
   RunDetailExtrasSlot,
@@ -12,6 +12,7 @@ import type { ResultEnvelope } from "@checkstack/common";
 import {
   Button,
   ErrorState,
+  QueryErrorState,
   ResultViewer,
   Skeleton,
 } from "@checkstack/ui";
@@ -109,8 +110,10 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
   // Authorization happens server-side against the run's own
   // configuration/system; an aged-out or unauthorized run resolves to
   // undefined on a SUCCESSFUL query.
-  const { data: run, isLoading } = healthCheckClient.getRunById.useQuery({ runId });
-  const { data: captures } = healthCheckClient.getRunCaptures.useQuery({ runId });
+  const runRead = healthCheckClient.getRunById.useGatedQuery({ runId });
+  const run = readyData(runRead);
+  // `readyData`: captures enrich the viewer; the run renders without them.
+  const captures = readyData(healthCheckClient.getRunCaptures.useGatedQuery({ runId }));
   const { collectors } = useCollectors(strategyId ?? "");
   const { environmentLabels } = useEnvironmentLabels();
   const envName = (id: string | undefined) =>
@@ -121,13 +124,18 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
     [run, loadedRuns],
   );
   const compareId = compareEnabled ? (compareRunId ?? lastHealthy?.id) : undefined;
-  const { data: compareRun } = healthCheckClient.getRunById.useQuery(
-    { runId: compareId ?? "" },
-    { enabled: !!compareId },
+  // `readyData`: the comparison is optional (no diff while unknown).
+  const compareRun = readyData(
+    healthCheckClient.getRunById.useGatedQuery(
+      { runId: compareId ?? "" },
+      { enabled: !!compareId },
+    ),
   );
-  const { data: compareCaptures } = healthCheckClient.getRunCaptures.useQuery(
-    { runId: compareId ?? "" },
-    { enabled: !!compareId },
+  const compareCaptures = readyData(
+    healthCheckClient.getRunCaptures.useGatedQuery(
+      { runId: compareId ?? "" },
+      { enabled: !!compareId },
+    ),
   );
 
   const envelope = useRunEnvelope({ run, captures, collectors, environmentName: envName(run?.environmentId) });
@@ -146,16 +154,19 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
 
   // Run again: re-run the saved check once (nothing is stored) from the
   // run's own location and environment.
-  const { data: configuration } = healthCheckClient.getConfiguration.useQuery(
-    { id: run?.configurationId ?? "" },
-    { enabled: !!run },
+  // `readyData`: "Run again" only shows once the configuration is in hand.
+  const configuration = readyData(
+    healthCheckClient.getConfiguration.useGatedQuery(
+      { id: run?.configurationId ?? "" },
+      { enabled: !!run },
+    ),
   );
   const testNow = healthCheckClient.testNow.useGatedMutation({
     onSuccess: (result) => setRerun(result),
   });
   const canRunAgain = !!configuration && testNow.allowed;
 
-  if (isLoading) {
+  if (runRead.state === "loading") {
     return (
       <div className="space-y-4" aria-busy="true">
         <div className="flex items-center gap-3">
@@ -165,6 +176,16 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
         <Skeleton variant="card" />
         <Skeleton variant="chart" />
       </div>
+    );
+  }
+
+  if (runRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={runRead.error}
+        onRetry={() => void runRead.refetch()}
+        resource="run"
+      />
     );
   }
 

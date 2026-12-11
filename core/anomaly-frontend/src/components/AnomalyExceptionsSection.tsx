@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { FormError, SectionHeader, useEditorForm } from "@checkstack/ui";
+import {
+  FormError,
+  QueryErrorState,
+  SectionHeader,
+  useEditorForm,
+} from "@checkstack/ui";
 import { Activity } from "lucide-react";
 import {
   useEditorPartRegistration,
@@ -55,11 +60,11 @@ export function AnomalyExceptionsSection({
 }: AssignmentSettingsSectionContext) {
   const anomalyClient = usePluginClient(AnomalyApi);
 
-  const assignmentQuery = anomalyClient.getAnomalyAssignmentConfig.useQuery(
+  const assignmentQuery = anomalyClient.getAnomalyAssignmentConfig.useGatedQuery(
     { systemId, configurationId },
     { gcTime: 0 },
   );
-  const templateQuery = anomalyClient.getAnomalyConfig.useQuery({
+  const templateQuery = anomalyClient.getAnomalyConfig.useGatedQuery({
     configurationId,
   });
   // Both endpoints answer `null` when nothing is stored (no exceptions for
@@ -82,7 +87,7 @@ export function AnomalyExceptionsSection({
   // collector default.
   const availableFields = withTemplateDefaults({
     fields: useAnomalyFields({ configurationId }),
-    templateOverrides: templateQuery.data?.data?.fieldOverrides,
+    templateOverrides: loaded?.template?.fieldOverrides,
   });
 
   const updateMutation = anomalyClient.updateAnomalyAssignmentConfig.useMutation();
@@ -116,7 +121,17 @@ export function AnomalyExceptionsSection({
     },
   });
 
-  const isLoading = assignmentQuery.isLoading || templateQuery.isLoading;
+  const failedQuery =
+    assignmentQuery.state === "error"
+      ? assignmentQuery
+      : templateQuery.state === "error"
+        ? templateQuery
+        : undefined;
+
+  // A caller who may not read the stored settings gets no section at all.
+  if (assignmentQuery.state === "denied" || templateQuery.state === "denied") {
+    return <></>;
+  }
 
   return (
     <section
@@ -129,7 +144,13 @@ export function AnomalyExceptionsSection({
         title="Anomaly exceptions"
         description="Override the check's anomaly defaults for this system only."
       />
-      {isLoading ? (
+      {failedQuery?.state === "error" ? (
+        <QueryErrorState
+          error={failedQuery.error}
+          resource="anomaly exceptions"
+          onRetry={() => void failedQuery.refetch()}
+        />
+      ) : loaded === undefined ? (
         <p className="text-sm text-muted-foreground">Loading anomaly exceptions...</p>
       ) : (
         <AnomalySettingsForm

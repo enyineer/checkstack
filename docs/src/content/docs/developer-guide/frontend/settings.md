@@ -220,12 +220,19 @@ return (
 A list page that shows the same create action in its header and in its empty state passes `emptyStateOwnsActions` while the list is empty. The layout then hides the header actions, so "Create satellite" appears once; they return as soon as the list has a row:
 
 ```tsx
-<SettingsPageLayout
-  title="Satellites"
-  actions={createAction}
-  emptyStateOwnsActions={!isLoading && !isError && satellites.length === 0}
->
-  {satellites.length === 0 ? <EmptyState actions={createAction} /> : <DataTable />}
+const satellites = client.listSatellites.useGatedQuery();
+// Only a READY empty list hands the actions to the empty state.
+const isEmpty = satellites.state === "ready" && satellites.data.satellites.length === 0;
+
+<SettingsPageLayout title="Satellites" actions={createAction} emptyStateOwnsActions={isEmpty}>
+  <QueryBoundary
+    query={satellites}
+    resource="satellites"
+    empty={{ actions: createAction }}
+    isEmpty={(data) => data.satellites.length === 0}
+  >
+    {(data) => <DataTable data={data.satellites} />}
+  </QueryBoundary>
 </SettingsPageLayout>
 ```
 

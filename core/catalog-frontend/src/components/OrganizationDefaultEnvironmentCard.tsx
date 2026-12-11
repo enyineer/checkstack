@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   Select,
@@ -25,7 +25,10 @@ const NONE = "__none__";
  */
 export function OrganizationDefaultEnvironmentCard() {
   const client = usePluginClient(CatalogApi);
-  const { data: environments = [] } = client.listEnvironments.useGatedQuery({});
+  // A settings picker: with no ready environment list there is nothing to
+  // pick, so the card renders nothing (it shows no "empty" claim).
+  const data = readyData(client.listEnvironments.useGatedQuery({}));
+  const environments = useMemo(() => data ?? [], [data]);
   const sorted = useMemo(
     () => environments.toSorted((a, b) => a.name.localeCompare(b.name)),
     [environments],

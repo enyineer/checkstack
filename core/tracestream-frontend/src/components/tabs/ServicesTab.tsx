@@ -10,6 +10,7 @@ import {
   Badge,
   Skeleton,
   EmptyState,
+  QueryErrorState,
   formatNumber,
   formatRelativeTime,
 } from "@checkstack/ui";
@@ -29,10 +30,8 @@ export interface ServicesTabProps {
  */
 export function ServicesTab({ streamId }: ServicesTabProps) {
   const client = usePluginClient(TracestreamApi);
-  const { data, isLoading } = client.listServices.useQuery({ streamId });
+  const read = client.listServices.useGatedQuery({ streamId });
   const [openService, setOpenService] = useState<string>("");
-
-  const services = data?.services ?? [];
 
   // A stable 24h window for the per-operation buckets (quantized to the minute
   // so the query key does not churn on every re-render).
@@ -44,7 +43,17 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
     };
   }, []);
 
-  if (isLoading) {
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        resource="services"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  if (read.state === "loading") {
     return (
       <div className="space-y-2" aria-busy="true">
         <Skeleton variant="row" />
@@ -54,6 +63,7 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
     );
   }
 
+  const services = read.data.services;
   if (services.length === 0) {
     return (
       <EmptyState
@@ -118,16 +128,24 @@ function ServiceOperations({
   to: Date;
 }) {
   const client = usePluginClient(TracestreamApi);
-  const { data, isLoading } = client.listOperations.useQuery({
+  const read = client.listOperations.useGatedQuery({
     streamId,
     serviceName,
   });
 
-  if (isLoading) {
+  if (read.state === "loading") {
     return <Skeleton variant="text" className="h-8 w-full" />;
   }
+  if (read.state === "error") {
+    return (
+      <p className="py-2 text-sm text-destructive">
+        Operations could not be loaded.
+      </p>
+    );
+  }
+  if (read.state !== "ready") return null;
 
-  const operations = data?.operations ?? [];
+  const operations = read.data.operations;
   if (operations.length === 0) {
     return (
       <p className="py-2 text-sm text-muted-foreground">

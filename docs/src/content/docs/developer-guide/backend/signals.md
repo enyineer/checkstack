@@ -41,7 +41,7 @@ export const NOTIFICATION_RECEIVED = createSignal({
 `scope` is required. It tells the frontend how narrowly to refetch, and the backend sends the resulting `resourceKey` in the signal envelope, so there is no per-plugin registry on the frontend.
 
 - `scope: "plugin"` refetches every query of the plugin.
-- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `meta: { signalScope: "plugin" }` in its `useQuery` options.
+- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `meta: { signalScope: "plugin" }` in its `useGatedQuery` options.
 
 Forgetting to choose is a type error, not a silent blanket invalidation.
 
@@ -228,10 +228,10 @@ await signalService.sendToAuthorizedUsers(
 
 ### Default behaviour: do nothing
 
-For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useQuery`:
+For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useGatedQuery`:
 
 ```tsx
-const { data } = anomalyClient.getAnomalies.useQuery({ systemId });
+const anomalies = anomalyClient.getAnomalies.useGatedQuery({ systemId });
 ```
 
 When the backend broadcasts `anomaly.state_changed`, the auto-invalidator will invalidate every query keyed `[["anomaly"]]`, and React Query refetches whatever is currently mounted. No `useSignal` call needed.
@@ -522,15 +522,15 @@ Before this architecture, components manually subscribed to signals just to inva
 
 ```tsx
 // ❌ Before — pure cache invalidation, redundant
-const { data, refetch } = client.getThing.useQuery({ systemId });
+const thing = client.getThing.useGatedQuery({ systemId });
 useSignal(THING_CHANGED, ({ systemIds }) => {
-  if (systemIds.includes(systemId)) void refetch();
+  if (systemIds.includes(systemId)) void thing.refetch();
 });
 ```
 
 ```tsx
 // ✅ After — auto-invalidator handles it
-const { data } = client.getThing.useQuery({ systemId });
+const thing = client.getThing.useGatedQuery({ systemId });
 ```
 
 If you find a `useSignal` handler whose body is only a `refetch()` or `queryClient.invalidateQueries(...)`, delete it. If the signal is owned by a different plugin than the query you want to refresh, add it to `foreignSignals` on your plugin instead.

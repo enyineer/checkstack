@@ -28,7 +28,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Link } from "react-router";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { AuthApi, authAccess, authRoutes } from "@checkstack/auth-common";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import type { TeamRole } from "@checkstack/common";
@@ -121,21 +126,18 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
 
   // Query: relation tuples + public marker for this object. One generic
   // endpoint replaces the old per-concept access + settings queries.
-  const {
-    data: relations,
-    isLoading: relationsLoading,
-    isError: relationsError,
-  } = authClient.listObjectRelations.useQuery(
+  const relationsRead = authClient.listObjectRelations.useGatedQuery(
     { objectType: resourceType, objectId: resourceId },
     { enabled: expanded && !!resourceId },
   );
+  const relations = readyData(relationsRead);
 
   // Query: All teams
-  const {
-    data: teams = [],
-    isLoading: teamsLoading,
-    isError: teamsError,
-  } = authClient.getTeams.useQuery({}, { enabled: expanded && !!resourceId });
+  const teamsRead = authClient.getTeams.useGatedQuery(
+    {},
+    { enabled: expanded && !!resourceId },
+  );
+  const teams = readyData(teamsRead) ?? [];
 
   // Whether THIS caller may EDIT the object's team access (that is, SHARE it).
   // Runs the same
@@ -144,18 +146,23 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   // write controls appear exactly when a write would be accepted - a read-only
   // viewer sees the grants but no add/remove/Manage/Private controls, and cannot
   // elevate. The backend re-checks on every write, so this is UX only.
-  const { data: editVerdict } = authClient.canManageObjectAccess.useQuery(
-    { objectType: resourceType, objectId: resourceId },
-    { enabled: expanded && !!resourceId },
+  // No verdict (loading, failed) means no write controls: the safe fallback.
+  const editVerdict = readyData(
+    authClient.canManageObjectAccess.useGatedQuery(
+      { objectType: resourceType, objectId: resourceId },
+      { enabled: expanded && !!resourceId },
+    ),
   );
   const canEdit = editVerdict?.allowed ?? false;
 
   // The caller's OWN teams, to warn before they revoke their own access (below).
   // `getMyTeams` carries no access rule - a caller may always read their own
   // memberships - so this is safe for every principal that can open the editor.
-  const { data: myTeamsData } = authClient.getMyTeams.useQuery(undefined, {
-    enabled: expanded && !!resourceId,
-  });
+  const myTeamsData = readyData(
+    authClient.getMyTeams.useGatedQuery(undefined, {
+      enabled: expanded && !!resourceId,
+    }),
+  );
   const myTeamIds = new Set((myTeamsData?.teams ?? []).map((t) => t.id));
 
   // A global `auth.teams.manage` admin can always restore a grant they removed,
@@ -186,10 +193,16 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       variant: "warning",
     });
 
-  const loading = relationsLoading || teamsLoading;
+  const loading =
+    relationsRead.state === "loading" || teamsRead.state === "loading";
   // An access-control surface MUST distinguish "failed to load" from "no
   // restrictions" — otherwise a fetch error makes a restricted resource look open.
-  const hasError = relationsError || teamsError;
+  // A denied read is no answer either (it used to be a 403 error).
+  const hasError =
+    relationsRead.state === "error" ||
+    teamsRead.state === "error" ||
+    relationsRead.state === "denied" ||
+    teamsRead.state === "denied";
   // Map relation tuples to the shape the editor renders: any relation grants
   // read; Editor and Owner also manage; Owner also shares. Privacy is the
   // inverse of the public marker.

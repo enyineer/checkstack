@@ -9,7 +9,7 @@ import {
   type SettingsSearchHit,
 } from "@checkstack/common";
 import { Input, cn, focusRing, useDebouncedValue } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CommandApi } from "@checkstack/command-common";
 import { moveSelection, pageHits } from "../settings-route.logic";
 
@@ -49,9 +49,13 @@ export function SettingsSearch({
   // Keywords only the backend knows (e.g. the secret stores registered on
   // this instance), for the pages the caller can open.
   const commandClient = usePluginClient(CommandApi);
-  const { data: runtime } = commandClient.getSettingsKeywords.useQuery(undefined, {
-    staleTime: 5 * 60_000,
-  });
+  // Extra keywords only widen the search: a failed or denied read falls back
+  // to the statically declared keywords (a neutral fallback, not an empty state).
+  const runtime = readyData(
+    commandClient.getSettingsKeywords.useGatedQuery(undefined, {
+      staleTime: 5 * 60_000,
+    }),
+  );
   const index = useMemo(
     () =>
       buildSettingsSearchIndex({

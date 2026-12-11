@@ -5,6 +5,7 @@ import {
   Input,
   Label,
   LoadingSpinner,
+  QueryErrorState,
   ResourcePicker,
   Tabs,
   TabPanel,
@@ -13,6 +14,7 @@ import {
   usePluginClient,
   useApi,
   accessApiRef,
+  readyData,
 } from "@checkstack/frontend-api";
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
@@ -53,10 +55,13 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   }, [accessLoading, canSearchUsers]);
 
   // Fetch existing contacts
-  const {
-    data: contacts = [],
-    isLoading: contactsLoading,
-  } = catalogClient.listSystemContacts.useQuery({ systemId });
+  const contactsRead = catalogClient.listSystemContacts.useGatedQuery({
+    systemId,
+  });
+  // The list renders only from a ready read; a failure shows an error below
+  // (never an empty list), so this fallback only feeds the picker's exclusions.
+  const contacts: SystemContact[] = readyData(contactsRead) ?? [];
+  const contactsLoading = contactsRead.state === "loading";
 
   // Add contact mutation. A failure is shown inline under the add button.
   const addContactMutation = catalogClient.addSystemContact.useMutation({
@@ -166,6 +171,14 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
     <div className="space-y-4">
       {/* No own heading: the editor is hosted by the "Manage contacts"
           dialog, whose DialogTitle already names the surface. */}
+
+      {contactsRead.state === "error" && (
+        <QueryErrorState
+          error={contactsRead.error}
+          resource="contacts"
+          onRetry={() => void contactsRead.refetch()}
+        />
+      )}
 
       {/* Existing Contacts List */}
       {contacts.length > 0 && (

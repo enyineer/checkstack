@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from "react-router";
 import {
   accessApiRef,
+  readyData,
   useApi,
   useBreadcrumbLabel,
   usePluginClient,
@@ -34,9 +35,12 @@ function CheckRunsPageContent() {
     objectType: healthCheckResourceTypes.configuration,
     parentType: catalogResourceTypes.system,
   });
-  const { data: configuration } = healthCheckClient.getConfiguration.useQuery(
-    { id: configId },
-    { enabled: configId !== "" },
+  // `readyData`: the title only (a generic title while unknown).
+  const configuration = readyData(
+    healthCheckClient.getConfiguration.useGatedQuery(
+      { id: configId },
+      { enabled: configId !== "" },
+    ),
   );
   useBreadcrumbLabel({ routeId: healthcheckRoutes.routes.edit.id, label: configuration?.name });
 

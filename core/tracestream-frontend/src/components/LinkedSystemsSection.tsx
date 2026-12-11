@@ -1,5 +1,11 @@
 import { useMemo } from "react";
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import {
+  usePluginClient,
+  useApi,
+  accessApiRef,
+  readyData,
+} from "@checkstack/frontend-api";
+import { QueryErrorState } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
 import { TracestreamApi, tracestreamAccess, tracestreamResourceTypes } from "@checkstack/tracestream-common";
 
@@ -23,23 +29,21 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
   // may only add systems they can manage (the stream inherits through each).
   const { allowed: allowAnyReadable } = accessApi.useAccess(tracestreamAccess.manage);
 
-  const { data: linksData } = client.listSystemLinks.useQuery(
+  const links = client.listSystemLinks.useGatedQuery({ streamId }, { gcTime: 0 });
+  const services = client.listServices.useGatedQuery(
     { streamId },
-    { gcTime: 0 },
+    // Suggestions only; the observed service set changes slowly, so avoid a
+    // refetch storm while the editor is open.
+    { staleTime: 60_000 },
   );
-  const { data: servicesData, isLoading: servicesLoading } =
-    client.listServices.useQuery(
-      { streamId },
-      // Suggestions only; the observed service set changes slowly, so avoid a
-      // refetch storm while the editor is open.
-      { staleTime: 60_000 },
-    );
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
     toast: { ok: "Linked systems saved", fail: "Failed to save linked systems" },
     gateInput: { streamId },
   });
 
+  const servicesData = readyData(services);
+  const servicesLoading = services.state === "loading";
   const suggestions = useMemo(
     () => ({
       serviceNames: servicesData?.services.map((s) => s.serviceName) ?? [],
@@ -48,11 +52,24 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
     [servicesData, servicesLoading],
   );
 
+  // A failed links read must not seed an empty draft (saving it would unlink
+  // every system); a denied one hides the section.
+  if (links.state === "denied") return null;
+  if (links.state === "error") {
+    return (
+      <QueryErrorState
+        error={links.error}
+        resource="linked systems"
+        onRetry={() => void links.refetch()}
+      />
+    );
+  }
+
   return (
     <StreamSystemLinksSettingsCard
       accessResourceType={tracestreamResourceTypes.stream}
       streamKey={streamId}
-      savedSystemIds={linksData?.systemIds}
+      savedSystemIds={readyData(links)?.systemIds}
       onSave={(systemIds) => saveMutation.mutate({ streamId, systemIds })}
       saving={saveMutation.isPending}
       canManage={saveMutation.allowed}

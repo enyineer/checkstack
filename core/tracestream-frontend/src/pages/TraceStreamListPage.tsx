@@ -4,6 +4,7 @@ import {
   useApi,
   usePluginClient,
   accessApiRef,
+  readyData,
 } from "@checkstack/frontend-api";
 import {
   SettingsPageLayout,
@@ -47,24 +48,25 @@ export function TraceStreamListPage() {
   // into whole-plugin refresh on ANY stream's activity signal via
   // `meta: { signalScope: "plugin" }`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
-  const { data, isLoading, isError, error, refetch } =
-    client.listStreams.useQuery({}, { meta: { signalScope: "plugin" } });
-  const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery(
-      {},
-      { meta: { signalScope: "plugin" } },
-    );
+  const streamsRead = client.listStreams.useGatedQuery(
+    {},
+    { meta: { signalScope: "plugin" } },
+  );
+  const summaries = client.listStreamSummaries.useGatedQuery(
+    {},
+    { meta: { signalScope: "plugin" } },
+  );
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     TracestreamApi.contract.createStream,
   );
 
-  const streams = data?.streams ?? [];
+  const streams = readyData(streamsRead)?.streams ?? [];
   const environmentColumn = useStreamEnvironmentColumn<TraceStream>({
     streams,
     getEnvironmentId: getStreamEnvironmentId,
   });
   const summaryById = new Map<string, TraceStreamSummary>(
-    (summaryData?.summaries ?? []).map((s) => [s.id, s]),
+    (readyData(summaries)?.summaries ?? []).map((s) => [s.id, s]),
   );
 
   const metricCell = (
@@ -73,8 +75,19 @@ export function TraceStreamListPage() {
   ): ReactNode => {
     const summary = summaryById.get(streamId);
     if (summary) return render(summary);
-    if (summariesLoading)
+    if (summaries.state === "loading")
       return <Skeleton variant="text" className="h-4 w-10" />;
+    // A failed / denied activity read is unknown, never "0".
+    if (summaries.state === "error" || summaries.state === "denied") {
+      return (
+        <span
+          className="text-sm text-muted-foreground"
+          title="Activity could not be loaded"
+        >
+          -
+        </span>
+      );
+    }
     return <span className="text-sm text-muted-foreground">0</span>;
   };
 
@@ -172,16 +185,20 @@ export function TraceStreamListPage() {
       actions={streams.length > 0 ? createButton : undefined}
     >
       <QueryBoundary
-        query={{ data, isLoading, isError, error, refetch }}
+        query={streamsRead}
         resource="streams"
         loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
         </div>}
-        empty={<EmptyState
+        empty={({ scope }) => <EmptyState
           icon={<Waypoints className="h-8 w-8" />}
-          title="See how requests flow through your system"
+          title={
+            scope === "visible"
+              ? "No trace streams you can see"
+              : "See how requests flow through your system"
+          }
           description="Stream distributed traces into Checkstack over OTLP. We tail-sample the interesting traces (errors, slow, and a baseline), keep windowed per-operation aggregates, and let you search traces and inspect their waterfalls."
           steps={[
             "Create a stream to get an ingest endpoint.",

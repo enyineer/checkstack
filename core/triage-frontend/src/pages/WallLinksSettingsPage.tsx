@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ExtensionSlot,
+  readyData,
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
@@ -27,6 +28,7 @@ import {
   EmptyState,
   Input,
   Label,
+  QueryBoundary,
   SegmentedControl,
   Select,
   SelectContent,
@@ -74,8 +76,9 @@ function toIdList(next: string | string[] | undefined): string[] {
  */
 function useTeamOptions(): Option[] {
   const auth = usePluginClient(AuthApi);
-  const teams = auth.getMyTeams.useQuery({});
-  return useMemo(() => teams.data?.teams ?? [], [teams.data]);
+  // Picker options: no answer offers no team (a neutral fallback).
+  const teams = readyData(auth.getMyTeams.useGatedQuery({}));
+  return useMemo(() => teams?.teams ?? [], [teams]);
 }
 
 function CreateWallLinkDialog({
@@ -463,7 +466,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
       setSystemNames((previous) => new Map([...previous, ...next])),
     [],
   );
-  const { data, isLoading } = client.listWallLinks.useGatedQuery({});
+  const linksRead = client.listWallLinks.useGatedQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
     toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
   });
@@ -476,12 +479,11 @@ export function WallLinksSettingsPage(): React.ReactElement {
     });
     if (confirmed) revokeMutation.mutate({ id: link.id });
   };
-  const links = useMemo(() => sortWallLinks(data?.wallLinks ?? []), [data]);
 
   return (
     <SettingsPageLayout
       title="Wall links"
-      loading={isLoading}
+      loading={linksRead.state === "loading"}
       actions={<Button onClick={() => setCreating(true)}>New wall link</Button>}
     >
       <SettingsSection
@@ -489,14 +491,25 @@ export function WallLinksSettingsPage(): React.ReactElement {
         title="Wall links"
         description="Anyone with a link sees its wall screen without signing in: Home's system names and status, or a dashboard. Revoke a link as soon as the screen is retired."
       >
-        {links.length === 0 ? (
-          <EmptyState
-            title="No wall links yet"
-            description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
-          />
-        ) : (
-          <WallLinkTable links={links} names={names} onRevoke={(link) => void requestRevoke(link)} />
-        )}
+        <QueryBoundary
+          query={linksRead}
+          resource="wall links"
+          isEmpty={(data) => data.wallLinks.length === 0}
+          empty={
+            <EmptyState
+              title="No wall links yet"
+              description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
+            />
+          }
+        >
+          {(data) => (
+            <WallLinkTable
+              links={sortWallLinks(data.wallLinks)}
+              names={names}
+              onRevoke={(link) => void requestRevoke(link)}
+            />
+          )}
+        </QueryBoundary>
       </SettingsSection>
       <CreateWallLinkDialog
         open={creating}

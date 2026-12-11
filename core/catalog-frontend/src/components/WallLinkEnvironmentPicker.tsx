@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { WallLinkEnvironmentPickerProps } from "@checkstack/triage-common";
 import {
@@ -24,7 +24,8 @@ export const WallLinkEnvironmentPicker: React.FC<
   WallLinkEnvironmentPickerProps
 > = ({ value, onChange, labelledBy }) => {
   const client = usePluginClient(CatalogApi);
-  const { data } = client.listEnvironments.useGatedQuery({});
+  // Environment names only (a label lookup): no ready list = no names.
+  const data = readyData(client.listEnvironments.useGatedQuery({}));
   const environments = useMemo(
     () => (data ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
     [data],

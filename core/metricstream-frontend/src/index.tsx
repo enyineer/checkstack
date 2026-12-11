@@ -1,4 +1,5 @@
 import { metricScrapeFailingEvidence } from "./problem-evidence";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -43,6 +44,7 @@ export default createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "signals-landing-stat",
       metadata: { routeIds: ["telemetry.signals"] },
+      reads: [metricstreamContract.listStreams],
       load: () =>
         import("./components/signals/MetricStreamsLandingStat").then((m) => ({
           default: m.MetricStreamsLandingStat,
@@ -50,6 +52,16 @@ export default createFrontendPlugin({
     }),
     ext.slot(SignalsExplorerTabSlot, {
       id: "signals-tab",
+      reads: [metricstreamContract.listMetricNamesAcrossStreams],
+      // Charts, the tab-count badge and the picker options: each degrades on
+      // its own (a denied chart is left out, a missing list offers fewer
+      // choices).
+      optionalReads: [
+        metricstreamContract.getMetricBuckets,
+        metricstreamContract.countSeriesAcrossStreams,
+        metricstreamContract.listStreams,
+        CatalogApi.contract.listSystems,
+      ],
       metadata: {
         kind: "metrics",
         label: "Metrics",

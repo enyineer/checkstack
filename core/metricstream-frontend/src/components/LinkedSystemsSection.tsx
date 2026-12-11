@@ -1,4 +1,10 @@
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  useApi,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import { QueryErrorState } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
 import { metricstreamAccess, metricstreamResourceTypes, MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
 import { useServiceNameSuggestions } from "../hooks/useServiceNameSuggestions";
@@ -24,7 +30,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
 
   // `gcTime: 0` so a stale-while-revalidate entry cannot race the card's
   // one-shot seed (see query-invalidation.md).
-  const { data: links } = client.listSystemLinks.useQuery(
+  const links = client.listSystemLinks.useGatedQuery(
     { streamId: stream.id },
     { gcTime: 0 },
   );
@@ -37,11 +43,24 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
     gateInput: { streamId: stream.id },
   });
 
+  // A failed links read must not seed an empty draft (saving it would unlink
+  // every system); a denied one hides the section.
+  if (links.state === "denied") return null;
+  if (links.state === "error") {
+    return (
+      <QueryErrorState
+        error={links.error}
+        resource="linked systems"
+        onRetry={() => void links.refetch()}
+      />
+    );
+  }
+
   return (
     <StreamSystemLinksSettingsCard
       accessResourceType={metricstreamResourceTypes.stream}
       streamKey={stream.id}
-      savedSystemIds={links?.systemIds}
+      savedSystemIds={readyData(links)?.systemIds}
       onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}
       saving={saveMutation.isPending}
       canManage={saveMutation.allowed}

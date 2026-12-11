@@ -245,8 +245,11 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Maintenance details" }),
     ).toBeVisible();
     await expect(page.getByText(WINDOW_DESCRIPTION)).toBeVisible();
-    // The affected system is rendered as a clickable badge.
-    await expect(page.getByText(SYSTEM_NAME)).toBeVisible();
+    // The affected system is rendered as a clickable badge (scoped to the page
+    // body: the sidebar's Recent list also names the visited system).
+    await expect(
+      page.locator("#main-content").getByText(SYSTEM_NAME, { exact: true }),
+    ).toBeVisible();
   });
 
   test("edits an existing maintenance window", async ({ page }) => {

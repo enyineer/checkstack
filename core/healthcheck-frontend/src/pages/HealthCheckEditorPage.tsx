@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import {
   ExtensionSlot,
   accessApiRef,
+  readyData,
   usePluginClient,
   useApi,
   useBreadcrumbLabel,
@@ -49,6 +50,7 @@ import {
   FormHostProvider,
   MarkdownBlock,
   PageLayout,
+  QueryErrorState,
   Sheet,
   SheetBody,
   SheetContent,
@@ -262,11 +264,16 @@ const HealthCheckEditorPageContent = () => {
   // --- Data ------------------------------------------------------------------------
   // Type-scoped editor reads go through the gate derived from their contract,
   // so a caller without any health check grant never fires a guaranteed 403.
-  const { data: strategies = [], isSuccess: strategiesLoaded } =
-    healthCheckClient.getStrategies.useGatedQuery({});
+  const strategiesRead = healthCheckClient.getStrategies.useGatedQuery({});
+  const strategiesData = readyData(strategiesRead);
+  const strategies = React.useMemo(() => strategiesData ?? [], [strategiesData]);
+  const strategiesLoaded = strategiesRead.state === "ready";
   const editor = useEditorForm({
     useLoader: (options) =>
-      healthCheckClient.getConfiguration.useQuery({ id: routeConfigId ?? "" }, { ...options, enabled: !!routeConfigId }),
+      healthCheckClient.getConfiguration.useGatedQuery(
+        { id: routeConfigId ?? "" },
+        { ...options, enabled: !!routeConfigId },
+      ),
     key: (config) => config.id,
     toForm: draftFromConfiguration,
     initial: emptyDraft(),
@@ -284,20 +291,29 @@ const HealthCheckEditorPageContent = () => {
     loading: collectorsLoading,
     loaded: collectorsLoaded,
   } = useCollectors(draft.strategyId ?? "");
-  const { data: systemsData } = catalogClient.listSystems.useQuery({});
+  // `readyData`: picker options and names only (each with a neutral fallback).
+  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
   // Gated: environment read comes from a role (Viewer by default), so a
   // team-scoped user without it gets no environments instead of a 403.
-  const { data: environmentList = [] } = catalogClient.listEnvironments.useGatedQuery({});
-  const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery({});
+  const environmentData = readyData(catalogClient.listEnvironments.useGatedQuery({}));
+  const environmentList = React.useMemo(() => environmentData ?? [], [environmentData]);
+  const satellitesData = readyData(satelliteClient.listSatellites.useGatedQuery({}));
   const satellites = React.useMemo(() => satellitesData?.satellites ?? [], [satellitesData]);
-  const { data: platformNotificationPolicy } =
-    healthCheckClient.getPlatformNotificationDefaults.useGatedQuery({});
-  const { data: assignmentData = [], isSuccess: assignmentsSettled } =
-    healthCheckClient.getConfigurationAssignments.useQuery(
-      { configurationId: configurationId ?? "" },
-      { enabled: !!configurationId, gcTime: 0 },
-    );
-  const serverRows = React.useMemo(() => assignmentData.map((row) => rowFromServer(row)), [assignmentData]);
+  const platformNotificationPolicy = readyData(
+    healthCheckClient.getPlatformNotificationDefaults.useGatedQuery({}),
+  );
+  const assignmentsRead = healthCheckClient.getConfigurationAssignments.useGatedQuery(
+    { configurationId: configurationId ?? "" },
+    { enabled: !!configurationId, gcTime: 0 },
+  );
+  // Only a READY read counts as settled: a failed read never reads as "not
+  // assigned to any system" (it shows its error instead).
+  const assignmentsSettled = assignmentsRead.state === "ready";
+  const assignmentData = assignmentsRead.state === "ready" ? assignmentsRead.data : undefined;
+  const serverRows = React.useMemo(
+    () => (assignmentData ?? []).map((row) => rowFromServer(row)),
+    [assignmentData],
+  );
   const systems = React.useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const systemName = React.useCallback(
     (id: string) => systems.find((system) => system.id === id)?.name ?? "Unnamed system",
@@ -914,6 +930,13 @@ const HealthCheckEditorPageContent = () => {
       </PageLayout>
     );
   }
+  if (mode === "edit" && editor.isError) {
+    return (
+      <PageLayout title="Edit health check">
+        <QueryErrorState error={editor.error} onRetry={editor.refetch} resource="health check" />
+      </PageLayout>
+    );
+  }
   if (mode === "edit" && !savedConfig) {
     return (
       <PageLayout title="Health check not found" subtitle="The requested health check could not be found.">
@@ -1137,6 +1160,13 @@ const HealthCheckEditorPageContent = () => {
               parentIds: serverRows.map((row) => row.systemId),
               kind: "configuration",
             }}
+          />
+        )}
+        {mode === "edit" && assignmentsRead.state === "error" && (
+          <QueryErrorState
+            error={assignmentsRead.error}
+            onRetry={() => void assignmentsRead.refetch()}
+            resource="assigned systems"
           />
         )}
         {mode === "edit" && assignmentsSettled && serverRows.length === 0 && (

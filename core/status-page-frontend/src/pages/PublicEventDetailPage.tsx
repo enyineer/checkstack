@@ -4,12 +4,13 @@ import {
   EmptyState,
   LoadingSpinner,
   MarkdownBlock,
+  QueryErrorState,
   StatusPill,
   statusKindStyles,
   type MentionResolver,
 } from "@checkstack/ui";
 import { ArrowLeft, FileQuestion, Wrench } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
   statusPublicRoutes,
@@ -89,6 +90,18 @@ const LoadingShell: React.FC = () => (
   </div>
 );
 
+/** A read that failed is not "not found": say so, with a retry. */
+const ErrorShell: React.FC<{
+  backHref: string;
+  error: Error;
+  onRetry: () => void;
+}> = ({ backHref, error, onRetry }) => (
+  <DetailShell>
+    <BackLink href={backHref} />
+    <QueryErrorState error={error} onRetry={onRetry} />
+  </DetailShell>
+);
+
 const NotFoundShell: React.FC<{ backHref: string; kind: string }> = ({
   backHref,
   kind,
@@ -115,7 +128,8 @@ export const PublicIncidentDetailView: React.FC<{
   buildDetailHref?: BuildDetailHref;
 }> = ({ slug, id, backHref, buildDetailHref }) => {
   const client = usePluginClient(StatusPageApi);
-  const { data, isLoading } = client.getPublishedIncident.useGatedQuery({ slug, id });
+  const read = client.getPublishedIncident.useGatedQuery({ slug, id });
+  const data = readyData(read) ?? undefined;
   // Same page scope as the status page itself: a `#` reference in this
   // incident's description or updates links only to another item the SAME page
   // publishes.
@@ -134,7 +148,17 @@ export const PublicIncidentDetailView: React.FC<{
     };
   }, [data?.title]);
 
-  if (isLoading) return <LoadingShell />;
+  if (read.state === "loading") return <LoadingShell />;
+  if (read.state === "error") {
+    return (
+      <ErrorShell
+        backHref={backHref}
+        error={read.error}
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  // Denied (published pages switched off for anonymous) or no such item.
   if (!data) return <NotFoundShell backHref={backHref} kind="Incident" />;
 
   return (
@@ -187,10 +211,8 @@ export const PublicMaintenanceDetailView: React.FC<{
   buildDetailHref?: BuildDetailHref;
 }> = ({ slug, id, backHref, buildDetailHref }) => {
   const client = usePluginClient(StatusPageApi);
-  const { data, isLoading } = client.getPublishedMaintenance.useGatedQuery({
-    slug,
-    id,
-  });
+  const read = client.getPublishedMaintenance.useGatedQuery({ slug, id });
+  const data = readyData(read) ?? undefined;
   // See PublicIncidentDetailView.
   const resolveMention = usePublicMentions({
     slug,
@@ -207,7 +229,17 @@ export const PublicMaintenanceDetailView: React.FC<{
     };
   }, [data?.title]);
 
-  if (isLoading) return <LoadingShell />;
+  if (read.state === "loading") return <LoadingShell />;
+  if (read.state === "error") {
+    return (
+      <ErrorShell
+        backHref={backHref}
+        error={read.error}
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  // Denied (published pages switched off for anonymous) or no such item.
   if (!data) return <NotFoundShell backHref={backHref} kind="Maintenance" />;
 
   return (

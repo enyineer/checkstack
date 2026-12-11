@@ -1,4 +1,4 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { EnvironmentLabel } from "../components/HealthCheckRunsTable";
 
@@ -19,7 +19,11 @@ export function useEnvironmentLabels(): {
   const catalogClient = usePluginClient(CatalogApi);
   // Gated: environment read comes from a role; a team-scoped user without it
   // gets no labels instead of a guaranteed 403.
-  const { data: environments = [], isLoading, accessLoading } =
-    catalogClient.listEnvironments.useGatedQuery({});
-  return { environmentLabels: environments, isLoading: isLoading || accessLoading };
+  // `readyData`: labels only (a failed or denied read falls back to the raw
+  // "Removed environment" chip, never to an empty state).
+  const read = catalogClient.listEnvironments.useGatedQuery({});
+  return {
+    environmentLabels: readyData(read) ?? [],
+    isLoading: read.state === "loading",
+  };
 }

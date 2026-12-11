@@ -50,9 +50,7 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
   teamName,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data, isLoading, isError } = authClient.getTeam.useQuery({ teamId });
-
-  const members = data?.members ?? [];
+  const team = authClient.getTeam.useGatedQuery({ teamId });
 
   return (
     <div className="space-y-1">
@@ -60,27 +58,31 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
         <Users2 className="h-3 w-3 text-muted-foreground" />
         {teamName}
       </div>
-      {isLoading ? (
-        <div className="pl-4 text-xs text-muted-foreground">
-          <LoadingSpinner />
-        </div>
-      ) : isError ? (
+      {team.state === "error" ? (
         <p className="pl-4 text-xs text-destructive">
           Couldn&apos;t load members.
         </p>
-      ) : members.length === 0 ? (
+      ) : team.state === "denied" ? (
+        <p className="pl-4 text-xs italic text-muted-foreground">
+          You can&apos;t see this team&apos;s members.
+        </p>
+      ) : team.state === "ready" ? !team.data || team.data.members.length === 0 ? (
         <p className="pl-4 text-xs italic text-muted-foreground">
           No members.
         </p>
       ) : (
         <ul className="space-y-0.5 pl-4">
-          {members.map((m) => (
+          {(team.data?.members ?? []).map((m) => (
             <li key={m.id} className="text-xs text-muted-foreground">
               {m.name}{" "}
               <span className="text-[10px] opacity-70">{m.email}</span>
             </li>
           ))}
         </ul>
+      ) : (
+        <div className="pl-4 text-xs text-muted-foreground">
+          <LoadingSpinner />
+        </div>
       )}
     </div>
   );
@@ -99,6 +101,17 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
  * The grants it can show are the ones the backend lets the viewer see: those of
  * teams they belong to, or all of them with `auth.teams.read`.
  */
+/**
+ * The procedures {@link ResourceManagedBy} reads. A slot filler that renders it
+ * spreads this into its `optionalReads` (the managed-by line is an overlay).
+ */
+export const resourceManagedByReads = [
+  AuthApi.contract.listObjectRelations,
+  AuthApi.contract.listObjectRelationsBulk,
+  AuthApi.contract.resolveResourceNames,
+  AuthApi.contract.getTeam,
+] as const;
+
 export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
   resourceType,
   resourceId,

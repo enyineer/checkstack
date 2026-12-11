@@ -13,7 +13,13 @@ import {
   dashboardsRoutes,
   type DashboardSummary,
 } from "@checkstack/dashboards-common";
-import { Button, Skeleton, toastSuccess, useToast } from "@checkstack/ui";
+import {
+  Button,
+  QueryErrorState,
+  Skeleton,
+  toastSuccess,
+  useToast,
+} from "@checkstack/ui";
 import { useHomePins } from "../hooks/useHomePins";
 import { addPins, canAddPins, movePin, removePin } from "../lib/home-pins";
 import { DashboardView } from "./DashboardView";
@@ -23,8 +29,18 @@ import { PinDashboardsDialog } from "./PinDashboardsDialog";
 /** The grid of one pinned dashboard (loaded on its own, read-only). */
 const PinnedDashboardBody: React.FC<{ id: string }> = ({ id }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data: dashboard, isLoading } = client.getDashboard.useGatedQuery({ id });
-  if (isLoading) return <Skeleton className="h-48 w-full" />;
+  const read = client.getDashboard.useGatedQuery({ id });
+  if (read.state === "loading") return <Skeleton className="h-48 w-full" />;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        onRetry={() => void read.refetch()}
+        resource="this dashboard"
+      />
+    );
+  }
+  const dashboard = read.state === "ready" ? read.data : undefined;
   if (!dashboard) {
     return (
       <p className="rounded-md border border-border bg-card px-3 py-4 text-sm text-muted-foreground">
@@ -122,7 +138,10 @@ export const PinnedDashboardsSection: React.FC = () => {
   // landing stat, so it is shared from the cache.
   const dashboardsClient = usePluginClient(DashboardsApi);
   const available = dashboardsClient.listDashboards.useGatedQuery();
-  const noneExist = available.data !== undefined && available.data.dashboards.length === 0;
+  // Only a READY empty list means "none exist"; a failed or denied read
+  // falls back to the plain invitation, never "No dashboards yet".
+  const noneExist =
+    available.state === "ready" && available.data.dashboards.length === 0;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [globalOpen, setGlobalOpen] = useState(false);
 
@@ -132,6 +151,24 @@ export const PinnedDashboardsSection: React.FC = () => {
       <section className="max-w-5xl space-y-3">
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-32 w-full" />
+      </section>
+    );
+  }
+
+  if (home.error) {
+    return (
+      <section className="max-w-5xl space-y-3" aria-labelledby="home-pinned-dashboards">
+        <h2
+          id="home-pinned-dashboards"
+          className="text-lg font-semibold tracking-tight text-foreground"
+        >
+          Your dashboards
+        </h2>
+        <QueryErrorState
+          error={home.error}
+          onRetry={() => void home.refetch()}
+          resource="your dashboards"
+        />
       </section>
     );
   }
@@ -205,7 +242,18 @@ export const PinnedDashboardsSection: React.FC = () => {
 
       {dashboards.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border bg-card p-5">
-          {noneExist ? (
+          {available.state === "error" ? (
+            <p className="text-sm text-muted-foreground">
+              Dashboards could not be loaded.{" "}
+              <button
+                type="button"
+                className="text-link underline-offset-2 hover:underline"
+                onClick={() => void available.refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          ) : noneExist ? (
             <div>
               <p className="font-medium text-foreground">No dashboards yet</p>
               <p className="text-sm text-muted-foreground">

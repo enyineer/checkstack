@@ -14,9 +14,11 @@ import {
   RowAction,
   RowActions,
   type DataTableColumn,
+  QueryErrorState,
 } from "@checkstack/ui";
 import {
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -55,7 +57,10 @@ export const RolesTab: React.FC<RolesTabProps> = ({
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
   const { accessRules, loading: rulesLoading } = useAccessRules();
-  const { data: catalog } = useCapabilityCatalog({ enabled: canReadRoles });
+  const catalogRead = useCapabilityCatalog({ enabled: canReadRoles });
+  // Without the catalog the role editors stay disabled; a failure is shown
+  // above the roles.
+  const catalog = readyData(catalogRead);
 
   // One verdict per write, derived from the procedure the control calls.
   const canCreate = accessApi.useProcedureAccess(
@@ -183,6 +188,13 @@ export const RolesTab: React.FC<RolesTabProps> = ({
 
   return (
     <div className="flex flex-col gap-6">
+      {catalogRead.state === "error" && (
+        <QueryErrorState
+          error={catalogRead.error}
+          onRetry={() => void catalogRead.refetch()}
+          resource="the capability catalog"
+        />
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Built-in roles</CardTitle>

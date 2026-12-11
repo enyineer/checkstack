@@ -4,6 +4,7 @@ import { FilePlus2, LayoutTemplate, Sparkles, Workflow } from "lucide-react";
 import { automationRoutes } from "@checkstack/automation-common";
 import { useOpenAssistant } from "@checkstack/ai-frontend";
 import { resolveRoute } from "@checkstack/common";
+import type { ReadScope } from "@checkstack/frontend-api";
 import { Button, EmptyState } from "@checkstack/ui";
 
 /** An example request shown to people who have never used the assistant. */
@@ -15,6 +16,11 @@ export interface AutomationsEmptyStateProps {
   systemFilter: boolean;
   /** The caller may create an automation. */
   canCreate: boolean;
+  /**
+   * What the empty list covers: `visible` when it was filtered to the
+   * caller's team grants (then it is "none you can see", not "none").
+   */
+  scope?: ReadScope;
 }
 
 /**
@@ -25,13 +31,18 @@ export interface AutomationsEmptyStateProps {
 export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
   systemFilter,
   canCreate,
+  scope = "all",
 }) => {
   const openAssistant = useOpenAssistant();
   if (systemFilter) {
     return (
       <EmptyState
         icon={<Workflow className="h-8 w-8 text-muted-foreground" />}
-        title="No automations ran for this system"
+        title={
+          scope === "visible"
+            ? "No automations you can see ran for this system"
+            : "No automations ran for this system"
+        }
         description="Automations show up here once one has run for the system."
       />
     );
@@ -40,7 +51,7 @@ export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
     return (
       <EmptyState
         icon={<Workflow className="h-8 w-8 text-muted-foreground" />}
-        title="No automations yet"
+        title={scope === "visible" ? "No automations you can see" : "No automations yet"}
         description="Once an admin creates an automation it will appear here."
       />
     );

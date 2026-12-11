@@ -33,21 +33,30 @@ export const SignedInWall: React.FC = () => {
     },
   );
 
-  if (query.isError && isUnauthorizedError({ error: query.error })) {
+  if (query.state === "denied") {
+    // A guest, or a caller without the issues rule or any system grant.
     return (
+      <WallMessage
+        title="Wall unavailable"
+        detail="You cannot see the wall in this browser. Sign in with an account that can, or ask a manager for a wall link."
+      />
+    );
+  }
+  if (query.state === "error") {
+    return isUnauthorizedError({ error: query.error }) ? (
       <WallMessage
         title="Session expired"
         detail="Sign in again in this browser, then reload the wall. For a screen without a signed-in user, ask a manager for a wall link."
       />
-    );
-  }
-  if (!query.data) {
-    return query.isError ? (
+    ) : (
       <WallMessage
         title="Wall unavailable"
         detail="The wall could not load. It retries on the next refresh."
       />
-    ) : (
+    );
+  }
+  if (query.state !== "ready") {
+    return (
       <div className="space-y-4">
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-64 w-full" />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import {
+  readyData,
   usePluginClient,
   useQueryClient,
   useGlobalScope,
@@ -35,6 +36,7 @@ import {
   Button,
   useConfirm,
   ListEmptyState,
+  QueryErrorState,
   PageLayout,
   TabPanel,
   Tabs,
@@ -198,19 +200,19 @@ const HealthChecksPageContent = ({
   // for a pure system manager the listFilter-filtered proc is a guaranteed 403
   // (they hold no healthcheck grants), and their view is the system-filtered
   // one below anyway.
-  const configurationsQuery = healthCheckClient.getConfigurations.useQuery(
+  const configurationsQuery = healthCheckClient.getConfigurations.useGatedQuery(
     {},
     { enabled: configPlaneReader },
   );
-  const { data: configurationsData } = configurationsQuery;
+  const configurationsData = readyData(configurationsQuery);
 
   // Fetch strategies with useQuery (type-scoped on the healthcheck type -
   // same config-plane gate as the list; the strategy filter/labels degrade
   // gracefully to raw ids without it).
-  const { data: strategies = [] } = healthCheckClient.getStrategies.useQuery(
-    {},
-    { enabled: configPlaneReader },
+  const strategiesData = readyData(
+    healthCheckClient.getStrategies.useGatedQuery({}, { enabled: configPlaneReader }),
   );
+  const strategies = useMemo(() => strategiesData ?? [], [strategiesData]);
 
   const configurations = useMemo(
     () => configurationsData?.configurations ?? [],
@@ -226,7 +228,7 @@ const HealthChecksPageContent = ({
   const systemId = selectedSystemId({ filters: filters.state });
   const systemFilterActive = systemId !== undefined;
   const systemConfigsQuery =
-    healthCheckClient.getSystemConfigurations.useQuery(
+    healthCheckClient.getSystemConfigurations.useGatedQuery(
       { systemId: systemId ?? "" },
       { enabled: systemFilterActive },
     );
@@ -235,7 +237,8 @@ const HealthChecksPageContent = ({
   // rollup. Lazily loaded: only once there are configurations (so a fresh
   // install with no checks doesn't ping the catalog backend), or immediately
   // when a system filter is already in the URL (to resolve its display name).
-  const systemsQuery = catalogClient.listSystems.useQuery(
+  // `readyData`: the system filter's options and the status rollup's ids.
+  const systemsQuery = catalogClient.listSystems.useGatedQuery(
     {},
     {
       enabled:
@@ -244,7 +247,7 @@ const HealthChecksPageContent = ({
   );
   // Memoised because it feeds the facet-control memo below: a fresh `[]` on
   // every render would rebuild the controls (and so the whole bar) each time.
-  const systemsData = systemsQuery.data;
+  const systemsData = readyData(systemsQuery);
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const systemIds = useMemo(
     () => systems.map((system) => system.id),
@@ -265,22 +268,39 @@ const HealthChecksPageContent = ({
     { systemIds },
     { enabled: systemIds.length > 0 },
   );
+  const matrixData = readyData(matrixQuery);
   const rollups = useMemo(
     () =>
       rollupByCheck({
-        matrix: matrixQuery.data?.statuses ?? {},
+        matrix: matrixData?.statuses ?? {},
         environmentId: scope.environmentId,
       }),
-    [matrixQuery.data, scope.environmentId],
+    [matrixData, scope.environmentId],
   );
+  // A failed status read is never shown as "0 failing": the count is unknown.
+  // The systems read feeds the matrix's ids: when it fails, no status is
+  // known either (an empty id list would roll up to "nothing failing").
+  const statusFailure =
+    matrixQuery.state === "error"
+      ? matrixQuery
+      : systemsQuery.state === "error"
+        ? systemsQuery
+        : undefined;
+  const statusFailed = statusFailure !== undefined;
 
   // The rows to hand the table: system-scoped when that filter is active (the
   // server applies it by swapping the data source), otherwise everything. The
   // table applies search / strategy / status itself.
+  const systemConfigurations = readyData(systemConfigsQuery);
+  // The list's source: system-scoped when that filter is active.
+  const listReads: Record<"system" | "all", QueryBoundaryQuery<unknown>> = {
+    system: systemConfigsQuery,
+    all: configurationsQuery,
+  };
   const listedConfigurations = useMemo(
     () =>
-      systemFilterActive ? (systemConfigsQuery.data ?? []) : configurations,
-    [systemFilterActive, systemConfigsQuery.data, configurations],
+      systemFilterActive ? (systemConfigurations ?? []) : configurations,
+    [systemFilterActive, systemConfigurations, configurations],
   );
 
   // The one dimension no column owns: it has nothing on the row to read,
@@ -426,7 +446,9 @@ const HealthChecksPageContent = ({
   // While the list is empty its empty state carries the ONE "New health
   // check" button (as on every other list): no second one in the header.
   const listEmpty =
-    !systemFilterActive && configurationsQuery.isSuccess && configurations.length === 0;
+    !systemFilterActive &&
+    configurationsQuery.state === "ready" &&
+    configurations.length === 0;
 
   return (
     <PageLayout
@@ -476,9 +498,12 @@ const HealthChecksPageContent = ({
             {
               id: "checks",
               label: "Checks",
-              count: configPlaneReader
-                ? { problems: failing, total: configurations.length }
-                : undefined,
+              count:
+                configPlaneReader &&
+                !statusFailed &&
+                configurationsQuery.state === "ready"
+                  ? { problems: failing, total: configurations.length }
+                  : undefined,
             },
             ...(visibleTabs.has("runs") ? [{ id: "runs", label: "Runs" }] : []),
           ]}
@@ -507,18 +532,27 @@ const HealthChecksPageContent = ({
         }
       />
 
+      {statusFailure?.state === "error" && (
+        <QueryErrorState
+          error={statusFailure.error}
+          onRetry={() => void statusFailure.refetch()}
+          resource="health check status"
+        />
+      )}
+
       <QueryBoundary
-        query={
-          (systemFilterActive
-            ? systemConfigsQuery
-            : configurationsQuery) as QueryBoundaryQuery<unknown>
-        }
+        // The boundary owns the ladder (denied, error, empty) of whichever
+        // read feeds the list.
+        query={systemFilterActive ? listReads.system : listReads.all}
         resource="health checks"
         loading={<HealthCheckListSkeleton />}
         isEmpty={() => !systemFilterActive && configurations.length === 0}
-        empty={
+        empty={({ scope }) => (
         <ListEmptyState
           resource="health checks"
+          // A filtered list (team grants) that is empty is "none you can
+          // see", never a global "no health checks yet".
+          scope={scope}
           description="Pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away."
           actions={
             canManage ? (
@@ -528,7 +562,7 @@ const HealthChecksPageContent = ({
             ) : undefined
           }
         />
-        }
+        )}
       >
         {() => (
         <div className="flex flex-col gap-4">

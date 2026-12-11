@@ -1,7 +1,5 @@
-import {
-  createFrontendPlugin,
-  extensionScope,
-} from "@checkstack/frontend-api";
+import { resourceManagedByReads } from "@checkstack/auth-frontend";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import { CalendarClock } from "lucide-react";
 import {
   maintenanceRoutes,
@@ -10,9 +8,7 @@ import {
   maintenanceResourceTypes,
   MaintenanceDetailsSlot,
 } from "@checkstack/maintenance-common";
-import {
-  SystemStateBadgesSlot,
-} from "@checkstack/catalog-common";
+import { CatalogApi, SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { maintenanceSystemHubExtensions } from "./system-hub";
 import { MaintenanceMentionRegistrar } from "./components/MaintenanceMentionRegistrar";
 import { maintenanceMention } from "./utils/mentions";
@@ -21,7 +17,6 @@ import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
 import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
 const ext = extensionScope(pluginMetadata);
-
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -72,16 +67,23 @@ export default createFrontendPlugin({
     ext.slot(MaintenanceDetailsSlot, {
       id: "access-meta",
       component: MaintenanceAccessMeta,
+      optionalReads: [...resourceManagedByReads],
     }),
     // Mounted once by the shell (ShellHeadlessSlot), NOT a per-row slot: this
     // is a headless singleton issuing a single query, and a per-row slot would
     // mount it once per visible system.
     ext.headless({
       id: "mention-registrar",
+      // Search reads the list; the resolver (resolveMaintenanceRefs) is an
+      // imperative call that works without it.
+      reads: [maintenanceContract.listMaintenances],
+      optionalReads: [maintenanceContract.resolveMaintenanceRefs],
       component: MaintenanceMentionRegistrar,
     }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-maintenance-badge",
+      // Inside a bulk SystemBadgeDataProvider the badge reads nothing itself.
+      optionalReads: [maintenanceContract.getMaintenancesForSystem],
       component: SystemMaintenanceBadge,
     }),
     // System hub: Maintenance section of the Incidents tab and the
@@ -94,6 +96,9 @@ export default createFrontendPlugin({
       // (10) and Recent activity (30). Lazy so it stays out of the initial
       // bundle; renders nothing when there is nothing upcoming.
       id: "dashboard.upcoming",
+      reads: [maintenanceContract.listMaintenances],
+      // Only labels the affected systems.
+      optionalReads: [CatalogApi.contract.getEntities],
       priority: 20,
       title: "Upcoming maintenance",
       description: "Scheduled maintenance windows coming up",

@@ -1,6 +1,10 @@
 import { extensionScope } from "@checkstack/frontend-api";
 import { systemFilterHref } from "@checkstack/common";
-import { SystemTabIds, defineSystemTab } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  SystemTabIds,
+  defineSystemTab,
+} from "@checkstack/catalog-common";
 import {
   AnomalyApi,
   anomalyRoutes,
@@ -30,6 +34,12 @@ export const anomalySystemHubExtensions = [
         problemCount: data?.length ?? 0,
       }),
     },
+    // The body's own reads beyond the source: the caller's mutes (signed-in
+    // only) and the system's environment names (labels); both degrade.
+    optionalReads: [
+      AnomalyApi.contract.listAnomalyNotificationMutes,
+      CatalogApi.contract.listSystemEnvironments,
+    ],
     load: () =>
       import("./components/SystemAnomalyWidget").then((m) => ({
         default: m.SystemAnomalyWidget,

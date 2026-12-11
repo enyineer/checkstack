@@ -45,7 +45,7 @@ describe("getOrBuildWrappedClient", () => {
     // Identical reference => built once and reused (a rebuild would be a new object).
     expect(b).toBe(a);
     // And it actually wrapped the procedure.
-    expect(typeof (a.getFoo as Record<string, unknown>).useQuery).toBe(
+    expect(typeof (a.getFoo as Record<string, unknown>).useGatedQuery).toBe(
       "function",
     );
   });
@@ -89,7 +89,7 @@ describe("getOrBuildWrappedClient", () => {
 
     expect(a2).toBe(a1); // same contract => cached
     expect(b).not.toBe(a1); // different contract => distinct wrapper
-    expect(typeof (b.getBar as Record<string, unknown>).useQuery).toBe(
+    expect(typeof (b.getBar as Record<string, unknown>).useGatedQuery).toBe(
       "function",
     );
   });

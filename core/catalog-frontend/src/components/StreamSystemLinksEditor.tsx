@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { Label, Button } from "@checkstack/ui";
 import { Plus } from "lucide-react";
 import {
@@ -79,7 +79,8 @@ export function StreamSystemLinksEditor({
   allowAnyReadable = false,
 }: StreamSystemLinksEditorProps) {
   const catalogClient = usePluginClient(CatalogApi);
-  const { data } = catalogClient.listSystems.useQuery({});
+  // Picker suggestions only: with no ready list there are no chips.
+  const data = readyData(catalogClient.listSystems.useGatedQuery({}));
   const listedSystems: SuggestibleSystem[] = useMemo(
     () => data?.systems.map((s) => ({ id: s.id, name: s.name })) ?? [],
     [data],

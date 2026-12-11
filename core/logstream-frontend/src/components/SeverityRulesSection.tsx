@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Input,
   Label,
@@ -100,10 +100,12 @@ export function SeverityRulesSection({
   const nextId = useRef(0);
   const mintId = (prefix: string) => `${prefix}-new-${nextId.current++}`;
 
-  const { data: patterns } = client.listPatterns.useQuery({
+  // Picker options only: an unread list offers no patterns to choose.
+  const patternsRead = client.listPatterns.useGatedQuery({
     streamId: stream.id,
     limit: 500,
   });
+  const patterns = readyData(patternsRead);
 
   const updateMutation = client.updateStream.useGatedMutation({
     toast: { ok: "Severity rules saved", fail: "Failed to save severity rules" },

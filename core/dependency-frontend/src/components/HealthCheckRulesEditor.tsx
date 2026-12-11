@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -65,16 +65,20 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
 
-  const { data: associations } =
-    healthCheckClient.getSystemAssociations.useQuery(
+  // Picker options only: without ready options the optional scope editor
+  // stays hidden and the edge applies to every check and environment.
+  const associations = readyData(
+    healthCheckClient.getSystemAssociations.useGatedQuery(
       { systemId: targetSystemId },
       { enabled: !!targetSystemId },
-    );
-  const { data: environments } =
-    catalogClient.listSystemEnvironments.useQuery(
+    ),
+  );
+  const environments = readyData(
+    catalogClient.listSystemEnvironments.useGatedQuery(
       { systemId: targetSystemId },
       { enabled: !!targetSystemId },
-    );
+    ),
+  );
 
   const checks: ScopeOption[] = (associations ?? []).map((check) => ({
     id: check.configurationId,

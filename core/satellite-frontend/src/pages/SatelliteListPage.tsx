@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  readyData,
   usePluginClient,
   accessApiRef,
   useApi,
@@ -73,7 +74,10 @@ const SatelliteListPageContent: React.FC = () => {
   const { getLock } = useProvenanceLocks();
 
   const satellitesQuery = satelliteClient.listSatellites.useGatedQuery();
-  const { data: satellites, isLoading, refetch } = satellitesQuery;
+  const { refetch } = satellitesQuery;
+  // Rows only for a ready read: the empty, error and denied states are the
+  // QueryBoundary's below.
+  const satellites = readyData(satellitesQuery);
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({
     toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
@@ -226,7 +230,7 @@ const SatelliteListPageContent: React.FC = () => {
   // state carries it instead (SettingsPageLayout hides the header copy), so the
   // button shows once.
   const listIsEmpty =
-    !isLoading && !satellitesQuery.isError && satelliteList.length === 0;
+    satellitesQuery.state === "ready" && satelliteList.length === 0;
   const createAction = (
     <Tip
       plugin={satellitePluginMetadata}
@@ -288,7 +292,7 @@ const SatelliteListPageContent: React.FC = () => {
               ]}
               actions={canManage ? createAction : undefined}
             />}
-            isEmpty={() => satelliteList.length === 0}
+            isEmpty={(data) => data.satellites.length === 0}
           >
             {() => (<FollowStatesProvider items={followItems}><DataTable
               data={satelliteList}

@@ -14,8 +14,11 @@ import {
   Checkbox,
   Label,
   ConfirmationModal,
+  LoadingSpinner,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
+  type GatedRead,
   usePluginClient,
   accessApiRef,
   useApi,
@@ -45,7 +48,7 @@ const InstalledPluginsPageContent: React.FC = () => {
   const view = accessApi.useAccess(pluginManagerAccess.view);
   const manageAccess = accessApi.useAccess(pluginManagerAccess.manage);
 
-  const { data, isLoading } = client.list.useGatedQuery();
+  const pluginsRead = client.list.useGatedQuery();
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
   const [choices, setChoices] = useState(initialUninstallChoices);
@@ -62,7 +65,7 @@ const InstalledPluginsPageContent: React.FC = () => {
     setTarget(plugin);
   };
 
-  const previewQuery = client.previewUninstall.useQuery(
+  const previewRead = client.previewUninstall.useGatedQuery(
     { pluginName: target?.name ?? "" },
     { enabled: !!target },
   );
@@ -108,7 +111,7 @@ const InstalledPluginsPageContent: React.FC = () => {
     </div>
   );
 
-  if (view.loading || isLoading) {
+  if (view.loading) {
     return (
       <SettingsPageLayout
         title="Plugins"
@@ -120,8 +123,6 @@ const InstalledPluginsPageContent: React.FC = () => {
       </SettingsPageLayout>
     );
   }
-
-  const plugins = data?.plugins ?? [];
 
   const columns: DataTableColumn<InstalledPlugin>[] = [
     {
@@ -203,7 +204,16 @@ const InstalledPluginsPageContent: React.FC = () => {
         title="Installed plugins"
         description="Plugins running on this Checkstack instance. Runtime-installed plugins (npm, GitHub release, tarball upload) can be uninstalled here; bundled platform plugins are read-only."
       >
-        {plugins.length === 0 ? (
+        <QueryBoundary
+          query={pluginsRead}
+          resource="plugins"
+          loading={
+            <div className="flex justify-center py-8">
+              <LoadingSpinner />
+            </div>
+          }
+          isEmpty={(data) => data.plugins.length === 0}
+          empty={
           <EmptyState
             icon={<Puzzle className="size-10" />}
             title="No plugins discovered yet"
@@ -214,17 +224,21 @@ const InstalledPluginsPageContent: React.FC = () => {
               "Bundled platform plugins always show up here too - they're read-only and managed by the Checkstack release.",
             ]}
             actions={
-              <Button asChild>
-                <Link to={installPath}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Install plugin
-                </Link>
-              </Button>
+              manageAccess.allowed ? (
+                <Button asChild>
+                  <Link to={installPath}>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Install plugin
+                  </Link>
+                </Button>
+              ) : undefined
             }
           />
-        ) : (
+          }
+        >
+          {(data) => (
           <DataTable
-            data={plugins}
+            data={data.plugins}
             columns={columns}
             getRowId={(p) => p.name}
             defaultSort={{ columnId: "name", direction: "asc" }}
@@ -265,7 +279,8 @@ const InstalledPluginsPageContent: React.FC = () => {
               </div>
             )}
           />
-        )}
+          )}
+        </QueryBoundary>
       </SettingsSection>
 
       <ConfirmationModal
@@ -290,7 +305,7 @@ const InstalledPluginsPageContent: React.FC = () => {
           target ? (
             <UninstallDescription
               target={target}
-              preview={previewQuery.data}
+              preview={previewRead}
               deleteSchema={deleteSchema}
               setDeleteSchema={setDeleteSchema}
               deleteConfigs={deleteConfigs}
@@ -309,14 +324,13 @@ const InstalledPluginsPageContent: React.FC = () => {
 
 const UninstallDescription: React.FC<{
   target: InstalledPlugin;
-  preview:
-    | {
-        siblings: string[];
-        dependents: string[];
-        schemasToDrop: string[];
-        pluginConfigCount: number;
-      }
-    | undefined;
+  /** The uninstall preview; a failed read says so instead of omitting it. */
+  preview: GatedRead<{
+    siblings: string[];
+    dependents: string[];
+    schemasToDrop: string[];
+    pluginConfigCount: number;
+  }>;
   deleteSchema: boolean;
   setDeleteSchema: (v: boolean) => void;
   deleteConfigs: boolean;
@@ -338,23 +352,36 @@ const UninstallDescription: React.FC<{
       Uninstalling <code>{target.name}</code> stops the plugin on every
       instance and deletes its data on this instance.
     </p>
-    {preview ? (
+    {preview.state === "error" ? (
+      <p className="text-status-degraded-text">
+        The uninstall preview could not be loaded, so bundle siblings and
+        dependent plugins are not listed.{" "}
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => void preview.refetch()}
+        >
+          Retry
+        </button>
+      </p>
+    ) : undefined}
+    {preview.state === "ready" ? (
       <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-        {preview.siblings.length > 1 ? (
+        {preview.data.siblings.length > 1 ? (
           <li>
             Bundle siblings will also be uninstalled:{" "}
-            <code>{preview.siblings.join(", ")}</code>
+            <code>{preview.data.siblings.join(", ")}</code>
           </li>
         ) : undefined}
-        {preview.dependents.length > 0 ? (
+        {preview.data.dependents.length > 0 ? (
           <li className="text-status-degraded-text">
             Dependent plugins:{" "}
-            <code>{preview.dependents.join(", ")}</code> - enable cascade
+            <code>{preview.data.dependents.join(", ")}</code> - enable cascade
             below to remove them too.
           </li>
         ) : undefined}
-        <li>Will drop {preview.schemasToDrop.length} Postgres schema(s).</li>
-        <li>Will delete {preview.pluginConfigCount} plugin_configs row(s).</li>
+        <li>Will drop {preview.data.schemasToDrop.length} Postgres schema(s).</li>
+        <li>Will delete {preview.data.pluginConfigCount} plugin_configs row(s).</li>
       </ul>
     ) : undefined}
 
@@ -379,7 +406,7 @@ const UninstallDescription: React.FC<{
           Delete plugin configurations (destructive)
         </Label>
       </div>
-      {preview && preview.dependents.length > 0 ? (
+      {preview.state === "ready" && preview.data.dependents.length > 0 ? (
         <div className="flex items-center gap-2">
           <Checkbox
             id="cascade"

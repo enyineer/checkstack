@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   wrapInSuspense,
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
   ExtensionSlot,
@@ -39,6 +40,7 @@ import {
   getDefaultDateRange,
   useDataTableFilters,
   EmptyState,
+  QueryErrorState,
   Sheet,
   SheetBody,
   SheetContent,
@@ -131,9 +133,7 @@ const HealthCheckHistoryDetailPageContent = () => {
   // Fetch satellites for the source filter dropdown. Gated on the procedure's
   // own rule (`satellite.read` is not default): a manager without it gets no
   // source filter instead of a failed call.
-  const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery(
-    {},
-  );
+  const satellitesData = readyData(satelliteClient.listSatellites.useGatedQuery({}));
   const satellites = satellitesData?.satellites ?? [];
 
   // Environment names for the run rows (per-environment fan-out). Uses ALL
@@ -145,11 +145,15 @@ const HealthCheckHistoryDetailPageContent = () => {
   } = useEnvironmentLabels();
 
   // Fetch configurations to get strategyId
-  const { data: configurations } = healthCheckClient.getConfigurations.useQuery(
-    {},
-    {
-      enabled: !!configurationId,
-    },
+  // `readyData`: the check's name and strategy only (the runs carry the name
+  // too, and the detail renders without the strategy's collectors).
+  const configurations = readyData(
+    healthCheckClient.getConfigurations.useGatedQuery(
+      {},
+      {
+        enabled: !!configurationId,
+      },
+    ),
   );
   const configuration = configurations?.configurations.find(
     (c) => c.id === configurationId,
@@ -161,8 +165,8 @@ const HealthCheckHistoryDetailPageContent = () => {
     [systemId],
   );
 
-  // Fetch data with useQuery - newest first for table display
-  const { data, isLoading } = healthCheckClient.getDetailedHistory.useQuery({
+  // Fetch the runs (gated) - newest first for table display
+  const runsRead = healthCheckClient.getDetailedHistory.useGatedQuery({
     systemId,
     configurationId,
     startDate: dateRange.startDate,
@@ -176,15 +180,19 @@ const HealthCheckHistoryDetailPageContent = () => {
     sortOrder: "desc",
   });
 
+  const data = readyData(runsRead);
+  const isLoading = runsRead.state === "loading";
   // Sync total from response
   usePaginationSync(pagination, data?.total);
 
   // Names, never ids, in the heading and the breadcrumbs (final UX critique
   // H2). The check name also comes with every run, so a system manager who
   // cannot list checks still reads it.
-  const { data: system } = catalogClient.getSystem.useQuery(
-    { systemId: systemId ?? "" },
-    { enabled: !!systemId },
+  const system = readyData(
+    catalogClient.getSystem.useGatedQuery(
+      { systemId: systemId ?? "" },
+      { enabled: !!systemId },
+    ),
   );
   const checkName = configuration?.name ?? data?.runs[0]?.configurationName;
   const heading = runHistoryHeading({ checkName, systemName: system?.name });
@@ -212,9 +220,11 @@ const HealthCheckHistoryDetailPageContent = () => {
   // which a system-owning team may not hold even though the history procs
   // authorize them handler-side — fall back to the platform default instead
   // of failing the page.
-  const { data: retentionData } = healthCheckClient.getRetentionConfig.useQuery(
-    { systemId: systemId!, configurationId: configurationId! },
-    { enabled: !!systemId && !!configurationId, retry: false },
+  const retentionData = readyData(
+    healthCheckClient.getRetentionConfig.useGatedQuery(
+      { systemId: systemId!, configurationId: configurationId! },
+      { enabled: !!systemId && !!configurationId, retry: false },
+    ),
   );
   const rawRetentionDays =
     retentionData?.retentionConfig?.rawRetentionDays ??
@@ -228,8 +238,9 @@ const HealthCheckHistoryDetailPageContent = () => {
     page: pagination.page,
     totalPages: pagination.totalPages,
   });
-  const { data: aggregatedData } =
-    healthCheckClient.getDetailedAggregatedHistory.useQuery(
+  // `readyData`: the pre-retention tail is an addition to the raw runs.
+  const aggregatedData = readyData(
+    healthCheckClient.getDetailedAggregatedHistory.useGatedQuery(
       {
         systemId: systemId!,
         configurationId: configurationId!,
@@ -239,7 +250,8 @@ const HealthCheckHistoryDetailPageContent = () => {
         targetPoints: 60,
       },
       { enabled: aggregatesEnabled && !!systemId && !!configurationId },
-    );
+    ),
+  );
 
   const rows = buildRunHistoryRows({
     runs: displayRuns,
@@ -439,6 +451,14 @@ const HealthCheckHistoryDetailPageContent = () => {
               selectedRunId={runId}
               onSelectRun={({ runId: nextRunId }) => selectRun(nextRunId)}
             />
+            {runsRead.state === "error" ? (
+              // A failed read is never shown as "No health check runs found".
+              <QueryErrorState
+                error={runsRead.error}
+                onRetry={() => void runsRead.refetch()}
+                resource="runs"
+              />
+            ) : (
             <RunHistoryList
               rows={rows}
               selectedRunId={runId}
@@ -455,6 +475,7 @@ const HealthCheckHistoryDetailPageContent = () => {
               emptyMessage={emptyMessage}
               className="min-h-0 flex-1 max-md:h-[60vh]"
             />
+            )}
             {pagination.totalPages > 1 && (
               <Pagination
                 page={pagination.page}

@@ -13,9 +13,15 @@ import {
   CopyableValue,
   Label,
   SettingsForm,
+  LoadingSpinner,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { AlertTriangle, Bot } from "lucide-react";
-import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  useRuntimeConfig,
+} from "@checkstack/frontend-api";
 import type { StatusOrNeutral } from "@checkstack/common";
 import { AuthApi, mcpOAuthSettings } from "@checkstack/auth-common";
 import { OAuthClientsCard } from "./sessions/OAuthClientsCard";
@@ -56,10 +62,11 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
 
   // `gcTime: 0`: the form seeds from this query once, so a re-opened tab
   // never starts from a cached pre-save snapshot.
-  const { data: saved } = authClient.getMcpOAuthSettings.useQuery(
+  const savedRead = authClient.getMcpOAuthSettings.useGatedQuery(
     {},
     { enabled: canManage, gcTime: 0 },
   );
+  const saved = readyData(savedRead);
 
   // The mutation invalidates the auth plugin's queries on success, so `saved`
   // (and the status badge derived from it) refreshes without a page reload.
@@ -119,14 +126,28 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
             </Alert>
           )}
 
-          <SettingsForm
-            id="field-mcp-server"
-            settings={mcpOAuthSettings}
-            value={saved}
-            onSave={(value) => saveMutation.mutateAsync(value)}
-            saving={saveMutation.isPending}
-            saveLabel="Save MCP server settings"
-          />
+          {/* The form only opens on the saved values: a failed read must
+              not offer to save the defaults over them. */}
+          {savedRead.state === "error" ? (
+            <QueryErrorState
+              error={savedRead.error}
+              onRetry={() => void savedRead.refetch()}
+              resource="the MCP server settings"
+            />
+          ) : savedRead.state === "loading" ? (
+            <div className="flex justify-center py-4">
+              <LoadingSpinner />
+            </div>
+          ) : savedRead.state === "ready" ? (
+            <SettingsForm
+              id="field-mcp-server"
+              settings={mcpOAuthSettings}
+              value={saved}
+              onSave={(value) => saveMutation.mutateAsync(value)}
+              saving={saveMutation.isPending}
+              saveLabel="Save MCP server settings"
+            />
+          ) : undefined}
         </CardContent>
       </Card>
 

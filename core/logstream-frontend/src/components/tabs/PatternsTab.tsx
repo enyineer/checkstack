@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   DataTable,
   StatusBadge,
@@ -72,8 +77,12 @@ export function PatternsTab({
 
   // The management view fetches hidden patterns too (so they can be unhidden
   // at any time); a toolbar toggle controls whether they are displayed.
-  const { data, isLoading, isError, error, refetch } =
-    client.listPatterns.useQuery({ streamId, limit: 500, includeHidden: true });
+  const patternsRead = client.listPatterns.useGatedQuery({
+    streamId,
+    limit: 500,
+    includeHidden: true,
+  });
+  const data = readyData(patternsRead);
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     LogstreamApi.contract.createPattern,
@@ -368,7 +377,8 @@ export function PatternsTab({
     setTimeout(() => setHighlightId((id) => (id === patternId ? null : id)), 4000);
   };
 
-  if (isLoading) {
+  if (patternsRead.state === "denied") return null;
+  if (patternsRead.state === "loading" || patternsRead.state === "idle") {
     return (
       <div className="space-y-2" aria-busy="true">
         <Skeleton variant="row" />
@@ -377,12 +387,12 @@ export function PatternsTab({
       </div>
     );
   }
-  if (isError) {
+  if (patternsRead.state === "error") {
     return (
       <QueryErrorState
-        error={error}
+        error={patternsRead.error}
         resource="patterns"
-        onRetry={() => void refetch()}
+        onRetry={() => void patternsRead.refetch()}
       />
     );
   }

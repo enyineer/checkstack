@@ -36,24 +36,33 @@ import { Plus } from "lucide-react";
 />;
 ```
 
+Pass the read's `scope` when the list comes from a filtered read, so an empty
+team-filtered list says "No checks you can see" instead of "No checks yet"
+(see [Query error vs empty](#query-error-vs-empty)):
+
+```tsx
+<ListEmptyState resource="checks" scope={read.scope} />
+```
+
 ## `QueryErrorState`
 
-Canonical inline error UI for a failed TanStack Query. Renders an
+Canonical inline error UI for a failed read. Renders an
 `error`-variant `Alert` with the message extracted via
 `extractErrorMessage` from `@checkstack/common`, plus a Retry button
-wired to `onRetry` (use the failing query's `refetch()`).
+wired to `onRetry` (use the failing read's `refetch()`). `ErrorState` is the
+full-panel variant for a page that cannot render anything else.
 
 ```tsx
 import { QueryErrorState } from "@checkstack/ui";
 
-const { data, error, refetch } = healthCheckClient.list.useQuery();
+const checks = healthCheckClient.list.useGatedQuery({});
 
-if (error) {
+if (checks.state === "error") {
   return (
     <QueryErrorState
-      error={error}
+      error={checks.error}
       resource="checks"
-      onRetry={() => refetch()}
+      onRetry={() => void checks.refetch()}
     />
   );
 }
@@ -136,14 +145,14 @@ for clipboard feedback and validation messages.
 
 ## Standard query-state pattern
 
-Every list page that drives its data from a single `useQuery` goes through
-`QueryBoundary`: loading, error, empty, data, in that order. Only the
-skeleton, the resource noun and the list markup change.
+Every list page that drives its data from a single `useGatedQuery` goes
+through `QueryBoundary`. Only the skeleton, the resource noun and the list
+markup change.
 
 ```tsx
-import { ListEmptyState, QueryBoundary, Skeleton } from "@checkstack/ui";
+import { QueryBoundary, Skeleton } from "@checkstack/ui";
 
-const query = healthCheckClient.list.useQuery({});
+const query = healthCheckClient.list.useGatedQuery({});
 
 return (
   <QueryBoundary
@@ -166,19 +175,161 @@ Notes:
   a table, render 2-3 placeholder rows that match the column count
   rather than a single generic block - the page should not jump when
   data resolves.
-- `empty` takes a node (a custom `ListEmptyState`) or a
-  `{ description, actions, icon }` preset.
-- `queries={[other]}` adds further queries the body needs: loading while
-  any loads, an error if any fails, and Retry refetches only the failed
-  ones. `query` supplies the data the body receives.
-- A query that is `enabled: false` (`fetchStatus: "idle"`, no data) renders
-  the `idle` node, or the `empty` state when none is given - never a
-  skeleton forever. Pass `fetchStatus` through from the query result.
+- `empty` takes a node (a custom `ListEmptyState`), a function of the read's
+  scope (`({ scope }) => ...`) or a `{ description, actions, icon }` preset.
+  The preset words its headline from the scope for you.
+- `queries={[other]}` adds further reads the body needs: loading while
+  any loads, nothing while any is denied, an error if any fails, and Retry
+  refetches only the failed ones. `query` supplies the data the body receives.
+- A read the caller disabled (`enabled: false`, no data, state `idle`)
+  renders the `idle` node, or the `empty` state when none is given - never a
+  skeleton forever.
+- `denied` (default: nothing) is what a caller who may not call the
+  procedure sees. Leave it unset for a section; set it only where a page
+  already exists for that caller and should say so.
 - Detail pages: `isMissing={(data) => !data.record}` renders `missing`
-  (default: the error state) in place of the body, so `isError || !record`
-  is one prop.
-- A ladder that renders the body while the query is still loading (an
+  (default: the error state) in place of the body.
+- A ladder that renders the body while the read is still loading (an
   error-only ladder) is not a boundary: keep `QueryErrorState` there.
+
+## Query error vs empty
+
+A monitoring product must never turn "I could not read it" into "there is
+nothing". An empty list rendered for a 403, a network error or a 500 reads as
+"No open problems": a false all-clear. Every read therefore returns a
+`GatedRead<T>` (from `@checkstack/frontend-api`), a union discriminated on
+`state`, and `data` exists only once you narrowed to `ready`:
+
+```ts
+type GatedRead<T> = {
+  refetch: () => Promise<unknown>;
+  isFetching: boolean;
+  allowed: boolean;
+  accessLoading: boolean;
+} & (
+  | { state: "denied" } // the caller may not call the procedure: render nothing
+  | { state: "loading" } // access verdict or first load pending
+  | { state: "idle" } // the caller passed `enabled: false` and has no data
+  | { state: "error"; error: Error } // network, 5xx, an unexpected 4xx
+  | {
+      state: "ready";
+      data: T;
+      scope: "all" | "visible";
+      isPlaceholderData: boolean;
+      dataUpdatedAt: number;
+    }
+);
+```
+
+Reading `read.data` before the narrowing does not compile
+(`core/frontend-api/src/gated-read.test.ts` proves it). Every component that
+shows an empty state distinguishes three outcomes:
+
+| Outcome | State | What to render |
+| --- | --- | --- |
+| Not allowed | `denied` | Nothing. The section must not show up. |
+| Failed to load | `error` | `QueryErrorState` (or `ErrorState`, or a one-line "Incidents could not be loaded." in a compact variant), with Retry. |
+| No items | `ready` with empty data | The empty state, worded by `scope`. |
+
+### The `QueryBoundary` ladder
+
+`QueryBoundary` resolves the states in a fixed order: loading, denied (renders
+nothing), error (`QueryErrorState` with Retry), idle, missing, empty, data.
+A failed or denied read never reaches `empty`. Prefer it over a hand-written
+ladder.
+
+### Scope: "none" or "none you can see"
+
+A ready read carries a `scope`. It is `visible` when the server filtered the
+result to the caller's team grants: the procedure's `instanceAccess` is
+`listFilter`, `record` or `parentRecord` and the caller does not hold the rule
+globally, or the procedure declares no rule and its access is
+handler-enforced (an `accessNote`, so no rule can prove the result complete).
+Otherwise it is
+`all`. An empty `visible` result means "nothing you can see", never a global
+all-clear, so word it that way:
+
+- `emptyStateTitle({ resource: "incidents", scope })` returns
+  "No incidents yet" or "No incidents you can see".
+- `<ListEmptyState resource="incidents" scope={read.scope} />`.
+- `QueryBoundary`'s `empty` preset (and the function form
+  `empty={({ scope }) => ...}`) receive the scope for you.
+
+### Hand-written ladders
+
+When a component cannot use `QueryBoundary` (a compact line inside a card, a
+badge), switch on `state` yourself. The example below is the whole pattern:
+
+```tsx
+import { emptyStateTitle, usePluginClient } from "@checkstack/frontend-api";
+import { IncidentApi } from "@checkstack/incident-common";
+import { QueryErrorState, Skeleton } from "@checkstack/ui";
+
+export function OpenIncidentsLine({ systemId }: { systemId: string }) {
+  const client = usePluginClient(IncidentApi);
+  const incidents = client.listIncidents.useGatedQuery({ systemId, limit: 5, offset: 0 });
+
+  switch (incidents.state) {
+    case "denied":
+    case "idle": {
+      return null;
+    }
+    case "loading": {
+      return <Skeleton className="h-4 w-40" />;
+    }
+    case "error": {
+      return (
+        <QueryErrorState
+          error={incidents.error}
+          resource="incidents"
+          onRetry={() => void incidents.refetch()}
+        />
+      );
+    }
+    case "ready": {
+      if (incidents.data.items.length === 0) {
+        return <p>{emptyStateTitle({ resource: "open incidents", scope: incidents.scope })}</p>;
+      }
+      return (
+        <ul>
+          {incidents.data.items.map((incident) => (
+            <li key={incident.id}>{incident.title}</li>
+          ))}
+        </ul>
+      );
+    }
+  }
+}
+```
+
+### Helpers
+
+All from `@checkstack/frontend-api`:
+
+- `readyData(read)`: the data when ready, else `undefined`. Use it ONLY for a
+  value with a neutral fallback (a form prefill, picker options, a chart
+  series). NEVER feed it into an empty state: `readyData(read) ?? []` next to
+  an empty state is exactly the false all-clear the
+  [no-false-all-clear guard](/checkstack/developer-guide/frontend/ui-guards/)
+  rejects.
+- `mapRead(read, fn)`: the same read with its ready data mapped.
+- `mergeReads({ reads, combine })`: one read from several (loading while any
+  loads, denied when any is denied, an error when any failed, `visible` when
+  any is).
+- `staticRead({ state, data? })`: a read with a fixed state, for stories and
+  tests (`staticRead({ state: "error", error: new Error("backend down") })`).
+
+### Cache options
+
+`useGatedQuery(input, options)` takes TanStack's query options (`enabled`,
+`staleTime`, `gcTime`, `refetchInterval`, `meta`, `placeholderData`, ...)
+except `queryKey` / `queryFn`. The custom reads (`useGatedCustomQuery`,
+`useGatedQueries`) take `enabled`, `refetchInterval`, `staleTime` and
+`keepPrevious` (show the previous key's data while a new key loads; the read
+stays `ready` with `isPlaceholderData`, and an error or a denial is never
+hidden behind it). See
+[Access gating](/checkstack/developer-guide/frontend/access-gating/#reads-usegatedquery)
+for how the verdict is derived.
 
 ## Respecting reduce motion
 

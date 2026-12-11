@@ -1,12 +1,13 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it } from "bun:test";
 import { renderHook } from "@testing-library/react";
-import { extensionScope } from "@checkstack/frontend-api";
+import { extensionScope, staticRead, type GatedRead } from "@checkstack/frontend-api";
 import { defineResource, type ProcedureWithMeta } from "@checkstack/common";
 import {
   defineSystemTab,
   defineSystemTabSection,
   resolveSystemTabState,
+  systemTabStateOfRead,
   type SystemTabStateArgs,
   type SystemTabStateInput,
   isSystemTabVisible,
@@ -97,18 +98,20 @@ describe("defineSystemTab / defineSystemTabSection", () => {
   const scope = extensionScope({ pluginId: "widgets" });
   const load = () => Promise.resolve({ default: () => null });
 
-  function useWidgets({ systemId }: SystemTabStateInput) {
-    return {
-      data: systemId === "s1" ? [{ bad: true }, { bad: false }] : undefined,
-      isLoading: systemId === "loading",
-    };
+  type Widgets = ReadonlyArray<{ bad: boolean }>;
+  function useWidgets({ systemId }: SystemTabStateInput): GatedRead<Widgets> {
+    if (systemId === "loading") return staticRead<Widgets>({ state: "loading" });
+    return staticRead<Widgets>({
+      state: "ready",
+      data: systemId === "s1" ? [{ bad: true }, { bad: false }] : [],
+    });
   }
   const hookSource = {
     access: listWidgets,
     useData: useWidgets,
     state: ({
       data,
-    }: SystemTabStateArgs<ReadonlyArray<{ bad: boolean }>>) => ({
+    }: SystemTabStateArgs<Widgets>) => ({
       count: data?.length ?? 0,
       problemCount: data?.filter((w) => w.bad).length ?? 0,
     }),
@@ -167,6 +170,57 @@ describe("defineSystemTab / defineSystemTabSection", () => {
       useTabState({ ...input, systemId: "loading" }),
     );
     expect(pending.result.current.loading).toBe(true);
+  });
+
+  describe("systemTabStateOfRead", () => {
+    const mapper = ({ data }: SystemTabStateArgs<unknown>) => ({
+      count: Array.isArray(data) ? data.length : 0,
+    });
+
+    it("a denied read hides the tab without a count", () => {
+      expect(
+        systemTabStateOfRead({ read: staticRead({ state: "denied" }), mapper }),
+      ).toEqual({ visible: false, loading: false });
+    });
+
+    it("an idle read hides the tab", () => {
+      expect(
+        systemTabStateOfRead({ read: staticRead({ state: "idle" }), mapper }),
+      ).toEqual({ visible: false, loading: false });
+    });
+
+    it("a failed read keeps the tab visible without a count", () => {
+      const state = systemTabStateOfRead({
+        read: staticRead({ state: "error", error: new Error("boom") }),
+        mapper,
+      });
+      expect(state).toEqual({ visible: true, loading: false });
+      expect(state.count).toBeUndefined();
+    });
+
+    it("a loading read reports loading through the mapper", () => {
+      const state = systemTabStateOfRead({
+        read: staticRead({ state: "loading" }),
+        mapper,
+      });
+      expect(state.loading).toBe(true);
+      expect(state.visible).toBe(false);
+    });
+
+    it("a ready read maps its data", () => {
+      expect(
+        systemTabStateOfRead({
+          read: staticRead({ state: "ready", data: [1, 2, 3] }),
+          mapper,
+        }),
+      ).toEqual({ visible: true, count: 3, problemCount: undefined, loading: false });
+      expect(
+        systemTabStateOfRead({
+          read: staticRead({ state: "ready", data: [] }),
+          mapper,
+        }).visible,
+      ).toBe(false);
+    });
   });
 
   it("resolveSystemTabState honours explicit visible and loading", () => {

@@ -74,25 +74,25 @@ mock.module("@checkstack/frontend-api", () => ({
   ...realFrontendApiModule,
   usePluginClient: () => ({
     canCreate: {
-      useQuery: (_input: unknown, options?: { enabled?: boolean }) => {
+      useAccessFactQuery: (_input: unknown, options?: { enabled?: boolean }) => {
         lastCanCreateQueryEnabled = options?.enabled;
         return canCreateQueryResult;
       },
     },
     listMyAccessibleResources: {
-      useQuery: (_input: unknown, options?: { enabled?: boolean }) => {
+      useAccessFactQuery: (_input: unknown, options?: { enabled?: boolean }) => {
         lastAccessibleQueryEnabled = options?.enabled;
         return accessibleQueryResult;
       },
     },
     myManageableTypes: {
-      useQuery: (_input: unknown, options?: { enabled?: boolean }) => {
+      useAccessFactQuery: (_input: unknown, options?: { enabled?: boolean }) => {
         lastManageableTypesQueryEnabled = options?.enabled;
         return manageableTypesQueryResult;
       },
     },
     myAccessibleTypes: {
-      useQuery: (input: unknown, options?: { enabled?: boolean }) => {
+      useAccessFactQuery: (input: unknown, options?: { enabled?: boolean }) => {
         lastAccessibleTypesQueryInput = input;
         lastAccessibleTypesQueryEnabled = options?.enabled;
         return accessibleTypesQueryResult;
@@ -282,11 +282,12 @@ describe("AuthAccessApi", () => {
       (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
         accessRules: ["test.test.manage"],
         loading: false,
+        isAuthenticated: true,
       });
       // Team query would say no — global must still win.
       canCreateQueryResult = { data: { allowed: false }, isLoading: false };
 
-      expect(accessApi.useProcedureAccess(createProc)).toEqual({
+      expect(accessApi.useProcedureAccess(createProc)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -303,7 +304,7 @@ describe("AuthAccessApi", () => {
       });
       canCreateQueryResult = { data: { allowed: false }, isLoading: false };
 
-      expect(accessApi.useProcedureAccess(createForSystemProc)).toEqual({
+      expect(accessApi.useProcedureAccess(createForSystemProc)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -317,7 +318,7 @@ describe("AuthAccessApi", () => {
       });
       canCreateQueryResult = { data: { allowed: true }, isLoading: false };
 
-      expect(accessApi.useProcedureAccess(createForSystemProc)).toEqual({
+      expect(accessApi.useProcedureAccess(createForSystemProc)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -331,7 +332,7 @@ describe("AuthAccessApi", () => {
       });
       canCreateQueryResult = { data: { allowed: false }, isLoading: false };
 
-      expect(accessApi.useProcedureAccess(createProc)).toEqual({
+      expect(accessApi.useProcedureAccess(createProc)).toMatchObject({
         loading: false,
         allowed: false,
       });
@@ -343,7 +344,7 @@ describe("AuthAccessApi", () => {
         loading: true,
       });
 
-      expect(accessApi.useProcedureAccess(createProc)).toEqual({
+      expect(accessApi.useProcedureAccess(createProc)).toMatchObject({
         loading: true,
         allowed: false,
       });
@@ -368,7 +369,7 @@ describe("AuthAccessApi", () => {
 
     it("global rule holder: allowed without a team grant", () => {
       asUser({ rules: ["test.test.manage"] });
-      expect(accessApi.useUsableAccess(operateProc)).toEqual({
+      expect(accessApi.useUsableAccess(operateProc)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -380,7 +381,7 @@ describe("AuthAccessApi", () => {
         data: { types: ["test.test"] },
         isLoading: false,
       };
-      expect(accessApi.useUsableAccess(operateProc)).toEqual({
+      expect(accessApi.useUsableAccess(operateProc)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -401,7 +402,7 @@ describe("AuthAccessApi", () => {
     it("team creator grant: a create procedure is usable", () => {
       asUser({ rules: [] });
       canCreateQueryResult = { data: { allowed: true }, isLoading: false };
-      expect(accessApi.useUsableAccess(createProc)).toEqual({
+      expect(accessApi.useUsableAccess(createProc)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -443,14 +444,14 @@ describe("AuthAccessApi", () => {
       accessibleQueryResult = { data: { accessibleIds: [] }, isLoading: false };
       expect(
         accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
-      ).toEqual({ loading: false, allowed: false });
+      ).toMatchObject({ loading: false, allowed: false });
     });
 
     it("allows own rule + system read, both held globally", () => {
       rules(["test.test.read", "catalog.system.read"]);
       expect(
         accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
-      ).toEqual({ loading: false, allowed: true });
+      ).toMatchObject({ loading: false, allowed: true });
     });
 
     it("allows a team viewer on the system without the global rules", () => {
@@ -461,7 +462,7 @@ describe("AuthAccessApi", () => {
       };
       expect(
         accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
-      ).toEqual({ loading: false, allowed: true });
+      ).toMatchObject({ loading: false, allowed: true });
       expect(lastAccessibleQueryEnabled).toBe(true);
     });
 
@@ -473,12 +474,12 @@ describe("AuthAccessApi", () => {
       };
       expect(
         accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
-      ).toEqual({ loading: false, allowed: false });
+      ).toMatchObject({ loading: false, allowed: false });
     });
 
     it("denies without a resolved parent id when the rules are not global", () => {
       rules([]);
-      expect(accessApi.useProcedureAccess(manageForSystem)).toEqual({
+      expect(accessApi.useProcedureAccess(manageForSystem)).toMatchObject({
         loading: false,
         allowed: false,
       });
@@ -490,9 +491,12 @@ describe("AuthAccessApi", () => {
         loading: false,
         isAuthenticated: false,
       });
+      // A signed-in-only procedure is refused for a guest before any rule
+      // (the anonymous role's rules do not open it), with no team query.
       expect(
         accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
-      ).toEqual({ loading: false, allowed: true });
+      ).toMatchObject({ loading: false, allowed: false });
+      expect(lastAccessibleQueryEnabled).toBe(false);
     });
   });
 
@@ -524,7 +528,7 @@ describe("AuthAccessApi", () => {
 
     it("allows when the own rule is held globally, without asking the server", () => {
       rules(["test.test.read"]);
-      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+      expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: true,
       });
@@ -534,7 +538,7 @@ describe("AuthAccessApi", () => {
     it("denies a caller with neither the own rule nor any team grant (the query stays disabled instead of erroring)", () => {
       rules(["catalog.system.read"]);
       accessibleTypesQueryResult = { data: { types: [] }, isLoading: false };
-      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+      expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: false,
       });
@@ -546,12 +550,12 @@ describe("AuthAccessApi", () => {
         data: { types: ["catalog.system"] },
         isLoading: false,
       };
-      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+      expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: true,
       });
       expect(lastAccessibleTypesQueryEnabled).toBe(true);
-      expect(lastAccessibleTypesQueryInput).toEqual({
+      expect(lastAccessibleTypesQueryInput).toMatchObject({
         action: "read",
         objectGrantsOnly: true,
       });
@@ -563,7 +567,7 @@ describe("AuthAccessApi", () => {
         data: { types: ["incident.incident"] },
         isLoading: false,
       };
-      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+      expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: false,
       });
@@ -572,7 +576,7 @@ describe("AuthAccessApi", () => {
     it("reports loading while the grant lookup resolves", () => {
       rules([]);
       accessibleTypesQueryResult = { data: undefined, isLoading: true };
-      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+      expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: true,
         allowed: false,
       });
@@ -580,7 +584,7 @@ describe("AuthAccessApi", () => {
 
     it("never fires the authenticated-only lookup for anonymous callers", () => {
       rules([], false);
-      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+      expect(accessApi.useProcedureAccess(bulkRead)).toMatchObject({
         loading: false,
         allowed: false,
       });

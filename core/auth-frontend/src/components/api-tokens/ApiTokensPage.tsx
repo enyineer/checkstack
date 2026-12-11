@@ -34,6 +34,7 @@ import {
   TableRow,
   formatDate,
   formatRelativeTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -230,7 +231,7 @@ export function ApiTokensPage(): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
   const [creating, setCreating] = useState(false);
   const confirm = useConfirm();
-  const { data, isLoading } = authClient.listPersonalAccessTokens.useQuery({});
+  const tokensRead = authClient.listPersonalAccessTokens.useGatedQuery({});
   const revokeMutation = authClient.revokePersonalAccessToken.useMutation({
     toast: { ok: "Token revoked", fail: "Could not revoke the token" },
   });
@@ -243,12 +244,11 @@ export function ApiTokensPage(): React.ReactElement {
     });
     if (confirmed) revokeMutation.mutate({ id: token.id });
   };
-  const tokens = useMemo(() => sortTokens(data?.tokens ?? []), [data]);
 
   return (
     <SettingsPageLayout
       title="API tokens"
-      loading={isLoading}
+      loading={tokensRead.state === "loading"}
       actions={<Button onClick={() => setCreating(true)}>New token</Button>}
     >
       <SettingsSection
@@ -256,14 +256,24 @@ export function ApiTokensPage(): React.ReactElement {
         title="Personal access tokens"
         description="Anything using a token can do what you can do. Revoke a token as soon as you stop using it."
       >
-        {tokens.length === 0 ? (
-          <EmptyState
-            title="No API tokens yet"
-            description="Create a token for a script, a CI job or an MCP client."
-          />
-        ) : (
-          <TokenTable tokens={tokens} onRevoke={(token) => void requestRevoke(token)} />
-        )}
+        <QueryBoundary
+          query={tokensRead}
+          resource="your API tokens"
+          isEmpty={(data) => data.tokens.length === 0}
+          empty={
+            <EmptyState
+              title="No API tokens yet"
+              description="Create a token for a script, a CI job or an MCP client."
+            />
+          }
+        >
+          {(data) => (
+            <TokenTable
+              tokens={sortTokens(data.tokens)}
+              onRevoke={(token) => void requestRevoke(token)}
+            />
+          )}
+        </QueryBoundary>
       </SettingsSection>
       <CreateTokenDialog open={creating} onOpenChange={setCreating} />
     </SettingsPageLayout>

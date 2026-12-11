@@ -1,4 +1,7 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   Label,
   Select,
@@ -96,13 +99,17 @@ function SignalBindingRow({
   disabled?: boolean;
 }) {
   const client = usePluginClient(TelemetryApi);
-  const { data, isLoading } = client.listBindableStreams.useGatedQuery({ signal });
+  const streams = client.listBindableStreams.useGatedQuery({ signal });
+  const isLoading = streams.state === "loading";
+  const failed = streams.state === "error";
 
-  const bindable = data?.streams ?? [];
+  // Picker options: a neutral fallback while not ready; the empty hint below
+  // only ever reads a READY result.
+  const bindable = readyData(streams)?.streams ?? [];
   const options = buildStreamOptions({ bindable, selectedId, selectedName });
   // A signal has nowhere to route when the picker resolved to no streams AND
   // nothing is already selected (no sink, or the caller manages none).
-  const empty = !isLoading && options.length === 0;
+  const empty = streams.state === "ready" && options.length === 0;
   const selectId = `binding-${signal}`;
 
   return (
@@ -118,7 +125,9 @@ function SignalBindingRow({
             placeholder={
               isLoading
                 ? "Loading streams..."
-                : empty
+                : failed
+                  ? "Streams could not be loaded"
+                  : empty
                   ? "No streams you can bind"
                   : "Not routed"
             }
@@ -133,6 +142,18 @@ function SignalBindingRow({
           ))}
         </SelectContent>
       </Select>
+      {streams.state === "error" && (
+        <p className="text-xs text-destructive">
+          Streams could not be loaded.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void streams.refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {empty && (
         <p className="text-xs text-muted-foreground">
           You do not manage any {signalLabel(signal).toLowerCase()} streams to

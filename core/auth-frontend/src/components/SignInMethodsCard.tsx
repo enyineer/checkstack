@@ -11,8 +11,14 @@ import {
   SettingsSection,
   StatusPill,
   formatDate,
+  LoadingSpinner,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  useQueryClient,
+} from "@checkstack/frontend-api";
 import {
   AuthApi,
   authRoutes,
@@ -43,10 +49,11 @@ export const SignInMethodsCard: React.FC = () => {
   const [formFor, setFormFor] = useState<{ id: string; plan: FormPlan }>();
   const [formValues, setFormValues] = useState<Record<string, string>>({});
 
-  const { data: strategies = [] } = authClient.getEnabledStrategies.useQuery(
-    {},
-  );
-  const { data: mine } = authClient.listMySignInMethods.useQuery({});
+  const strategiesRead = authClient.getEnabledStrategies.useGatedQuery({});
+  const mineRead = authClient.listMySignInMethods.useGatedQuery({});
+  // The list below renders only once both reads are ready (QueryBoundary).
+  const strategies = readyData(strategiesRead) ?? [];
+  const mine = readyData(mineRead);
   const linkIntentMutation = authClient.createLinkIntent.useMutation({
     toast: { fail: "Could not start connecting" },
   });
@@ -155,6 +162,17 @@ export const SignInMethodsCard: React.FC = () => {
             </AlertContent>
           </Alert>
         )}
+        <QueryBoundary
+          query={mineRead}
+          queries={[strategiesRead]}
+          resource="your sign-in methods"
+          loading={
+            <div className="flex justify-center py-4">
+              <LoadingSpinner />
+            </div>
+          }
+        >
+          {() => (
         <ul className="divide-y divide-border rounded-md border border-border bg-card">
           {[...linked.entries()].map(([providerId, linkedAt]) => (
             <li
@@ -199,6 +217,8 @@ export const SignInMethodsCard: React.FC = () => {
             );
           })}
         </ul>
+          )}
+        </QueryBoundary>
         {formFor && (
           <form
             className="space-y-3 rounded-md border border-border bg-card p-3"

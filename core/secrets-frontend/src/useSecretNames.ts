@@ -1,4 +1,4 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { SecretsApi } from "@checkstack/secrets-common";
 
 /**
@@ -7,7 +7,8 @@ import { SecretsApi } from "@checkstack/secrets-common";
  *
  * Pass the result to `DynamicForm`'s `secretNames` prop so an
  * `x-secret-env` field offers name suggestions. Returns `[]` until loaded
- * so callers can pass it unconditionally.
+ * (or when the read failed or is denied: suggestions are optional, the field
+ * still accepts any name) so callers can pass it unconditionally.
  */
 export function useSecretNames(): {
   secretNames: string[];
@@ -21,7 +22,7 @@ export function useSecretNames(): {
     staleTime: 60 * 1000,
   });
   return {
-    secretNames: query.data ?? [],
-    isLoading: query.isLoading || query.accessLoading,
+    secretNames: readyData(query) ?? [],
+    isLoading: query.state === "loading",
   };
 }

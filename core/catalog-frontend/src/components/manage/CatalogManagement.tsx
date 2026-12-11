@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router";
 import {
   useApi,
   accessApiRef,
+  mergeReads,
+  readyData,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { System, Environment, Group, CatalogApi } from "../../api";
@@ -18,6 +20,7 @@ import {
   useConfirm,
   LoadingSpinner,
   AccessDenied,
+  QueryErrorState,
   Alert,
   AlertContent,
   AlertDescription,
@@ -132,31 +135,30 @@ export const CatalogManagement = ({
     if (confirmed) onConfirm();
   };
 
-  // Fetch systems with useQuery
-  const {
-    data: systemsData,
-    isLoading: systemsLoading,
-  } = catalogClient.listSystems.useQuery({});
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const groupsRead = catalogClient.listGroups.useGatedQuery({});
+  const environmentsRead = catalogClient.listEnvironments.useGatedQuery({});
+  // Every list below renders from these three reads, so their empty states
+  // only show once ALL of them are ready; a failed or denied read renders an
+  // error / access state instead (the `readyData` fallbacks below are never
+  // reached by an empty state: the merged read gates the render).
+  const listsRead = mergeReads<unknown, null>({
+    reads: [systemsRead, groupsRead, environmentsRead],
+    combine: () => null,
+  });
 
-  // Fetch groups with useQuery
-  const {
-    data: groupsData,
-    isLoading: groupsLoading,
-  } = catalogClient.listGroups.useGatedQuery({});
-
-  // Fetch environments with useQuery
-  const {
-    data: environmentsData,
-    isLoading: environmentsLoading,
-  } = catalogClient.listEnvironments.useGatedQuery({});
-
+  const systemsData = readyData(systemsRead);
+  const groupsData = readyData(groupsRead);
+  const environmentsData = readyData(environmentsRead);
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const groups = useMemo(() => groupsData ?? [], [groupsData]);
   const environments = useMemo(
     () => environmentsData ?? [],
     [environmentsData],
   );
-  const loading = systemsLoading || groupsLoading || environmentsLoading;
+  const systemsScope =
+    systemsRead.state === "ready" ? systemsRead.scope : "all";
+  const loading = listsRead.state === "loading";
 
   // Shared browse/manage filter state (search + group/health/tag), reusing the
   // URL-state hook + pure filter logic so the management lists get the same
@@ -514,6 +516,18 @@ export const CatalogManagement = ({
   // (matches the old management route's `manageCapability`). Groups and
   // Environments stay readable; their rows gate each action.
   if (section === "systems" && !canAccessSurface) return <AccessDenied />;
+  if (listsRead.state === "denied" || listsRead.state === "idle") {
+    return <AccessDenied />;
+  }
+  if (listsRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={listsRead.error}
+        resource="the catalog"
+        onRetry={() => void listsRead.refetch()}
+      />
+    );
+  }
 
   return (
     <>
@@ -601,6 +615,7 @@ export const CatalogManagement = ({
         <SystemsTab
           systems={visibleSystems}
           totalCount={systems.length}
+          scope={systemsScope}
           healthLoading={healthLoading}
           allGroups={groups}
           systemGroupMap={systemGroupMap}

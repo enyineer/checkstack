@@ -18,6 +18,8 @@ import { buildAskAssistantRequest } from "../editor/ask-assistant";
 import { EventCheckDialog } from "../components/EventCheckDialog";
 import {
   usePluginClient,
+  readyData,
+  mapRead,
   accessApiRef,
   useApi,
   wrapInSuspense,
@@ -268,13 +270,15 @@ const AutomationEditContent: React.FC = () => {
   // `runAs` service account and saves. `enabled: false` on the query keeps it
   // off the wire for blank (no-template) and existing-automation editors.
   const templateId = isNew ? searchParams.get("template") : null;
-  const templatesQuery = client.listAutomationTemplates.useQuery(undefined, {
+  const templatesQuery = client.listAutomationTemplates.useGatedQuery(undefined, {
     enabled: Boolean(templateId),
     gcTime: 0,
   });
+  // Prefill only: an unreadable template list opens the blank editor.
+  const templates = readyData(templatesQuery);
   const selectedTemplate = templateId
     ? findAutomationTemplate({
-        templates: templatesQuery.data?.items ?? [],
+        templates: templates?.items ?? [],
         id: templateId,
       })
     : undefined;
@@ -284,23 +288,20 @@ const AutomationEditContent: React.FC = () => {
   // genuinely fresh data rather than a stale cache entry served on mount.
   const editor = useEditorForm<AutomationSeed, AutomationFormState>({
     useLoader: (options) => {
-      const query = client.getAutomation.useQuery(
+      const query = client.getAutomation.useGatedQuery(
         { id: automationId ?? "" },
         { ...options, enabled: !isNew },
       );
-      return {
-        data:
-          query.isFetchedAfterMount && query.data
-            ? { kind: "automation", automation: query.data }
-            : undefined,
-        isLoading: query.isLoading,
-        isError: query.isError,
-        error: query.error,
-        refetch: query.refetch,
-      };
+      // `gcTime: 0` (the loader options) means no stale cache entry can seed
+      // the form; `useEditorForm` never seeds from placeholder data and treats
+      // a denied read as an error (an existing automation never opens blank).
+      return mapRead(query, (automation): AutomationSeed => ({
+        kind: "automation",
+        automation,
+      }));
     },
     data:
-      templatesQuery.isFetchedAfterMount && selectedTemplate
+      selectedTemplate
         ? { kind: "template", template: selectedTemplate }
         : undefined,
     key: (seed) =>
@@ -331,7 +332,8 @@ const AutomationEditContent: React.FC = () => {
 
   // Existing group values for the picker's "pick existing" suggestions.
   const groupsQuery = client.listAutomationGroups.useGatedQuery();
-  const groupSuggestions = groupsQuery.data?.groups ?? [];
+  // Suggestions only: without readable groups the field is free text.
+  const groupSuggestions = readyData(groupsQuery)?.groups ?? [];
   const [yamlText, setYamlText] = React.useState<string>(() =>
     stringifyYaml(STARTER_DEFINITION),
   );

@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { STATUS_WORD } from "@checkstack/common";
 import {
+  accessApiRef,
+  emptyStateTitle,
+  readyData,
   useApi,
   usePluginClient,
-  accessApiRef,
 } from "@checkstack/frontend-api";
 import {
   SettingsPageLayout,
@@ -67,15 +69,12 @@ export function SourcesPage() {
   } | null>(null);
   const confirm = useConfirm();
 
-  const {
-    data: sourcesData,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.listSources.useQuery({});
-  const { data: typesData, isLoading: typesLoading } =
-    client.listSourceTypes.useGatedQuery({});
+  const sourcesRead = client.listSources.useGatedQuery({});
+  const typesRead = client.listSourceTypes.useGatedQuery({});
+
+  // Ready data only: the QueryBoundary below owns the denied / error ladder.
+  const sourcesData = readyData(sourcesRead);
+  const typesData = readyData(typesRead);
 
   const sources = useMemo(() => sourcesData?.sources ?? [], [sourcesData]);
   const sourceTypes = useMemo(() => typesData?.sourceTypes ?? [], [typesData]);
@@ -282,13 +281,8 @@ export function SourcesPage() {
       actions={sources.length > 0 ? createButton : undefined}
     >
       <QueryBoundary
-        query={{
-          data: sourcesData,
-          isLoading: isLoading || typesLoading,
-          isError,
-          error,
-          refetch,
-        }}
+        query={sourcesRead}
+        queries={[typesRead]}
         resource="sources"
         loading={
           <div className="space-y-2" aria-busy="true">
@@ -298,10 +292,14 @@ export function SourcesPage() {
         </div>
         }
         isEmpty={() => sources.length === 0}
-        empty={
+        empty={({ scope }) => (
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
-          title="Ingest telemetry from anywhere"
+          title={
+            scope === "visible"
+              ? emptyStateTitle({ resource: "sources", scope })
+              : "Ingest telemetry from anywhere"
+          }
           description="A source pushes, pulls, or receives telemetry from an external system - an OTLP shipper, a Prometheus endpoint, a vendor webhook, a syslog listener - and routes it into your log and metric streams."
           steps={
             sourceTypes.length === 0
@@ -314,7 +312,7 @@ export function SourcesPage() {
           }
           actions={sourceTypes.length > 0 ? createButton : undefined}
         />
-        }
+        )}
       >
         {() => (
         <DataTable

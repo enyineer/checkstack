@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   NotificationApi,
   refKey,
@@ -38,10 +38,14 @@ export function FollowStatesProvider({
     () => [...new Map(items.map((i) => [refKey(i), i])).values()].slice(0, MAX_ITEMS),
     [items],
   );
-  const { data, isLoading } = client.getFollowStates.useQuery(
+  const read = client.getFollowStates.useGatedQuery(
     { items: unique },
     { enabled: unique.length > 0, staleTime: 30_000 },
   );
+  // A button without a known state renders as "Follow" (its own action
+  // still reports failures); this is not an empty state.
+  const data = readyData(read);
+  const isLoading = read.state === "loading";
   const value = useMemo<FollowStatesContextValue>(
     () => ({
       states: new Map((data ?? []).map((s) => [refKey(s), s])),
@@ -67,10 +71,10 @@ export function useFollowState(subject: FollowSubject): {
   const coveredByBulk = bulk !== undefined && (fromBulk !== undefined || bulk.loading);
   // The query key hashes the input by value, so a new object per render
   // does not refetch.
-  const { data, isLoading } = client.getFollowStates.useQuery(
+  const read = client.getFollowStates.useGatedQuery(
     { items: [subject] },
     { enabled: !coveredByBulk, staleTime: 30_000 },
   );
   if (coveredByBulk) return { state: fromBulk, loading: bulk.loading };
-  return { state: data?.[0], loading: isLoading };
+  return { state: readyData(read)?.[0], loading: read.state === "loading" };
 }

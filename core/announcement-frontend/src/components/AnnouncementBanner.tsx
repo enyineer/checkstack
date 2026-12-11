@@ -1,5 +1,8 @@
 import React, { useState, useCallback, Suspense } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   AnnouncementApi,
   announcementSeverityToKind,
@@ -174,7 +177,11 @@ export const AnnouncementBanner: React.FC = () => {
     getLocalDismissedIds(),
   );
 
-  const { data, isLoading } = announcementClient.getActiveAnnouncements.useQuery();
+  // The banner sits above the whole app on every page (anonymous too). It has
+  // no empty state to fall into: a denied, loading or failed read shows no
+  // strip, and the Home cards surface a failed read.
+  const announcementsRead = announcementClient.getActiveAnnouncements.useGatedQuery();
+  const data = readyData(announcementsRead);
 
   // Server-side dismiss — extract stable mutate function to avoid re-renders
   const { mutate: dismissOnServer } =
@@ -206,7 +213,7 @@ export const AnnouncementBanner: React.FC = () => {
     [dismissOnServer],
   );
 
-  if (isLoading || bannerAnnouncements.length === 0) {
+  if (bannerAnnouncements.length === 0) {
     return <></>;
   }
 

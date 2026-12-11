@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { Link } from "react-router";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { SystemOverviewCardsSlot } from "@checkstack/catalog-common";
 import {
@@ -11,6 +11,7 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   HeartbeatAxis,
   HeartbeatStrip,
+  QueryErrorState,
   StatusGlyph,
   useNow,
 } from "@checkstack/ui";
@@ -22,6 +23,18 @@ import {
 } from "../system-heartbeat.logic";
 
 type Props = SlotContext<typeof SystemOverviewCardsSlot>;
+
+type HealthCheckClient = ReturnType<typeof usePluginClient<typeof HealthCheckApi>>;
+type HeartbeatsData = Awaited<
+  ReturnType<HealthCheckClient["getSystemCheckHeartbeats"]["call"]>
+>;
+type MaintenanceWindowsData = Awaited<
+  ReturnType<
+    ReturnType<
+      typeof usePluginClient<typeof MaintenanceApi>
+    >["getMaintenanceWindowsForRange"]["call"]
+  >
+>;
 
 const MAX_ROWS = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -63,10 +76,10 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
     return { windowStart: new Date(end - DAY_MS), windowEnd: new Date(end) };
   }, [nowMs]);
 
-  const overview = client.getSystemHealthOverview.useQuery({
+  const overview = client.getSystemHealthOverview.useGatedQuery({
     systemId: system.id,
   });
-  const heartbeats = client.getSystemCheckHeartbeats.useQuery(
+  const heartbeats = client.getSystemCheckHeartbeats.useGatedQuery(
     {
       systemId: system.id,
       startDate: windowStart,
@@ -75,30 +88,33 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
       environmentId: environmentId ?? undefined,
     },
     // Keep the strips on screen while the sliding window refetches.
-    { placeholderData: (previous) => previous },
+    { placeholderData: (previous: HeartbeatsData | undefined) => previous },
   );
   // Gated on the call itself (a parent-record read: the global rule or a team
   // grant on a system), so a caller the backend would refuse never asks.
   const windows = maintenanceClient.getMaintenanceWindowsForRange.useGatedQuery(
     { systemIds: [system.id], from: windowStart, to: windowEnd },
-    { placeholderData: (previous) => previous },
+    { placeholderData: (previous: MaintenanceWindowsData | undefined) => previous },
   );
 
-  const isLoading = overview.isLoading || heartbeats.isLoading;
+  const isLoading = overview.state === "loading" || heartbeats.state === "loading";
   useEffect(() => {
     onLoadingChange("healthcheck.checks-card", isLoading);
   }, [isLoading, onLoadingChange]);
 
+  // `readyData`: maintenance only hatches ticks; strips render without it.
+  const windowsData = readyData(windows);
   const maintenance = useMemo(
     () =>
-      (windows.data?.maintenances[system.id] ?? []).map((window) => ({
+      (windowsData?.maintenances[system.id] ?? []).map((window) => ({
         startAt: window.startAt,
         endAt: window.endAt,
       })),
-    [windows.data, system.id],
+    [windowsData, system.id],
   );
 
-  const checks = overview.data?.checks;
+  const checks = readyData(overview)?.checks;
+  const heartbeatsData = readyData(heartbeats);
   const { rows, hidden } = useMemo(
     () => overviewCheckRows({ checks: checks ?? [], limit: MAX_ROWS }),
     [checks],
@@ -107,7 +123,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
     () =>
       new Map(
         rows.map((row) => {
-          const stats = heartbeats.data?.checks[row.id];
+          const stats = heartbeatsData?.checks[row.id];
           return [
             row.id,
             {
@@ -122,8 +138,31 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
           ] as const;
         }),
       ),
-    [rows, heartbeats.data, windowStart, windowEnd, maintenance],
+    [rows, heartbeatsData, windowStart, windowEnd, maintenance],
   );
+
+  // A failed read is shown as an error, never as a system without checks or
+  // as empty strips.
+  const failed =
+    overview.state === "error"
+      ? overview
+      : heartbeats.state === "error"
+        ? heartbeats
+        : undefined;
+  if (failed?.state === "error") {
+    return (
+      <section
+        className="rounded-lg border border-border bg-card px-4 py-3"
+        data-testid="system-checks-card"
+      >
+        <QueryErrorState
+          error={failed.error}
+          onRetry={() => void failed.refetch()}
+          resource="health checks"
+        />
+      </section>
+    );
+  }
 
   if (!checks || checks.length === 0) return null;
 

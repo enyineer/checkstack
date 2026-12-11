@@ -136,16 +136,19 @@ export const IncidentMentionRegistrar = () => {
   const client = usePluginClient(IncidentApi);
   // Closed records are INCLUDED - see "Ranking" below. The list is paginated,
   // so read every page (`useAllPagesQuery` never drops rows silently).
-  const { data } = useAllPagesQuery({
+  // It is gated on `listIncidents` itself, so it never fires for a caller who
+  // may not list incidents.
+  const incidents = useAllPagesQuery({
     pluginId: IncidentApi.pluginId,
-    procedure: "listIncidents",
+    name: "listIncidents",
+    query: client.listIncidents,
     filters: { includeResolved: true },
-    fetchPage: ({ limit, offset }) =>
-      client.listIncidents.call({ includeResolved: true, limit, offset }),
   });
+  // Suggestions have a neutral fallback (no suggestions), so `readyData` is fine.
+  const items = readyData(incidents)?.items;
 
   useEffect(() => {
-    const candidates = (data?.items ?? []).map((incident) => ({
+    const candidates = (items ?? []).map((incident) => ({
       id: incident.id,
       label: incident.title,
       description: `Incident - ${incident.status}`,
@@ -155,7 +158,7 @@ export const IncidentMentionRegistrar = () => {
       type: "incident",
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
-  }, [data]);
+  }, [items]);
 
   return <></>;
 };

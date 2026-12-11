@@ -8,9 +8,10 @@ import { formatNumber } from "@checkstack/ui";
  */
 export function DashboardsLandingStat() {
   const client = usePluginClient(DashboardsApi);
-  const { data } = client.listDashboards.useGatedQuery();
-  if (!data) return null;
-  const count = data.dashboards.length;
+  const read = client.listDashboards.useGatedQuery();
+  // Not ready (loading, denied, failed): no count, never "0 dashboards".
+  if (read.state !== "ready") return null;
+  const count = read.data.dashboards.length;
   return (
     <span>
       {formatNumber(count)} {count === 1 ? "dashboard" : "dashboards"}

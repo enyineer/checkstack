@@ -12,10 +12,10 @@ import { formatNumber } from "@checkstack/ui";
 export function LogStreamsLandingStat() {
   const client = usePluginClient(LogstreamApi);
   const { environmentId } = useGlobalScope();
-  const { data } = client.listStreams.useQuery();
-  if (!data) return null;
+  const read = client.listStreams.useGatedQuery();
+  if (read.state !== "ready") return null;
   const count = filterStreamsByEnvironment({
-    streams: data.streams,
+    streams: read.data.streams,
     environmentId,
   }).length;
   return (

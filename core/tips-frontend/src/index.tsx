@@ -5,9 +5,11 @@ import {
   ShellRightPanelSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
+import { authContract } from "@checkstack/auth-common";
 import {
   TOUR_CHAPTER_PARAM,
   pluginMetadata,
+  tipsContract,
   tipsAppearanceSection,
   tipsTourContribution,
 } from "@checkstack/tips-common";
@@ -24,7 +26,7 @@ const GuardedTourWelcomeCard = guardTour<unknown>({ Component: TourWelcomeCard, 
 
 export { Tip } from "./components/Tip";
 export type { TipProps } from "./components/Tip";
-export { TipBanner } from "./components/TipBanner";
+export { TipBanner, tipReads } from "./components/TipBanner";
 export type { TipBannerProps } from "./components/TipBanner";
 export { useTipState } from "./hooks/useTipState";
 export type {
@@ -57,21 +59,42 @@ export const tipsPlugin = createFrontendPlugin({
     // The platform-owned "First steps" chapter; feature plugins add its steps.
     ext.headless({
       id: "shell.synchronizer",
+      reads: [tipsContract.listDismissed],
       component: TipsSynchronizer,
     }),
     ext.headless({
       // Access probes for every chapter gate + the "new for you" prompt.
       id: "shell.tour",
+      // What `useTourModel` reads: progress, dismissals and the caller's team
+      // reach for the access fingerprint (all signed-in-only).
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
       component: GuardedTourController,
     }),
     ext.slot(HomeTopSlot, {
       id: "home.tour-welcome",
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
       component: GuardedTourWelcomeCard,
     }),
     // Opened from the Help menu, the Home card, the prompt or a link
     // (`?panel=tour&chapter=<id>`), so it has no top bar toggle.
     ext.slot(ShellRightPanelSlot, {
       id: "shell.tour-panel",
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
       metadata: {
         id: "tour",
         label: "Tour",
@@ -87,6 +110,13 @@ export const tipsPlugin = createFrontendPlugin({
       // Account menu order (fixed priorities, independent of plugin load
       // order): Settings 10, Help 40, About 50, Sign out 100.
       id: "user-menu.help",
+      // The Help menu shows for guests too; only its tour entries need these.
+      optionalReads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
       metadata: { priority: 40 },
       component: HelpMenuItems,
     }),

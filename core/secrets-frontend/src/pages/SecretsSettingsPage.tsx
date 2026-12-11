@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { Plus } from "lucide-react";
 import {
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
   useSettingsSectionShown,
@@ -21,6 +22,7 @@ import {
   Button,
   Input,
   LoadingSpinner,
+  QueryErrorState,
   SettingsPageLayout,
   SettingsSection,
   cn,
@@ -49,6 +51,12 @@ import {
   type SecretFilter,
 } from "../components/secrets.logic";
 
+/**
+ * Stands in for the usage read when it failed or is denied: a source that
+ * could not be read, so the "Not used" verdict is never drawn from no data.
+ */
+const UNREAD_USAGE_SOURCE = "usage";
+
 const SettingsContent: React.FC = () => {
   const client = usePluginClient(SecretsApi);
   const accessApi = useApi(accessApiRef);
@@ -67,16 +75,20 @@ const SettingsContent: React.FC = () => {
     gcTime: 0,
   });
 
-  const secrets = React.useMemo(
-    () => secretsQuery.data ?? [],
-    [secretsQuery.data],
-  );
+  // The list below renders the read's error / denied states before any empty
+  // text; this fallback only feeds the filters and access lookups.
+  const readySecrets = readyData(secretsQuery);
+  const secrets = React.useMemo(() => readySecrets ?? [], [readySecrets]);
   const names = React.useMemo(() => secrets.map((s) => s.name), [secrets]);
-  const grouped = React.useMemo(
-    () => groupUsageBySecret({ usage: usageQuery.data }),
-    [usageQuery.data],
-  );
-  const inaccessibleSources = usageQuery.data?.inaccessibleSources ?? [];
+  const usage = readyData(usageQuery);
+  const grouped = React.useMemo(() => groupUsageBySecret({ usage }), [usage]);
+  // A usage read that failed or is denied is NOT "used nowhere": count it as a
+  // source that could not be read, so no secret is marked "Not used".
+  const inaccessibleSources = usage
+    ? usage.inaccessibleSources
+    : usageQuery.state === "loading"
+      ? []
+      : [UNREAD_USAGE_SOURCE];
 
   const { hasGlobal, canAccess } = accessApi.useResourceAccess({
     accessRule: secretsAccess.secret.manage,
@@ -143,12 +155,12 @@ const SettingsContent: React.FC = () => {
     },
   });
 
-  const backend = backendQuery.data;
+  const backend = readyData(backendQuery);
   // Read-through backends reject value writes. Default to writable
   // while the config loads so the local backend never flickers read-only.
   const writable = backend?.writable ?? true;
   const options = filterOptions({
-    usage: usageQuery.data,
+    usage,
     secrets,
     grouped,
     inaccessibleSources,
@@ -181,12 +193,12 @@ const SettingsContent: React.FC = () => {
     <SettingsPageLayout
       title="Secrets"
       actions={addButton}
-      loading={secretsQuery.isLoading}
+      loading={secretsQuery.state === "loading"}
     >
       <div className="space-y-4">
         {showStorage && (
           <StorageStatusStrip
-            config={backend}
+            read={backendQuery}
             onError={(message) => {
               if (message) toast.error(message);
             }}
@@ -243,7 +255,32 @@ const SettingsContent: React.FC = () => {
                 ))}
               </div>
             </div>
-            {secretsQuery.isLoading ? (
+            {usageQuery.state === "error" && (
+              <p className="mb-3 text-sm text-muted-foreground">
+                Usage could not be loaded, so Used by is incomplete.{" "}
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0"
+                  onClick={() => void usageQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </p>
+            )}
+            {secretsQuery.state === "error" ? (
+              <QueryErrorState
+                error={secretsQuery.error}
+                onRetry={() => void secretsQuery.refetch()}
+                resource="secrets"
+              />
+            ) : secretsQuery.state === "denied" ? (
+              <p className="text-sm text-muted-foreground">
+                You cannot see secrets.
+              </p>
+            ) : secretsQuery.state === "loading" ||
+              secretsQuery.state === "idle" ? (
               <LoadingSpinner />
             ) : visible.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -258,7 +295,7 @@ const SettingsContent: React.FC = () => {
                 secrets={visible}
                 grouped={grouped}
                 inaccessibleSources={inaccessibleSources}
-                usageLoading={usageQuery.isLoading}
+                usageLoading={usageQuery.state === "loading"}
                 writable={writable}
                 canManage={canAccess}
                 ownership={owners.getOwnership}

@@ -232,9 +232,10 @@ Progress should be real, not clicks on Next. A step can report whether it is don
 
 ```ts
 export function useHasSystem(): boolean | undefined {
-  const { data, isLoading, isError } = catalogClient.getEntities.useQuery({}, { staleTime: 30_000 });
-  if (isLoading || isError) return undefined;
-  return (data?.systems.length ?? 0) > 0;
+  const entities = catalogClient.getEntities.useGatedQuery({}, { staleTime: 30_000 });
+  // Unknown unless the read is ready: a failed or denied read is not "no system".
+  if (entities.state !== "ready") return undefined;
+  return entities.data.systems.length > 0;
 }
 ```
 

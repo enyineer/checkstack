@@ -1,89 +1,84 @@
 /**
- * PURE logic of the "global-only read fired with a plain `useQuery`" guard.
+ * PURE logic of the "every read is gated" guard.
  *
- * A procedure whose rule is global-only (`instanceAccess: { by: "global" }`)
- * answers a caller without that rule with a 403, every time; a type-scoped one
- * (`{ by: "type" }`) does the same to a caller with neither the rule nor any
- * grant of the type. A frontend that
- * reads it with a plain `client.proc.useQuery(...)` and no `enabled` fires that
- * guaranteed 403 for every team-scoped user (team grants, no global rule): the
- * 1.0 browser verification found it for the anomaly feed, environments,
- * provenance locks and the badge data. Read it with `useGatedQuery` (the gate
- * IS the call) or gate it with `enabled`.
+ * Every frontend read goes through the gate-fused `useGatedQuery` (or
+ * `useAllPagesQuery` / `useGatedCustomQuery`, built on it): the verdict comes
+ * from the procedure's contract, the call never fires for a caller who may not
+ * make it, and the result is a `GatedRead` whose data exists only when ready.
+ * A plugin client has no plain `useQuery` (a type error), so what is left to
+ * catch is a way around it:
+ *
+ * - importing TanStack's own `useQuery` / `useQueries` / `useSuspenseQuery` /
+ *   `useInfiniteQuery` / `useSuspenseQueries` into a frontend (a hand-rolled
+ *   read with a `queryFn` calling `client.x.call(...)`);
+ * - `useAccessFactQuery`, the ungated read reserved for the access machinery,
+ *   on anything but the caller's own access facts (`ACCESS_FACT_PROCEDURES` of
+ *   the AuthApi client).
  */
 
-export interface GlobalQueryProcedure {
-  /** The exported client definition name, e.g. `AnomalyApi`. */
-  api: string;
-  procedure: string;
-}
-
-export interface Offender {
+export interface UngatedRead {
   file: string;
   line: number;
-  api: string;
-  procedure: string;
+  reason: string;
 }
 
-const escape = (value: string): string => value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+const TANSTACK_READS = new Set([
+  "useQuery",
+  "useQueries",
+  "useSuspenseQuery",
+  "useSuspenseQueries",
+  "useInfiniteQuery",
+  "useSuspenseInfiniteQuery",
+]);
 
-/**
- * Plain `useQuery` calls on a global-only procedure in ONE source file, read
- * through a client bound with `usePluginClient(<Api>)`. A call whose argument
- * list mentions `enabled` is the caller's own gate and is accepted.
- */
-export function findPlainGlobalQueries({
+function lineOf({ source, index }: { source: string; index: number }): number {
+  return source.slice(0, index).split("\n").length;
+}
+
+/** Every ungated read in ONE frontend source file. */
+export function findUngatedReads({
   file,
   source,
-  procedures,
+  accessFacts,
 }: {
   file: string;
   source: string;
-  procedures: readonly GlobalQueryProcedure[];
-}): Offender[] {
-  const offenders: Offender[] = [];
-  const byApi = new Map<string, Set<string>>();
-  for (const { api, procedure } of procedures) {
-    const set = byApi.get(api) ?? new Set<string>();
-    set.add(procedure);
-    byApi.set(api, set);
-  }
-  const seen = new Set<number>();
-  const binding = /\b(?:const|let)\s+(\w+)\s*=\s*usePluginClient\(\s*(\w+)\s*\)/g;
-  for (const match of source.matchAll(binding)) {
-    const [, client, api] = match;
-    const names = byApi.get(api!);
-    if (!client || !names) continue;
-    const call = new RegExp(String.raw`\b${escape(client)}\.(\w+)\.useQuery\(`, "g");
-    for (const hit of source.matchAll(call)) {
-      const procedure = hit[1]!;
-      // Two bindings of the same client name (one per component) match the
-      // same call twice; report each call once.
-      if (!names.has(procedure) || seen.has(hit.index!)) continue;
-      const args = callArguments({ source, openParen: hit.index! + hit[0].length - 1 });
-      if (/\benabled\b/.test(args)) continue;
-      seen.add(hit.index!);
-      offenders.push({
-        file,
-        line: source.slice(0, hit.index).split("\n").length,
-        api: api!,
-        procedure,
-      });
+  /** Procedure names of the AuthApi client that are access facts. */
+  accessFacts: readonly string[];
+}): UngatedRead[] {
+  const found: UngatedRead[] = [];
+  const imports =
+    /import\s*(?:type\s+)?\{([^}]*)\}\s*from\s*["'](@tanstack\/react-query|@checkstack\/frontend-api)["']/g;
+  for (const match of source.matchAll(imports)) {
+    if (/^import\s+type\b/.test(match[0])) continue;
+    const names = match[1]!
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part !== "" && !part.startsWith("type "))
+      .map((part) => part.split(" as ")[0]!.trim());
+    for (const name of names) {
+      if (TANSTACK_READS.has(name)) {
+        found.push({
+          file,
+          line: lineOf({ source, index: match.index! }),
+          reason: `imports the ungated \`${name}\` from ${match[2]}; read through a plugin client's \`useGatedQuery\` (or \`useGatedCustomQuery\`)`,
+        });
+      }
     }
   }
-  return offenders;
-}
-
-/** The text between a call's parentheses (balanced, strings not special-cased). */
-export function callArguments({ source, openParen }: { source: string; openParen: number }): string {
-  let depth = 0;
-  for (let index = openParen; index < source.length; index++) {
-    const char = source[index];
-    if (char === "(") depth++;
-    else if (char === ")") {
-      depth--;
-      if (depth === 0) return source.slice(openParen + 1, index);
-    }
+  const authClients = new Set<string>();
+  for (const match of source.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*usePluginClient\(\s*AuthApi\s*\)/g)) {
+    authClients.add(match[1]!);
   }
-  return source.slice(openParen + 1);
+  const facts = new Set(accessFacts);
+  for (const match of source.matchAll(/\b(\w+)\.(\w+)\.useAccessFactQuery\(/g)) {
+    const [, client, procedure] = match;
+    if (authClients.has(client!) && facts.has(procedure!)) continue;
+    found.push({
+      file,
+      line: lineOf({ source, index: match.index! }),
+      reason: `\`${client}.${procedure}.useAccessFactQuery\` is reserved for the caller's own access facts (ACCESS_FACT_PROCEDURES of AuthApi); use \`useGatedQuery\``,
+    });
+  }
+  return found;
 }

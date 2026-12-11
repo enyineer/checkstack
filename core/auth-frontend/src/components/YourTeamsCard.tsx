@@ -1,10 +1,19 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { Users2 } from "lucide-react";
-import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
+import {
+  ExtensionSlot,
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
-import { Badge, SettingsSection } from "@checkstack/ui";
+import {
+  Badge,
+  LoadingSpinner,
+  QueryBoundary,
+  SettingsSection,
+} from "@checkstack/ui";
 import {
   buildYourTeams,
   memberOnlyTeams,
@@ -69,7 +78,8 @@ export const YourTeamsList: React.FC<{
 /** Profile section: "Your teams" from `auth.getMyTeams` (read-only). */
 export const YourTeamsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
-  const { data } = authClient.getMyTeams.useQuery({});
+  const read = authClient.getMyTeams.useGatedQuery({});
+  const data = readyData(read);
   const teams = useMemo(
     () =>
       buildYourTeams({
@@ -84,10 +94,23 @@ export const YourTeamsCard: React.FC = () => {
       title="Your teams"
       description="The teams you belong to and your role in each."
     >
-      <YourTeamsList
-        teams={teams}
-        canManageTeams={teams.some((team) => team.role === "manager")}
-      />
+      {/* "You are not in any team yet" only for a READY empty read. */}
+      <QueryBoundary
+        query={read}
+        resource="your teams"
+        loading={
+          <div className="flex justify-center py-4">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
+          <YourTeamsList
+            teams={teams}
+            canManageTeams={teams.some((team) => team.role === "manager")}
+          />
+        )}
+      </QueryBoundary>
       {/* A plain member cannot open the team's page, so the sections other
           plugins add to it (the team's channels and follows) are shown here,
           read-only; each gates itself and renders nothing it may not show. */}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
+  readyData,
   usePageContext,
   usePluginClient,
   useReportDefaultEnvironment,
@@ -47,9 +48,11 @@ export function RecentVisitRecorder() {
 export function UserDefaultEnvironmentReporter() {
   const signedIn = useSignedIn();
   const client = usePluginClient(NavigationApi);
-  const { data } = client.getPreferences.useQuery(undefined, {
+  const preferences = client.getPreferences.useGatedQuery(undefined, {
     enabled: signedIn,
   });
+  // No preference (or a failed read) falls back to the platform default.
+  const data = readyData(preferences);
   useReportDefaultEnvironment({
     source: "user",
     environmentId: signedIn ? (data?.defaultEnvironmentId ?? undefined) : undefined,

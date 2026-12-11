@@ -2,6 +2,7 @@ import { readSystemFilter, withoutSystemFilter } from "@checkstack/common";
 import React, { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import {
+  readyData,
   useGlobalScope,
   usePluginClient,
   wrapInSuspense,
@@ -57,43 +58,49 @@ const AnomaliesPageContent: React.FC = () => {
   // Rules are listed per health check the caller may read; the gate keeps a
   // caller with no health-check access from firing a guaranteed 403.
   const rulesQuery = anomalyClient.listAnomalyRules.useGatedQuery({});
-  const systemsQuery = catalogClient.listSystems.useQuery({});
+  const systemsQuery = catalogClient.listSystems.useGatedQuery({});
   const environmentsQuery = catalogClient.listEnvironments.useGatedQuery({});
   const checksQuery = healthCheckClient.getConfigurations.useGatedQuery({});
 
+  const systemsData = readyData(systemsQuery);
+  const environmentsData = readyData(environmentsQuery);
+  const checksData = readyData(checksQuery);
   const systemNames = useMemo(
     () =>
       new Map(
-        (systemsQuery.data?.systems ?? []).map((system) => [
+        (systemsData?.systems ?? []).map((system) => [
           system.id,
           system.name,
         ]),
       ),
-    [systemsQuery.data],
+    [systemsData],
   );
   const environmentNames = useMemo(
     () =>
       new Map(
-        (environmentsQuery.data ?? []).map((environment) => [
+        (environmentsData ?? []).map((environment) => [
           environment.id,
           environment.name,
         ]),
       ),
-    [environmentsQuery.data],
+    [environmentsData],
   );
   const checkNames = useMemo(
     () =>
       new Map(
-        (checksQuery.data?.configurations ?? []).map((check) => [
+        (checksData?.configurations ?? []).map((check) => [
           check.id,
           check.name,
         ]),
       ),
-    [checksQuery.data],
+    [checksData],
   );
+  // Name lookups above are labels (a missing name falls back to a generic
+  // label); the rules list itself renders through QueryBoundary below.
+  const rulesData = readyData(rulesQuery);
   const rules = useMemo(
     () =>
-      Object.values(rulesQuery.data?.rules ?? {})
+      Object.values(rulesData?.rules ?? {})
         .filter(
           (rule) =>
             systemId === undefined ||
@@ -104,10 +111,10 @@ const AnomaliesPageContent: React.FC = () => {
             checkNames.get(b.configurationId) ?? "",
           ),
         ),
-    [rulesQuery.data, systemId, checkNames],
+    [rulesData, systemId, checkNames],
   );
 
-  const counts = countsQuery.data;
+  const counts = readyData(countsQuery);
   const tabs = [
     {
       id: "detected",
@@ -121,7 +128,7 @@ const AnomaliesPageContent: React.FC = () => {
           {
             id: "rules",
             label: "Rules",
-            count: rulesQuery.data ? { total: rules.length } : undefined,
+            count: rulesData ? { total: rules.length } : undefined,
           },
         ]
       : []),
@@ -183,11 +190,14 @@ const AnomaliesPageContent: React.FC = () => {
           resource="anomaly rules"
           loading={<Skeleton className="h-32 w-full" />}
         >
-          {() => (<AnomalyRulesTable
-            rules={rules}
-            checkNames={checkNames}
-            systemNames={systemNames}
-          />)}
+          {() => (
+            <AnomalyRulesTable
+              rules={rules}
+              checkNames={checkNames}
+              systemNames={systemNames}
+              scope={rulesQuery.state === "ready" ? rulesQuery.scope : "all"}
+            />
+          )}
         </QueryBoundary>
       </TabPanel>
     </PageLayout>

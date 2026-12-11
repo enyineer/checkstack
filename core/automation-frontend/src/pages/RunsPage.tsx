@@ -11,6 +11,7 @@ import { Link, useParams, useNavigate } from "react-router";
 import { History, ChevronLeft, ArrowUpRight } from "lucide-react";
 import {
   usePluginClient,
+  readyData,
   accessApiRef,
   useApi,
   wrapInSuspense,
@@ -71,16 +72,19 @@ const RunsPageContent: React.FC = () => {
     schema: RunStatusSchema,
   });
 
-  const automationQuery = client.getAutomation.useQuery(
-    { id: automationId ?? "" },
-    // Drop the cache entry as soon as this page unmounts: the editor seeds its
-    // form from this same `getAutomation` cache key once, and a lingering entry
-    // here would let it seed pre-edit (stale) data. See AutomationEditPage.
-    { enabled: Boolean(automationId), gcTime: 0 },
+  // Title and crumb only (never the runs' empty state): an unreadable
+  // automation keeps the generic title.
+  const automation = readyData(
+    client.getAutomation.useGatedQuery(
+      { id: automationId ?? "" },
+      // Drop the cache entry as soon as this page unmounts: the editor seeds its
+      // form from this same `getAutomation` cache key once, and a lingering entry
+      // here would let it seed pre-edit (stale) data. See AutomationEditPage.
+      { enabled: Boolean(automationId), gcTime: 0 },
+    ),
   );
-
-  useAutomationCrumbLabel({ name: automationQuery.data?.name });
-  const runsQuery = client.listRuns.useQuery(
+  useAutomationCrumbLabel({ name: automation?.name });
+  const runsQuery = client.listRuns.useGatedQuery(
     {
       automationId: automationId ?? "",
       limit: 50,
@@ -89,7 +93,6 @@ const RunsPageContent: React.FC = () => {
     { enabled: Boolean(automationId) },
   );
 
-  const runs = runsQuery.data?.items ?? [];
 
   const columns: DataTableColumn<AutomationRun>[] = [
     {
@@ -163,8 +166,8 @@ const RunsPageContent: React.FC = () => {
   return (
     <PageLayout
       title={
-        automationQuery.data
-          ? `${automationQuery.data.name} - runs`
+        automation
+          ? `${automation.name} - runs`
           : "Run history"
       }
       subtitle="Past executions of this automation"
@@ -190,6 +193,7 @@ const RunsPageContent: React.FC = () => {
         <CardContent className="p-0">
           <QueryBoundary
             query={runsQuery}
+            resource="runs"
             loading={
               <div className="p-6">
                 <LoadingSpinner />
@@ -198,9 +202,9 @@ const RunsPageContent: React.FC = () => {
             // No automation id: the query is disabled, so there is nothing to show.
             idle={<></>}
           >
-            {() => (
+            {(data) => (
             <DataTable
-              data={runs}
+              data={data.items}
               columns={columns}
               getRowId={(run) => run.id}
               // The Status column declares its own filter, so the pills sit in

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { useStrategySchemas } from "@checkstack/healthcheck-frontend";
 
@@ -24,9 +24,13 @@ export function useAnomalyFields({
 }) {
   const healthCheckClient = usePluginClient(HealthCheckApi);
 
-  const { data: hcConfig } = healthCheckClient.getConfiguration.useQuery(
-    { id: configurationId ?? "" },
-    { enabled: !!configurationId && !strategyId }
+  // Field options for the editor: a failed/denied read leaves the neutral
+  // fallback (no field rows to pick), never an empty-state claim.
+  const hcConfig = readyData(
+    healthCheckClient.getConfiguration.useGatedQuery(
+      { id: configurationId ?? "" },
+      { enabled: !!configurationId && !strategyId },
+    ),
   );
 
   const effectiveStrategyId = strategyId ?? hcConfig?.strategyId ?? "";
@@ -34,9 +38,11 @@ export function useAnomalyFields({
   // Same query (and cache entry) `useStrategySchemas` reads: the check items'
   // names and declared field labels, so rows read "Status code" (HTTP
   // request), not a raw result path.
-  const { data: collectorDtos } = healthCheckClient.getCollectors.useGatedQuery(
-    { strategyId: effectiveStrategyId },
-    { enabled: !!effectiveStrategyId },
+  const collectorDtos = readyData(
+    healthCheckClient.getCollectors.useGatedQuery(
+      { strategyId: effectiveStrategyId },
+      { enabled: !!effectiveStrategyId },
+    ),
   );
 
   const collectors = useMemo(() => {

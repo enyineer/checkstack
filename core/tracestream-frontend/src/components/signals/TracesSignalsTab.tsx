@@ -1,6 +1,6 @@
 import { formatDuration } from "@checkstack/common";
 import { useEffect, useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   DataTable,
@@ -50,6 +50,49 @@ function mergeTraces(
 }
 
 /**
+ * The reads behind the filter pickers. Options only (they never feed the
+ * results' empty state): an unloaded list offers no options.
+ *
+ * Choices load lazily: the stream list only while the user picks a stream
+ * (chips and table cells take names from the streams the reads covered), the
+ * system list while picking one or when the URL already holds one (its chip
+ * needs the name). The default view loads neither list.
+ */
+function useFilterOptionReads({
+  scope,
+  filters,
+  pickerKey,
+}: {
+  scope: ReturnType<typeof toTraceStreamScope>;
+  filters: SignalsExplorerTabContext["filters"];
+  pickerKey: SignalsExplorerTabContext["pickerKey"];
+}) {
+  const client = usePluginClient(TracestreamApi);
+  const catalogClient = usePluginClient(CatalogApi);
+  const services = client.listServicesAcrossStreams.useGatedQuery(scope, {
+    placeholderData: (previous) => previous,
+  });
+  const streams = client.listStreams.useGatedQuery(undefined, {
+    enabled: pickerKey === "stream",
+  });
+  const systems = catalogClient.listSystems.useGatedQuery(
+    {},
+    {
+      enabled: needsFilterOptions({
+        filters,
+        pickerKey,
+        filterKey: "system",
+      }),
+    },
+  );
+  return {
+    streamList: readyData(streams),
+    systemList: readyData(systems),
+    servicesData: readyData(services),
+  };
+}
+
+/**
  * Traces tab of the Signals explorer: the traces of every trace stream in
  * scope, newest first, with the waterfall of the selected one (the `trace`
  * filter) in place of the list.
@@ -65,7 +108,6 @@ export function TracesSignalsTab({
   setOpenAsQuery,
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(TracestreamApi);
-  const catalogClient = usePluginClient(CatalogApi);
 
   const scope = useMemo(() => toTraceStreamScope({ filters, environmentId }),
     [filters, environmentId],);
@@ -79,30 +121,15 @@ export function TracesSignalsTab({
       }),
     [filters, environmentId, from, to],
   );
-  const search = client.searchTracesAcrossStreams.useQuery(searchInput, {
+  const search = client.searchTracesAcrossStreams.useGatedQuery(searchInput, {
     placeholderData: (previous) => previous,
   });
-  const services = client.listServicesAcrossStreams.useQuery(scope, {
-    placeholderData: (previous) => previous,
+  const { streamList, systemList, servicesData } = useFilterOptionReads({
+    scope,
+    filters,
+    pickerKey,
   });
-
-  // Choices load lazily: the stream list only while the user picks a stream
-  // (chips and table cells take names from the streams the reads covered),
-  // the system list while picking one or when the URL already holds one (its
-  // chip needs the name). The default view loads neither list.
-  const { data: streamList } = client.listStreams.useQuery(undefined, {
-    enabled: pickerKey === "stream",
-  });
-  const { data: systemList } = catalogClient.listSystems.useQuery(
-    {},
-    {
-      enabled: needsFilterOptions({
-        filters,
-        pickerKey,
-        filterKey: "system",
-      }),
-    },
-  );
+  const searchData = readyData(search);
   // The stream picker offers the streams of the selected environment plus
   // the streams with no environment.
   const listedStreams = useMemo(
@@ -119,24 +146,24 @@ export function TracesSignalsTab({
     () => ({
       stream: mergeStreamOptions({
         listed: listedStreams,
-        covered: search.data?.streams,
+        covered: searchData?.streams,
       }),
       system: (systemList?.systems ?? []).map((system) => ({
         value: system.id,
         label: system.name,
       })),
-      service: (services.data?.services ?? []).map((service) => ({
+      service: (servicesData?.services ?? []).map((service) => ({
         value: service.serviceName,
         label: service.serviceName,
       })),
     }),
-    [listedStreams, search.data, systemList, services.data],
+    [listedStreams, searchData, systemList, servicesData],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 
   const coveredStreamIds = useMemo(
-    () => (search.data?.streams ?? []).map((stream) => stream.id),
-    [search.data],
+    () => (searchData?.streams ?? []).map((stream) => stream.id),
+    [searchData],
   );
   useEffect(() => {
     const href = tracesOpenAsQueryHref({ filters, coveredStreamIds });
@@ -153,11 +180,11 @@ export function TracesSignalsTab({
   }, [searchInput]);
 
   const traces = useMemo(
-    () => mergeTraces(search.data?.traces ?? [], olderPages),
-    [search.data, olderPages],
+    () => mergeTraces(searchData?.traces ?? [], olderPages),
+    [searchData, olderPages],
   );
   const cursor =
-    olderPages.length > 0 ? olderCursor : (search.data?.nextCursor ?? null);
+    olderPages.length > 0 ? olderCursor : (searchData?.nextCursor ?? null);
   const loadOlder = async () => {
     if (loadingOlder || !cursor) return;
     setLoadingOlder(true);
@@ -246,7 +273,8 @@ export function TracesSignalsTab({
     },
   ];
 
-  if (search.isError) {
+  if (search.state === "denied") return null;
+  if (search.state === "error") {
     return (
       <QueryErrorState
         error={search.error}
@@ -268,17 +296,15 @@ export function TracesSignalsTab({
 
   return (
     <div className="space-y-4">
-      {search.data && <SignalsScopeNotice scope={search.data} />}
-      {search.isLoading ? (
-        <div className="space-y-2" aria-busy="true">
-          <Skeleton variant="row" />
-          <Skeleton variant="row" />
-          <Skeleton variant="row" />
-        </div>
-      ) : traces.length === 0 ? (
+      {searchData && <SignalsScopeNotice scope={searchData} />}
+      {search.state === "ready" ? (traces.length === 0 ? (
         <EmptyState
           icon={<Waypoints className="h-8 w-8" />}
-          title="No matching traces"
+          title={
+            search.scope === "visible"
+              ? "No matching traces you can see"
+              : "No matching traces"
+          }
           description={
             filters.trace
               ? "No trace with this id in the selected range and streams. Widen the time range."
@@ -308,6 +334,12 @@ export function TracesSignalsTab({
             )}
           </div>
         </>
+      )) : (
+        <div className="space-y-2" aria-busy="true">
+          <Skeleton variant="row" />
+          <Skeleton variant="row" />
+          <Skeleton variant="row" />
+        </div>
       )}
     </div>
   );

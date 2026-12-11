@@ -165,6 +165,29 @@ team-scoped creator makes an object they cannot later edit. `authorizeCreate`
 handles this; the frontend `TeamOwnershipPicker` marks the team required when the
 caller lacks the global rule.
 
+## Frontend reads: gated by their procedure, never a false all-clear
+
+**Components must always differentiate between no items and failed to load;
+reads are gated by their procedure.**
+
+- Every read is `client.<proc>.useGatedQuery(...)` (or `useGatedCustomQuery` /
+  `useGatedQueries` / `useGatedInfiniteQuery` / `useAllPagesQuery`). It returns
+  a `GatedRead` (`denied | loading | idle | error | ready`); `data` exists only
+  on `ready`. Plain `useQuery` does not exist on a plugin client.
+- `denied` renders nothing, `error` renders an error state (`QueryBoundary` /
+  `QueryErrorState`), and only a READY empty result renders the empty state,
+  worded by the read's `scope` ("No X you can see" when filtered).
+- A slot contribution declares the procedures it reads (`reads` /
+  `optionalReads`, spreading a shared component's exported read list); hosts
+  drop a filler the caller cannot read.
+- Guards: `scripts/no-false-all-clear.test.ts`, `scripts/gated-query-usage.test.ts`,
+  `scripts/slot-reads.test.ts`, `scripts/procedure-access-parity.test.ts`. The
+  real access API and the test personas share ONE evaluator
+  (`planProcedureAccess` / `decideProcedureAccess`).
+
+Docs: `docs/src/content/docs/developer-guide/frontend/list-states.md`
+("Query error vs empty") and `access-gating.md`.
+
 ## Frontend: one Gate per surface, derived from the contract
 
 A route, a sidebar entry, a settings section and a palette entry are all gated by

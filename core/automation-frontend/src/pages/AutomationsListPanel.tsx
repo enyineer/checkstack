@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Trash2, History } from "lucide-react";
 import {
   usePluginClient,
+  readyData,
   accessApiRef,
   useApi,
   useQueryClient,
@@ -155,7 +156,7 @@ const AutomationListContent: React.FC = () => {
     [listInput],
   );
 
-  const query = client.listAutomations.useQuery(listInput);
+  const query = client.listAutomations.useGatedQuery(listInput);
 
   // Toggle is a cheap, low-risk per-row flip — apply the optimistic pattern so
   // the switch flips on click instead of after the round-trip:
@@ -216,9 +217,10 @@ const AutomationListContent: React.FC = () => {
     if (confirmed) deleteMutation.mutate({ id });
   };
 
-  const items = query.data?.items;
+  // Rows for the access check and grouping; the list itself renders inside
+  // the QueryBoundary below, which handles denied / error / empty.
+  const items = readyData(query)?.items;
   const automations = React.useMemo(() => items ?? [], [items]);
-  const isEmpty = !query.isLoading && automations.length === 0;
 
   // Per-resource manage gate: grants ALL rows to global-manage holders, and
   // per-object grants to team-scoped users. Gate each row's toggle/delete on
@@ -559,14 +561,18 @@ const AutomationListContent: React.FC = () => {
         <CardContent className="p-0">
           <QueryBoundary
             query={query}
+            resource="automations"
             loading={<div className="p-6">
               <LoadingSpinner />
             </div>}
-            empty={<AutomationsEmptyState
-              systemFilter={Boolean(systemFilter)}
-              canCreate={canCreate}
-            />}
-            isEmpty={() => isEmpty}
+            empty={({ scope }) => (
+              <AutomationsEmptyState
+                systemFilter={Boolean(systemFilter)}
+                canCreate={canCreate}
+                scope={scope}
+              />
+            )}
+            isEmpty={(data) => data.items.length === 0}
           >
             {() => (<Accordion
               // Re-key on the group set so newly-appearing sections (after a

@@ -2,6 +2,7 @@ import React from "react";
 import { Button, cn } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
+import { TipsApi } from "@checkstack/tips-common";
 import { useTipState } from "../hooks/useTipState";
 import { TipGateResolver, type TipGate } from "./TipGateResolver";
 
@@ -129,6 +130,9 @@ const TipBannerBody: React.FC<Omit<TipBannerProps, "gate" | "readOnly">> = ({
  * renders the banner. Without a verdict yet, or when the reader may not do what
  * the banner suggests, nothing is rendered (unless `readOnly` text is given).
  */
+/** The procedures a {@link TipBanner} (and a `Tip`) reads, for a filler's `optionalReads`. */
+export const tipReads = [TipsApi.contract.listDismissed] as const;
+
 export const TipBanner: React.FC<TipBannerProps> = ({
   gate,
   readOnly,

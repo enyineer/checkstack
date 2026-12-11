@@ -19,6 +19,8 @@ import { GitOpsLockBanner } from "@checkstack/gitops-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   Button,
+  QueryBoundary,
+  Skeleton,
   useConfirm,
 } from "@checkstack/ui";
 import { formatDate } from "../../utils/formatDate.logic";
@@ -148,12 +150,14 @@ export const SystemSettingsTab: React.FC<{
     if (confirmed) deleteSystem.mutate({ id: system.id });
   };
 
-  const { data: contacts } = client.listSystemContacts.useQuery(
-    { systemId: system.id },
-    { enabled: !!session },
-  );
-  const { data: links } = client.listSystemLinks.useQuery({ systemId: system.id });
-  const { data: groups } = client.listSystemGroups.useQuery({ systemId: system.id });
+  // Gate-fused: contacts need a signed-in caller (`authenticated`), so a
+  // guest never calls it and sees no Contacts section. Each section renders
+  // its "none" line only for a READY empty list; a failure shows the error.
+  const contactsRead = client.listSystemContacts.useGatedQuery({
+    systemId: system.id,
+  });
+  const linksRead = client.listSystemLinks.useGatedQuery({ systemId: system.id });
+  const groupsRead = client.listSystemGroups.useGatedQuery({ systemId: system.id });
   const metadata = normalizeMetadata(system.metadata);
   const sectionContext: SystemSettingsSectionContext = {
     system,
@@ -196,10 +200,20 @@ export const SystemSettingsTab: React.FC<{
         </dl>
       </SettingsSection>
 
+      {contactsRead.state !== "denied" && (
       <SettingsSection title="Contacts" description="People and mailboxes to reach about this system.">
         {canEdit ? (
           <ContactsEditor systemId={system.id} />
-        ) : contacts && contacts.length > 0 ? (
+        ) : (
+          <QueryBoundary
+            query={contactsRead}
+            resource="contacts"
+            loading={<Skeleton className="h-4 w-1/2" />}
+            empty={
+              <p className="text-sm text-muted-foreground">No contacts assigned</p>
+            }
+          >
+            {(contacts) => (
           <ul className="space-y-1 text-sm">
             {railContacts(contacts).map((contact) => (
               <li key={contact.id} className="flex gap-2">
@@ -216,15 +230,24 @@ export const SystemSettingsTab: React.FC<{
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">No contacts assigned</p>
+            )}
+          </QueryBoundary>
         )}
       </SettingsSection>
+      )}
 
+      {linksRead.state !== "denied" && (
       <SettingsSection title="Links" description="Runbooks, boards and dashboards for this system.">
         {canEdit ? (
           <SystemLinksEditor systemId={system.id} />
-        ) : links && links.length > 0 ? (
+        ) : (
+          <QueryBoundary
+            query={linksRead}
+            resource="links"
+            loading={<Skeleton className="h-4 w-1/2" />}
+            empty={<p className="text-sm text-muted-foreground">No links</p>}
+          >
+            {(links) => (
           <ul className="space-y-1 text-sm">
             {links.map((link) => (
               <li key={link.id}>
@@ -239,20 +262,30 @@ export const SystemSettingsTab: React.FC<{
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">No links</p>
+            )}
+          </QueryBoundary>
         )}
       </SettingsSection>
+      )}
 
+      {groupsRead.state !== "denied" && (
       <SettingsSection title="Groups">
-        {groups && groups.length > 0 ? (
+        <QueryBoundary
+          query={groupsRead}
+          resource="groups"
+          loading={<Skeleton className="h-4 w-1/2" />}
+          empty={
+            <p className="text-sm text-muted-foreground">Not part of any group</p>
+          }
+        >
+          {(groups) => (
           <p className="text-sm text-foreground">
             {groups.map((group) => group.name).join(", ")}
           </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">Not part of any group</p>
-        )}
+          )}
+        </QueryBoundary>
       </SettingsSection>
+      )}
 
       {session && (
         <SettingsSection

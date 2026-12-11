@@ -1,9 +1,9 @@
 ---
 title: "UI guards"
-description: "The CI guards that keep the Checkstack UI consistent: Porcelain style lint, story coverage, Storybook render and a11y checks, docs UI paths."
+description: "The CI guards that keep the Checkstack UI consistent: Porcelain style lint, story coverage, Storybook checks, docs UI paths and gated reads."
 ---
 
-The Porcelain redesign comes with a set of automated guards so the UI stays flat, token-based, documented in Storybook, accessible, and correctly described in the docs. Each guard is a root script that CI runs on every pull request. This page explains what each one checks, how to run it locally, and how to fix a failure.
+The Porcelain redesign comes with a set of automated guards so the UI stays flat, token-based, documented in Storybook, accessible, correctly described in the docs, and never shows an empty state for a read that failed or was refused. Each guard is a root script that CI runs on every pull request. This page explains what each one checks, how to run it locally, and how to fix a failure.
 
 | Guard | Command | CI job |
 |---|---|---|
@@ -11,6 +11,10 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
+| No false all-clear | `bun run test scripts/no-false-all-clear.test.ts` | Unit tests |
+| Gated query usage | `bun run test scripts/gated-query-usage.test.ts` | Unit tests |
+| Slot reads | `bun run test scripts/slot-reads.test.ts` | Unit tests |
+| Procedure access parity | `bun run test scripts/procedure-access-parity.test.ts` | Unit tests |
 
 ## Porcelain visual rules
 
@@ -117,6 +121,98 @@ bun run check:docs-ui-paths
 ```
 
 When you move or rename a page, update the docs that name its path in the same pull request.
+
+## Read guards
+
+Four guards keep every frontend read gated and every empty state honest. The
+model behind them is described in
+[Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)
+and [Access gating](/checkstack/developer-guide/frontend/access-gating/#reads-usegatedquery).
+Each scans the whole repository; run one with `bun run test <file>`.
+
+### No false all-clear
+
+`scripts/no-false-all-clear.test.ts` fails when a component renders an empty
+state next to a read whose `error` state it never handles. A read is a
+variable bound to `<client>.<proc>.useGatedQuery(...)`, `useAllPagesQuery(...)`
+or `useGatedCustomQuery(...)`. An empty state is a JSX element whose name ends
+in `EmptyState`, an attribute such as `emptyTitle`, `emptyMessage`,
+`emptyText`, `emptyLabel`, `emptyDescription`, `emptyState` (or `empty` on
+anything but `QueryBoundary`), or JSX text that opens with "No " and a word
+("No open problems"). A read counts as handled when the same declaration
+compares its `state` with `"error"`, or passes the read itself on (for example
+`<QueryBoundary query={read}>`). A component that hands the read's data, not
+the read, to another component of the same file that renders an empty state
+is a violation too.
+
+The typical failure is falling back to an empty value:
+
+```tsx
+// Fails: a 403 or a 500 renders "No incidents yet".
+const incidents = client.listIncidents.useGatedQuery({ limit: 20, offset: 0 });
+const items = readyData(incidents)?.items ?? [];
+return items.length === 0 ? <ListEmptyState resource="incidents" /> : <List items={items} />;
+```
+
+Fix it by handing the read to `QueryBoundary`, or by switching on `state` and
+rendering `QueryErrorState` for `error` and nothing for `denied`:
+
+```tsx
+return (
+  <QueryBoundary
+    query={incidents}
+    resource="incidents"
+    empty={{ description: "Report an incident when something breaks." }}
+    isEmpty={(data) => data.items.length === 0}
+  >
+    {(data) => <List items={data.items} />}
+  </QueryBoundary>
+);
+```
+
+A read that provably cannot fail into the empty state may opt out with a
+comment on the line(s) above it, naming the reason:
+
+```tsx
+// false-all-clear-safe: the empty text is a picker hint, not a status claim
+const teams = client.getMyTeams.useGatedQuery();
+```
+
+### Gated query usage
+
+`scripts/gated-query-usage.test.ts` fails when a frontend reads around the
+gate: it imports TanStack's own `useQuery`, `useQueries`, `useInfiniteQuery`,
+`useSuspenseQuery`, `useSuspenseQueries` or `useSuspenseInfiniteQuery`
+(from `@tanstack/react-query` or `@checkstack/frontend-api`), or it calls
+`useAccessFactQuery` on anything but the caller's own access facts on the
+`AuthApi` client. Fix it with the plugin client's `useGatedQuery`, or with
+`useGatedCustomQuery`, `useGatedQueries`, `useGatedInfiniteQuery` or
+`useAllPagesQuery` for a read that is not one procedure call. A type-only
+import is allowed. There is no opt-out.
+
+### Slot reads
+
+`scripts/slot-reads.test.ts` follows every slot registration
+(`createSlotExtension`, `ext.slot` / `ext.metadata` / `ext.headless` /
+`ext.dashboardWidget`, `defineSystemTab`, `defineSystemTabSection`,
+`defineDashboardDataSource`, ...) to the code it renders and runs: its
+component or lazy `load` target, its metadata hooks, and transitively every
+component and hook they use, across packages. It fails when that code reads a
+procedure the registration declares in neither `reads` nor `optionalReads`.
+Fix it by adding the procedure (or the shared component's exported read list,
+such as `...resourceManagedByReads`) to the right list; see
+[Declaring what a contribution reads](/checkstack/developer-guide/frontend/extension-points/#declaring-what-a-contribution-reads).
+
+### Procedure access parity
+
+`scripts/procedure-access-parity.test.ts` runs every contract procedure
+against every kind of caller (admin, a rule holder, a team member, a guest)
+through the one procedure evaluator (`planProcedureAccess` /
+`decideProcedureAccess` in `@checkstack/common`) that both the real access API
+and the test personas use. It fails when the evaluator throws for a
+procedure, admits a guest to a signed-in-only procedure, refuses an admin, or
+plans a team-fact request for a guest (who holds no team grants). Fix the procedure's contract metadata
+(`userType`, `access`, `instanceAccess`) or the evaluator, never the persona.
 
 ## Related pages
 

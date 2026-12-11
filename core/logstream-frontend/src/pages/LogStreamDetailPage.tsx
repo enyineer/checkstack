@@ -1,4 +1,8 @@
-import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
@@ -49,11 +53,11 @@ export function LogStreamDetailPage() {
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const streamQuery = client.getStream.useQuery(
+  const streamQuery = client.getStream.useGatedQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
-  const { data: stream, isLoading } = streamQuery;
+  const stream = readyData(streamQuery);
 
   useBreadcrumbLabel({
     routeId: logstreamRoutes.routes.detail.id,
@@ -120,7 +124,9 @@ export function LogStreamDetailPage() {
     <PageLayout
       title={stream?.name ?? "Log stream"}
       subtitle={stream?.description ?? undefined}
-      loading={isLoading}
+      loading={streamQuery.state === "loading"}
+      // A caller who may not read the stream gets the access-denied page.
+      allowed={streamQuery.state !== "denied"}
     >
       <div className="space-y-4">
         <QueryBoundary

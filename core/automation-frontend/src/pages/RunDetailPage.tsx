@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   usePluginClient,
+  readyData,
   accessApiRef,
   useApi,
   wrapInSuspense,
@@ -113,7 +114,7 @@ const RunDetailContent: React.FC = () => {
     { id: runId ?? "", automationId: automationId ?? "" },
   );
 
-  const query = client.getRun.useQuery(
+  const query = client.getRun.useGatedQuery(
     { id: runId ?? "", automationId: automationId ?? "" },
     {
       enabled: Boolean(runId) && Boolean(automationId),
@@ -129,9 +130,10 @@ const RunDetailContent: React.FC = () => {
     },
   );
 
+  // Header and actions only; the body renders inside the QueryBoundary.
+  const loaded = readyData(query);
   const isLive =
-    query.data?.run.status === "running" ||
-    query.data?.run.status === "waiting";
+    loaded?.run.status === "running" || loaded?.run.status === "waiting";
 
   // Fuse the cancel gate onto the mutation: `cancelRun` is `parent`d on the
   // owning automation (MANAGE), so the verdict derives from THIS page's
@@ -164,16 +166,16 @@ const RunDetailContent: React.FC = () => {
 
   return (
     <PageLayout
-      title={query.data ? `Run ${query.data.run.id.slice(0, 8)}` : "Run"}
+      title={loaded ? `Run ${loaded.run.id.slice(0, 8)}` : "Run"}
       subtitle={
-        query.data
+        loaded
           ? describeRunHeadline({
-              triggerName: query.data.run.triggerEventId
-                ? names.triggerName(query.data.run.triggerEventId)
+              triggerName: loaded.run.triggerEventId
+                ? names.triggerName(loaded.run.triggerEventId)
                 : undefined,
               subject: describeRunSubject({
-                payload: query.data.run.triggerPayload,
-                contextKey: query.data.run.contextKey,
+                payload: loaded.run.triggerPayload,
+                contextKey: loaded.run.contextKey,
               }),
             })
           : undefined
@@ -199,10 +201,7 @@ const RunDetailContent: React.FC = () => {
               </Link>
             </Button>
           )}
-          {cancelMutation.allowed &&
-            query.data &&
-            (query.data.run.status === "running" ||
-              query.data.run.status === "waiting") && (
+          {cancelMutation.allowed && isLive && (
               <Button
                 variant="destructive"
                 size="sm"
@@ -217,7 +216,7 @@ const RunDetailContent: React.FC = () => {
         </div>
       }
     >
-      <QueryBoundary query={query} loading={<LoadingSpinner />}>
+      <QueryBoundary query={query} resource="this run" loading={<LoadingSpinner />}>
         {(data) => (
         <div className="flex flex-col gap-4">
           <RunHeader run={data.run} />

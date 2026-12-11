@@ -27,12 +27,13 @@ type Props = SlotContext<typeof SystemTabsSlot>;
 export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
   const client = usePluginClient(AutomationApi);
   // Same key as the tab's state probe, so the badge and the body share it.
-  const query = client.listRunsForSystem.useQuery(
+  const query = client.listRunsForSystem.useGatedQuery(
     systemRunsQueryInput({ systemId: system.id }),
   );
   return (
     <QueryBoundary
       query={query}
+      resource="automation runs"
       loading={
         <div className="flex justify-center py-8">
           <LoadingSpinner />

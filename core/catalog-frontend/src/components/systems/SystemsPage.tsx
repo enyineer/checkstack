@@ -1,19 +1,19 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
-  accessApiRef,
-  useApi,
+  readyData,
   useGlobalScopeOptional,
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { TriageApi, triageContract } from "@checkstack/triage-common";
+import { TriageApi } from "@checkstack/triage-common";
 import {
   CatalogApi,
   catalogConfigureHref,
   type CatalogHealthStatuses,
 } from "@checkstack/catalog-common";
 import {
+  AccessDenied,
   Button,
   ListEmptyState,
   PageLayout,
@@ -57,8 +57,12 @@ const SystemsBrowse: React.FC<{
   showCreate: boolean;
 }> = ({ showCreate }) => {
   const catalogClient = usePluginClient(CatalogApi);
-  const entitiesQuery = catalogClient.getEntities.useQuery({});
-  const { data } = entitiesQuery;
+  const entitiesQuery = catalogClient.getEntities.useGatedQuery({});
+  // The catalog renders inside the QueryBoundary below (ready data only); this
+  // view of the data feeds the memoized models it renders from.
+  const data = readyData(entitiesQuery);
+  const entitiesScope =
+    entitiesQuery.state === "ready" ? entitiesQuery.scope : "all";
   const browse = useCatalogBrowseState();
   const [searchParams, setSearchParams] = useSearchParams();
   const view = parseSystemsView(searchParams.get(SYSTEMS_PARAM.view));
@@ -80,28 +84,25 @@ const SystemsBrowse: React.FC<{
   // The issue verdict (triage): the same status every other surface shows.
   // A system an open major incident or a breaching SLO takes down is down
   // here even when every check passes. One batched read for all systems.
-  const accessApi = useApi(accessApiRef);
+  // Gate-fused: a caller who may not read triage gets health statuses only.
   const triageClient = usePluginClient(TriageApi);
-  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
   const globalScope = useGlobalScopeOptional();
   const environmentId = globalScope?.environmentId ?? null;
-  const issuesQuery = triageClient.getIssues.useQuery(
-    {
-      scope: "all",
-      environmentId,
-      includeAcknowledged: true,
-      includeSnoozed: true,
-    },
-    { enabled: triageRead.allowed },
-  );
+  const issuesQuery = triageClient.getIssues.useGatedQuery({
+    scope: "all",
+    environmentId,
+    includeAcknowledged: true,
+    includeSnoozed: true,
+  });
+  const issuesData = readyData(issuesQuery);
   const verdicts = useMemo(
     () =>
-      issuesQuery.data
+      issuesData
         ? new Map(
-            issuesQuery.data.groups.map((group) => [group.systemId, group.status]),
+            issuesData.groups.map((group) => [group.systemId, group.status]),
           )
         : undefined,
-    [issuesQuery.data],
+    [issuesData],
   );
   const statusesWithVerdicts = useMemo(
     () => overlayVerdicts({ statuses: healthStatuses, verdicts }),
@@ -159,6 +160,7 @@ const SystemsBrowse: React.FC<{
     if (model.isEmptyCatalog) {
       return (
         <NoSystemsEmptyState
+          scope={entitiesScope}
           actions={
             showCreate ? (
               <Button asChild>
@@ -177,6 +179,12 @@ const SystemsBrowse: React.FC<{
 
     return (
       <div className="space-y-4">
+        {issuesQuery.state === "error" && (
+          <p className="text-sm text-muted-foreground" role="status">
+            Open issues could not be loaded, so statuses reflect health checks
+            only.
+          </p>
+        )}
         <CatalogBrowseHealth systemIds={systemIds} onStatuses={handleStatuses} />
         <CatalogBrowseToolbar
           filters={browse.filters.state}
@@ -247,6 +255,7 @@ const SystemsBrowse: React.FC<{
     <QueryBoundary
       query={entitiesQuery}
       resource="systems"
+      denied={<AccessDenied />}
       loading={
           <div className="space-y-3">
             <Skeleton className="h-9 w-full max-w-md rounded-md" />

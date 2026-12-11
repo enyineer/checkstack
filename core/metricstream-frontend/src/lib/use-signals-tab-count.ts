@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
   toSignalsTabCount,
@@ -30,9 +30,10 @@ export function useMetricsTabCount({
     }),
     [filters, environmentId, from, to],
   );
-  const { data } = client.countSeriesAcrossStreams.useQuery(input, {
+  // A tab-badge count: an unavailable count shows no badge (never a zero).
+  const read = client.countSeriesAcrossStreams.useGatedQuery(input, {
     enabled,
     placeholderData: (previous) => previous,
   });
-  return toSignalsTabCount({ result: data });
+  return toSignalsTabCount({ result: readyData(read) });
 }

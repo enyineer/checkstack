@@ -41,13 +41,20 @@ mock.module("@checkstack/frontend-api", () => ({
     if (api.pluginId === "logstream") {
       return {
         listSystemLinks: {
-          useQuery: () => ({ data: { systemIds: ["sys-2"] }, isLoading: false }),
+          useGatedQuery: () =>
+            realFrontendApi.staticRead({
+              state: "ready",
+              data: { systemIds: ["sys-2"] },
+            }),
         },
         listPatternAlerts: {
-          useQuery: () => ({
-            data: state.alertsLoading ? undefined : { alerts: state.alerts },
-            isLoading: state.alertsLoading,
-          }),
+          useGatedQuery: () =>
+            state.alertsLoading
+              ? realFrontendApi.staticRead({ state: "loading" })
+              : realFrontendApi.staticRead({
+                  state: "ready",
+                  data: { alerts: state.alerts },
+                }),
         },
       };
     }

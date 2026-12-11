@@ -26,10 +26,11 @@ import {
   FormError,
   useToast,
   formatDate,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
 
@@ -68,13 +69,11 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const [createAttempted, setCreateAttempted] = useState(false);
 
   // Query: Applications list
-  const {
-    data: applications = [],
-    isLoading: loading,
-  } = authClient.getApplications.useQuery(
+  const applicationsRead = authClient.getApplications.useGatedQuery(
     {},
     { enabled: canManageApplications },
   );
+  const applications = readyData(applicationsRead) ?? [];
 
   // Mutations
   const createApplicationMutation = authClient.createApplication.useMutation({
@@ -236,11 +235,17 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
             </AlertDescription>
           </Alert>
 
-          {loading ? (
+          {applicationsRead.state === "loading" ? (
             <div className="flex justify-center py-4">
               <LoadingSpinner />
             </div>
-          ) : (
+          ) : applicationsRead.state === "error" ? (
+            <QueryErrorState
+              error={applicationsRead.error}
+              onRetry={() => void applicationsRead.refetch()}
+              resource="applications"
+            />
+          ) : applicationsRead.state === "ready" ? (
             <DataTable
               data={appList}
               columns={columns}
@@ -281,7 +286,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                 </Card>
               )}
             />
-          )}
+          ) : undefined}
 
           {!canManageApplications && (
             <p className="text-xs text-muted-foreground mt-4">

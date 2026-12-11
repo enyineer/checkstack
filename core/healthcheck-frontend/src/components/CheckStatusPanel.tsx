@@ -7,7 +7,7 @@ import { resolveRoute } from "@checkstack/common";
 import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
-import { Card, CardContent, CardHeader, CardTitle, Skeleton, StatusBadge } from "@checkstack/ui";
+import { Card, CardContent, CardHeader, CardTitle, QueryErrorState, Skeleton, StatusBadge } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { checkStatusRows, checkStatusSummary } from "./check-status.logic";
@@ -43,7 +43,7 @@ export function CheckStatusPanel({
     () => new Map(environmentLabels.map((label) => [label.id, label.name])),
     [environmentLabels],
   );
-  const runsQuery = healthCheckClient.getDetailedHistory.useQuery({
+  const runsQuery = healthCheckClient.getDetailedHistory.useGatedQuery({
     configurationId,
     limit: RECENT_RUNS,
     offset: 0,
@@ -54,12 +54,12 @@ export function CheckStatusPanel({
   const rows = checkStatusRows({
     configurationId,
     systems,
-    matrix: matrixQuery.data?.statuses,
+    matrix: matrixQuery.state === "ready" ? matrixQuery.data.statuses : undefined,
     environmentNames,
     paused,
   });
   const allRunsHref = resolveRoute(healthcheckRoutes.routes.checkRuns, { configId: configurationId });
-  const recent = runsQuery.data?.runs ?? [];
+  const matrixLoading = matrixQuery.state === "loading";
 
   return (
     <Card className="bg-card" aria-labelledby="hc-status-title">
@@ -69,7 +69,11 @@ export function CheckStatusPanel({
             Status
           </CardTitle>
           <p className="text-sm text-muted-foreground" role="status">
-            {matrixQuery.isLoading ? "Loading status..." : checkStatusSummary({ rows, paused })}
+            {matrixLoading
+              ? "Loading status..."
+              : matrixQuery.state === "error"
+                ? "Status could not be loaded."
+                : checkStatusSummary({ rows, paused })}
           </p>
         </div>
         <Link to={allRunsHref} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
@@ -80,9 +84,16 @@ export function CheckStatusPanel({
       <CardContent className="grid gap-4 lg:grid-cols-2">
         <section aria-label="Status per system" className="min-w-0">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">Per system</h3>
-          {matrixQuery.isLoading ? (
+          {matrixLoading ? (
             <Skeleton className="h-16" />
-          ) : (
+          ) : matrixQuery.state === "error" ? (
+            // A failed status read is never shown as "No runs yet".
+            <QueryErrorState
+              error={matrixQuery.error}
+              onRetry={() => void matrixQuery.refetch()}
+              resource="status"
+            />
+          ) : matrixQuery.state === "denied" ? null : (
             <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card" aria-label="Status per system">
               {rows.map((row) => (
                 <li key={row.systemId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
@@ -118,17 +129,24 @@ export function CheckStatusPanel({
             </ul>
           )}
         </section>
+        {runsQuery.state !== "denied" && (
         <section aria-label="Latest runs" className="min-w-0">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">Latest runs</h3>
-          {runsQuery.isLoading ? (
+          {runsQuery.state === "loading" || runsQuery.state === "idle" ? (
             <Skeleton className="h-16" />
-          ) : recent.length === 0 ? (
+          ) : runsQuery.state === "error" ? (
+            <QueryErrorState
+              error={runsQuery.error}
+              onRetry={() => void runsQuery.refetch()}
+              resource="runs"
+            />
+          ) : runsQuery.data.runs.length === 0 ? (
             <p className="rounded-md border border-dashed border-border bg-card px-3 py-2 text-sm text-muted-foreground">
               No runs yet.
             </p>
           ) : (
             <ul className="divide-y divide-border rounded-md border border-border bg-card">
-              {recent.map((run) => (
+              {runsQuery.data.runs.map((run) => (
                 <li key={run.id}>
                   <Link
                     to={resolveRoute(healthcheckRoutes.routes.historyRun, {
@@ -150,6 +168,7 @@ export function CheckStatusPanel({
             </ul>
           )}
         </section>
+        )}
       </CardContent>
     </Card>
   );

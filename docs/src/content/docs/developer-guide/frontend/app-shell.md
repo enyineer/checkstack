@@ -65,7 +65,7 @@ Settings pages never show the time range.
 
 ```tsx
 const scope = useGlobalScope();
-const { data } = client.getStats.useQuery({
+const stats = client.getStats.useGatedQuery({
   environmentId: scope.environmentId, // undefined = all environments
   from: scope.resolved.start,
   to: scope.resolved.end,

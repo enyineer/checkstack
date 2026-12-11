@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "../api";
 
 interface StrategySchemas {
@@ -27,6 +27,9 @@ interface StrategySchemas {
 export function useStrategySchemas(strategyId: string): {
   schemas: StrategySchemas | undefined;
   loading: boolean;
+  /** A schema read failed: the grid shows an error, never "no charts". */
+  error: Error | undefined;
+  refetch: () => void;
 } {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const [schemas, setSchemas] = useState<StrategySchemas | undefined>();
@@ -41,11 +44,16 @@ export function useStrategySchemas(strategyId: string): {
     { strategyId },
     { enabled: !!strategyId },
   );
-  const strategies = strategiesQuery.data;
-  const collectors = collectorsQuery.data;
+  const strategies = readyData(strategiesQuery);
+  const collectors = readyData(collectorsQuery);
   const denied =
-    (!strategiesQuery.accessLoading && !strategiesQuery.allowed) ||
-    (!collectorsQuery.accessLoading && !collectorsQuery.allowed);
+    strategiesQuery.state === "denied" || collectorsQuery.state === "denied";
+  const failed =
+    strategiesQuery.state === "error"
+      ? strategiesQuery
+      : collectorsQuery.state === "error"
+        ? collectorsQuery
+        : undefined;
 
   useEffect(() => {
     if (!strategies || !collectors) {
@@ -96,7 +104,14 @@ export function useStrategySchemas(strategyId: string): {
     setLoading(false);
   }, [strategies, collectors, strategyId]);
 
-  return { schemas, loading: loading && !denied };
+  return {
+    schemas,
+    loading: loading && !denied && !failed,
+    error: failed?.state === "error" ? failed.error : undefined,
+    refetch: () => {
+      if (failed) void failed.refetch();
+    },
+  };
 }
 
 /**

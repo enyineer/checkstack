@@ -7,6 +7,7 @@
       "SystemBadgeDataProvider": "const",
       "dashboardPlugin": "const",
       "default": "const",
+      "systemBadgeDataReads": "const",
       "useSystemBadgeData": "function",
       "useSystemBadgeDataOptional": "function"
     }

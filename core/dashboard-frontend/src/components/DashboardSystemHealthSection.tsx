@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useAccessRules } from "@checkstack/auth-frontend";
-import { TriageApi, triageContract } from "@checkstack/triage-common";
+import { TriageApi } from "@checkstack/triage-common";
 import {
   useCatalogEntryActions,
   catalogManageHref,
@@ -30,7 +30,7 @@ import {
   fleetSize,
   problemsFromGroups,
 } from "../logic/triageProblems";
-import { sectionAccess } from "../logic/sectionAccess";
+import { coverageNote, isCompleteCoverage } from "../logic/coverage";
 
 /** Headline for the problem list when an active severity filter has no matches. */
 const filterEmptyTitle = (tone: SystemSignalTone): string => {
@@ -62,21 +62,22 @@ export const DashboardSystemHealthSection: React.FC = () => {
   const { isLowPower } = usePerformance();
   const triageClient = usePluginClient(TriageApi);
   const navigate = useNavigate();
-  const accessApi = useApi(accessApiRef);
   const { accessRules } = useAccessRules();
   // Team-aware: a team that manages (or may create) systems sees the catalog
   // edit entry points too, not only holders of the global manage rule.
   const { showCreate } = useCatalogEntryActions();
-  const { allowed: canViewIssues, loading: issuesAccessLoading } =
-    accessApi.useProcedureAccess(triageContract.getIssues);
 
   const [activeTone, setActiveTone] = useState<SystemSignalTone | null>(null);
 
-  const issuesQuery = triageClient.getIssues.useQuery(
+  // Gate-fused: no call for a caller who may not see issues; the section
+  // then renders nothing. A failed read shows the error, never "all clear".
+  const issuesQuery = triageClient.getIssues.useGatedQuery(
     { scope: "all" },
-    { staleTime: 30_000, enabled: canViewIssues },
+    { staleTime: 30_000 },
   );
-  const { data, isLoading, isError } = issuesQuery;
+  // Only feeds memoized derivations; every render branch below is reached
+  // through `issuesQuery.state === "ready"` first.
+  const data = readyData(issuesQuery);
 
   const problems = useMemo(
     () => problemsFromGroups({ groups: data?.groups ?? [] }),
@@ -92,23 +93,21 @@ export const DashboardSystemHealthSection: React.FC = () => {
     [problems, activeTone],
   );
 
-  const systemsCount =
-    fleetSize({
-      problems: problems.length,
-      healthyCount: data?.healthy.count ?? null,
-    }) ?? problems.length;
+  // `null`: the server cannot tell how many systems are healthy (a source
+  // failed or is hidden), so no fleet size is claimed.
+  const knownSystemsCount = fleetSize({
+    problems: problems.length,
+    healthyCount: data?.healthy.count ?? null,
+  });
+  const systemsCount = knownSystemsCount ?? problems.length;
   const healthyCount = Math.max(systemsCount - problems.length, 0);
 
-  const access = sectionAccess({
-    allowed: canViewIssues,
-    loading: issuesAccessLoading,
-  });
   // A visitor who may not see triage issues (e.g. an anonymous visitor) gets
   // no section at all rather than a "System health" header over nothing.
-  if (access === "hidden") return null;
+  if (issuesQuery.state === "denied") return null;
 
   const renderOverview = () => {
-    if (access === "checking" || isLoading) {
+    if (issuesQuery.state === "loading" || issuesQuery.state === "idle") {
       return (
         <div className="space-y-[var(--d-gap)]">
           <Skeleton variant="chart" />
@@ -121,17 +120,23 @@ export const DashboardSystemHealthSection: React.FC = () => {
       );
     }
 
-    if (isError) {
+    if (issuesQuery.state === "error") {
       return (
         <ErrorState
           title="Couldn't load system health"
           description="The system health overview is temporarily unavailable. Retry in a moment."
-          onRetry={() => issuesQuery.refetch()}
+          onRetry={() => void issuesQuery.refetch()}
         />
       );
     }
 
-    if (systemsCount === 0) {
+    const issues = issuesQuery.data;
+    const complete = isCompleteCoverage({ data: issues });
+    const note = coverageNote({ data: issues });
+
+    // "Nothing here yet" only when the server KNOWS the caller's fleet is
+    // empty, every source answered and the caller sees every system.
+    if (knownSystemsCount === 0 && complete && issuesQuery.scope === "all") {
       return (
         <EmptyState
           icon={<Server className="w-12 h-12" />}
@@ -156,8 +161,23 @@ export const DashboardSystemHealthSection: React.FC = () => {
       );
     }
 
+    // A filtered result with nothing in it: nothing the caller can see, never
+    // a claim about the whole fleet.
+    if (knownSystemsCount === 0 && issuesQuery.scope === "visible") {
+      return (
+        <EmptyState
+          icon={<Server className="w-12 h-12" />}
+          title="No systems you can see"
+          description="Your teams have no systems with health data yet. Systems shared with your teams show up here."
+        />
+      );
+    }
+
     return (
       <div className="space-y-[var(--d-gap)]">
+        {problems.length > 0 && note && (
+          <p className="text-sm text-muted-foreground">{note}</p>
+        )}
         <FleetHealthHeader
           systemsCount={systemsCount}
           problemsCount={problems.length}
@@ -169,7 +189,10 @@ export const DashboardSystemHealthSection: React.FC = () => {
         />
         {problems.length === 0 ? (
           <DashboardAllClear
-            systemsCount={systemsCount}
+            systemsCount={knownSystemsCount}
+            complete={complete}
+            scope={issuesQuery.scope}
+            coverageNote={note}
             isLowPower={isLowPower}
           />
         ) : activeTone && visibleProblems.length === 0 ? (

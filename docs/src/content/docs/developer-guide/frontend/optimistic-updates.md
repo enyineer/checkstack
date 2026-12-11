@@ -187,10 +187,10 @@ input `{ limit: 20, offset: 0, unreadOnly: false }`, the key is:
 > a filter), the query key changes too. Either capture the live
 > input in the same component as the mutation (so both sides agree)
 > or compose the key once via a `useMemo` and share it between the
-> `useQuery` call and the mutation.
+> `useGatedQuery` call and the mutation.
 
 When the loader uses paging/filter state, build the key from the
-same state variables the `useQuery` reads, in the same render. The
+same state variables the `useGatedQuery` reads, in the same render. The
 two call sites currently using this pattern do exactly that - see
 `core/notification-frontend/src/pages/NotificationsPage.tsx` and
 `core/healthcheck-frontend/src/pages/HealthChecksPage.tsx`.

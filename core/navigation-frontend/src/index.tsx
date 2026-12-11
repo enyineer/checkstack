@@ -7,6 +7,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   findabilitySettingsPage,
+  navigationContract,
   pluginMetadata,
 } from "@checkstack/navigation-common";
 import { StarredRecentBand } from "./components/StarredRecentBand";
@@ -48,15 +49,18 @@ export const navigationPlugin = createFrontendPlugin({
   extensions: [
     ext.slot(SidebarTopBandSlot, {
       id: "sidebar.starred-recent",
+      reads: [navigationContract.listStarred, navigationContract.listRecent],
       metadata: { priority: 0 },
       component: StarredRecentBand,
     }),
     ext.slot(BreadcrumbActionsSlot, {
       id: "breadcrumb.star",
+      reads: [navigationContract.listStarred],
       component: StarToggle,
     }),
     ext.slot(PaletteResultsSlot, {
       id: "palette.recent",
+      reads: [navigationContract.listRecent],
       component: RecentPaletteSource,
     }),
     ext.headless({
@@ -65,10 +69,12 @@ export const navigationPlugin = createFrontendPlugin({
     }),
     ext.headless({
       id: "shell.default-environment",
+      reads: [navigationContract.getPreferences],
       component: UserDefaultEnvironmentReporter,
     }),
     ext.headless({
       id: "shell.findability-recorder",
+      reads: [navigationContract.getFindabilityStatus],
       component: FindabilityRecorder,
     }),
   ],

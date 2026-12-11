@@ -22,6 +22,8 @@ import {
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Trash2, Pencil } from "lucide-react";
 import {
+  emptyStateTitle,
+  readyData,
   usePluginClient,
   useApi,
   accessApiRef,
@@ -53,9 +55,10 @@ export const StatusPagesListPage: React.FC = () => {
     StatusPageApi.contract.createStatusPage,
   );
 
-  const listQuery = client.listStatusPages.useQuery({});
-  const { data } = listQuery;
-  const pages = data?.pages ?? [];
+  const listQuery = client.listStatusPages.useGatedQuery({});
+  // Only feeds the per-row access lookup; the table below renders the read's
+  // error / denied states before any empty state.
+  const pages = readyData(listQuery)?.pages ?? [];
 
   // Per-resource gate: a user may manage a specific page via a team grant on
   // that object even without the global rule (global-manage users pass
@@ -208,15 +211,19 @@ export const StatusPagesListPage: React.FC = () => {
           </div>
         }
       >
-        {() => (
+        {(data) => (
         <DataTable
-          data={pages}
+          data={data.pages}
           columns={columns}
           getRowId={(page) => page.id}
           searchPlaceholder="Search status pages..."
           emptyState={
             <EmptyState
-              title="No status pages yet"
+              // Team-filtered list: an empty result is "none you can see".
+              title={emptyStateTitle({
+                resource: "status pages",
+                scope: listQuery.state === "ready" ? listQuery.scope : "all",
+              })}
               description="Build a public page from health, incident and maintenance widgets."
             />
           }

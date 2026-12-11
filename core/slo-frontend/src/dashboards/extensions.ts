@@ -1,6 +1,6 @@
 import { Target } from "lucide-react";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
-import { sloObjectivesDataSourceSpec } from "@checkstack/slo-common";
+import { SloApi, sloObjectivesDataSourceSpec } from "@checkstack/slo-common";
 import {
   describeSloQuery,
   type SloObjectivesQuery,
@@ -15,6 +15,10 @@ export const sloObjectivesDataSource =
     defaultQuery: () => ({ mode: "status", objectiveId: "" }),
     describeQuery: (query) => describeSloQuery({ query }),
     useQueryData: useSloObjectivesData,
+    optionalReads: [
+      SloApi.contract.getDailySnapshots,
+      SloApi.contract.getObjectivesForSystem,
+    ],
     loadEditor: () =>
       import("./SloObjectivesQueryEditor").then((m) => ({
         default: m.SloObjectivesQueryEditor,

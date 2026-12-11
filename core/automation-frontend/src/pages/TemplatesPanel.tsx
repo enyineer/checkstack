@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router";
 import { FilePlus2, ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
   automationRoutes,
@@ -50,9 +50,12 @@ export const TemplatesPanel: React.FC = () => {
       )}`,
     );
 
+  // Rendered inside the QueryBoundary below (which handles every non-ready
+  // state); memoized here so the grouping is not recomputed per render.
+  const templates = readyData(query)?.items;
   const grouped = React.useMemo(
-    () => groupTemplatesByCategory({ templates: query.data?.items ?? [] }),
-    [query.data],
+    () => groupTemplatesByCategory({ templates: templates ?? [] }),
+    [templates],
   );
 
   return (
@@ -77,6 +80,7 @@ export const TemplatesPanel: React.FC = () => {
 
       <QueryBoundary
         query={query}
+        resource="templates"
         loading={<div className="p-6">
           <LoadingSpinner />
         </div>}

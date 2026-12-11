@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -35,6 +36,7 @@ import {
   FormError,
   Label,
   LoadingSpinner,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { ImpactBadge } from "./ImpactBadge";
 import {
@@ -106,13 +108,14 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   >([]);
 
   // Fetch dependencies for this system
-  const {
-    data: depsData,
-    isLoading: depsLoading,
-  } = depClient.listSystemDependencies.useQuery(
+  const depsRead = depClient.listSystemDependencies.useGatedQuery(
     { systemId, direction: "both" },
     { enabled: !!systemId },
   );
+  // The rows and the "none configured" line render only from a ready read;
+  // a failed read shows an error instead (see below).
+  const depsData = readyData(depsRead);
+  const depsLoading = depsRead.state === "loading";
 
   // Names of the OTHER system of each row, resolved caller-scoped (a name the
   // caller may not read falls back to the id). Never loads every system.
@@ -263,6 +266,14 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         </div>
       )}
 
+      {depsRead.state === "error" && (
+        <QueryErrorState
+          error={depsRead.error}
+          resource="dependencies"
+          onRetry={() => void depsRead.refetch()}
+        />
+      )}
+
       {/* Add dependency form */}
       {isAdding && !sourceLocked && (
         <div className="p-3 rounded-lg border border-border bg-surface-inset space-y-3">
@@ -389,7 +400,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
       )}
 
       {/* Empty state */}
-      {!depsLoading && dependencies.length === 0 && !isAdding && (
+      {depsRead.state === "ready" && dependencies.length === 0 && !isAdding && (
         <p className="text-sm text-muted-foreground text-center py-2">
           No dependencies configured.
         </p>

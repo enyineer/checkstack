@@ -1,6 +1,7 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { act, renderHook } from "@testing-library/react";
+import { staticRead } from "@checkstack/frontend-api";
 import {
   isDeepEqual,
   useEditorForm,
@@ -24,13 +25,14 @@ const toForm = (config: Config): Form => ({
   tags: config.tags,
 });
 
-const loaded = (data: Config | undefined): EditorLoaderResult<Config> => ({
-  data,
-  isLoading: data === undefined,
-  isError: false,
-  error: undefined,
-  refetch: () => {},
-});
+const loaded = (
+  data: Config | undefined,
+  dataUpdatedAt = 0,
+): EditorLoaderResult<Config> => {
+  if (data === undefined) return staticRead({ state: "loading" });
+  const read = staticRead({ state: "ready", data });
+  return read.state === "ready" ? { ...read, dataUpdatedAt } : read;
+};
 
 describe("isDeepEqual", () => {
   it("compares nested structures", () => {
@@ -176,10 +178,7 @@ describe("useEditorForm", () => {
     let name = "First";
     const { result, rerender } = renderHook(() =>
       useEditorForm<Config, Form>({
-        useLoader: () => ({
-          ...loaded({ id: "a", name, tags: [] }),
-          dataUpdatedAt: updatedAt,
-        }),
+        useLoader: () => loaded({ id: "a", name, tags: [] }, updatedAt),
         key: (_c, { dataUpdatedAt }) => dataUpdatedAt,
         toForm,
         initial: { name: "", tags: [] },
@@ -192,5 +191,47 @@ describe("useEditorForm", () => {
     updatedAt = 2;
     rerender();
     expect(result.current.form.name).toBe("Second");
+  });
+
+  it("never seeds the form from a failed read, and reports it", () => {
+    const error = new Error("boom");
+    const { result } = renderHook(() =>
+      useEditorForm<Config, Form>({
+        useLoader: () => staticRead({ state: "error", error }),
+        toForm,
+        initial: { name: "", tags: [] },
+      }),
+    );
+    expect(result.current.isError).toBe(true);
+    expect(result.current.error).toBe(error);
+    expect(result.current.isSeeded).toBe(false);
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it("treats a denied read as an error, never as an empty record", () => {
+    const { result } = renderHook(() =>
+      useEditorForm<Config, Form>({
+        useLoader: () => staticRead({ state: "denied" }),
+        toForm,
+        initial: { name: "", tags: [] },
+      }),
+    );
+    expect(result.current.isError).toBe(true);
+    expect(result.current.isDenied).toBe(true);
+    expect(result.current.isSeeded).toBe(false);
+  });
+
+  it("does not seed from placeholder data", () => {
+    const { result } = renderHook(() =>
+      useEditorForm<Config, Form>({
+        useLoader: () => {
+          const read = staticRead({ state: "ready", data: { id: "a", name: "Old", tags: [] } });
+          return read.state === "ready" ? { ...read, isPlaceholderData: true } : read;
+        },
+        toForm,
+        initial: { name: "", tags: [] },
+      }),
+    );
+    expect(result.current.isSeeded).toBe(false);
   });
 });

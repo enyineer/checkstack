@@ -327,3 +327,26 @@ export function resolveCallGate({
   }
   return gate;
 }
+
+/**
+ * Whether a call of this procedure needs a signed-in caller: every user type
+ * except `public` / `anonymous`. A guest's call of such a procedure is refused
+ * before any rule is checked, so a gate must deny it whatever rules the
+ * anonymous role holds.
+ */
+export function procedureNeedsSignIn({
+  procedure,
+}: {
+  procedure: ProcedureWithMeta;
+}): boolean {
+  return userTypeNeedsAuth({ userType: procedure["~orpc"].meta.userType });
+}
+
+/** Whether a procedure declares no access rule (any caller its user type admits). */
+export function procedureIsRuleless({
+  procedure,
+}: {
+  procedure: ProcedureWithMeta;
+}): boolean {
+  return (procedure["~orpc"].meta.access ?? []).length === 0;
+}

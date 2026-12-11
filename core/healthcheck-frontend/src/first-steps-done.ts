@@ -14,18 +14,18 @@ import {
 export function useHasAssignedCheck(): boolean | undefined {
   const catalogClient = usePluginClient(CatalogApi);
   const healthClient = usePluginClient(HealthCheckApi);
-  const entities = catalogClient.getEntities.useQuery({}, { staleTime: 30_000 });
-  const systemIds = (entities.data?.systems ?? [])
+  const entities = catalogClient.getEntities.useGatedQuery({}, { staleTime: 30_000 });
+  const systemIds = (entities.state === "ready" ? entities.data.systems : [])
     .slice(0, MAX_BULK_SYSTEM_IDS)
     .map((system) => system.id);
-  const counts = healthClient.getBulkAssignedHealthCheckCounts.useQuery(
+  const counts = healthClient.getBulkAssignedHealthCheckCounts.useGatedQuery(
     { systemIds },
     { enabled: systemIds.length > 0, staleTime: 30_000 },
   );
   // A failed request counts as "not done" so the tour never waits on it.
-  if (entities.isLoading) return undefined;
-  if (entities.isError || systemIds.length === 0) return false;
-  if (counts.isLoading) return undefined;
-  if (counts.isError || !counts.data) return false;
+  if (entities.state === "loading") return undefined;
+  if (entities.state !== "ready" || systemIds.length === 0) return false;
+  if (counts.state === "loading") return undefined;
+  if (counts.state !== "ready") return false;
   return Object.values(counts.data.counts).some((count) => count > 0);
 }

@@ -2,13 +2,13 @@ import { AccessApi, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { useGatePrincipal as useGatePrincipalHook } from "../hooks/useGatePrincipal";
-import { signedInVerdict } from "./signed-in-verdict.logic";
 import {
   evaluateGate,
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
   planUsableGate,
-  resolveCallGate,
+  decideProcedureAccess,
+  planProcedureAccess,
   resolveProcedureGate,
   type AccessRule,
   type Gate,
@@ -89,7 +89,7 @@ export class AuthAccessApi implements AccessApi {
     // Anonymous callers never fetch: the procedure is authenticated-only.
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
     const authClient = usePluginClient(AuthApi);
-    const { data, isLoading } = authClient.myManageableTypes.useQuery(
+    const { data, isLoading } = authClient.myManageableTypes.useAccessFactQuery(
       {},
       { enabled: !rulesLoading && !globalAllowed && isAuthenticated },
     );
@@ -124,11 +124,20 @@ export class AuthAccessApi implements AccessApi {
     // by OR-ing several `useSurfaceAccess` calls for a multi-type page.
     const gate = resolveProcedureGate({ procedure });
     if (gate.kind === "noRule") {
-      // No rule: every caller the userType admits. Branch fixed per call site
-      // (the contract procedure is static), so the hook count stays stable.
+      // No rule: the shared evaluator admits every caller the userType does.
+      // The branch is fixed per call site (the contract procedure is static),
+      // so the hook count stays stable.
       // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-      const { loading, isAuthenticated } = useAccessRules();
-      return signedInVerdict({ userType: gate.userType, loading, isAuthenticated });
+      const { accessRules, loading, isAuthenticated } = useAccessRules();
+      return decideProcedureAccess({
+        plan: planProcedureAccess({
+          procedure,
+          accessRules,
+          rulesLoading: loading,
+          isAuthenticated,
+        }),
+        facts: { rulesLoading: loading, isAuthenticated },
+      });
     }
     return this.useTypeSurface(gate.accessRule, gate.objectType, gate.parentType);
   }
@@ -177,7 +186,7 @@ export class AuthAccessApi implements AccessApi {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
     const authClient = usePluginClient(AuthApi);
     const ids = [...new Set(resourceIds)];
-    const { data, isLoading } = authClient.listMyAccessibleResources.useQuery(
+    const { data, isLoading } = authClient.listMyAccessibleResources.useAccessFactQuery(
       { objectType, resourceIds: ids, action },
       {
         enabled:
@@ -227,170 +236,68 @@ export class AuthAccessApi implements AccessApi {
   useProcedureAccess(
     procedure: ProcedureWithMeta,
     input?: unknown,
-  ): { loading: boolean; allowed: boolean } {
-    const userType = procedure["~orpc"].meta.userType;
-    // The gate the backend will actually enforce, derived (not hand-picked)
-    // from the procedure's contract metadata. Pure + synchronous, so it never
-    // affects the hook count below.
-    // The CALL gate: a `listFilter` list throws without a readable object.
-    const gate = resolveCallGate({ procedure, input });
-    // A procedure with no access rule is reachable by every caller its
-    // userType admits (e.g. `problems.listProblems`). The branch depends only
-    // on the (static) contract procedure, so a call site always takes the same
-    // one and its hook count stays stable.
-    if (gate.kind === "noRule") {
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-      const { loading, isAuthenticated } = useAccessRules();
-      return signedInVerdict({ userType, loading, isAuthenticated });
-    }
-
-    // Every hook is called UNCONDITIONALLY (stable hook count across renders); each team-derived query is gated to its own mode
-    // via `enabled`, so exactly the relevant one fetches - and only when the
-    // global RBAC path hasn't already granted access. Anonymous callers never
-    // fetch: these procedures are authenticated-only.
+  ): { loading: boolean; allowed: boolean; viaGlobalRule?: boolean } {
+    // The ONE evaluator shared with the test persona API
+    // (`planProcedureAccess` / `decideProcedureAccess` in @checkstack/common):
+    // the plan says which team facts the verdict needs, this adapter loads
+    // them, and the pure decision gives the verdict. A procedure without a
+    // rule is decided by its user type (a guest is refused a signed-in-only
+    // one); it never throws.
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const rulesState = useAccessRules();
-    const { accessRules, loading: rulesLoading, isAuthenticated } = rulesState;
+    const { accessRules, loading: rulesLoading, isAuthenticated } = useAccessRules();
+    const plan = planProcedureAccess({
+      procedure,
+      input,
+      accessRules,
+      rulesLoading,
+      isAuthenticated,
+    });
+    const { fetch } = plan;
+
+    // Every hook is called UNCONDITIONALLY (stable hook count across
+    // renders); each team query is enabled only when the plan asks for it.
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
     const authClient = usePluginClient(AuthApi);
-
-    // The global-RBAC check runs against the gate's access rule (for a
-    // parent gate that is the reconstructed PARENT rule). For a
-    // `create.parent` gate we ALSO OR in global manage on the parent type, so a
-    // global parent-manager is offered the create affordance (mirrors the
-    // backend's parent-gated create).
-    //
-    // A `parent` gate needs BOTH its own rule AND parent access, so each
-    // half is resolved separately (global rule, else a team grant on the parent).
-    const ownGlobal = isAccessRuleSatisfied(accessRules, gate.accessRule);
-    const parentGlobal = gate.parent
-      ? isAccessRuleSatisfied(accessRules, gate.parent.accessRule)
-      : false;
-    const globalAllowed =
-      gate.kind === "parentScope"
-        ? ownGlobal && parentGlobal
-        : ownGlobal ||
-          (gate.parentAccessRule !== undefined &&
-            isAccessRuleSatisfied(accessRules, gate.parentAccessRule));
-    const teamEnabled = !rulesLoading && !globalAllowed && isAuthenticated;
-
-    const createQuery = authClient.canCreate.useQuery(
-      {
-        objectType: gate.objectType,
-        parentType: gate.parentType,
-        parentAction: gate.parentAction,
-        alsoAcceptCreatorOf: gate.alsoAcceptCreatorOf,
-      },
-      { enabled: teamEnabled && gate.kind === "create" },
+    const createQuery = authClient.canCreate.useAccessFactQuery(
+      fetch.canCreate ?? { objectType: "" },
+      { enabled: fetch.canCreate !== undefined },
     );
-    // `type-scoped`: any team creator/manager grant of the type. `recordScoped`
-    // (a bulk-by-parent read): ANY team grant on a concrete parent object at the
-    // own rule's team action, so a read-only team member counts - exactly what
-    // the backend post-filter requires before it stops throwing FORBIDDEN.
-    const typesQuery = authClient.myManageableTypes.useQuery(
+    const typesQuery = authClient.myManageableTypes.useAccessFactQuery(
       {},
-      { enabled: teamEnabled && gate.kind === "typeScoped" },
+      { enabled: fetch.manageableTypes === true },
     );
-    const accessibleTypesQuery = authClient.myAccessibleTypes.useQuery(
-      { action: gate.action, objectGrantsOnly: true },
-      { enabled: teamEnabled && gate.kind === "recordScoped" },
+    const accessibleTypesQuery = authClient.myAccessibleTypes.useAccessFactQuery(
+      { action: fetch.accessibleTypes?.action ?? "read", objectGrantsOnly: true },
+      { enabled: fetch.accessibleTypes !== undefined },
     );
-    const parentResourceId = gate.parent?.resourceId ?? gate.resourceId;
-    const idResourceIds = parentResourceId ? [parentResourceId] : [];
-    // `idParam`: grant on the resource. `parent`: the team grant on the
-    // parent that satisfies the procedure's OWN rule (only when it is not held
-    // globally).
-    const idQuery = authClient.listMyAccessibleResources.useQuery(
-      {
-        objectType: gate.objectType,
-        resourceIds: idResourceIds,
-        action: gate.action,
-      },
-      {
-        enabled:
-          teamEnabled &&
-          idResourceIds.length > 0 &&
-          (gate.kind === "idParam" ||
-            (gate.kind === "parentScope" && !ownGlobal)),
-      },
+    const idQuery = authClient.listMyAccessibleResources.useAccessFactQuery(
+      fetch.accessibleIds ?? { objectType: "", resourceIds: [], action: "read" },
+      { enabled: fetch.accessibleIds !== undefined },
     );
-    // `parent`: access to the parent itself (when its global rule is not
-    // held). Same key as `idQuery` when the actions coincide, so it dedupes.
-    const parentQuery = authClient.listMyAccessibleResources.useQuery(
-      {
-        objectType: gate.objectType,
-        resourceIds: idResourceIds,
-        action: gate.parent?.action ?? gate.action,
-      },
-      {
-        enabled:
-          teamEnabled &&
-          gate.kind === "parentScope" &&
-          !parentGlobal &&
-          idResourceIds.length > 0,
-      },
+    // Same key as `idQuery` when the actions coincide, so it dedupes.
+    const parentQuery = authClient.listMyAccessibleResources.useAccessFactQuery(
+      fetch.parentAccessibleIds ?? { objectType: "", resourceIds: [], action: "read" },
+      { enabled: fetch.parentAccessibleIds !== undefined },
     );
 
-    // Post-filtered surfaces (list/record/bulk) have no pre-gate: the server
-    // returns the caller's authorized subset. (The parentRecord variant
-    // is `recordScoped`: it throws without the own rule or a parent grant.)
-    // Post-filtered, but an authenticated-only procedure still admits no guest.
-    if (gate.kind === "open") {
-      return signedInVerdict({ userType, loading: rulesLoading, isAuthenticated });
-    }
-    if (rulesLoading) return { loading: true, allowed: false };
-    if (globalAllowed) return { loading: false, allowed: true };
-
-    switch (gate.kind) {
-      case "global": {
-        return { loading: false, allowed: false };
-      }
-      case "create": {
-        return {
-          loading: createQuery.isLoading,
-          allowed: createQuery.data?.allowed ?? false,
-        };
-      }
-      case "recordScoped": {
-        // Own rule not held globally: needs a team grant on a parent object.
-        const types = new Set(accessibleTypesQuery.data?.types);
-        return {
+    return decideProcedureAccess({
+      plan,
+      facts: {
+        rulesLoading,
+        isAuthenticated,
+        canCreate: { loading: createQuery.isLoading, value: createQuery.data?.allowed },
+        manageableTypes: { loading: typesQuery.isLoading, value: typesQuery.data?.types },
+        accessibleTypes: {
           loading: accessibleTypesQuery.isLoading,
-          allowed: types.has(gate.objectType),
-        };
-      }
-      case "typeScoped": {
-        const types = new Set(typesQuery.data?.types);
-        const allowed =
-          types.has(gate.objectType) ||
-          (gate.parentType !== undefined && types.has(gate.parentType));
-        return { loading: typesQuery.isLoading, allowed };
-      }
-      case "parentScope": {
-        if (!parentResourceId) return { loading: false, allowed: false };
-        const ownOk =
-          ownGlobal ||
-          new Set(idQuery.data?.accessibleIds).has(parentResourceId);
-        const parentOk =
-          parentGlobal ||
-          new Set(parentQuery.data?.accessibleIds).has(parentResourceId);
-        const loading =
-          (!ownGlobal && idQuery.isLoading) ||
-          (!parentGlobal && parentQuery.isLoading);
-        return { loading, allowed: ownOk && parentOk };
-      }
-      case "idParam": {
-        if (!gate.resourceId) return { loading: false, allowed: false };
-        const accessible = new Set(idQuery.data?.accessibleIds);
-        return {
-          loading: idQuery.isLoading,
-          allowed: accessible.has(gate.resourceId),
-        };
-      }
-      default: {
-        return { loading: false, allowed: false };
-      }
-    }
+          value: accessibleTypesQuery.data?.types,
+        },
+        accessibleIds: { loading: idQuery.isLoading, value: idQuery.data?.accessibleIds },
+        parentAccessibleIds: {
+          loading: parentQuery.isLoading,
+          value: parentQuery.data?.accessibleIds,
+        },
+      },
+    });
   }
 
   useUsableAccess(
@@ -414,7 +321,7 @@ export class AuthAccessApi implements AccessApi {
     const teamEnabled = !rulesLoading && !globalAllowed && isAuthenticated;
     const team = plan.team;
 
-    const createQuery = authClient.canCreate.useQuery(
+    const createQuery = authClient.canCreate.useAccessFactQuery(
       {
         objectType: team.kind === "create" ? team.objectType : "",
         parentType: team.kind === "create" ? team.parentType : undefined,
@@ -424,7 +331,7 @@ export class AuthAccessApi implements AccessApi {
       },
       { enabled: teamEnabled && team.kind === "create" },
     );
-    const typesQuery = authClient.myAccessibleTypes.useQuery(
+    const typesQuery = authClient.myAccessibleTypes.useAccessFactQuery(
       {
         action: team.kind === "types" ? team.action : undefined,
         objectGrantsOnly:

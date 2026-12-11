@@ -1,0 +1,75 @@
+import "@checkstack/test-utils-frontend/setup";
+import { afterEach, describe, expect, it } from "bun:test";
+import {
+  cleanup,
+  mockApi,
+  provideApi,
+  renderPlugin,
+  userPersona,
+} from "@checkstack/test-utils-frontend";
+import { createApiRef } from "@checkstack/frontend-api";
+import { SatelliteApi } from "@checkstack/satellite-common";
+import { SatelliteListPage } from "./SatelliteListPage";
+
+/**
+ * No false all-clear: a failed satellite list is an error, never "No
+ * satellites yet", and a caller who may not read satellites gets no list and
+ * no call.
+ */
+
+afterEach(() => cleanup());
+
+// The page's tip reads the session through the auth API (by ref id, so this
+// package needs no dependency on auth-frontend). No session: no tip read.
+const signedOutSession = provideApi(
+  createApiRef<{ useSession: () => { data: null; isPending: boolean } }>(
+    "auth.api",
+  ),
+  { useSession: () => ({ data: null, isPending: false }) },
+);
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+const backendDown = async (): Promise<never> => {
+  throw new Error("backend down");
+};
+
+const listCalls = (calls: { pluginId: string; procedure: string }[]) =>
+  calls.filter(
+    (call) =>
+      call.pluginId === SatelliteApi.pluginId &&
+      call.procedure === "listSatellites",
+  ).length;
+
+describe("SatelliteListPage reads", () => {
+  it("shows a failed list as an error, never 'No satellites yet'", async () => {
+    const view = await renderPlugin({
+      ui: <SatelliteListPage />,
+      overrides: [signedOutSession],
+      apis: [mockApi(SatelliteApi, { listSatellites: backendDown })],
+    });
+    expect(await view.findByText("Could not load satellites")).toBeTruthy();
+    expect(view.queryByText("No satellites yet")).toBeNull();
+  });
+
+  it("shows 'No satellites yet' for a ready empty list", async () => {
+    const view = await renderPlugin({
+      ui: <SatelliteListPage />,
+      overrides: [signedOutSession],
+      apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
+    });
+    expect(await view.findByText("No satellites yet")).toBeTruthy();
+  });
+
+  it("never lists or calls for a caller without the read rule", async () => {
+    const view = await renderPlugin({
+      ui: <SatelliteListPage />,
+      overrides: [signedOutSession],
+      as: userPersona({ rules: [] }),
+      apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
+    });
+    await settle();
+    expect(view.queryByText("No satellites yet")).toBeNull();
+    expect(listCalls(view.calls)).toBe(0);
+  });
+});

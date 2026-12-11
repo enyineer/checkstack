@@ -1,4 +1,9 @@
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import type { StatusOrNeutral } from "@checkstack/common";
 import {
   GitOpsApi,
@@ -7,18 +12,19 @@ import {
 } from "@checkstack/gitops-common";
 import type { Provenance } from "@checkstack/gitops-common";
 import {
+  Button,
   Card,
+  CardContent,
   CardHeader,
   CardHeaderRow,
   CardTitle,
-  CardContent,
-  Button,
+  cn,
   EmptyState,
+  KpiValue,
+  QueryErrorState,
+  StatusBadge,
   useConfirm,
   usePerformance,
-  cn,
-  KpiValue,
-  StatusBadge,
 } from "@checkstack/ui";
 import { useEffect, useState } from "react";
 import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
@@ -116,31 +122,31 @@ export const ProvenanceStatus = () => {
   const [syncedOffset, setSyncedOffset] = useState(0);
   const [errorOffset, setErrorOffset] = useState(0);
   const [orphanedOffset, setOrphanedOffset] = useState(0);
-  const {
-    data: syncedPage,
-    isLoading,
-    refetch: refetchSynced,
-  } = client.listProvenance.useGatedQuery({
+  const syncedRead = client.listProvenance.useGatedQuery({
     status: "synced",
     limit: SYNCED_PAGE_SIZE,
     offset: syncedOffset,
   });
-  const { data: errorPage, refetch: refetchErrors } =
-    client.listProvenance.useGatedQuery({
-      status: "error",
-      limit: SYNCED_PAGE_SIZE,
-      offset: errorOffset,
-    });
-  const { data: orphanedPage, refetch: refetchOrphaned } =
-    client.listProvenance.useGatedQuery({
-      status: "orphaned",
-      limit: SYNCED_PAGE_SIZE,
-      offset: orphanedOffset,
-    });
+  const errorRead = client.listProvenance.useGatedQuery({
+    status: "error",
+    limit: SYNCED_PAGE_SIZE,
+    offset: errorOffset,
+  });
+  const orphanedRead = client.listProvenance.useGatedQuery({
+    status: "orphaned",
+    limit: SYNCED_PAGE_SIZE,
+    offset: orphanedOffset,
+  });
+  // Ready data only: a failed or denied read returns before anything renders
+  // (below), so "0 errors" / "Nothing synced" never stands in for a failure.
+  const syncedPage = readyData(syncedRead);
+  const errorPage = readyData(errorRead);
+  const orphanedPage = readyData(orphanedRead);
+  const isLoading = syncedRead.state === "loading";
   const refetch = () => {
-    void refetchSynced();
-    void refetchErrors();
-    void refetchOrphaned();
+    void syncedRead.refetch();
+    void errorRead.refetch();
+    void orphanedRead.refetch();
   };
 
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
@@ -294,6 +300,31 @@ export const ProvenanceStatus = () => {
       })}
     </div>
   );
+
+  if (
+    syncedRead.state === "denied" ||
+    errorRead.state === "denied" ||
+    orphanedRead.state === "denied"
+  ) {
+    return null;
+  }
+  const failure =
+    syncedRead.state === "error"
+      ? syncedRead.error
+      : errorRead.state === "error"
+        ? errorRead.error
+        : orphanedRead.state === "error"
+          ? orphanedRead.error
+          : undefined;
+  if (failure) {
+    return (
+      <QueryErrorState
+        error={failure}
+        resource="the sync status"
+        onRetry={refetch}
+      />
+    );
+  }
 
   return (
     <>

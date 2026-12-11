@@ -20,6 +20,14 @@ import type {
   TypedAggregatedBucket,
 } from "../slots";
 
+type AggregatedHistory = Awaited<
+  ReturnType<
+    ReturnType<
+      typeof usePluginClient<typeof HealthCheckApi>
+    >["getDetailedAggregatedHistory"]["call"]
+  >
+>;
+
 interface UseHealthCheckDataProps {
   systemId: string;
   configurationId: string;
@@ -58,6 +66,10 @@ interface UseHealthCheckDataResult {
   accessLoading: boolean;
   /** Bucket interval in seconds */
   bucketIntervalSeconds: number | undefined;
+  /** The history read failed (never shown as "no data"). */
+  error: Error | undefined;
+  /** Re-run the history read. */
+  refetch: () => void;
 }
 
 /**
@@ -116,8 +128,8 @@ export function useHealthCheckData({
   // Always use aggregated data with fixed target points.
   // Realtime refetches happen via SignalAutoInvalidator (auto-invalidates
   // `[["healthcheck"]]` on HEALTH_CHECK_RUN_COMPLETED).
-  const { data: aggregatedData, isLoading } =
-    healthCheckClient.getDetailedAggregatedHistory.useQuery(
+  const historyRead =
+    healthCheckClient.getDetailedAggregatedHistory.useGatedQuery(
       {
         systemId,
         configurationId,
@@ -130,9 +142,12 @@ export function useHealthCheckData({
       {
         enabled: !!systemId && !!configurationId && hasAccess && !accessLoading,
         // Keep previous data visible during refetch to prevent layout shift
-        placeholderData: (prev) => prev,
+        placeholderData: (prev: AggregatedHistory | undefined) => prev,
       },
     );
+  const aggregatedData =
+    historyRead.state === "ready" ? historyRead.data : undefined;
+  const isLoading = historyRead.state === "loading";
 
   // For rolling presets, we still need an explicit signal handler to advance
   // the endDate alongside cache invalidation — this is UI state (date range),
@@ -207,5 +222,7 @@ export function useHealthCheckData({
     hasAccess,
     accessLoading,
     bucketIntervalSeconds: aggregatedData?.bucketIntervalSeconds,
+    error: historyRead.state === "error" ? historyRead.error : undefined,
+    refetch: () => void historyRead.refetch(),
   };
 }

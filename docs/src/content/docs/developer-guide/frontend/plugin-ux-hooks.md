@@ -63,7 +63,7 @@ const onDelete = async (item: Item) => {
 import { useEditorForm } from "@checkstack/ui";
 
 const editor = useEditorForm({
-  useLoader: (options) => client.getConfiguration.useQuery(undefined, options),
+  useLoader: (options) => client.getConfiguration.useGatedQuery(undefined, options),
   toForm: (loaded) => ({ pluginId: loaded.pluginId, config: loaded.config }),
   initial: { pluginId: "", config: {} },
 });
@@ -79,9 +79,10 @@ const save = client.updateConfiguration.useMutation({
 </Button>;
 ```
 
+- The loader returns a `GatedRead` (`useGatedQuery`). Only `ready` data seeds the form. A failed read sets `editor.isError`; a denied read sets `editor.isError` and `editor.isDenied`, so the editor shows an error (or a no-access note) instead of opening on its defaults, which a save would write over the stored values.
 - `key: (record) => id` re-seeds when another record opens; a background refetch of the same record never wipes edits.
 - `key: (record, { dataUpdatedAt }) => ...` may also read `dataUpdatedAt`, so a singleton settings object re-seeds after each save while ignoring unrelated refetches.
-- Pass `data` instead of `useLoader` when the record is a prop or a query you already own. Pass `undefined` to hold seeding off until the data is fresh (for example only after `isFetchedAfterMount`).
+- Pass `data` instead of `useLoader` when the record is a prop or a query you already own. Pass `undefined` to hold seeding off until the data is fresh (for example `read.state === "ready" && !read.isFetching ? read.data : undefined`).
 - A multi-section form is one `useEditorForm` per section, each with its own `data` and `key`.
 - `markSaved()` re-baselines the current form for saves that use a plain `mutate`; `baseline` is the value `dirty` compares against.
 - The saving mutation needs no `refetch()`; it already invalidates its plugin's queries (see [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/)).

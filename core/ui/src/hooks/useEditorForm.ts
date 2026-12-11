@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { staticRead, type GatedRead } from "@checkstack/frontend-api";
 import { useInitOnceForKey } from "./useInitOnceForKey";
 
 /**
@@ -11,16 +12,14 @@ export interface EditorLoaderOptions {
   gcTime: 0;
 }
 
-/** The slice of a query result an editor reads (any TanStack `useQuery` fits). */
-export interface EditorLoaderResult<TData> {
-  data: TData | undefined;
-  isLoading: boolean;
-  isError: boolean;
-  error: unknown;
-  refetch: () => unknown;
-  /** TanStack's `dataUpdatedAt`; lets `key` re-seed after a save refetch. */
-  dataUpdatedAt?: number;
-}
+/**
+ * What an editor's loader returns: the gate-fused read of the record
+ * (`client.getThing.useGatedQuery(input, options)`). Only READY data (never
+ * placeholder data) seeds the form; a FAILED read and a DENIED one are errors,
+ * so an editor never opens on its defaults as if nothing were stored (saving
+ * those would overwrite the real values).
+ */
+export type EditorLoaderResult<TData> = GatedRead<TData>;
 
 /** What `key` may read besides the record. */
 export interface EditorKeyMeta {
@@ -37,13 +36,16 @@ export interface UseEditorFormOptions<TData, TForm> {
    *
    * ```ts
    * useLoader: (options) =>
-   *   client.getThing.useQuery({ id }, { ...options, enabled: isEdit }),
+   *   client.getThing.useGatedQuery({ id }, { ...options, enabled: isEdit }),
    * ```
    *
    * Omit it when the record is already in hand (`data`, e.g. a prop) or the
    * editor only ever creates.
    */
-  useLoader?: (options: EditorLoaderOptions) => EditorLoaderResult<TData>;
+  /** A ready read with no record (`null` / `undefined`) leaves the form unseeded. */
+  useLoader?: (
+    options: EditorLoaderOptions,
+  ) => EditorLoaderResult<TData | null | undefined>;
   /** The record, when it is already loaded by the caller (a prop). */
   data?: TData | null;
   /**
@@ -70,9 +72,12 @@ export interface EditorForm<TData, TForm> {
   patch: (change: Partial<TForm>) => void;
   /** The loaded record, once available. */
   data: TData | undefined;
-  /** The loader is fetching its first result. */
+  /** The loader is fetching its first result (or resolving access). */
   isLoading: boolean;
+  /** The record could not be loaded, or the caller may not read it. */
   isError: boolean;
+  /** The caller may not read the record (`isError` is also set). */
+  isDenied: boolean;
   error: unknown;
   refetch: () => void;
   /** The form has been seeded from a loaded record (false for a create-only editor). */
@@ -128,13 +133,8 @@ export function isDeepEqual(a: unknown, b: unknown): boolean {
 
 const SINGLETON_KEY = "editor-form";
 const LOADER_OPTIONS: EditorLoaderOptions = { gcTime: 0 };
-const NO_LOADER = (): EditorLoaderResult<never> => ({
-  data: undefined,
-  isLoading: false,
-  isError: false,
-  error: undefined,
-  refetch: () => {},
-});
+const NO_LOADER = (): EditorLoaderResult<never> => staticRead({ state: "idle" });
+const DENIED_ERROR = new Error("You do not have access to this.");
 
 /**
  * `useEditorForm` - the editor page's data lifecycle in one hook: a loader
@@ -149,7 +149,7 @@ const NO_LOADER = (): EditorLoaderResult<never> => ({
  *
  * ```tsx
  * const editor = useEditorForm({
- *   useLoader: (options) => client.getConfiguration.useQuery(undefined, options),
+ *   useLoader: (options) => client.getConfiguration.useGatedQuery(undefined, options),
  *   toForm: (config) => ({ pluginId: config.pluginId, config: config.config }),
  *   initial: { pluginId: "", config: {} },
  * });
@@ -174,8 +174,15 @@ export function useEditorForm<TData, TForm>({
   onSubmitError,
 }: UseEditorFormOptions<TData, TForm>): EditorForm<TData, TForm> {
   // `useLoader` is fixed per call site (a hook), so the call order is stable.
-  const loader = (useLoader ?? NO_LOADER)(LOADER_OPTIONS) as EditorLoaderResult<TData>;
-  const record = loader.data ?? providedData ?? undefined;
+  const loader: EditorLoaderResult<TData | null | undefined> = (useLoader ?? NO_LOADER)(
+    LOADER_OPTIONS,
+  );
+  const loaded =
+    loader.state === "ready" && !loader.isPlaceholderData
+      ? (loader.data ?? undefined)
+      : undefined;
+  const record = loaded ?? providedData ?? undefined;
+  const dataUpdatedAt = loader.state === "ready" ? loader.dataUpdatedAt : 0;
 
   const [form, setForm] = useState<TForm>(initial);
   const [baseline, setBaseline] = useState<TForm>(initial);
@@ -186,7 +193,7 @@ export function useEditorForm<TData, TForm>({
     record,
     record === undefined
       ? undefined
-      : (key?.(record, { dataUpdatedAt: loader.dataUpdatedAt ?? 0 }) ??
+      : (key?.(record, { dataUpdatedAt }) ??
         SINGLETON_KEY),
     (loaded) => {
       const seeded = toForm(loaded);
@@ -228,9 +235,15 @@ export function useEditorForm<TData, TForm>({
     setForm,
     patch,
     data: record,
-    isLoading: loader.isLoading,
-    isError: loader.isError,
-    error: loader.error,
+    isLoading: loader.state === "loading",
+    isError: loader.state === "error" || loader.state === "denied",
+    isDenied: loader.state === "denied",
+    error:
+      loader.state === "error"
+        ? loader.error
+        : loader.state === "denied"
+          ? DENIED_ERROR
+          : undefined,
     refetch: () => {
       void loader.refetch();
     },

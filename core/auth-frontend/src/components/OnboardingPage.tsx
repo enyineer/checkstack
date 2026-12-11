@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { User, Lock, Mail, CheckCircle, AlertCircle, Check } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
   authRoutes,
@@ -60,19 +60,16 @@ export const OnboardingPage = () => {
   const { isLowPower } = usePerformance();
 
   // Check if onboarding is needed
-  const { data: onboardingStatus, isLoading: checkingStatus } =
-    authClient.getOnboardingStatus.useQuery({});
+  const onboardingRead = authClient.getOnboardingStatus.useGatedQuery({});
+  const onboardingStatus = readyData(onboardingRead);
+  const checkingStatus = onboardingRead.state === "loading";
 
   // Redirect if onboarding not needed
   useEffect(() => {
-    if (
-      !checkingStatus &&
-      onboardingStatus &&
-      !onboardingStatus.needsOnboarding
-    ) {
+    if (onboardingStatus && !onboardingStatus.needsOnboarding) {
       navigate(resolveRoute(authRoutes.routes.login));
     }
-  }, [checkingStatus, onboardingStatus, navigate]);
+  }, [onboardingStatus, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

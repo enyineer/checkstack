@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import {
   toSignalsTabCount,
@@ -30,9 +30,10 @@ export function useTracesTabCount({
     }),
     [filters, environmentId, from, to],
   );
-  const { data } = client.countTracesAcrossStreams.useQuery(input, {
+  const read = client.countTracesAcrossStreams.useGatedQuery(input, {
     enabled,
     placeholderData: (previous) => previous,
   });
-  return toSignalsTabCount({ result: data });
+  // A badge count, not an empty state: an unread count shows no badge.
+  return toSignalsTabCount({ result: readyData(read) });
 }

@@ -48,6 +48,7 @@ describe("UserAccessSheet", () => {
   beforeEach(() => harness.reset());
 
   it("shows roles, effective capabilities by feature with their source, and teams", () => {
+    harness.hold(["*"]);
     harness.setQueryData({
       "auth.getCapabilities": TEST_CATALOG,
       "auth.getTeams": [{ id: "t1", name: "Payments", memberCount: 2, isManager: false }],

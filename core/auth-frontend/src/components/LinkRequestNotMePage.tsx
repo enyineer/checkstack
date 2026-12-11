@@ -7,7 +7,7 @@ import {
   signInPathReturningTo,
 } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import {
   Alert,
   AlertDescription,
@@ -18,6 +18,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { authApiRef } from "../api";
 import { notMeOutcomeText } from "./link-by-code.logic";
@@ -35,18 +36,20 @@ export const LinkRequestNotMePage: React.FC = () => {
   const signedIn = !!session?.user;
 
   const authClient = usePluginClient(AuthApi);
-  const { data: request, error: loadError, isLoading } =
-    authClient.getMyLinkRequest.useQuery(
-      { requestId },
-      { enabled: signedIn && requestId !== "" },
-    );
+  const requestRead = authClient.getMyLinkRequest.useGatedQuery(
+    { requestId },
+    { enabled: signedIn && requestId !== "" },
+  );
+  const request = readyData(requestRead);
   const reportMutation = authClient.reportLinkRequestNotMe.useMutation();
   const [result, setResult] = useState<string | undefined>();
 
   const here = resolveRoute(authRoutes.routes.linkRequestNotMe, { requestId });
 
   const body = (): React.ReactNode => {
-    if (sessionLoading || (signedIn && isLoading)) return null;
+    if (sessionLoading || (signedIn && requestRead.state === "loading")) {
+      return null;
+    }
     if (!signedIn) {
       return (
         <p className="text-sm text-muted-foreground">
@@ -54,7 +57,17 @@ export const LinkRequestNotMePage: React.FC = () => {
         </p>
       );
     }
-    if (loadError || !request) {
+    if (requestRead.state === "error") {
+      // A failed read is not "this request does not exist".
+      return (
+        <QueryErrorState
+          error={requestRead.error}
+          onRetry={() => void requestRead.refetch()}
+          resource="the link request"
+        />
+      );
+    }
+    if (!request) {
       return (
         <Alert variant="error">
           <AlertDescription>

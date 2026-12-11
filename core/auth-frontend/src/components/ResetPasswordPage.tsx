@@ -3,7 +3,7 @@ import { Link, useSearchParams, useNavigate } from "react-router";
 import { Lock, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
 import { resolveRoute, extractErrorMessage} from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   Input,
@@ -40,11 +40,14 @@ export const ResetPasswordPage = () => {
   // Pre-validate token on load so users see invalid/expired errors before
   // entering a password. Token entropy is high enough that exposing validity
   // does not enable enumeration.
-  const { data: tokenValidation, isLoading: validatingToken } =
-    authApiClient.validateResetToken.useQuery(
-      { token: token ?? "" },
-      { enabled: Boolean(token) },
-    );
+  // A failed pre-check falls back to the form: the reset call itself
+  // validates the token again and reports an invalid one.
+  const tokenRead = authApiClient.validateResetToken.useGatedQuery(
+    { token: token ?? "" },
+    { enabled: Boolean(token) },
+  );
+  const tokenValidation = readyData(tokenRead);
+  const validatingToken = tokenRead.state === "loading";
 
   // Validate password on change
   useEffect(() => {

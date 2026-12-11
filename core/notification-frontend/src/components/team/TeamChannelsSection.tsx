@@ -14,6 +14,7 @@ import {
   Label,
   LoadingSpinner,
   MarkdownBlock,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -22,7 +23,7 @@ import {
   TimeOfDayInput,
   Toggle,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { TeamDetailSectionContext } from "@checkstack/auth-frontend";
 import {
   NotificationApi,
@@ -56,8 +57,17 @@ const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
  */
 export function TeamChannelsSection({ teamId, teamName }: TeamDetailSectionContext) {
   const client = usePluginClient(NotificationApi);
-  const access = client.getTeamChannelAccess.useQuery({ teamId });
-  if (!access.data?.canView) return null;
+  const access = client.getTeamChannelAccess.useGatedQuery({ teamId });
+  if (access.state === "error") {
+    return (
+      <QueryErrorState
+        error={access.error}
+        resource="the team's channels"
+        onRetry={() => void access.refetch()}
+      />
+    );
+  }
+  if (access.state !== "ready" || !access.data.canView) return null;
   const readOnly = !access.data.canManage;
   return (
     <>
@@ -77,7 +87,7 @@ function TeamChannelsCard({
   readOnly: boolean;
 }) {
   const client = usePluginClient(NotificationApi);
-  const channels = client.listTeamChannels.useQuery({ teamId });
+  const channels = client.listTeamChannels.useGatedQuery({ teamId });
   const [adding, setAdding] = useState(false);
   const [codeFor, setCodeFor] = useState<{ id: string; challengeId?: string; note?: string }>();
 
@@ -123,9 +133,16 @@ function TeamChannelsCard({
           />
         )}
 
-        {channels.isLoading ? (
+        {channels.state === "denied" || channels.state === "idle" ? null : channels.state ===
+          "loading" ? (
           <LoadingSpinner />
-        ) : (channels.data ?? []).length === 0 ? (
+        ) : channels.state === "error" ? (
+          <QueryErrorState
+            error={channels.error}
+            resource="the team's channels"
+            onRetry={() => void channels.refetch()}
+          />
+        ) : channels.data.length === 0 ? (
           !adding && (
             <p className="text-sm text-muted-foreground">
               {readOnly
@@ -135,7 +152,7 @@ function TeamChannelsCard({
           )
         ) : (
           <ul className="divide-y divide-border rounded-md border border-border bg-card">
-            {(channels.data ?? []).map((channel) => (
+            {channels.data.map((channel) => (
               <TeamChannelRow
                 key={channel.id}
                 teamId={teamId}
@@ -337,7 +354,8 @@ function AddTeamChannelForm({
   onCreated: (args: { id: string; result: TeamChannelCodeResult }) => void;
 }) {
   const client = usePluginClient(NotificationApi);
-  const strategies = client.listTeamChannelStrategies.useQuery({ teamId });
+  const strategiesRead = client.listTeamChannelStrategies.useGatedQuery({ teamId });
+  const strategies = readyData(strategiesRead);
   const [strategyId, setStrategyId] = useState<string>();
   const [name, setName] = useState("");
   const [address, setAddress] = useState<Record<string, unknown>>({});
@@ -345,12 +363,15 @@ function AddTeamChannelForm({
   const [query, setQuery] = useState("");
 
   const strategy = useMemo(
-    () => (strategies.data ?? []).find((s) => s.qualifiedId === strategyId),
-    [strategies.data, strategyId],
+    () => (strategies ?? []).find((s) => s.qualifiedId === strategyId),
+    [strategies, strategyId],
   );
-  const search = client.searchTeamDestinations.useQuery(
-    { teamId, strategyQualifiedId: strategyId ?? "", query },
-    { enabled: strategy?.supportsSearch === true },
+  // Picker options: an unreadable search leaves the address to type in.
+  const searchOptions = readyData(
+    client.searchTeamDestinations.useGatedQuery(
+      { teamId, strategyQualifiedId: strategyId ?? "", query },
+      { enabled: strategy?.supportsSearch === true },
+    ),
   );
   const create = client.createTeamChannel.useMutation({
     toast: { fail: "Could not add the channel" },
@@ -367,8 +388,26 @@ function AddTeamChannelForm({
     onCreated({ id: created.id, result: created.code });
   };
 
-  if (strategies.isLoading) return <LoadingSpinner />;
-  if ((strategies.data ?? []).length === 0) {
+  if (strategiesRead.state === "loading") return <LoadingSpinner />;
+  if (strategiesRead.state === "error" || strategiesRead.state === "denied") {
+    return (
+      <div className="space-y-2">
+        <QueryErrorState
+          error={
+            strategiesRead.state === "error"
+              ? strategiesRead.error
+              : new Error("You are not allowed to list the team channel types.")
+          }
+          resource="the channel types"
+          onRetry={() => void strategiesRead.refetch()}
+        />
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Close
+        </Button>
+      </div>
+    );
+  }
+  if ((strategies ?? []).length === 0) {
     return (
       <div className="rounded-md border border-border bg-surface-inset p-3 text-sm text-muted-foreground">
         No delivery channel that serves teams is turned on. Ask an admin to set one up under
@@ -405,7 +444,7 @@ function AddTeamChannelForm({
               <SelectValue placeholder="Choose a channel type" />
             </SelectTrigger>
             <SelectContent>
-              {(strategies.data ?? []).map((s) => (
+              {(strategies ?? []).map((s) => (
                 <SelectItem key={s.qualifiedId} value={s.qualifiedId}>
                   {s.displayName}
                 </SelectItem>
@@ -440,7 +479,7 @@ function AddTeamChannelForm({
                 aria-label="Search destinations"
               />
               <ul className="max-h-40 overflow-y-auto rounded-md border border-border bg-card">
-                {(search.data ?? []).map((option) => (
+                {(searchOptions ?? []).map((option) => (
                   <li key={option.label}>
                     <button
                       type="button"
@@ -492,7 +531,7 @@ function AddTeamChannelForm({
 
 function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boolean }) {
   const client = usePluginClient(NotificationApi);
-  const follows = client.listTeamFollows.useQuery({ teamId });
+  const follows = client.listTeamFollows.useGatedQuery({ teamId });
   const unfollow = client.unfollowTeam.useMutation({
     toast: { fail: "Could not change what the team follows" },
   });
@@ -510,13 +549,20 @@ function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boole
             : " To add something, open its Follow menu and pick this team under Follow for a team."}{" "}
           A team only receives alerts about what it can read.
         </p>
-        {follows.isLoading ? (
+        {follows.state === "denied" || follows.state === "idle" ? null : follows.state ===
+          "loading" ? (
           <LoadingSpinner />
-        ) : (follows.data ?? []).length === 0 ? (
+        ) : follows.state === "error" ? (
+          <QueryErrorState
+            error={follows.error}
+            resource="what the team follows"
+            onRetry={() => void follows.refetch()}
+          />
+        ) : follows.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">The team does not follow anything yet.</p>
         ) : (
           <ul className="divide-y divide-border rounded-md border border-border bg-card">
-            {(follows.data ?? []).map((follow) => (
+            {follows.data.map((follow) => (
               <li
                 key={`${follow.targetTypeId}/${follow.resourceKey}`}
                 className="flex items-center gap-3 px-3 py-2"
@@ -577,16 +623,20 @@ function EditTeamChannelForm({
   onCodeSent: (result: TeamChannelCodeResult) => void;
 }) {
   const client = usePluginClient(NotificationApi);
-  const strategies = client.listTeamChannelStrategies.useQuery({ teamId });
+  // The channel's own type (address form); absent only if it cannot be read.
+  const strategies = readyData(client.listTeamChannelStrategies.useGatedQuery({ teamId }));
   const strategy = useMemo(
-    () => (strategies.data ?? []).find((s) => s.qualifiedId === channel.strategyQualifiedId),
-    [strategies.data, channel.strategyQualifiedId],
+    () => (strategies ?? []).find((s) => s.qualifiedId === channel.strategyQualifiedId),
+    [strategies, channel.strategyQualifiedId],
   );
   const [draft, setDraft] = useState<TeamChannelEditDraft>(() => toEditDraft(channel));
   const [query, setQuery] = useState("");
-  const search = client.searchTeamDestinations.useQuery(
-    { teamId, strategyQualifiedId: channel.strategyQualifiedId, query },
-    { enabled: strategy?.supportsSearch === true },
+  // Picker options: an unreadable search leaves the address to type in.
+  const searchOptions = readyData(
+    client.searchTeamDestinations.useGatedQuery(
+      { teamId, strategyQualifiedId: channel.strategyQualifiedId, query },
+      { enabled: strategy?.supportsSearch === true },
+    ),
   );
   const update = client.updateTeamChannel.useMutation({
     toast: { ok: "Channel saved", fail: "Could not change the channel" },
@@ -638,7 +688,7 @@ function EditTeamChannelForm({
                 aria-label="Search destinations"
               />
               <ul className="max-h-40 overflow-y-auto rounded-md border border-border bg-card">
-                {(search.data ?? []).map((option) => (
+                {(searchOptions ?? []).map((option) => (
                   <li key={option.label}>
                     <button
                       type="button"

@@ -14,12 +14,13 @@ import {
   Input,
   Label,
   LoadingSpinner,
+  QueryErrorState,
   SettingsSection,
   formatDateTime,
   toastSuccess,
   useToast,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import {
   LINK_CHANNEL_PARAM,
@@ -37,9 +38,7 @@ import { chatLinkResultMessage, isCompleteChatLinkCode } from "./chatLink.logic"
  */
 export function ChatAccountsSection() {
   const client = usePluginClient(NotificationApi);
-  const { data: accounts = [], isLoading } = client.listMyChatAccounts.useQuery(
-    {},
-  );
+  const accountsRead = client.listMyChatAccounts.useGatedQuery({});
   const unlink = client.unlinkMyChatAccount.useMutation({
     toast: { ok: "Chat account unlinked", fail: "Could not unlink the account" },
   });
@@ -52,9 +51,15 @@ export function ChatAccountsSection() {
         title="Linked chat accounts"
         description="The Acknowledge button on chat messages acts as you in Checkstack, with your own permissions. Click it once in a chat app, open the link it replies with and enter its code to connect that account."
       >
-        {isLoading ? (
+        {accountsRead.state === "denied" || accountsRead.state === "idle" ? null : accountsRead.state === "loading" ? (
           <LoadingSpinner />
-        ) : accounts.length === 0 ? (
+        ) : accountsRead.state === "error" ? (
+          <QueryErrorState
+            error={accountsRead.error}
+            resource="linked chat accounts"
+            onRetry={() => void accountsRead.refetch()}
+          />
+        ) : accountsRead.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No chat accounts are linked. They appear here after you click an
             Acknowledge button in Slack, Discord or Telegram and enter the code
@@ -62,7 +67,7 @@ export function ChatAccountsSection() {
           </p>
         ) : (
           <div className="space-y-2">
-            {accounts.map((account) => (
+            {accountsRead.data.map((account) => (
               <Card
                 key={`${account.strategyId}:${account.externalUserId}`}
                 className="flex items-center justify-between gap-3 bg-card p-[var(--d-pad)]"
@@ -118,10 +123,12 @@ function ChatLinkConfirmDialog() {
   const [result, setResult] = useState<string | undefined>();
   const [claimedChannel, setClaimedChannel] = useState<string | undefined>();
 
-  const { data: request, isLoading } = client.getChatLinkRequest.useQuery(
+  const requestRead = client.getChatLinkRequest.useGatedQuery(
     { id: requestId ?? "", ...(clicker ? { clicker } : {}) },
     { enabled: requestId !== undefined, gcTime: 0 },
   );
+  const request = readyData(requestRead);
+  const isLoading = requestRead.state === "loading";
 
   const close = () => {
     const next = new URLSearchParams(params);
@@ -272,6 +279,12 @@ function ChatLinkConfirmDialog() {
               />
             </div>
           </form>
+        ) : requestRead.state === "error" ? (
+          <QueryErrorState
+            error={requestRead.error}
+            resource="the link request"
+            onRetry={() => void requestRead.refetch()}
+          />
         ) : (
           <Alert variant="warning">
             {request?.status === "other-user"

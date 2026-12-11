@@ -1,7 +1,11 @@
 import React from "react";
 import { AuthApi } from "@checkstack/auth-common";
 import type { ResourceType } from "@checkstack/common";
-import { usePluginClient, useQuery } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useGatedCustomQuery,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { ResourcePicker, type ResourcePage, type SelectedResource } from "@checkstack/ui";
 
 import { resourceNoun } from "./ResourceField.logic";
@@ -189,6 +193,9 @@ export async function resolveNamesInChunks({
  * resource). For rows that reference resources by id (a dependency's other
  * system), so a page never loads every resource just to name a few.
  */
+/** The procedures {@link useResourceNames} (and the scoped picker) read. */
+export const resourceNamesReads = [AuthApi.contract.pickResources] as const;
+
 export function useResourceNames({
   resourceType,
   ids,
@@ -198,7 +205,9 @@ export function useResourceNames({
 }): { names: ReadonlyMap<string, string>; isLoading: boolean } {
   const client = usePluginClient(AuthApi);
   const unique = [...new Set(ids)].toSorted();
-  const { data, isLoading } = useQuery({
+  const read = useGatedCustomQuery({
+    reads: client.pickResources.procedure,
+    gateInput: { resourceType, action: "read" },
     queryKey: ["auth", "resourceNames", resourceType, unique],
     enabled: unique.length > 0,
     queryFn: () =>
@@ -215,7 +224,11 @@ export function useResourceNames({
         },
       }),
   });
-  return { names: data ?? EMPTY_NAMES, isLoading: unique.length > 0 && isLoading };
+  // Names only label ids: without them (failed, denied) the ids show.
+  return {
+    names: readyData(read) ?? EMPTY_NAMES,
+    isLoading: unique.length > 0 && read.state === "loading",
+  };
 }
 
 const EMPTY_NAMES: ReadonlyMap<string, string> = new Map();

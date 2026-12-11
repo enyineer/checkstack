@@ -10,6 +10,7 @@ import {
   useDeclarePageSubjects,
   useGlobalScopeOptional,
   usePluginClient,
+  readyData,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
 import { PUBLIC_GATE, resolveRoute } from "@checkstack/common";
@@ -25,7 +26,7 @@ import {
   type SystemTabContext,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { TriageApi, triageContract } from "@checkstack/triage-common";
+import { TriageApi } from "@checkstack/triage-common";
 import { useProvenanceLock } from "@checkstack/gitops-frontend";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -34,6 +35,7 @@ import {
   Button,
   NotFound,
   PageLayout,
+  QueryErrorState,
   Skeleton,
   StatusGlyph,
   Tabs,
@@ -145,10 +147,13 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     entityId: system.id,
   });
 
-  const { data: situation } = catalogClient.getSystemSituation.useQuery({
+  const situationRead = catalogClient.getSystemSituation.useGatedQuery({
     systemId: system.id,
     environmentId,
   });
+  // Enrichment of the header, banner and tabs: without a ready situation they
+  // show no status (never "healthy"); a failed read is reported below.
+  const situation = readyData(situationRead);
   // The follow menu can narrow a follow to some of the system's environments.
   const followEnvironments = useMemo(
     () =>
@@ -161,9 +166,10 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
 
   // Systems > group > system: the first group by browse order (a system may
   // belong to several; the crumb names one stable choice).
-  const { data: groups } = catalogClient.listSystemGroups.useQuery({
-    systemId: system.id,
-  });
+  // A breadcrumb only: no ready groups = no group crumb.
+  const groups = readyData(
+    catalogClient.listSystemGroups.useGatedQuery({ systemId: system.id }),
+  );
   // The crumb links to the Systems list filtered to the group; further groups
   // show as a "+N" menu.
   const crumb = groupCrumb({
@@ -173,22 +179,20 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
   useBreadcrumbInsert({ crumbs: crumb ? [crumb] : [] });
 
   // Banner state comes from triage (PLAN D10), when the caller may read it.
-  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
-  const triageQuery = triageClient.getIssues.useQuery(
-    {
-      systemId: system.id,
-      environmentId,
-      includeAcknowledged: true,
-      includeSnoozed: true,
-    },
-    { enabled: triageRead.allowed },
-  );
-  const triageGroup = triageQuery.data?.groups.find(
+  // Gate-fused: a caller who may not read triage gets the situation status.
+  const triageRead = triageClient.getIssues.useGatedQuery({
+    systemId: system.id,
+    environmentId,
+    includeAcknowledged: true,
+    includeSnoozed: true,
+  });
+  const triageData = readyData(triageRead);
+  const triageGroup = triageData?.groups.find(
     (group) => group.systemId === system.id,
   );
-  const triageStatus = triageQuery.data
-    ? (triageGroup?.status ?? null)
-    : undefined;
+  // Undefined (no triage answer: denied, loading or failed) falls back to the
+  // situation status; never to "no issues".
+  const triageStatus = triageData ? (triageGroup?.status ?? null) : undefined;
   const status = resolveBannerStatus({
     triageStatus,
     situationStatus: situation?.status,
@@ -299,6 +303,20 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
       {hubTabs.probes}
       {hubActions.probes}
 
+      {situationRead.state === "error" && (
+        <QueryErrorState
+          error={situationRead.error}
+          resource="the system status"
+          onRetry={() => void situationRead.refetch()}
+        />
+      )}
+      {triageRead.state === "error" && (
+        <p className="text-sm text-muted-foreground" role="status">
+          Open issues could not be loaded, so the status reflects health checks
+          only.
+        </p>
+      )}
+
       {banner && (
         <SystemOutageBanner
           systemId={system.id}
@@ -331,7 +349,13 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
           <SystemOverviewTab
             system={system}
             environmentId={environmentId}
-            rail={<SystemRail system={system} situation={situation} now={now} />}
+            rail={
+              <SystemRail
+                system={system}
+                situationRead={situationRead}
+                now={now}
+              />
+            }
           />
         )}
         {activeTabId === SystemTabIds.settings && (
@@ -468,15 +492,11 @@ export const SystemHubPage: React.FC = () => {
   // system, so a team grant on a team-private system counts): a caller who
   // may not read it gets the standard access-denied page instead of a page of
   // failed queries.
-  const {
-    data: system,
-    isLoading,
-    allowed,
-    accessLoading,
-  } = catalogClient.getSystem.useGatedQuery(
+  const systemRead = catalogClient.getSystem.useGatedQuery(
     { systemId: systemId ?? "" },
     { enabled: !!systemId },
   );
+  const system = readyData(systemRead) ?? undefined;
   // Both route ids label their crumb with the system's name.
   useBreadcrumbLabel({
     routeId: catalogRoutes.routes.systemDetail.id,
@@ -486,14 +506,25 @@ export const SystemHubPage: React.FC = () => {
     routeId: catalogRoutes.routes.systemTab.id,
     label: system?.name,
   });
-  if (systemId && !accessLoading && !allowed) {
+  if (systemRead.state === "denied") {
     return (
       <PageLayout title="System">
         <AccessDenied message="You do not have access to this system." />
       </PageLayout>
     );
   }
-  if (!isLoading && !accessLoading && systemId && !system) {
+  if (systemRead.state === "error") {
+    return (
+      <PageLayout title="System">
+        <QueryErrorState
+          error={systemRead.error}
+          resource="this system"
+          onRetry={() => void systemRead.refetch()}
+        />
+      </PageLayout>
+    );
+  }
+  if (systemRead.state === "idle" || (systemRead.state === "ready" && !system)) {
     return (
       <PageLayout title="System">
         <NotFound message="This system doesn't exist or has been removed." />

@@ -1,4 +1,8 @@
-import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   PageLayout,
   Tabs,
@@ -37,11 +41,13 @@ export function MetricStreamDetailPage() {
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const streamQuery = client.getStream.useQuery(
+  const streamQuery = client.getStream.useGatedQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
-  const { data: stream, isLoading } = streamQuery;
+  // Title / breadcrumb label only; the body renders through QueryBoundary.
+  const stream = readyData(streamQuery);
+  const isLoading = streamQuery.state === "loading";
 
   useBreadcrumbLabel({
     routeId: metricstreamRoutes.routes.detail.id,

@@ -52,7 +52,7 @@ const PublicWallBody: React.FC = () => {
   const viewExtensions = useSlotExtensions(WallLinkViewSlot);
   const now = useNow({ intervalMs: 10_000 });
   const client = usePluginClient(TriageApi);
-  const query = client.getWallLinkSnapshot.useQuery(
+  const query = client.getWallLinkSnapshot.useGatedQuery(
     { token: token ?? "" },
     {
       enabled: token !== null,
@@ -75,20 +75,33 @@ const PublicWallBody: React.FC = () => {
       />
     );
   }
-  const data = query.data;
-  if (!data) {
-    return query.isError ? (
+  if (query.state === "denied") {
+    // Anonymous holds the public wall rule by default; an admin can revoke it
+    // to switch every wall link off at once.
+    return (
+      <WallMessage
+        title="Wall links are switched off"
+        detail="This server does not show walls shared by link right now. Ask the person who shared it."
+      />
+    );
+  }
+  if (query.state === "error") {
+    return (
       <WallMessage
         title="Wall unavailable"
         detail="The wall could not load. It retries on the next refresh."
       />
-    ) : (
+    );
+  }
+  if (query.state !== "ready") {
+    return (
       <div className="space-y-4">
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
     );
   }
+  const data = query.data;
   if (data.state === "unavailable") {
     return (
       <WallMessage

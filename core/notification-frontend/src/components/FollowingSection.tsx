@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
-import { Badge, LoadingSpinner, SettingsSection } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { Badge, LoadingSpinner, QueryBoundary, SettingsSection } from "@checkstack/ui";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   FOLLOW_EVERYTHING,
   NotificationApi,
@@ -25,17 +25,21 @@ const IMPORTANCE_TEXT: Record<MyFollow["minImportance"], string> = {
  */
 export const FollowingSection = () => {
   const client = usePluginClient(NotificationApi);
-  const { data: follows = [], isLoading } = client.listMyFollows.useQuery();
-  const { data: alertTypes = [] } = client.listAlertTypes.useQuery(undefined, {
-    staleTime: 5 * 60_000,
-  });
+  const followsRead = client.listMyFollows.useGatedQuery();
+  // Badge labels only: unreadable alert types show their raw id.
+  const alertTypes = readyData(
+    client.listAlertTypes.useGatedQuery(undefined, { staleTime: 5 * 60_000 }),
+  );
   const titleOf = useMemo(
-    () => new Map(alertTypes.map((t) => [t.alertTypeId, t.title])),
+    () => new Map((alertTypes ?? []).map((t) => [t.alertTypeId, t.title])),
     [alertTypes],
   );
-  const groups = useMemo(() => groupFollows(follows), [follows]);
+  // Rendered inside the QueryBoundary below, which handles every other state.
+  const follows = readyData(followsRead);
+  const groups = useMemo(() => groupFollows(follows ?? []), [follows]);
   const subjects = useMemo(
-    () => follows.map((f) => ({ targetTypeId: f.targetTypeId, resourceKey: f.resourceKey })),
+    () =>
+      (follows ?? []).map((f) => ({ targetTypeId: f.targetTypeId, resourceKey: f.resourceKey })),
     [follows],
   );
 
@@ -62,14 +66,18 @@ export const FollowingSection = () => {
         title="Following"
         description="What you follow or muted. A muted alert stops reaching you from that item, even through a group you follow. Open an item, or change it from its bell."
       >
-        {isLoading ? (
-          <LoadingSpinner />
-        ) : follows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            You do not follow anything yet. Use the Follow button on a system, group, incident or
-            any other page.
-          </p>
-        ) : (
+        <QueryBoundary
+          query={followsRead}
+          resource="what you follow"
+          loading={<LoadingSpinner />}
+          empty={
+            <p className="text-sm text-muted-foreground">
+              You do not follow anything yet. Use the Follow button on a system, group, incident or
+              any other page.
+            </p>
+          }
+        >
+          {() => (
           <FollowStatesProvider items={subjects}>
             <div className="space-y-6">
               {groups.map(({ heading, follows: list }) => (
@@ -84,7 +92,8 @@ export const FollowingSection = () => {
               ))}
             </div>
           </FollowStatesProvider>
-        )}
+          )}
+        </QueryBoundary>
       </SettingsSection>
     </div>
   );

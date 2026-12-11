@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   ChartCard,
@@ -56,6 +56,39 @@ const TOP_PATTERNS = 10;
 type PatternRow = { pattern: LogPattern; share: number };
 
 /**
+ * Filter choices: every readable log stream and system. They load lazily: the
+ * stream list only while the user picks a stream (chips and table cells take
+ * names from the streams the reads covered), the system list while picking
+ * one or when the URL already holds one (its chip needs the name). The default
+ * view loads neither list. Picker options only: an unread list offers no
+ * choices, it never renders an empty state.
+ */
+function useFilterOptionLists({
+  filters,
+  pickerKey,
+}: {
+  filters: SignalsExplorerTabContext["filters"];
+  pickerKey: SignalsExplorerTabContext["pickerKey"];
+}) {
+  const client = usePluginClient(LogstreamApi);
+  const catalogClient = usePluginClient(CatalogApi);
+  const streams = client.listStreams.useGatedQuery(undefined, {
+    enabled: pickerKey === "stream",
+  });
+  const systems = catalogClient.listSystems.useGatedQuery(
+    {},
+    {
+      enabled: needsFilterOptions({
+        filters,
+        pickerKey,
+        filterKey: "system",
+      }),
+    },
+  );
+  return { streamList: readyData(streams), systemList: readyData(systems) };
+}
+
+/**
  * Logs tab of the Signals explorer: line volume by severity, the top patterns
  * and the matching lines, across every log stream in scope.
  */
@@ -71,7 +104,6 @@ export function LogsSignalsTab({
   buildHref,
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(LogstreamApi);
-  const catalogClient = usePluginClient(CatalogApi);
   // One verdict for the whole tab (never per row): may the caller create a
   // health check AND manage at least one system to attach it to?
   const canCreateAlert = useCanCreatePatternAlert();
@@ -90,36 +122,24 @@ export function LogsSignalsTab({
     [filters, environmentId, from, to],
   );
 
-  const buckets = client.getSeverityBucketsAcrossStreams.useQuery(
+  const buckets = client.getSeverityBucketsAcrossStreams.useGatedQuery(
     { ...scope, from: new Date(from), to: new Date(to) },
     { placeholderData: (previous) => previous },
   );
-  const patterns = client.listPatternsAcrossStreams.useQuery(
+  const patterns = client.listPatternsAcrossStreams.useGatedQuery(
     { ...scope, limit: TOP_PATTERNS },
     { placeholderData: (previous) => previous },
   );
-  const search = client.searchEventsAcrossStreams.useQuery(searchInput, {
+  const search = client.searchEventsAcrossStreams.useGatedQuery(searchInput, {
     placeholderData: (previous) => previous,
   });
+  const searchData = readyData(search);
+  const patternsData = readyData(patterns);
 
-  // Filter choices: every readable log stream and system.
-  // Choices load lazily: the stream list only while the user picks a stream
-  // (chips and table cells take names from the streams the reads covered),
-  // the system list while picking one or when the URL already holds one (its
-  // chip needs the name). The default view loads neither list.
-  const { data: streamList } = client.listStreams.useQuery(undefined, {
-    enabled: pickerKey === "stream",
+  const { streamList, systemList } = useFilterOptionLists({
+    filters,
+    pickerKey,
   });
-  const { data: systemList } = catalogClient.listSystems.useQuery(
-    {},
-    {
-      enabled: needsFilterOptions({
-        filters,
-        pickerKey,
-        filterKey: "system",
-      }),
-    },
-  );
   // The stream picker offers the streams of the selected environment plus
   // the streams with no environment.
   const listedStreams = useMemo(
@@ -136,24 +156,24 @@ export function LogsSignalsTab({
     () => ({
       stream: mergeStreamOptions({
         listed: listedStreams,
-        covered: search.data?.streams,
+        covered: searchData?.streams,
       }),
       system: (systemList?.systems ?? []).map((system) => ({
         value: system.id,
         label: system.name,
       })),
-      pattern: (patterns.data?.patterns ?? []).map((pattern) => ({
+      pattern: (patternsData?.patterns ?? []).map((pattern) => ({
         value: pattern.id,
         label: pattern.template,
       })),
     }),
-    [listedStreams, search.data, systemList, patterns.data],
+    [listedStreams, searchData, systemList, patternsData],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 
   const coveredStreamIds = useMemo(
-    () => (search.data?.streams ?? []).map((stream) => stream.id),
-    [search.data],
+    () => (searchData?.streams ?? []).map((stream) => stream.id),
+    [searchData],
   );
   useEffect(() => {
     const href = logsOpenAsQueryHref({ filters, coveredStreamIds });
@@ -174,13 +194,13 @@ export function LogsSignalsTab({
   const events = useMemo(
     () =>
       mergeOlderEvents({
-        current: search.data?.events ?? [],
+        current: searchData?.events ?? [],
         incoming: olderPages,
       }),
-    [search.data, olderPages],
+    [searchData, olderPages],
   );
   const cursor =
-    olderPages.length > 0 ? olderCursor : (search.data?.nextCursor ?? null);
+    olderPages.length > 0 ? olderCursor : (searchData?.nextCursor ?? null);
 
   const loadOlder = async () => {
     if (loadingOlder || !cursor) return;
@@ -199,33 +219,34 @@ export function LogsSignalsTab({
     }
   };
 
+  const bucketsData = readyData(buckets);
   const stacked = useMemo(
     () =>
-      buckets.data
+      bucketsData
         ? toStackedBuckets({
-            points: buckets.data.points,
-            grain: buckets.data.grain,
+            points: bucketsData.points,
+            grain: bucketsData.grain,
           })
         : [],
-    [buckets.data],
+    [bucketsData],
   );
   const patternRows = useMemo(
     () =>
       topPatternRows({
-        patterns: patterns.data?.patterns ?? [],
+        patterns: patternsData?.patterns ?? [],
         limit: TOP_PATTERNS,
       }),
-    [patterns.data],
+    [patternsData],
   );
   const patternTemplates = useMemo(
     () =>
       new Map(
-        (patterns.data?.patterns ?? []).map((pattern) => [
+        (patternsData?.patterns ?? []).map((pattern) => [
           pattern.id,
           pattern.template,
         ]),
       ),
-    [patterns.data],
+    [patternsData],
   );
   const streamNames = useMemo(
     () => new Map((options.stream ?? []).map((o) => [o.value, o.label])),
@@ -296,7 +317,7 @@ export function LogsSignalsTab({
   ];
 
   const selectedPattern = filters.pattern
-    ? (patterns.data?.patterns ?? []).find(
+    ? (patternsData?.patterns ?? []).find(
         (pattern) => pattern.id === filters.pattern,
       )
     : undefined;
@@ -308,7 +329,9 @@ export function LogsSignalsTab({
     [events, filters.pattern],
   );
 
-  if (search.isError) {
+  // A caller who may not search logs gets no tab body at all.
+  if (search.state === "denied") return null;
+  if (search.state === "error") {
     return (
       <QueryErrorState
         error={search.error}
@@ -320,14 +343,24 @@ export function LogsSignalsTab({
 
   return (
     <div className="space-y-4">
-      {search.data && <SignalsScopeNotice scope={search.data} />}
+      {searchData && <SignalsScopeNotice scope={searchData} />}
 
       <ChartCard title="Lines over time">
-        {buckets.isLoading ? (
+        {buckets.state === "loading" ? (
           <Skeleton variant="chart" />
-        ) : stacked.length === 0 ? (
+        ) : buckets.state === "error" ? (
+          <QueryErrorState
+            error={buckets.error}
+            resource="log volume"
+            onRetry={() => void buckets.refetch()}
+          />
+        ) : buckets.state === "ready" ? stacked.length === 0 ? (
           <EmptyState
-            title="No log volume in this range"
+            title={
+              buckets.scope === "visible"
+                ? "No log volume you can see in this range"
+                : "No log volume in this range"
+            }
             description="Widen the time range or loosen a filter."
             footprint="chart"
           />
@@ -338,9 +371,14 @@ export function LogsSignalsTab({
             toneLabels={SEVERITY_STACK_LABELS}
             height={140}
           />
-        )}
+        ) : null}
       </ChartCard>
 
+      {patterns.state === "error" && !filters.pattern && (
+        <p className="text-sm text-muted-foreground">
+          Top patterns could not be loaded.
+        </p>
+      )}
       {patternRows.length > 0 && !filters.pattern && (
         <section aria-label="Top patterns" className="space-y-2">
           <h2 className="text-sm font-bold text-foreground">Top patterns</h2>
@@ -360,16 +398,14 @@ export function LogsSignalsTab({
       >
         <section aria-label="Log lines" className="min-w-0 space-y-2">
           <h2 className="text-sm font-bold text-foreground">Lines</h2>
-          {search.isLoading ? (
-            <div className="space-y-2" aria-busy="true">
-              <Skeleton variant="row" />
-              <Skeleton variant="row" />
-              <Skeleton variant="row" />
-            </div>
-          ) : events.length === 0 ? (
+          {search.state === "ready" ? events.length === 0 ? (
             <EmptyState
               icon={<ScrollText className="h-8 w-8" />}
-              title="No matching logs"
+              title={
+                search.scope === "visible"
+                  ? "No matching logs you can see"
+                  : "No matching logs"
+              }
               description="No log lines match these filters in the selected range."
             />
           ) : (
@@ -422,6 +458,12 @@ export function LogsSignalsTab({
                 )}
               </div>
             </>
+          ) : (
+            <div className="space-y-2" aria-busy="true">
+              <Skeleton variant="row" />
+              <Skeleton variant="row" />
+              <Skeleton variant="row" />
+            </div>
           )}
         </section>
         {selectedPattern && (

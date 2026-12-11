@@ -9,6 +9,7 @@ import {
   Settings,
 } from "lucide-react";
 import {
+  readyData,
   useApi,
   ExtensionSlot,
   usePluginClient,
@@ -47,8 +48,6 @@ import { useAccessRules } from "../hooks/useAccessRules";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { AuthLandingCard } from "./AuthLandingCard";
-import { useQuery } from "@checkstack/frontend-api";
-import { credentialAccountQueryKey } from "../lib/credential-account.logic";
 import { safeReturnPath } from "./return-to.logic";
 
 export const LoginPage = () => {
@@ -64,13 +63,19 @@ export const LoginPage = () => {
   const navigate = useNavigate();
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
-  const { strategies, loading: strategiesLoading } = useEnabledStrategies();
+  const {
+    strategies,
+    loading: strategiesLoading,
+    error: strategiesError,
+  } = useEnabledStrategies();
   const toast = useToast();
   const { isLowPower } = usePerformance();
 
-  // Query: Registration status
-  const { data: registrationData } = authClient.getRegistrationStatus.useQuery(
-    {},
+  // Query: Registration status. Only decides whether to offer the sign-up
+  // link; until it is read (or when it fails) the link stays (the register
+  // page itself checks again).
+  const registrationData = readyData(
+    authClient.getRegistrationStatus.useGatedQuery({}),
   );
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
@@ -214,6 +219,33 @@ export const LoginPage = () => {
                 )}
               />
             </div>
+          </CardContent>
+        </AuthLandingCard>
+      </div>
+    );
+  }
+
+  // The sign-in methods could not be read: never claim none are enabled.
+  if (strategiesError) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center">
+        <AuthLandingCard>
+          <CardHeader className="flex flex-col space-y-1 items-center">
+            <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
+              <Lock className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <CardTitle as="h1">Sign in to your account</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Alert variant="error">
+              <AlertIcon>
+                <AlertCircle className="h-4 w-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Sign-in methods could not be loaded</AlertTitle>
+                <AlertDescription>{strategiesError.message}</AlertDescription>
+              </AlertContent>
+            </Alert>
           </CardContent>
         </AuthLandingCard>
       </div>
@@ -491,21 +523,20 @@ export const LoginNavbarAction = () => {
   const { accessRules, loading: accessRulesLoading } = useAccessRules();
   const { isLowPower } = usePerformance();
   const userId = session?.user?.id;
-  // A cached query, not an effect: the effect re-ran on every remount (the
+  // A cached read, not an effect: the effect re-ran on every remount (the
   // app's remount when the auth plugin loads, StrictMode), so each page load
-  // listed the accounts twice (UX re-check M13).
-  const credentialQuery = useQuery({
-    queryKey: credentialAccountQueryKey({ userId }),
-    queryFn: async () => {
-      const result = await getAuthClientLazy().listAccounts();
-      return (result.data ?? []).some(
-        (account) => account.providerId === "credential",
-      );
-    },
-    enabled: userId !== undefined,
-  });
-  const hasCredentialAccount = credentialQuery.data ?? false;
-  const credentialLoading = userId !== undefined && credentialQuery.isPending;
+  // listed the accounts twice (UX re-check M13). The profile read (shared with
+  // the profile page) says whether the user has a password account; it only
+  // decides whether "Change password" is offered, so a failed read hides it.
+  const authClient = usePluginClient(AuthApi);
+  const profileRead = authClient.getCurrentUserProfile.useGatedQuery(
+    {},
+    { enabled: userId !== undefined },
+  );
+  const hasCredentialAccount =
+    readyData(profileRead)?.hasCredentialAccount ?? false;
+  const credentialLoading =
+    userId !== undefined && profileRead.state === "loading";
 
   if (isPending || accessRulesLoading || credentialLoading) {
     return (

@@ -6,6 +6,8 @@ import {
 } from "@checkstack/frontend-api";
 import { PUBLIC_GATE } from "@checkstack/common";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
+import { AuthApi } from "@checkstack/auth-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { WallDashboardPicker } from "./components/WallDashboardPicker";
 import { dashboardsSystemHubExtensions } from "./system-hub";
 import { dashboardsIndexGate } from "./gates";
@@ -74,6 +76,7 @@ export default createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "landing-stat",
       metadata: { routeIds: ["dashboards.list"] },
+      reads: [dashboardsContract.listDashboards],
       load: () =>
         import("./components/DashboardsLandingStat").then((m) => ({
           default: m.DashboardsLandingStat,
@@ -85,6 +88,23 @@ export default createFrontendPlugin({
     ext.slot(HomeSectionSlot, {
       id: "pinned-dashboards",
       metadata: { id: "pinned-dashboards", order: 100 },
+      // The pins (signed-in only) are the section; the list feeds the picker,
+      // each pinned grid reads its dashboard and the settings its roles.
+      reads: [dashboardsContract.getHomePins],
+      // The grid's settings dialog (sharing, team access) reads auth and
+      // catalog data; none of it gates the section.
+      optionalReads: [
+        dashboardsContract.listDashboards,
+        dashboardsContract.getDashboard,
+        dashboardsContract.getPublicAccessGaps,
+        CatalogApi.contract.listSystems,
+        AuthApi.contract.getRoles,
+        AuthApi.contract.canManageObjectAccess,
+        AuthApi.contract.explainAccess,
+        AuthApi.contract.getMyTeams,
+        AuthApi.contract.getTeams,
+        AuthApi.contract.listObjectRelations,
+      ],
       load: () =>
         import("./components/PinnedDashboardsSection").then((m) => ({
           default: m.PinnedDashboardsSection,
@@ -94,6 +114,9 @@ export default createFrontendPlugin({
     // renderer of the anonymous wall page (triage owns the slot).
     ext.slot(WallLinkViewSlot, {
       id: "wall-link-view",
+      // Only the create dialog's picker lists dashboards; the anonymous wall
+      // renderer reads none, so it must not be gated on the list.
+      optionalReads: [dashboardsContract.listDashboards],
       metadata: {
         view: "dashboard",
         label: "Dashboard",

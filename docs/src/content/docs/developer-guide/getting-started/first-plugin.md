@@ -191,13 +191,14 @@ import { WidgetApi, widgetMessages } from "../../common";
 export const WidgetListPage = () => {
   const client = usePluginClient(WidgetApi);
   const t = useText();
-  const { data: count } = client.countItems.useQuery({});
+  // A gated read: `data` exists only once `state === "ready"`.
+  const count = client.countItems.useGatedQuery({});
   // ...
   return (
     <PageLayout title={t(widgetMessages.widgets)}>
-      {count && (
+      {count.state === "ready" && (
         <p className="text-sm text-muted-foreground">
-          {t(widgetMessages.total)}: {count.total}
+          {t(widgetMessages.total)}: {count.data.total}
         </p>
       )}
       {/* the item cards */}

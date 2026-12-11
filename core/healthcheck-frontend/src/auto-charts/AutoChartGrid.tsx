@@ -15,6 +15,7 @@ import {
   GraduatedScale,
   HeartbeatStrip,
   KpiValue,
+  QueryErrorState,
   Skeleton,
   StackedTimeline,
   StatTile,
@@ -29,7 +30,7 @@ import {
   computeAssertionKey,
   type CollectorConfigEntry,
 } from "@checkstack/healthcheck-common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   RESULT_VERDICT_WORD,
   flattenAssertionSet,
@@ -51,6 +52,8 @@ import {
 import { BaselineChipStack } from "./BaselineChips";
 import { labelForAssertionKey } from "../components/assertion-display.logic";
 
+const EMPTY_BASELINES: AnomalyBaselineDto[] = [];
+
 interface AutoChartGridProps {
   context: HealthCheckDiagramSlotContext;
 }
@@ -60,19 +63,30 @@ interface AutoChartGridProps {
  * first, then one group per discovered collector instance.
  */
 export function AutoChartGrid({ context }: AutoChartGridProps) {
-  const { schemas, loading } = useStrategySchemas(context.strategyId);
+  const {
+    schemas,
+    loading,
+    error: schemasError,
+    refetch: refetchSchemas,
+  } = useStrategySchemas(context.strategyId);
   const anomalyClient = usePluginClient(AnomalyApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useGatedQuery({
-    systemId: context.systemId,
-    configurationId: context.configurationId,
-  });
+  // `readyData`: the Expected band is an overlay; tiles render without it.
+  const baselines =
+    readyData(
+      anomalyClient.getAnomalyBaselines.useGatedQuery({
+        systemId: context.systemId,
+        configurationId: context.configurationId,
+      }),
+    ) ?? EMPTY_BASELINES;
   // The configuration's CURRENT assertions seed the assertion tiles so a
   // freshly-added assertion shows up before any data exists. Readers without
   // configuration access simply get the historical series (retry: false —
   // a 403 is a valid answer, not a transient failure).
-  const { data: configurationsData } =
-    healthCheckClient.getConfigurations.useQuery({}, { retry: false });
+  // `readyData`: the seed is optional; the historical series render without it.
+  const configurationsData = readyData(
+    healthCheckClient.getConfigurations.useGatedQuery({}, { retry: false }),
+  );
   const configEntries: CollectorConfigEntry[] =
     configurationsData?.configurations.find(
       (c) => c.id === context.configurationId,
@@ -85,6 +99,16 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
         <Skeleton variant="card" />
         <Skeleton variant="card" />
       </div>
+    );
+  }
+
+  if (schemasError) {
+    return (
+      <QueryErrorState
+        error={schemasError}
+        onRetry={refetchSchemas}
+        resource="chart schemas"
+      />
     );
   }
 

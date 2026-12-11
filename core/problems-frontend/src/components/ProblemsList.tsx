@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, type ReadScope } from "@checkstack/frontend-api";
 import {
   ProblemsApi,
   type ProblemState,
@@ -34,7 +34,11 @@ export interface ProblemsListProps {
   kindIds?: string[];
   /** Rows to show (max 200). */
   limit?: number;
-  /** Shown when nothing matches. */
+  /**
+   * Shown when nothing matches. When the read is filtered to what the caller
+   * may see (scope `visible`) it is suffixed "you can see": an empty filtered
+   * list is never a global all-clear.
+   */
   emptyTitle?: string;
   emptyDescription?: string;
   /**
@@ -64,7 +68,7 @@ export function ProblemsList({
   emptyVariant = "state",
 }: ProblemsListProps) {
   const client = usePluginClient(ProblemsApi);
-  const { data, isLoading, isError } = client.listProblems.useQuery({
+  const read = client.listProblems.useGatedQuery({
     limit,
     offset: 0,
     ...(systemIds ? { systemIds } : {}),
@@ -73,21 +77,25 @@ export function ProblemsList({
     ...(kindIds ? { kindIds } : {}),
   });
 
-  if (isLoading) return <LoadingSpinner />;
+  // A caller who may not read problems (a guest) gets no list at all.
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "loading") return <LoadingSpinner />;
   // A failed read is not "nothing is wrong": never render the empty state for it.
-  if (isError) {
+  if (read.state === "error") {
     return (
       <p className="text-sm text-muted-foreground" role="status">
         Problems could not be loaded.
       </p>
     );
   }
-  const problems = data?.problems ?? [];
+  const data = read.data;
+  const problems = data.problems;
   if (problems.length === 0) {
+    const title = scopedEmptyTitle({ title: emptyTitle, scope: read.scope });
     if (emptyVariant === "line") {
-      return <p className="text-sm text-muted-foreground">{emptyTitle}.</p>;
+      return <p className="text-sm text-muted-foreground">{title}.</p>;
     }
-    return <EmptyState title={emptyTitle} description={emptyDescription} />;
+    return <EmptyState title={title} description={emptyDescription} />;
   }
   return (
     <Card className="divide-y divide-border bg-card p-0" data-testid="problems-list">
@@ -98,13 +106,28 @@ export function ProblemsList({
           showAllEnvironments={typeof environmentId === "string" && problem.environmentId === null}
         />
       ))}
-      {data && data.total > problems.length && (
+      {data.total > problems.length && (
         <p className="px-4 py-2 text-xs text-muted-foreground">
           Showing {problems.length} of {data.total}.
         </p>
       )}
     </Card>
   );
+}
+
+/**
+ * PURE: the empty headline worded with the read's scope: "No open problems"
+ * for a caller who sees everything, "No open problems you can see" when the
+ * result is filtered to the caller's grants.
+ */
+export function scopedEmptyTitle({
+  title,
+  scope,
+}: {
+  title: string;
+  scope: ReadScope;
+}): string {
+  return scope === "visible" ? `${title} you can see` : title;
 }
 
 function ProblemRow({

@@ -1,14 +1,18 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   AnnouncementApi,
   announcementSeverityToKind,
   type Announcement,
 } from "@checkstack/announcement-common";
 import {
-  MarkdownBlock,
-  StatusBadge,
   cn,
+  MarkdownBlock,
+  QueryErrorState,
+  StatusBadge,
   statusKindStyles,
   usePerformance,
 } from "@checkstack/ui";
@@ -146,20 +150,34 @@ export const DashboardAnnouncements: React.FC<{
   // so the cached read stays fresh. It does not refetch on every mount: the app
   // remounts once when the auth plugin replaces the access placeholder, and
   // refetching on mount sent this read a second time on every page load.
-  const { data, isLoading } = announcementClient.getActiveAnnouncements.useQuery(
+  const announcementsRead = announcementClient.getActiveAnnouncements.useGatedQuery(
     { includeDismissed: true },
   );
+  const announcements = readyData(announcementsRead)?.announcements;
 
   const dashboardAnnouncements = React.useMemo(() => {
-    if (!data?.announcements) return [];
+    if (!announcements) return [];
 
     return selectCardAnnouncements({
-      announcements: data.announcements,
+      announcements,
       skipShownAsBanner,
     });
-  }, [data?.announcements, skipShownAsBanner]);
+  }, [announcements, skipShownAsBanner]);
 
-  if (isLoading || dashboardAnnouncements.length === 0) {
+  // A failed read must not look like "no announcements": an operator may have
+  // posted a critical one, so say it could not be loaded.
+  if (announcementsRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={announcementsRead.error}
+        resource="announcements"
+        onRetry={() => void announcementsRead.refetch()}
+      />
+    );
+  }
+
+  // Denied, loading or none to show: the section does not show up.
+  if (announcementsRead.state !== "ready" || dashboardAnnouncements.length === 0) {
     return <></>;
   }
 

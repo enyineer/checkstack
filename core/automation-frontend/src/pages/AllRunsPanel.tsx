@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router";
 import { History, ArrowUpRight } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
   automationRoutes,
@@ -52,30 +52,30 @@ export const AllRunsPanel: React.FC = () => {
   });
   const [limit, setLimit] = React.useState(RUNS_PAGE_SIZE);
 
-  const runsQuery = client.listRuns.useQuery({
+  const runsQuery = client.listRuns.useGatedQuery({
     limit,
     offset: 0,
     ...(statusFilter === undefined ? {} : { status: statusFilter }),
   });
   // Same input as the Automations tab's unfiltered list, so the two share one
   // cache entry. Names only: a run of a deleted automation (or one past the
-  // first 100) shows its short id instead.
-  const automationsQuery = client.listAutomations.useQuery({
-    limit: 100,
-    offset: 0,
-  });
+  // first 100), or every run when the list cannot be read, shows its short id
+  // instead. Labels only: never the runs' empty state.
+  const automationsData = readyData(
+    client.listAutomations.useGatedQuery({ limit: 100, offset: 0 }),
+  );
   const automationNames = React.useMemo(
     () =>
-      new Map(
-        (automationsQuery.data?.items ?? []).map((a) => [a.id, a.name]),
-      ),
-    [automationsQuery.data],
+      new Map((automationsData?.items ?? []).map((a) => [a.id, a.name])),
+    [automationsData],
   );
   const automationName = (id: string) =>
     automationNames.get(id) ?? `Automation ${id.slice(0, 8)}`;
 
-  const runs = runsQuery.data?.items ?? [];
-  const total = runsQuery.data?.total ?? 0;
+  // Paging footer only; the table renders inside the QueryBoundary below.
+  const runsData = readyData(runsQuery);
+  const runs = runsData?.items ?? [];
+  const total = runsData?.total ?? 0;
   const more = nextRunsLimit({ limit, total });
 
   const openRun = (run: AutomationRun) =>
@@ -162,12 +162,13 @@ export const AllRunsPanel: React.FC = () => {
       <CardContent className="p-0">
         <QueryBoundary
           query={runsQuery}
+          resource="runs"
           loading={<div className="p-6">
             <LoadingSpinner />
           </div>}
         >
-          {() => (<DataTable
-            data={runs}
+          {(data) => (<DataTable
+            data={data.items}
             columns={columns}
             getRowId={(run) => run.id}
             filters={filters.state}
@@ -179,7 +180,11 @@ export const AllRunsPanel: React.FC = () => {
               filters.active ? undefined : (
                 <EmptyState
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
-                  title="No runs yet"
+                  title={
+                    runsQuery.state === "ready" && runsQuery.scope === "visible"
+                      ? "No runs you can see"
+                      : "No runs yet"
+                  }
                   description="Runs appear here when an automation's trigger fires or someone runs it manually."
                 />
               )

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   ChartCard,
   EmptyState,
@@ -57,10 +57,11 @@ function StreamMetricChart({
     () => ({ start: new Date(from), end: new Date(to) }),
     [from, to],
   );
-  const { data, isLoading } = client.getMetricBuckets.useQuery(
+  const bucketsRead = client.getMetricBuckets.useGatedQuery(
     { streamId, metricName, from: range.start, to: range.end },
     { placeholderData: (previous) => previous },
   );
+  const data = readyData(bucketsRead);
   const series = useMemo(() => {
     const build = (field: "avg" | "max", label: string): TimeSeries => ({
       id: field,
@@ -78,11 +79,18 @@ function StreamMetricChart({
     return { avg: build("avg", "Average"), max: build("max", "Max") };
   }, [data, range]);
 
+  // A caller who may not read this stream's buckets gets no chart at all.
+  if (bucketsRead.state === "denied") return null;
+
   return (
     <ChartCard title={`${metricName} - ${streamName}`}>
-      {isLoading ? (
-        <Skeleton variant="chart" />
-      ) : hasMetricSamples(series.avg.points) ? (
+      {bucketsRead.state === "error" ? (
+        <QueryErrorState
+          error={bucketsRead.error}
+          resource="metric samples"
+          onRetry={() => void bucketsRead.refetch()}
+        />
+      ) : bucketsRead.state === "ready" ? hasMetricSamples(series.avg.points) ? (
         <>
           <TimeSeriesChart
             primary={series.avg}
@@ -108,6 +116,8 @@ function StreamMetricChart({
           description="Widen the time range, or check that the source is sending."
           footprint="chart"
         />
+      ) : (
+        <Skeleton variant="chart" />
       )}
     </ChartCard>
   );
@@ -132,13 +142,15 @@ export function MetricsSignalsTab({
   const scope = useMemo(() => toMetricStreamScope({ filters, environmentId }),
     [filters, environmentId],);
 
-  const names = client.listMetricNamesAcrossStreams.useQuery(
+  const names = client.listMetricNamesAcrossStreams.useGatedQuery(
     { ...scope, ...(filters.q ? { query: filters.q } : {}) },
     { placeholderData: (previous) => previous },
   );
+  // Filter options / grouping input; the list itself handles every state below.
+  const namesData = readyData(names);
   const groups = useMemo(
-    () => groupMetricNames({ names: names.data?.names ?? [] }),
-    [names.data],
+    () => groupMetricNames({ names: namesData?.names ?? [] }),
+    [namesData],
   );
   const selected = groups.find((group) => group.name === filters.metric);
 
@@ -146,18 +158,23 @@ export function MetricsSignalsTab({
   // (chips and table cells take names from the streams the reads covered),
   // the system list while picking one or when the URL already holds one (its
   // chip needs the name). The default view loads neither list.
-  const { data: streamList } = client.listStreams.useQuery(undefined, {
-    enabled: pickerKey === "stream",
-  });
-  const { data: systemList } = catalogClient.listSystems.useQuery(
-    {},
-    {
-      enabled: needsFilterOptions({
-        filters,
-        pickerKey,
-        filterKey: "system",
-      }),
-    },
+  // Picker options: a failed or denied list just offers fewer choices.
+  const streamList = readyData(
+    client.listStreams.useGatedQuery(undefined, {
+      enabled: pickerKey === "stream",
+    }),
+  );
+  const systemList = readyData(
+    catalogClient.listSystems.useGatedQuery(
+      {},
+      {
+        enabled: needsFilterOptions({
+          filters,
+          pickerKey,
+          filterKey: "system",
+        }),
+      },
+    ),
   );
   // The stream picker offers the streams of the selected environment plus
   // the streams with no environment.
@@ -175,7 +192,7 @@ export function MetricsSignalsTab({
     () => ({
       stream: mergeStreamOptions({
         listed: listedStreams,
-        covered: names.data?.streams,
+        covered: namesData?.streams,
       }),
       system: (systemList?.systems ?? []).map((system) => ({
         value: system.id,
@@ -183,7 +200,7 @@ export function MetricsSignalsTab({
       })),
       metric: groups.map((group) => ({ value: group.name, label: group.name })),
     }),
-    [listedStreams, names.data, systemList, groups],
+    [listedStreams, namesData, systemList, groups],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
 
@@ -199,7 +216,7 @@ export function MetricsSignalsTab({
   const traceHref = (traceId: string) =>
     buildHref({ kind: "traces", filters: { trace: traceId } });
 
-  if (names.isError) {
+  if (names.state === "error") {
     return (
       <QueryErrorState
         error={names.error}
@@ -208,16 +225,17 @@ export function MetricsSignalsTab({
       />
     );
   }
+  if (names.state === "denied" || names.state === "idle") return null;
 
   return (
     <div className="space-y-4">
-      {names.data && <SignalsScopeNotice scope={names.data} />}
+      {names.state === "ready" && <SignalsScopeNotice scope={names.data} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
         <section
           aria-label="Metrics"
           className="max-h-[70vh] overflow-y-auto rounded-md border border-border bg-card"
         >
-          {names.isLoading ? (
+          {names.state === "loading" ? (
             <div className="space-y-2 p-2" aria-busy="true">
               <Skeleton variant="row" />
               <Skeleton variant="row" />

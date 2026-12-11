@@ -1,11 +1,13 @@
 import React from "react";
-import { cn } from "@checkstack/ui";
+import { Button, cn } from "@checkstack/ui";
 import { Search } from "lucide-react";
 
 interface PaletteEmptyStateProps {
   message: string;
   /** When true, the framed icon stays static (no pulse) per the performance rule. */
   isLowPower: boolean;
+  /** Shows a Retry button (a failed search, not an empty one). */
+  onRetry?: () => void;
 }
 
 /**
@@ -18,6 +20,7 @@ interface PaletteEmptyStateProps {
 export const PaletteEmptyState: React.FC<PaletteEmptyStateProps> = ({
   message,
   isLowPower,
+  onRetry,
 }) => {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
@@ -30,6 +33,11 @@ export const PaletteEmptyState: React.FC<PaletteEmptyStateProps> = ({
         <Search className="size-5 text-muted-foreground/70" />
       </span>
       <p className="text-sm text-muted-foreground">{message}</p>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { TriageApi } from "@checkstack/triage-common";
 
@@ -9,20 +9,25 @@ import { TriageApi } from "@checkstack/triage-common";
  * another device, after a refetch) reaches all of them.
  *
  * `isLoading` is true only while the answer is on its way (never for an
- * anonymous visitor, whose query is disabled), so callers can render a
- * neutral state instead of a wrong one.
+ * anonymous visitor, who may not read preferences), so callers can render a
+ * neutral state instead of a wrong one. A denied or failed read has no
+ * preferences: the server then picks the default scope (a neutral fallback).
  */
 export function useHomePreferences() {
   const authApi = useApi(authApiRef);
   const { data: session } = authApi.useSession();
   const userId = session?.user?.id;
   const client = usePluginClient(TriageApi);
-  const query = client.getHomePreferences.useQuery(undefined, {
+  const query = client.getHomePreferences.useGatedQuery({}, {
     enabled: !!userId,
     // Changes here go through `setHomePreferences`, which invalidates the
     // plugin's queries; the minute lets a change made on another device show
     // up on the next window focus.
     staleTime: 60_000,
   });
-  return { userId, preferences: query.data, isLoading: query.isLoading };
+  return {
+    userId,
+    preferences: readyData(query),
+    isLoading: query.state === "loading",
+  };
 }

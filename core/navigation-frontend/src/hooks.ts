@@ -1,11 +1,12 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import {
+  type AppRoute,
   matchRouteId,
   pluginRegistry,
+  readyData,
   useApi,
   usePluginClient,
-  type AppRoute,
 } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { NavigationApi, type NavTarget } from "@checkstack/navigation-common";
@@ -43,14 +44,16 @@ export function useCurrentTarget(): NavTarget | undefined {
 export function useStarred() {
   const signedIn = useSignedIn();
   const client = usePluginClient(NavigationApi);
-  const query = client.listStarred.useQuery(undefined, { enabled: signedIn });
-  return { items: signedIn ? (query.data ?? []) : [], signedIn };
+  const query = client.listStarred.useGatedQuery(undefined, { enabled: signedIn });
+  // Personal shortcuts, not a status: a failed read just shows none.
+  return { items: signedIn ? (readyData(query) ?? []) : [], signedIn };
 }
 
 /** The user's recently visited items, newest first (empty while signed out). */
 export function useRecent() {
   const signedIn = useSignedIn();
   const client = usePluginClient(NavigationApi);
-  const query = client.listRecent.useQuery(undefined, { enabled: signedIn });
-  return { items: signedIn ? (query.data ?? []) : [], signedIn };
+  const query = client.listRecent.useGatedQuery(undefined, { enabled: signedIn });
+  // Personal shortcuts, not a status: a failed read just shows none.
+  return { items: signedIn ? (readyData(query) ?? []) : [], signedIn };
 }

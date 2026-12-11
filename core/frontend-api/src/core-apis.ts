@@ -180,7 +180,16 @@ export interface AccessApi {
   useProcedureAccess(
     procedure: ProcedureWithMeta,
     input?: unknown,
-  ): { loading: boolean; allowed: boolean };
+  ): {
+    loading: boolean;
+    allowed: boolean;
+    /**
+     * The caller holds the procedure's rule globally (or it has none), so a
+     * filtered list returns everything. `false`: allowed through a team grant
+     * only, so an empty list means "nothing you can see". Omitted = `true`.
+     */
+    viaGlobalRule?: boolean;
+  };
   /**
    * "Is this feature relevant to me?": may the user USE the surface a procedure
    * belongs to on at least ONE object, at the procedure's own level? Derived

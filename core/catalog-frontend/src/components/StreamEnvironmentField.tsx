@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   Label,
@@ -40,7 +40,8 @@ export const StreamEnvironmentField: React.FC<StreamEnvironmentFieldProps> = ({
   id = "stream-environment",
 }) => {
   const client = usePluginClient(CatalogApi);
-  const { data } = client.listEnvironments.useGatedQuery({});
+  // A form field: with no ready environment list it offers no choices.
+  const data = readyData(client.listEnvironments.useGatedQuery({}));
   const choices = useMemo(
     () =>
       buildEnvironmentChoices({ environments: data ?? [], currentId: value }),

@@ -1,12 +1,18 @@
 import React, { useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import {
+  type GatedRead,
+  readyData,
   useApi,
   accessApiRef,
   usePluginClient,
   useSettingsPage,
 } from "@checkstack/frontend-api";
-import { SettingsPageLayout } from "@checkstack/ui";
+import {
+  LoadingSpinner,
+  QueryErrorState,
+  SettingsPageLayout,
+} from "@checkstack/ui";
 import {
   authAccess,
   AuthApi,
@@ -70,26 +76,40 @@ export const AccessSettingsPage: React.FC = () => {
     active === "checker" ||
     active === "applications";
 
-  const { data: users = [] } =
-    authClient.getUsers.useQuery(
-      {},
-      { enabled: canReadUsers.allowed && needsUsers },
-    );
-  const { data: roles = [] } =
-    authClient.getRoles.useQuery(
-      {},
-      { enabled: canReadRoles.allowed && needsRoles },
-    );
-  const { data: accessRuleEntries = [] } =
-    authClient.getAccessRules.useQuery(
-      {},
-      { enabled: canReadRoles.allowed && active === "roles" },
-    );
+  const usersRead = authClient.getUsers.useGatedQuery(
+    {},
+    { enabled: canReadUsers.allowed && needsUsers },
+  );
+  const rolesRead = authClient.getRoles.useGatedQuery(
+    {},
+    { enabled: canReadRoles.allowed && needsRoles },
+  );
+  const accessRulesRead = authClient.getAccessRules.useGatedQuery(
+    {},
+    { enabled: canReadRoles.allowed && active === "roles" },
+  );
   // Users show their sign-in method; only strategy managers can read them.
-  const { data: strategies = [] } = authClient.getStrategies.useQuery(
+  const strategiesRead = authClient.getStrategies.useGatedQuery(
     {},
     { enabled: canManageStrategies.allowed && needsUsers },
   );
+
+  // The reads the active section renders from. A failed one shows the error
+  // (never "No users found." / "No custom roles yet"); a loading one a
+  // spinner. Disabled or denied reads stay out: each tab handles its own
+  // "cannot read" flags.
+  const sectionReads: GatedRead<unknown>[] = [
+    ...(needsUsers ? [usersRead, strategiesRead] : []),
+    ...(needsRoles ? [rolesRead] : []),
+    ...(active === "roles" ? [accessRulesRead] : []),
+  ];
+  const failedRead = sectionReads.find((read) => read.state === "error");
+  const sectionLoading = sectionReads.some((read) => read.state === "loading");
+
+  const users = readyData(usersRead) ?? [];
+  const roles = readyData(rolesRead) ?? [];
+  const accessRuleEntries = readyData(accessRulesRead) ?? [];
+  const strategies = readyData(strategiesRead) ?? [];
 
   const typedUsers = users as (AuthUser & { roles: string[] })[];
   const currentUserRoleIds =
@@ -104,37 +124,50 @@ export const AccessSettingsPage: React.FC = () => {
           onDataChange={async () => {}}
         />
       )}
-      {active === "users" && (
-        <UsersTab
-          users={typedUsers}
-          roles={roles}
-          strategies={strategies as AuthStrategy[]}
-          currentUserId={session.data?.user?.id}
-          canReadUsers={canReadUsers.allowed}
-          canReadRoles={canReadRoles.allowed}
-          canReadTeams={canReadTeams.allowed}
-        />
-      )}
       {active === "link-requests" && <LinkRequestsTab />}
-      {active === "roles" && (
-        <RolesTab
-          roles={roles}
-          accessRulesList={accessRuleEntries as AccessRuleEntry[]}
-          userRoleIds={currentUserRoleIds}
-          canReadRoles={canReadRoles.allowed}
+      {failedRead?.state === "error" ? (
+        <QueryErrorState
+          error={failedRead.error}
+          onRetry={() => void failedRead.refetch()}
         />
-      )}
-      {active === "guests" && (
-        <GuestAccessTab roles={roles} canReadRoles={canReadRoles.allowed} />
-      )}
-      {active === "checker" && (
-        <AccessCheckerPanel roles={roles} canReadRoles={canReadRoles.allowed} />
-      )}
-      {active === "applications" && (
-        <ApplicationsTab
-          roles={roles}
-          canManageApplications={canManageApplications.allowed}
-        />
+      ) : sectionLoading ? (
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
+        </div>
+      ) : (
+        <>
+        {active === "users" && (
+          <UsersTab
+            users={typedUsers}
+            roles={roles}
+            strategies={strategies as AuthStrategy[]}
+            currentUserId={session.data?.user?.id}
+            canReadUsers={canReadUsers.allowed}
+            canReadRoles={canReadRoles.allowed}
+            canReadTeams={canReadTeams.allowed}
+          />
+        )}
+        {active === "roles" && (
+          <RolesTab
+            roles={roles}
+            accessRulesList={accessRuleEntries as AccessRuleEntry[]}
+            userRoleIds={currentUserRoleIds}
+            canReadRoles={canReadRoles.allowed}
+          />
+        )}
+        {active === "guests" && (
+          <GuestAccessTab roles={roles} canReadRoles={canReadRoles.allowed} />
+        )}
+        {active === "checker" && (
+          <AccessCheckerPanel roles={roles} canReadRoles={canReadRoles.allowed} />
+        )}
+        {active === "applications" && (
+          <ApplicationsTab
+            roles={roles}
+            canManageApplications={canManageApplications.allowed}
+          />
+        )}
+        </>
       )}
     </SettingsPageLayout>
   );

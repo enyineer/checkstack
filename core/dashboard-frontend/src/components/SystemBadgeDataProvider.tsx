@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useCallback, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
   type SystemHealthStatusResponse,
@@ -53,6 +53,16 @@ interface SystemBadgeDataProviderProps {
  * `[["maintenance"]]` is handled centrally by SignalAutoInvalidator — no
  * per-component signal handlers needed here.
  */
+/**
+ * The bulk reads {@link SystemBadgeDataProvider} makes. A filler that mounts
+ * it spreads this into its `reads` / `optionalReads`.
+ */
+export const systemBadgeDataReads = [
+  HealthCheckApi.contract.getBulkSystemHealthStatus,
+  IncidentApi.contract.getBulkIncidentsForSystems,
+  MaintenanceApi.contract.getBulkMaintenancesForSystems,
+] as const;
+
 export const SystemBadgeDataProvider: React.FC<
   SystemBadgeDataProviderProps
 > = ({ systemIds, environmentId, children }) => {
@@ -71,25 +81,31 @@ export const SystemBadgeDataProvider: React.FC<
   // for that source is simply absent). A hand-picked global rule here hid the
   // health of team-owned systems ("No data" on the Systems page).
 
-  const { data: healthData, isLoading: healthLoading } =
-    healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
-      { systemIds, environmentId: environmentId ?? undefined },
-      { enabled: hasSystems, staleTime: 30_000 },
-    );
-
-  const { data: incidentData, isLoading: incidentLoading } =
-    incidentClient.getBulkIncidentsForSystems.useGatedQuery(
-      { systemIds },
-      { enabled: hasSystems, staleTime: 30_000 },
-    );
-
-  const { data: maintenanceData, isLoading: maintenanceLoading } =
+  const healthRead = healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
+    { systemIds, environmentId: environmentId ?? undefined },
+    { enabled: hasSystems, staleTime: 30_000 },
+  );
+  const incidentRead = incidentClient.getBulkIncidentsForSystems.useGatedQuery(
+    { systemIds },
+    { enabled: hasSystems, staleTime: 30_000 },
+  );
+  const maintenanceRead =
     maintenanceClient.getBulkMaintenancesForSystems.useGatedQuery(
       { systemIds },
       { enabled: hasSystems, staleTime: 30_000 },
     );
 
-  const loading = healthLoading || incidentLoading || maintenanceLoading;
+  // Badges only flag a state (a health status, an open incident, a running
+  // maintenance); a source that is not ready contributes no badge, which
+  // never claims "healthy" (a missing health status renders as "no data").
+  const healthData = readyData(healthRead);
+  const incidentData = readyData(incidentRead);
+  const maintenanceData = readyData(maintenanceRead);
+
+  const loading =
+    healthRead.state === "loading" ||
+    incidentRead.state === "loading" ||
+    maintenanceRead.state === "loading";
 
   // -------------------------------------------------------------------------
   // CONTEXT VALUE

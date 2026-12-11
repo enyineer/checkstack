@@ -11,6 +11,7 @@
       "UseResetAllTipsResult": "interface",
       "UseTipStateOptions": "interface",
       "UseTipStateResult": "interface",
+      "tipReads": "const",
       "tipsPlugin": "const",
       "tourAnchor": "function",
       "useOpenTour": "function",

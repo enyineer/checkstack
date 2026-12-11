@@ -97,22 +97,103 @@ const update = client.updateAutomation.useGatedMutation({
 )}
 ```
 
-`useGatedQuery(input)` is the query counterpart: it derives the gate from the
-same `input` and keeps the query disabled until the caller is authorized (no
-guaranteed-403 fetch).
+## Reads: `useGatedQuery`
 
-Read a global-only procedure (`instanceAccess: { by: "global" }`, or a rule
-with no instance scoping) with `useGatedQuery`, or gate a plain `useQuery`
-with your own `enabled`. A plain `useQuery` on it fires a 403 for every caller
-without the global rule, such as a team member whose access comes from team
-grants. `scripts/gated-query-usage.test.ts` fails on such a call:
+A plugin client has no plain `useQuery`: `client.proc.useGatedQuery(input?,
+options?)` is the only read. It derives the gate from the procedure's contract
+(its `userType`, including signed-in-only, its access rule and its
+`instanceAccess` mode, with per-instance ids read from the SAME `input`), never
+fires a call the caller is not allowed to make (no guaranteed-403 fetch), and
+returns a `GatedRead<T>`:
 
 ```tsx
-// Fires a 403 for a team member without anomaly.anomaly_feed.read:
-const { data } = client.getAnomalies.useQuery({ state: "anomaly" });
-// Never fires a denied call; `allowed` says whether it may:
-const { data, allowed } = client.getAnomalies.useGatedQuery({ state: "anomaly" });
+const client = usePluginClient(AnomalyApi);
+const anomalies = client.getAnomalies.useGatedQuery({ state: "anomaly" });
+
+switch (anomalies.state) {
+  case "denied": {
+    return null; // the caller may not read it: the section does not show up
+  }
+  case "loading": {
+    return <Skeleton className="h-24 w-full" />;
+  }
+  case "idle": {
+    return null; // `enabled: false` and no data yet
+  }
+  case "error": {
+    return (
+      <QueryErrorState
+        error={anomalies.error}
+        resource="anomalies"
+        onRetry={() => void anomalies.refetch()}
+      />
+    );
+  }
+  case "ready": {
+    return <AnomalyList anomalies={anomalies.data} scope={anomalies.scope} />;
+  }
+}
 ```
+
+`data` exists only in the `ready` state; reading it earlier does not compile.
+Most components hand the read to `QueryBoundary` instead of switching by hand
+(see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
+Every read carries `allowed` and `accessLoading` too, so a component can also
+branch on the verdict alone.
+
+The verdict comes from `useProcedureAccess` (below) with the same procedure and
+input. A ready read also carries its `scope`: `visible` when the procedure's
+result is filtered to the caller (a `listFilter`, `record` or `parentRecord`
+read without the global rule, or a rule-less read whose access the handler
+enforces and documents with `accessNote`), else `all`. Word an empty `visible` result as
+"nothing you can see".
+
+When a read is not ONE procedure call, use the gated helpers, which take the
+contract procedure the query function calls as `reads` (the client exposes it
+as `client.proc.procedure`):
+
+| Helper | For |
+| --- | --- |
+| `useAllPagesQuery({ pluginId, name, query: client.listX, filters })` | Every page of a `{ limit, offset }` list, as `GatedRead<{ items, total, truncated }>`. |
+| `useGatedCustomQuery({ reads, gateInput?, queryKey, queryFn })` | A custom query function (a merge of pages, a client-side join). |
+| `useGatedQueries({ reads, gateInput?, queries })` | A fan-out over a dynamic list; returns `GatedRead[]`, merge with `mergeReads`. |
+| `useGatedInfiniteQuery({ reads, gateInput?, queryKey, queryFn, initialPageParam, getNextPageParam })` | "Load more" paging, plus `fetchNextPage` / `hasNextPage`. |
+
+TanStack's own `useQuery` / `useQueries` / `useInfiniteQuery` are not
+imported in a frontend, and `useQuery` is no longer exported from
+`@checkstack/frontend-api`. `useAccessFactQuery` is reserved for the access
+machinery itself (the auth plugin reading the caller's own rules and team
+facts, which the gate is computed from). The
+[gated-query-usage guard](/checkstack/developer-guide/frontend/ui-guards/)
+fails on any other use.
+
+### Denied renders nothing
+
+A `denied` read means the caller may not call the procedure at all. Render
+nothing for it: the section, card or tab must not show up. Do not render the
+empty state ("No anomalies") and do not render an error. Show an explicit
+no-access note only where a page already exists for that caller and should
+say so (`QueryBoundary`'s `denied` prop, `MissingAccessNotice`).
+
+### One evaluator for the app and the test personas
+
+"May this caller call this procedure?" is answered by ONE pure evaluator in
+`@checkstack/common` (`procedure-access.ts`):
+
+1. `planProcedureAccess` reads the contract metadata, the input and the
+   caller's global rules and says which team facts (if any) the verdict needs.
+2. The caller loads those facts: the real access API (auth-frontend) from the
+   server, the test persona API (`createPersonaAccessApi` in
+   `@checkstack/test-utils-frontend`) from the persona.
+3. `decideProcedureAccess` returns the verdict.
+
+Because both run the same two functions, a test persona (`adminPersona()`,
+`userPersona({ rules })`, `teamPersona(...)`, `guestPersona()`) can never
+admit or refuse a caller the real app treats differently.
+`scripts/procedure-access-parity.test.ts` runs every contract procedure
+against every kind of caller through the evaluator: it must answer every
+procedure without throwing, refuse a guest every signed-in-only procedure and
+admit an admin to everything a browser calls.
 
 ## Derive a standalone gate: `useProcedureAccess`
 
@@ -132,7 +213,7 @@ dispatches to the right check automatically: `global` -> the global rule;
 `id` -> a per-instance grant on the resolved id; `create` -> create
 capability (incl. global-or-team manage on a `create.parent`); `type` ->
 global-or-any-team-grant of the type; `parent` -> the parent grant;
-`record`/`bulk` -> open (the server filters); a `listFilter` call -> the own rule held globally OR any team grant of the type (the server filters the rows, but a caller with neither gets a categorical 403, so the call gate is record-scoped: `resolveCallGate`); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` stays disabled for a caller the server would answer with FORBIDDEN instead of rendering an error state. Because the
+`record`/`bulk` -> open (the server filters); a `listFilter` call -> the own rule held globally OR any team grant of the type (the server filters the rows, but a caller with neither gets a categorical 403, so the call gate is record-scoped: `resolveCallGate`); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` returns `denied` (and never fires) for a caller the server would answer with FORBIDDEN, instead of rendering an error state. Because the
 mode is derived, a call site can no longer gate on the wrong thing.
 
 ## Coarse surface gate: `useSurfaceAccess`

@@ -2,9 +2,10 @@ import React from "react";
 import { Link } from "react-router";
 import {
   ExtensionComponent,
-  useApi,
+  readyData,
   usePluginClient,
   useSlotExtensions,
+  type GatedRead,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -16,7 +17,6 @@ import {
   type SystemSituation,
 } from "@checkstack/catalog-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
-import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   StatusRow,
   Skeleton,
@@ -43,8 +43,6 @@ const Muted: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 /** The team(s) that look after the system (their real role), plus contacts (on-call first). */
 const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const client = usePluginClient(CatalogApi);
-  const authApi = useApi(authApiRef);
-  const { data: session } = authApi.useSession();
   const resourceIds = React.useMemo(() => [system.id], [system.id]);
   const ownership = useResourcesManagedBy({
     resourceType: catalogResourceTypes.system,
@@ -54,12 +52,14 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const phrase = ownershipPhrase({
     ownership: current && { kind: current.summary.kind, teams: current.teams },
   });
-  // Contacts carry PII and need a signed-in caller.
-  const { data: contacts } = client.listSystemContacts.useQuery(
-    { systemId: system.id },
-    { enabled: !!session },
-  );
-  const people = railContacts(contacts ?? []);
+  // Contacts carry PII and need a signed-in caller (the gate is derived from
+  // the procedure's `authenticated` user type, so guests never call it).
+  const contactsRead = client.listSystemContacts.useGatedQuery({
+    systemId: system.id,
+  });
+  // No "no contacts" claim is made: a missing list just shows no people, and
+  // a failed read says so below.
+  const people = railContacts(readyData(contactsRead) ?? []);
   return (
     <RailSection title="Owner and on-call">
       {phrase ? (
@@ -90,22 +90,37 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
           ))}
         </ul>
       )}
+      {contactsRead.state === "error" && (
+        <Muted>Contacts could not be loaded.</Muted>
+      )}
     </RailSection>
   );
 };
 
 /** Downstream systems and status page components this system affects. */
 const DownstreamSection: React.FC<{
-  situation: SystemSituation | undefined;
+  situationRead: GatedRead<SystemSituation>;
   now: Date;
-}> = ({ situation, now }) => {
-  if (!situation) {
+}> = ({ situationRead, now }) => {
+  // A caller who may not read the situation sees no section at all.
+  if (situationRead.state === "denied" || situationRead.state === "idle") {
+    return null;
+  }
+  if (situationRead.state === "error") {
+    return (
+      <RailSection title="Affected downstream">
+        <Muted>Downstream systems could not be loaded.</Muted>
+      </RailSection>
+    );
+  }
+  if (situationRead.state === "loading") {
     return (
       <RailSection title="Affected downstream">
         <Skeleton className="h-4 w-2/3" />
       </RailSection>
     );
   }
+  const situation = situationRead.data;
   const { hiddenDownstreamCount, statusPageComponents } = situation.reach;
   const downstream = situation.reach.downstream;
   const empty =
@@ -173,13 +188,19 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
   now,
 }) => {
   const client = usePluginClient(CatalogApi);
-  const { data, isLoading } = client.getSystemActivity.useQuery({
+  const read = client.getSystemActivity.useGatedQuery({
     systemId,
     limit: 8,
   });
+  // Hidden for a caller who may not read the activity feed.
+  if (read.state === "denied" || read.state === "idle") return null;
+  const data = read.state === "ready" ? read.data : undefined;
   return (
     <RailSection title="Recent changes">
-      {isLoading && <Skeleton className="h-4 w-3/4" />}
+      {read.state === "loading" && <Skeleton className="h-4 w-3/4" />}
+      {read.state === "error" && (
+        <Muted>Recent changes could not be loaded.</Muted>
+      )}
       {data && data.items.length === 0 && <Muted>No recent changes</Muted>}
       {data && data.items.length > 0 && (
         <ol className="space-y-1.5">
@@ -241,16 +262,17 @@ const RailExtensions: React.FC<{
  */
 export const SystemRail: React.FC<{
   system: System;
-  situation: SystemSituation | undefined;
+  /** The hub's situation read (shared with the header and banner). */
+  situationRead: GatedRead<SystemSituation>;
   now: Date;
-}> = ({ system, situation, now }) => (
+}> = ({ system, situationRead, now }) => (
   <aside
     aria-label="System context"
     className="h-fit space-y-3 rounded-md border border-border bg-card p-4"
   >
     <OwnerSection system={system} />
-    <RailExtensions system={system} situation={situation} />
-    <DownstreamSection situation={situation} now={now} />
+    <RailExtensions system={system} situation={readyData(situationRead)} />
+    <DownstreamSection situationRead={situationRead} now={now} />
     <RecentChangesSection systemId={system.id} now={now} />
   </aside>
 );

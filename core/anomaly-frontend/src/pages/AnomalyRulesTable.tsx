@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import type { AnomalyRule } from "@checkstack/anomaly-common";
+import type { ReadScope } from "@checkstack/frontend-api";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { resolveRoute } from "@checkstack/common";
 import { sectionAnchor } from "@checkstack/healthcheck-frontend";
@@ -19,6 +20,11 @@ interface AnomalyRulesTableProps {
   rules: AnomalyRule[];
   checkNames: ReadonlyMap<string, string>;
   systemNames: ReadonlyMap<string, string>;
+  /**
+   * What the rules read covers: `visible` when it is filtered to the health
+   * checks the caller can read, so an empty table is not a global claim.
+   */
+  scope: ReadScope;
 }
 
 /** Up to three system names, then "+N more". */
@@ -46,12 +52,21 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
   rules,
   checkNames,
   systemNames,
+  scope,
 }) => {
   if (rules.length === 0) {
     return (
       <EmptyState
-        title="No anomaly rules yet"
-        description="Every health check uses the default anomaly settings. Open a health check and select Anomaly defaults to tune its sensitivity or add per-system exceptions."
+        title={
+          scope === "visible"
+            ? "No anomaly rules you can see"
+            : "No anomaly rules yet"
+        }
+        description={
+          scope === "visible"
+            ? "The health checks you can read use the default anomaly settings. Open a health check and select Anomaly defaults to tune its sensitivity or add per-system exceptions."
+            : "Every health check uses the default anomaly settings. Open a health check and select Anomaly defaults to tune its sensitivity or add per-system exceptions."
+        }
       />
     );
   }

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { formatDistanceToNow } from "date-fns";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AnomalyApi,
   anomalyStateToKind,
@@ -125,8 +125,8 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
     [view, systemId, environmentId, range, cursor],
   );
   const pageQuery = client.listAnomaliesPage.useGatedQuery(input);
-  const items = pageQuery.data?.items ?? [];
-  const nextCursor = pageQuery.data?.nextCursor ?? null;
+  // Paging controls only: the table body reads the page through QueryBoundary.
+  const nextCursor = readyData(pageQuery)?.nextCursor ?? null;
 
   return (
     <div className="space-y-4">
@@ -173,19 +173,25 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
             <Skeleton key={index} className="h-10 w-full" />
           ))}
         </div>}
-        empty={<EmptyState
-          title={
-            view === "open" ? "No open anomalies" : "No anomalies to show"
-          }
-          description={
-            view === "open"
-              ? "Anomaly detection compares each health check result with its learned baseline. Nothing is out of the ordinary right now."
-              : "Nothing matches this view and filter."
-          }
-        />}
-        isEmpty={() => items.length === 0}
+        empty={({ scope }) => (
+          <EmptyState
+            title={
+              view === "open"
+                ? scope === "visible"
+                  ? "No open anomalies you can see"
+                  : "No open anomalies"
+                : "No anomalies to show"
+            }
+            description={
+              view === "open" && scope === "all"
+                ? "Anomaly detection compares each health check result with its learned baseline. Nothing is out of the ordinary right now."
+                : "Nothing matches this view and filter."
+            }
+          />
+        )}
+        isEmpty={(page) => page.items.length === 0}
       >
-        {() => (<div className="rounded-md border border-border bg-card">
+        {({ items }) => (<div className="rounded-md border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow>

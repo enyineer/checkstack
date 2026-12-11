@@ -1,4 +1,4 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import {
@@ -31,19 +31,24 @@ export function HealthMetricsQueryEditor({
   const catalogClient = usePluginClient(CatalogApi);
   // Status-level overview (names and ids), so a dashboard author without
   // health check configuration access can still pick a check.
-  const { data: overview } = client.getSystemHealthOverview.useQuery(
-    { systemId },
-    { enabled: systemId !== "" },
+  // `readyData`: picker options only (the "All checks" option stays usable).
+  const overview = readyData(
+    client.getSystemHealthOverview.useGatedQuery(
+      { systemId },
+      { enabled: systemId !== "" },
+    ),
   );
   const configurations = (overview?.checks ?? []).map((check) => ({
     id: check.configurationId,
     name: check.configurationName,
   }));
-  const { data: environments = [] } =
-    catalogClient.listSystemEnvironments.useQuery(
-      { systemId },
-      { enabled: systemId !== "" },
-    );
+  const environments =
+    readyData(
+      catalogClient.listSystemEnvironments.useGatedQuery(
+        { systemId },
+        { enabled: systemId !== "" },
+      ),
+    ) ?? [];
 
   return (
     <div className="grid gap-3 sm:grid-cols-3">

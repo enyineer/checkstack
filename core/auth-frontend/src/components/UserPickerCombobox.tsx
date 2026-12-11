@@ -1,6 +1,6 @@
 import React from "react";
 import { Search, UserPlus } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   Input,
@@ -54,13 +54,15 @@ export const UserPickerCombobox: React.FC<UserPickerComboboxProps> = ({
   const debouncedQuery = useDebouncedValue(query, 300);
   const canSearch = query.trim().length >= 2;
 
-  const searchQuery = authClient.searchUsers.useQuery(
+  const searchQuery = authClient.searchUsers.useGatedQuery(
     { query: debouncedQuery },
     { enabled: debouncedQuery.trim().length >= 2 },
   );
 
   const excluded = new Set(excludeUserIds);
-  const results = (searchQuery.data ?? []).filter((u) => !excluded.has(u.id));
+  const results = (readyData(searchQuery) ?? []).filter(
+    (u) => !excluded.has(u.id),
+  );
   // The displayed query has changed but the debounced query (and thus the
   // result set) has not caught up yet — treat that as "still searching" so we
   // never flash "No matching users" mid-type.
@@ -113,7 +115,23 @@ export const UserPickerCombobox: React.FC<UserPickerComboboxProps> = ({
         }}
       >
         <div className="max-h-72 overflow-y-auto py-1">
-          {isSearching && results.length === 0 ? (
+          {searchQuery.state === "error" ? (
+            <p className="px-3 py-4 text-center text-xs text-destructive">
+              The user search failed.{" "}
+              <button
+                type="button"
+                className="text-link hover:underline"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void searchQuery.refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          ) : searchQuery.state === "denied" ? (
+            <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
+              You cannot search users.
+            </p>
+          ) : isSearching && results.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
               Searching…
             </p>

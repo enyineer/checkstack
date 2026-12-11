@@ -83,7 +83,6 @@ const SkillsContent: React.FC = () => {
   const canCreate = canManage;
 
   const query = client.listSkills.useGatedQuery();
-  const skills = query.data?.skills ?? [];
 
   const [form, setForm] = React.useState<SkillFormState | undefined>();
   const [editingId, setEditingId] = React.useState<string | undefined>();
@@ -299,10 +298,10 @@ const SkillsContent: React.FC = () => {
             title="No skills yet"
             description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI Analyze action."
           />}
-          isEmpty={() => skills.length === 0}
+          isEmpty={(data) => data.skills.length === 0}
         >
-          {() => (<div className="grid gap-3 sm:grid-cols-2">
-            {skills.map((skill) => {
+          {(data) => (<div className="grid gap-3 sm:grid-cols-2">
+            {data.skills.map((skill) => {
               const builtin = skill.source === "builtin";
               return (
                 <div key={skill.id} className="group h-full">

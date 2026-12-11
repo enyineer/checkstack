@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { staticRead } from "@checkstack/frontend-api";
 import {
   ANOMALY_DEFAULTS_PART_ID,
   anomalyExceptionsPartId,
@@ -13,8 +14,8 @@ describe("loadedExceptionSettings", () => {
   it("is loaded when the system has no exceptions (the endpoint answers null)", () => {
     expect(
       loadedExceptionSettings({
-        assignment: { isSuccess: true, data: null },
-        template: { isSuccess: true, data: { data: template } },
+        assignment: staticRead({ state: "ready", data: null }),
+        template: staticRead({ state: "ready", data: { data: template } }),
       }),
     ).toEqual({ assignment: null, template });
   });
@@ -22,8 +23,8 @@ describe("loadedExceptionSettings", () => {
   it("is loaded when neither is stored", () => {
     expect(
       loadedExceptionSettings({
-        assignment: { isSuccess: true, data: null },
-        template: { isSuccess: true, data: null },
+        assignment: staticRead({ state: "ready", data: null }),
+        template: staticRead({ state: "ready", data: null }),
       }),
     ).toEqual({ assignment: null, template: null });
   });
@@ -31,8 +32,17 @@ describe("loadedExceptionSettings", () => {
   it("waits for both queries", () => {
     expect(
       loadedExceptionSettings({
-        assignment: { isSuccess: false, data: undefined },
-        template: { isSuccess: true, data: { data: template } },
+        assignment: staticRead({ state: "loading" }),
+        template: staticRead({ state: "ready", data: { data: template } }),
+      }),
+    ).toBeUndefined();
+  });
+
+  it("is not loaded when a read failed (the form must not seed from nothing)", () => {
+    expect(
+      loadedExceptionSettings({
+        assignment: staticRead({ state: "error", error: new Error("boom") }),
+        template: staticRead({ state: "ready", data: { data: template } }),
       }),
     ).toBeUndefined();
   });

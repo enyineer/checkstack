@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { ExternalLink, Server } from "lucide-react";
 import { Satellite as SatelliteIcon } from "lucide-react";
 import {
@@ -7,6 +7,7 @@ import {
 } from "@checkstack/catalog-common";
 import {
   ExtensionSlot,
+  readyData,
   usePluginClient,
   useApi,
   accessApiRef,
@@ -24,6 +25,7 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   LoadingSpinner,
+  QueryErrorState,
   usePagination,
   usePaginationSync,
   DateRangeFilter,
@@ -178,7 +180,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const satelliteClient = usePluginClient(SatelliteApi);
   // The type's display name, not its raw strategy id (final UX critique L4).
-  const { data: strategies } = healthCheckClient.getStrategies.useGatedQuery({});
+  // `readyData`: a type badge only (no badge while unknown).
+  const strategies = readyData(healthCheckClient.getStrategies.useGatedQuery({}));
   const typeLabel = checkTypeLabel({
     strategy: strategies?.find((strategy) => strategy.id === item.strategyId),
     collectorIds: [],
@@ -218,9 +221,9 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   );
 
   // Fetch satellites for source filter
-  const { data: satellitesData } = satelliteClient.listSatellites.useQuery(
-    {},
-    { enabled: canReadSatellites },
+  // `readyData`: the source filter's options only.
+  const satellitesData = readyData(
+    satelliteClient.listSatellites.useGatedQuery({}, { enabled: canReadSatellites }),
   );
   const satellites = satellitesData?.satellites ?? [];
 
@@ -285,6 +288,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     loading: chartLoading,
     isFetching: chartFetching,
     bucketIntervalSeconds,
+    error: chartError,
+    refetch: refetchChart,
   } = useHealthCheckData({
     systemId,
     configurationId: item.configurationId,
@@ -299,7 +304,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   });
 
   const anomalyClient = usePluginClient(AnomalyApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useQuery(
+  // `readyData`: the Expected band is an overlay; charts render without it.
+  const baselinesRead = anomalyClient.getAnomalyBaselines.useGatedQuery(
     // Server-side env scoping: thread the drawer's `item.environmentId`
     // through so baselines resolve to the clicked env only. `undefined`
     // (single-env rollup row) returns all envs; `null` → env-less slice; a
@@ -307,12 +313,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     { systemId, configurationId: item.configurationId, environmentId: item.environmentId },
     { enabled: !!systemId && !!item.configurationId }
   );
+  const baselines = useMemo(() => readyData(baselinesRead) ?? [], [baselinesRead]);
 
   // Pagination for history table
   const pagination = usePagination({ defaultLimit: 10 });
 
-  const { data: historyData, isLoading: historyLoading } =
-    healthCheckClient.getHistory.useGatedQuery({
+  const historyRead = healthCheckClient.getHistory.useGatedQuery({
     systemId,
     configurationId: item.configurationId,
     limit: pagination.limit,
@@ -327,6 +333,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     sortOrder: "desc",
   });
 
+  const historyData = readyData(historyRead);
+  const historyLoading = historyRead.state === "loading";
   usePaginationSync(pagination, historyData?.total);
 
   // The runs table keeps the previous page rendered during refetches itself
@@ -509,6 +517,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             {/* Charts */}
             {chartLoading ? (
               <LoadingSpinner />
+            ) : chartError ? (
+              <QueryErrorState
+                error={chartError}
+                onRetry={refetchChart}
+                resource="chart data"
+              />
             ) : chartContext && chartContext.buckets.length > 0 ? (
               <div className="space-y-4">
                 {bucketIntervalSeconds && (
@@ -555,8 +569,15 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             )}
           </div>
 
-          {/* Zone 3 — Recent runs */}
-          {(runs.length > 0 || runsStatusFilter !== undefined) && (
+          {/* Zone 3: recent runs. A failed read is an error, never "No runs". */}
+          {historyRead.state === "error" && (
+            <QueryErrorState
+              error={historyRead.error}
+              onRetry={() => void historyRead.refetch()}
+              resource="runs"
+            />
+          )}
+          {historyRead.state !== "error" && (runs.length > 0 || runsStatusFilter !== undefined) && (
             <div className="space-y-3">
               <div className="flex items-center gap-4">
                 <div className="flex-1 h-px bg-border" />

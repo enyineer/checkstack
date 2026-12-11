@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CacheApi } from "@checkstack/cache-common";
 import {
   Card,
@@ -65,10 +65,11 @@ const SUB_TABS = [
  */
 export const CacheRuntimePanel = () => {
   const cacheClient = usePluginClient(CacheApi);
-  const { data, isLoading, error } = cacheClient.getRuntimeStats.useGatedQuery(
-    undefined,
-    { refetchInterval: REFRESH_INTERVAL_MS },
-  );
+  const stats = cacheClient.getRuntimeStats.useGatedQuery(undefined, {
+    refetchInterval: REFRESH_INTERVAL_MS,
+  });
+  const data = readyData(stats);
+  const isLoading = stats.state === "loading";
   const [sortBy, setSortBy] = useState<SortBy>("biggest");
 
   return (
@@ -99,7 +100,7 @@ export const CacheRuntimePanel = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {error ? (
+          {stats.state === "error" ? (
             <div className="text-sm text-destructive">
               Failed to load cache stats.
             </div>

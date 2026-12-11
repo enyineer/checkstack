@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   DENSITY_STORAGE_KEY,
@@ -37,10 +37,14 @@ export const UiPreferencesSynchronizer = () => {
   const syncedUserIdRef = useRef<string | undefined>(undefined);
   const userId = session?.user?.id;
 
-  const { data: server } = themeClient.getUiPreferences.useQuery(undefined, {
-    enabled: !!userId && !isPending,
-    staleTime: Infinity,
-  });
+  // Applied once when ready; until then (or on a failed read) the cached
+  // first-paint values stay in effect.
+  const server = readyData(
+    themeClient.getUiPreferences.useGatedQuery(undefined, {
+      enabled: !!userId && !isPending,
+      staleTime: Infinity,
+    }),
+  );
 
   const { mutate: importToServer } = importMutation;
 

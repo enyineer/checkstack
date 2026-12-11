@@ -9,6 +9,7 @@ import {
   CardContent,
   StatusBadge,
   Skeleton,
+  QueryErrorState,
   formatDateTime,
 } from "@checkstack/ui";
 import {
@@ -102,13 +103,24 @@ export function CorrelatedLogs({ traceId, startTs, endTs }: CorrelatedLogsProps)
     [startTs, endTs],
   );
 
-  const { data, isLoading } = client.findEventsByTraceId.useQuery({
+  const read = client.findEventsByTraceId.useGatedQuery({
     traceId,
     from,
     to,
   });
 
-  if (isLoading) {
+  // Denied: no panel for a caller who may not read logs.
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        resource="correlated logs"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  if (read.state === "loading") {
     return (
       <div className="space-y-2" aria-busy="true" aria-label="Loading correlated logs">
         <Skeleton variant="row" />
@@ -117,7 +129,7 @@ export function CorrelatedLogs({ traceId, startTs, endTs }: CorrelatedLogsProps)
     );
   }
 
-  const matches = data?.matches ?? [];
+  const matches = read.data.matches;
   // Only groups that actually carry lines; a stream with an empty page is noise.
   const nonEmpty = matches.filter((match) => match.events.length > 0);
   if (nonEmpty.length === 0) return null;

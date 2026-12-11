@@ -110,7 +110,7 @@ export const ExplainAccessDialog: React.FC<ExplainAccessDialogProps> = ({
   self = false,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const query = authClient.explainAccess.useQuery(input, { enabled: open });
+  const query = authClient.explainAccess.useGatedQuery(input, { enabled: open });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -126,11 +126,15 @@ export const ExplainAccessDialog: React.FC<ExplainAccessDialogProps> = ({
             })}
           </DialogDescription>
         </DialogHeader>
-        {query.isError ? (
+        {query.state === "error" ? (
           <p className="text-sm text-status-down-text">
             Could not work this out: {query.error.message}
           </p>
-        ) : query.data ? (
+        ) : query.state === "denied" ? (
+          <p className="text-sm text-muted-foreground">
+            You cannot check this access.
+          </p>
+        ) : query.state === "ready" ? (
           <ExplainResultView
             model={buildCheckerResultModel({ output: query.data })}
           />

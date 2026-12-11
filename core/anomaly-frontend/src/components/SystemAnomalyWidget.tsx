@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  readyData,
   usePluginClient,
   useApi,
   accessApiRef,
@@ -19,6 +20,7 @@ import {
   CardTitle,
   CardContent,
   Button,
+  QueryErrorState,
   cn,
 } from "@checkstack/ui";
 import {
@@ -267,39 +269,41 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
 
   // Fetch only active anomalies — exclude recovered ones.
   // Two queries with React Query deduplication: confirmed anomalies + suspicious.
-  const { data: confirmedAnomalies = [], isLoading: loadingConfirmed } =
-    anomalyClient.getAnomalies.useGatedQuery(
-      { systemId: system.id, state: "anomaly", limit: 10 },
-      { staleTime: 30_000 },
-    );
+  const confirmedRead = anomalyClient.getAnomalies.useGatedQuery(
+    { systemId: system.id, state: "anomaly", limit: 10 },
+    { staleTime: 30_000 },
+  );
+  const suspiciousRead = anomalyClient.getAnomalies.useGatedQuery(
+    { systemId: system.id, state: "suspicious", limit: 10 },
+    { staleTime: 30_000 },
+  );
 
-  const { data: suspiciousAnomalies = [], isLoading: loadingSuspicious } =
-    anomalyClient.getAnomalies.useGatedQuery(
-      { systemId: system.id, state: "suspicious", limit: 10 },
-      { staleTime: 30_000 },
-    );
-
-  const { data: mutes = [] } =
-    anomalyClient.listAnomalyNotificationMutes.useQuery(
+  // The caller's own mutes (signed-in only): a missing read just shows every
+  // field as unmuted, it never hides an anomaly.
+  const mutes = readyData(
+    anomalyClient.listAnomalyNotificationMutes.useGatedQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
-    );
+    ),
+  );
 
   // Resolve env names for env-scoped anomaly rows (two envs of the same field
   // now surface as two rows). Same query the healthcheck overview/drawer issue,
   // so the cache entry is shared when those surfaces mount alongside this one.
-  const { data: systemEnvironments = [] } =
-    catalogClient.listSystemEnvironments.useQuery(
+  // Environment names are a label nicety: without them the row shows the id.
+  const systemEnvironments = readyData(
+    catalogClient.listSystemEnvironments.useGatedQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
-    );
+    ),
+  );
   const envNameById = React.useMemo(
-    () => new Map(systemEnvironments.map((e) => [e.id, e.name])),
+    () => new Map((systemEnvironments ?? []).map((e) => [e.id, e.name])),
     [systemEnvironments],
   );
 
   const mutedFields = React.useMemo(
-    () => new Set(mutes.map((m) => m.fieldPath)),
+    () => new Set((mutes ?? []).map((m) => m.fieldPath)),
     [mutes],
   );
   const isSystemMuted = mutedFields.has("");
@@ -331,12 +335,39 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
     suppressMutation.mutate({ systemId: system.id, anomalyId });
   };
 
-  const isLoading = loadingConfirmed || loadingSuspicious;
+  // A caller who may not read anomalies gets no widget at all.
+  if (confirmedRead.state === "denied" || suspiciousRead.state === "denied") {
+    return <></>;
+  }
 
-  // Confirmed anomalies first, then suspicious
-  const activeAnomalies = [...confirmedAnomalies, ...suspiciousAnomalies];
+  // A failed read is never shown as "no anomalies" (the widget vanishing).
+  const failedRead =
+    confirmedRead.state === "error"
+      ? confirmedRead
+      : suspiciousRead.state === "error"
+        ? suspiciousRead
+        : undefined;
+  if (failedRead?.state === "error") {
+    return (
+      <DetailCard className="relative overflow-hidden">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Activity className="h-4 w-4" />
+            System anomalies
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QueryErrorState
+            error={failedRead.error}
+            resource="anomalies"
+            onRetry={() => void failedRead.refetch()}
+          />
+        </CardContent>
+      </DetailCard>
+    );
+  }
 
-  if (isLoading) {
+  if (confirmedRead.state !== "ready" || suspiciousRead.state !== "ready") {
     return (
       <DetailCard className="relative overflow-hidden">
         <CardHeader>
@@ -353,6 +384,11 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
       </DetailCard>
     );
   }
+
+  const confirmedAnomalies = confirmedRead.data;
+  const suspiciousAnomalies = suspiciousRead.data;
+  // Confirmed anomalies first, then suspicious
+  const activeAnomalies = [...confirmedAnomalies, ...suspiciousAnomalies];
 
   if (activeAnomalies.length === 0) {
     return <></>;

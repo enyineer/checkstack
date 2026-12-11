@@ -1,5 +1,5 @@
 import { LineChart } from "lucide-react";
-import { metricDataSourceSpec } from "@checkstack/metricstream-common";
+import { MetricstreamApi, metricDataSourceSpec } from "@checkstack/metricstream-common";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
 import {
   defaultMetricQuery,
@@ -19,6 +19,13 @@ export const metricDashboardDataSource = defineDashboardDataSource<MetricQuery>(
   defaultQuery: () => defaultMetricQuery(),
   describeQuery: (query) => describeMetricQuery({ query }),
   useQueryData: useMetricQueryData,
+  optionalReads: [
+    MetricstreamApi.contract.getMetricBuckets,
+    MetricstreamApi.contract.listLabelKeys,
+    MetricstreamApi.contract.listLabelValues,
+    MetricstreamApi.contract.listMetricNames,
+    MetricstreamApi.contract.listStreamsForSystem,
+  ],
   loadEditor: () =>
     import("./MetricQueryEditor").then((m) => ({
       default: m.MetricQueryEditor,

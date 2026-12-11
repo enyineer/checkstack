@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { ResourceManagedBy } from "@checkstack/auth-frontend";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
@@ -21,9 +21,10 @@ export const HealthCheckConfigAccessMeta: React.FC<{
   configurationId: string;
 }> = ({ configurationId }) => {
   const client = usePluginClient(HealthCheckApi);
-  const { data: assignments } = client.getConfigurationAssignments.useQuery({
-    configurationId,
-  });
+  // `readyData`: the inherited-from parents only (none while unknown).
+  const assignments = readyData(
+    client.getConfigurationAssignments.useGatedQuery({ configurationId }),
+  );
   const systemKey = (assignments ?? []).map((a) => a.systemId).toSorted().join(",");
   const parentIds = useMemo(
     () => (systemKey ? systemKey.split(",") : []),

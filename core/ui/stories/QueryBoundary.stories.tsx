@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { staticRead } from "@checkstack/frontend-api";
 import { QueryBoundary } from "../src/components/QueryBoundary";
 
 const meta: Meta<typeof QueryBoundary> = {
@@ -10,13 +11,6 @@ const meta: Meta<typeof QueryBoundary> = {
 export default meta;
 type Story = StoryObj<typeof QueryBoundary<string[]>>;
 
-const settled = {
-  isLoading: false,
-  isError: false,
-  error: undefined,
-  refetch: () => {},
-};
-
 const Body = ({ items }: { items: string[] }) => (
   <ul className="list-disc pl-5 text-sm">
     {items.map((item) => (
@@ -27,10 +21,7 @@ const Body = ({ items }: { items: string[] }) => (
 
 export const Loading: Story = {
   render: () => (
-    <QueryBoundary<string[]>
-      query={{ ...settled, data: undefined, isLoading: true }}
-      resource="checks"
-    >
+    <QueryBoundary<string[]> query={staticRead({ state: "loading" })} resource="checks">
       {(items) => <Body items={items} />}
     </QueryBoundary>
   ),
@@ -39,13 +30,28 @@ export const Loading: Story = {
 export const ErrorState: Story = {
   render: () => (
     <QueryBoundary<string[]>
-      query={{
-        ...settled,
-        data: undefined,
-        isError: true,
+      query={staticRead({
+        state: "error",
         error: new Error("Network request failed (504)"),
-      }}
+      })}
       resource="checks"
+      empty={{ description: "Never shown for a failed read." }}
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
+
+export const Denied: Story = {
+  render: () => (
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "denied" })}
+      resource="checks"
+      denied={
+        <p className="text-sm text-muted-foreground">
+          You do not have access to these checks.
+        </p>
+      }
     >
       {(items) => <Body items={items} />}
     </QueryBoundary>
@@ -54,8 +60,8 @@ export const ErrorState: Story = {
 
 export const Empty: Story = {
   render: () => (
-    <QueryBoundary
-      query={{ ...settled, data: [] }}
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "ready", data: [] })}
       resource="checks"
       empty={{ description: "Create a check to start monitoring an endpoint." }}
     >
@@ -64,10 +70,22 @@ export const Empty: Story = {
   ),
 };
 
+export const EmptyFilteredToGrants: Story = {
+  render: () => (
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "ready", data: [], scope: "visible" })}
+      resource="incidents"
+      empty={{ description: "Your teams' systems have no open incidents." }}
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
+
 export const WithData: Story = {
   render: () => (
-    <QueryBoundary
-      query={{ ...settled, data: ["API", "Database", "Queue"] }}
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "ready", data: ["API", "Database", "Queue"] })}
       resource="checks"
       empty={{}}
     >
@@ -79,7 +97,7 @@ export const WithData: Story = {
 export const Disabled: Story = {
   render: () => (
     <QueryBoundary<string[]>
-      query={{ ...settled, data: undefined, fetchStatus: "idle" }}
+      query={staticRead({ state: "idle" })}
       resource="runs"
       idle={<p className="text-sm text-muted-foreground">Select a run.</p>}
     >
@@ -90,9 +108,9 @@ export const Disabled: Story = {
 
 export const CombinedQueries: Story = {
   render: () => (
-    <QueryBoundary
-      query={{ ...settled, data: ["API"] }}
-      queries={[{ ...settled, data: undefined, isLoading: true }]}
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "ready", data: ["API"] })}
+      queries={[staticRead({ state: "loading" })]}
       resource="checks"
     >
       {(items) => <Body items={items} />}
@@ -102,8 +120,8 @@ export const CombinedQueries: Story = {
 
 export const Missing: Story = {
   render: () => (
-    <QueryBoundary
-      query={{ ...settled, data: [] }}
+    <QueryBoundary<string[]>
+      query={staticRead({ state: "ready", data: [] })}
       isMissing={(items) => items.length === 0}
       missing={<p className="text-sm">This record no longer exists.</p>}
     >

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { qualifyTipId, TipsApi } from "@checkstack/tips-common";
 import type { PluginMetadata } from "@checkstack/common";
@@ -67,7 +67,7 @@ export const useTipState = ({
 
   const isLoggedIn = !!session?.user;
 
-  const dismissedQuery = tipsClient.listDismissed.useQuery(undefined, {
+  const dismissedQuery = tipsClient.listDismissed.useGatedQuery(undefined, {
     enabled: isLoggedIn && !sessionPending,
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -83,9 +83,12 @@ export const useTipState = ({
   const isDismissed = useMemo(() => {
     if (local.ids.has(tipId)) return true;
     if (!isLoggedIn) return false;
-    if (!dismissedQuery.data) return false;
-    return dismissedQuery.data.dismissed.some((d) => d.tipId === tipId);
-  }, [tipId, isLoggedIn, dismissedQuery.data, local.ids]);
+    // A failed or denied read leaves the tip visible (a coaching hint, not a
+    // status claim), so only ready data can mark it dismissed.
+    const dismissed = readyData(dismissedQuery);
+    if (!dismissed) return false;
+    return dismissed.dismissed.some((d) => d.tipId === tipId);
+  }, [tipId, isLoggedIn, dismissedQuery, local.ids]);
 
   const dismiss = useCallback(() => {
     // Always reflect locally for instant feedback and offline / anonymous use.
@@ -120,7 +123,7 @@ export const useTipState = ({
   // consider the state "loading" — the consumer can decide whether to
   // suppress rendering to avoid flicker.
   const isLoading =
-    sessionPending || (isLoggedIn && dismissedQuery.isPending);
+    sessionPending || (isLoggedIn && dismissedQuery.state === "loading");
 
   return { tipId, isDismissed, isLoading, dismiss, reset };
 };

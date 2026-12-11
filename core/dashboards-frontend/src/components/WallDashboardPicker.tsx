@@ -24,16 +24,42 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   onAvailabilityChange,
 }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data, isLoading } = client.listDashboards.useGatedQuery({});
+  const read = client.listDashboards.useGatedQuery({});
+  const isLoading = read.state === "loading";
+  const data = read.state === "ready" ? read.data : undefined;
   const dashboards = useMemo(
     () =>
       (data?.dashboards ?? []).toSorted((a, b) => a.title.localeCompare(b.title)),
     [data],
   );
-  const empty = !isLoading && dashboards.length === 0;
+  // Only a READY empty list is "no dashboards"; a failed or denied read says
+  // so instead.
+  const empty = read.state === "ready" && dashboards.length === 0;
+  const available = read.state === "loading" || (read.state === "ready" && !empty);
   useEffect(() => {
-    onAvailabilityChange?.(!empty);
-  }, [empty, onAvailabilityChange]);
+    onAvailabilityChange?.(available);
+  }, [available, onAvailabilityChange]);
+  if (read.state === "error") {
+    return (
+      <p className="rounded border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+        Dashboards could not be loaded.{" "}
+        <button
+          type="button"
+          className="font-medium text-foreground underline"
+          onClick={() => void read.refetch()}
+        >
+          Retry
+        </button>
+      </p>
+    );
+  }
+  if (read.state === "denied" || read.state === "idle") {
+    return (
+      <p className="rounded border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+        You do not have access to dashboards.
+      </p>
+    );
+  }
   if (empty) {
     return (
       <p className="rounded border border-border bg-card px-3 py-2 text-sm text-muted-foreground">

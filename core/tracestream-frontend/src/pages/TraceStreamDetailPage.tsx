@@ -46,11 +46,12 @@ export function TraceStreamDetailPage() {
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const streamQuery = client.getStream.useQuery(
+  const streamQuery = client.getStream.useGatedQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
-  const { data: stream, isLoading } = streamQuery;
+  const stream =
+    streamQuery.state === "ready" ? streamQuery.data : undefined;
 
   useBreadcrumbLabel({
     routeId: tracestreamRoutes.routes.detail.id,
@@ -93,7 +94,9 @@ export function TraceStreamDetailPage() {
     <PageLayout
       title={stream?.name ?? "Trace stream"}
       subtitle={stream?.description ?? undefined}
-      loading={isLoading}
+      loading={streamQuery.state === "loading"}
+      // A caller who may not read this stream gets the access-denied page.
+      allowed={streamQuery.state !== "denied"}
     >
       <div className="space-y-4">
         <QueryBoundary

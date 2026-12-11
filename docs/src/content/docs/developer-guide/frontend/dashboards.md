@@ -128,21 +128,25 @@ export const fooDataSource = defineDashboardDataSource<FooQuery>({
   icon: ListOrdered,
   defaultQuery: () => ({ queueId: "", metric: "depth" }),
   describeQuery: (q) => `${q.metric} of ${q.queueId || "all queues"}`,
+  // What `useQueryData` and the editor read. Optional, never gating: the source
+  // stays registered for every caller (a stored panel must still resolve it),
+  // and a panel whose read is denied renders "No access".
+  optionalReads: [FooApi.contract.getQueueHistory, FooApi.contract.listQueues],
   useQueryData: useFooQueryData,
   loadEditor: () => import("./FooQueryEditor").then((m) => ({ default: m.FooQueryEditor })),
 });
 ```
 
-The hook receives the parsed query, a context and an `enabled` flag:
+The hook receives the parsed query, a context and an `enabled` flag, and returns a `DataSourceQueryResult`, which is a `GatedRead<DataFrame[]>`. The panel renders `denied` as "No access", `error` as the error badge, and only a `ready` result as data (or "No data"), so a failed or refused read never shows as an empty chart. Map the read with `mapRead` (or combine several with `mergeReads`):
 
 ```ts
 import { keepPreviousData } from "@tanstack/react-query";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { mapRead, usePluginClient } from "@checkstack/frontend-api";
 import type { DataSourceUseQueryDataArgs, DataSourceQueryResult } from "@checkstack/dashboards-common";
 
 export function useFooQueryData({ query, context, enabled }: DataSourceUseQueryDataArgs<FooQuery>): DataSourceQueryResult {
   const client = usePluginClient(FooApi);
-  const { data, isLoading, error } = client.getQueueHistory.useQuery(
+  const history = client.getQueueHistory.useGatedQuery(
     {
       systemId: context.systemId,
       queueId: query.queueId,
@@ -152,11 +156,7 @@ export function useFooQueryData({ query, context, enabled }: DataSourceUseQueryD
     },
     { enabled: enabled && query.queueId !== "", placeholderData: keepPreviousData },
   );
-  return {
-    frames: data ? [toFrame({ data, metric: query.metric })] : [],
-    isLoading,
-    error: error?.message ?? null,
-  };
+  return mapRead(history, (data) => [toFrame({ data, metric: query.metric })]);
 }
 ```
 
@@ -167,7 +167,8 @@ Rules for data sources:
 - **Use the context.** `timeRange` is shared by every panel and changes on refresh; `maxDataPoints` scales with panel width, so pick your bucket size from it.
 - **Keep transforms pure** (a `*.logic.ts` with tests) and the hook thin.
 - **Scope pickers to `systemId`.** The query editor receives `{ systemId, query, onChange }`; offer only the streams or checks linked to that system.
-- For fan-out (one call per selected item), use `useQueries` with a query key under your plugin id, for example `[["foo"], "dashboards", ...]`, so your plugin's mutations still invalidate it.
+- For fan-out (one call per selected item), use `useGatedQueries({ reads: client.getQueueHistory.procedure, queries })` with query keys under your plugin id, for example `[["foo"], "dashboards", ...]`, so your plugin's mutations still invalidate them, and merge the reads with `mergeReads({ reads, combine })`.
+- **Declare the reads** as `optionalReads` on `defineDashboardDataSource` (see [Declaring what a contribution reads](/checkstack/developer-guide/frontend/extension-points/#declaring-what-a-contribution-reads)).
 
 ## Contributing a visualization
 

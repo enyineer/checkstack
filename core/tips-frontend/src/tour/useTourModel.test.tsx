@@ -14,10 +14,47 @@ const realFrontendApiModule = { ...realFrontendApi };
 const harness = createGateHarness();
 const chapter = widgetsTourContribution.chapters[0];
 
+/** The harness's flat answer of one read (`data` plus the gate verdict). */
+interface HarnessRead {
+  data?: unknown;
+  allowed: boolean;
+}
+
+/**
+ * The gate harness answers `useGatedQuery` with a flat result; the tour model
+ * reads it as a `GatedRead`, so serve the same answer in that shape: denied
+ * without the rule, loading until data is set, else ready.
+ */
+function asGatedRead(read: HarnessRead): realFrontendApi.GatedRead<unknown> {
+  if (!read.allowed) return realFrontendApiModule.staticRead({ state: "denied" });
+  if (read.data === undefined) return realFrontendApiModule.staticRead({ state: "loading" });
+  return realFrontendApiModule.staticRead({ state: "ready", data: read.data });
+}
+
+const usePluginClient = (
+  definition: Parameters<typeof harness.usePluginClient>[0],
+): Record<string, Record<string, unknown>> => {
+  const client = harness.usePluginClient(definition) as Record<
+    string,
+    Record<string, unknown> & { useGatedQuery?: () => HarnessRead }
+  >;
+  return Object.fromEntries(
+    Object.entries(client).map(([name, procedure]) => {
+      const { useGatedQuery } = procedure;
+      return [
+        name,
+        useGatedQuery
+          ? { ...procedure, useGatedQuery: () => asGatedRead(useGatedQuery()) }
+          : procedure,
+      ];
+    }),
+  );
+};
+
 mock.module("@checkstack/frontend-api", () => ({
   ...realFrontendApiModule,
   useApi: harness.useApi,
-  usePluginClient: harness.usePluginClient,
+  usePluginClient,
 }));
 mock.module("./useTourContributions", () => ({
   useTourContributions: () => ({ chapters: [chapter], stepDone: {} }),

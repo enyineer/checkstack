@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import {
-  usePluginClient,
-  useApi,
   accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
 } from "@checkstack/frontend-api";
 import {
   GitOpsApi,
@@ -11,23 +12,24 @@ import {
 } from "@checkstack/gitops-common";
 import { Tip } from "@checkstack/tips-frontend";
 import {
+  Badge,
+  Button,
   Card,
+  CardContent,
   CardHeader,
   CardHeaderRow,
   CardTitle,
-  CardContent,
-  Button,
   DataTable,
   type DataTableColumn,
-  RowActions,
-  RowAction,
   EmptyState,
-  useConfirm,
-  Badge,
   formatDateTime,
-  StatusBadge,
   GithubIcon as Github,
   GitlabIcon,
+  QueryErrorState,
+  RowAction,
+  RowActions,
+  StatusBadge,
+  useConfirm,
 } from "@checkstack/ui";
 import { GitBranch, Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
 import { ProviderEditor } from "./ProviderEditor";
@@ -65,10 +67,9 @@ export const ProviderList = () => {
   const [editingProvider, setEditingProvider] = useState<EditableProvider>();
   const confirm = useConfirm();
 
-  const {
-    data: providers,
-    isLoading,
-  } = client.listProviders.useGatedQuery({});
+  const providersRead = client.listProviders.useGatedQuery({});
+  // Ready data only: the error / denied states render before the empty state.
+  const providers = readyData(providersRead);
 
   const deleteMutation = client.deleteProvider.useMutation({
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
@@ -248,11 +249,17 @@ export const ProviderList = () => {
           </CardHeaderRow>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
+          {providersRead.state === "error" ? (
+            <QueryErrorState
+              error={providersRead.error}
+              resource="providers"
+              onRetry={() => void providersRead.refetch()}
+            />
+          ) : providersRead.state === "denied" ? null : providers === undefined ? (
             <div className="text-center py-8 text-muted-foreground">
               Loading...
             </div>
-          ) : !providers || providers.length === 0 ? (
+          ) : providers.length === 0 ? (
             <EmptyState
               icon={<Github className="size-10" />}
               title="No providers configured"

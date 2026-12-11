@@ -8,6 +8,7 @@ import {
 } from "@checkstack/catalog-common";
 import { incidentRoutes } from "@checkstack/incident-common";
 import { IncidentApi } from "../api";
+import { QueryErrorState } from "@checkstack/ui";
 import { getIncidentSeverityBadge, getIncidentStatusBadge } from "../utils/badges";
 
 type Props = SlotContext<typeof SystemOverviewCardsSlot>;
@@ -22,14 +23,34 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
   onLoadingChange,
 }) => {
   const client = usePluginClient(IncidentApi);
-  const { data: incidents = [], isLoading } =
-    client.getIncidentsForSystem.useQuery({ systemId: system.id });
+  const read = client.getIncidentsForSystem.useGatedQuery({ systemId: system.id });
+  const isLoading = read.state === "loading";
 
   useEffect(() => {
     onLoadingChange("incident.open-incidents", isLoading);
   }, [isLoading, onLoadingChange]);
 
-  if (incidents.length === 0) return null;
+  if (read.state === "error") {
+    return (
+      <section
+        className="rounded-lg border border-border bg-card"
+        data-testid="system-open-incidents-card"
+      >
+        <header className="border-b border-border px-4 py-2.5">
+          <h3 className="text-sm font-semibold text-foreground">Open incidents</h3>
+        </header>
+        <QueryErrorState
+          error={read.error}
+          resource="incidents"
+          onRetry={() => void read.refetch()}
+        />
+      </section>
+    );
+  }
+  // Nothing while loading, for a caller who may not read incidents, or when
+  // no incident is open (the banner already says "all good").
+  if (read.state !== "ready" || read.data.length === 0) return null;
+  const incidents = read.data;
 
   return (
     <section

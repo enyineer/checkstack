@@ -2,8 +2,9 @@ import {
   createSlot,
   usePluginClient,
   type ExtensionScope,
+  type ExtensionReads,
   type Extension,
-  type GatedQueryResult,
+  type GatedRead,
   type QueryProcedureInput,
   type QueryProcedureName,
   type QueryProcedureOutput,
@@ -383,10 +384,8 @@ export interface SystemTabProcedureSource<
  */
 export interface SystemTabHookSource<TData> {
   access: ProcedureWithMeta;
-  useData: (input: SystemTabStateInput) => {
-    data: TData | undefined;
-    isLoading: boolean;
-  };
+  /** A gate-fused read (e.g. `useAllPagesQuery`) of `access`. */
+  useData: (input: SystemTabStateInput) => GatedRead<TData>;
   state: (args: SystemTabStateArgs<TData>) => SystemTabStateReport;
 }
 
@@ -400,7 +399,7 @@ interface ErasedProcedureSource {
 }
 type ErasedSource =
   | ErasedProcedureSource
-  | (Omit<SystemTabHookSource<never>, "state"> & {
+  | (Omit<SystemTabHookSource<unknown>, "state"> & {
       state: (args: SystemTabStateArgs<never>) => SystemTabStateReport;
     });
 
@@ -460,7 +459,7 @@ interface ErasedQueryClient {
     useGatedQuery: (
       input: unknown,
       options?: SystemTabQueryOptions & { enabled?: boolean },
-    ) => GatedQueryResult<unknown>;
+    ) => GatedRead<unknown>;
   };
 }
 
@@ -474,48 +473,73 @@ function buildStateHook({
 }: {
   source: ErasedSource;
 }): (input: SystemTabStateInput) => SystemTabState {
+  const mapper = source.state as (
+    args: SystemTabStateArgs<unknown>,
+  ) => SystemTabStateReport;
   if ("useData" in source) {
-    const { useData, state } = source;
+    const { useData } = source;
     return function useSystemTabHookState(input) {
-      const { data, isLoading } = useData(input);
-      return resolveSystemTabState({
-        report: (state as (args: SystemTabStateArgs<unknown>) => SystemTabStateReport)({
-          data,
-          loading: isLoading,
-        }),
-        loading: isLoading,
-      });
+      return systemTabStateOfRead({ read: useData(input), mapper });
     };
   }
-  const { api, procedure, options, state } = source;
+  const { api, procedure, options } = source;
   return function useSystemTabQueryState(input) {
     // See ErasedQueryClient: the source was checked by the typed overloads.
     const client = usePluginClient(api) as unknown as ErasedQueryClient;
-    const query = client[procedure].useGatedQuery(source.input(input), {
+    const read = client[procedure].useGatedQuery(source.input(input), {
       ...options,
       enabled: input.systemId !== "",
     });
-    // A gated query is disabled while access resolves or when it is denied;
-    // only an enabled, in-flight query is an initial load.
-    const loading = query.accessLoading || (query.allowed && query.isLoading);
-    return resolveSystemTabState({
-      report: (state as (args: SystemTabStateArgs<unknown>) => SystemTabStateReport)({
-        data: query.data,
-        loading,
-      }),
-      loading,
-    });
+    return systemTabStateOfRead({ read, mapper });
   };
+}
+
+/**
+ * The tab state of a read. PURE. A denied read hides the tab (the caller may
+ * not see its content); a FAILED read keeps the tab visible with no count, so
+ * its body can say the data could not be loaded (a hidden tab would read as
+ * "nothing here"); a ready read goes through the tab's mapper.
+ */
+export function systemTabStateOfRead({
+  read,
+  mapper,
+}: {
+  read: GatedRead<unknown>;
+  mapper: (args: SystemTabStateArgs<unknown>) => SystemTabStateReport;
+}): SystemTabState {
+  switch (read.state) {
+    case "denied":
+    case "idle": {
+      return { visible: false, loading: false };
+    }
+    case "error": {
+      return { visible: true, loading: false };
+    }
+    case "loading": {
+      return resolveSystemTabState({
+        report: mapper({ data: undefined, loading: true }),
+        loading: true,
+      });
+    }
+    case "ready": {
+      return resolveSystemTabState({
+        report: mapper({ data: read.data, loading: false }),
+        loading: false,
+      });
+    }
+  }
+}
+
+/** The contract procedure a source reads. */
+function sourceProcedure(source: ErasedSource): ProcedureWithMeta {
+  return "useData" in source
+    ? source.access
+    : procedureContract({ api: source.api, name: source.procedure });
 }
 
 /** The read gate of a source: the `{ procedure }` gate of its query. */
 function sourceGate(source: ErasedSource): Gate {
-  return {
-    procedure:
-      "useData" in source
-        ? source.access
-        : procedureContract({ api: source.api, name: source.procedure }),
-  };
+  return { procedure: sourceProcedure(source) };
 }
 
 type TabBody = NonNullable<Extension<typeof SystemTabsSlot>["load"]>;
@@ -544,12 +568,13 @@ type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
  * });
  * ```
  */
-type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readGate"> & {
-  scope: ExtensionScope;
-  /** Local extension id (the scope adds the plugin prefix). */
-  extensionId: string;
-  load: TabBody;
-};
+type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readGate"> &
+  ExtensionReads & {
+    scope: ExtensionScope;
+    /** Local extension id (the scope adds the plugin prefix). */
+    extensionId: string;
+    load: TabBody;
+  };
 
 export function defineSystemTab<
   TApi extends ClientDefinition,
@@ -567,6 +592,8 @@ export function defineSystemTab({
   extensionId,
   source,
   load,
+  reads,
+  optionalReads,
   ...metadata
 }: SystemTabDeclaration & {
   source: ErasedSource;
@@ -574,6 +601,9 @@ export function defineSystemTab({
   return scope.slot(SystemTabsSlot, {
     id: extensionId,
     load,
+    // The source procedure is always a read of the tab (its badge).
+    reads: [sourceProcedure(source), ...(reads ?? [])],
+    optionalReads,
     metadata: {
       ...metadata,
       readGate: sourceGate(source),
@@ -590,11 +620,12 @@ export function defineSystemTab({
 type SystemTabSectionDeclaration = Omit<
   SystemTabSectionMetadata,
   "readGate" | "useSectionState"
-> & {
-  scope: ExtensionScope;
-  extensionId: string;
-  load: SectionBody;
-};
+> &
+  ExtensionReads & {
+    scope: ExtensionScope;
+    extensionId: string;
+    load: SectionBody;
+  };
 
 export function defineSystemTabSection<
   TApi extends ClientDefinition,
@@ -614,6 +645,8 @@ export function defineSystemTabSection({
   extensionId,
   source,
   load,
+  reads,
+  optionalReads,
   ...metadata
 }: SystemTabSectionDeclaration & {
   source: ErasedSource;
@@ -621,6 +654,8 @@ export function defineSystemTabSection({
   return scope.slot(SystemTabSectionsSlot, {
     id: extensionId,
     load,
+    reads: [sourceProcedure(source), ...(reads ?? [])],
+    optionalReads,
     metadata: {
       ...metadata,
       readGate: sourceGate(source),

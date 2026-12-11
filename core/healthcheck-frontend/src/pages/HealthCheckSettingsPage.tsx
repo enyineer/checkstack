@@ -4,6 +4,7 @@ import {
   SettingsSection,
 } from "@checkstack/ui";
 import {
+  readyData,
   usePluginClient,
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
@@ -34,10 +35,12 @@ export function HealthCheckSettingsPage() {
 function NotificationDefaultsSection() {
   const client = usePluginClient(HealthCheckApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } =
+  // `readyData`: the form's prefill only (it falls back to the schema defaults).
+  const fetched = readyData(
     client.getPlatformNotificationDefaults.useGatedQuery(undefined, {
       gcTime: 0,
-    });
+    }),
+  );
   const save = client.setPlatformNotificationDefaults.useGatedMutation({
     toast: {
       ok: "Notification default saved",

@@ -4,7 +4,11 @@ import {
   useApi,
 } from "@checkstack/frontend-api";
 import { systemFilterHref } from "@checkstack/common";
+import { AnomalyApi } from "@checkstack/anomaly-common";
+import { MaintenanceApi } from "@checkstack/maintenance-common";
+import { SatelliteApi } from "@checkstack/satellite-common";
 import {
+  CatalogApi,
   SystemActionsSlot,
   SystemOverviewCardsSlot,
   SystemTabIds,
@@ -82,6 +86,21 @@ export const healthCheckSystemHubExtensions = [
       state: ({ data, loading }) =>
         checksTabState({ checks: data?.checks, loading }),
     },
+    // The body needs the system's environments (live vs. old slices); the
+    // drawer's charts, runs and run detail are additions to the overview.
+    reads: [CatalogApi.contract.listSystemEnvironments],
+    optionalReads: [
+      CatalogApi.contract.listEnvironments,
+      HealthCheckApi.contract.getStrategies,
+      HealthCheckApi.contract.getCollectors,
+      HealthCheckApi.contract.getConfiguration,
+      HealthCheckApi.contract.getHistory,
+      HealthCheckApi.contract.getDetailedAggregatedHistory,
+      HealthCheckApi.contract.getRunById,
+      HealthCheckApi.contract.getRunCaptures,
+      AnomalyApi.contract.getAnomalyBaselines,
+      SatelliteApi.contract.listSatellites,
+    ],
     // Heavy (drawer pulls the chart kit + history table): lazy.
     load: () =>
       import("./components/HealthCheckSystemOverview").then((m) => ({
@@ -95,6 +114,12 @@ export const healthCheckSystemHubExtensions = [
   }),
   ext.slot(SystemOverviewCardsSlot, {
     id: "system-overview.checks",
+    reads: [
+      healthCheckContract.getSystemHealthOverview,
+      healthCheckContract.getSystemCheckHeartbeats,
+    ],
+    // Maintenance windows only hatch the ticks they cover.
+    optionalReads: [MaintenanceApi.contract.getMaintenanceWindowsForRange],
     load: () =>
       import("./components/SystemChecksOverviewCard").then((m) => ({
         default: m.SystemChecksOverviewCard,

@@ -11,6 +11,7 @@ import {
   useConfirm,
   EmptyState,
   LoadingSpinner,
+  QueryBoundary,
   SegmentedControl,
   SettingsForm,
   SettingsPageLayout,
@@ -68,7 +69,6 @@ function CollectionSection(): React.ReactElement {
     if (confirmed) clear.mutate({});
   };
 
-  const current = settings.data;
 
   return (
     <SettingsSection
@@ -97,14 +97,22 @@ function CollectionSection(): React.ReactElement {
         </Button>
       }
     >
-      <SettingsForm
-        id="field-findability-collection"
-        settings={findabilitySettings}
-        value={current}
-        onSave={(value) => update.mutateAsync(value)}
-        saving={update.isPending}
-        saveLabel="Save collection settings"
-      />
+      <QueryBoundary
+        query={settings}
+        resource="the collection settings"
+        loading={<LoadingSpinner />}
+      >
+        {(current) => (
+          <SettingsForm
+            id="field-findability-collection"
+            settings={findabilitySettings}
+            value={current}
+            onSave={(value) => update.mutateAsync(value)}
+            saving={update.isPending}
+            saveLabel="Save collection settings"
+          />
+        )}
+      </QueryBoundary>
     </SettingsSection>
   );
 }
@@ -134,11 +142,9 @@ function ReportSection(): React.ReactElement {
         />
       }
     >
-      {report.data === undefined ? (
-        <LoadingSpinner />
-      ) : (
-        <ReportBody report={report.data} />
-      )}
+      <QueryBoundary query={report} resource="the report" loading={<LoadingSpinner />}>
+        {(data) => <ReportBody report={data} />}
+      </QueryBoundary>
     </SettingsSection>
   );
 }

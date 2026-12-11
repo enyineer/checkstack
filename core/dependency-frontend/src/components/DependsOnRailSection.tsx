@@ -1,8 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import {
-  accessApiRef,
-  useApi,
+  readyData,
   useGlobalScopeOptional,
   usePluginClient,
   type SlotContext,
@@ -17,7 +16,6 @@ import { DependencyApi } from "@checkstack/dependency-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   TriageApi,
-  triageContract,
   sinceFromGroups,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
@@ -34,44 +32,48 @@ type Props = SlotContext<typeof SystemRailSectionsSlot>;
  * tab; renders nothing without access or upstream edges.
  */
 export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
-  const accessApi = useApi(accessApiRef);
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   // Gate derived from the procedure this section reads.
-  const { data, allowed } = depClient.listSystemDependencies.useGatedQuery({
+  const depsRead = depClient.listSystemDependencies.useGatedQuery({
     systemId: system.id,
     direction: "both",
   });
-  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.getBulkSystemHealthStatus,
-  );
-  const upstream = (data?.dependencies ?? []).filter(
+  const allowed = depsRead.allowed;
+  const upstream = (readyData(depsRead)?.dependencies ?? []).filter(
     (dep) => dep.sourceSystemId === system.id,
   );
-  const { data: systemsData } = catalogClient.listSystems.useQuery(
-    {},
-    { enabled: allowed && upstream.length > 0 },
+  // Enrichment only (names, status glyphs): each falls back to a neutral
+  // value ("Unknown system", no status), never to "healthy".
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery(
+      {},
+      { enabled: allowed && upstream.length > 0 },
+    ),
   );
   const healthClient = usePluginClient(HealthCheckApi);
   const upstreamIds = [...new Set(upstream.map((dep) => dep.targetSystemId))];
-  const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
-    { systemIds: upstreamIds },
-    { enabled: allowed && canReadStatus && upstreamIds.length > 0 },
+  const healthData = readyData(
+    healthClient.getBulkSystemHealthStatus.useGatedQuery(
+      { systemIds: upstreamIds },
+      { enabled: allowed && upstreamIds.length > 0 },
+    ),
   );
 
   // The triage verdict (open major incidents, breaching SLOs, ...), batched
   // for all upstream systems: the same status the Systems list shows.
   const triageClient = usePluginClient(TriageApi);
-  const triageRead = accessApi.useProcedureAccess(triageContract.getIssues);
   const globalScope = useGlobalScopeOptional();
-  const { data: issuesData } = triageClient.getIssues.useQuery(
-    {
-      systemIds: upstreamIds,
-      environmentId: globalScope?.environmentId ?? null,
-      includeAcknowledged: true,
-      includeSnoozed: true,
-    },
-    { enabled: allowed && triageRead.allowed && upstreamIds.length > 0 },
+  const issuesData = readyData(
+    triageClient.getIssues.useGatedQuery(
+      {
+        systemIds: upstreamIds,
+        environmentId: globalScope?.environmentId ?? null,
+        includeAcknowledged: true,
+        includeSnoozed: true,
+      },
+      { enabled: allowed && upstreamIds.length > 0 },
+    ),
   );
   const verdicts = issuesData
     ? verdictsFromGroups({ groups: issuesData.groups })
@@ -82,7 +84,14 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
     : undefined;
   const now = new Date();
 
-  if (!allowed || upstream.length === 0) return null;
+  if (depsRead.state === "error") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Dependencies could not be loaded.
+      </p>
+    );
+  }
+  if (depsRead.state !== "ready" || upstream.length === 0) return null;
   const names = new Map(
     (systemsData?.systems ?? []).map((item) => [item.id, item.name]),
   );

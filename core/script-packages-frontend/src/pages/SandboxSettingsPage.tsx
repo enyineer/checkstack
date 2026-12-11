@@ -2,6 +2,7 @@ import React from "react";
 import {
   usePluginClient,
   accessApiRef,
+  readyData,
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
@@ -19,6 +20,7 @@ import {
   AlertDescription,
   AccessDenied,
   LoadingSpinner,
+  QueryErrorState,
   SchemaForm,
   useEditorForm,
 } from "@checkstack/ui";
@@ -37,14 +39,19 @@ const SettingsContent: React.FC = () => {
   // Seeded once per persisted version. The mutation invalidates the query on
   // success, so a fresh `dataUpdatedAt` re-seeds the form. Until the query
   // resolves the editor holds the fail-closed seed default.
+  // gcTime 0: the form seeds once from this read (see query-invalidation).
+  const policyRead = client.getSandboxPolicy.useGatedQuery(undefined, {
+    gcTime: 0,
+  });
+  const policyUpdatedAt =
+    policyRead.state === "ready" ? policyRead.dataUpdatedAt : 0;
   const {
     form,
     setForm,
     data: policy,
-    isLoading: policyLoading,
   } = useEditorForm({
-    useLoader: (options) => client.getSandboxPolicy.useGatedQuery(undefined, options),
-    key: (_policy, { dataUpdatedAt }) => dataUpdatedAt,
+    data: readyData(policyRead),
+    key: () => policyUpdatedAt,
     toForm: sandboxPolicyToFormValue,
     initial: DEFAULT_SANDBOX_FORM,
   });
@@ -60,9 +67,29 @@ const SettingsContent: React.FC = () => {
     );
   }
 
+  if (policyRead.state === "denied") {
+    return (
+      <SettingsPageLayout title="Script sandbox">
+        <AccessDenied />
+      </SettingsPageLayout>
+    );
+  }
+  // A failed read must never open the editor on the fail-closed seed: saving
+  // it would overwrite the stored policy with the default.
+  if (policyRead.state === "error") {
+    return (
+      <SettingsPageLayout title="Script sandbox">
+        <QueryErrorState
+          error={policyRead.error}
+          onRetry={() => void policyRead.refetch()}
+          resource="the sandbox policy"
+        />
+      </SettingsPageLayout>
+    );
+  }
   // Wait for the durable policy before showing the editor so a stored custom
   // policy never flashes the fail-closed seed.
-  if (policyLoading) return <LoadingSpinner />;
+  if (policyRead.state !== "ready") return <LoadingSpinner />;
 
   const stored = policy ? sandboxPolicyToFormValue(policy) : DEFAULT_SANDBOX_FORM;
 

@@ -74,19 +74,25 @@ The host implements the procedures for you:
 Every settings definition with a UI is rendered by `SettingsForm` from `@checkstack/ui`. It wraps `SchemaForm`, so the definition's schema decides everything: labels, help, sections, units, durations and enum labels come from the `field.*` builders and `defineForm` sections, and bounds come from the schema. It seeds the draft once from the loaded value, lists every problem above the save bar ("Fix 2 problems to save") instead of disabling Save, and offers Discard while there are unsaved changes:
 
 ```tsx
-import { SettingsForm } from "@checkstack/ui";
+import { QueryBoundary, SettingsForm } from "@checkstack/ui";
 import { retentionSettings } from "@checkstack/notification-common";
 
-const { data } = client.getRetentionSettings.useQuery({}, { gcTime: 0 });
+const stored = client.getRetentionSettings.useGatedQuery({}, { gcTime: 0 });
 const save = client.setRetentionSettings.useMutation();
 
-<SettingsForm
-  settings={retentionSettings}
-  value={data}
-  onSave={(value) => save.mutateAsync(value)}
-  saving={save.isPending}
-  saveLabel="Save retention"
-/>;
+// The form opens only on the stored value: a failed read shows an error,
+// never a form seeded with defaults that a save would write over the real values.
+<QueryBoundary query={stored} resource="retention settings">
+  {(value) => (
+    <SettingsForm
+      settings={retentionSettings}
+      value={value}
+      onSave={(next) => save.mutateAsync(next)}
+      saving={save.isPending}
+      saveLabel="Save retention"
+    />
+  )}
+</QueryBoundary>;
 ```
 
 Describe the fields in the schema in the `*-common` package, so the form, the AI assistant and the API docs read the same hints:

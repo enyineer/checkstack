@@ -5,6 +5,7 @@ import {
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
+  CatalogApi,
   SystemActionsSlot,
   SystemRailSectionsSlot,
   SystemTabIds,
@@ -18,6 +19,10 @@ import {
   dependencyRoutes,
   pluginMetadata,
 } from "@checkstack/dependency-common";
+import { AuthApi } from "@checkstack/auth-common";
+import { GitOpsApi } from "@checkstack/gitops-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { TriageApi } from "@checkstack/triage-common";
 import { addDependencyHref } from "./system-hub.logic";
 import { dependencyMapGate } from "./gates";
 
@@ -72,6 +77,18 @@ export const dependencySystemHubExtensions = [
         "Dependencies say which systems this one relies on, so an outage upstream shows up here and downstream. Add the first one to map its impact.",
       action: addDependencyAction,
     },
+    // Enrichment of the body (neighbour names, live dots, the manager's
+    // editor: GitOps locks, the target picker, scope options). Each falls back
+    // to a neutral value, so the tab renders without them.
+    optionalReads: [
+      CatalogApi.contract.listSystems,
+      CatalogApi.contract.listSystemEnvironments,
+      HealthCheckApi.contract.getBulkSystemHealthStatus,
+      HealthCheckApi.contract.getSystemAssociations,
+      AuthApi.contract.pickResources,
+      GitOpsApi.contract.getProvenance,
+      GitOpsApi.contract.listSyncedProvenance,
+    ],
     source: {
       api: DependencyApi,
       procedure: "listSystemDependencies",
@@ -91,6 +108,13 @@ export const dependencySystemHubExtensions = [
   addDependencyAction,
   ext.slot(SystemRailSectionsSlot, {
     id: "system-rail.depends-on",
+    // The upstream edges are the section; names and statuses are enrichment.
+    reads: [DependencyApi.contract.listSystemDependencies],
+    optionalReads: [
+      CatalogApi.contract.listSystems,
+      HealthCheckApi.contract.getBulkSystemHealthStatus,
+      TriageApi.contract.getIssues,
+    ],
     load: () =>
       import("./components/DependsOnRailSection").then((m) => ({
         default: m.DependsOnRailSection,

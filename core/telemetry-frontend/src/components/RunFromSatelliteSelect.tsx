@@ -1,4 +1,7 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import {
   Label,
@@ -37,9 +40,12 @@ export function RunFromSatelliteSelect({
   disabled,
 }: RunFromSatelliteSelectProps) {
   const client = usePluginClient(SatelliteApi);
-  const { data, isLoading } = client.listSatellites.useGatedQuery();
+  const satellites = client.listSatellites.useGatedQuery();
+  const isLoading = satellites.state === "loading";
 
-  const options = buildRunFromOptions(data?.satellites ?? []);
+  // Picker options: "Core" is always offered, so a not-ready read just offers
+  // fewer choices (a failure is called out below the picker).
+  const options = buildRunFromOptions(readyData(satellites)?.satellites ?? []);
 
   // Keep a currently-bound satellite selectable even if it is not in the list
   // (deleted, or lost the capability but is still assigned).
@@ -81,6 +87,18 @@ export function RunFromSatelliteSelect({
           ))}
         </SelectContent>
       </Select>
+      {satellites.state === "error" && (
+        <p className="text-xs text-destructive">
+          Satellites could not be loaded.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void satellites.refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         Run the pull from a satellite inside the target&apos;s network zone to
         avoid opening firewall holes for the core.
