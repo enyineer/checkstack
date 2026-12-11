@@ -65,7 +65,7 @@ export const FollowingSection = () => {
       <SettingsSection
         id="following"
         title="Following"
-        description="What you follow or muted. Change one from its Follow button."
+        description="What you follow or muted. A muted alert stops reaching you from that item, even through a group you follow. Change one from its Follow button."
       >
         {isLoading ? (
           <LoadingSpinner />
@@ -95,7 +95,17 @@ export const FollowingSection = () => {
                           <p className="truncate text-sm font-medium">{follow.label}</p>
                           <div className="mt-0.5 flex flex-wrap gap-1">
                             {follow.mode === "mute" ? (
-                              <Badge variant="secondary">Muted</Badge>
+                              // Name what is muted: a mute of one alert type
+                              // still lets the rest through what you follow.
+                              follow.alertTypeIds === null ? (
+                                <Badge variant="secondary">All alerts muted</Badge>
+                              ) : (
+                                follow.alertTypeIds.map((id) => (
+                                  <Badge key={id} variant="secondary">
+                                    {titleOf.get(id) ?? id} muted
+                                  </Badge>
+                                ))
+                              )
                             ) : follow.alertTypeIds === null ? (
                               <Badge variant="secondary">All alerts</Badge>
                             ) : (
