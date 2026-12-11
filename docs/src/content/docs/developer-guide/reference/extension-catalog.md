@@ -87,6 +87,11 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `notification.follow-details` (`@checkstack/notification-frontend`): Extra controls for one alert type inside the Follow menu of one target type (anomaly's per-metric mute list on a system).
 - `notification.subject-kind` (`@checkstack/notification-frontend`): Notification subject kinds contributed by the plugins that emit them.
 
+### [problems](/checkstack/developer-guide/reference/extension-catalog/problems/)
+
+- `problems.detail.actions` (`@checkstack/problems-common`): Actions in the problem page header, next to Follow (e.g. "Open incident" from incident-frontend).
+- `problems.evidence` (`@checkstack/problems-common`): Evidence renderers on the problem page, one per kind.
+
 ### [status-page](/checkstack/developer-guide/reference/extension-catalog/status-page/)
 
 - `statuspage.builder.scope-source` (`@checkstack/status-page-common`): Contribution point for the status-page builder's scope pickers.
@@ -174,6 +179,10 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `notification.follow` (`@checkstack/notification-backend`): Make a plugin's resources followable and its notifications reach their followers.
 - `notification.resourceAccess` (`@checkstack/notification-backend`): Register a resolver that decides who may receive or subscribe to notifications about a plugin's resource type.
 - `notification.strategy` (`@checkstack/notification-backend`): Register a notification delivery strategy (email, chat, push, ...).
+
+### [problems](/checkstack/developer-guide/reference/extension-catalog/problems/)
+
+- `problems.kinds` (`@checkstack/problems-backend`): Register problem kinds, link types and mute sources.
 
 ### [satellite](/checkstack/developer-guide/reference/extension-catalog/satellite/)
 

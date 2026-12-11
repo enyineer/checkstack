@@ -159,6 +159,35 @@ everything. `about(...)` only accepts a target the alert type is about:
 incidentAlertType.about(satelliteTarget, "s1");
 ```
 
+### Environments, idempotency and default followers
+
+A follow can be limited to some environments (`environmentIds`, plus
+`includeUnscoped` for alerts tied to no environment). Pass the environment an
+alert belongs to as `originEnvironmentId`; omit it for an alert tied to no
+environment. A follow with `environmentIds` only matches an alert of one of
+those environments, or an environment-less alert when `includeUnscoped` is
+true. The same decision drives the button state and the dispatch, so they
+cannot disagree.
+
+Two optional fields make a sender retry-safe and let platform alerts reach
+admins without a follow:
+
+```ts
+await notificationClient.notifyFollowers({
+  alertTypeId: satelliteAlertType.alertTypeId,
+  about: [satelliteAlertType.about(satelliteTarget, satellite.id)],
+  title: "Satellite offline",
+  body,
+  // The same key twice delivers to each user once (in-app and channels).
+  idempotencyKey: `problem:${problemId}:${seq}`,
+  // Delivered when the user has no follow decision at all; a mute still wins.
+  defaultFollowerUserIds: adminUserIds,
+});
+```
+
+The problems platform passes both for you (see
+[problems](/checkstack/developer-guide/backend/problems/)).
+
 ## Read access
 
 A user only receives an alert about something they can read. The plugin that
@@ -223,7 +252,10 @@ const items = useMemo(() => systems.map((s) => followRef(catalogSystemTarget, s.
 ```
 
 The button renders nothing for guests. Its menu lists the alert types
-followable on the resource, the importance floor and Mute. Settings >
+followable on the resource, the importance floor and Mute. Pass
+`environments={[{ id, label }]}` to add the Environments part (All / Only
+some, "Also problems not tied to an environment") and the "still reaches you
+through" lines for environments a broader follow keeps sending. Settings >
 Notifications > Following lists everything a user follows.
 
 ### Extra controls in the menu
