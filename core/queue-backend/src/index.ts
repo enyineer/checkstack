@@ -1,25 +1,65 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import type { InferClient } from "@checkstack/common";
 import {
   queueCapabilities,
   pluginMetadata,
   queueContract,
-  queueAndCacheSettingsPage } from "@checkstack/queue-common";
+  queueAndCacheSettingsPage,
+  queueLagAlertType,
+  queueLagProblem,
+  queueLagThresholds,
+  queueTarget,
+  QUEUE_LAG_CHANGED,
+} from "@checkstack/queue-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { createQueueRouter } from "./router";
+import { buildQueueLagProblemDispatch, createQueueLagChecker } from "./problems";
+
+/** How often the queue lag is checked (one pod per tick). */
+export const queueLagCheckJob = { id: "lag-check", intervalSeconds: 60 } as const;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerCapabilities(Object.values(queueCapabilities));
 
+    // ─── Problems: "Queue lag" ─────────────────────────────────────────────
+    // A once-a-minute job compares the queue's pending count with the lag
+    // thresholds and reports it; the problems platform owns the lifecycle and
+    // calls `notify` from its outbox (queue settings readers hear about it
+    // without a follow).
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const lagProblems = env.getExtensionPoint(problemsExtensionPoint).register(queueLagProblem, {
+      notify: async (context) => {
+        if (!problemNotifications) {
+          throw new Error("Notification client not ready yet; the outbox retries");
+        }
+        await problemNotifications.notifyFollowers(buildQueueLagProblemDispatch({ context }));
+      },
+    });
+
     env.registerInit({
+      clients: { notification: NotificationApi },
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         config: coreServices.config,
         settings: coreServices.settings,
+        queueManager: coreServices.queueManager,
+        signalService: coreServices.signalService,
       },
-      init: async ({ logger, rpc, config, settings }) => {
+      init: async ({
+        clients: { notification },
+        logger,
+        rpc,
+        config,
+        settings,
+        queueManager,
+        signalService,
+      }) => {
         logger.debug("📋 Initializing Queue Settings Backend...");
 
         // 4. Register oRPC router
@@ -28,6 +68,30 @@ export default createBackendPlugin({
         // Settings > Platform > Queue and cache (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [queueAndCacheSettingsPage] },
+        });
+
+        problemNotifications = notification;
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(queueTarget);
+        follows.registerAlertType(queueLagAlertType);
+
+        // The pending count comes from the active queue driver: cluster-wide
+        // for BullMQ, this pod's own queue for the in-memory driver (which is
+        // single-instance only anyway).
+        const checkQueueLag = createQueueLagChecker({
+          handle: lagProblems,
+          getPending: async () => {
+            const stats = await queueManager.getAggregatedStats();
+            return stats.pending;
+          },
+          getThresholds: () => settings.get(queueLagThresholds),
+          broadcast: (payload) => signalService.broadcast(QUEUE_LAG_CHANGED, payload),
+        });
+        env.registerJob({
+          ...queueLagCheckJob,
+          run: async () => {
+            await checkQueueLag();
+          },
         });
       },
     });
