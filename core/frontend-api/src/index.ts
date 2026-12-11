@@ -10,6 +10,7 @@ export * from "./components/LazyContribution";
 export * from "./use-slot-extensions";
 export * from "./utils";
 export * from "./slots";
+export * from "./form-slots";
 export * from "./use-plugin-route";
 export * from "./runtime-config";
 export * from "./bootstrap";

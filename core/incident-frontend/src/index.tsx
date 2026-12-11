@@ -1,5 +1,3 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-import { buildIncidentAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -82,10 +80,6 @@ export default createFrontendPlugin({
     ext.slot(IncidentDetailsSlot, {
       id: "access-meta",
       component: IncidentAccessMeta,
-    }),
-    ext.metadata(AutomationOptionsResolverSlot, {
-      id: "automation-options-resolvers",
-      metadata: { buildResolvers: buildIncidentAutomationResolvers },
     }),
     // Mounted once by the shell (ShellHeadlessSlot), NOT on a per-row slot:
     // this is a headless singleton that issues one query, and a per-row slot

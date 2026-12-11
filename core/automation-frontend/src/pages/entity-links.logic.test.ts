@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type {
   AutomationEntityLinkMetadata,
-  AutomationOptionsResolverContext,
+  AutomationEntityLinkContext,
 } from "@checkstack/automation-common";
 import { pickEntityLinkResolver, resolveEntityLinks } from "./entity-links.logic";
 
-const ctx = { rpcApi: {} } as unknown as AutomationOptionsResolverContext;
+const ctx = { rpcApi: {} } as unknown as AutomationEntityLinkContext;
 
 const link = (label: string) => ({ label, href: `/systems/${label}` });
 

@@ -48,7 +48,6 @@
       "LOGSTREAM_QUALIFIED_STRATEGY_ID": "const",
       "LOGSTREAM_SIGNAL_EVENT_TYPES": "const",
       "LOGSTREAM_STRATEGY_ID": "const",
-      "LOGSTREAM_STREAM_OPTIONS_RESOLVER": "const",
       "LOGSTREAM_VARIABLE_OPTIONS_RESOLVER": "const",
       "LOGS_MAX_LIMIT": "const",
       "LOGS_MODE_LABELS": "const",

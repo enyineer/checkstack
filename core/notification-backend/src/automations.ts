@@ -83,7 +83,7 @@ export const notificationTriggers: DefinedTrigger[] = [
 
 const notificationSendConfigSchema = z.object({
   userId: configString({
-    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
+    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id,
     "x-searchable": true,
     "x-help": {
       summary: "The person who receives the notification.",

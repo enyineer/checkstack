@@ -12,6 +12,7 @@ export {
   type ProviderConnectionRedacted,
   ConnectionSummarySchema,
   type ConnectionSummary,
+  integrationProviderRegistry,
   CreateConnectionInputSchema,
   type CreateConnectionInput,
   UpdateConnectionInputSchema,

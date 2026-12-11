@@ -1,10 +1,13 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-import { buildAuthAutomationResolvers } from "./automation-options-resolvers";
+import { resolveUserOptions } from "./automation-options-resolvers";
 import {
   ApiRef,
   accessApiRef,
   createFrontendPlugin,
+  defineFieldRenderer,
+  defineOptionsResolverExtension,
   extensionScope,
+  FieldRendererSlot,
+  OptionsResolverSlot,
   TopBarActionsSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
@@ -34,13 +37,15 @@ import { ApiTokensPage } from "./components/api-tokens/ApiTokensPage";
 import {
   accessSettingsPage,
   apiTokensSettingsPage,
+  AUTH_USER_OPTIONS_RESOLVER,
   authRoutes,
   authLegacyRedirects,
   pluginMetadata,
   profileSettingsPage,
   signInSettingsPage,
 } from "@checkstack/auth-common";
-import { PUBLIC_GATE, resolveRoute } from "@checkstack/common";
+import { BUILTIN_FIELD_KINDS, PUBLIC_GATE, resolveRoute } from "@checkstack/common";
+import { ResourceField } from "./components/ResourceField";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
 import { authTourContribution } from "@checkstack/auth-common";
@@ -331,9 +336,18 @@ export const authPlugin = createFrontendPlugin({
   },
   tour: { contribution: authTourContribution },
   extensions: [
-    ext.metadata(AutomationOptionsResolverSlot, {
-      id: "automation-options-resolvers",
-      metadata: { buildResolvers: buildAuthAutomationResolvers },
+    // Every `field.resource(...)` field in every form renders this picker.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.resource",
+      ...defineFieldRenderer({ kind: BUILTIN_FIELD_KINDS.resource, component: ResourceField }),
+    }),
+    // Every `field.options(AUTH_USER_OPTIONS_RESOLVER)` field lists users.
+    ext.metadata(OptionsResolverSlot, {
+      id: "options.users",
+      metadata: defineOptionsResolverExtension({
+        resolver: AUTH_USER_OPTIONS_RESOLVER,
+        resolve: resolveUserOptions,
+      }),
     }),
     ext.slot(TopBarActionsSlot, {
       id: "topbar.account",

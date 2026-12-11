@@ -17,3 +17,5 @@ export * from "./status-kind";
 export * from "./settings";
 export * from "./tour";
 export * from "./identity";
+
+export { notificationStrategyRegistry } from "./config-registry";

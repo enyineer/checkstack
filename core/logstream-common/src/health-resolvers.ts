@@ -1,3 +1,5 @@
+import { defineOptionsResolver } from "@checkstack/common";
+
 /**
  * Shared identifiers for the log-stream health-check integration. Kept here (a
  * leaf common package) so the BACKEND that registers the strategy / annotates
@@ -19,14 +21,13 @@ export const LOGSTREAM_STRATEGY_ID = "logstream";
  */
 export const PATTERN_OCCURRENCE_COLLECTOR_ID = "pattern-occurrence";
 
-/** Stream picker for the `logstream` strategy's `streamId` config field. */
-export const LOGSTREAM_STREAM_OPTIONS_RESOLVER = "logstreamStreamId";
-
 /**
  * Pattern picker for the `pattern-occurrence` collector's `patternId` field.
  * The options are the Drain patterns of the stream chosen in the strategy form.
  */
-export const LOGSTREAM_PATTERN_OPTIONS_RESOLVER = "logstreamPatternId";
+export const LOGSTREAM_PATTERN_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "logstream.patterns",
+});
 
 /**
  * Variable-index picker for the `pattern-metric` collector's `variableIndex`
@@ -34,4 +35,6 @@ export const LOGSTREAM_PATTERN_OPTIONS_RESOLVER = "logstreamPatternId";
  * the SAME collector form (the resolver reads `patternId` from the collector's
  * own `formValues`), labeled with recent samples + whether they look numeric.
  */
-export const LOGSTREAM_VARIABLE_OPTIONS_RESOLVER = "logstreamVariableIndex";
+export const LOGSTREAM_VARIABLE_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "logstream.pattern-variables",
+});

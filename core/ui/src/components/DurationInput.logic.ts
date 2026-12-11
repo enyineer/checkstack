@@ -1,0 +1,127 @@
+import {
+  DURATION_STORAGE_UNITS,
+  DURATION_UNIT_MS,
+  bestDurationUnit,
+  formatDuration,
+  msToStoredDuration,
+  parseDurationLiteral,
+  storedDurationToMs,
+  type DurationObject,
+  type DurationStorage,
+  type DurationStorageUnit,
+} from "@checkstack/common";
+
+/**
+ * The units a person may type a duration in, for a given storage. A number
+ * stored in seconds can be typed in seconds up to days; milliseconds also
+ * allow ms; the object form only knows seconds, minutes and hours.
+ */
+export function editableUnits({
+  storedAs,
+}: {
+  storedAs: DurationStorage;
+}): DurationStorageUnit[] {
+  if (storedAs === "object") return ["s", "min", "h"];
+  const floor = DURATION_STORAGE_UNITS.indexOf(storedAs);
+  return DURATION_STORAGE_UNITS.slice(floor);
+}
+
+/** The smallest editable unit of a storage. */
+export function smallestUnit({ storedAs }: { storedAs: DurationStorage }): DurationStorageUnit {
+  return storedAs === "object" ? "s" : storedAs;
+}
+
+/**
+ * The unit to SHOW a stored value in: the largest whole editable unit, or the
+ * smallest editable unit for an empty value.
+ */
+export function displayUnit({
+  ms,
+  storedAs,
+}: {
+  ms: number | undefined;
+  storedAs: DurationStorage;
+}): DurationStorageUnit {
+  const units = editableUnits({ storedAs });
+  const smallest = units[0];
+  if (ms === undefined) return storedAs === "object" ? "min" : smallest;
+  const best = bestDurationUnit({ ms, smallest });
+  return units.includes(best) ? best : units.at(-1) ?? smallest;
+}
+
+/** The amount shown in the number input for `ms` in `unit`. */
+export function amountIn({
+  ms,
+  unit,
+}: {
+  ms: number;
+  unit: DurationStorageUnit;
+}): number {
+  const amount = ms / DURATION_UNIT_MS[unit];
+  return Math.round(amount * 1000) / 1000;
+}
+
+/**
+ * Turn what the person typed (an amount in a unit) into the stored value.
+ * `undefined` clears the field. The object form keeps whole seconds.
+ */
+export function storedFromInput({
+  amount,
+  unit,
+  storedAs,
+}: {
+  amount: number | undefined;
+  unit: DurationStorageUnit;
+  storedAs: DurationStorage;
+}): number | DurationObject | undefined {
+  if (amount === undefined || !Number.isFinite(amount)) return undefined;
+  return msToStoredDuration({ ms: amount * DURATION_UNIT_MS[unit], storedAs });
+}
+
+/** Read the stored value as milliseconds. */
+export function msFromStored({
+  value,
+  storedAs,
+}: {
+  value: unknown;
+  storedAs: DurationStorage;
+}): number | undefined {
+  return storedDurationToMs({ value, storedAs });
+}
+
+/** The bounds problem of a value, worded for people, or `undefined` when in range. */
+export function durationBoundsError({
+  ms,
+  min,
+  max,
+}: {
+  ms: number | undefined;
+  min?: string;
+  max?: string;
+}): string | undefined {
+  if (ms === undefined) return undefined;
+  const minMs = min === undefined ? undefined : parseDurationLiteral(min);
+  const maxMs = max === undefined ? undefined : parseDurationLiteral(max);
+  if (minMs !== undefined && ms < minMs) {
+    return `Must be at least ${formatDuration({ ms: minMs })}.`;
+  }
+  if (maxMs !== undefined && ms > maxMs) {
+    return `Must be at most ${formatDuration({ ms: maxMs })}.`;
+  }
+  return undefined;
+}
+
+/** A preset literal as a button label and its value in milliseconds. */
+export function presetOptions({
+  presets,
+}: {
+  presets: readonly string[] | undefined;
+}): Array<{ literal: string; ms: number; label: string }> {
+  const out: Array<{ literal: string; ms: number; label: string }> = [];
+  for (const literal of presets ?? []) {
+    const ms = parseDurationLiteral(literal);
+    if (ms === undefined) continue;
+    out.push({ literal, ms, label: literal.replace(/(\d)min$/, "$1m") });
+  }
+  return out;
+}

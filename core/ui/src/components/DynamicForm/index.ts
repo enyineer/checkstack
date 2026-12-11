@@ -1,5 +1,20 @@
-// Main component
+// Main components
 export { DynamicForm } from "./DynamicForm";
+export { SchemaForm, type SchemaFormProps } from "./SchemaForm";
+export {
+  FormHostProvider,
+  useFormHost,
+  useFormOptionsResolvers,
+  type FormHostValue,
+} from "./FormHost";
+export { waitForResolver } from "./optionsResolvers.logic";
+export {
+  validateAgainstJsonSchema,
+  validateWithZod,
+  visibleProblems,
+  type FieldProblem,
+  type FieldProblemKind,
+} from "./schemaValidation.logic";
 
 // Sub-components for advanced usage
 export { MultiTypeEditorField } from "./MultiTypeEditorField";

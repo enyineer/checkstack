@@ -6,7 +6,13 @@ import type {
   AcquiredTypeFile,
 } from "../CodeEditor";
 import type { TemplateCompletionProvider } from "../TemplateValueInput";
-import type { EditorType } from "@checkstack/common";
+import type {
+  EditorType,
+  FieldDurationHint,
+  FieldEnumLabel,
+  FieldResourceHint,
+  FormSection,
+} from "@checkstack/common";
 
 // Re-export types used by multi-type editor
 export type { EditorType } from "./utils";
@@ -35,11 +41,33 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   "x-searchable"?: boolean; // Shows search input for filtering dropdown options
   "x-editor-types"?: EditorType[]; // Available editor types for multi-type input
   "x-hidden-when"?: Record<string, string[]>; // Conditionally hide based on sibling field values
-  "x-duration"?: boolean; // Render a DurationInput (single-unit duration object)
+  "x-duration"?: boolean | FieldDurationHint; // Render a DurationInput (`true` = single-unit object; the hint names the storage unit, presets and bounds)
   "x-script-testable"?: boolean; // Field is an inline script that can be tested in-UI
   "x-secret-env"?: boolean; // Record field is a secret -> env mapping (SecretEnvEditor)
   "x-help"?: FieldHelpContent; // Rich help (summary, details, example, docsPath) shown behind an "i" button next to the label
   "x-templatable"?: boolean; // String value is rendered through the template engine at run time
+  // Field system hints (`field.*` / `defineForm` in @checkstack/common).
+  "x-section"?: string; // Section id the field belongs to
+  "x-advanced"?: boolean; // Under the section's "More options"
+  "x-order"?: number; // Position within the section
+  "x-placeholder"?: string; // Example text in an empty input
+  "x-width"?: "sm" | "md" | "full";
+  "x-enum-labels"?: Record<string, FieldEnumLabel>; // Labels of enum values
+  "x-enum-style"?: "select" | "segmented" | "cards";
+  "x-unit"?: string; // Unit shown next to a number
+  "x-multiline"?: boolean; // Multi-line text
+  "x-secret-reference"?: boolean; // Secret may reference a stored secret
+  "x-key-value"?: { keyLabel?: string; valueLabel?: string }; // Key-value record editor
+  "x-resource"?: FieldResourceHint; // Resource picker (contributed renderer)
+  "x-field-kind"?: string; // Plugin-defined field kind
+  "x-field-options"?: Record<string, unknown>; // Options of a plugin-defined kind
+  "x-sections"?: FormSection[]; // Sections, on the root
+  examples?: unknown[]; // JSON Schema examples (shown as an example)
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
 }
 
 /**
@@ -98,7 +126,10 @@ export type OptionsResolver = (
 /**
  * JSON Schema for config forms with DynamicForm-specific extensions.
  */
-export type JsonSchema = JsonSchemaBase<JsonSchemaProperty>;
+export type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & {
+  /** Sections of the form (`defineForm`), in order. */
+  "x-sections"?: FormSection[];
+};
 
 /**
  * Default starter templates per editor language. Used to populate empty
@@ -317,6 +348,8 @@ export interface FormFieldProps {
    * the stored value instead of keeping it. Defaults to false.
    */
   clearableSecret?: boolean;
+  /** Called when the field's input loses focus (format checks run on blur). */
+  onBlur?: () => void;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
 }

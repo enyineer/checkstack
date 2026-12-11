@@ -161,38 +161,6 @@ createSlotExtension(HealthCheckDiagramSlot, {
 });
 ```
 
-### `healthcheck.editor.config-options-resolver`
-
-Contribution point for health-check-editor dropdown resolvers.
-
-- Export: `HealthCheckConfigOptionsResolverSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/components/editor/options-resolvers/slot.ts`
-- Context: `undefined`
-- Metadata: `ConfigOptionsResolverMetadata`
-
-Metadata (`ConfigOptionsResolverMetadata`):
-
-```ts
-/** The (unqualified) strategy id whose config/collector forms these resolvers serve, e.g. `"logstream"`. The editor only invokes factories whose `strategyId` matches the strategy being edited. */
-strategyId: string;
-/** Builds the resolver map from the editor's generic context. */
-buildResolvers: ConfigOptionsResolverFactory;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* ConfigOptionsResolverMetadata */ },
-});
-```
-
 ### `plugin.healthcheck.config-details`
 
 Slot for read-only metadata on a health-check configuration's detail/history view. Use for quiet, contextual facts about the configuration — e.g. auth-frontend contributes a "who can change this" access indicator. Extensions receive the configuration id.

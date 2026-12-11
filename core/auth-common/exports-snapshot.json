@@ -131,6 +131,7 @@
       "authLegacyRedirects": "const",
       "authRoutes": "const",
       "authSettingsRedirect": "function",
+      "authStrategyRegistry": "const",
       "authTourContribution": "const",
       "basePresetCapabilityIds": "function",
       "createPersonalAccessTokenInputSchema": "const",

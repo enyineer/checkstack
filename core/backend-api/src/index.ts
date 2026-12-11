@@ -3,6 +3,7 @@ export * from "./shell-script-runner";
 export * from "./script-sandbox";
 export * from "./service-ref";
 export * from "./extension-point";
+export * from "./config-registry-validator";
 export * from "./core-services";
 export * from "./infrastructure-extension-points";
 export * from "./plugin-system";

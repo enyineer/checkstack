@@ -109,6 +109,106 @@ export interface ConfigMeta {
     example?: string;
     docsPath?: string;
   };
+  // --------------------------------------------------------------------------
+  // Field system hints (set through `field.*` / `defineForm`, see field.ts).
+  // Every one is plain data, so it reaches the browser and AI agents through
+  // the served JSON Schema unchanged.
+  // --------------------------------------------------------------------------
+  /** Id of the form section the field belongs to (declared by `defineForm`). */
+  "x-section"?: string;
+  /** Show the field under its section's "More options" disclosure. */
+  "x-advanced"?: boolean;
+  /** Position within its section (lower first); unordered fields follow in key order. */
+  "x-order"?: number;
+  /** Example text shown inside an empty input. Not a default and not help. */
+  "x-placeholder"?: string;
+  /** Preferred input width. */
+  "x-width"?: "sm" | "md" | "full";
+  /** Labels (and optional descriptions) of an enum's values, keyed by value. */
+  "x-enum-labels"?: Record<string, FieldEnumLabel>;
+  /** How an enum renders: a select (default), a segmented control or cards. */
+  "x-enum-style"?: "select" | "segmented" | "cards";
+  /** The unit shown next to a number input (e.g. `%`, `MB`, `requests`). */
+  "x-unit"?: string;
+  /** Render a multi-line text area. */
+  "x-multiline"?: boolean;
+  /**
+   * Duration field. `true` is the legacy object-form marker; the object form
+   * names how the value is stored plus presets and bounds (see `field.duration`).
+   */
+  "x-duration"?: boolean | FieldDurationHint;
+  /** A secret field that may also take a stored secret reference (`${{ secrets.NAME }}`). */
+  "x-secret-reference"?: boolean;
+  /** Key-value record editor labels (see `field.keyValue`). */
+  "x-key-value"?: { keyLabel?: string; valueLabel?: string };
+  /** Resource picker over a team-scopable resource type (see `field.resource`). */
+  "x-resource"?: FieldResourceHint;
+  /** A plugin-defined field kind (see `defineFieldKind` / `field.custom`). */
+  "x-field-kind"?: string;
+  /** Options handed to the renderer of an `x-field-kind`. */
+  "x-field-options"?: Record<string, unknown>;
+  /** Sections of a form, on the root object (see `defineForm`). */
+  "x-sections"?: FormSection[];
+  /**
+   * An opaque config validated against a registered plugin part's schema
+   * (see `registryConfig`). The AI dry run uses it to validate the inner config.
+   */
+  "x-registry-config"?: RegistryConfigHint;
+}
+
+/** Label of one enum value (see `field.enum`). */
+export interface FieldEnumLabel {
+  label: string;
+  description?: string;
+}
+
+/** Duration hint as served in JSON Schema (see `field.duration`). */
+export interface FieldDurationHint {
+  /** How the value is stored: a number in one unit, or the single-unit object. */
+  storedAs: "ms" | "s" | "min" | "h" | "d" | "object";
+  /** Quick picks shown beside the input, as duration literals (`"30s"`, `"5m"`). */
+  presets?: string[];
+  /** Smallest allowed duration, as a literal. */
+  min?: string;
+  /** Largest allowed duration, as a literal. */
+  max?: string;
+}
+
+/** Resource picker hint as served in JSON Schema (see `field.resource`). */
+export interface FieldResourceHint {
+  /** Qualified resource type, e.g. `catalog.system`. */
+  type: string;
+  /** What the caller must be able to do with an offered resource. */
+  action: "read" | "manage";
+  /** The value is an array of ids (multi-select). */
+  multiple?: boolean;
+}
+
+/** One section of a form (see `defineForm`). */
+export interface FormSection {
+  id: string;
+  title: string;
+  description?: string;
+}
+
+/** Registry-config hint as served in JSON Schema (see `registryConfig`). */
+export interface RegistryConfigHint {
+  /** Id of the config registry (`defineConfigRegistry`). */
+  registry: string;
+  /** Dotted path, from the procedure input root, of the field naming the part's type. */
+  typeField?: string;
+  /** Dotted path, from the input root, of the id of an existing object whose type applies. */
+  objectIdField?: string;
+  /**
+   * `replace`: the value is the whole config (omitted secret fields may keep
+   * their stored value on update). `patch`: only the fields sent change.
+   */
+  mode: "replace" | "patch";
+  /**
+   * The procedure updates an existing object and keeps the stored value of a
+   * secret field the config omits, so a missing secret is not an issue.
+   */
+  secretsKept?: boolean;
 }
 
 /**

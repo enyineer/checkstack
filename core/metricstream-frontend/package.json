@@ -26,7 +26,6 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/healthcheck-frontend": "workspace:*",
     "@checkstack/metricstream-common": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/problems-frontend": "workspace:*",

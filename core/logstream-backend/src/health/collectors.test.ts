@@ -290,7 +290,7 @@ describe("PatternMetricCollector", () => {
     expect(jsonSchema).toMatchObject({
       properties: {
         variableIndex: {
-          "x-options-resolver": "logstreamVariableIndex",
+          "x-options-resolver": "logstream.pattern-variables",
           "x-depends-on": ["patternId"],
         },
       },

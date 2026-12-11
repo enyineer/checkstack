@@ -1,0 +1,196 @@
+import type React from "react";
+import type { FieldKind, OptionsResolverRef } from "@checkstack/common";
+
+import type { RpcApi } from "./core-apis";
+import { createSlot } from "./slots";
+
+// ============================================================================
+// Field renderers
+// ============================================================================
+
+/**
+ * What a contributed field renderer receives. `value` is typed from the field
+ * kind's `valueSchema` when the renderer is declared with
+ * {@link defineFieldRenderer}.
+ */
+export interface FieldRendererProps<T = unknown> {
+  /** DOM id of the control (the label points at it). */
+  id: string;
+  label: string;
+  /** Short helper text under the label. */
+  description?: string;
+  value: T | undefined;
+  /** Emit the next value; `undefined` clears the field. */
+  onChange: (next: T | undefined) => void;
+  required: boolean;
+  /** The field currently shows an error. */
+  invalid: boolean;
+  /** DOM id of the error message, for `aria-describedby`. */
+  errorId?: string;
+  disabled?: boolean;
+  /** The field's JSON Schema node, with every `x-*` hint. */
+  schema: Readonly<Record<string, unknown>>;
+  /** The field's `x-field-options`. */
+  options: Readonly<Record<string, unknown>>;
+  /** Current values of the form the field is in. */
+  formValues: Readonly<Record<string, unknown>>;
+  /**
+   * Values the page hosting the form supplies (`FormHostProvider`), e.g. the
+   * sibling strategy config a collector field depends on.
+   */
+  hostValues: Readonly<Record<string, unknown>>;
+  /**
+   * Set when the form accepts `{{ ... }}` templates for this field (the
+   * automation editor). A picker should then offer "pick or write a template",
+   * using `renderTemplateInput` for the template side.
+   */
+  templating?: {
+    renderTemplateInput: (props: {
+      value: string;
+      onChange: (next: string) => void;
+    }) => React.ReactNode;
+  };
+}
+
+/** Metadata of a {@link FieldRendererSlot} contribution. */
+export interface FieldRendererMetadata {
+  /** The kind id the renderer draws (a `FieldKind` id). */
+  kind: string;
+  /**
+   * Higher wins when several renderers claim the same kind (default 0). A
+   * plugin can override a built-in kind this way.
+   */
+  rank?: number;
+}
+
+/**
+ * Plugins contribute renderers for field kinds the built-in set cannot
+ * express (and may override a built-in kind with a higher rank). Every form in
+ * the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first,
+ * so a contributed kind renders the same on every page. Contribute with
+ * {@link defineFieldRenderer}.
+ */
+export const FieldRendererSlot = createSlot<
+  FieldRendererProps<unknown>,
+  FieldRendererMetadata
+>("forms.field-renderer");
+
+/**
+ * Declare a renderer for one field kind. The component's `value` is typed from
+ * the kind, so a renderer cannot disagree with the value the backend and AI
+ * validate. Spread the result into `ext.slot(FieldRendererSlot, { id, ... })`.
+ *
+ * @example
+ * ```ts
+ * ext.slot(FieldRendererSlot, {
+ *   id: "field-renderer.scope-tree",
+ *   ...defineFieldRenderer({ kind: scopeTreeKind, component: ScopeTreeField }),
+ * });
+ * ```
+ */
+export function defineFieldRenderer<T>({
+  kind,
+  rank,
+  component,
+}: {
+  kind: FieldKind<T>;
+  rank?: number;
+  component: React.ComponentType<FieldRendererProps<T>>;
+}): {
+  metadata: FieldRendererMetadata;
+  component: React.ComponentType<FieldRendererProps<unknown>>;
+} {
+  return {
+    metadata: { kind: kind.id, ...(rank === undefined ? {} : { rank }) },
+    // Erased at the registry boundary: the slot holds renderers of every kind,
+    // and a form mounts a renderer only for a field of the renderer's own kind.
+    component: component as React.ComponentType<FieldRendererProps<unknown>>,
+  };
+}
+
+/**
+ * Pick the renderer for a kind among the contributions: the highest rank, the
+ * earliest registered on a tie. `undefined` when none claims the kind.
+ */
+export function selectFieldRenderer<E extends { metadata?: FieldRendererMetadata }>({
+  extensions,
+  kind,
+}: {
+  extensions: readonly E[];
+  kind: string;
+}): E | undefined {
+  let best: E | undefined;
+  let bestRank = Number.NEGATIVE_INFINITY;
+  for (const extension of extensions) {
+    if (extension.metadata?.kind !== kind) continue;
+    const rank = extension.metadata.rank ?? 0;
+    if (rank > bestRank) {
+      best = extension;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
+// ============================================================================
+// Options resolvers
+// ============================================================================
+
+/** One option of a contributed options list. */
+export interface ContributedOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/** What a contributed options resolver receives. */
+export interface OptionsResolverArgs {
+  /** Current values of the form the field is in (for `x-depends-on` cascades). */
+  formValues: Readonly<Record<string, unknown>>;
+  /** Values the hosting page supplies (`FormHostProvider`). */
+  hostValues: Readonly<Record<string, unknown>>;
+  /** The RPC api; scope it with `rpcApi.forPlugin(MyApi)` (calls run as the signed-in user). */
+  rpcApi: RpcApi;
+}
+
+/** Metadata of an {@link OptionsResolverSlot} contribution. */
+export interface OptionsResolverMetadata {
+  /** Id of the resolver (an `OptionsResolverRef` id). */
+  resolver: string;
+  resolve: (args: OptionsResolverArgs) => Promise<ContributedOption[]>;
+}
+
+/**
+ * The ONE place a plugin supplies the options of a `field.options(ref)` field,
+ * whatever page the form is on (automation editor, health-check editor,
+ * settings). The platform form looks the field's resolver up here; the owning
+ * plugin contributes it with {@link defineOptionsResolverExtension}. Entity ids
+ * (systems, health checks, streams, ...) use `field.resource` instead.
+ */
+export const OptionsResolverSlot = createSlot<undefined, OptionsResolverMetadata>(
+  "forms.options-resolver",
+);
+
+/**
+ * Declare the resolver of an options list, typed by its reference.
+ *
+ * @example
+ * ```ts
+ * ext.metadata(OptionsResolverSlot, {
+ *   id: "options.span-names",
+ *   metadata: defineOptionsResolverExtension({
+ *     resolver: tracestreamOptionsResolvers.spanNames,
+ *     resolve: async ({ formValues, hostValues, rpcApi }) => [],
+ *   }),
+ * });
+ * ```
+ */
+export function defineOptionsResolverExtension({
+  resolver,
+  resolve,
+}: {
+  resolver: OptionsResolverRef;
+  resolve: OptionsResolverMetadata["resolve"];
+}): OptionsResolverMetadata {
+  return { resolver: resolver.id, resolve };
+}

@@ -51,6 +51,8 @@ export * from "./markdown-links";
 export * from "./stored-config";
 export * from "./config-versioning";
 export * from "./zod-config";
+export * from "./field";
+export * from "./duration";
 export * from "./define-settings";
 export * from "./schema-utils";
 export * from "./registry-definition";

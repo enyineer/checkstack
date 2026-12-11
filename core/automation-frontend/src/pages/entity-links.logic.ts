@@ -2,7 +2,7 @@ import type {
   AutomationEntityLink,
   AutomationEntityLinkMetadata,
   AutomationEntityLinkResolver,
-  AutomationOptionsResolverContext,
+  AutomationEntityLinkContext,
   EntityRefKind,
 } from "@checkstack/automation-common";
 
@@ -18,7 +18,7 @@ export function pickEntityLinkResolver({
 }: {
   extensions: ReadonlyArray<{ metadata?: AutomationEntityLinkMetadata }>;
   kind: EntityRefKind;
-  ctx: AutomationOptionsResolverContext;
+  ctx: AutomationEntityLinkContext;
 }): AutomationEntityLinkResolver | undefined {
   for (const extension of extensions) {
     const resolver = extension.metadata?.buildLinkResolvers(ctx)[kind];

@@ -92,14 +92,14 @@ import { METRIC_WINDOW_COLLECTOR_ID } from "./constants";
  */
 const labelFilterConfigSchema = z.object({
   key: configString({
-    "x-options-resolver": METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER.id,
     "x-depends-on": ["metricName"],
   })
     .min(1)
     .max(MAX_LABEL_CHARS)
     .describe("Label key to match exactly."),
   value: configString({
-    "x-options-resolver": METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER.id,
     "x-depends-on": ["metricName", "key"],
   })
     .max(MAX_LABEL_CHARS)
@@ -112,14 +112,14 @@ const labelFilterConfigSchema = z.object({
  */
 const denominatorLabelFilterConfigSchema = z.object({
   key: configString({
-    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER.id,
     "x-depends-on": ["denominatorMetricName"],
   })
     .min(1)
     .max(MAX_LABEL_CHARS)
     .describe("Label key to match exactly."),
   value: configString({
-    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER.id,
     "x-depends-on": ["denominatorMetricName", "key"],
   })
     .max(MAX_LABEL_CHARS)
@@ -135,7 +135,7 @@ const operandDescription =
 
 const metricWindowConfigSchema = z.object({
   metricName: configString({
-    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER.id,
     "x-searchable": true,
   })
     .min(1)
@@ -162,7 +162,7 @@ const metricWindowConfigSchema = z.object({
       "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
     ),
   denominatorMetricName: configString({
-    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER.id,
     "x-searchable": true,
   })
     .max(MAX_METRIC_NAME_CHARS)
@@ -206,7 +206,7 @@ const metricWindowConfigSchema = z.object({
         "rate. A skipped ratio reports ratio 0 and ratioEvaluated false.",
     ),
   groupBy: configString({
-    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
+    "x-options-resolver": METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER.id,
     "x-depends-on": ["denominatorMetricName"],
     "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
   })

@@ -1,8 +1,11 @@
 import type { OptionsResolver, ResolverOption } from "@checkstack/ui";
-import type { ConfigOptionsResolverContext } from "@checkstack/healthcheck-frontend";
+import {
+  defineOptionsResolverExtension,
+  type OptionsResolverMetadata,
+  type RpcApi,
+} from "@checkstack/frontend-api";
 import {
   MetricstreamApi,
-  METRICSTREAM_STREAM_OPTIONS_RESOLVER,
   METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
@@ -11,6 +14,18 @@ import {
   type StreamForPicker,
   type MetricNameInfo,
 } from "@checkstack/metricstream-common";
+
+
+/** What the options lists of the metric-stream health-check forms read. */
+export interface ConfigOptionsResolverContext {
+  rpcApi: RpcApi;
+  /**
+   * The strategy config of the check being edited (the editor's form host
+   * values), so a collector-field list can follow the stream chosen in the
+   * sibling strategy form.
+   */
+  strategyConfig: Readonly<Record<string, unknown>>;
+}
 
 /** How many metric names / label values to offer in a picker (server caps at 500). */
 const PICKER_LIMIT = 200;
@@ -116,11 +131,6 @@ export function buildMetricstreamOptionsResolvers({
 }: ConfigOptionsResolverContext): Record<string, OptionsResolver> {
   const client = rpcApi.forPlugin(MetricstreamApi);
 
-  const streamIdResolver: OptionsResolver = async () => {
-    const streams = await client.listStreamsForPicker();
-    return streams.map((stream) => streamToOption(stream));
-  };
-
   const metricNameResolver: OptionsResolver = async () => {
     const streamId = readSelectedStreamId(strategyConfig);
     if (!streamId) return [];
@@ -162,18 +172,33 @@ export function buildMetricstreamOptionsResolvers({
     };
 
   return {
-    [METRICSTREAM_STREAM_OPTIONS_RESOLVER]: streamIdResolver,
-    [METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER]: metricNameResolver,
-    [METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER]: labelKeyResolverFor(
+    [METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER.id]: metricNameResolver,
+    [METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER.id]: labelKeyResolverFor(
       readCollectorMetricName,
     ),
-    [METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER]: labelValueResolverFor(
+    [METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER.id]: labelValueResolverFor(
       readCollectorMetricName,
     ),
-    [METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER]: labelKeyResolverFor(
+    [METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER.id]: labelKeyResolverFor(
       readDenominatorMetricName,
     ),
-    [METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER]:
+    [METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER.id]:
       labelValueResolverFor(readDenominatorMetricName),
   };
+}
+
+/**
+ * The metric-stream options lists as `OptionsResolverSlot` contributions. The health
+ * check editor supplies the strategy config as form host values.
+ */
+export function metricstreamOptionsResolverExtensions(): OptionsResolverMetadata[] {
+  return [METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER, METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER, METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER, METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER, METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER].map((ref) =>
+    defineOptionsResolverExtension({
+      resolver: ref,
+      resolve: async ({ formValues, hostValues, rpcApi }) => {
+        const resolve = buildMetricstreamOptionsResolvers({ rpcApi, strategyConfig: hostValues })[ref.id];
+        return resolve ? resolve({ ...formValues }) : [];
+      },
+    }),
+  );
 }

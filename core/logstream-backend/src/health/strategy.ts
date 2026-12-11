@@ -32,7 +32,7 @@ import {
 import {
   pluginMetadata,
   LOGSTREAM_STRATEGY_ID as LOGSTREAM_STRATEGY_ID_SHARED,
-  LOGSTREAM_STREAM_OPTIONS_RESOLVER,
+  logstreamResourceTypes,
 } from "@checkstack/logstream-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -45,22 +45,13 @@ import {
 /** Strategy id (unqualified). Registered as `logstream.logstream`. */
 export const LOGSTREAM_STRATEGY_ID = LOGSTREAM_STRATEGY_ID_SHARED;
 
-/**
- * Resolver name the config's `streamId` field references for dynamic dropdown
- * options (a stream picker). DynamicForm renders it as a plain input until the
- * host editor supplies a matching resolver, so the annotation is safe. The
- * shared name lives in `logstream-common` so the frontend resolver cannot drift
- * from this annotation; re-exported for existing local references.
- */
-export const STREAM_OPTIONS_RESOLVER = LOGSTREAM_STREAM_OPTIONS_RESOLVER;
-
 // ============================================================================
 // CONFIG
 // ============================================================================
 
 export const logStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
   streamId: configString({
-    "x-options-resolver": STREAM_OPTIONS_RESOLVER,
+    "x-resource": { type: logstreamResourceTypes.stream, action: "read" },
   })
     .min(1)
     .max(MAX_RESOURCE_ID_CHARS)

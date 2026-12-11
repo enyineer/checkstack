@@ -211,6 +211,7 @@
       "telemetrySourceHealthAlertType": "const",
       "telemetrySourceResource": "const",
       "telemetrySourceTarget": "const",
+      "telemetrySourceTypeRegistry": "const",
       "telemetryTourContribution": "const",
       "toSignalsTabCount": "function",
       "wireLogRecordToNormalized": "function",

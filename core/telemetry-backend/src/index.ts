@@ -5,7 +5,9 @@ import {
   runOnce,
   type SafeDatabase,
   containsPattern,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
+import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
@@ -267,6 +269,21 @@ export default createBackendPlugin({
         const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
         follows.registerTarget(telemetrySourceTarget);
         follows.registerAlertType(telemetrySourceHealthAlertType);
+
+        // The AI dry run checks source configs against the source type schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createTelemetryConfigValidator({
+            sourceRegistry,
+            sourceTypeOf: async (sourceId) => {
+              const [row] = await db
+                .select({ sourceTypeId: schema.telemetrySources.sourceTypeId })
+                .from(schema.telemetrySources)
+                .where(eq(schema.telemetrySources.id, sourceId))
+                .limit(1);
+              return row?.sourceTypeId;
+            },
+          }),
+        );
 
         const telemetry = registerTelemetry({
           onSourceHealth: createTelemetrySourceProblemReporter({

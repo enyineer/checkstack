@@ -7,36 +7,6 @@ Slots and extension points owned by `@checkstack/automation-backend`, `@checksta
 
 ## Frontend slots
 
-### `automation.editor.options-resolvers`
-
-Contribution point for automation-editor dropdowns over DOMAIN entities.
-
-- Export: `AutomationOptionsResolverSlot` from `@checkstack/automation-common`
-- Defined in: `core/automation-common/src/options-resolver-slot.ts`
-- Context: `undefined`
-- Metadata: `AutomationOptionsResolverMetadata`
-
-Metadata (`AutomationOptionsResolverMetadata`):
-
-```ts
-/** Builds the `x-options-resolver`-name -> resolver map. Names are global and owned by the contributing plugin (e.g. `catalog.systems`); action and trigger config schemas reference them by name. */
-buildResolvers: (ctx: AutomationOptionsResolverContext) => Record<string, AutomationOptionsResolver>;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(AutomationOptionsResolverSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* AutomationOptionsResolverMetadata */ },
-});
-```
-
 ### `automation.entity-links`
 
 Contribution point for showing entity references (artifact keys, run subjects) as named links on automation pages.
@@ -49,7 +19,7 @@ Contribution point for showing entity references (artifact keys, run subjects) a
 Metadata (`AutomationEntityLinkMetadata`):
 
 ```ts
-buildLinkResolvers: (ctx: AutomationOptionsResolverContext) => Partial<Record<EntityRefKind, AutomationEntityLinkResolver>>;
+buildLinkResolvers: (ctx: AutomationEntityLinkContext) => Partial<Record<EntityRefKind, AutomationEntityLinkResolver>>;
 ```
 
 Usage:

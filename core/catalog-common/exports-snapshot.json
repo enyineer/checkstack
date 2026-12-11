@@ -5,7 +5,6 @@
     ".": {
       "CATALOG_CHANGED": "const",
       "CATALOG_CONFIGURE_PARAM": "const",
-      "CATALOG_SYSTEM_OPTIONS_RESOLVER": "const",
       "CatalogAccessAuth": "interface",
       "CatalogAccessCaller": "type",
       "CatalogApi": "const",

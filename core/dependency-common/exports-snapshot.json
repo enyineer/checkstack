@@ -9,7 +9,6 @@
       "CreateDependencyInputSchema": "const",
       "CreateHealthCheckRuleInputSchema": "const",
       "DEPENDENCY_CHANGED": "const",
-      "DEPENDENCY_OPTIONS_RESOLVER": "const",
       "DEPENDENCY_SIGNAL_SOURCE_ID": "const",
       "DEPENDENCY_WARNINGS_CHANGED": "const",
       "Dependency": "type",

@@ -533,3 +533,95 @@ createSlotExtension(DashboardSlot, {
   metadata: { /* DashboardSectionMetadata */ },
 });
 ```
+
+### `forms.field-renderer`
+
+Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher rank). Every form in the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first, so a contributed kind renders the same on every page. Contribute with `defineFieldRenderer`.
+
+- Export: `FieldRendererSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/form-slots.ts`
+- Context: `FieldRendererProps<unknown>`
+- Metadata: `FieldRendererMetadata`
+
+Context (`FieldRendererProps`):
+
+```ts
+/** DOM id of the control (the label points at it). */
+id: string;
+label: string;
+/** Short helper text under the label. */
+description?: string;
+value: T | undefined;
+/** Emit the next value; `undefined` clears the field. */
+onChange: (next: T | undefined) => void;
+required: boolean;
+/** The field currently shows an error. */
+invalid: boolean;
+/** DOM id of the error message, for `aria-describedby`. */
+errorId?: string;
+disabled?: boolean;
+/** The field's JSON Schema node, with every `x-*` hint. */
+schema: Readonly<Record<string, unknown>>;
+/** The field's `x-field-options`. */
+options: Readonly<Record<string, unknown>>;
+/** Current values of the form the field is in. */
+formValues: Readonly<Record<string, unknown>>;
+/** Values the page hosting the form supplies (`FormHostProvider`), e.g. the sibling strategy config a collector field depends on. */
+hostValues: Readonly<Record<string, unknown>>;
+/** Set when the form accepts `{{ ... }}` templates for this field (the automation editor). A picker should then offer "pick or write a template", using `renderTemplateInput` for the template side. */
+templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; };
+```
+
+Metadata (`FieldRendererMetadata`):
+
+```ts
+/** The kind id the renderer draws (a `FieldKind` id). */
+kind: string;
+/** Higher wins when several renderers claim the same kind (default 0). A plugin can override a built-in kind this way. */
+rank?: number;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { FieldRendererSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(FieldRendererSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: FieldRendererProps<unknown>
+  metadata: { /* FieldRendererMetadata */ },
+});
+```
+
+### `forms.options-resolver`
+
+The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings). The platform form looks the field's resolver up here; the owning plugin contributes it with `defineOptionsResolverExtension`. Entity ids (systems, health checks, streams, ...) use `field.resource` instead.
+
+- Export: `OptionsResolverSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/form-slots.ts`
+- Context: `undefined`
+- Metadata: `OptionsResolverMetadata`
+
+Metadata (`OptionsResolverMetadata`):
+
+```ts
+/** Id of the resolver (an `OptionsResolverRef` id). */
+resolver: string;
+resolve: (args: OptionsResolverArgs) => Promise<ContributedOption[]>;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { OptionsResolverSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(OptionsResolverSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* OptionsResolverMetadata */ },
+});
+```

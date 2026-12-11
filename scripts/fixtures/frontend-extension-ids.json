@@ -62,9 +62,6 @@
   },
   "api-docs": {},
   "auth": {
-    "automation.editor.options-resolvers": [
-      "auth.automation-options-resolvers"
-    ],
     "core.layout.navbar.user-menu.items": [
       "auth.user-menu.logout",
       "auth.user-menu.settings"
@@ -74,6 +71,12 @@
     ],
     "core.shell.topbar.actions": [
       "auth.topbar.account"
+    ],
+    "forms.field-renderer": [
+      "auth.field-renderer.resource"
+    ],
+    "forms.options-resolver": [
+      "auth.options.users"
     ],
     "tips.tour.chapters": [
       "auth.tour"
@@ -90,9 +93,6 @@
   },
   "cache": {},
   "catalog": {
-    "automation.editor.options-resolvers": [
-      "catalog.automation-options-resolvers"
-    ],
     "automation.entity-links": [
       "catalog.automation-entity-links"
     ],
@@ -101,6 +101,9 @@
     ],
     "core.shell.topbar.scope": [
       "catalog.topbar.environment"
+    ],
+    "forms.options-resolver": [
+      "catalog.options.state-entities"
     ],
     "notification.subject-kind": [
       "catalog.subject-kind.group",
@@ -181,9 +184,6 @@
     ]
   },
   "dependency": {
-    "automation.editor.options-resolvers": [
-      "dependency.automation-options-resolvers"
-    ],
     "plugin.catalog.browse-data-boundary": [
       "dependency.catalog.browse-dependency-data"
     ],
@@ -212,9 +212,6 @@
     ]
   },
   "healthcheck": {
-    "automation.editor.options-resolvers": [
-      "healthcheck.automation-options-resolvers"
-    ],
     "core.shell.landing.stat": [
       "healthcheck.landing.failing-count"
     ],
@@ -260,9 +257,6 @@
     ]
   },
   "incident": {
-    "automation.editor.options-resolvers": [
-      "incident.automation-options-resolvers"
-    ],
     "core.shell.headless": [
       "incident.mention-registrar"
     ],
@@ -306,8 +300,9 @@
     "dashboards.dataSource": [
       "logstream.logs.dataSource"
     ],
-    "healthcheck.editor.config-options-resolver": [
-      "logstream.health-config-options-resolvers"
+    "forms.options-resolver": [
+      "logstream.options.pattern-variables",
+      "logstream.options.patterns"
     ],
     "plugin.catalog.system-tab-sections": [
       "logstream.system-tab-section.logs"
@@ -326,9 +321,6 @@
     ]
   },
   "maintenance": {
-    "automation.editor.options-resolvers": [
-      "maintenance.automation-options-resolvers"
-    ],
     "core.shell.headless": [
       "maintenance.mention-registrar"
     ],
@@ -359,8 +351,12 @@
     "dashboards.dataSource": [
       "metricstream.metric.dataSource"
     ],
-    "healthcheck.editor.config-options-resolver": [
-      "metricstream.health-config-options-resolvers"
+    "forms.options-resolver": [
+      "metricstream.options.denominator-label-keys",
+      "metricstream.options.denominator-label-values",
+      "metricstream.options.label-keys",
+      "metricstream.options.label-values",
+      "metricstream.options.metric-names"
     ],
     "plugin.catalog.system-tab-sections": [
       "metricstream.system-tab-section.metrics"
@@ -510,8 +506,9 @@
     "dashboards.dataSource": [
       "tracestream.traces.dataSource"
     ],
-    "healthcheck.editor.config-options-resolver": [
-      "tracestream.health-config-options-resolvers"
+    "forms.options-resolver": [
+      "tracestream.options.service-names",
+      "tracestream.options.span-names"
     ],
     "plugin.catalog.system-tab-sections": [
       "tracestream.system-tab-section.traces"

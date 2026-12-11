@@ -404,7 +404,6 @@
       "dependencies": {
         "@better-auth/oauth-provider": "^1.7.7",
         "@checkstack/auth-common": "workspace:*",
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
@@ -1072,7 +1071,6 @@
       "name": "@checkstack/dependency-frontend",
       "version": "0.10.3",
       "dependencies": {
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
@@ -1446,7 +1444,6 @@
       "dependencies": {
         "@checkstack/anomaly-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/catalog-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1555,7 +1552,6 @@
       "version": "0.20.1",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
@@ -1750,7 +1746,6 @@
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
-        "@checkstack/healthcheck-frontend": "workspace:*",
         "@checkstack/logstream-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/problems-frontend": "workspace:*",
@@ -1843,7 +1838,6 @@
       "version": "0.22.1",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
@@ -1948,7 +1942,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
-        "@checkstack/healthcheck-frontend": "workspace:*",
         "@checkstack/metricstream-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/problems-frontend": "workspace:*",
@@ -3332,7 +3325,6 @@
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
-        "@checkstack/healthcheck-frontend": "workspace:*",
         "@checkstack/logstream-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/problems-frontend": "workspace:*",

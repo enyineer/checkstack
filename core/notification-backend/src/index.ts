@@ -5,7 +5,9 @@ import {
   coreHooks,
   defineNotificationStrategy,
   type NotificationStrategy,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
+import { createNotificationConfigValidator } from "./config-registry-validator";
 import {
   notificationCapabilities,
   notificationRoutes,
@@ -546,6 +548,11 @@ export default createBackendPlugin({
             });
           },
         });
+
+        // The AI dry run checks strategy configs against the strategy schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createNotificationConfigValidator({ strategyRegistry }),
+        );
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildNotificationGuidance()) {

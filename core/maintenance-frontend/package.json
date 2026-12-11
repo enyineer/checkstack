@@ -17,7 +17,6 @@
   },
   "dependencies": {
     "@checkstack/auth-frontend": "workspace:*",
-    "@checkstack/automation-common": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboard-frontend": "workspace:*",

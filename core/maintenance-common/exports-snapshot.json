@@ -25,7 +25,6 @@
       "ListMaintenancesInput": "type",
       "ListMaintenancesInputSchema": "const",
       "MAINTENANCE_MENTION_TYPE": "const",
-      "MAINTENANCE_OPTIONS_RESOLVER": "const",
       "MAINTENANCE_SIGNAL_SOURCE": "const",
       "MAINTENANCE_UPDATED": "const",
       "Maintenance": "type",

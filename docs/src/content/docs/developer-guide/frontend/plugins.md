@@ -227,9 +227,12 @@ extensions: [
   }),
 
   // An extension that only carries metadata: nothing is rendered.
-  ext.metadata(AutomationOptionsResolverSlot, {
-    id: "automation-options-resolvers",
-    metadata: { buildResolvers: buildMyResolvers },
+  ext.metadata(OptionsResolverSlot, {
+    id: "options.metric-names",
+    metadata: defineOptionsResolverExtension({
+      resolver: METRIC_NAME_OPTIONS,
+      resolve: async ({ rpcApi }) => listMetricNames({ rpcApi }),
+    }),
   }),
 ],
 ```

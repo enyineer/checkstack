@@ -1,0 +1,95 @@
+import "@checkstack/test-dom-setup";
+import { afterEach, describe, expect, it } from "bun:test";
+import { useState } from "react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+
+import { ResourcePicker } from "./ResourcePicker";
+import { DurationInput } from "./DurationInput";
+
+const ALL = [
+  { id: "s1", name: "Checkout" },
+  { id: "s2", name: "Search" },
+  { id: "s3", name: "Shipping" },
+];
+
+function Harness({ initial, multiple }: { initial: string | string[] | undefined; multiple?: boolean }) {
+  const [value, setValue] = useState<string | string[] | undefined>(initial);
+  return (
+    <>
+      <ResourcePicker
+        id="picker"
+        noun="system"
+        multiple={multiple}
+        value={value}
+        onChange={setValue}
+        search={async ({ query, offset }) => {
+          const matches = ALL.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()));
+          return { items: matches.slice(offset, offset + 2), hasMore: matches.length > offset + 2 };
+        }}
+        resolveSelected={async (ids) =>
+          ids.map((id) => {
+            const found = ALL.find((item) => item.id === id);
+            return { id, name: found?.name ?? null, accessible: Boolean(found) };
+          })
+        }
+      />
+      <output data-testid="value">{JSON.stringify(value ?? null)}</output>
+    </>
+  );
+}
+
+describe("ResourcePicker", () => {
+  afterEach(() => cleanup());
+
+  it("searches on the server, pages and picks", async () => {
+    const utils = render(<Harness initial={undefined} />);
+    const input = utils.getByRole("combobox");
+    act(() => {
+      fireEvent.focus(input);
+    });
+    await waitFor(() => expect(utils.getByText("Checkout")).toBeTruthy());
+    expect(utils.queryByText("Shipping")).toBeNull();
+    fireEvent.click(utils.getByText("Show more"));
+    await waitFor(() => expect(utils.getByText("Shipping")).toBeTruthy());
+    fireEvent.click(utils.getByText("Search"));
+    expect(utils.getByTestId("value").textContent).toBe('"s2"');
+  });
+
+  it("keeps a selection the person lost access to, labelled", async () => {
+    const utils = render(<Harness initial={["s1", "gone"]} multiple />);
+    await waitFor(() => expect(utils.getByText("(No longer accessible)")).toBeTruthy());
+    expect(utils.getByText("gone")).toBeTruthy();
+    fireEvent.click(utils.getByRole("button", { name: "Remove gone" }));
+    expect(utils.getByTestId("value").textContent).toBe('["s1"]');
+  });
+});
+
+describe("DurationInput", () => {
+  afterEach(() => cleanup());
+
+  function NumberHarness() {
+    const [value, setValue] = useState<number | undefined>(300_000);
+    return (
+      <>
+        <DurationInput id="d" storedAs="ms" presets={["30s", "5min"]} min="10s" value={value} onChange={setValue} />
+        <output data-testid="value">{String(value)}</output>
+      </>
+    );
+  }
+
+  it("stores numbers in the declared unit and checks bounds", async () => {
+    const utils = render(<NumberHarness />);
+    expect((utils.container.querySelector("#d") as HTMLInputElement).value).toBe("5");
+    expect(utils.getByRole("button", { name: "5m" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(utils.getByRole("button", { name: "30s" }));
+    expect(utils.getByTestId("value").textContent).toBe("30000");
+    const input = utils.container.querySelector("#d") as HTMLElement;
+    act(() => {
+      input.focus();
+    });
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.keyUp(input);
+    await waitFor(() => expect(utils.getByText("Must be at least 10 seconds.")).toBeTruthy());
+    expect(utils.getByTestId("value").textContent).toBe("2000");
+  });
+});

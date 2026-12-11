@@ -1,14 +1,13 @@
 import React from "react";
 import { Pencil, List } from "lucide-react";
 import { AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER } from "@checkstack/automation-common";
-import { Button, Input } from "@checkstack/ui";
+import { Button, Input, useFormOptionsResolvers } from "@checkstack/ui";
 import { ItemPicker } from "./ItemPicker";
 import {
   shouldStartManual,
   toEntityPickerItems,
   type EntityPickerItem,
 } from "./system-entity-picker.logic";
-import { useContributedOptionResolvers } from "./useActionOptionResolvers";
 
 export interface SystemEntityPickerProps {
   /** Current entity value — a catalog system id, or a free-form id / template. */
@@ -108,15 +107,13 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
  * picker offers manual entry.
  */
 function useStateEntityItems(): EntityPickerItem[] {
-  const resolvers = useContributedOptionResolvers();
-  const resolver = resolvers[AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER];
+  // The form resolver proxy is stable; it waits briefly for the owning
+  // plugin's contribution and rejects (-> manual entry) when there is none.
+  const resolvers = useFormOptionsResolvers();
+  const resolver = resolvers[AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER.id];
   const [items, setItems] = React.useState<EntityPickerItem[]>([]);
 
   React.useEffect(() => {
-    if (!resolver) {
-      setItems([]);
-      return;
-    }
     let cancelled = false;
     resolver({})
       .then((options) => {

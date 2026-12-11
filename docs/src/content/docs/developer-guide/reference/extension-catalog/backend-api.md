@@ -7,6 +7,30 @@ Slots and extension points owned by `@checkstack/backend-api`. This page is gene
 
 ## Backend extension points
 
+### `ai.configRegistryValidator`
+
+Contribute the validator of a config registry your plugin owns. Every `registryConfig` marker in a contract needs exactly one validator (`scripts/registry-config-validators.test.ts` enforces it).
+
+- Export: `configRegistryValidatorExtensionPoint` from `@checkstack/backend-api`
+- Defined in: `core/backend-api/src/config-registry-validator.ts`
+- Interface: `ConfigRegistryValidatorExtensionPoint`
+
+Interface (`ConfigRegistryValidatorExtensionPoint`):
+
+```ts
+register(validator: ConfigRegistryValidator): void;
+```
+
+Usage:
+
+```ts
+import { configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(/* validator: ConfigRegistryValidator */);
+```
+
 ### `cache.backend`
 
 Register a cache backend (in-memory, Redis, ...) that the cache manager can select.

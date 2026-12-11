@@ -22,7 +22,7 @@
 import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import type { DefinedAction } from "@checkstack/automation-backend";
 import {
   defineAction,
@@ -115,8 +115,7 @@ export const catalogTriggers = [
 
 const systemUpdateMetadataConfigSchema = z.object({
   systemId: configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": {
       summary: "The system whose metadata this step changes.",
       details:

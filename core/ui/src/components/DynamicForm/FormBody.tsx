@@ -1,0 +1,208 @@
+import React from "react";
+import { ChevronRight } from "lucide-react";
+
+import { FormError } from "../FormError";
+import { cn, focusRing } from "../../utils";
+import type { DynamicFormProps, FormFieldProps, JsonSchema } from "./types";
+import { fieldLabel, findSecretEnvSibling, isFieldRequired } from "./utils";
+import { FormField } from "./FormField";
+import {
+  changedAdvancedLabels,
+  errorForField,
+  hasErrorIn,
+  layoutForm,
+  type LaidOutField,
+} from "./formLayout.logic";
+
+/** The props every field of a form shares (forwarded to `FormField`). */
+export type SharedFieldProps = Pick<
+  DynamicFormProps,
+  | "optionsResolvers"
+  | "resolversDependencyKey"
+  | "templateProperties"
+  | "templateCompletionProvider"
+  | "templatableFieldsOnly"
+  | "typeDefinitions"
+  | "shellEnvVars"
+  | "starterTemplates"
+  | "scriptTestRenderer"
+  | "secretNames"
+  | "acquireTypes"
+  | "acquireResetKey"
+  | "sdkTypes"
+  | "sdkTypesResetKey"
+  | "importablePackages"
+  | "templatePreviewContext"
+>;
+
+export interface FormBodyProps {
+  schema: JsonSchema;
+  value: Record<string, unknown>;
+  /** Called with the changed top-level key and its new value. */
+  onFieldChange: (args: { key: string; value: unknown }) => void;
+  /** Called when a top-level field loses focus. */
+  onFieldBlur?: (key: string) => void;
+  /** Shown inline messages by field path. */
+  errors?: Readonly<Record<string, string>>;
+  keepExistingSecretFields?: readonly string[];
+  /** Prefix of field DOM ids (`${idPrefix}-${key}`). */
+  idPrefix?: string;
+  shared: SharedFieldProps;
+}
+
+/** The DOM id of a top-level field. */
+export function fieldDomId({ idPrefix = "field", key }: { idPrefix?: string; key: string }): string {
+  return `${idPrefix}-${key}`;
+}
+
+/**
+ * The field layout shared by `DynamicForm` and `SchemaForm`: sections
+ * (`defineForm`), `x-order`, and a per-section "More options" that names the
+ * changed values while collapsed and opens by itself when one of its fields
+ * shows an error.
+ */
+export const FormBody: React.FC<FormBodyProps> = ({
+  schema,
+  value,
+  onFieldChange,
+  onFieldBlur,
+  errors,
+  keepExistingSecretFields,
+  idPrefix = "field",
+  shared,
+}) => {
+  const sections = layoutForm({ schema, values: value });
+  // The script field and its `x-secret-env` field are top-level siblings in
+  // an action config, so resolve the mapping once at the root and forward it
+  // to every field; a testable script field passes it to the test panel.
+  const rootSecretEnv = findSecretEnvSibling({
+    properties: schema.properties ?? {},
+    values: value,
+  });
+
+  const renderField = ({ key, propSchema }: LaidOutField) => {
+    const isRequired = isFieldRequired({ key, required: schema.required, propSchema });
+    // EDIT mode: a secret field whose value is stored server-side reads back
+    // blank. Flag it so the input shows a "keep existing" hint, and - when
+    // the secret is OPTIONAL - a Clear affordance to remove it.
+    const storedSecret =
+      propSchema["x-secret"] === true && (keepExistingSecretFields?.includes(key) ?? false);
+    const id = fieldDomId({ idPrefix, key });
+    const fieldError = errorForField({ key, errors });
+    const errorId = fieldError ? `${id}-error` : undefined;
+    const props: FormFieldProps = {
+      ...shared,
+      // Prefix the id to prevent DOM clobbering when field names match
+      // native DOM properties (e.g. nodeName, tagName).
+      id,
+      label: fieldLabel({ key, propSchema }),
+      invalid: Boolean(fieldError),
+      errorId,
+      propSchema,
+      value: value[key],
+      isRequired,
+      formValues: value,
+      siblingSecretEnv: rootSecretEnv,
+      storedSecret,
+      clearableSecret: storedSecret && !isRequired,
+      onChange: (val) => onFieldChange({ key, value: val }),
+    };
+    // Blur is caught on the wrapper (focus-out bubbles in React), so every
+    // control of the field reports it, composite ones included.
+    return (
+      <div
+        key={key}
+        className="space-y-1.5"
+        onBlur={onFieldBlur ? () => onFieldBlur(key) : undefined}
+      >
+        <FormField {...props} />
+        {fieldError && (
+          <FormError id={errorId} className="text-xs">
+            {fieldError}
+          </FormError>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-8">
+      {sections.map((section) => (
+        <section
+          key={section.id ?? "__default"}
+          aria-labelledby={section.title ? `${idPrefix}-section-${section.id}` : undefined}
+          className="space-y-6"
+        >
+          {section.title && (
+            <div>
+              <h3 id={`${idPrefix}-section-${section.id}`} className="text-sm font-semibold">
+                {section.title}
+              </h3>
+              {section.description && (
+                <p className="mt-0.5 text-sm text-muted-foreground">{section.description}</p>
+              )}
+            </div>
+          )}
+          {section.fields.map((field) => renderField(field))}
+          {section.advanced.length > 0 && (
+            <MoreOptions
+              id={`${idPrefix}-more-${section.id ?? "default"}`}
+              changed={changedAdvancedLabels({ advanced: section.advanced, values: value })}
+              forceOpen={hasErrorIn({ fields: section.advanced, errors: errors ?? {} })}
+            >
+              {section.advanced.map((field) => renderField(field))}
+            </MoreOptions>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * Collapsible "More options". Collapsed, it names the changed values so
+ * nothing set there is hidden; it opens by itself when a field inside shows
+ * an error. No animation, so nothing to gate on `usePerformance`.
+ */
+const MoreOptions: React.FC<{
+  id: string;
+  changed: string[];
+  forceOpen: boolean;
+  children: React.ReactNode;
+}> = ({ id, changed, forceOpen, children }) => {
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
+  const expanded = open || forceOpen;
+  return (
+    <div className="rounded-md border border-border bg-card">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => setOpen(!expanded)}
+        className={cn(
+          focusRing,
+          "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium",
+        )}
+      >
+        <ChevronRight
+          aria-hidden
+          className={cn("h-4 w-4 shrink-0", expanded && "rotate-90")}
+        />
+        <span>More options</span>
+        {!expanded && changed.length > 0 && (
+          <span className="truncate text-xs font-normal text-muted-foreground">
+            Changed: {changed.join(", ")}
+          </span>
+        )}
+      </button>
+      {expanded && (
+        <div id={id} className="space-y-6 border-t border-border px-3 py-4">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};

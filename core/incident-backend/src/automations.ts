@@ -23,7 +23,7 @@ import {
 import type { ProblemLinkHandle } from "@checkstack/problems-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
@@ -42,7 +42,7 @@ import {
   IncidentSeverityEnum,
   IncidentStatusEnum,
   type IncidentLifecycleAction,
-  INCIDENT_OPTIONS_RESOLVER,
+  incidentResourceTypes,
 } from "@checkstack/incident-common";
 
 import type { IncidentService } from "./service";
@@ -217,8 +217,7 @@ const incidentCreateConfigSchema = z.object({
     z
       .array(
         configString({
-          "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-          "x-searchable": true,
+          "x-resource": { type: catalogResourceTypes.system, action: "read" },
         }).max(200).describe("An affected system"),
       )
       .min(1)
@@ -310,8 +309,7 @@ const incidentCreateConfigSchema = z.object({
 
 /** The incident a close/update action targets (optional: see below). */
 const targetIncidentId = configString({
-  "x-options-resolver": INCIDENT_OPTIONS_RESOLVER,
-  "x-searchable": true,
+  "x-resource": { type: incidentResourceTypes.incident, action: "read" },
   "x-help": {
     summary: "Which incident to change. Usually left empty.",
     details:

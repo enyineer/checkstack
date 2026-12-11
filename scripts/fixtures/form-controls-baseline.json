@@ -1,0 +1,86 @@
+{
+  "core/anomaly-frontend/src/components/AnomalyFieldOverridesEditor.tsx": {
+    "time-number": 2
+  },
+  "core/auth-frontend/src/components/McpServerTab.tsx": {
+    "time-number": 1
+  },
+  "core/automation-frontend/src/editor/action-composite-cards.tsx": {
+    "time-number": 2
+  },
+  "core/automation-frontend/src/editor/action-leaf-cards.tsx": {
+    "time-number": 3
+  },
+  "core/automation-frontend/src/editor/TriggersEditor.tsx": {
+    "time-number": 2
+  },
+  "core/automation-frontend/src/pages/AutomationEditPage.tsx": {
+    "time-number": 1
+  },
+  "core/dependency-frontend/src/components/DependencyEdgeForm.tsx": {
+    "native-select": 1
+  },
+  "core/dependency-frontend/src/components/DependencyEditor.tsx": {
+    "native-select": 1
+  },
+  "core/dependency-frontend/src/components/HealthCheckRulesEditor.tsx": {
+    "native-select": 3
+  },
+  "core/gitops-frontend/src/components/ProviderEditor.tsx": {
+    "time-number": 1
+  },
+  "core/healthcheck-frontend/src/components/assignments/RetentionPanel.tsx": {
+    "time-number": 1
+  },
+  "core/healthcheck-frontend/src/components/assignments/ThresholdsPanel.tsx": {
+    "time-number": 3
+  },
+  "core/healthcheck-frontend/src/components/editor/GeneralSection.tsx": {
+    "time-number": 1
+  },
+  "core/healthcheck-frontend/src/components/FirstCheckWizard.tsx": {
+    "time-number": 1
+  },
+  "core/logstream-frontend/src/components/signals/CreatePatternAlertDialog.tsx": {
+    "time-number": 2
+  },
+  "core/logstream-frontend/src/components/StreamSettingsForm.tsx": {
+    "time-number": 1
+  },
+  "core/logstream-frontend/src/dashboards/LogsQueryEditor.tsx": {
+    "time-number": 1
+  },
+  "core/metricstream-frontend/src/components/StreamSettingsForm.tsx": {
+    "time-number": 1
+  },
+  "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx": {
+    "time-number": 6
+  },
+  "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx": {
+    "time-number": 2
+  },
+  "core/slo-frontend/src/components/SloEditor.tsx": {
+    "time-number": 4
+  },
+  "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx": {
+    "time-number": 3
+  },
+  "core/telemetry-frontend/src/components/derive/LogToMetricConfig.tsx": {
+    "time-number": 1
+  },
+  "core/telemetry-frontend/src/components/SourceConfigFields.tsx": {
+    "time-number": 1
+  },
+  "core/tracestream-frontend/src/components/StreamSettingsForm.tsx": {
+    "time-number": 4
+  },
+  "core/tracestream-frontend/src/components/tabs/TracesTab.tsx": {
+    "time-number": 2
+  },
+  "core/tracestream-frontend/src/dashboards/TracesQueryEditor.tsx": {
+    "time-number": 1
+  },
+  "core/ui/src/components/DynamicForm/FormField.tsx": {
+    "time-number": 1
+  }
+}

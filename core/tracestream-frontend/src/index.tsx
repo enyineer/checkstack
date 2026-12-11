@@ -3,10 +3,10 @@ import {
   createFrontendPlugin,
   extensionScope,
   IaLandingStatSlot,
+  OptionsResolverSlot,
 } from "@checkstack/frontend-api";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { tracestreamSystemHubExtensions } from "./system-hub";
 import {
   tracestreamRoutes,
@@ -14,10 +14,9 @@ import {
   pluginMetadata,
   tracestreamAccess,
   tracestreamResourceTypes,
-  TRACESTREAM_STRATEGY_ID,
   tracestreamSettingsSection,
 } from "@checkstack/tracestream-common";
-import { buildTracestreamOptionsResolvers } from "./health-options-resolvers";
+import { tracestreamOptionsResolverExtensions } from "./health-options-resolvers";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useTracesTabCount } from "./lib/use-signals-tab-count";
 import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
@@ -92,13 +91,14 @@ export default createFrontendPlugin({
     // `tracestream` health-check strategy's config + collector fields. The
     // editor reads the metadata; the component is never rendered (metadata-only
     // contribution).
-    ext.metadata(HealthCheckConfigOptionsResolverSlot, {
-      id: "health-config-options-resolvers",
-      metadata: {
-        strategyId: TRACESTREAM_STRATEGY_ID,
-        buildResolvers: buildTracestreamOptionsResolvers,
-      },
-    }),
+    // Options lists of this plugin's health-check collector fields.
+    ...tracestreamOptionsResolverExtensions().map((metadata) =>
+      ext.metadata(OptionsResolverSlot, {
+        // `<plugin>.<list>` -> `options.<list>` (the scope adds the plugin id).
+        id: `options.${metadata.resolver.slice(metadata.resolver.indexOf(".") + 1)}`,
+        metadata,
+      }),
+    ),
     // Catalog system detail: a compact "Traces" card of the streams linked to
     // the system (self-hides when none). Lazy so it stays out of the initial
     // bundle and loads when a system-detail page renders.

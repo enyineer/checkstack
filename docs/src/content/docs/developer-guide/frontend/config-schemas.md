@@ -329,29 +329,30 @@ const schema = z.object({
 **Implementation requirements:**
 The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#connection-based-providers-with-dynamic-options) for details.
 
-#### Pickers over platform entities (automation configs)
+#### Pickers over platform entities
 
-A field that holds the id of a system, incident, maintenance, user, health-check configuration or dependency uses a resolver name owned by that plugin's `*-common` package, instead of a raw id input:
+A field that holds the id of a system, incident, maintenance, health check, dependency or stream is a `field.resource` (or the raw `"x-resource"` hint), not an options list. The picker searches on the server and offers only what the signed-in user may read or manage:
 
 ```typescript
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import { field } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 const schema = z.object({
   systemIds: z
     .array(
       configString({
-        "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-        "x-searchable": true,
+        "x-resource": { type: catalogResourceTypes.system, action: "read" },
       }).describe("An affected system"),
     )
     .min(1)
     .meta({ title: "Affected systems" }),
+  ownerId: field.resource({ type: catalogResourceTypes.system, action: "manage", label: "Owner" }),
 });
 ```
 
-Available names: `CATALOG_SYSTEM_OPTIONS_RESOLVER` (`catalog.systems`), `INCIDENT_OPTIONS_RESOLVER`, `MAINTENANCE_OPTIONS_RESOLVER`, `HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER`, `DEPENDENCY_OPTIONS_RESOLVER`, `AUTH_USER_OPTIONS_RESOLVER`. Metadata on a primitive array's item (as above) is carried onto `items` in the JSON schema, so each row renders as a picker.
+A list that is not a resource (users, metric names, log patterns) is a `defineOptionsResolver` reference from the owner's `*-common`, used as `"x-options-resolver": REF.id` or `field.options(REF)`, for example `AUTH_USER_OPTIONS_RESOLVER` from `@checkstack/auth-common`. Metadata on a primitive array's item (as above) is carried onto `items` in the JSON schema, so each row renders as a picker.
 
-In a form that templates values (the automation editor), every resolver field renders as **pick or template**: a picker by default, with a **Use a template** switch for `{{ ... }}` values. A template value, an id that is not among the options, or a resolver that fails to load (e.g. no permission) opens in template mode, so the stored value is always visible. See [extending the automation platform](/checkstack/developer-guide/backend/automations/extending/#entity-pickers-in-config-automationoptionsresolverslot) for contributing a resolver.
+In a form that templates values (the automation editor), every picker renders as **pick or template**: a picker by default, with a **Template** switch for `{{ ... }}` values. A template value opens in template mode, so the stored value is always visible. See [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) for contributing an options list or a field renderer.
 
 ### Field labels: `title` and the humanized fallback
 

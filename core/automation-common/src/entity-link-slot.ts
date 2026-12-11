@@ -1,6 +1,15 @@
-import { createSlot } from "@checkstack/frontend-api";
-import type { AutomationOptionsResolverContext } from "./options-resolver-slot";
+import { createSlot, type RpcApi } from "@checkstack/frontend-api";
 import type { EntityRefKind } from "./entity-ref";
+
+/** Generic context the automation pages hand a contributed link factory. */
+export interface AutomationEntityLinkContext {
+  /**
+   * The generic RPC api. A contributor scopes it to its own plugin with
+   * `rpcApi.forPlugin(MyApi)` and calls its own read procedures (as the
+   * signed-in user, so only what they may read resolves).
+   */
+  rpcApi: RpcApi;
+}
 
 /** A resolved entity reference: its display name and in-app link. */
 export interface AutomationEntityLink {
@@ -23,7 +32,7 @@ export type AutomationEntityLinkResolver = (
 /** Slot metadata: link resolvers per entity kind, from the owning plugin. */
 export interface AutomationEntityLinkMetadata {
   buildLinkResolvers: (
-    ctx: AutomationOptionsResolverContext,
+    ctx: AutomationEntityLinkContext,
   ) => Partial<Record<EntityRefKind, AutomationEntityLinkResolver>>;
 }
 

@@ -72,12 +72,12 @@ describe("TraceStreamHealthStrategy DTO conformance", () => {
     expect(() => HealthCheckStrategyDtoSchema.parse(dto)).not.toThrow();
   });
 
-  it("exposes streamId with the stream options resolver annotation", () => {
-    // backend-api's toJsonSchema preserves the custom x-options-resolver
+  it("exposes streamId as a stream resource picker", () => {
+    // backend-api's toJsonSchema preserves the custom x-resource
     // annotation (plain z.toJSONSchema strips it).
     const jsonSchema = toJsonSchema(strategy.config.schema);
     expect(jsonSchema).toMatchObject({
-      properties: { streamId: { "x-options-resolver": "tracestreamStreamId" } },
+      properties: { streamId: { "x-resource": { type: "tracestream.stream", action: "read" } } },
     });
   });
 });
