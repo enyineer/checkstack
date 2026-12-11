@@ -73,7 +73,7 @@ export {
   type IncidentLifecycleAction,
   type IncidentLifecycleChangedPayload,
 } from "./hooks";
-export { IncidentDetailsSlot, IncidentStatusSlot } from "./slots";
+export { IncidentDetailsSlot } from "./slots";
 export {
   INCIDENT_SIGNAL_SOURCE_ID,
   deriveIncidentSignals,

@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   AUTOMATION_FIELD_HELP,
   FieldHelpSchema,
-  getFieldHelp,
   renderFieldHelpMarkdown,
 } from "./field-help";
 
@@ -33,12 +32,12 @@ describe("automation field help", () => {
       "automation.mode",
       "test.runNow",
     ] as const) {
-      expect(getFieldHelp(id).summary.length).toBeGreaterThan(0);
+      expect(AUTOMATION_FIELD_HELP[id].summary.length).toBeGreaterThan(0);
     }
   });
 
   it("tells authors a condition takes no {{ }}", () => {
-    expect(getFieldHelp("condition.expression").details).toContain("{{ }}");
+    expect(AUTOMATION_FIELD_HELP["condition.expression"].details).toContain("{{ }}");
   });
 
   it("renders every id into the AI markdown", () => {

@@ -209,20 +209,6 @@ export function normalizedMetricPointToWire(
   };
 }
 
-export function normalizedSpanToWire(span: NormalizedSpan): WireSpan {
-  return {
-    ...span,
-    startTs: span.startTs.toISOString(),
-    endTs: span.endTs.toISOString(),
-    startUnixNano: span.startUnixNano?.toString(),
-    endUnixNano: span.endUnixNano?.toString(),
-    events: span.events?.map((event) => ({
-      ...event,
-      ts: event.ts.toISOString(),
-    })),
-  };
-}
-
 /**
  * Convert one wire records bundle back to normalized records per signal. The
  * literal is `satisfies`-checked so a new signal cannot be silently skipped.

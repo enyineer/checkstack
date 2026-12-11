@@ -329,8 +329,3 @@ export function escapeDiscordText({ text }: { text: string }): string {
 
 /** Discord message option that makes every mention in the content inert. */
 export const DISCORD_NO_MENTIONS = { parse: [] as string[] };
-
-/** Escape for Telegram MarkdownV2 (reserved characters per the Bot API). */
-export function escapeTelegramMarkdownV2({ text }: { text: string }): string {
-  return text.replaceAll(/([_*[\]()~`>#+\-=|{}.!\\])/g, String.raw`\$1`);
-}

@@ -333,7 +333,7 @@ The builders bind the plugin id at module load, so renaming a plugin updates eve
 | `@checkstack/incident-common` | `incidentCollapseKey(id)` | `"incident.incident.<id>"` |
 | `@checkstack/maintenance-common` | `maintenanceCollapseKey(id)` | `"maintenance.maintenance.<id>"` |
 | `@checkstack/anomaly-common` | `anomalyCollapseKey(systemId, fieldPath)` | `"anomaly.anomaly.<sys>.<field>"` |
-| `@checkstack/healthcheck-common` | `systemHealthCollapseKey(systemId)` | `"healthcheck.system-health.<sys>"` |
+| `@checkstack/healthcheck-common` | `healthProblemCollapseKey(problemId)` | `"healthcheck.check-problem.<id>"` |
 | `@checkstack/dependency-common` | `dependencyUpstreamCollapseKey(upstreamId)` | `"dependency.upstream.<id>"` |
 
 ### Dispatching about many systems: `notifyFollowers`
@@ -512,7 +512,7 @@ Notifications use **semantic Markdown content** that strategies convert to their
 ```typescript
 // Plugin sending a notification
 import { createSystemSubject } from "@checkstack/catalog-common";
-import { systemHealthCollapseKey } from "@checkstack/healthcheck-common";
+import { healthProblemCollapseKey } from "@checkstack/healthcheck-common";
 
 await notificationApi.notifyUsers({
   userIds: ["user-1"],
@@ -521,8 +521,8 @@ await notificationApi.notifyUsers({
     body: "**System:** api-server\n\nThe system is now in **degraded** state.",
     importance: "critical",
     action: { label: "View Dashboard", url: "https://..." },
-    // Older states for the same system collapse into one card.
-    collapseKey: systemHealthCollapseKey("api-server"),
+    // Every message about the same problem collapses into one card.
+    collapseKey: healthProblemCollapseKey("problem-1"),
     // Renders as a chip in-app and a native rich element per strategy.
     subjects: [
       createSystemSubject({

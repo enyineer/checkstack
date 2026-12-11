@@ -45,7 +45,6 @@ export * from "./plugin-metadata";
 export { sloRoutes } from "./routes";
 export {
   deriveSloSignal,
-  deriveSloSignals,
   SLO_SIGNAL_SOURCE_ID,
   SLO_AT_RISK_BUDGET_PERCENT,
   type SloSignalRow,

@@ -10,9 +10,6 @@
 /** Fully-qualified id of the logstream strategy (pluginId.strategyId). */
 export const LOGSTREAM_QUALIFIED_STRATEGY_ID = "logstream.logstream";
 
-/** The plugin's own maintenance queue (silence + retention + rollup jobs). */
-export const LOGSTREAM_MAINTENANCE_QUEUE = "logstream-maintenance";
-
 /**
  * jobId prefix for this plugin's fast-path runs, passed to the shared
  * `fastPathJobId({ prefix, ... })`. Keeps the resulting ids byte-identical to

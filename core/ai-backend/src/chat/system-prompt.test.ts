@@ -7,13 +7,13 @@ import {
   DATE_FORMAT_INSTRUCTION,
   DISCOVERY_INSTRUCTION,
   DOCS_GROUNDING_INSTRUCTION,
-  HEADLESS_BASELINE_PROMPT,
   HEADLESS_PROMPT_SECTIONS,
   INVESTIGATION_INSTRUCTION,
   TOOL_PRIVACY_INSTRUCTION,
   ACTION_BIAS_INSTRUCTION,
   buildChatSystemPrompt,
   buildDateTimeContext,
+  buildHeadlessBaseline,
   buildHeadlessSystemPrompt,
   formatInstantInZone,
   hostTimeZone,
@@ -336,7 +336,7 @@ describe("tool placeholders in the prompt sections", () => {
     expect(buildHeadlessSystemPrompt({ availableNames })).not.toContain(
       "{{tool:",
     );
-    expect(HEADLESS_BASELINE_PROMPT).not.toContain("{{tool:");
+    expect(buildHeadlessBaseline({})).not.toContain("{{tool:");
   });
 });
 
@@ -367,7 +367,7 @@ describe("buildHeadlessSystemPrompt", () => {
     const override = "You are the Jira triage bot.";
     const prompt = buildHeadlessSystemPrompt({ override });
     // The baseline safety lines survive...
-    expect(prompt.startsWith(HEADLESS_BASELINE_PROMPT)).toBe(true);
+    expect(prompt.startsWith(buildHeadlessBaseline({}))).toBe(true);
     expect(prompt).toContain("takes effect immediately");
     // ...and the author's framing is added on top.
     expect(prompt).toContain(override);

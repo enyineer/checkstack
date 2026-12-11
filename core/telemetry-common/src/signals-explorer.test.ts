@@ -10,7 +10,6 @@ import {
   applySignalsFiltersPatch,
   buildSignalsHref,
   emptySignalsFilters,
-  isEmptySignalsFilters,
   MAX_SIGNALS_FILTER_VALUES,
   readSignalsFilters,
   resolveSignalsTab,
@@ -69,7 +68,7 @@ describe("applySignalsFiltersPatch", () => {
       filters: start,
       patch: { q: undefined, level: [], trace: "  " },
     });
-    expect(isEmptySignalsFilters({ filters: next })).toBe(true);
+    expect(next).toEqual(emptySignalsFilters());
     // the input is not mutated
     expect(start.q).toBe("x");
   });

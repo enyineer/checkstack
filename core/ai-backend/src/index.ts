@@ -755,11 +755,6 @@ export {
 } from "./chat/chat-service";
 export { createChatRequestHandler } from "./chat/chat-handler";
 export {
-  disposeAgentTool,
-  offeredTools,
-  type AgentToolDisposition,
-} from "./chat/agent-loop";
-export {
   buildLanguageModel,
   resolveModelId,
 } from "./chat/llm-provider";

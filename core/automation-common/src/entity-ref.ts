@@ -49,14 +49,6 @@ export function entityRefArray(kind: EntityRefKind) {
   return z.array(entityRef(kind));
 }
 
-/** The entity kind a zod schema is marked with, if any (no unwrapping). */
-export function entityRefKindOf(schema: z.ZodType): EntityRefKind | undefined {
-  const meta = schema.meta();
-  const kind = meta?.[ENTITY_REF_META_KEY];
-  const parsed = EntityRefKindSchema.safeParse(kind);
-  return parsed.success ? parsed.data : undefined;
-}
-
 // ─── Extraction ───────────────────────────────────────────────────────────
 
 /** A JSON Schema node, as far as entity-ref extraction reads it. */
@@ -179,26 +171,4 @@ export function extractEntityRefs({
     data,
     kind,
   });
-}
-
-/**
- * True when a JSON Schema marks any field (at any depth) as a reference of
- * `kind`. Lets the editor tell which artifact types can widen a run's subject.
- */
-export function jsonSchemaHasEntityRef({
-  jsonSchema,
-  kind,
-}: {
-  jsonSchema: unknown;
-  kind: EntityRefKind;
-}): boolean {
-  let visits = 0;
-  const walk = (node: unknown): boolean => {
-    if (visits++ > MAX_VISITS) return false;
-    if (Array.isArray(node)) return node.some((child) => walk(child));
-    if (!isRecord(node)) return false;
-    if (node[ENTITY_REF_META_KEY] === kind) return true;
-    return Object.values(node).some((child) => walk(child));
-  };
-  return walk(jsonSchema);
 }

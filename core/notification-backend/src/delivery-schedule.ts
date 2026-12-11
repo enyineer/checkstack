@@ -46,11 +46,6 @@ export const DEFAULT_CHANNEL_PREFS: ChannelDeliveryPrefs = {
 
 const HM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/** Whether `value` is a valid `HH:MM` (24 h). */
-export function isValidHm({ value }: { value: string }): boolean {
-  return HM_PATTERN.test(value);
-}
-
 /** Minutes since local midnight for an `HH:MM` string. Throws on invalid input. */
 export function hmToMinutes({ value }: { value: string }): number {
   const match = HM_PATTERN.exec(value);

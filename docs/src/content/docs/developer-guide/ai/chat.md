@@ -21,12 +21,13 @@ return result.toUIMessageStreamResponse();
 The loop offers the model exactly the tools the resolver allows for the logged-in principal, no more. The model is treated as an untrusted caller: it picks arguments, but it can never reach a tool the principal cannot use, and every tool call is gated server-side.
 
 - `read` tools auto-run. Their execution re-enters the live router as the logged-in user (the chat request's own auth is forwarded), so handler-side authorization runs exactly as for any other caller. Each successful read writes an `ai_tool_calls` row with `transport: "chat"` (and an args hash, never the raw args), so chat reads appear in the audit log AND count toward the per-principal rate-limit budget, exactly like MCP reads.
-- `mutate` and `destructive` tools never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token.
+- `destructive` tools, and `mutate` tools in the `approve` permission mode, never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token. In the `auto` mode a `mutate` tool is proposed and applied server-side in one step; a `destructive` tool always needs the click.
 
 ```ts
-// Disposition of a model-requested tool (the single server-side gate):
-disposeAgentTool({ toolName, principal, resolver, getTool });
-// -> { kind: "run" } | { kind: "confirm" } | { kind: "refused" }
+// Disposition of an offered tool, from its effect and the conversation's
+// permission mode (the single source of truth for the gating tiers):
+decideToolDisposition({ effect, mode });
+// -> "auto-run" | "auto-apply" | "propose"
 ```
 
 The same per-principal rate-limit budget that protects MCP is enforced before every tool call in the loop. See [Propose and apply](/checkstack/developer-guide/ai/propose-apply/) for the budget and the confirm-card token lifecycle.

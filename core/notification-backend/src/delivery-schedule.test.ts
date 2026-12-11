@@ -4,7 +4,6 @@ import {
   DEFAULT_QUIET_HOURS,
   decideDelivery,
   hmToMinutes,
-  isValidHm,
   isValidTimeZone,
   isWithinQuietHours,
   nextDailyBoundary,
@@ -24,9 +23,9 @@ const berlinNights: QuietHoursSettings = {
 
 describe("time helpers", () => {
   it("validates HH:MM and zones", () => {
-    expect(isValidHm({ value: "07:05" })).toBe(true);
-    expect(isValidHm({ value: "24:00" })).toBe(false);
-    expect(isValidHm({ value: "7:00" })).toBe(false);
+    expect(hmToMinutes({ value: "07:05" })).toBe(425);
+    expect(() => hmToMinutes({ value: "24:00" })).toThrow();
+    expect(() => hmToMinutes({ value: "7:00" })).toThrow();
     expect(hmToMinutes({ value: "22:30" })).toBe(1350);
     expect(() => hmToMinutes({ value: "nope" })).toThrow();
     expect(isValidTimeZone({ timeZone: "Europe/Berlin" })).toBe(true);

@@ -1,7 +1,5 @@
 import { z } from "zod";
 import {
-  CAPABILITY_LEVELS,
-  capabilityLevelRank,
   isRuleGranted,
   presetForLevel,
   resolveCapabilityClosure,
@@ -415,24 +413,4 @@ export function holdsCapability({
   if (held.includes("*")) return true;
   const rules = rulesForCapabilities({ ids: [capabilityId], registry });
   return rules.every((rule) => isRuleGranted({ granted: held, rule }));
-}
-
-/** Highest capability level among `ids` (view when none). */
-export function highestCapabilityLevel({
-  ids,
-  registry,
-}: {
-  ids: readonly string[];
-  registry: CapabilityRegistry;
-}): CapabilityLevel {
-  const list: readonly CapabilityDefinition[] =
-    registry instanceof Map ? [...registry.values()] : (registry as readonly CapabilityDefinition[]);
-  const wanted = new Set(ids);
-  let best: CapabilityLevel = CAPABILITY_LEVELS[0];
-  for (const capability of list) {
-    if (wanted.has(capability.id) && capabilityLevelRank({ level: capability.level }) > capabilityLevelRank({ level: best })) {
-      best = capability.level;
-    }
-  }
-  return best;
 }

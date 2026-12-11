@@ -197,12 +197,3 @@ export interface TelemetryRecordMap {
 
 /** The normalized record type for a given signal. */
 export type TelemetryRecord<S extends TelemetrySignal> = TelemetryRecordMap[S];
-
-/** Runtime schema lookup, for sources that validate records generically. */
-export const TELEMETRY_RECORD_SCHEMAS: {
-  [S in TelemetrySignal]: z.ZodType<TelemetryRecordMap[S]>;
-} = {
-  logs: NormalizedLogRecordSchema,
-  metrics: NormalizedMetricPointSchema,
-  traces: NormalizedSpanSchema,
-};

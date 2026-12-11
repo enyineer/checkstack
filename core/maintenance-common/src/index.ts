@@ -49,7 +49,7 @@ export {
   type BulkMaintenanceIdsInput,
   type BulkCloseMaintenancesInput,
 } from "./schemas";
-export { MaintenanceDetailsSlot, MaintenanceStatusSlot } from "./slots";
+export { MaintenanceDetailsSlot } from "./slots";
 export {
   deriveMaintenanceSignals,
   MAINTENANCE_SIGNAL_SOURCE,

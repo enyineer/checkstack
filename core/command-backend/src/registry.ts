@@ -12,7 +12,6 @@ import {
 import {
   registerSettings,
   unregisterSettingsByPluginId,
-  clearSettingsRegistry,
 } from "./settings-registry";
 
 // =============================================================================
@@ -319,13 +318,6 @@ function capitalize(str: string): string {
 }
 
 /**
- * Unregister a search provider.
- */
-export function unregisterSearchProvider(providerId: string): void {
-  searchProviders.delete(providerId);
-}
-
-/**
  * Unregister all search providers for a given plugin ID.
  * Called automatically when a plugin is deregistered.
  * @returns The number of providers removed
@@ -350,12 +342,4 @@ export function getSearchProviders(): BackendSearchProvider[] {
   return [...searchProviders.values()].toSorted(
     (a, b) => (b.priority ?? 0) - (a.priority ?? 0)
   );
-}
-
-/**
- * Clear all registrations. Useful for testing.
- */
-export function clearRegistry(): void {
-  searchProviders.clear();
-  clearSettingsRegistry();
 }

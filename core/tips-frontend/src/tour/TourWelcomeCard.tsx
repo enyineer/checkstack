@@ -6,7 +6,7 @@ import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
 
 /**
- * The Home welcome card (HomeTopSlot): 3 to 6 chapters picked for what this
+ * The Home welcome card (HomeTopSlot): up to 6 chapters picked for what this
  * person can do. Shown until they answer it; never a modal.
  */
 export function TourWelcomeCard(): React.ReactElement | null {

@@ -21,7 +21,6 @@
  * the providers, so the answer is the same on every pod.
  */
 import {
-  TARGET_DIMENSIONS,
   type Target,
   type TargetDimension,
   type TargetDimensionRole,
@@ -406,13 +405,4 @@ export function namesById(
   options: ReadonlyArray<TargetOption>,
 ): Map<string, string> {
   return new Map(options.map((option) => [option.id, option.name]));
-}
-
-/** Dimensions listed in a target (include or exclude), in display order. */
-export function dimensionsInTarget(target: Target): TargetDimension[] {
-  return TARGET_DIMENSIONS.filter(
-    (dimension) =>
-      idsOf(target, dimension).length > 0 ||
-      idsOf(target.exclude, dimension).length > 0,
-  );
 }

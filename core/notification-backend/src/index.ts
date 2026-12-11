@@ -798,7 +798,6 @@ export {
   escapeHtml,
   escapeSlackText,
   escapeDiscordText,
-  escapeTelegramMarkdownV2,
   omittedSubjectCount,
   DISCORD_NO_MENTIONS,
   RICH_MAX_FIELDS,

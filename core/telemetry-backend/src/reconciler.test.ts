@@ -8,7 +8,6 @@ import {
   computeDesiredPulls,
   createPullReconciler,
   pullJobId,
-  sourceIdFromPullJobId,
   type ReconcileSourceRow,
   TELEMETRY_PULL_QUEUE,
 } from "./reconciler";
@@ -51,11 +50,9 @@ function registryWith(): TelemetrySourceRegistry {
 const PULL_QUALIFIED = "p.poller";
 const WEBHOOK_QUALIFIED = "p.hook";
 
-describe("pullJobId / sourceIdFromPullJobId", () => {
-  it("round-trips", () => {
+describe("pullJobId", () => {
+  it("prefixes the source id", () => {
     expect(pullJobId("src-1")).toBe(`${PULL_JOB_PREFIX}src-1`);
-    expect(sourceIdFromPullJobId(pullJobId("src-1"))).toBe("src-1");
-    expect(sourceIdFromPullJobId("other:x")).toBeNull();
   });
 });
 

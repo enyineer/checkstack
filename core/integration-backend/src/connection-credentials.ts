@@ -30,10 +30,6 @@ import {
   type SecretResolverService,
   type InternalSecretsService,
 } from "@checkstack/secrets-backend";
-import {
-  configSecretMarker,
-  isConfigSecretMarker,
-} from "@checkstack/secrets-common";
 
 /**
  * RELEASED marker prefix for an extracted inline connection credential. The
@@ -41,14 +37,6 @@ import {
  * secretId). NEVER change this - stored connection configs carry it.
  */
 const INTERNAL_REF_PREFIX = "__connref__:";
-
-export function internalRefMarker(secretId: string): string {
-  return configSecretMarker(INTERNAL_REF_PREFIX, secretId);
-}
-
-export function isInternalRefMarker(value: string): boolean {
-  return isConfigSecretMarker(INTERNAL_REF_PREFIX, value);
-}
 
 /** Internal-secret name parts for a connection credential field. */
 export function connectionSecretParts(input: {

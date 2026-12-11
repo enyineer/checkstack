@@ -1302,20 +1302,3 @@ function describeContext({
   );
   return labels.size === 1 ? [...labels][0]! : "context";
 }
-
-/**
- * Flatten a `VariableScope` tree to the leaf paths, in the order the
- * picker should display them. Object-typed parents are kept _before_ their
- * children so the picker can render headers.
- */
-export function flattenScope(scope: VariableScope): VariableEntry[] {
-  const out: VariableEntry[] = [];
-  const visit = (entries: VariableEntry[]): void => {
-    for (const e of entries) {
-      out.push(e);
-      if (e.children) visit(e.children);
-    }
-  };
-  visit(scope.entries);
-  return out;
-}

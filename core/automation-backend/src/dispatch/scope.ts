@@ -142,20 +142,6 @@ export async function seedContextArtifacts({
 }
 
 /**
- * Clone a scope, optionally extending it with new fields. Used to push
- * down a child scope when entering nested blocks (variables, repeat
- * iteration body). The structural clone is shallow at the top level —
- * inner objects are shared, which is fine because primitives never
- * mutate them.
- */
-export function extendScope(
-  scope: Record<string, unknown>,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  return { ...scope, ...patch };
-}
-
-/**
  * Push `variables.*` updates. Variable defs run before any downstream
  * action, so we merge into the existing `variables` namespace.
  */

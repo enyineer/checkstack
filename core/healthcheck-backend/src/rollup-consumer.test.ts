@@ -2,7 +2,6 @@ import { describe, it, expect, mock } from "bun:test";
 import {
   setupRollupConsumer,
   encodeRollupDebounceJobId,
-  HEALTH_ROLLUP_QUEUE,
   type HealthRollupJobPayload,
 } from "./rollup-consumer";
 import { encodeHealthEntityId } from "./health-entity-id";
@@ -65,7 +64,7 @@ async function setup(opts: {
   };
   const queueManager = {
     getQueue: mock((name: string) => {
-      expect(name).toBe(HEALTH_ROLLUP_QUEUE);
+      expect(name).toBe("health-rollup");
       return queue;
     }),
   } as unknown as QueueManager;

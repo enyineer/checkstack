@@ -30,11 +30,25 @@ function variables(record: Record<string, unknown>): ActionInput {
 import {
   appendArrayIndex,
   appendTemplateSegment,
-  flattenScope,
   isTemplateIdentifier,
   resolveVariableScope,
   type ActionPath,
+  type VariableEntry,
+  type VariableScope,
 } from "./variable-scope";
+
+/** Every entry of a scope tree, parents before their children. */
+function flattenScope(scope: VariableScope): VariableEntry[] {
+  const out: VariableEntry[] = [];
+  const visit = (entries: VariableEntry[]): void => {
+    for (const e of entries) {
+      out.push(e);
+      if (e.children) visit(e.children);
+    }
+  };
+  visit(scope.entries);
+  return out;
+}
 
 const triggerInfo: TriggerInfo = {
   qualifiedId: "incident.created",

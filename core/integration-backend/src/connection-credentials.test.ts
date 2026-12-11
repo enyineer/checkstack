@@ -10,8 +10,6 @@ import {
   extractInlineCredentials,
   deleteConnectionCredentials,
   pruneConnectionCredentials,
-  internalRefMarker,
-  isInternalRefMarker,
   connectionSecretParts,
 } from "./connection-credentials";
 
@@ -73,8 +71,8 @@ describe("extractInlineCredentials", () => {
     });
     expect(extracted).toBe(1);
     expect(config.baseUrl).toBe("https://x"); // non-secret untouched
-    expect(isInternalRefMarker(config.apiToken as string)).toBe(true);
-    expect(config.apiToken).toBe(internalRefMarker("apiToken"));
+    expect((config.apiToken as string).startsWith("__connref__:")).toBe(true);
+    expect(config.apiToken).toBe("__connref__:apiToken");
     // The value moved to the internal store.
     expect(
       internal.store.get(
@@ -95,7 +93,7 @@ describe("extractInlineCredentials", () => {
       config: {
         baseUrl: "https://x",
         email: "a@b.c",
-        apiToken: internalRefMarker("apiToken"),
+        apiToken: "__connref__:apiToken",
       },
       schema: connectionSchema,
       internalSecrets: internal,
@@ -123,7 +121,7 @@ describe("inflateConnectionCredentials", () => {
     const { config, values } = await inflateConnectionCredentials({
       providerId: PROVIDER,
       connectionId: CONN,
-      config: { baseUrl: "https://x", email: "a@b.c", apiToken: internalRefMarker("apiToken") },
+      config: { baseUrl: "https://x", email: "a@b.c", apiToken: "__connref__:apiToken" },
       schema: connectionSchema,
       deps: { internalSecrets: internal, secretResolver: fakeResolver({}) },
     });

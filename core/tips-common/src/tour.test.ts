@@ -153,6 +153,14 @@ describe("pickWelcomeChapters", () => {
     expect(picked).toHaveLength(6);
     expect(picked[0]?.chapter.id).toBe("tips.first-steps");
   });
+
+  it("has no minimum: shows only the chapters the person can use", () => {
+    const usable: UsableChapter[] = [
+      { chapter: chapter({ key: "only", order: 1 }), level: "view" as const },
+    ];
+    expect(pickWelcomeChapters({ usable })).toHaveLength(1);
+    expect(pickWelcomeChapters({ usable: [] })).toHaveLength(0);
+  });
 });
 
 describe("computeNewForYou", () => {

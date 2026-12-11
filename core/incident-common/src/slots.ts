@@ -8,11 +8,3 @@ import type { IncidentWithSystems } from "./schemas";
 export const IncidentDetailsSlot = createSlot<{
   incident: IncidentWithSystems;
 }>("plugin.incident.details");
-
-/**
- * Slot for adding custom status indicators to incidents.
- * Can be used to show external integrations, alerts, etc.
- */
-export const IncidentStatusSlot = createSlot<{
-  incident: IncidentWithSystems;
-}>("plugin.incident.status");

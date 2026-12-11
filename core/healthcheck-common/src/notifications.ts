@@ -10,16 +10,6 @@ import { healthcheckRoutes } from "./routes";
 import { resolveRoute } from "@checkstack/common";
 
 /**
- * Collapse key for system-health transition notifications driven by health
- * checks. Frontend merges health-state changes (degraded → unhealthy →
- * healthy) for the same system into a single card.
- */
-export const systemHealthCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "system-health",
-);
-
-/**
  * Collapse key of one health-check PROBLEM: every message of one problem
  * (opened, escalated, flapping, recovered) merges into one card and one
  * external-channel thread.
