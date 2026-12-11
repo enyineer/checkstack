@@ -71,7 +71,7 @@ describe("tileStateLine", () => {
         tile: tile({ status: "degraded", since: "2026-12-08T11:55:00Z", issueCount: 3 }),
         now: NOW,
       }),
-    ).toBe("Degraded 5 min · 3 issues");
+    ).toBe("Degraded 5 min · 3 problems");
   });
 
   it("announces upcoming maintenance and plain states", () => {

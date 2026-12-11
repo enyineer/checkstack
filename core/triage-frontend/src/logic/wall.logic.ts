@@ -27,7 +27,7 @@ export function formatWallDuration({ ms }: { ms: number }): string {
 /**
  * The line under a tile's name, e.g. "Down 34 min · INC-208",
  * "Down 34 min · via checkout-api",
- * "Degraded 5 min · 3 issues", "Maintenance in 2 h", "Up", "No data".
+ * "Degraded 5 min · 3 problems", "Maintenance in 2 h", "Up", "No data".
  */
 export function tileStateLine({
   tile,
@@ -48,7 +48,7 @@ export function tileStateLine({
   if (tile.viaName) {
     parts.push(`via ${tile.viaName}`);
   } else if (tile.issueCount > 1 && !tile.incidentReference) {
-    parts.push(`${tile.issueCount} issues`);
+    parts.push(`${tile.issueCount} problems`);
   }
   if (tile.nextMaintenanceAt) {
     const ms = new Date(tile.nextMaintenanceAt).getTime() - now.getTime();
