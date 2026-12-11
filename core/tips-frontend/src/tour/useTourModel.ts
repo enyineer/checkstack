@@ -90,16 +90,9 @@ export function useTourModel(): TourModel {
     enabled: authenticated,
     staleTime: 60_000,
   });
-  const readTypes = authClient.myAccessibleTypes.useQuery(
-    { action: "read" },
-    { enabled: authenticated, staleTime: 60_000 },
-  );
-  const operateTypes = authClient.myAccessibleTypes.useQuery(
-    { action: "operate" },
-    { enabled: authenticated, staleTime: 60_000 },
-  );
-  const manageTypes = authClient.myAccessibleTypes.useQuery(
-    { action: "manage" },
+  // Every level in ONE request (it used to be three, UX re-check M13).
+  const accessibleTypes = authClient.myAccessibleTypes.useQuery(
+    { actions: ["read", "operate", "manage"] },
     { enabled: authenticated, staleTime: 60_000 },
   );
 
@@ -217,28 +210,20 @@ export function useTourModel(): TourModel {
     tourQuery.isSuccess &&
     dismissedQuery.isSuccess &&
     teamsQuery.isSuccess &&
-    readTypes.isSuccess &&
-    operateTypes.isSuccess &&
-    manageTypes.isSuccess;
+    accessibleTypes.isSuccess;
 
   const fingerprint = useMemo(
     () =>
       accessFingerprint({
         teamIds: teamsQuery.data?.teams.map((team) => team.id) ?? [],
         accessibleTypes: {
-          read: readTypes.data?.types,
-          operate: operateTypes.data?.types,
-          manage: manageTypes.data?.types,
+          read: accessibleTypes.data?.byAction?.read,
+          operate: accessibleTypes.data?.byAction?.operate,
+          manage: accessibleTypes.data?.byAction?.manage,
         },
         usable,
       }),
-    [
-      teamsQuery.data,
-      readTypes.data,
-      operateTypes.data,
-      manageTypes.data,
-      usable,
-    ],
+    [teamsQuery.data, accessibleTypes.data, usable],
   );
 
   const baselineTaken = tourQuery.data?.baselineTaken ?? false;

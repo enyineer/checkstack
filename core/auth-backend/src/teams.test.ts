@@ -3217,6 +3217,39 @@ describe("Teams and Resource Access Control", () => {
       );
       expect(result).toEqual({ types: ["catalog.system"] });
     });
+
+    it("answers several levels in one call (byAction)", async () => {
+      const noTeams = createMockDb();
+      (noTeams.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([])),
+      }));
+      expect(
+        await call(
+          makeRouter(noTeams).myAccessibleTypes,
+          { actions: ["read", "manage"] },
+          { context: ctx() }
+        )
+      ).toEqual({ types: [], byAction: { read: [], manage: [] } });
+
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ teamId: "team-beta" }])),
+      }));
+      (mockDb.select as ReturnType<typeof mock>).mockImplementation(() => ({
+        from: mock(() => createChain([{ objectType: "catalog.system" }])),
+      }));
+      const result = await call(
+        makeRouter(mockDb).myAccessibleTypes,
+        { actions: ["read", "operate", "manage"] },
+        { context: ctx() }
+      );
+      expect(Object.keys(result.byAction ?? {}).toSorted()).toEqual([
+        "manage",
+        "operate",
+        "read",
+      ]);
+      expect(result.byAction?.read).toEqual(["catalog.system"]);
+    });
   });
 
   describe("setOwner (S2S)", () => {

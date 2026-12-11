@@ -143,10 +143,13 @@ describe("the tour model gives each principal the chapters the real UI would", (
   });
 
   it("a team role change (types the person reaches) changes the fingerprint", async () => {
-    harness.setQueryData({ "auth.myAccessibleTypes": { types: [] } });
+    harness.setQueryData({ "auth.myAccessibleTypes": { types: [], byAction: { read: [], operate: [], manage: [] } } });
     const before = (await modelFor()).fingerprint;
     harness.setQueryData({
-      "auth.myAccessibleTypes": { types: [widgetsResourceTypes.widget] },
+      "auth.myAccessibleTypes": {
+        types: [],
+        byAction: { read: [widgetsResourceTypes.widget], operate: [], manage: [] },
+      },
     });
     cleanup();
     resetVerdictsForUser({ userId: undefined });
