@@ -20,21 +20,16 @@ function jsonOrValue(value: unknown): unknown {
   }
 }
 
-/** Lenient: an entry that does not parse is dropped, not the whole chain. */
+/**
+ * Lenient: an entry that does not parse is dropped, not the whole list; a
+ * value that is not a list (or not JSON) is treated as absent.
+ */
 function lenientArray<T extends z.ZodType>(item: T) {
-  return z.preprocess(
-    jsonOrValue,
-    z
-      .array(z.unknown())
-      .transform((entries) =>
-        entries.flatMap((entry) => {
-          const parsed = item.safeParse(entry);
-          return parsed.success ? [parsed.data as z.infer<T>] : [];
-        }),
-      )
-      .optional()
-      .catch(undefined),
-  );
+  return z.preprocess((value) => {
+    const parsed = jsonOrValue(value);
+    if (!Array.isArray(parsed)) return;
+    return parsed.filter((entry) => item.safeParse(entry).success);
+  }, z.array(item).optional());
 }
 
 const TlsChainEntrySchema = z.object({

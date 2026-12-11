@@ -28,7 +28,7 @@ export function draftViewerKinds({
 
 /** Split `$.a.b[0]` into its first key and the JSONPath of the rest. */
 function splitPath(path: string): { head: string; rest?: string } | undefined {
-  const match = /^\$\.([A-Za-z_][\w-]*)(.*)$/.exec(path) ?? /^\$\['([^']+)'\](.*)$/.exec(path);
+  const match = /^\$\.([A-Za-z_][\w-]*)((?:[.[].*)?)$/.exec(path) ?? /^\$\['([^']+)'\](.*)$/.exec(path);
   if (!match) return undefined;
   const rest = match[2] ?? "";
   return { head: match[1]!, ...(rest ? { rest: `$${rest}` } : {}) };

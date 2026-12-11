@@ -66,7 +66,7 @@ function useRunEnvelope({
   environmentName: string | undefined;
 }): ResultEnvelope | undefined {
   return useMemo(() => {
-    if (!run) return undefined;
+    if (!run) return;
     return runToResultEnvelope({
       run: run.result,
       at: new Date(run.timestamp).toISOString(),
