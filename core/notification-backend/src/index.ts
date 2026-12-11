@@ -61,6 +61,8 @@ import {
 } from "./delivery-stores";
 import { createInteractionStore } from "./interaction-stores";
 import { AuthApi } from "@checkstack/auth-common";
+import { linkCodeChannelExtensionPoint } from "@checkstack/auth-backend";
+import { createLinkCodeChannelProvider } from "./link-code-channels";
 import { createExternalDelivery } from "./external-delivery";
 import { createInteractionsHandler } from "./interactions-handler";
 import { flushDueDigests, pruneDeliveryState } from "./digest-flush";
@@ -312,6 +314,24 @@ export default createBackendPlugin({
           externalDelivery,
           verification,
         });
+        // "Send me a code" on auth's sign-in waiting page: deliver a link code
+        // to a user's CONFIRMED channel (see link-code-channels.ts).
+        env.getExtensionPoint(linkCodeChannelExtensionPoint).register(
+          createLinkCodeChannelProvider({
+            strategies: () => strategyRegistry.getStrategies(),
+            strategyService,
+            listIdentities: ({ userId }) =>
+              interactionStore.listIdentities({ userId }),
+            getUserName: async ({ userId }) => {
+              const user = await rpcClient
+                .forPlugin(AuthApi)
+                .getUserById({ userId });
+              return user?.name ?? undefined;
+            },
+            logger,
+          }),
+        );
+
         // The retention get / update procedures are served by the platform.
         env.registerSettings(retentionSettings);
         rpc.registerRouter(router, notificationContract);
