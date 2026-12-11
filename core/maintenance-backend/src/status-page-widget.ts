@@ -274,7 +274,9 @@ const maintenance = defineWidgetType({
     const found = all.find(
       (m) => m.id === id && m.systemIds.some((s) => bound.has(s)),
     );
-    if (!found || (await privateMaintenanceIds(ctx)).has(found.id)) return null;
+    if (!found) return null;
+    const hidden = await privateMaintenanceIds(ctx);
+    if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? names.get(sid) ?? sid) : undefined;

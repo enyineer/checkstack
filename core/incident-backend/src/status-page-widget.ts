@@ -276,7 +276,9 @@ const incidents = defineWidgetType({
     const found = all.find(
       (i) => i.id === id && i.systemIds.some((s) => bound.has(s)),
     );
-    if (!found || (await privateIncidentIds(ctx)).has(found.id)) return null;
+    if (!found) return null;
+    const hidden = await privateIncidentIds(ctx);
+    if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? names.get(sid) ?? sid) : undefined;

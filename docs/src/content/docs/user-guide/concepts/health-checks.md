@@ -347,7 +347,7 @@ assertion over time so you can see how a specific check has been behaving.
 - Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
 - The panel grades the sample with your rules as they are now, the same way the rule editor does, so the verdict, the rule list and the footer's **Last test** line always agree with the rules you see. What the check itself did is shown apart: **Request completed**, or **Request failed** with the transport stage it stopped at (rules do not apply then).
 - You need permission to change the check you edit and to read the system you test against.
-- Each user can test 10 times per minute. Past that the editor tells you how long to wait.
+- Each user can test 10 times per minute, counted across every server of the instance. Past that the editor tells you how long to wait.
 - The result is a sample, not a schema: a later run can return other values. Once you change the draft, the result is marked as from before your latest changes.
 
 The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it.
@@ -377,7 +377,7 @@ Raw check results add up quickly. Checkstack aggregates them on a tiered schedul
 | Hourly aggregates | 30 days |
 | Daily aggregates | 365 days |
 
-Response captures (the response body and headers a collector received, shown in the runs viewer) are kept with the runs they belong to: every failing run keeps its capture until the run itself is deleted, and for passing runs only the latest capture per check, system, environment and location is kept. Sensitive headers (authorization, cookies, tokens) are masked before they are stored, and bodies are capped at 64 KiB.
+Response captures (the response body and headers a collector received, shown in the runs viewer) are kept with the runs they belong to: every failing run keeps its capture until the run itself is deleted, and for passing runs only the latest capture per check, system, environment and location is kept. Sensitive headers (authorization, API keys, tokens, secrets, signatures, cookies and sessions) are masked before they are stored, any secret of the check that appears in the response is masked too (for satellite runs as well as local ones), and bodies are capped at 64 KiB.
 
 Configuration changes are kept separately: every create, edit, pause, resume, delete, assign and unassign of a health check is recorded with who made it (a user, an API application or `GitOps`) and, for edits, which fields changed. Secret values are never recorded. These entries appear in a system's recent changes and are kept for 90 days.
 

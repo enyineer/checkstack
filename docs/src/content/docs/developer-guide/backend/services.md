@@ -118,6 +118,7 @@ Every key of `coreServices` is a dependency a backend plugin can request in `reg
 | `pluginInstallerRegistry`, `pluginArtifactStore` | installer registry, artifact store | Runtime plugin installation: per-source installers and the shared tarball store. |
 | `readinessRegistry` | `ReadinessRegistry` | Report readiness checks for the pod's `/ready` endpoint. |
 | `advisoryLock` | `AdvisoryLockService` | Postgres session-level advisory locks with connection affinity. |
+| `rateLimiter` | `RateLimiterService` | Fixed-window rate limits shared by every pod: `take({ key, max, windowMs })` is one atomic Postgres upsert, so N concurrent callers on N pods get exactly `max` allowances. Keys are namespaced per plugin; windows up to one hour. Fails closed. See [Rate limiter](#rate-limiter). |
 | `instanceRuntime` | `InstanceRuntime` | The instance namespace; prefix any state on shared infrastructure with it (see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/)). |
 
 ## Complete Example: LDAP → Auth Backend
@@ -499,6 +500,32 @@ this.registry.registerFactory(coreServices.rpcClient, async (pluginId) => {
 - **Service authentication** is automatic
 
 For questions or issues, refer to the [oRPC documentation](https://orpc.unnoq.com/) or check existing plugin implementations.
+
+## Rate limiter
+
+`coreServices.rateLimiter` gives a plugin a fixed-window limit that holds across every pod. Use it instead of a counter in the plugin cache: a cache read-modify-write is not atomic, so two pods can both read "4 of 5" and both allow.
+
+```ts
+env.registerInit({
+  deps: { rateLimiter: coreServices.rateLimiter },
+  init: async ({ rateLimiter }) => {
+    const verdict = await rateLimiter.take({
+      key: `user:${userId}`,
+      max: 10,
+      windowMs: 60_000,
+    });
+    if (!verdict.allowed) {
+      // verdict.retryAfterMs says when the window resets
+    }
+  },
+});
+```
+
+- Each `take` is one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` on the core `verification_rate_limits` table (the same primitive as [verification codes](/checkstack/developer-guide/backend/verification-codes/)), so concurrent takes queue on the row lock and exactly `max` are allowed.
+- Keys are stored as `rate:<pluginId>:<key>`, so plugins cannot collide.
+- `windowMs` is at most one hour (`RATE_LIMIT_MAX_WINDOW_MS`); the hourly verification sweep deletes windows that are over.
+- A database error refuses the call (fails closed).
+- In unit tests, use `createFakeRateLimiter()` from `@checkstack/test-utils-backend`.
 
 ## Declaring clients on `registerInit`
 
