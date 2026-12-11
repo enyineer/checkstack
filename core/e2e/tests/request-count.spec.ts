@@ -22,7 +22,7 @@ const PAGES = [
   "/systems/groups",
   "/health-checks",
   "/incidents",
-  "/maintenances",
+  "/maintenance",
   "/slos",
   "/dashboards",
   "/automations",
