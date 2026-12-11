@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, cn, StatusPill } from "@checkstack/ui";
+import { Button, cn, ResultValue, StatusPill } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
@@ -94,9 +94,7 @@ export function ConfirmCardView({
               <DiffView diff={card.diff} />
             </div>
           ) : (
-            <pre className="max-h-48 overflow-auto p-2 pt-1 text-xs">
-              {JSON.stringify(card.payload, null, 2)}
-            </pre>
+            <ResultValue value={card.payload} label="Preview" hideLabel className="m-2 mt-1" />
           )}
         </div>
 
