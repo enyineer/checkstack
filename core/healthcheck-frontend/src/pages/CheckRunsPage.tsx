@@ -42,7 +42,7 @@ function CheckRunsPageContent() {
 
   return (
     <PageLayout
-      title={configuration ? `${configuration.name} runs` : "Health check runs"}
+      title={configuration ? `Runs of ${configuration.name}` : "Health check runs"}
       subtitle="Every run of this health check on every system it runs on, newest first"
       loading={loading}
       allowed={allowed}

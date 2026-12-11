@@ -37,7 +37,9 @@ export function runHistoryHeading({
   systemName: string | undefined;
 }): { title: string; subtitle: string } {
   return {
-    title: checkName ? `${checkName} runs` : "Health check runs",
+    // "Runs of <check>", not "<check> runs": a check named "Player runs"
+    // read "Player runs runs".
+    title: checkName ? `Runs of ${checkName}` : "Health check runs",
     subtitle: systemName ? `Every run of this health check on ${systemName}` : "Every run of this health check on one system",
   };
 }

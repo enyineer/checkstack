@@ -28,9 +28,15 @@ describe("runSubjectLabels", () => {
 describe("runHistoryHeading", () => {
   it("uses the names in the title", () => {
     expect(runHistoryHeading({ checkName: "Checkout API", systemName: "Shop" })).toEqual({
-      title: "Checkout API runs",
+      title: "Runs of Checkout API",
       subtitle: "Every run of this health check on Shop",
     });
+  });
+
+  it("never doubles the word when the check name ends in \"runs\"", () => {
+    expect(runHistoryHeading({ checkName: "Player runs", systemName: "Schwifty" }).title).toBe(
+      "Runs of Player runs",
+    );
   });
 
   it("stays readable while the names load", () => {
