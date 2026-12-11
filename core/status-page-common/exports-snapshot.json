@@ -70,6 +70,8 @@
       "StatusPageLayout": "type",
       "StatusPageLayoutInputSchema": "const",
       "StatusPageLayoutSchema": "const",
+      "StatusPagePreview": "type",
+      "StatusPagePreviewSchema": "const",
       "StatusPageProposeInput": "type",
       "StatusPageProposeInputSchema": "const",
       "StatusPageSchema": "const",
