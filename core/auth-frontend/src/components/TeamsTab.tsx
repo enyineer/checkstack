@@ -276,7 +276,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
             {canManageTeams && (
               <Button onClick={handleCreateTeam} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create team
+                New team
               </Button>
             )}
           </CardHeaderRow>
@@ -361,7 +361,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editingTeam ? "Edit team" : "Create team"}
+              {editingTeam ? "Edit team" : "New team"}
             </DialogTitle>
             <DialogDescription>
               {editingTeam

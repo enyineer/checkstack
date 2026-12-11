@@ -47,7 +47,7 @@ test.describe("announcements (boot-once)", () => {
     // The DB is shared/non-empty, so the "Create your first announcement"
     // empty-state button may not exist. Use the header "New announcement"
     // action, which is always present, to open the create dialog.
-    await page.getByRole("button", { name: /^(New announcement|Create your first announcement)$/ }).click();
+    await page.getByRole("button", { name: "New announcement" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
@@ -86,7 +86,7 @@ test.describe("announcements (boot-once)", () => {
   }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    await page.getByRole("button", { name: /^(New announcement|Create your first announcement)$/ }).click();
+    await page.getByRole("button", { name: "New announcement" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(

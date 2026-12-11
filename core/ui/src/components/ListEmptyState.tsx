@@ -14,7 +14,7 @@ interface ListEmptyStateProps {
   description?: React.ReactNode;
   /**
    * Optional action area, typically a primary CTA button such as
-   * "Create your first check".
+   * "New health check".
    */
   actions?: React.ReactNode;
   /**

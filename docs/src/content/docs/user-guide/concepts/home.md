@@ -116,7 +116,7 @@ This page covers Home links. For dashboard links, the environment picker and the
 
 A wall link is a read-only address that shows Home's wall screen for chosen systems **without signing in**, for a lobby or team TV. Manage them under **Settings > Organization > Wall links** (you need the "Create and revoke wall links" permission).
 
-1. Click **Create link**.
+1. Click **New wall link**.
 2. Give the link a name, for example the screen it runs on.
 3. Choose what it shows: a list of **systems** you can see, or the systems owned by one or more of **your teams** (this list follows the teams as their systems change). The system picker searches by name and pages through all of your systems, 25 at a time, so a large catalog is fully reachable.
 4. Optionally set an expiry (7 to 365 days). Without one, the link works until it is revoked.

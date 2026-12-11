@@ -239,7 +239,7 @@ const SatelliteListPageContent: React.FC = () => {
     >
       <Button onClick={() => setCreateOpen(true)}>
         <Plus className="h-4 w-4 mr-2" />
-        Create satellite
+        Add satellite
       </Button>
     </Tip>
   );
@@ -282,7 +282,7 @@ const SatelliteListPageContent: React.FC = () => {
               title="No satellites yet"
               description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
               steps={[
-                "Create a satellite here to mint a registration token.",
+                "Add a satellite here to mint a registration token.",
                 "Deploy the satellite container or binary on the target machine using that token.",
                 "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
               ]}

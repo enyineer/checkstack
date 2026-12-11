@@ -14,7 +14,7 @@ External applications provide programmatic access to the Checkstack API for non-
 ## Creating an application
 
 1. Open **Settings > Organization > Teams and access** and select the **Applications** tab (`/settings/access/applications`)
-2. Click **Create application**
+2. Click **New application**
 3. Enter a name and optional description
 4. **Copy the secret immediately** - it will never be shown again
 

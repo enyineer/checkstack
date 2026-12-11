@@ -7,7 +7,7 @@ A wall link is a read-only address that opens a wall screen **without signing in
 
 ## Create a link
 
-1. Open **Settings > Organization > Wall links** and click **Create link**.
+1. Open **Settings > Organization > Wall links** and click **New wall link**.
 2. Give the link a name, for example the screen it runs on. The name and expiry are kept when you switch between **Home** and **Dashboard**.
 3. Under **Wall screen**, choose **Home** or **Dashboard**. The choice only appears when dashboards are available on your instance.
 4. For **Home**, choose the systems you can see, or the systems owned by your teams. Optionally pick an **Environment** so the wall shows each system's status in that environment only. Leave it on **All environments** to show every environment.

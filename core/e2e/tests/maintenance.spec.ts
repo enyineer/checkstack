@@ -82,11 +82,11 @@ test.describe("maintenance windows", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create system" }),
+      dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create system" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
 
     // Scope to the desktop table: the ResponsiveTable's display:none
     // MobileCardList duplicates the name, which would trip strict mode.

@@ -56,10 +56,10 @@ async function createSystem(page: Page, name: string): Promise<void> {
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create system" }),
+    dialog.getByRole("heading", { name: "Add system" }),
   ).toBeVisible();
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create system" }).click();
+  await dialog.getByRole("button", { name: "Add system" }).click();
   await expect(page.getByRole("table").getByText(name)).toBeVisible({
     timeout: NAV,
   });

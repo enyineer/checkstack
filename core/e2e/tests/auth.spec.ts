@@ -106,12 +106,12 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await openSettingsTab(page, "Applications");
 
     await page
-      .getByRole("button", { name: "Create application" })
+      .getByRole("button", { name: "New application" })
       .click();
 
     const createDialog = page.getByRole("dialog");
     await expect(
-      createDialog.getByRole("heading", { name: "Create application" }),
+      createDialog.getByRole("heading", { name: "New application" }),
     ).toBeVisible();
 
     // The create dialog's inputs are plain <input>s whose <label>s are NOT
@@ -126,7 +126,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
 
     // The dialog's submit button is "Create" (becomes "Creating..." while
     // pending). Scope to the dialog so we don't hit the card's
-    // "Create application" trigger behind the modal.
+    // "New application" trigger behind the modal.
     await createDialog.getByRole("button", { name: "Create" }).click();
 
     // On success the create dialog closes and the one-time SECRET dialog opens,
@@ -195,11 +195,11 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Create team" }).click();
+    await page.getByRole("button", { name: "New team" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create team" }),
+      dialog.getByRole("heading", { name: "New team" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(TEAM_NAME);

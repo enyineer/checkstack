@@ -56,7 +56,7 @@ export const DashboardsListPage: React.FC = () => {
       allowed={allowed}
       loading={accessLoading || isLoading}
       actions={
-        canCreate && (
+        canCreate && total > 0 && (
           <Button className="gap-1.5" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             New dashboard
@@ -73,7 +73,7 @@ export const DashboardsListPage: React.FC = () => {
             canCreate ? (
               <Button className="gap-1.5" onClick={() => setCreateOpen(true)}>
                 <Plus className="h-4 w-4" />
-                Create a dashboard
+                New dashboard
               </Button>
             ) : undefined
           }

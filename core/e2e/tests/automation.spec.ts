@@ -40,13 +40,13 @@ async function createServiceAccount({
     page.getByRole("heading", { name: "External applications" }),
   ).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole("button", { name: "Create application" }).click();
+  await page.getByRole("button", { name: "New application" }).click();
 
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Create application")).toBeVisible();
+  await expect(dialog.getByText("New application")).toBeVisible();
   await dialog.getByPlaceholder("My application").fill(name);
   // The dialog's confirm button is the only "Create" (the page's opener button
-  // reads "Create application").
+  // reads "New application").
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
 
   // On success the one-time secret dialog appears; dismiss it.

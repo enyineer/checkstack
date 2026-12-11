@@ -20,7 +20,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *
  * Source of selectors:
  *   - DependencyMapPage.tsx  → heading "Dependency map", graph toolbar buttons
- *   - CatalogConfigPage.tsx / SystemEditor.tsx → "Add System", "Create system",
+ *   - CatalogConfigPage.tsx / SystemEditor.tsx → "Add System", "Add system",
  *     the editor's "system page" wayfinding link
  *   - SystemDetailPage.tsx   → the "Manage dependencies" pencil + dialog
  *   - DependencyEditor.tsx   → "Add", "Create", "Depends On (1)" inside it
@@ -66,11 +66,11 @@ async function createSystem({
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create system" }),
+    dialog.getByRole("heading", { name: "Add system" }),
   ).toBeVisible();
 
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create system" }).click();
+  await dialog.getByRole("button", { name: "Add system" }).click();
 
   // Dialog closes on success; the new system row appears in the management
   // table. Scope to the desktop table: the ResponsiveTable's display:none

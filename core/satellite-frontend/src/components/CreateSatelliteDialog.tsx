@@ -232,7 +232,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create satellite</DialogTitle>
+          <DialogTitle>Add satellite</DialogTitle>
           <DialogDescription>
             Deploy a satellite node to run health checks from a remote location.
           </DialogDescription>
@@ -281,7 +281,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
             Cancel
           </Button>
           <Button onClick={() => handleSubmit()} disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Creating..." : "Create satellite"}
+            {createMutation.isPending ? "Adding..." : "Add satellite"}
           </Button>
         </DialogFooter>
       </DialogContent>

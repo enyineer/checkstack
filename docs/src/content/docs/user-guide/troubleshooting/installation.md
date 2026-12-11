@@ -196,7 +196,7 @@ The satellite agent is a separate container that connects back to the core over 
 
 One of the three required satellite env vars is missing.
 
-**Fix** - set `CHECKSTACK_CORE_URL`, `CHECKSTACK_SATELLITE_CLIENT_ID`, and `CHECKSTACK_SATELLITE_TOKEN` on the satellite container. The id and token are shown once when you click **Create satellite** on **Settings > Platform > Satellites**.
+**Fix** - set `CHECKSTACK_CORE_URL`, `CHECKSTACK_SATELLITE_CLIENT_ID`, and `CHECKSTACK_SATELLITE_TOKEN` on the satellite container. The id and token are shown once when you click **Add satellite** on **Settings > Platform > Satellites**.
 
 ### Symptom: satellite connects but immediately disconnects
 

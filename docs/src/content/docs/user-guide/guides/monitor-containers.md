@@ -68,7 +68,7 @@ services:
       - checkstack-internal # reach the read-only proxy
 ```
 
-The `CHECKSTACK_SATELLITE_CLIENT_ID` / `CHECKSTACK_SATELLITE_TOKEN` come from **Settings > Platform > Satellites** (**Create satellite**) in the core UI; see [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
+The `CHECKSTACK_SATELLITE_CLIENT_ID` / `CHECKSTACK_SATELLITE_TOKEN` come from **Settings > Platform > Satellites** (**Add satellite**) in the core UI; see [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
 
 > [!NOTE]
 > `include:` requires Docker Compose v2.20 or newer. On older Compose, copy the `socket-proxy` service and the `checkstack-internal` network out of the canonical file into your compose directly.
@@ -88,7 +88,7 @@ Then either point the check straight at that socket (`unix:///run/user/<uid>/pod
 
 ## 3. Create the check
 
-1. Open **Monitors > Health checks**, click **Create check** and pick the **Container** strategy. The editor shows a **Setup guide** callout that repeats the essentials above.
+1. Open **Monitors > Health checks**, click **New health check** and pick the **Container** strategy. The editor shows a **Setup guide** callout that repeats the essentials above.
 2. Set:
    - **Endpoint** - `http://socket-proxy:2375` (the default), or your Podman socket path.
    - **Container** - the container name or ID to watch.

@@ -64,11 +64,11 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
   await page.goto("/settings/access", { timeout: NAV });
   await page.getByRole("tab", { name: "Applications" }).click();
   await page
-    .getByRole("button", { name: "Create application" })
+    .getByRole("button", { name: "New application" })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create application" }),
+    dialog.getByRole("heading", { name: "New application" }),
   ).toBeVisible();
   await dialog.getByPlaceholder("My application").fill(name);
   await dialog.getByRole("button", { name: "Create", exact: true }).click();

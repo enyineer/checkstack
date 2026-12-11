@@ -77,7 +77,7 @@ The visual graph of every dependency between systems (`/systems/map`). Click a s
 
 ### Health checks
 
-The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health checks** (`/settings/health-checks`, admins only). **Create check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
+The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health checks** (`/settings/health-checks`, admins only). **New health check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
 
 ### Health check editor
 
@@ -186,7 +186,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Satellites
 
-**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Create satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
+**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Add satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
 
 ### Usage reporting and Findability
 

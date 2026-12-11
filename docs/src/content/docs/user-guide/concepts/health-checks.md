@@ -525,7 +525,7 @@ Health checks live under **Monitors > Health checks** (`/health-checks`). The pa
 
 The **Monitors** landing page shows how many checks are failing (down on at least one system).
 
-**Create check** opens the editor at `/health-checks/new`. Its featured type chips are the templates: pick one, fill in the fields it needs, and optionally pick a system to create, assign and start the check in one save. With no checks yet, **Create your first check** on the empty page opens the same create page; there is no separate quick start dialog.
+**New health check** opens the editor at `/health-checks/new`. Its featured type chips are the templates: pick one, fill in the fields it needs, and optionally pick a system to create, assign and start the check in one save. With no checks yet, **New health check** on the empty page opens the same create page; there is no separate quick start dialog.
 
 The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health checks** (`/settings/health-checks`), shown only to users with the global health check manage permission. The old `/health-checks?tab=configure` address redirects there.
 

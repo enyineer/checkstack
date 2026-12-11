@@ -189,7 +189,7 @@ function CreateWallLinkDialog({
       <DialogContent anchor="top">
         <DialogHeader>
           <DialogTitle>
-            {createdUrl ? "Copy your wall link" : "Create a wall link"}
+            {createdUrl ? "Copy your wall link" : "New wall link"}
           </DialogTitle>
           <DialogDescription>
             {createdUrl
@@ -482,7 +482,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
     <SettingsPageLayout
       title="Wall links"
       loading={isLoading}
-      actions={<Button onClick={() => setCreating(true)}>Create link</Button>}
+      actions={<Button onClick={() => setCreating(true)}>New wall link</Button>}
     >
       <SettingsSection
         id="links"

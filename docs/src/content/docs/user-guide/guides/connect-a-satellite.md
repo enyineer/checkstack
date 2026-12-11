@@ -11,15 +11,15 @@ This walkthrough mints a registration token in the UI, boots the satellite conta
 
 Open **Settings > Platform > Satellites** (`/settings/satellites`). The page lists every satellite registered on this instance, with name, region, status (online or offline), and version.
 
-If this is your first satellite, the list shows an empty state explaining what satellites are and a **Create satellite** button.
+If this is your first satellite, the list shows an empty state explaining what satellites are and a **Add satellite** button.
 
 ## 2. Create the satellite record
 
-1. Click **Create satellite**.
+1. Click **Add satellite**.
 2. Fill in the dialog:
    - **Name** - human-readable, for example `EU West Production`.
    - **Region** - a descriptive identifier for the geographic location, for example `eu-west-1`, `us-east-2`, or `datacenter-fra`. This is free text, not an AWS region.
-3. Click **Create satellite**.
+3. Click **Add satellite**.
 
 Checkstack creates the satellite record and shows the credentials in a follow-up dialog.
 

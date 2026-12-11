@@ -42,7 +42,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
           to={resolveRoute(dashboardsRoutes.routes.list)}
           className="font-medium text-foreground underline"
         >
-          Create a dashboard
+          New dashboard
         </Link>{" "}
         first, then come back to share it.
       </p>

@@ -50,13 +50,13 @@ test.describe("satellites", () => {
       ),
     ).toBeVisible();
 
-    // Exactly ONE "Create satellite" button: in the header when satellites
+    // Exactly ONE "Add satellite" button: in the header when satellites
     // exist, in the empty state (header action hidden) when none do.
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page.getByRole("button", { name: "Add satellite", exact: true }),
     ).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page.getByRole("button", { name: "Add satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -69,7 +69,7 @@ test.describe("satellites", () => {
     await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     const createButton = page.getByRole("button", {
-      name: "Create satellite",
+      name: "Add satellite",
       exact: true,
     });
     await expect(createButton).toHaveCount(1);
@@ -78,7 +78,7 @@ test.describe("satellites", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "Create satellite" }),
+      dialog.getByRole("heading", { name: "Add satellite" }),
     ).toBeVisible();
     await expect(
       dialog.getByText(
@@ -105,7 +105,7 @@ test.describe("satellites", () => {
     await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
     const createButton = page.getByRole("button", {
-      name: "Create satellite",
+      name: "Add satellite",
       exact: true,
     });
     await expect(createButton).toHaveCount(1);
@@ -117,10 +117,10 @@ test.describe("satellites", () => {
     await dialog.getByLabel("Name").fill(SATELLITE_NAME);
     await dialog.getByLabel("Region").fill(SATELLITE_REGION);
 
-    // The dialog's submit button shares the "Create satellite" label with the
+    // The dialog's submit button shares the "Add satellite" label with the
     // page's create action, so scope the click to the dialog.
     await dialog
-      .getByRole("button", { name: "Create satellite", exact: true })
+      .getByRole("button", { name: "Add satellite", exact: true })
       .click();
 
     // On success the dialog switches to the credentials view (it does not
