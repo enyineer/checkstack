@@ -17,16 +17,21 @@ import { wantsAddForm } from "../system-hub.logic";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
 import {
-  CatalogApi,
-  catalogAccess,
-  catalogResourceTypes,
-} from "@checkstack/catalog-common";
-import { resolveRoute } from "@checkstack/common";
+  newDependencyErrors,
+  scopeCellErrors,
+} from "./dependencyEditor.logic";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  ScopedResourcePicker,
+  useResourceNames,
+} from "@checkstack/auth-frontend";
 import {
   cn,
   Badge,
   Button,
   CountPill,
+  FormError,
   Label,
   LoadingSpinner,
 } from "@checkstack/ui";
@@ -64,7 +69,6 @@ type Props = { systemId: string };
  */
 export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const depClient = usePluginClient(DependencyApi);
-  const catalogClient = usePluginClient(CatalogApi);
 
   // GitOps owns the *source* system's `dependencies` extension. Edits to
   // upstream rows (this system → ...) are blocked when this system is
@@ -89,7 +93,10 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
       setSearchParams(next, { replace: true });
     }
   };
-  const [selectedTargetId, setSelectedTargetId] = useState("");
+  const [selectedTargetId, setSelectedTargetId] = useState<
+    string | undefined
+  >();
+  const [createAttempted, setCreateAttempted] = useState(false);
   const [selectedImpactType, setSelectedImpactType] =
     useState<ImpactType>("degraded");
   const [selectedTransitive, setSelectedTransitive] = useState(false);
@@ -106,31 +113,25 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     { enabled: !!systemId },
   );
 
-  // Fetch all systems — needed for name resolution in rows and the dropdown
-  const { data: systemsData } = catalogClient.listSystems.useQuery({});
-
-  // Build name lookup map
-  const systemNameMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const s of systemsData?.systems ?? []) {
-      map.set(s.id, s.name);
-    }
-    return map;
-  }, [systemsData]);
+  // Names of the OTHER system of each row, resolved caller-scoped (a name the
+  // caller may not read falls back to the id). Never loads every system.
+  const otherSystemIds = useMemo(
+    () =>
+      (depsData?.dependencies ?? []).map((d) =>
+        d.sourceSystemId === systemId ? d.targetSystemId : d.sourceSystemId,
+      ),
+    [depsData, systemId],
+  );
+  const { names: systemNameMap } = useResourceNames({
+    resourceType: catalogResourceTypes.system,
+    ids: otherSystemIds,
+  });
 
   // An edge connects TWO systems and inherits access through both: it is
-  // created and changed with the Editor role on the source AND the target. Gate
-  // the target picker and each row on exactly what the backend will accept.
+  // created and changed with the Editor role on the source AND the target. The
+  // target picker offers only systems the caller may manage (server-side), and
+  // each row is gated on exactly what the backend will accept.
   const accessApi = useApi(accessApiRef);
-  const allSystemIds = useMemo(
-    () => systemsData?.systems.map((s) => s.id) ?? [],
-    [systemsData],
-  );
-  const { canAccess: canManageSystem } = accessApi.useResourceAccess({
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    resourceIds: allSystemIds,
-  });
   const edgeIds = useMemo(
     () => (depsData?.dependencies ?? []).map((d) => d.id),
     [depsData],
@@ -144,7 +145,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const createMutation = depClient.createDependency.useMutation({
     onSuccess: () => {
       setIsAdding(false);
-      setSelectedTargetId("");
+      setSelectedTargetId(undefined);
+      setSelectedHealthCheckRules([]);
+      setCreateAttempted(false);
     },
   });
 
@@ -152,8 +155,15 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
 
   const updateMutation = depClient.updateDependency.useMutation();
 
+  const createErrors = newDependencyErrors({
+    targetSystemId: selectedTargetId,
+    cells: selectedHealthCheckRules,
+  });
+
   const handleCreate = () => {
-    if (!systemId || !selectedTargetId) return;
+    // Never a silent no-op: an incomplete draft reveals its inline errors.
+    setCreateAttempted(true);
+    if (!systemId || !selectedTargetId || createErrors.scope) return;
     createMutation.mutate({
       sourceSystemId: systemId,
       targetSystemId: selectedTargetId,
@@ -202,14 +212,12 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     (d) => d.targetSystemId === systemId,
   );
 
-  // Filter out systems already linked and self
-  const availableSystems =
-    systemsData?.systems.filter(
-      (s) =>
-        s.id !== systemId &&
-        canManageSystem(s.id) &&
-        !upstreamDeps.some((d) => d.targetSystemId === s.id),
-    ) ?? [];
+  // Never offered as a target: this system and the ones it already depends on.
+  const excludedTargetIds = [
+    systemId,
+    ...upstreamDeps.map((d) => d.targetSystemId),
+  ];
+  const targetError = createAttempted ? createErrors.target : undefined;
 
   return (
     <div className="space-y-3">
@@ -256,35 +264,34 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
             <Label htmlFor="dependency-target" required>
               Depends on (upstream)
             </Label>
-            <select
+            <ScopedResourcePicker
               id="dependency-target"
-              autoFocus
-              className="w-full rounded-md border border-input bg-surface-inset px-3 py-2 text-sm"
+              resourceType={catalogResourceTypes.system}
+              action="manage"
+              noun="system"
+              excludeIds={excludedTargetIds}
               value={selectedTargetId}
-              onChange={(e) => setSelectedTargetId(e.target.value)}
-            >
-              <option value="">Select a system...</option>
-              {availableSystems.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedTargetId}
+              invalid={Boolean(targetError)}
+              aria-describedby={
+                targetError ? "dependency-target-error" : undefined
+              }
+            />
+            <FormError id="dependency-target-error" className="text-xs">
+              {targetError}
+            </FormError>
           </div>
           <DependencyEdgeForm
             impactType={selectedImpactType}
             onImpactTypeChange={setSelectedImpactType}
             transitive={selectedTransitive}
             onTransitiveChange={setSelectedTransitive}
-            targetSystemId={selectedTargetId}
+            targetSystemId={selectedTargetId ?? ""}
             healthCheckRules={selectedHealthCheckRules}
             onHealthCheckRulesChange={setSelectedHealthCheckRules}
           />
           {createMutation.error && (
-            <CycleErrorDisplay
-              error={createMutation.error}
-              systemNameMap={systemNameMap}
-            />
+            <CycleErrorDisplay error={createMutation.error} />
           )}
           <div className="flex gap-2 justify-end">
             <Button
@@ -299,7 +306,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
               type="button"
               size="sm"
               onClick={handleCreate}
-              disabled={!selectedTargetId || createMutation.isPending}
+              disabled={createMutation.isPending}
             >
               {createMutation.isPending ? "Creating..." : "Create"}
             </Button>
@@ -325,6 +332,11 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                 onDelete={() => handleDelete(dep)}
                 onUpdate={handleUpdate}
                 isUpdating={updateMutation.isPending}
+                updateError={
+                  updateMutation.variables?.id === dep.id
+                    ? updateMutation.error
+                    : null
+                }
                 isLocked={sourceLocked}
                 isReadOnly={!canChangeEdge(dep.id)}
               />
@@ -358,6 +370,11 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                   onDelete={() => handleDelete(dep)}
                   onUpdate={handleUpdate}
                   isUpdating={updateMutation.isPending}
+                  updateError={
+                    updateMutation.variables?.id === dep.id
+                      ? updateMutation.error
+                      : null
+                  }
                   isLocked={otherSourceLocked}
                   isReadOnly={!canChangeEdge(dep.id)}
                 />
@@ -403,6 +420,7 @@ function DependencyRow({
   onDelete,
   onUpdate,
   isUpdating,
+  updateError,
   isLocked = false,
   isReadOnly = false,
 }: {
@@ -417,6 +435,8 @@ function DependencyRow({
     healthCheckRules?: ScopeCell[];
   }) => void;
   isUpdating: boolean;
+  /** The last failed save of THIS row, shown inline. */
+  updateError: Error | null;
   /** When true, the source system of this edge is GitOps-managed. */
   isLocked?: boolean;
   /**
@@ -440,7 +460,13 @@ function DependencyRow({
     })) ?? [],
   );
 
+  const editScopeErrors = scopeCellErrors({ cells: editHealthCheckRules });
+  const [saveAttempted, setSaveAttempted] = useState(false);
+
   const handleSave = () => {
+    setSaveAttempted(true);
+    // Duplicate scope rows are flagged inline on the row; nothing is sent.
+    if (editScopeErrors.size > 0) return;
     onUpdate({
       dep: dependency,
       impactType: editImpact,
@@ -454,6 +480,14 @@ function DependencyRow({
   const handleCancel = () => {
     setEditImpact(dependency.impactType);
     setEditTransitive(dependency.transitive);
+    setEditHealthCheckRules(
+      dependency.healthCheckRules?.map((r) => ({
+        healthCheckId: r.healthCheckId,
+        environmentId: r.environmentId,
+        overrideImpactType: r.overrideImpactType,
+      })) ?? [],
+    );
+    setSaveAttempted(false);
     setIsEditing(false);
   };
 
@@ -482,6 +516,14 @@ function DependencyRow({
           healthCheckRules={editHealthCheckRules}
           onHealthCheckRulesChange={setEditHealthCheckRules}
         />
+        <FormError className="text-xs">
+          {saveAttempted && editScopeErrors.size > 0
+            ? "Fix the duplicate scope rows."
+            : undefined}
+        </FormError>
+        {updateError && (
+          <CycleErrorDisplay error={updateError} />
+        )}
         <div className="flex gap-2 justify-end">
           <Button
             type="button"
@@ -595,26 +637,23 @@ function DependencyRow({
 const CYCLE_CHAIN_REGEX = /circular chain: (.+)$/;
 const UUID_REGEX = /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gi;
 
-function CycleErrorDisplay({
-  error,
-  systemNameMap,
-}: {
-  error: Error;
-  systemNameMap: Map<string, string>;
-}) {
-  const message = error.message;
+function CycleErrorDisplay({ error }: { error: Error }) {
+  const message = extractErrorMessage(error, "Could not save the dependency.");
 
   // Try to parse cycle chain from error message
   const chainMatch = CYCLE_CHAIN_REGEX.exec(message);
+  const chainIds = chainMatch ? (chainMatch[1].match(UUID_REGEX) ?? []) : [];
+  const { names: systemNameMap } = useResourceNames({
+    resourceType: catalogResourceTypes.system,
+    ids: chainIds,
+  });
   if (!chainMatch) {
     // Not a cycle error — render as plain text
     return (
-      <p className="text-sm text-status-down-text">{message}</p>
+      <p role="alert" className="text-sm text-status-down-text">{message}</p>
     );
   }
 
-  // Extract system IDs from the chain
-  const chainIds = chainMatch[1].match(UUID_REGEX) ?? [];
   if (chainIds.length === 0) {
     return (
       <p className="text-sm text-status-down-text">{message}</p>

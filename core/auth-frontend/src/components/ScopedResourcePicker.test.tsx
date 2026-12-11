@@ -53,7 +53,7 @@ afterAll(() => {
   mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
 });
 
-const { ScopedResourcePicker } = await import("./ScopedResourcePicker");
+const { ScopedResourcePicker, resolveNamesInChunks } = await import("./ScopedResourcePicker");
 
 function Harness({ initial, excludeIds }: { initial: string[]; excludeIds?: string[] }) {
   const [value, setValue] = useState<string[]>(initial);
@@ -108,5 +108,23 @@ describe("ScopedResourcePicker", () => {
       fireEvent.click(screen().getByRole("option", { name: "Shipping" }));
     });
     expect(screen().getByTestId("value").textContent).toBe(JSON.stringify(["s1", "s3"]));
+  });
+});
+
+describe("resolveNamesInChunks", () => {
+  it("asks in chunks of 100 and drops names the caller may not read", async () => {
+    const ids = Array.from({ length: 150 }, (_, index) => `id-${index}`);
+    const chunks: number[] = [];
+    const names = await resolveNamesInChunks({
+      ids,
+      resolve: async (chunk) => {
+        chunks.push(chunk.length);
+        return chunk.map((id) => ({ id, name: id === "id-3" ? null : id.toUpperCase() }));
+      },
+    });
+    expect(chunks).toEqual([100, 50]);
+    expect(names.size).toBe(149);
+    expect(names.has("id-3")).toBe(false);
+    expect(names.get("id-149")).toBe("ID-149");
   });
 });

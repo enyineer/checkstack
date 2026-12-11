@@ -229,6 +229,7 @@ export { selectManageable } from "./lib/selectManageable";
 export {
   ScopedResourcePicker,
   usePickResourcesSource,
+  useResourceNames,
 } from "./components/ScopedResourcePicker";
 export type {
   ScopedResourcePickerProps,

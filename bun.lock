@@ -1071,6 +1071,7 @@
       "name": "@checkstack/dependency-frontend",
       "version": "0.10.3",
       "dependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboard-frontend": "workspace:*",
