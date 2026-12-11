@@ -40,7 +40,7 @@ test.describe("announcements (boot-once)", () => {
     // list card repeats it, so take the first heading).
     await expect(
       page
-        .getByRole("heading", { name: "Announcements", level: 2 })
+        .getByRole("heading", { name: "Announcements", level: 1 })
         .first(),
     ).toBeVisible({ timeout: 30_000 });
 

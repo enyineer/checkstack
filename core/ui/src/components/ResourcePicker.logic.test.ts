@@ -84,3 +84,11 @@ describe("local resource source", () => {
     ]);
   });
 });
+
+describe("withIndefiniteArticle (UX critic L2)", () => {
+  it("says an before a vowel and a otherwise", async () => {
+    const { withIndefiniteArticle } = await import("./ResourcePicker");
+    expect(withIndefiniteArticle({ noun: "environment" })).toBe("an environment");
+    expect(withIndefiniteArticle({ noun: "system" })).toBe("a system");
+  });
+});

@@ -77,15 +77,28 @@ const AllHealthy: React.FC<{
     data.inaccessibleSources.length === 0 && data.failedSources.length === 0;
   const emptyScope = emptyScopeText({
     scope: data.scope,
-    healthyCount: data.healthy.count,
+    // "No systems yet" only when every source answered: a system whose
+    // problem sits in a hidden source is not counted as healthy either.
+    healthyCount: data.scope === "all" && !complete ? null : data.healthy.count,
   });
   if (emptyScope) {
     return (
       <div className={SURFACE_ROW_CLASSES}>
         <span className="flex-1">{emptyScope}</span>
-        <Button variant="link" size="sm" onClick={onShowAll}>
-          Show all systems
-        </Button>
+        {data.scope === "all" ? (
+          SYSTEMS_HREF && (
+            <Link
+              to={SYSTEMS_HREF}
+              className="text-sm text-link underline-offset-2 hover:underline"
+            >
+              Go to Systems
+            </Link>
+          )
+        ) : (
+          <Button variant="link" size="sm" onClick={onShowAll}>
+            Show all systems
+          </Button>
+        )}
       </div>
     );
   }
@@ -94,7 +107,7 @@ const AllHealthy: React.FC<{
     <div className={SURFACE_ROW_CLASSES}>
       <StatusGlyph status="up" size={10} />
       <span className="font-semibold">
-        {complete ? "All systems healthy" : "No problems found"}
+        {complete ? "All systems up" : "No problems found"}
       </span>
       <span className="text-muted-foreground">
         {healthy ??
@@ -191,7 +204,13 @@ const HomeTriageQueue: React.FC = () => {
   return (
     <PageLayout
       title="Needs attention"
-      subtitle={data ? summaryText({ totals: data.totals }) : undefined}
+      // With nothing to show the row below says so once; no second
+      // "Nothing needs attention" in the subtitle (UX critic M2).
+      subtitle={
+        data && data.groups.length > 0
+          ? summaryText({ totals: data.totals })
+          : undefined
+      }
       actions={actions}
       loading={accessLoading}
       allowed={allowed}

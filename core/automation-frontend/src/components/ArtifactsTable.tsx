@@ -12,12 +12,13 @@ import {
   TableRow,
   cn,
   focusRing,
+  formatDateTime,
 } from "@checkstack/ui";
 import type { ArtifactKeyDisplay, ArtifactRow } from "../pages/artifacts.logic";
 import { ArtifactDataView } from "./ArtifactDataView";
 
 const RelativeTime: React.FC<{ date: Date }> = ({ date }) => (
-  <time dateTime={date.toISOString()} title={date.toLocaleString()}>
+  <time dateTime={date.toISOString()} title={formatDateTime(date)}>
     {formatDistanceToNow(date, { addSuffix: true })}
   </time>
 );

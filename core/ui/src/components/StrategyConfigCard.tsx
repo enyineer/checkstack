@@ -245,13 +245,34 @@ export function StrategyConfigCard({
 
           {/* Enable/Disable control */}
           <div className="flex items-center gap-2">
+            {configMissing && hasSections && !expanded && (
+              // A channel that needs configuration cannot be switched on yet:
+              // say what to do instead of showing a dead switch.
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setExpanded(true)}
+                aria-label={`Set up ${strategy.displayName}`}
+              >
+                Set up
+              </Button>
+            )}
             {useToggleSwitch ? (
-              <Toggle
-aria-label={`Enable ${strategy.displayName}`}
-                checked={localEnabled}
-                disabled={isToggleDisabled}
-                onCheckedChange={(checked) => void handleToggle(checked)}
-              />
+              <>
+                <label
+                  htmlFor={`strategy-toggle-${strategy.id}`}
+                  className="text-sm text-muted-foreground"
+                >
+                  Enabled
+                </label>
+                <Toggle
+                  id={`strategy-toggle-${strategy.id}`}
+                  aria-label={`Enable ${strategy.displayName}`}
+                  checked={localEnabled}
+                  disabled={isToggleDisabled}
+                  onCheckedChange={(checked) => void handleToggle(checked)}
+                />
+              </>
             ) : (
               <Button
                 variant={localEnabled ? "primary" : "secondary"}

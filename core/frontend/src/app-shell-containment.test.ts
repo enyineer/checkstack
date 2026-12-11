@@ -28,7 +28,7 @@ describe("app shell contains absolutely positioned content", () => {
   });
 
   it("positions the scrolling main", () => {
-    const mains = classNamesOf({ pattern: /<main className="([^"]*)"/g });
+    const mains = classNamesOf({ pattern: /<main\s+className="([^"]*)"/g });
     expect(mains.length).toBeGreaterThan(0);
     for (const classes of mains) {
       expect(classes.split(/\s+/)).toContain("overflow-y-auto");

@@ -39,6 +39,12 @@ interface OutcomeDefinitionBase<TState extends OutcomeEntityState, TParams> {
   /** Trigger label, sentence case, e.g. "System becomes unhealthy". */
   label: Text;
   description?: Text;
+  /**
+   * Other words people use for this outcome ("declared", "outage"). Matched by
+   * search and given to AI agents; never part of the visible description
+   * (UX critic M9: synonyms in brackets read as noise to humans).
+   */
+  keywords?: readonly string[];
   icon?: LucideIconName;
   /** Target dimensions this outcome accepts. At least one. */
   targetDimensions: ReadonlyArray<TargetDimension>;
@@ -164,6 +170,7 @@ export function defineOutcome<TState extends OutcomeEntityState, TParams>(
     domain: definition.domain,
     label: definition.label,
     description: definition.description,
+    keywords: definition.keywords,
     icon: definition.icon,
     entityKind: entity.kind,
     targetDimensions: definition.targetDimensions,

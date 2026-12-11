@@ -1,0 +1,63 @@
+import "@checkstack/test-utils-frontend/setup";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { act } from "@testing-library/react";
+import {
+  cleanup,
+  mockApi,
+  provideApi,
+  renderPlugin,
+} from "@checkstack/test-utils-frontend";
+import { authApiRef, defaultAuthApi } from "@checkstack/auth-frontend/api";
+import { AnnouncementApi, type Announcement } from "@checkstack/announcement-common";
+import { AnnouncementManagePage } from "./AnnouncementManagePage";
+
+afterEach(() => cleanup());
+
+const announcement: Announcement = {
+  id: "a-1",
+  title: "Planned upgrade",
+  message: "We upgrade on Friday.",
+  severity: "info",
+  visibility: "all",
+  displayMode: "banner",
+  active: true,
+  createdBy: "u-1",
+  createdAt: new Date("2026-06-01T00:00:00Z"),
+  updatedAt: new Date("2026-06-01T00:00:00Z"),
+};
+
+describe("Settings > Announcements", () => {
+  it("keeps one hook order from loading through empty to a filled list", async () => {
+    // Regression (UX critic M20): "React has detected a change in the order
+    // of Hooks" when the page went from loading to data.
+    const errors = spyOn(console, "error");
+    let list: Announcement[] = [];
+    const view = await renderPlugin({
+      ui: <AnnouncementManagePage />,
+      overrides: [
+        provideApi(authApiRef, {
+          ...defaultAuthApi,
+          useSession: () => ({ isPending: false }),
+        }),
+      ],
+      apis: [
+        mockApi(AnnouncementApi, {
+          listAllAnnouncements: async () => ({ announcements: list }),
+          reorderAnnouncements: async () => ({ success: true }),
+        }),
+      ],
+    });
+    expect(await view.findByText("No announcements yet")).toBeTruthy();
+    list = [announcement];
+    // Refetch (the page's own path after a save) flips empty -> list.
+    await act(async () => {
+      await view.queryClient.invalidateQueries();
+    });
+    expect((await view.findAllByText("Planned upgrade")).length).toBeGreaterThan(0);
+    const hookOrder = errors.mock.calls.filter((call) =>
+      String(call[0]).includes("order of Hooks"),
+    );
+    errors.mockRestore();
+    expect(hookOrder).toEqual([]);
+  });
+});

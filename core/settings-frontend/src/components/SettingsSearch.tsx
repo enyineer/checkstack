@@ -11,7 +11,7 @@ import {
 import { Input, cn, focusRing, useDebouncedValue } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { CommandApi } from "@checkstack/command-common";
-import { moveSelection } from "../settings-route.logic";
+import { moveSelection, pageHits } from "../settings-route.logic";
 
 const DEBOUNCE_MS = 150;
 
@@ -39,8 +39,12 @@ export function SettingsSearch({
 }): React.ReactElement {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(-1);
+  // Focused with an empty query: the box lists every page, so it is the one
+  // page picker (no separate dropdown on a narrow screen).
+  const [browsing, setBrowsing] = useState(false);
   const debounced = useDebouncedValue(query, DEBOUNCE_MS);
   // Keywords only the backend knows (e.g. the secret stores registered on
   // this instance), for the pages the caller can open.
@@ -58,9 +62,11 @@ export function SettingsSearch({
   const hits: SettingsSearchHit[] = useMemo(
     () =>
       debounced.trim() === ""
-        ? []
+        ? browsing
+          ? pageHits({ index })
+          : []
         : searchSettings({ index, query: debounced, limit: 12 }),
-    [index, debounced],
+    [index, debounced, browsing],
   );
 
   useEffect(() => {
@@ -77,6 +83,7 @@ export function SettingsSearch({
   const open = (hit: SettingsSearchHit) => {
     setQuery("");
     setSelected(-1);
+    setBrowsing(false);
     navigate(hit.entry.path);
   };
 
@@ -103,10 +110,11 @@ export function SettingsSearch({
         break;
       }
       case "Escape": {
-        if (query !== "") {
+        if (query !== "" || browsing) {
           event.preventDefault();
           setQuery("");
           setSelected(-1);
+          setBrowsing(false);
         }
         break;
       }
@@ -116,7 +124,9 @@ export function SettingsSearch({
     }
   };
 
-  const showResults = debounced.trim() !== "" && query.trim() !== "";
+  const showResults =
+    (debounced.trim() !== "" && query.trim() !== "") ||
+    (browsing && query.trim() === "");
 
   return (
     <div className="space-y-1">
@@ -132,8 +142,15 @@ export function SettingsSearch({
           aria-expanded={showResults}
           aria-controls="settings-search-results"
           aria-label="Search settings"
-          placeholder="Search settings"
+          placeholder="Find a settings page"
           value={query}
+          onFocus={() => setBrowsing(true)}
+          onBlur={(event) => {
+            // Keep the list while focus moves into it (a click on a result).
+            const next = event.relatedTarget;
+            if (next instanceof Node && listRef.current?.contains(next)) return;
+            setBrowsing(false);
+          }}
           onChange={(event) => {
             setQuery(event.target.value);
             setSelected(-1);
@@ -144,6 +161,7 @@ export function SettingsSearch({
       </div>
       {showResults && (
         <ul
+          ref={listRef}
           id="settings-search-results"
           role="listbox"
           aria-label="Settings search results"

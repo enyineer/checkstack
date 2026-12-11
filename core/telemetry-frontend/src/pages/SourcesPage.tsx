@@ -177,7 +177,7 @@ export function SourcesPage() {
       cell: (s) =>
         canAccess(s.id) ? (
           <Toggle
-aria-label={`Enable ${s.name}`}
+            aria-label={`Enable ${s.name}`}
             checked={s.enabled}
             disabled={toggleMutation.isPending}
             onCheckedChange={(checked) =>

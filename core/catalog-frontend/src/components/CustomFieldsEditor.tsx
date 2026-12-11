@@ -27,7 +27,7 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
   return (
     <div className="space-y-2">
       <Label id={`${id}-label`}>Custom fields</Label>
-      <p className="text-xs text-muted-foreground">{description}</p>
+      <div className="text-xs text-muted-foreground">{description}</div>
       <div role="group" aria-labelledby={`${id}-label`}>
         <KeyValueEditor
           id={`${id}-fields`}

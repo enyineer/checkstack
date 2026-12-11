@@ -1,7 +1,7 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it, mock, jest } from "bun:test";
 import { act, fireEvent, render } from "@testing-library/react";
-import { Tabs } from "./Tabs";
+import { scrollLeftToReveal, Tabs } from "./Tabs";
 
 const items = [
   { id: "one", label: "One", icon: <svg data-testid="icon-one" /> },
@@ -112,5 +112,26 @@ describe("Tabs", () => {
       expect(onTabChange).not.toHaveBeenCalled();
       expect(notPrevented).toBe(true);
     });
+  });
+});
+
+describe("Tabs on a narrow screen (UX critic M14)", () => {
+  it("is one horizontal, scrollable strip, never a stacked list", () => {
+    const { getByRole } = render(
+      <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+    );
+    const list = getByRole("tablist");
+    expect(list.className).toContain("overflow-x-auto");
+    expect(list.className).not.toContain("flex-col");
+    expect(getByRole("tab", { name: "Two" }).className).toContain("shrink-0");
+  });
+
+  it("scrolls just enough to reveal the active tab", () => {
+    // In view: no move.
+    expect(scrollLeftToReveal({ scrollLeft: 0, viewWidth: 300, itemStart: 100, itemWidth: 50 })).toBe(0);
+    // Off to the right: align its end with the view's end.
+    expect(scrollLeftToReveal({ scrollLeft: 0, viewWidth: 300, itemStart: 400, itemWidth: 80 })).toBe(180);
+    // Off to the left: align its start.
+    expect(scrollLeftToReveal({ scrollLeft: 200, viewWidth: 300, itemStart: 120, itemWidth: 40 })).toBe(120);
   });
 });

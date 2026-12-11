@@ -11,7 +11,7 @@ import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
  * `create.alsoAcceptCreatorOf` sibling gate:
  *
  *  - reach `/systems?configure=1` (create capability unlocks the surface);
- *  - see and use "Add Group" / "Add environment" (the create verdict is true for a
+ *  - see and use "Add group" / "Add environment" (the create verdict is true for a
  *    system creator, even with no group/environment grant of its own);
  *  - create a group and an environment, owned by their team (single-team members
  *    auto-own on the backend);
@@ -63,12 +63,12 @@ async function createGroup(page: Page, name: string): Promise<void> {
   ).toBeVisible({ timeout: NAV });
   await page.goto("/systems/groups");
 
-  // Empty catalog shows "Add your first group"; otherwise "Add Group".
+  // Empty catalog shows "Add your first group"; otherwise "Add group".
   const addFirst = page.getByRole("button", { name: "Add your first group" });
   const useFirst = await addFirst.isVisible().catch(() => false);
   await (useFirst
     ? addFirst
-    : page.getByRole("button", { name: "Add Group" })
+    : page.getByRole("button", { name: "Add group" })
   ).click();
 
   const dialog = page.getByRole("dialog");
@@ -133,7 +133,7 @@ test("a system-creator team may also create & manage its own groups and environm
     ).toBeVisible({ timeout: NAV });
 
     // Create a GROUP as the member (single-team owner auto-assigns on the
-    // backend). "Add Group" is offered purely via the sibling create gate.
+    // backend). "Add group" is offered purely via the sibling create gate.
     await createGroup(memberPage, MEMBER_GROUP);
 
     // Manage-scope: the member owns MEMBER_GROUP (delete offered) but NOT

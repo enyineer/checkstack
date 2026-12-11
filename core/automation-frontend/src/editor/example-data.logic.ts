@@ -1,3 +1,4 @@
+import { formatDateTime } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
   automationRoutes,
@@ -132,7 +133,7 @@ export function runOptionLabel({
   startedAt: Date | string;
   status: string;
 }): string {
-  return `${new Date(startedAt).toLocaleString()} - ${status}`;
+  return `${formatDateTime(startedAt)} - ${status}`;
 }
 
 export interface RunOption {
@@ -198,7 +199,7 @@ export function describeExampleSource({
     };
   }
   if ((result.source === "run" || result.source === "last-run") && result.runAt) {
-    const when = new Date(result.runAt).toLocaleString();
+    const when = formatDateTime(result.runAt);
     const status = result.runStatus ? `, ${result.runStatus}` : "";
     const which = result.source === "run" ? "the run" : "the latest run";
     return {

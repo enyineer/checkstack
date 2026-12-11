@@ -1,5 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { registerChapterRoutes } from "./test-route-gates";
 import { act, cleanup, render } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -28,7 +29,9 @@ afterAll(() => {
 
 const { LevelProbes } = await import("./LevelProbes");
 const { useTourModel } = await import("./useTourModel");
-const { resetVerdictsForUser } = await import("./verdict-store");
+const { resetVerdictsForUser, useVerdicts, visibleSteps } = await import(
+  "./verdict-store"
+);
 
 const MANAGE = `${widgetsAccess.widget.manage.pluginId}.${widgetsAccess.widget.manage.id}`;
 const READ = `${widgetsAccess.widget.read.pluginId}.${widgetsAccess.widget.read.id}`;
@@ -61,6 +64,7 @@ describe("the tour model gives each principal the chapters the real UI would", (
     });
     resetVerdictsForUser({ userId: undefined });
     resetVerdictsForUser({ userId: "u1" });
+    registerChapterRoutes({ chapters: [chapter] });
   });
 
   const level = (model: Model) =>
@@ -84,6 +88,42 @@ describe("the tour model gives each principal the chapters the real UI would", (
   it("global reader: the view text", async () => {
     harness.hold([READ]);
     expect(level(await modelFor())).toBe("view");
+  });
+
+  it("a team grant whose pages the route gates deny: the chapter is hidden like the sidebar entry", async () => {
+    // Regression (UX critic H6): the team-only user was offered Dependencies,
+    // Anomalies and SLOs; every "Open it" ended in Access denied because the
+    // pages are gated on a global rule the person does not hold.
+    harness.holdTeam({ types: [catalogResourceTypes.system] });
+    registerChapterRoutes({
+      chapters: [chapter],
+      gate: { anyRule: [catalogAccess.system.manage] },
+    });
+    expect(level(await modelFor())).toBeUndefined();
+  });
+
+  it("a step whose page the person cannot reach is dropped, the chapter stays", async () => {
+    harness.holdTeam({ types: [catalogResourceTypes.system] });
+    const [first, ...rest] = chapter.covers;
+    registerChapterRoutes({
+      chapters: [chapter],
+      gates: Object.fromEntries(
+        rest.map((route) => [route.id, { anyRule: [catalogAccess.system.manage] }]),
+      ),
+    });
+    const model = await modelFor();
+    expect(level(model)).toBe("view");
+    let steps: ReturnType<typeof visibleSteps> = [];
+    function StepReader() {
+      steps = visibleSteps({ chapter, level: "view", verdicts: useVerdicts() });
+      return null;
+    }
+    await act(async () => {
+      render(<StepReader />);
+    });
+    const restIds = new Set(rest.map((route) => route.id));
+    expect(steps.some((step) => step.route && restIds.has(step.route.id))).toBe(false);
+    expect(steps.some((step) => step.route?.id === first?.id)).toBe(true);
   });
 
   it("no grant at all: the chapter is not usable", async () => {

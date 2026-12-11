@@ -39,6 +39,28 @@ export const extractDefaults = (
 };
 
 /**
+ * Fill the schema's defaults into `value` for the keys it does not set yet.
+ * `changed` is true only when a key was actually added: a value that already
+ * has every key (in any order) is returned unchanged, so a form that applies
+ * defaults on mount does not mark a loaded record as edited (UX critic M8:
+ * a pristine status page showed "unsaved changes"). Pure.
+ */
+export function applySchemaDefaults({
+  schema,
+  value,
+}: {
+  schema: JsonSchema;
+  value: Record<string, unknown>;
+}): { value: Record<string, unknown>; changed: boolean } {
+  const defaults = extractDefaults(schema);
+  const missing = Object.keys(defaults).filter((key) => value[key] === undefined);
+  if (missing.length === 0) return { value, changed: false };
+  const filled = { ...value };
+  for (const key of missing) filled[key] = defaults[key];
+  return { value: filled, changed: true };
+}
+
+/**
  * Check if a value is considered "empty" for validation purposes.
  * Used to determine if required fields are filled.
  */

@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
   catalogManageHref,
+  newSystemNextStepHref,
   resolveCatalogEntryActions,
 } from "./catalog-entry-points.logic";
+
+describe("newSystemNextStepHref", () => {
+  test("lands a new system on its Checks tab (UX critic M5)", () => {
+    expect(newSystemNextStepHref({ systemId: "sys-1" })).toBe("/systems/sys-1/checks");
+  });
+});
 
 describe("catalogManageHref", () => {
   test("defaults to the plain management page", () => {

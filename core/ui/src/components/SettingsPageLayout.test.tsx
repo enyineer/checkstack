@@ -42,7 +42,7 @@ afterEach(() => cleanup());
 describe("SettingsPageLayout title", () => {
   it("uses the descriptor's title and description on the page itself", () => {
     const { container, getByText } = renderLayout({ pageView: view() });
-    expect(container.querySelector("h2")?.textContent).toBe("Plugins");
+    expect(container.querySelector("h1")?.textContent).toBe("Plugins");
     expect(getByText("Plugins running on this instance.")).toBeTruthy();
   });
 
@@ -50,7 +50,7 @@ describe("SettingsPageLayout title", () => {
     const { container, getByText, queryByText } = renderLayout({
       pageView: view({ subRoute: true }),
     });
-    expect(container.querySelector("h2")?.textContent).toBe("Install plugin");
+    expect(container.querySelector("h1")?.textContent).toBe("Install plugin");
     expect(getByText("From npm or a tarball.")).toBeTruthy();
     expect(queryByText("Plugins running on this instance.")).toBeNull();
   });

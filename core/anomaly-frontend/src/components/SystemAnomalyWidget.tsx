@@ -342,7 +342,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Activity className="h-4 w-4" />
-            System Anomalies
+            System anomalies
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -384,7 +384,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-1.5 text-base">
                 <Activity className="h-4 w-4 text-status-warn" />
-                System Anomalies
+                System anomalies
               </CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 active signals

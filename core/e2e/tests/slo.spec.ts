@@ -57,12 +57,12 @@ test.describe("SLOs", () => {
 
     // The "Create your first SLO" CTA only renders on an empty objectives list;
     // on a shared DB other specs may have created objectives, so use the
-    // always-present "Create SLO" header button instead.
-    await page.getByRole("button", { name: "Create SLO", exact: true }).first().click();
+    // always-present "New SLO" header button instead.
+    await page.getByRole("button", { name: "New SLO", exact: true }).first().click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create SLO Objective" }),
+      dialog.getByRole("heading", { name: "New SLO" }),
     ).toBeVisible();
 
     // EDGE: the editor is now disabled-until-valid. With no system selected the
@@ -153,9 +153,9 @@ test.describe("SLOs", () => {
 
     // Detail status cards are present.
     await expect(
-      page.getByText("Current Availability"),
+      page.getByText("Current availability"),
     ).toBeVisible();
-    await expect(page.getByText("Error Budget", { exact: true })).toBeVisible();
-    await expect(page.getByText("Burn Rate", { exact: true })).toBeVisible();
+    await expect(page.getByText("Error budget", { exact: true })).toBeVisible();
+    await expect(page.getByText("Burn rate", { exact: true })).toBeVisible();
   });
 });

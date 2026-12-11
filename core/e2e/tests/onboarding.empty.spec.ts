@@ -70,11 +70,12 @@ test.describe("Catalog (empty state)", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // The Systems tab (default) starts empty with its CTA.
+    // The Systems tab (default) starts empty; "Add system" lives once, in
+    // the page header.
     await expect(page.getByText("No systems yet")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Add System" }),
-    ).toBeVisible();
+      page.getByRole("link", { name: "Add system", exact: true }),
+    ).toHaveCount(1);
 
     // The Groups tab starts empty too.
     await page.goto("/systems/groups");
@@ -127,7 +128,7 @@ test.describe("Secrets (empty state)", () => {
     // The page title and the list section are both "Secrets" headings; the
     // page title comes first in document order.
     await expect(
-      page.getByRole("heading", { name: "Secrets", level: 2 }).first(),
+      page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // The page's primary action opens the add dialog (local backend is
@@ -155,7 +156,7 @@ test.describe("Announcements (empty state)", () => {
     // label ("Announcements"); the list card repeats the word, so take the
     // page-level heading.
     await expect(
-      page.getByRole("heading", { name: "Announcements", level: 2 }).first(),
+      page.getByRole("heading", { name: "Announcements", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // Empty state copy from the manage page (EmptyState renders the title as a
@@ -203,7 +204,7 @@ test.describe("Health checks (empty state)", () => {
 
     // Page chrome.
     await expect(
-      page.getByRole("heading", { name: "Health Checks", level: 2 }),
+      page.getByRole("heading", { name: "Health Checks", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("button", { name: "Create Check" }),
@@ -230,7 +231,7 @@ test.describe("Health checks (empty state)", () => {
     await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Health checks", level: 2 }),
+      page.getByRole("heading", { name: "Health checks", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute(
       "aria-selected",
@@ -254,7 +255,7 @@ test.describe("Satellites (empty state)", () => {
     // The settings shell titles the page from its descriptor (label and
     // description) as an <h2> heading.
     await expect(
-      page.getByRole("heading", { name: "Satellites", level: 2, exact: true }),
+      page.getByRole("heading", { name: "Satellites", level: 1, exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText(
@@ -323,7 +324,7 @@ test.describe("Auth admin (empty state)", () => {
   }) => {
     await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Teams and access", level: 2 }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     const tab = page.getByRole("tab", { name: "Applications" });
     await expect(tab).toBeVisible();
@@ -347,7 +348,7 @@ test.describe("Auth admin (empty state)", () => {
     // Teams is the first section of Settings > Teams and access; its tab is
     // selected and the section body shows the team manager.
     await expect(
-      page.getByRole("heading", { name: "Teams and access", level: 2 }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(page.getByRole("tab", { name: "Teams" })).toHaveAttribute(
       "aria-selected",

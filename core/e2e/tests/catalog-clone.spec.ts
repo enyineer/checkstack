@@ -36,11 +36,7 @@ test.describe("catalog cloning", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    const addFirst = page.getByRole("button", { name: "Add your first system" });
-    const addFirstVisible = await addFirst.isVisible().catch(() => false);
-    await (addFirstVisible
-      ? addFirst.click()
-      : page.getByRole("button", { name: "Add System" }).click());
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(

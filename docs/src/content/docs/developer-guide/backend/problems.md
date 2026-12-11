@@ -275,6 +275,8 @@ import { ProblemsList } from "@checkstack/problems-frontend";
 | `states` | open, recovering, flapping | Which states. |
 | `kindIds` | all | Only these kinds. |
 | `limit` | 50 | Rows (max 200). |
+| `emptyTitle` / `emptyDescription` | "No problems" | The empty-state text. |
+| `emptyVariant` | `"state"` | `"state"` renders the full empty state; `"line"` renders one muted line, for a page that already says all is well around it (Home). |
 
 ## Link objects to problems
 

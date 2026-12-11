@@ -8,6 +8,7 @@ import {
   useMentions,
 } from "@checkstack/frontend-api";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { presentIncidentHealthOverride } from "../utils/badges.logic";
 import { IncidentApi } from "../api";
 import type {
   IncidentWithSystems,
@@ -154,7 +155,7 @@ export const IncidentEditor: React.FC<Props> = ({
   // Mutations
   const fromProblemIds = incident ? [] : (preset?.fromProblemIds ?? []);
   const createMutation = incidentClient.createIncident.useMutation({
-    toast: { ok: "Incident created", fail: "Failed to create incident" },
+    toast: { ok: "Incident reported", fail: "Failed to report incident" },
     onSuccess: (created) => {
       invalidateSystemHealth();
       // Linked problems show the incident: refresh the problems plugin too.
@@ -330,7 +331,7 @@ export const IncidentEditor: React.FC<Props> = ({
         <form onSubmit={handleSubmit}>
         <DialogHeader>
           <DialogTitle>
-            {incident ? "Edit incident" : "Create incident"}
+            {incident ? "Edit incident" : "Report incident"}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {incident
@@ -447,8 +448,12 @@ export const IncidentEditor: React.FC<Props> = ({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No override</SelectItem>
-                  <SelectItem value="degraded">Degraded</SelectItem>
-                  <SelectItem value="unhealthy">Unhealthy</SelectItem>
+                  <SelectItem value="degraded">
+                    {presentIncidentHealthOverride("degraded").label}
+                  </SelectItem>
+                  <SelectItem value="unhealthy">
+                    {presentIncidentHealthOverride("unhealthy").label}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
@@ -528,7 +533,7 @@ export const IncidentEditor: React.FC<Props> = ({
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving..." : incident ? "Update" : "Create"}
+            {saving ? "Saving..." : incident ? "Save changes" : "Report incident"}
           </Button>
         </DialogFooter>
         </form>

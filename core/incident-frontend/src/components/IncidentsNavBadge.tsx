@@ -3,6 +3,7 @@ import {
   usePluginClient,
   type IaBadgeContext,
 } from "@checkstack/frontend-api";
+import { NavBadge } from "@checkstack/ui";
 import { IncidentApi } from "../api";
 import { openIncidentBadgeLabel } from "../pages/incidentsIndex.logic";
 
@@ -21,21 +22,6 @@ export const IncidentsNavBadge: React.FC<IaBadgeContext> = ({ mode }) => {
   const open = data?.total ?? 0;
   if (open === 0) return <></>;
   const label = openIncidentBadgeLabel({ count: open });
-  if (mode === "rail") {
-    return (
-      <span
-        role="img"
-        aria-label={label}
-        className="block size-2 rounded-sm bg-status-down"
-      />
-    );
-  }
-  return (
-    <span
-      aria-label={label}
-      className="numeric rounded-sm border border-border bg-card px-1.5 text-xs text-status-down-text"
-    >
-      {open}
-    </span>
-  );
+  // The shared sidebar badge: an open incident is a "down" signal.
+  return <NavBadge count={open} status="down" label={label} mode={mode} />;
 };

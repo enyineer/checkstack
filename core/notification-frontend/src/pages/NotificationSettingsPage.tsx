@@ -26,6 +26,7 @@ import {
   type UserDeliveryChannel,
 } from "../components/UserChannelCard";
 import { FollowingSection } from "../components/FollowingSection";
+import { NoChannelsNotice } from "../components/NoChannelsNotice";
 import { DeliveryScheduleSection } from "../components/DeliveryScheduleSection";
 import { ChatAccountsSection } from "../components/ChatAccountsSection";
 
@@ -154,10 +155,7 @@ function UserChannelsSection() {
       {channelsLoading ? (
         <LoadingSpinner />
       ) : channels.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No notification channels are available yet. An administrator turns
-          channels on under Notification routing.
-        </p>
+        <NoChannelsNotice />
       ) : (
         <div className="space-y-3">
           {channels.map((channel) => (

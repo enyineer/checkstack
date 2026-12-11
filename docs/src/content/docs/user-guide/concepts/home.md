@@ -9,10 +9,10 @@ You see the list when your role has **View issues**, or when one of your teams h
 
 ## Reading the list
 
-Above the table, a summary strip counts the systems in each health bucket, for example "3 critical · 0 degraded · 1 watch · 18 healthy". A system counts once, in the bucket of its worst problem: **critical** for a critical or failing problem, **degraded** for a warning, **watch** for a notice such as a minor incident.
+Above the table, a summary strip counts the systems in each health bucket, for example "3 critical · 0 degraded · 1 watch · 18 up". A system counts once, in the bucket of its worst problem: **critical** for a critical or failing problem, **degraded** for a warning, **watch** for a notice such as a minor incident.
 
 - Click a count to show only the systems in that bucket. A line under the strip says how many rows the filter hides; click the count again or **Show all** to clear it.
-- Click the **healthy** count to open the Systems list.
+- Click the **up** count to open the Systems list.
 
 The table has one row per system with a problem, worst first:
 
@@ -33,9 +33,9 @@ Click a row, or the chevron at its end, to expand it in place. The expanded row 
 
 When only one or two systems need attention, their rows start expanded. On a phone the rows become compact stacked cards that expand the same way.
 
-**Folded counts** keep the table short. While a system has an open incident, its failing checks fold into the incident ("3 checks · 18 alerts"). A system whose only problem is that it depends on another failing system is listed under that system instead of as its own row, and its own issues say "downstream of checkout-api". During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
+**Folded counts** keep the table short. While a system has an open incident at least as bad as its failing checks, those checks fold into the incident ("3 checks · 18 alerts"). An incident never makes a down system look better: a Major incident reads Degraded, so a down check stays its own problem and the system stays Down, on Home, the Systems list and the system page alike. A system whose only problem is that it depends on another failing system is listed under that system instead of as its own row, and its own issues say "downstream of checkout-api". During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
 
-Under the table, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems healthy**. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
+Under the table, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems up**. On a fresh install with no systems yet, it says so and links to **Systems** to add the first one, instead of reporting an all-clear. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
 
 ## Open problems
 
@@ -72,11 +72,15 @@ Above the table, Home shows a strip of things waiting for you, in the same scope
 - **Your on-call**: a system where you are a contact labelled "On-Call" (add contacts on a system's page). Home shows one entry per system. Checkstack stores no on-call schedule, so the entry says you are the on-call contact, not when your shift starts.
 - Also an open incident nobody has updated for an hour, and an automation run that failed.
 
+A task that links somewhere says what it opens, for example **Open the failed run** on a failed automation. The strip uses as many columns as it has tasks (up to three), so a single task spans the row.
+
 The strip follows the Home scope and the top bar's **Environment**: with an environment selected, it only lists systems that exist in that environment (a system assigned to no environment counts everywhere). A maintenance window has no environment of its own, so it shows when one of its systems is in scope.
 
 Checkstack has no "assigned to you" concept. Triage does not assign problems to people, so the strip has no assigned items; use **Acknowledge** to say you are on something and the follow-up entry keeps it in front of you.
 
 The strip is hidden when there is nothing to do. Each row also names the system's owning team in the **Owner** column.
+
+Announcements shown as a banner (display mode **Banner only** or **Both**) appear once, in the banner at the top of every page. Home's own **Announcements** cards list only the **Dashboard only** ones, so an announcement is never shown twice. A dashboard's Announcements widget still shows **Both** announcements.
 
 ## The badge and the tab icon
 

@@ -4,6 +4,7 @@ import {
   defineSettingsSection,
   filterVisibleSettings,
   type GatePrincipal,
+  type SettingsSearchEntry,
 } from "@checkstack/common";
 import {
   deniedHint,
@@ -12,6 +13,7 @@ import {
   firstSettingsPath,
   groupSettingsPages,
   moveSelection,
+  pageHits,
   parseSettingsPath,
   resolveRegisteredPages,
   resolveSettingsLocation,
@@ -296,5 +298,22 @@ describe("deniedHint", () => {
     expect(location.kind).toBe("denied");
     if (location.kind !== "denied") return;
     expect(deniedHint({ page: location.page })).toContain("Ask an admin");
+  });
+});
+
+describe("pageHits (UX critic M14: the search box is also the page picker)", () => {
+  it("lists only page entries, in index order", () => {
+    const base = {
+      pluginId: "p",
+      group: "personal" as const,
+      text: { label: [], keyword: [], field: [], description: [] },
+    };
+    const index: SettingsSearchEntry[] = [
+      { ...base, pageId: "a", label: "Profile", breadcrumb: "Settings > You > Profile", path: "/settings/a" },
+      { ...base, pageId: "a", sectionId: "s", label: "Email", breadcrumb: "x", path: "/settings/a/s" },
+      { ...base, pageId: "a", fieldId: "f", label: "Name", breadcrumb: "y", path: "/settings/a#field-f" },
+      { ...base, pageId: "b", label: "Theme", breadcrumb: "Settings > You > Theme", path: "/settings/b" },
+    ];
+    expect(pageHits({ index }).map((hit) => hit.entry.label)).toEqual(["Profile", "Theme"]);
   });
 });

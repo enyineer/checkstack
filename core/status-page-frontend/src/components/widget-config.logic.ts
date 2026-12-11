@@ -5,6 +5,8 @@
  * served config schema and its declared editor parts.
  */
 
+import { applySchemaDefaults, isDeepEqual, type JsonSchema } from "@checkstack/ui";
+
 type JsonObject = Readonly<Record<string, unknown>>;
 
 /** Block-level message key (not a config field): an unknown widget type. */
@@ -85,4 +87,63 @@ export function layoutIssuesByBlock({
     errors[key] ??= issue.message;
   }
   return { byBlock, unmapped };
+}
+
+/**
+ * Fill each block's widget defaults into its config (only missing keys), so
+ * the editor's baseline already holds what the config form would add on
+ * mount and a pristine page is not "unsaved" (UX critic M8). Blocks whose
+ * schema is unknown are kept as they are. Pure.
+ */
+export function withWidgetDefaults<
+  TBlock extends { type: string; config?: unknown },
+>({
+  blocks,
+  schemaOf,
+}: {
+  blocks: readonly TBlock[];
+  schemaOf: (type: string) => JsonSchema | undefined;
+}): TBlock[] {
+  return blocks.map((block) => {
+    const schema = schemaOf(block.type);
+    if (!schema) return block;
+    const config =
+      typeof block.config === "object" &&
+      block.config !== null &&
+      !Array.isArray(block.config)
+        ? Object.fromEntries(Object.entries(block.config))
+        : {};
+    const filled = applySchemaDefaults({ schema, value: config });
+    return filled.changed ? { ...block, config: filled.value } : block;
+  });
+}
+
+/** How the builder preview shows one block. */
+export type PreviewSource = "config" | "resolved" | "unsaved" | "loading";
+
+/**
+ * Pick how to preview a block (UX critic M8: the preview showed "(live on
+ * published page)" boxes, never real data):
+ * - "config": the widget renders from its config alone (text, links), so the
+ *   preview follows every keystroke;
+ * - "resolved": the block is unchanged since the last save, so the saved
+ *   draft's real data (resolved server-side) is exactly what it shows;
+ * - "unsaved": new or edited since the last save: save the draft to see data;
+ * - "loading": unchanged, but the resolved preview has not arrived.
+ * Pure.
+ */
+export function previewSource({
+  block,
+  saved,
+  resolved,
+  previewFromConfig,
+}: {
+  block: unknown;
+  saved: unknown;
+  resolved: boolean;
+  previewFromConfig: boolean;
+}): PreviewSource {
+  if (previewFromConfig) return "config";
+  if (saved === undefined || !isDeepEqual(block, saved)) return "unsaved";
+  return resolved ? "resolved" : "loading";
 }

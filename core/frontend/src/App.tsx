@@ -9,6 +9,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Link,
   Outlet,
   useNavigate,
   useSearchParams,
@@ -17,10 +18,7 @@ import { AlertTriangle } from "lucide-react";
 import {
   IA_SETTINGS,
   IaNodes,
-  auditChangeLevelGate,
-  describeWhoCanChange,
   iaNodeLanding,
-  type Gate,
 } from "@checkstack/common";
 import {
   ApiProvider,
@@ -29,7 +27,6 @@ import {
   accessApiRef,
   fetchApiRef,
   rpcApiRef,
-  useApi,
   ExtensionSlot,
   getLazyContribution,
   pluginRegistry,
@@ -54,7 +51,6 @@ import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
 import { CoreRpcApi } from "./apis/rpc-api";
 import {
-  AccessDenied,
   NotFound,
   ToastProvider,
   ConfirmProvider,
@@ -67,7 +63,10 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  AppMark,
   Button,
+  cn,
+  focusRing,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { SignalAutoInvalidator } from "./components/SignalAutoInvalidator";
@@ -94,6 +93,7 @@ import {
   useRightPanels,
 } from "./shell/RightPanel";
 import { LandingPage } from "./shell/LandingPage";
+import { RouteGuard } from "./shell/RouteGuard";
 import { LegacyRedirectRoute } from "./components/LegacyRedirectRoute";
 import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
 import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
@@ -272,35 +272,6 @@ function GlobalShortcuts() {
   return <></>;
 }
 
-const RouteGuard: React.FC<{
-  children: React.ReactNode;
-  gate: Gate;
-}> = ({ children, gate }) => {
-  const accessApi = useApi(accessApiRef);
-  // ONE evaluator for every route: the gate is data (rule, procedure, signed
-  // in, team manager, ...), the same value that decides the sidebar entry and
-  // the palette result. `useGateAccess` calls a CONSTANT set of hooks - the
-  // guard is reconciled in place as the URL changes, so branching the hook
-  // calls here would trip the rules of hooks.
-  const { allowed, loading } = accessApi.useGateAccess(gate);
-
-  if (loading) {
-    return <PageSkeleton />;
-  }
-
-  if (!allowed) {
-    // Say who CAN get in, derived from the same gate that just refused them.
-    // Only for change-level gates: a read gate has no "change" to describe.
-    const hint =
-      auditChangeLevelGate({ gate }).length === 0
-        ? describeWhoCanChange({ gate })
-        : undefined;
-    return <AccessDenied hint={hint} />;
-  }
-
-  return <>{children}</>;
-};
-
 /**
  * Inner component that handles plugin lifecycle and reactive routing.
  * Must be inside SignalProvider to receive plugin signals.
@@ -441,6 +412,9 @@ function AppShellLayout() {
   );
 }
 
+/** Target of the "Skip to content" link. */
+const MAIN_CONTENT_ID = "main-content";
+
 function AppChrome({ current }: { current: CurrentRoute }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useSidebarMode();
@@ -448,6 +422,14 @@ function AppChrome({ current }: { current: CurrentRoute }) {
 
   return (
     <div className="bg-background text-foreground font-sans">
+      {/* First focusable element: keyboard users jump past the sidebar and
+          top bar straight to the page (skip-link.test.ts). */}
+      <a
+        href={`#${MAIN_CONTENT_ID}`}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+      >
+        Skip to content
+      </a>
       <RightPanelShortcuts
         panels={rightPanels.panels}
         toggle={rightPanels.toggle}
@@ -476,7 +458,11 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                   the document, made it scrollable, and `scrollIntoView`
                   then scrolled the whole shell, pushing the header and
                   banners off screen (app-shell-containment.test.ts). */}
-              <main className="relative flex flex-1 min-w-0 flex-col overflow-y-auto">
+              <main
+                className="relative flex flex-1 min-w-0 flex-col overflow-y-auto focus:outline-none"
+                id={MAIN_CONTENT_ID}
+                tabIndex={-1}
+              >
                 {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
                     chain so a page can fill the viewport (PageLayout
                     `fillHeight`) and scroll an inner pane instead of the
@@ -501,6 +487,38 @@ function AppChrome({ current }: { current: CurrentRoute }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The chrome of sign-in, sign-up and onboarding pages (`chrome: "minimal"`):
+ * the product mark and the page, nothing else. No sidebar, search, freshness
+ * or "Sign in" button before anyone can use them (UX critic L5).
+ */
+function MinimalLayout() {
+  return (
+    <div className="relative flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground">
+      <InstanceNamespaceBanner />
+      <header className="flex items-center px-4 py-3 md:px-8">
+        <Link
+          to="/"
+          className={cn(
+            "flex items-center gap-2.5 rounded text-base font-bold text-foreground",
+            focusRing,
+          )}
+        >
+          <AppMark size={20} title="Checkstack" />
+          <span>Checkstack</span>
+        </Link>
+      </header>
+      <main
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 md:px-8 focus:outline-none"
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+      >
+        <Outlet />
+      </main>
     </div>
   );
 }
@@ -539,7 +557,10 @@ function AppContent() {
 
   const allRoutes = pluginRegistry.getAllRoutes();
   const standaloneRoutes = allRoutes.filter((r) => r.chrome === "none");
-  const shellRoutes = allRoutes.filter((r) => r.chrome !== "none");
+  const minimalRoutes = allRoutes.filter((r) => r.chrome === "minimal");
+  const shellRoutes = allRoutes.filter(
+    (r) => r.chrome !== "none" && r.chrome !== "minimal",
+  );
   // Old URLs (route `legacy` paths + plugin `redirects`) redirect permanently
   // to their canonical page. react-router ranks every route by specificity, so
   // a canonical page always wins over a redirect pattern of the same shape.
@@ -564,6 +585,18 @@ function AppContent() {
             }
           />
         ))}
+        {/* Sign-in and onboarding: the product mark and the page only. */}
+        <Route element={<MinimalLayout />}>
+          {minimalRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <RouteGuard gate={route.gate}>{routeElement(route)}</RouteGuard>
+              }
+            />
+          ))}
+        </Route>
         {/* Everything else renders inside the authenticated app shell. */}
         <Route element={<AppShellLayout />}>
           <Route

@@ -48,6 +48,12 @@ interface OutcomeSpecBase<TState extends OutcomeEntityState, TParams> {
   /** Trigger label, sentence case, e.g. "System becomes unhealthy". */
   label: Text;
   description?: Text;
+  /**
+   * Other words people use for this outcome ("declared", "outage"). Matched by
+   * search and given to AI agents; never part of the visible description
+   * (UX critic M9: synonyms in brackets read as noise to humans).
+   */
+  keywords?: readonly string[];
   icon?: LucideIconName;
   /**
    * Entity kind (from `defineEntity`) the outcome is evaluated on. Derived

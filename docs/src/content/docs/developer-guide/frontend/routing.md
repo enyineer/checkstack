@@ -117,7 +117,7 @@ Every route takes a required `gate`: one serializable value that guards the page
 > [!NOTE]
 > A route may instead provide an eager `element: <Page />` (mutually exclusive with `load`). Reserve this for the rare page that must paint without a chunk fetch, such as the login page on the unauthenticated critical path.
 
-`chrome` controls the shell around the page: `"app"` (default, sidebar and header), `"minimal"` (declared by sign-in flows; it currently renders like `"app"` and gets its reduced shell with the new app shell) or `"none"` (no shell at all, for kiosk and public views).
+`chrome` controls the shell around the page: `"app"` (default, sidebar and header), `"minimal"` (sign-in, sign-up and onboarding: only the brand mark above the page, which renders in the same `<main>` the skip link targets; `core/frontend/src/minimal-chrome.test.ts` keeps every auth-flow route on it) or `"none"` (no shell at all, for kiosk and public views).
 
 ## Sidebar navigation
 

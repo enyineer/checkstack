@@ -64,7 +64,7 @@ export const FoundSettingsPageSchema = z.object({
   description: z.string(),
   /** Deep link: `/settings/<page>`. */
   path: z.string(),
-  /** `Settings / <Group> / <Page>`. */
+  /** `Settings > <Group> > <Page>`. */
   breadcrumb: z.string(),
   /** Visible sections only (sections the caller cannot open are omitted). */
   sections: z.array(FoundSettingsSectionSchema),

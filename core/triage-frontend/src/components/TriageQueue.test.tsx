@@ -151,7 +151,7 @@ describe("TriageQueue", () => {
     expect(strip.textContent).toContain("1critical");
     expect(
       within(strip)
-        .getByRole("link", { name: /18\s*healthy/ })
+        .getByRole("link", { name: /18\s*up/ })
         .getAttribute("href"),
     ).toBe("/systems");
 

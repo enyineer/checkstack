@@ -1,3 +1,4 @@
+import { STATUS_WORD } from "@checkstack/common";
 /**
  * Human labels for every fixed-choice `Select` in the automation editor, so a
  * picker never shows a raw stored value (`for_each`, `context_key`). Each map
@@ -75,9 +76,10 @@ export const NUMERIC_OPERATOR_LABELS: Readonly<Record<NumericOperator, SelectOpt
 export const HEALTH_STATUS_LABELS: Readonly<
   Record<StateCondition["state"]["status"], SelectOptionLabel>
 > = {
-  healthy: { label: "Healthy" },
-  degraded: { label: "Degraded" },
-  unhealthy: { label: "Unhealthy" },
+  // The glossary status words (`STATUS_WORD`), as on every status glyph.
+  healthy: { label: STATUS_WORD.up },
+  degraded: { label: STATUS_WORD.degraded },
+  unhealthy: { label: STATUS_WORD.down },
 };
 
 export const WINDOW_REFIRE_LABELS: Readonly<Record<Window["refire"], SelectOptionLabel>> = {

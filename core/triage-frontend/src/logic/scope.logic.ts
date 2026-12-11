@@ -57,5 +57,6 @@ export function emptyScopeText({
   if (scope === "teams") {
     return "None of your teams owns or edits a system yet, so My teams is empty.";
   }
-  return null;
+  // Nothing to watch at all: never an all-clear headline (UX critic M2).
+  return "No systems yet. Add a system to start monitoring it.";
 }

@@ -622,7 +622,7 @@ const SettingsContent: React.FC = () => {
                   <div className="flex shrink-0 items-center gap-2">
                     {setEnabledMutation.allowed ? (
                       <Toggle
-aria-label={`Enable ${pkg.name}`}
+                        aria-label={`Enable ${pkg.name}`}
                         checked={pkg.enabled}
                         onCheckedChange={(enabled) =>
                           setEnabledMutation.mutate({ name: pkg.name, enabled })

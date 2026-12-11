@@ -23,6 +23,7 @@ import {
   type StatusPageTheme,
   type StatusPageVisibility,
   type PublishedStatusPage,
+  type StatusPagePreview,
   type ResolvedBlock,
   type WidgetTypeDescriptor,
   deriveOverallStatus,
@@ -780,6 +781,74 @@ export class StatusPageService {
     return row;
   }
 
+  /**
+   * Resolve each block through its widget's `resolvePublic` and re-validate it
+   * against the widget's DTO schema. A resolver error degrades that block to
+   * `data: null`, never the page. Shared by the public page and the builder
+   * preview so both show exactly the same data.
+   */
+  private async resolveBlocks(input: {
+    layout: StatusPageLayout;
+    ctx: WidgetResolveContext;
+    slug: string;
+    onRemote?: (widgetTypeId: string, packageName: string) => void;
+  }): Promise<ResolvedBlock[]> {
+    const blocks: ResolvedBlock[] = [];
+    for (const block of input.layout) {
+      const widget = this.deps.registry.get(block.type);
+      if (!widget) continue;
+      if (widget.rendererRemote) {
+        input.onRemote?.(block.type, widget.rendererRemote);
+      }
+      let data: unknown = null;
+      try {
+        const raw = await widget.resolvePublic({
+          config: block.config,
+          ctx: input.ctx,
+        });
+        data = widget.dtoSchema.parse(raw);
+      } catch (error) {
+        this.deps.logger.warn("Status page widget failed to resolve", {
+          slug: input.slug,
+          blockType: block.type,
+          error: extractErrorMessage(error),
+        });
+        data = null;
+      }
+      blocks.push({
+        id: block.id,
+        type: block.type,
+        ...(block.label === undefined ? {} : { label: block.label }),
+        data,
+      });
+    }
+    return blocks;
+  }
+
+  /**
+   * The saved draft resolved with real data for the builder preview (UX critic
+   * M8: the preview showed "(live on published page)" boxes). Uses the same
+   * resolver and environment scope as the published page; null when the page
+   * does not exist. Access is the page read rule (checked by the contract).
+   */
+  async resolveDraftPreview(input: {
+    id: string;
+  }): Promise<StatusPagePreview | null> {
+    const [row] = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(eq(statusPages.id, input.id))
+      .limit(1);
+    if (!row) return null;
+    const { ctx } = this.loadPublishedForResolve(row);
+    const blocks = await this.resolveBlocks({
+      layout: row.draftLayout,
+      ctx,
+      slug: row.slug,
+    });
+    return { blocks, generatedAt: new Date().toISOString() };
+  }
+
   async resolvePublished(input: {
     slug: string;
     isAuthenticated: boolean;
@@ -793,35 +862,12 @@ export class StatusPageService {
     // bundled). Deduped by widget type so the public bundle loads each once.
     const remoteByType = new Map<string, string>();
 
-    const blocks: ResolvedBlock[] = [];
-    for (const block of row.publishedLayout) {
-      const widget = this.deps.registry.get(block.type);
-      if (!widget) continue;
-      if (widget.rendererRemote) {
-        remoteByType.set(block.type, widget.rendererRemote);
-      }
-      let data: unknown = null;
-      try {
-        const raw = await widget.resolvePublic({
-          config: block.config,
-          ctx,
-        });
-        data = widget.dtoSchema.parse(raw);
-      } catch (error) {
-        this.deps.logger.warn("Status page widget failed to resolve", {
-          slug: row.slug,
-          blockType: block.type,
-          error: extractErrorMessage(error),
-        });
-        data = null;
-      }
-      blocks.push({
-        id: block.id,
-        type: block.type,
-        ...(block.label === undefined ? {} : { label: block.label }),
-        data,
-      });
-    }
+    const blocks = await this.resolveBlocks({
+      layout: row.publishedLayout,
+      ctx,
+      slug: row.slug,
+      onRemote: (type, packageName) => remoteByType.set(type, packageName),
+    });
 
     // The systems the subscribe form can offer a per-system scope for, resolved
     // from the SAME live scope source the fan-out uses (so the picker can never

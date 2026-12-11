@@ -8,6 +8,9 @@
       "path": "../announcement-common"
     },
     {
+      "path": "../auth-frontend"
+    },
+    {
       "path": "../common"
     },
     {
@@ -15,6 +18,9 @@
     },
     {
       "path": "../status-page-common"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../tips-frontend"

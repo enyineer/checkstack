@@ -51,13 +51,8 @@ async function createSystem(page: Page, name: string): Promise<void> {
     page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
 
-  // Empty catalog shows "Add your first system"; otherwise "Add System".
-  const addFirst = page.getByRole("button", { name: "Add your first system" });
-  const useFirst = await addFirst.isVisible().catch(() => false);
-  await (useFirst
-    ? addFirst
-    : page.getByRole("button", { name: "Add System" })
-  ).click();
+  // The page header's "Add system" is the one create entry point.
+  await page.getByRole("link", { name: "Add system", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(
@@ -177,7 +172,7 @@ test("a team member manages only the systems their team is granted", async ({
     await reportButton.click();
     const incidentDialog = memberPage.getByRole("dialog");
     await expect(
-      incidentDialog.getByRole("heading", { name: "Create incident" }),
+      incidentDialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
     await expect(incidentDialog.getByText(SYS_MANAGED)).toBeVisible();
     await expect(incidentDialog.getByText(SYS_OTHER)).toHaveCount(0);
@@ -196,10 +191,13 @@ test("a team member manages only the systems their team is granted", async ({
     await expect(
       incidentDialog.getByText("1 system(s) selected"),
     ).toBeVisible();
-    await incidentDialog.getByRole("button", { name: "Create", exact: true }).click();
+    await incidentDialog
+      .getByRole("button", { name: "Report incident", exact: true })
+      .click();
     await expect(incidentDialog).toBeHidden({ timeout: NAV });
+    // The new incident opens on its own page.
     await expect(
-      memberPage.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }),
+      memberPage.getByRole("heading", { name: INCIDENT_TITLE }),
     ).toBeVisible({ timeout: NAV });
   } finally {
     await memberContext.close();

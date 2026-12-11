@@ -24,6 +24,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
     }
   ]
 }

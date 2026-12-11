@@ -25,7 +25,11 @@ Announcements are written in **Settings > Organization > Announcements** (`/sett
 
 Saving keeps a draft; **Publish** makes the current draft live. You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
 
-**Link colour** is your brand colour, written as an HSL triple such as `226 63% 38%`. It colours the page's links and focus ring only. Buttons and status colours stay the same on every page, so a brand colour can never make a down system look healthy.
+The **Preview** beside the builder shows the saved draft with real data, exactly as the published page would show it. Static blocks follow every keystroke; a data block you added or changed since the last save says so until you click **Save draft**. The page header shows **unsaved changes** only when your edits differ from the saved draft.
+
+The **Custom domain** and **Email subscribers** sections are not part of the draft. They are marked **Applies immediately** and take effect as soon as you change them, without **Save draft** or **Publish**.
+
+**Link colour** is your brand colour. Pick it with the colour swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colours the page's links and focus ring only. Buttons and status colours stay the same on every page, so a brand colour can never make a down system look healthy.
 
 ```text
 /statuspage/view/acme                  the published page

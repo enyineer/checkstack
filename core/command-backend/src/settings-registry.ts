@@ -212,7 +212,7 @@ export function findVisibleSettings({
     label: resolveText(page.label),
     description: resolveText(page.description),
     path: resolveSettingsPath({ page }),
-    breadcrumb: `Settings / ${SETTINGS_GROUP_META[page.group].label} / ${resolveText(page.label)}`,
+    breadcrumb: `Settings > ${SETTINGS_GROUP_META[page.group].label} > ${resolveText(page.label)}`,
     sections: page.sections.map((section) => ({
       id: section.id,
       label: resolveText(section.label),

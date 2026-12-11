@@ -268,7 +268,7 @@ const SlosPageContent: React.FC = () => {
             {canCreate && (
               <Button onClick={openCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                Create SLO
+                New SLO
               </Button>
             )}
           </div>
@@ -279,7 +279,7 @@ const SlosPageContent: React.FC = () => {
         plugin={sloPluginMetadata}
         id="config.intro"
         gate={{ open: "Explains the concept; suggests no action." }}
-        title="What an SLO does here"
+        title="What an SLO does"
         description={
           <>
             An SLO is a reliability target for a system, for example healthy

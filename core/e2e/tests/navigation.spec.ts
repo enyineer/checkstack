@@ -157,7 +157,7 @@ test.describe("navigation, sidebar & access", () => {
 
     await expect(page).toHaveURL(/\/automations$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Automations", level: 2 }),
+      page.getByRole("heading", { name: "Automations", level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
@@ -177,7 +177,7 @@ test.describe("navigation, sidebar & access", () => {
 
     await expect(page).toHaveURL(/\/health-checks$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Health Checks", level: 2 }),
+      page.getByRole("heading", { name: "Health Checks", level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
@@ -192,7 +192,7 @@ test.describe("navigation, sidebar & access", () => {
 
     await expect(page).toHaveURL(/\/systems$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Systems", level: 2 }),
+      page.getByRole("heading", { name: "Systems", level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
@@ -232,7 +232,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/this-does-not-exist");
 
     await expect(
-      page.getByRole("heading", { name: "Route not found", level: 2 }),
+      page.getByRole("heading", { name: "Route not found", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("banner"),
@@ -245,7 +245,7 @@ test.describe("navigation, sidebar & access", () => {
     await page.goto("/assistant");
 
     await expect(
-      page.getByRole("heading", { name: "Assistant", level: 2, exact: true }),
+      page.getByRole("heading", { name: "Assistant", level: 1, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("heading", { name: "Route not found" }),

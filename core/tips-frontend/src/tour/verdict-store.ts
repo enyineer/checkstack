@@ -60,6 +60,44 @@ export function levelVerdictKeys({
       );
 }
 
+/** Key of a route's own gate verdict (published by `RouteProbes`). */
+export const routeVerdictKey = ({ routeId }: { routeId: string }): string =>
+  `route:${routeId}`;
+
+/** Whether the person passes the gate of a route (false while unknown). */
+export function routeReachable({
+  routeId,
+  verdicts,
+}: {
+  routeId: string;
+  verdicts: ReadonlyMap<string, GateVerdict>;
+}): boolean {
+  return verdicts.get(routeVerdictKey({ routeId }))?.allowed === true;
+}
+
+/**
+ * A chapter is offered only when at least one route it covers passes its own
+ * gate: a chapter whose pages all end in "Access denied" is hidden, the same
+ * way the sidebar hides those pages. A chapter that covers no route (a
+ * cross-cutting one) is not affected.
+ */
+export function chapterReachable({
+  chapter,
+  verdicts,
+}: {
+  chapter: TourChapterDef;
+  verdicts: ReadonlyMap<string, GateVerdict>;
+}): GateVerdict {
+  if (chapter.covers.length === 0) return { loading: false, allowed: true };
+  let loading = false;
+  for (const route of chapter.covers) {
+    const verdict = verdicts.get(routeVerdictKey({ routeId: route.id }));
+    if (verdict?.allowed) return { loading: false, allowed: true };
+    if (!verdict || verdict.loading) loading = true;
+  }
+  return { loading, allowed: false };
+}
+
 /** Key of a step's detected done state (published by `StepDoneProbes`). */
 export const stepDoneKey = ({
   chapterId,
@@ -103,7 +141,8 @@ export function levelVerdictOf({
 
 /**
  * The steps this person sees in a chapter at their level: the cumulative steps
- * (see `stepsAtLevel`), minus any step whose own gate they do not pass.
+ * (see `stepsAtLevel`), minus any step whose own gate they do not pass and
+ * any step whose page (`route`) they cannot reach.
  */
 export function visibleSteps({
   chapter,
@@ -117,10 +156,12 @@ export function visibleSteps({
   return stepsAtLevel({ chapter, level })
     .filter(
       ({ step, from }) =>
-        !step.gate ||
-        verdicts.get(
-          stepVerdictKey({ chapterId: chapter.id, level: from, stepId: step.id }),
-        )?.allowed === true,
+        (!step.gate ||
+          verdicts.get(
+            stepVerdictKey({ chapterId: chapter.id, level: from, stepId: step.id }),
+          )?.allowed === true) &&
+        // "Open it" must never lead to Access denied.
+        (!step.route || routeReachable({ routeId: step.route.id, verdicts })),
     )
     .map(({ step }) => step);
 }

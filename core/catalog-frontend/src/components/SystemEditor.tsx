@@ -204,10 +204,18 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
               onChange={setFields}
               description={
                 <>
-                  Free-form key/value pairs. Each key surfaces to health-check
-                  config templates as{" "}
-                  <code>{"{{ system.metadata.<key> }}"}</code> (for example a
-                  per-system {"{{ system.metadata.baseUrl }}"}).
+                  Optional details such as an owner or a base URL.{" "}
+                  {/* Template syntax only for those who ask (UX critic M5). */}
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-link">
+                      How custom fields are used
+                    </summary>
+                    <span className="mt-1 block">
+                      Health-check settings can read a field as{" "}
+                      <code>{"{{ system.metadata.<key> }}"}</code>, for example a
+                      per-system <code>{"{{ system.metadata.baseUrl }}"}</code>.
+                    </span>
+                  </details>
                 </>
               }
             />

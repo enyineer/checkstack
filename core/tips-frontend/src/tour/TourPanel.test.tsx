@@ -1,5 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { allowChapterRoutes } from "./test-route-gates";
 import { fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
@@ -74,6 +75,7 @@ function renderPanel({ onClose = () => {}, entry = "/?panel=tour&chapter=widgets
 describe("TourPanel", () => {
   beforeEach(() => {
     harness.reset();
+    allowChapterRoutes({ chapters: [chapter] });
     open.mockClear();
     done.mockClear();
   });

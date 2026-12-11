@@ -10265,6 +10265,12 @@
                 "entityKind": {
                   "type": "string"
                 },
+                "keywords": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "label": {
                   "type": "string"
                 },

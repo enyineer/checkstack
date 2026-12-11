@@ -47,6 +47,27 @@ export interface TabsProps {
   className?: string;
 }
 
+/**
+ * The scroll offset that brings an item fully into a horizontally scrolling
+ * view, moving as little as possible. Pure.
+ */
+export function scrollLeftToReveal({
+  scrollLeft,
+  viewWidth,
+  itemStart,
+  itemWidth,
+}: {
+  scrollLeft: number;
+  viewWidth: number;
+  itemStart: number;
+  itemWidth: number;
+}): number {
+  if (itemStart < scrollLeft) return itemStart;
+  const itemEnd = itemStart + itemWidth;
+  if (itemEnd > scrollLeft + viewWidth) return itemEnd - viewWidth;
+  return scrollLeft;
+}
+
 export const Tabs: React.FC<TabsProps> = ({
   items,
   activeTab,
@@ -86,6 +107,21 @@ export const Tabs: React.FC<TabsProps> = ({
       else element.removeAttribute("aria-controls");
     }
   });
+
+  // Keep the active tab in view inside the scrolling strip. Scrolls the
+  // strip itself, never `scrollIntoView` (that would also scroll the page).
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = tabRefs.current.get(activeTab);
+    if (!list || !tab) return;
+    list.scrollLeft = scrollLeftToReveal({
+      scrollLeft: list.scrollLeft,
+      viewWidth: list.clientWidth,
+      itemStart: tab.offsetLeft - list.offsetLeft,
+      itemWidth: tab.offsetWidth,
+    });
+  }, [activeTab]);
 
   const selectTab = (tabId: string) => {
     if (!isLowPower) {
@@ -134,8 +170,18 @@ export const Tabs: React.FC<TabsProps> = ({
 
   return (
     <div className={`relative ${className}`}>
+      {/* One horizontal strip at every width: it scrolls sideways on a
+          narrow screen instead of stacking into a vertical list that pushes
+          the page down (UX critic M14). The baseline is a separate 1px line
+          under the strip, so the strip can scroll without clipping the
+          active underline (the positioned tabs paint over the line). */}
       <div
-        className="flex flex-col gap-0 border-b border-border md:flex-row md:gap-4"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border"
+      />
+      <div
+        ref={listRef}
+        className="flex gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label="Tabs"
       >
@@ -179,14 +225,14 @@ export const Tabs: React.FC<TabsProps> = ({
               // 2px cobalt underline (cobalt = selection), inactive tabs are
               // muted. No pill, no fill, no shadow.
               className={cn(
-                "relative -mb-px flex items-center justify-start gap-2 border-b-2 px-1 py-2 text-sm transition-colors",
+                "relative flex shrink-0 items-center justify-start gap-2 whitespace-nowrap border-b-2 px-1 py-2 text-sm transition-colors",
                 "[-webkit-tap-highlight-color:transparent]",
                 focusRing,
                 "focus-visible:ring-offset-0",
                 isActive
                   ? "border-link font-bold text-foreground"
                   : "border-transparent font-medium text-muted-foreground hover:text-foreground",
-                item.align === "end" && "md:ml-auto",
+                item.align === "end" && "ml-auto",
                 flashId === item.id && "ring-2 ring-ring/40",
               )}
               role="tab"

@@ -454,6 +454,40 @@ describe("applyStatusSource", () => {
     expect(situation.status).toBe("down");
     expect(situation.since).toEqual(t("2026-12-07T11:00:00Z"));
   });
+
+  it("never reads better than the measured check health (one status model)", () => {
+    // Regression (UX critic H5): a Major incident (degraded) on a system whose
+    // checks are down showed Degraded here while the Systems list said Down.
+    const down = ok("healthcheck", {
+      status: {
+        status: "down",
+        since: t("2026-12-07T09:00:00Z"),
+        sinceEnvironmentId: null,
+        environments: [],
+      },
+    });
+    const merged = applyStatusSource({
+      contributed: [down],
+      statusOutcome: triage({
+        sourceId: "triage",
+        outcome: "ok",
+        value: {
+          status: "degraded",
+          since: t("2026-12-07T11:00:00Z"),
+          sinceEnvironmentId: null,
+          environments: [],
+        },
+      }),
+    });
+    const situation = mergeSituation({
+      systemId: "s",
+      evaluatedAt: t("2026-12-07T12:00:00Z"),
+      parts: merged,
+      environmentNames: new Map(),
+    });
+    expect(situation.status).toBe("down");
+    expect(situation.since).toEqual(t("2026-12-07T09:00:00Z"));
+  });
 });
 
 describe("foldSystemWideStatus", () => {

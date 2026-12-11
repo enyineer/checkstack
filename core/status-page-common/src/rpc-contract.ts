@@ -4,6 +4,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { statusPageAccess, statusPageResourceTypes } from "./access";
 import {
   StatusPageSchema,
+  StatusPagePreviewSchema,
   StatusPageSummarySchema,
   PublishedStatusPageSchema,
   CustomDomainSchema,
@@ -65,6 +66,19 @@ export const statusPageContract = {
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema.nullable()),
+
+  previewStatusPage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Preview a status page's saved draft with real data: every block of the draft layout resolved exactly as the published page would show it (public-safe data only), before you publish. Find the id with {{tool:statuspage.listStatusPages}}.",
+    },
+    userType: "authenticated",
+    access: [statusPageAccess.page.read],
+    instanceAccess: { by: "id", param: "id" },
+  })
+    .input(z.object({ id: ResourceIdSchema }))
+    .output(StatusPagePreviewSchema.nullable()),
 
   createStatusPage: proc({
     docs: {

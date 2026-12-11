@@ -553,6 +553,7 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
 
 | Field | Purpose |
 | --- | --- |
+| `keywords` | Optional synonyms users search for ("outage", "breach"). Shown to the assistant as "Also called: ..." and matched by the picker, so the `description` stays one plain sentence; `scripts/outcome-description-synonyms.test.ts` rejects synonym lists in descriptions. |
 | `targetDimensions` | The dimensions a target for this outcome may use. Any other dimension is a validation issue. |
 | `params` | Versioned zod schema of the outcome's parameters; it must pass the config bounds audit. |
 | `anchor` | Where an entity instance sits in the target space: its systems and, for per-environment instances, its environment. |

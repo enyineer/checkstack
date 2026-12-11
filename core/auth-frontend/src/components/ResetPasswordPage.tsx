@@ -114,7 +114,7 @@ export const ResetPasswordPage = () => {
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <AlertCircle className="h-6 w-6 text-destructive" />
             </div>
-            <CardTitle className="text-2xl font-bold">
+            <CardTitle as="h1" className="text-2xl font-bold">
               {isExpired ? "Link expired" : "Invalid link"}
             </CardTitle>
             <CardDescription>
@@ -131,14 +131,14 @@ export const ResetPasswordPage = () => {
                 navigate(resolveRoute(authRoutes.routes.forgotPassword))
               }
             >
-              Request New Link
+              Request a new link
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </Card>
@@ -165,8 +165,8 @@ export const ResetPasswordPage = () => {
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-bold">
-              Password Reset Successfully
+            <CardTitle as="h1" className="text-2xl font-bold">
+              Password reset
             </CardTitle>
             <CardDescription>
               Your password has been reset. You can now log in with your new
@@ -178,7 +178,7 @@ export const ResetPasswordPage = () => {
               className="w-full"
               onClick={() => navigate(resolveRoute(authRoutes.routes.login))}
             >
-              Go to Login
+              Go to sign in
             </Button>
           </CardFooter>
         </Card>
@@ -190,7 +190,7 @@ export const ResetPasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Reset password</CardTitle>
+          <CardTitle as="h1" className="text-2xl font-bold">Reset password</CardTitle>
           <CardDescription>Enter your new password below.</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
@@ -280,7 +280,7 @@ export const ResetPasswordPage = () => {
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </form>

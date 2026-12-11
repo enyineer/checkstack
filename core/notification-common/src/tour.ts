@@ -46,6 +46,22 @@ export const notificationTourContribution = defineTourContribution({
   }),
   ],
   steps: [
+    // Every delivery channel ships switched off, so on a fresh install nobody
+    // can connect one until an admin turns one on. Admins get this step first,
+    // pointing at the page where that happens (Organization > Notification
+    // routing), so "Connect a notification channel" is not a dead end.
+    defineTourStepContribution({
+      chapter: FIRST_STEPS_CHAPTER_ID,
+      order: 29,
+      step: {
+        id: "enable-channel",
+        title: "Turn on a delivery channel",
+        text: "Channels such as email or chat ship switched off. Turn one on for everyone under Settings, Notification routing, so people can connect it.",
+        anchor: navAnchor(IaNodes.settings),
+        route: notificationRoutes.routes.routing,
+        gate: notificationContract.updateDeliveryStrategy,
+      },
+    }),
     defineTourStepContribution({
       chapter: FIRST_STEPS_CHAPTER_ID,
       order: 30,

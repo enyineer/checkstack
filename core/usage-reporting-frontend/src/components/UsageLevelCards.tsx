@@ -59,9 +59,29 @@ export interface UsageLevelCardsProps<L extends UsageReportingLevel> {
 }
 
 /**
- * Levels as a radio group of cards. Nothing is pre-selected unless `value`
- * says so. The selected card is marked by a check and a heavier border, never
- * by color alone.
+ * Whether `option` is part of what the selected level shares (levels are
+ * cumulative, so picking Feature usage also shares Basic). Pure.
+ */
+export function isImpliedLevel({
+  option,
+  selected,
+}: {
+  option: LevelOption;
+  selected: LevelOption | undefined;
+}): boolean {
+  return (
+    selected !== undefined &&
+    selected.level !== option.level &&
+    selected.includes.includes(option.title)
+  );
+}
+
+/**
+ * Levels as a radio group of cards. Levels are cumulative, so the lower levels
+ * the choice includes carry a muted check and "Included in <level>" (UX critic
+ * M4: picking Feature usage left Basic looking unchosen). Nothing is
+ * pre-selected unless `value` says so. The selected card is marked by a filled
+ * check and a heavier border, never by color alone.
  */
 export function UsageLevelCards<L extends UsageReportingLevel = ReportLevel>({
   value,
@@ -71,6 +91,7 @@ export function UsageLevelCards<L extends UsageReportingLevel = ReportLevel>({
   label = "What to share",
 }: UsageLevelCardsProps<L>): React.ReactElement {
   const options = buildLevelOptions({ includeOff });
+  const selectedOption = options.find((option) => option.level === value);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const move = ({ from, step }: { from: number; step: 1 | -1 }): void => {
@@ -85,6 +106,7 @@ export function UsageLevelCards<L extends UsageReportingLevel = ReportLevel>({
     <div role="radiogroup" aria-label={label} className="grid gap-2">
       {options.map((option, index) => {
         const selected = option.level === value;
+        const implied = isImpliedLevel({ option, selected: selectedOption });
         // Roving tabindex: the selected card, or the first when none is.
         const focusable = selected || (value === undefined && index === 0);
         return (
@@ -120,12 +142,12 @@ export function UsageLevelCards<L extends UsageReportingLevel = ReportLevel>({
               aria-hidden="true"
               className={cn(
                 "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-                selected
-                  ? "border-link bg-link text-card"
-                  : "border-border-strong bg-card",
+                selected && "border-link bg-link text-card",
+                implied && "border-border-strong bg-surface-inset text-muted-foreground",
+                !selected && !implied && "border-border-strong bg-card",
               )}
             >
-              {selected && <Check className="h-3 w-3" />}
+              {(selected || implied) && <Check className="h-3 w-3" />}
             </span>
             <span className="min-w-0 space-y-1">
               <span className="block text-sm font-bold text-foreground">
@@ -139,6 +161,11 @@ export function UsageLevelCards<L extends UsageReportingLevel = ReportLevel>({
               <span className="block text-sm text-muted-foreground">
                 {option.description}
               </span>
+              {implied && selectedOption && (
+                <span className="block text-xs font-medium text-muted-foreground">
+                  Included in {selectedOption.title}
+                </span>
+              )}
             </span>
           </button>
         );

@@ -1,13 +1,72 @@
-import { useEffect } from "react";
-import { accessApiRef, useApi } from "@checkstack/frontend-api";
-import type { ProcedureWithMeta } from "@checkstack/common";
-import { gatesOf, type TourChapterDef } from "@checkstack/tips-common";
+import { useEffect, useMemo } from "react";
+import {
+  accessApiRef,
+  pluginRegistry,
+  useApi,
+} from "@checkstack/frontend-api";
+import { evaluateGate, type ProcedureWithMeta } from "@checkstack/common";
+import {
+  chapterRoutes,
+  gatesOf,
+  type TourChapterDef,
+} from "@checkstack/tips-common";
 import {
   clearVerdict,
   publishVerdict,
+  routeVerdictKey,
   stepVerdictKey,
   verdictKey,
 } from "./verdict-store";
+
+/**
+ * Publishes, for every route a chapter covers or a step opens, whether the
+ * person passes that route's OWN gate (the one the route guard and the sidebar
+ * use). A chapter whose routes all end in "Access denied" is hidden, and a step
+ * whose page is unreachable is dropped, so the tour never disagrees with the
+ * sidebar. A route no plugin registered is unreachable.
+ */
+function RouteProbes({
+  chapters,
+}: {
+  chapters: readonly TourChapterDef[];
+}): null {
+  const accessApi = useApi(accessApiRef);
+  const { loading, principal } = accessApi.useGatePrincipal();
+  const routeIds = useMemo(
+    () =>
+      [
+        ...new Set(
+          chapters.flatMap((chapter) =>
+            chapterRoutes({ chapter }).map((route) => route.id),
+          ),
+        ),
+      ].toSorted(),
+    [chapters],
+  );
+  useEffect(() => {
+    const gates = new Map(
+      pluginRegistry.getAllRoutes().map((route) => [route.id, route.gate]),
+    );
+    for (const routeId of routeIds) {
+      const gate = gates.get(routeId);
+      const allowed = gate ? evaluateGate({ gate, principal }) : false;
+      publishVerdict({
+        key: routeVerdictKey({ routeId }),
+        // Gates have no negation: an allowed verdict is final while loading.
+        verdict: { loading: loading && !allowed, allowed },
+      });
+    }
+  }, [routeIds, loading, principal]);
+  useEffect(
+    () => () => {
+      for (const routeId of routeIds) {
+        clearVerdict({ key: routeVerdictKey({ routeId }) });
+      }
+    },
+    [routeIds],
+  );
+  return null;
+}
 
 /**
  * One headless probe per gate: asks the access API whether the person can USE
@@ -66,5 +125,10 @@ export function LevelProbes({
       }
     }
   }
-  return <>{probes}</>;
+  return (
+    <>
+      <RouteProbes chapters={chapters} />
+      {probes}
+    </>
+  );
 }

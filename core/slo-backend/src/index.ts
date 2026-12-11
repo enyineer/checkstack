@@ -457,7 +457,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create-slo",
-              title: "Create SLO",
+              title: "New SLO",
               subtitle: "Define a new Service Level Objective",
               iconName: "Target",
               route: resolveRoute(sloRoutes.routes.overview) + "?action=create",

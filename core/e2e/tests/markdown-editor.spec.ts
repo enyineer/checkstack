@@ -82,10 +82,10 @@ test.describe("markdown editor", () => {
   }) => {
     await page.goto("/maintenance", { timeout: NAV });
 
-    await page.getByRole("button", { name: "Create maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(MAINTENANCE_TITLE);
@@ -119,7 +119,9 @@ test.describe("markdown editor", () => {
     await expect(dialog.getByLabel("Description")).toBeVisible();
 
 
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
     await expect(dialog).toBeHidden({ timeout: NAV });
   });
 
@@ -131,7 +133,7 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible({ timeout: NAV });
 
     // Retry the switch: clicking a tab while the dialog is still running its
@@ -157,7 +159,7 @@ test.describe("markdown editor", () => {
       await discard.getByRole("button", { name: "Discard" }).click();
     }
     await expect(
-      page.getByRole("dialog", { name: "Create incident" }),
+      page.getByRole("dialog", { name: "Report incident" }),
     ).toBeHidden();
   });
 
@@ -180,7 +182,7 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible({ timeout: NAV });
 
     const description = dialog.getByLabel("Description");
@@ -217,7 +219,7 @@ test.describe("markdown editor", () => {
       await discard.getByRole("button", { name: "Discard" }).click();
     }
     await expect(
-      page.getByRole("dialog", { name: "Create incident" }),
+      page.getByRole("dialog", { name: "Report incident" }),
     ).toBeHidden();
   });
 
@@ -229,14 +231,14 @@ test.describe("markdown editor", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
     // The affected-systems picker is a selectable row, not a button - same
     // selector the maintenance spec uses.
     await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await dialog.getByRole("button", { name: "Report incident", exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 
     await expect(page.getByText(INCIDENT_TITLE).first()).toBeVisible({

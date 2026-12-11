@@ -311,7 +311,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
           <form onSubmit={handleSubmit}>
             <DialogHeader>
               <DialogTitle>
-                {maintenance ? "Edit maintenance" : "Create maintenance"}
+                {maintenance ? "Edit maintenance" : "Schedule maintenance"}
               </DialogTitle>
               <DialogDescription className="sr-only">
                 {maintenance
@@ -519,7 +519,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
                 Cancel
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Saving..." : maintenance ? "Update" : "Create"}
+                {saving ? "Saving..." : maintenance ? "Save changes" : "Schedule maintenance"}
               </Button>
             </DialogFooter>
           </form>

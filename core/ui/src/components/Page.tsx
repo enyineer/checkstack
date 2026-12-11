@@ -82,7 +82,9 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
         <div className="space-y-1 md:min-w-64 md:flex-1">
           <div className="flex items-center gap-3">
             {leading}
-            <h2 className="min-w-0 break-words text-2xl font-bold text-foreground">{title}</h2>
+            {/* The ONE h1 of the page: screen-reader heading navigation
+                starts at the page title (sections below are h2). */}
+            <h1 className="min-w-0 break-words text-2xl font-bold text-foreground">{title}</h1>
             {status && <StatusBadge status={status} />}
           </div>
           {subtitle && <p className="text-muted-foreground">{subtitle}</p>}

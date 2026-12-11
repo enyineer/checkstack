@@ -3,7 +3,9 @@ import React from "react";
 import { EmptyState } from "../../index";
 
 import type { DynamicFormProps } from "./types";
-import { extractDefaults } from "./utils";
+import {
+  applySchemaDefaults,
+} from "./utils";
 import { deriveClientFieldErrors } from "./validation.logic";
 import { FormBody } from "./FormBody";
 import { errorForField } from "./formLayout.logic";
@@ -59,13 +61,10 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   React.useEffect(() => {
     if (!schema || !schema.properties) return;
 
-    const defaults = extractDefaults(schema);
-    const merged = { ...defaults, ...value };
-
-    // Only update if there are new defaults to apply
-    if (JSON.stringify(merged) !== JSON.stringify(value)) {
-      onChange(merged);
-    }
+    // Only update when a default fills a key the value lacks. Comparing
+    // JSON strings fired on key order alone and dirtied pristine editors.
+    const filled = applySchemaDefaults({ schema, value });
+    if (filled.changed) onChange(filled.value);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional: runs only on schema change. Including onChange would re-fire on parent re-renders; including value would cause an infinite loop since this effect calls onChange(merged)
   }, [schema]);
 

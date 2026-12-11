@@ -7,7 +7,7 @@ The welcome tour shows you what you can do in Checkstack, in a few short chapter
 
 ## Where it appears
 
-- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers up to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and **Not now** tucks the tour into the account menu.
+- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers up to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and only **Not now** puts it away (it tucks the tour into the account menu under **Open the tour**); **Show me** keeps the card so you can try another chapter. The card waits while a dialog, such as the usage-sharing question on a first sign-in, is open. A chapter whose pages you cannot open is not offered, and a step on a page you cannot reach is left out.
 - **Account menu.** Open the account menu (your avatar), then **Help > Open the tour**. The tour panel lists every chapter you can use, with new ones marked.
 - **The assistant.** Ask "what can I do here?" or "show me how incidents work". The assistant answers from the same chapters and gives you a link that opens the tour at that chapter.
 
@@ -26,7 +26,7 @@ Press `Esc` to close the panel; focus returns to where you were. **All chapters*
 
 ## First steps
 
-The first chapter is **First steps**: the first things to do in Checkstack. Each step comes from the area it belongs to and appears only if you can do it. If you can add systems, you see **Add a system**; if you can create health checks, **Attach a health check**; everyone can **Connect a notification channel**. It replaces the old Getting started list on Home. Checkstack detects whether you already have a system, an assigned health check and a connected channel; once every step you can do is done, First steps leaves the Home card and stays in the full list marked done.
+The first chapter is **First steps**: the first things to do in Checkstack. Each step comes from the area it belongs to and appears only if you can do it. If you can add systems, you see **Add a system**; if you can create health checks, **Attach a health check**; everyone can **Connect a notification channel**. If no delivery channel is turned on yet, an admin also sees **Turn on a delivery channel**, which points at Notification routing, so connecting a channel is never a dead end. It replaces the old Getting started list on Home. Checkstack detects whether you already have a system, an assigned health check and a connected channel; once every step you can do is done, First steps leaves the Home card and stays in the full list marked done.
 
 ## When something new is available
 

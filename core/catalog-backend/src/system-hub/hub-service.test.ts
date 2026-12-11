@@ -244,7 +244,7 @@ describe("system hub service: situation", () => {
     });
   });
 
-  it("a dedicated status source (triage seam) replaces contributor status slices", async () => {
+  it("a dedicated status source (triage seam) never reads better than the measured checks", async () => {
     const situation = await service([healthcheck], {
       statusSource: {
         sourceId: "triage",
@@ -265,7 +265,9 @@ describe("system hub service: situation", () => {
       auth,
       clients: clients(),
     });
-    expect(situation.status).toBe("degraded");
+    // One status model: triage says degraded, the checks say down, so the
+    // banner reads down exactly like the Systems list (UX critic H5).
+    expect(situation.status).toBe("down");
     expect(situation.coverage.checkedSources).toContain("triage");
     // The contributor's per-environment status survives the replacement.
     expect(situation.environments.map((e) => e.status)).toEqual(["down"]);
@@ -286,7 +288,7 @@ describe("system hub service: situation", () => {
               groups: [
                 {
                   systemId: "sys-1",
-                  status: "degraded",
+                  status: "down",
                   since: "2026-12-07T11:00:00.000Z",
                   issues: [],
                 },
@@ -295,7 +297,7 @@ describe("system hub service: situation", () => {
         },
       }),
     });
-    expect(situation.status).toBe("degraded");
+    expect(situation.status).toBe("down");
     expect(situation.since?.toISOString()).toBe("2026-12-07T11:00:00.000Z");
     expect(situation.coverage.checkedSources).toContain("triage");
   });

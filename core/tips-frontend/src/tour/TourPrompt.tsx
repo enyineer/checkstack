@@ -9,6 +9,10 @@ import {
   chapterPromise,
 } from "@checkstack/tips-common";
 import { TourPromptView } from "./TourPromptView";
+import { useAnyModalOpen } from "@checkstack/ui";
+import { baselineTakenThisSession } from "./tour-session";
+import { useTourActions } from "./useTourActions";
+import { useTourModel } from "./useTourModel";
 
 /**
  * Bottom-right on wide screens; on phones it sits under the app header
@@ -17,8 +21,6 @@ import { TourPromptView } from "./TourPromptView";
  * it, final UX critique M19).
  */
 export const TOUR_PROMPT_POSITION = "fixed z-40 inset-x-4 top-16 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:right-4";
-import { useTourActions } from "./useTourActions";
-import { useTourModel } from "./useTourModel";
 
 const SESSION_KEY = "checkstack.tour.prompted";
 
@@ -72,7 +74,15 @@ export function TourPrompt(): React.ReactElement | null {
   );
 
   const panelOpen = params.get(TOUR_PANEL_PARAM) === TOUR_PANEL_ID;
-  const wants = model.ready && userId !== undefined && items.length > 0 && !closed;
+  // A modal (a dialog, the command palette, the first-run consent) owns the
+  // screen: the prompt waits instead of floating above its backdrop.
+  const modalOpen = useAnyModalOpen();
+  const wants =
+    model.ready &&
+    userId !== undefined &&
+    items.length > 0 &&
+    !closed &&
+    !baselineTakenThisSession();
   useEffect(() => {
     if (wants && !claimed && userId) {
       if (claimSessionPrompt({ userId })) setClaimed(true);
@@ -97,7 +107,7 @@ export function TourPrompt(): React.ReactElement | null {
     }
   }, [model, takeBaseline]);
 
-  if (!wants || panelOpen || !claimed) return null;
+  if (!wants || panelOpen || !claimed || modalOpen) return null;
   return (
     <div className={TOUR_PROMPT_POSITION}>
       <TourPromptView

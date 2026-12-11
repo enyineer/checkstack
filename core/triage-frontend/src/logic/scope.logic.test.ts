@@ -42,8 +42,15 @@ describe("emptyScopeText", () => {
     expect(emptyScopeText({ scope: "teams", healthyCount: 0 })).toContain("My teams is empty");
   });
 
-  it("says nothing for All or a scope that has systems", () => {
-    expect(emptyScopeText({ scope: "all", healthyCount: 0 })).toBeNull();
+  it("says there are no systems yet for an empty All, never 'healthy'", () => {
+    // Regression (UX critic M2): a fresh install said "All systems healthy".
+    expect(emptyScopeText({ scope: "all", healthyCount: 0 })).toBe(
+      "No systems yet. Add a system to start monitoring it.",
+    );
+  });
+
+  it("says nothing for a scope that has systems or an unknown count", () => {
     expect(emptyScopeText({ scope: "teams", healthyCount: 3 })).toBeNull();
+    expect(emptyScopeText({ scope: "all", healthyCount: null })).toBeNull();
   });
 });

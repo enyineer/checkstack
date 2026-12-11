@@ -47,7 +47,7 @@ test.describe("auth profile, password & strategies", () => {
     await page.goto("/settings/profile");
 
     await expect(
-      page.getByRole("heading", { name: "Profile", level: 2 }),
+      page.getByRole("heading", { name: "Profile", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
     // The settings shell renders the page description from its descriptor.
     await expect(
@@ -145,7 +145,7 @@ test.describe("auth profile, password & strategies", () => {
     await page.goto("/settings/sign-in");
 
     await expect(
-      page.getByRole("heading", { name: "Sign-in", level: 2 }),
+      page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByRole("tab", { name: "Sign-in strategies" }),
@@ -154,9 +154,10 @@ test.describe("auth profile, password & strategies", () => {
     // The built-in credential strategy ("Email & password") must be listed.
     await expect(page.getByText("Email & password")).toBeVisible();
 
-    // The reload control confirms we landed on the strategies section.
+    // Its switch confirms we landed on the strategies section (changes apply
+    // at once, so there is no separate reload control).
     await expect(
-      page.getByRole("button", { name: "Reload sign-in" }),
+      page.getByRole("switch", { name: "Email & password enabled" }),
     ).toBeVisible();
   });
 
@@ -175,10 +176,10 @@ test.describe("auth profile, password & strategies", () => {
     await logout.click();
 
     // signOut clears the session in place: the navbar swaps the authenticated
-    // user menu for an anonymous "Login" link pointing at the login gate, and
+    // user menu for an anonymous "Sign in" link pointing at the login gate, and
     // the admin's user-menu trigger disappears. We assert these durable signals
     // rather than a hard redirect (the dashboard stays mounted).
-    const loginLink = page.getByRole("link", { name: "Login" });
+    const loginLink = page.getByRole("link", { name: "Sign in" });
     await expect(loginLink).toBeVisible({ timeout: 20_000 });
     await expect(loginLink).toHaveAttribute("href", "/auth/login");
     await expect(

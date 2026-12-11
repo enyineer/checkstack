@@ -494,7 +494,7 @@ const MaintenancesPageContent: React.FC = () => {
             >
               <Button onClick={handleCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                Create maintenance
+                Schedule maintenance
               </Button>
             </Tip>
           )}
@@ -620,7 +620,7 @@ const MaintenancesPageContent: React.FC = () => {
                       canCreate ? (
                         <Button variant="secondary" onClick={handleCreate}>
                           <Plus className="mr-2 h-4 w-4" />
-                          Schedule maintenance
+                          Schedule your first maintenance
                         </Button>
                       ) : undefined
                     }

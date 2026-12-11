@@ -140,7 +140,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration disabled</CardTitle>
+            <CardTitle as="h1">Registration disabled</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -149,7 +149,7 @@ export const RegisterPage = () => {
               </AlertIcon>
               <AlertContent>
                 <AlertTitle>
-                  Registration is Currently Disabled
+                  Registration is currently disabled
                 </AlertTitle>
                 <AlertDescription>
                   New user registration has been disabled by the system
@@ -176,7 +176,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration unavailable</CardTitle>
+            <CardTitle as="h1">Registration unavailable</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -210,7 +210,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration not required</CardTitle>
+            <CardTitle as="h1">Registration not required</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert>
@@ -242,7 +242,7 @@ export const RegisterPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle>Create your account</CardTitle>
+          <CardTitle as="h1">Create your account</CardTitle>
           <CardDescription>
             {hasCredential && hasSocial
               ? "Choose your preferred registration method"

@@ -542,7 +542,7 @@ export interface SettingsSearchEntry {
   fieldId?: string;
   /** Display label of the hit (page, section or field). */
   label: string;
-  /** `Settings / <Group> / <Page>[ / <Section>]`. */
+  /** `Settings > <Group> > <Page>[ > <Section>]`. */
   breadcrumb: string;
   path: string;
   /** Normalized text per match kind. */
@@ -579,7 +579,7 @@ export function buildSettingsSearchIndex({
   for (const page of pages) {
     const groupLabel = SETTINGS_GROUP_META[page.group].label;
     const pageLabel = resolveText(page.label);
-    const pageCrumb = `Settings / ${groupLabel} / ${pageLabel}`;
+    const pageCrumb = `Settings > ${groupLabel} > ${pageLabel}`;
     const base = { pageId: page.id, pluginId: page.pluginId, group: page.group };
     entries.push({
       ...base,
@@ -595,7 +595,7 @@ export function buildSettingsSearchIndex({
     });
     for (const section of page.sections) {
       const sectionLabel = resolveText(section.label);
-      const sectionCrumb = `${pageCrumb} / ${sectionLabel}`;
+      const sectionCrumb = `${pageCrumb} > ${sectionLabel}`;
       entries.push({
         ...base,
         sectionId: section.id,

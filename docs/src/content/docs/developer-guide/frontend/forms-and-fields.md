@@ -353,5 +353,6 @@ export const sloSpec = toGitOpsSpec({
 | `scripts/settings-forms.test.ts` | a `defineSettings` in a `*-common` package is not rendered through `SettingsForm` / `SchemaForm`, or a settings deep link names a field that does not exist |
 | `scripts/builtin-id-branches.test.ts` | a frontend switches or compares over a registry's `BUILTIN_*_IDS` |
 | `scripts/validation-toasts.test.ts` | a `toast.error` / `toast.warning` carries validation wording |
+| `scripts/toggle-accessible-name.test.ts` | a `Toggle` named by `id` has no `Label htmlFor` pointing at it (`ToggleProps` already requires `aria-label`, `aria-labelledby` or `id` by type) |
 | `scripts/automation-config-enums.test.ts` | an automation action or trigger accepts an out-of-enum config value in the dry run |
 | `scripts/collector-assertable-paths.test.ts` | a collector's result contract declares no assertable field, a field missing from its result schema, a kind that does not fit the field, or default rules the validator rejects |

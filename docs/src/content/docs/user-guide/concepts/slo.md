@@ -81,7 +81,7 @@ you can tell them apart in the downtime history.
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **Create SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
+| **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **New SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
 | **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime timeline, attribution, streaks. |
 | **System page, SLOs tab** (`/systems/<id>/slos`) | The system's objectives and their error budgets. **Add SLO** in the system's header menu creates one for the system. |
 

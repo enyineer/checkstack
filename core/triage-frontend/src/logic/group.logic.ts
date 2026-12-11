@@ -186,6 +186,35 @@ const TASK_KIND_LABEL: Readonly<Record<string, string>> = {
   automation_failed: "Automation failed",
 };
 
+/** The visible call to action of a task that links somewhere. */
+const TASK_ACTION_LABEL: Readonly<Record<string, string>> = {
+  follow_up: "Open system",
+  on_call: "Open system",
+  maintenance_soon: "Open maintenance",
+  maintenance_upcoming: "Open maintenance",
+  incident_needs_update: "Post an update",
+  automation_failed: "Open the failed run",
+};
+
+/**
+ * What a linked task card says it opens ("Open the failed run"), so the card
+ * reads as a way to fix the thing, not a dead box (UX critic M11). Pure.
+ */
+export function taskActionText({ kind }: { kind: string }): string {
+  return TASK_ACTION_LABEL[kind] ?? "Open";
+}
+
+/**
+ * Grid columns for the task strip: as many as there are tasks, at most three,
+ * so one task spans the row instead of leaving two empty cells (UX critic
+ * M11). Pure.
+ */
+export function taskGridColumns({ count }: { count: number }): string {
+  if (count <= 1) return "grid-cols-1";
+  if (count === 2) return "grid-cols-1 sm:grid-cols-2";
+  return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+}
+
 /** Strip order: follow-ups, then upcoming maintenance, then on-call, then the rest. */
 const TASK_KIND_ORDER: Readonly<Record<string, number>> = {
   follow_up: 0,

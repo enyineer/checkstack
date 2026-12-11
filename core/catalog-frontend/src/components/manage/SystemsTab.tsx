@@ -24,7 +24,7 @@ import {
   GitOpsSourceBadge,
   type ProvenanceLock,
 } from "@checkstack/gitops-frontend";
-import { Plus, Server, Pencil, Copy, Trash2, Trash } from "lucide-react";
+import { Server, Pencil, Copy, Trash2, Trash } from "lucide-react";
 import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
 import { AssignMenu } from "./AssignMenu";
@@ -48,7 +48,6 @@ export interface SystemsTabProps {
   systemGroupMap: Map<string, string[]>;
   /** systemId -> the environment ids it's attached to. */
   systemEnvMap: Map<string, string[]>;
-  onAddSystem: () => void;
   onCloneSystem: (system: System) => void;
   onEditSystem: (system: System) => void;
   onDeleteSystem: (id: string) => void;
@@ -68,7 +67,6 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     allEnvironments,
     systemGroupMap,
     systemEnvMap,
-    onAddSystem,
     onCloneSystem,
     onBulkDeleteSystems,
     onAddToGroup,
@@ -135,12 +133,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           {totalCount}
         </span>
       </h2>
-      {canCreate && (
-        <Button size="sm" onClick={onAddSystem}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add System
-        </Button>
-      )}
+      {/* "Add system" lives once, in the page header (UX critic M5). */}
     </div>
   );
 
@@ -277,18 +270,10 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           title="No systems yet"
           description="Systems are the things you monitor. Add one, then attach health checks, SLOs, maintenance windows and incident history to it."
           steps={[
-            "Click “Add System” to register your first service, host or job.",
-            "Group related systems so dashboards and on-call rotations stay tidy.",
-            "Wire health checks so a system's status reflects reality.",
+            "Add a system for each service, host or job you run.",
+            "Attach a health check so its status reflects reality.",
+            "Group related systems so dashboards stay tidy.",
           ]}
-          actions={
-            canCreate ? (
-              <Button onClick={onAddSystem}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add your first system
-              </Button>
-            ) : undefined
-          }
         />
       </div>
     );

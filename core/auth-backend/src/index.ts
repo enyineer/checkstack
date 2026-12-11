@@ -108,6 +108,7 @@ import { authHooks } from "./hooks";
 import { createOrphanSweepStore, sweepOrphanGrants } from "./orphan-grants";
 import { orphanGrantSweepJob, rateLimitPruneJob } from "./jobs";
 import { selfServiceUserCreationRefusal } from "./user-create-guard";
+import { changedAuthSettingKeys } from "./auth-settings-diff";
 
 // Periodic prune of expired `better_auth_rate_limit` rows. The limiter's
 // `consume()` operation never deletes, so the table grows one row per distinct
@@ -992,12 +993,20 @@ export default createBackendPlugin({
 
         // Initialize better-auth
         let currentFingerprint: string | undefined;
+        let currentSettings: AuthSettings | undefined;
+        /** Which top-level settings differ (for the reconcile log; never values). */
+        let lastChangedKeys: string[] = [];
         const rebuildLocal = async ({ force }: { force: boolean }) => {
           const settings = await loadAuthSettings();
           const fingerprint = fingerprintOf(settings);
           if (!force && fingerprint === currentFingerprint) return false;
+          lastChangedKeys = changedAuthSettingKeys({
+            before: currentSettings,
+            after: settings,
+          });
           auth = await initializeBetterAuth(settings);
           currentFingerprint = fingerprint;
+          currentSettings = settings;
           return true;
         };
         await rebuildLocal({ force: true });
@@ -1028,8 +1037,12 @@ export default createBackendPlugin({
         reconcileAuth = async () => {
           try {
             if (await rebuildLocal({ force: false })) {
+              // The reconcile reads THIS instance's database: the change came
+              // from another pod of the same deployment (or a settings write
+              // that bypassed reloadAuth), never from a parallel instance on
+              // another database (UX critic L14 read it as cross-instance).
               logger.info(
-                "Auth settings changed on another instance - reloaded.",
+                `Auth settings reloaded (${lastChangedKeys.join(", ") || "unknown"}).`,
               );
             }
           } catch (error) {

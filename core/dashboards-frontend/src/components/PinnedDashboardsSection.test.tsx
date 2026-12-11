@@ -113,6 +113,20 @@ describe("PinnedDashboardsSection", () => {
     );
   });
 
+  it("with no dashboard at all, points to Dashboards instead of Pin for everyone", () => {
+    // Regression (UX critic M2): a fresh install offered "Pin for everyone..."
+    // and "Add dashboard" with nothing to pin.
+    harness.hold([READ, HOME]);
+    harness.setQueryData({
+      "dashboards.getHomePins": { source: "none", dashboards: [], globalDashboards: [] },
+      "dashboards.listDashboards": { dashboards: [] },
+    });
+    const { getByText, queryByRole } = renderSection();
+    expect(getByText("No dashboards yet")).toBeTruthy();
+    expect(queryByRole("button", { name: "Pin for everyone…" })).toBeNull();
+    expect(queryByRole("button", { name: "Add dashboard" })).toBeNull();
+  });
+
   it("offers no empty state to a user who can open no dashboards", () => {
     harness.hold([]);
     harness.setQueryData({

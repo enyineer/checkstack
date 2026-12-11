@@ -184,9 +184,12 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@module-federation/vite": "1.16.15",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.0.0",
@@ -2065,6 +2068,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -3068,6 +3072,7 @@
       "version": "0.3.36",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",

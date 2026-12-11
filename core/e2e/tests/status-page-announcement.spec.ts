@@ -41,7 +41,7 @@ test.describe("status page - announcement block renders on the public bundle (#2
     await page.goto("/settings/announcements", { waitUntil: "domcontentloaded" });
     await expect(
       page
-        .getByRole("heading", { name: "Announcements", level: 2 })
+        .getByRole("heading", { name: "Announcements", level: 1 })
         .first(),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 

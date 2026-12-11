@@ -118,7 +118,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", { name: "Create system" }),
@@ -154,13 +154,13 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       .click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
     await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
     await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
     await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Report incident" }).click();
     // Covers the create round-trip; the 15s global is not enough under
     // parallel workers against the one shared backend.
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
@@ -182,10 +182,10 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     page,
   }) => {
     await page.goto("/maintenance", { waitUntil: "commit" });
-    await page.getByRole("button", { name: "Create maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
     await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
@@ -201,7 +201,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       label: "End Date & Time",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
     await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
@@ -342,7 +342,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
     const systemDialog = page.getByRole("dialog");
     await systemDialog.getByLabel("Name").fill(OFFPAGE_SYSTEM);
     await systemDialog
@@ -351,10 +351,10 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(systemDialog).toBeHidden({ timeout: NAV_TIMEOUT });
 
     await page.goto("/maintenance", { waitUntil: "commit" });
-    await page.getByRole("button", { name: "Create maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(OFFPAGE_WINDOW);
     await dialog.getByText(OFFPAGE_SYSTEM, { exact: true }).click();
@@ -369,7 +369,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       label: "End Date & Time",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
   });
 

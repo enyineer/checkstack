@@ -28,6 +28,7 @@ import {
 import { useFollowState } from "./FollowStates";
 import { FollowEnvironmentsSection } from "./FollowEnvironmentsSection";
 import { TeamFollowSection } from "./TeamFollowSection";
+import { NoChannelHint } from "./NoChannelHint";
 import type { FollowEnvironmentOption } from "./followEnvironments.logic";
 import { useFollowDetails } from "./followDetails";
 import {
@@ -179,6 +180,9 @@ function FollowButtonInner(props: FollowButtonProps) {
     }
     if (kind === "off" || kind === "inherited") {
       store(followEverythingSetting());
+      // Show what following now means (and, without a connected channel,
+      // that it only reaches the bell) instead of switching silently.
+      setOpen(true);
       return;
     }
     setOpen(true);
@@ -228,6 +232,10 @@ function FollowButtonInner(props: FollowButtonProps) {
         {action.hint && <p className="text-xs text-muted-foreground">{action.hint}</p>}
       </div>
 
+      {(kind === "following" || kind === "inherited") && (
+        <NoChannelHint onNavigate={() => setOpen(false)} />
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         {(state?.alertTypes.length ?? 0) > 0 && (
           <div className="px-4 py-3">
@@ -261,11 +269,12 @@ function FollowButtonInner(props: FollowButtonProps) {
                           variant="ghost"
                           className="h-6 shrink-0 px-1.5 text-xs"
                           aria-expanded={showDetails}
+                          aria-label={`Choose what about ${titleOf.get(t.alertTypeId) ?? t.alertTypeId}`}
                           onClick={() =>
                             setExpanded(expanded === t.alertTypeId ? undefined : t.alertTypeId)
                           }
                         >
-                          Options
+                          Choose
                           <ChevronDown
                             className={cn("size-3", showDetails && "rotate-180")}
                             aria-hidden

@@ -1,5 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { registerChapterRoutes } from "./test-route-gates";
 import { act, cleanup, render } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -89,6 +90,7 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
     });
     resetVerdictsForUser({ userId: undefined });
     resetVerdictsForUser({ userId: "u1" });
+    registerChapterRoutes({ chapters });
   });
 
   it("is a platform chapter in the tips namespace, ordered by step order", () => {
@@ -96,6 +98,7 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
     expect(firstSteps?.levels[0]?.steps.map((s) => s.id)).toEqual([
       "add-widget",
       "attach-gadget",
+      "enable-channel",
       "connect-channel",
     ]);
   });
@@ -117,6 +120,18 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
     const ids = await stepIds();
     expect(ids).toContain("add-widget");
     expect(ids).toContain("connect-channel");
+  });
+
+  it("a notification admin is first sent to turn a channel on (channels ship switched off)", async () => {
+    // Regression (UX critic H7): "Connect a notification channel" was a dead
+    // end on a fresh install, because every channel ships disabled.
+    harness.hold(["*"]);
+    expect(await stepIds()).toEqual([
+      "add-widget",
+      "attach-gadget",
+      "enable-channel",
+      "connect-channel",
+    ]);
   });
 
   it("no grant: only the personal step, so a viewer still has somewhere to start", async () => {

@@ -46,7 +46,7 @@ test.describe("Script Packages settings", () => {
     // PageLayout renders the page title as an <h2>. The title ("Script
     // packages") differs from the nav label ("Script packages").
     await expect(
-      page.getByRole("heading", { name: "Script packages", level: 2 }),
+      page.getByRole("heading", { name: "Script packages", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // The install-state card is always present.
@@ -138,7 +138,7 @@ test.describe("Script Sandbox settings", () => {
     // The sandbox is the "Sandbox" section of the Script packages settings
     // page: the page title is the <h2>, the section is the selected tab.
     await expect(
-      page.getByRole("heading", { name: "Script packages", level: 2 }),
+      page.getByRole("heading", { name: "Script packages", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("tab", { name: "Sandbox", exact: true }),

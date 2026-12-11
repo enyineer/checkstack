@@ -4,6 +4,8 @@ import {
   hasConfigFields,
   layoutIssuesByBlock,
   schemaWithoutKeys,
+  previewSource,
+  withWidgetDefaults,
 } from "./widget-config.logic";
 
 const schema = {
@@ -54,5 +56,63 @@ describe("layoutIssuesByBlock", () => {
       b0: { [BLOCK_ERROR_KEY]: "Unknown widget type" },
     });
     expect(unmapped).toEqual(["Title is too long", "Gone"]);
+  });
+});
+
+describe("withWidgetDefaults (UX critic M8: no false unsaved changes)", () => {
+  const incidents = {
+    type: "object",
+    properties: {
+      limit: { type: "number", default: 5 },
+      showUpdates: { type: "boolean", default: true },
+    },
+  } as const;
+  const schemaOf = (type: string) => (type === "incidents" ? incidents : undefined);
+
+  test("fills the defaults the config form would add on mount", () => {
+    const config: Record<string, unknown> = { limit: 3 };
+    const [block] = withWidgetDefaults({
+      blocks: [{ id: "b", type: "incidents", config }],
+      schemaOf,
+    });
+    expect(block?.config).toEqual({ limit: 3, showUpdates: true });
+  });
+
+  test("keeps a complete block and an unknown widget as they are", () => {
+    const complete = { id: "c", type: "incidents", config: { limit: 3, showUpdates: false } };
+    const unknown = { id: "u", type: "other", config: { a: 1 } };
+    const [a, b] = withWidgetDefaults({ blocks: [complete, unknown], schemaOf });
+    expect(a).toBe(complete);
+    expect(b).toBe(unknown);
+  });
+});
+
+describe("previewSource (UX critic M8: real data in the preview)", () => {
+  const saved = { id: "b", type: "t", config: { limit: 5 } };
+  test("config-rendered widgets always preview from config", () => {
+    expect(
+      previewSource({ block: saved, saved, resolved: false, previewFromConfig: true }),
+    ).toBe("config");
+  });
+  test("an unchanged block shows the resolved draft data", () => {
+    expect(
+      previewSource({ block: { ...saved }, saved, resolved: true, previewFromConfig: false }),
+    ).toBe("resolved");
+    expect(
+      previewSource({ block: saved, saved, resolved: false, previewFromConfig: false }),
+    ).toBe("loading");
+  });
+  test("an edited or new block asks for a save", () => {
+    expect(
+      previewSource({
+        block: { ...saved, config: { limit: 3 } },
+        saved,
+        resolved: true,
+        previewFromConfig: false,
+      }),
+    ).toBe("unsaved");
+    expect(
+      previewSource({ block: saved, saved: undefined, resolved: false, previewFromConfig: false }),
+    ).toBe("unsaved");
   });
 });

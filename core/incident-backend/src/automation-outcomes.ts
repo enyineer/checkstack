@@ -139,7 +139,8 @@ export function createIncidentOpenedOutcome(): DefinedOutcome {
     id: INCIDENT_OUTCOME_IDS.opened,
     label: "Incident opened",
     description:
-      "Fires when a new incident is created (declared, opened, reported) for a system, optionally only at or above a severity.",
+      "Fires when a new incident is created for a system, optionally only at or above a severity.",
+    keywords: ["declared", "opened", "reported"],
     icon: "Siren",
     params: new Versioned({ version: 1, schema: incidentSeverityParamsSchema }),
     matches: ({ changed, params }) => isIncidentOpened({ changed, params }),
@@ -157,7 +158,8 @@ export function createIncidentOpenOutcome(
     conditionLabel: "System has an open incident",
     conditionOnly: true,
     description:
-      "Condition: an unresolved (ongoing, active) incident affects the system, at or above a severity.",
+      "Condition: an unresolved incident affects the system, at or above a severity.",
+    keywords: ["ongoing", "active"],
     icon: "CircleAlert",
     params: new Versioned({ version: 1, schema: incidentSeverityParamsSchema }),
     holds: ({ state, params }) => isOpenIncident({ state, params }),
@@ -177,7 +179,8 @@ export function createIncidentResolvedOutcome(): DefinedOutcome {
     id: INCIDENT_OUTCOME_IDS.resolved,
     label: "Incident resolved",
     description:
-      "Fires when an incident affecting the system is resolved (closed, fixed, over).",
+      "Fires when an incident affecting the system is resolved.",
+    keywords: ["closed", "fixed", "over"],
     icon: "CircleCheck",
     holds: ({ state }) => state.status === "resolved",
   });

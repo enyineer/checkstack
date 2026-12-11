@@ -40,7 +40,43 @@ export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   "Okta",
   "Cloudflare",
   "Grafana",
+  "Enterprise",
+  "Markdown",
+  "I",
 ]);
+
+/**
+ * Page names that keep their capital inside button and link text ("Go to
+ * Systems", "Hide from your Home"): they name a place in the navigation.
+ */
+export const PAGE_NAMES: ReadonlySet<string> = new Set([
+  "Home",
+  "Systems",
+  "Incidents",
+  "Signals",
+  "Artifacts",
+  "Applications",
+  "Analyze",
+]);
+
+/** A short JSX text node: `>Add Group<` or `>Back to All History {count}<`. */
+const JSX_TEXT_PATTERN =
+  />\s*([A-Z][A-Za-z0-9]*(?: [A-Za-z0-9()&]+){1,5})\s*(?:\{[^}]*\}\s*)?</g;
+
+/**
+ * Title Case text in JSX: button labels, headings and links written inline
+ * ("Add Group", "Loaded Plugins"), which the label scan above cannot see.
+ * Page names stay capitalised (UX critic L1).
+ */
+export function findTitleCaseJsxText({ source }: { source: string }): string[] {
+  const found: string[] = [];
+  for (const match of source.matchAll(JSX_TEXT_PATTERN)) {
+    const text = (match[1] ?? "").trim();
+    const sentence = toSentenceCase({ label: text, keep: PAGE_NAMES });
+    if (sentence !== text) found.push(text);
+  }
+  return found;
+}
 
 const LABEL_PATTERN =
   /(?:\b(?:displayName|label|title)|"x-chart-label")\s*(?:\??:|=)\s*"([A-Z][A-Za-z0-9]*(?: [A-Za-z0-9()/&.,+-]+)+)"/g;
@@ -102,11 +138,18 @@ export function findTitleCaseLabels({ source }: { source: string }): string[] {
 }
 
 /** Lower-case every word after the first unless it is an acronym, camelCase or a proper noun. */
-export function toSentenceCase({ label }: { label: string }): string {
+export function toSentenceCase({
+  label,
+  keep,
+}: {
+  label: string;
+  /** Extra words that keep their capital (page names in JSX text). */
+  keep?: ReadonlySet<string>;
+}): string {
   const [first = "", ...rest] = label.split(" ");
   const words = rest.map((word) => {
     const core = trimNonAlphanumeric({ word });
-    if (core === "" || PROPER_NOUNS.has(core)) return word;
+    if (core === "" || PROPER_NOUNS.has(core) || keep?.has(core)) return word;
     if (/[A-Z]/.test(core.slice(1))) return word;
     if (core.length > 1 && core === core.toUpperCase()) return word;
     const index = word.indexOf(core);

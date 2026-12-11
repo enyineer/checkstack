@@ -21,7 +21,7 @@ In the sidebar, open **Incidents** (`/incidents`). The page lists every incident
    - **Description** - the long-form context: what is broken, who reported it, anything reproducible.
    - **Severity** - pick one of Informational (stored as `minor`), Major, or Critical. Severity is informational; it does not change Checkstack's behaviour.
    - **Affected systems** - tick every system this incident touches. At least one is required. The list is scoped to systems you can read.
-3. Click **Create**.
+3. Click **Report incident**.
 
 The incident lands with status `investigating` and appears in the list.
 

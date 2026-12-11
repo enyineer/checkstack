@@ -31,7 +31,7 @@ Use this when something is broken right now and you want to stop the noise immed
 1. Open the **Incidents** page and click **Report incident** (or open the existing incident if one is already open and edit it).
 2. In the dialog, tick the **Affected systems** that should fall silent.
 3. Tick **Suppress notifications**.
-4. Click **Create** (or **Update**).
+4. Click **Report incident** (or **Save changes**).
 
 The suppression is active as long as the incident is active - any status that is NOT `resolved` qualifies (`investigating`, `identified`, `fixing`, `monitoring`). Resolving the incident, switching suppression off or removing a system ends the silence for those systems: problems still open get one "still open" message.
 
@@ -53,10 +53,10 @@ The full operator walkthrough is [Open and resolve an incident](/checkstack/user
 
 Use this when you know a disruption is coming and want to pre-arm the silencing.
 
-1. Open the **Maintenance** page and click **Create maintenance**.
+1. Open the **Maintenance** page and click **Schedule maintenance**.
 2. Set the start and end times, attach the affected systems.
 3. Tick **Suppress notifications**.
-4. Click **Create**.
+4. Click **Schedule maintenance**.
 
 > [!NOTE]
 > Suppression on a maintenance kicks in only when the maintenance transitions to `in_progress`. A `scheduled` maintenance (waiting to start) or a `completed` one (already ended) does not silence anything. Checkstack auto-transitions at the start and end times.

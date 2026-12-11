@@ -85,6 +85,9 @@ export function toOutcomeInfo({
     qualifiedId: outcome.qualifiedId,
     label: resolveText(outcome.label),
     description: resolveOptionalText(outcome.description),
+    ...(outcome.keywords && outcome.keywords.length > 0
+      ? { keywords: [...outcome.keywords] }
+      : {}),
     conditionLabel:
       state?.conditionLabel === undefined ? undefined : resolveText(state.conditionLabel),
     domain: outcome.domain,

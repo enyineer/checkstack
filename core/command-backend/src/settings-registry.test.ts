@@ -127,7 +127,7 @@ describe("findVisibleSettings", () => {
     });
     expect(found.map((p) => p.id)).toEqual(["secrets"]);
     expect(found[0].path).toBe("/settings/secrets");
-    expect(found[0].breadcrumb).toBe("Settings / Organization / Secrets");
+    expect(found[0].breadcrumb).toBe("Settings > Organization > Secrets");
     expect(found[0].sections.map((s) => [s.id, s.path, s.tools])).toEqual([
       [
         "list",
@@ -305,7 +305,7 @@ describe("settingsSearchResults", () => {
       type: "setting",
       category: "Settings",
       route: "/settings/secrets/list#field-rotate-every-days",
-      subtitle: "Settings / Organization / Secrets / Secrets > Rotation interval",
+      subtitle: "Settings > Organization > Secrets > Secrets > Rotation interval",
     });
   });
 });

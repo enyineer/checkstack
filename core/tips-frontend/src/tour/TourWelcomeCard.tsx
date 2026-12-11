@@ -1,6 +1,7 @@
 import { resolveText } from "@checkstack/common";
 import { useMemo } from "react";
 import { chapterPromise, pickWelcomeChapters } from "@checkstack/tips-common";
+import { useAnyModalOpen } from "@checkstack/ui";
 import { TourWelcomeCardView } from "./TourWelcomeCardView";
 import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
@@ -29,7 +30,11 @@ export function TourWelcomeCard(): React.ReactElement | null {
       ),
     [model.usable, model.completed],
   );
+  // First-run prompts come one at a time: the card waits while a modal (the
+  // usage-sharing consent on a first sign-in) is open.
+  const modalOpen = useAnyModalOpen();
   if (
+    modalOpen ||
     !model.ready ||
     model.baselineTaken ||
     model.welcomeDismissed ||
@@ -41,7 +46,7 @@ export function TourWelcomeCard(): React.ReactElement | null {
     <div className="mb-6">
       <TourWelcomeCardView
         chapters={cards}
-        onShow={({ chapterId }) => actions.open({ chapterId })}
+        onShow={({ chapterId }) => actions.open({ chapterId, keepWelcome: true })}
         onFullTour={() => actions.open()}
         onNotNow={actions.dismissWelcome}
       />

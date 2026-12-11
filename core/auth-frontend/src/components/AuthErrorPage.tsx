@@ -54,7 +54,7 @@ export const AuthErrorPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle>{chrome.heading}</CardTitle>
+          <CardTitle as="h1">{chrome.heading}</CardTitle>
           <CardDescription>{chrome.description}</CardDescription>
         </CardHeader>
         <CardContent>

@@ -2640,7 +2640,7 @@ export interface CheckstackClient {
      */
     updateObjective: InferClient<typeof SloApi>["updateObjective"];
   };
-  statuspage: Omit<InferClient<typeof StatusPageApi>, "createStatusPage" | "deleteStatusPage" | "deleteStatusPageSubscriber" | "getPublishedIncident" | "getPublishedMaintenance" | "getPublishedStatusPage" | "getStatusPage" | "listStatusPageSubscribers" | "listStatusPages" | "listSystemReferences" | "listWidgetTypes" | "publishStatusPage" | "removeCustomDomain" | "resolvePublicMentions" | "setCustomDomain" | "subscribeToStatusPage" | "unpublishStatusPage" | "unsubscribeFromStatusPage" | "updateStatusPage" | "verifyCustomDomain" | "verifyStatusPageSubscription"> & {
+  statuspage: Omit<InferClient<typeof StatusPageApi>, "createStatusPage" | "deleteStatusPage" | "deleteStatusPageSubscriber" | "getPublishedIncident" | "getPublishedMaintenance" | "getPublishedStatusPage" | "getStatusPage" | "listStatusPageSubscribers" | "listStatusPages" | "listSystemReferences" | "listWidgetTypes" | "previewStatusPage" | "publishStatusPage" | "removeCustomDomain" | "resolvePublicMentions" | "setCustomDomain" | "subscribeToStatusPage" | "unpublishStatusPage" | "unsubscribeFromStatusPage" | "updateStatusPage" | "verifyCustomDomain" | "verifyStatusPageSubscription"> & {
     /**
      * Create a status page as a draft.
      * Side effects: Creates the page and writes an owning-team grant for the creator's team.
@@ -2688,6 +2688,10 @@ export interface CheckstackClient {
      * List the widget types available for status page layouts on this instance: each type's id, what it shows, its config as JSON Schema (configSchema), its defaults, a complete exampleConfig and the….
      */
     listWidgetTypes: InferClient<typeof StatusPageApi>["listWidgetTypes"];
+    /**
+     * Preview a status page's saved draft with real data: every block of the draft layout resolved exactly as the published page would show it (public-safe data only), before you publish.
+     */
+    previewStatusPage: InferClient<typeof StatusPageApi>["previewStatusPage"];
     /**
      * Publish the draft layout as the live status page.
      * Side effects: Snapshots the draft layout as the published layout and stamps the publish time. Emits the `statuspage.page.published` hook with every resource the page now exposes, and refreshes cached system references.

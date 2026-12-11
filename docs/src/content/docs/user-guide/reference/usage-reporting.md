@@ -18,7 +18,7 @@ Usage reporting is an opt-in feature that sends anonymous product usage data to 
 
 ## Levels
 
-The levels are cumulative. Each one includes everything the previous one sends.
+The levels are cumulative. Each one includes everything the previous one sends. You pick one level; the levels it includes show a muted check and "Included in" the chosen level, so the cards read as one choice, not as separate checkboxes.
 
 | Level | What it adds |
 |-------|--------------|

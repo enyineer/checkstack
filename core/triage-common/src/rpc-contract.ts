@@ -49,7 +49,9 @@ const ISSUES_ACCESS_NOTE =
   "Each issue source is gated separately: a caller holding the source's global " +
   "read rule (or a service caller) sees every system it reports; a user or " +
   "application without it sees only the systems (or streams) its team grants " +
-  "allow on the source's resource type; anyone else sees nothing from that " +
+  "allow on the source's resource type (a source whose issues are all elsewhere " +
+  "still counts as checked when such a caller holds a grant on any object of " +
+  "its type); anyone else sees nothing from that " +
   "source, which is then listed in inaccessibleSources instead of read as clear. " +
   "Every issue is also intersected with the systems the caller may read. An " +
   "anonymous visitor (the Anonymous role must hold the issues rule) gets the " +

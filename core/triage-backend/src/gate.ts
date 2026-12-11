@@ -67,6 +67,20 @@ export interface SystemAccessResolver {
     action: "read" | "operate" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
+  /**
+   * Whether a non-global principal holds a team grant (direct, or inherited
+   * through a parent system) on ANY object of `resourceType`. A source whose
+   * current issues are all on objects the principal cannot see is still
+   * readable for them (their own objects are simply clear), so it must not be
+   * reported as "not visible to you". Optional: without it, such a source
+   * counts as inaccessible (the conservative old behaviour).
+   */
+  hasAnyAccess?(args: {
+    userId: string;
+    userType: "user" | "application";
+    resourceType: string;
+    action: "read" | "operate" | "manage";
+  }): Promise<boolean>;
 }
 
 /** A {@link SystemAccessResolver} backed by auth's S2S `listAccessibleObjectIds`. */
@@ -91,6 +105,16 @@ export function createSystemAccessResolver(
         action,
         hasGlobalAccess,
       }),
+    hasAnyAccess: async ({ userId, userType, resourceType, action }) => {
+      const scope = await authClient.resolveReadScope({
+        userId,
+        userType,
+        objectType: resourceType,
+        action,
+        hasGlobalAccess: false,
+      });
+      return scope.kind === "all" || scope.ids.length > 0;
+    },
   };
 }
 
@@ -121,8 +145,9 @@ const gateIdOf = (draft: TriageIssueDraft): string =>
  *   draft is visible.
  * - A user / application without it: only drafts whose gate id (`gateResourceId`
  *   or `systemId`) its team grants allow on the source's resource type. The
- *   source counts as accessible iff at least one draft survives, or it reported
- *   nothing at all (nothing to hide).
+ *   source counts as accessible iff at least one draft survives, it reported
+ *   nothing at all (nothing to hide), or the principal holds a team grant on
+ *   any object of the type (`hasAnyAccess`: their own objects are clear).
  * - Anyone else (the guest without the source's rule, a service without the
  *   wildcard): nothing, and the source is inaccessible. The guest never gets a
  *   team lookup.
@@ -187,7 +212,44 @@ export async function gateSources({
     );
   }
 
-  return inputs.map((input): GateResult => {
+  const filtered = inputs.map((input) => {
+    const allowed = accessibleByType.get(typeOf(input)) ?? new Set<string>();
+    return input.drafts.filter((d) => allowed.has(gateIdOf(d)));
+  });
+
+  // A team source whose issues are all on objects the principal cannot see is
+  // still READABLE when they hold a grant on any object of its type: their
+  // own objects are clear. Ask once per such type (a team-only user saw
+  // "not visible to you: Health checks" next to their own team's checks).
+  const anyAccessByType = new Map<string, boolean>();
+  const hasAnyAccess = resolver.hasAnyAccess?.bind(resolver);
+  if (isTeamCapable && hasAnyAccess) {
+    const types = new Set<string>();
+    for (const [index, input] of inputs.entries()) {
+      if (
+        verdict.get(input.sourceId) === "team" &&
+        input.drafts.length > 0 &&
+        filtered[index].length === 0
+      ) {
+        types.add(typeOf(input));
+      }
+    }
+    await Promise.all(
+      [...types].map(async (resourceType) => {
+        anyAccessByType.set(
+          resourceType,
+          await hasAnyAccess({
+            userId: principal.id,
+            userType: principal.type === "user" ? "user" : "application",
+            resourceType,
+            action: "read",
+          }),
+        );
+      }),
+    );
+  }
+
+  return inputs.map((input, index): GateResult => {
     const mode = verdict.get(input.sourceId);
     if (mode === "global") {
       return { sourceId: input.sourceId, accessible: true, drafts: input.drafts };
@@ -199,9 +261,13 @@ export async function gateSources({
       // Globally clear: nothing to report and nothing to hide.
       return { sourceId: input.sourceId, accessible: true, drafts: [] };
     }
-    const allowed = accessibleByType.get(typeOf(input)) ?? new Set<string>();
-    const drafts = input.drafts.filter((d) => allowed.has(gateIdOf(d)));
-    return { sourceId: input.sourceId, accessible: drafts.length > 0, drafts };
+    const drafts = filtered[index];
+    return {
+      sourceId: input.sourceId,
+      accessible:
+        drafts.length > 0 || anyAccessByType.get(typeOf(input)) === true,
+      drafts,
+    };
   });
 }
 

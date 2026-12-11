@@ -133,7 +133,7 @@ export const SloEditor: React.FC<Props> = ({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
-            {objective ? "Edit SLO objective" : "Create SLO objective"}
+            {objective ? "Edit SLO" : "New SLO"}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {objective

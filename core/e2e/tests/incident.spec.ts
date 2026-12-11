@@ -91,7 +91,7 @@ test.describe("incidents", () => {
     // The create dialog opens.
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
 
     // Provide a title but select NO system, then attempt to create. (We do not
@@ -100,14 +100,14 @@ test.describe("incidents", () => {
     // purely from having zero systems *selected*, independent of how many
     // exist.)
     await dialog.getByLabel("Title").fill(`Premature incident-${NS}`);
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Report incident" }).click();
 
     // Validation now surfaces as an inline error and the dialog stays open.
     await expect(
       page.getByText("At least one system must be selected"),
     ).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
 
     // The form is dirty (title filled), so Cancel opens the discard-confirm
@@ -120,7 +120,7 @@ test.describe("incidents", () => {
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
     await expect(
-      page.getByRole("dialog", { name: "Create incident" }),
+      page.getByRole("dialog", { name: "Report incident" }),
     ).toBeHidden();
   });
 
@@ -165,7 +165,7 @@ test.describe("incidents", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create incident" }),
+      dialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
@@ -175,11 +175,17 @@ test.describe("incidents", () => {
     await dialog.getByText(SYSTEM_NAME).click();
     await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Report incident" }).click();
     await expect(dialog).toBeHidden();
 
-    // The incident is now in the table with an "Investigating" status badge
-    // (the default status for a freshly reported incident).
+    // A new incident opens on its own page, where updates are posted.
+    await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
+
+    // It is in the table with an "Investigating" status badge (the default
+    // status for a freshly reported incident).
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
     const row = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
     await expect(row).toBeVisible();
     await expect(row.getByText("Investigating")).toBeVisible();

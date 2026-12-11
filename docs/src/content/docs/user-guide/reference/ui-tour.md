@@ -107,7 +107,7 @@ The page for a single incident (`/incidents/<id>`). From here you write timeline
 
 ### Maintenance
 
-Lists past and scheduled maintenance windows (`/maintenance`). If you can manage maintenance, **Create maintenance** adds a window with a start/end time, a set of affected systems, and optional `suppressNotifications` to keep the window quiet. Each window has its own page (`/maintenance/<id>`) to edit dates, change affected systems, and post updates. A system's maintenance history is on its **Incidents** tab.
+Lists past and scheduled maintenance windows (`/maintenance`). If you can manage maintenance, **Schedule maintenance** adds a window with a start/end time, a set of affected systems, and optional `suppressNotifications` to keep the window quiet. Each window has its own page (`/maintenance/<id>`) to edit dates, change affected systems, and post updates. A system's maintenance history is on its **Incidents** tab.
 
 ### Status pages
 

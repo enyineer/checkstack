@@ -36,8 +36,8 @@ describe("summaryCounts", () => {
   });
 
   it("names the healthy count only when it is known", () => {
-    expect(healthyCountText({ count: 18 })).toBe("18 healthy");
-    expect(healthyCountText({ count: 0 })).toBe("0 healthy");
+    expect(healthyCountText({ count: 18 })).toBe("18 up");
+    expect(healthyCountText({ count: 0 })).toBe("0 up");
     expect(healthyCountText({ count: null })).toBeNull();
   });
 });

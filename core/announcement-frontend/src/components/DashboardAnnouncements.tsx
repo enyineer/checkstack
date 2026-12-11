@@ -112,11 +112,33 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
 }
 
 /**
+ * The announcements shown as cards. On Home the banner already shows "both"
+ * announcements at the top of every page, so Home lists only the
+ * dashboard-only ones: one announcement, one placement (UX critic L9). Pure.
+ */
+export function selectCardAnnouncements<T extends { displayMode: string }>({
+  announcements,
+  skipShownAsBanner,
+}: {
+  announcements: readonly T[];
+  skipShownAsBanner: boolean;
+}): T[] {
+  return announcements.filter(
+    (a) =>
+      a.displayMode === "dashboard" ||
+      (a.displayMode === "both" && !skipShownAsBanner),
+  );
+}
+
+/**
  * Dashboard announcement section.
  * Renders inside the Overview section as compact, expandable cards.
  * Only shows when there are active dashboard-mode announcements.
  */
-export const DashboardAnnouncements: React.FC = () => {
+export const DashboardAnnouncements: React.FC<{
+  /** Leave out announcements the banner shows (Home: the banner is above). */
+  skipShownAsBanner?: boolean;
+}> = ({ skipShownAsBanner = false }) => {
   const { isLowPower } = usePerformance();
   const announcementClient = usePluginClient(AnnouncementApi);
 
@@ -130,10 +152,11 @@ export const DashboardAnnouncements: React.FC = () => {
   const dashboardAnnouncements = React.useMemo(() => {
     if (!data?.announcements) return [];
 
-    return data.announcements.filter(
-      (a) => a.displayMode === "dashboard" || a.displayMode === "both",
-    );
-  }, [data?.announcements]);
+    return selectCardAnnouncements({
+      announcements: data.announcements,
+      skipShownAsBanner,
+    });
+  }, [data?.announcements, skipShownAsBanner]);
 
   if (isLoading || dashboardAnnouncements.length === 0) {
     return <></>;

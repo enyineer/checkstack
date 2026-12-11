@@ -23,4 +23,13 @@ describe("scrimStack", () => {
     expect(stack.version()).toBe(before + 2);
     expect(stack.isTinted("a")).toBe(false);
   });
+
+  it("reports whether any modal is open", () => {
+    const stack = createScrimStack();
+    expect(stack.hasOpen()).toBe(false);
+    const close = stack.register("a");
+    expect(stack.hasOpen()).toBe(true);
+    close();
+    expect(stack.hasOpen()).toBe(false);
+  });
 });

@@ -958,3 +958,44 @@ describe("listWidgetTypes", () => {
     expect(text?.resourceFields).toEqual([]);
   });
 });
+
+describe("resolveDraftPreview (UX critic M8: preview with real data)", () => {
+  test("resolves the DRAFT layout, unpublished or not", async () => {
+    const svc = service({
+      row: row({
+        publishedLayout: null,
+        draftLayout: [{ id: "d1", type: "test.ok", config: {} }],
+      }),
+      widgets: [widget({ id: "ok" })],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1" });
+    expect(preview?.blocks).toEqual([
+      { id: "d1", type: "test.ok", data: { value: "ok" } },
+    ]);
+  });
+
+  test("a failing widget degrades to data null, an unknown one is skipped", async () => {
+    const svc = service({
+      row: row({
+        draftLayout: [
+          { id: "bad", type: "test.bad", config: {} },
+          { id: "gone", type: "test.gone", config: {} },
+        ],
+      }),
+      widgets: [
+        widget({
+          id: "bad",
+          resolvePublic: async () => {
+            throw new Error("boom");
+          },
+        }),
+      ],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1" });
+    expect(preview?.blocks).toEqual([{ id: "bad", type: "test.bad", data: null }]);
+  });
+
+  test("returns null for a missing page", async () => {
+    expect(await service({}).resolveDraftPreview({ id: "nope" })).toBeNull();
+  });
+});

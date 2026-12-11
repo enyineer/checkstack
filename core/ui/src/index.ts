@@ -46,6 +46,7 @@ export * from "./components/PluginConfigForm";
 export * from "./components/Toast";
 export * from "./components/ToastProvider";
 export * from "./components/Dialog";
+export { useAnyModalOpen } from "./components/scrimStack";
 export * from "./components/Badge";
 export * from "./components/Accordion";
 export * from "./components/Tabs";
@@ -128,4 +129,4 @@ export {
   type PorcelainPalette,
   type PorcelainTheme,
 } from "./tokens/porcelain";
-export { contrastRatio } from "./tokens/color";
+export { contrastRatio, hexToHslTriple, hslTripleToHex } from "./tokens/color";

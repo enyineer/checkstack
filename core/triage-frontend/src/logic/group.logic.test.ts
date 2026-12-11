@@ -13,6 +13,8 @@ import {
   summaryText,
   systemNameMap,
   orderTasks,
+  taskActionText,
+  taskGridColumns,
   taskKindText,
 } from "./group.logic";
 
@@ -309,5 +311,18 @@ describe("upcoming maintenance label", () => {
         ],
       }).map((t) => t.id),
     ).toEqual(["s", "u", "o"]);
+  });
+});
+
+describe("task strip layout (UX critic M11)", () => {
+  it("lets one task span the row and caps at three columns", () => {
+    expect(taskGridColumns({ count: 1 })).toBe("grid-cols-1");
+    expect(taskGridColumns({ count: 2 })).toBe("grid-cols-1 sm:grid-cols-2");
+    expect(taskGridColumns({ count: 5 })).toBe("grid-cols-1 sm:grid-cols-2 lg:grid-cols-3");
+  });
+
+  it("names what a linked task opens", () => {
+    expect(taskActionText({ kind: "automation_failed" })).toBe("Open the failed run");
+    expect(taskActionText({ kind: "something_new" })).toBe("Open");
   });
 });

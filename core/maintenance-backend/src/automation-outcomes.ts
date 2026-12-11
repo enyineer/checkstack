@@ -68,7 +68,8 @@ export function createMaintenanceStartsOutcome(
     label: "Maintenance starts",
     conditionLabel: "System is in maintenance",
     description:
-      "Fires when a planned maintenance window for the system begins (in progress, downtime window, scheduled work). As a condition, checks whether the system is in maintenance right now.",
+      "Fires when a planned maintenance window for the system begins. As a condition, checks whether the system is in maintenance right now.",
+    keywords: ["in progress", "downtime window", "scheduled work"],
     icon: "Wrench",
     holds: ({ state }) => state.status === "in_progress",
     instancesFor: ({ systemIds }) =>
@@ -88,7 +89,8 @@ export function createMaintenanceEndsOutcome(): DefinedOutcome {
     id: MAINTENANCE_OUTCOME_IDS.ends,
     label: "Maintenance ends",
     description:
-      "Fires when a maintenance window for the system is completed (finished, closed, back from maintenance).",
+      "Fires when a maintenance window for the system is completed.",
+    keywords: ["finished", "closed", "back from maintenance"],
     icon: "CalendarCheck",
     holds: ({ state }) => state.status === "completed",
   });

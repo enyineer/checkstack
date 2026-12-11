@@ -11,7 +11,7 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
  *     including the prerequisite catalog system, so parallel specs never collide.
  *   - Asserts ONLY on its own namespaced rows; no global empty-state or global
  *     listing-count assertions (those would race other specs).
- *   - Opens the editor via the always-present toolbar "Create maintenance"
+ *   - Opens the editor via the always-present toolbar "Schedule maintenance"
  *     button, never an empty-state-only CTA.
  *
  * Tests within this file still run SERIALLY on one worker (system -> create ->
@@ -77,10 +77,8 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The shared DB may already contain systems from sibling specs, so the
-    // "Add your first system" empty-state CTA may be absent. Use the
-    // always-present toolbar "Add System" button instead.
-    await page.getByRole("button", { name: "Add System" }).click();
+    // The page header's "Add system" is the one create entry point.
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
@@ -140,20 +138,20 @@ test.describe("maintenance windows", () => {
 
     // Open the editor from the always-present toolbar action (the shared DB may
     // be non-empty, so the empty-state CTA may not be present).
-    await page.getByRole("button", { name: "Create maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible();
 
     // 1. Title required: submit with everything blank.
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
     await expect(page.getByText("Title is required")).toBeVisible();
 
     // 2. System required: provide a title but pick no system.
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
     await expect(
       page.getByText("At least one system must be selected"),
     ).toBeVisible();
@@ -169,14 +167,14 @@ test.describe("maintenance windows", () => {
     await fillDateTime({ page, label: "Start Date & Time", date: start });
     await fillDateTime({ page, label: "End Date & Time", date: endBeforeStart });
 
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
     await expect(
       page.getByText("End date must be after start date"),
     ).toBeVisible();
 
     // Editor stays open after a validation failure.
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible();
 
     // The form is dirty (title, system and dates set), so Cancel opens the
@@ -188,7 +186,7 @@ test.describe("maintenance windows", () => {
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
     await expect(
-      page.getByRole("dialog", { name: "Create maintenance" }),
+      page.getByRole("dialog", { name: "Schedule maintenance" }),
     ).toBeHidden();
   });
 
@@ -199,11 +197,11 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "Create maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
@@ -216,10 +214,10 @@ test.describe("maintenance windows", () => {
     await fillDateTime({ page, label: "Start Date & Time", date: start });
     await fillDateTime({ page, label: "End Date & Time", date: end });
 
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
 
     await expect(
-      dialog.getByRole("heading", { name: "Create maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeHidden({ timeout: 30_000 });
 
     // The new window shows in the list with its title and system.

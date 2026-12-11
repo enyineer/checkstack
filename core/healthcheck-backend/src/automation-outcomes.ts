@@ -240,7 +240,8 @@ export function createSystemBecomesUnhealthyOutcome(
     label: "System becomes unhealthy",
     conditionLabel: "System is unhealthy",
     description:
-      "Fires when a system's health checks report it unhealthy (down, failing, outage). Turn on includeDegraded to also fire when it becomes degraded.",
+      "Fires when a system's health checks report it unhealthy. It can also fire when the system becomes degraded.",
+    keywords: ["down", "failing", "outage"],
     icon: "HeartCrack",
     params: new Versioned({
       version: 1,
@@ -266,7 +267,8 @@ export function createSystemBecomesDegradedOutcome(
     label: "System becomes degraded",
     conditionLabel: "System is degraded",
     description:
-      "Fires when a system's health checks report it degraded (partially failing, slow or flaky) but not fully down.",
+      "Fires when a system's health checks report it degraded but not fully down.",
+    keywords: ["partially failing", "slow", "flaky"],
     icon: "TriangleAlert",
     holds: ({ state }) => state.status === "degraded",
     heldSince: ({ entityId, state }) =>
@@ -284,7 +286,8 @@ export function createSystemRecoversOutcome(
     label: "System recovers",
     conditionLabel: "System is healthy",
     description:
-      "Fires when a system that was unhealthy or degraded is healthy again (recovered, back up, all checks passing).",
+      "Fires when a system that was unhealthy or degraded is healthy again.",
+    keywords: ["recovered", "back up", "all checks passing"],
     icon: "HeartPulse",
     holds: ({ state }) => state.status === "healthy",
     heldSince: ({ entityId, state }) =>

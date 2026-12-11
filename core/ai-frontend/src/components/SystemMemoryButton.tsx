@@ -51,7 +51,7 @@ export function SystemMemoryButton({
         onClick={() => setOpen(true)}
       >
         <Brain className="mr-2 h-4 w-4" />
-        Assistant Memories
+        Assistant memories
       </Button>
 
       <Sheet open={open} onOpenChange={setOpen}>

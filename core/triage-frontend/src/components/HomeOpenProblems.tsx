@@ -34,7 +34,9 @@ export const HomeOpenProblems: React.FC<{
       {...(environmentId ? { environmentId } : {})}
       limit={HOME_PROBLEMS_LIMIT}
       emptyTitle="No open problems"
-      emptyDescription="Nothing you can see is failing right now."
+      // Home already states the overall verdict once; a second large
+      // "nothing" box read as noise (UX critic M2).
+      emptyVariant="line"
     />
   </section>
 );
