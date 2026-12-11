@@ -1,11 +1,14 @@
 import { z } from "zod";
+import { defineFieldKind, defineForm, field } from "@checkstack/common";
+import { anomalySensitivityField } from "./sensitivity";
 
-export const AnomalyDirectionSchema = z.enum([
+export const ANOMALY_DIRECTIONS = [
   "higher-is-better",
   "lower-is-better",
   "deviation",
   "dominance",
-]);
+] as const;
+export const AnomalyDirectionSchema = z.enum(ANOMALY_DIRECTIONS);
 export type AnomalyDirection = z.infer<typeof AnomalyDirectionSchema>;
 
 export const AnomalyStateSchema = z.enum([
@@ -50,17 +53,128 @@ export const AnomalyMetadataSchema = z
   .catchall(z.unknown());
 export type AnomalyMetadata = z.infer<typeof AnomalyMetadataSchema>;
 
+/**
+ * A relative change floor stored as a fraction of the baseline (0.1 = 10%)
+ * and edited as a percentage. anomaly-frontend contributes its renderer;
+ * agents see a non-negative number.
+ */
+export const anomalyRelativeChangeKind = defineFieldKind({
+  id: "anomaly.relative-change",
+  valueSchema: z.number().nonnegative(),
+  fallback: "json",
+});
+
+/** Labels of each detection direction (the "Behavior" of a field). */
+export const ANOMALY_DIRECTION_LABELS: Readonly<
+  Record<AnomalyDirection, { label: string; description: string }>
+> = {
+  "lower-is-better": {
+    label: "Lower is better",
+    description: "Alert when the value rises (latency, errors).",
+  },
+  "higher-is-better": {
+    label: "Higher is better",
+    description: "Alert when the value drops (success rate, uptime).",
+  },
+  deviation: {
+    label: "Either direction",
+    description: "Alert on any unusual move (traffic, player count).",
+  },
+  dominance: {
+    label: "Categorical flip",
+    description: "Alert when a stable value (a status) changes.",
+  },
+};
+
+/** Sections of the per-field override form. */
+export const ANOMALY_FIELD_SECTIONS = {
+  detection: { id: "detection", title: "Detection" },
+  drift: {
+    id: "drift",
+    title: "Trend drift",
+    description: "Catches gradual degradation that never triggers a single spike.",
+  },
+} as const;
+
+/**
+ * One result field's anomaly settings. Every key is optional: an unset key
+ * follows the health check's template, then the collector's default for the
+ * field, then the engine default. Rendered row by row by the anomaly editor
+ * (`SchemaForm`'s field system) and served to agents and GitOps as is.
+ */
 export const AnomalyFieldConfigSchema = z.object({
-  enabled: z.boolean().optional(),
-  sensitivity: z.number().optional(),
-  confirmationWindow: z.number().int().optional(),
-  direction: AnomalyDirectionSchema.optional(),
-  driftEnabled: z.boolean().optional(),
-  driftThreshold: z.number().optional(),
-  minAbsoluteDelta: z.number().nonnegative().optional(),
-  minRelativeDelta: z.number().nonnegative().optional(),
+  enabled: field
+    .boolean({
+      label: "Monitor this field",
+      description: "Turn off to ignore anomalies for this metric.",
+      section: ANOMALY_FIELD_SECTIONS.detection.id,
+    })
+    .optional(),
+  sensitivity: anomalySensitivityField().optional(),
+  direction: field
+    .enum(ANOMALY_DIRECTIONS, {
+      label: "Behavior",
+      description:
+        "Which direction of change is bad. Leave unset to use the collector's recommendation.",
+      labels: ANOMALY_DIRECTION_LABELS,
+      section: ANOMALY_FIELD_SECTIONS.detection.id,
+    })
+    .optional(),
+  confirmationWindow: field
+    .number({
+      label: "Confirmation window",
+      description:
+        "Consecutive unusual runs before an anomaly is raised. Higher means fewer alerts from one-off blips.",
+      unit: "runs",
+      integer: true,
+      section: ANOMALY_FIELD_SECTIONS.detection.id,
+    })
+    .optional(),
+  minAbsoluteDelta: field
+    .number({
+      label: "Minimum absolute change",
+      description:
+        "Only alert when the value differs from the baseline by at least this much, in the field's unit. 0 turns the floor off.",
+      min: 0,
+      section: ANOMALY_FIELD_SECTIONS.detection.id,
+      advanced: true,
+    })
+    .optional(),
+  minRelativeDelta: field
+    .custom(anomalyRelativeChangeKind, {
+      label: "Minimum relative change",
+      description:
+        "Only alert when the change is at least this share of the baseline. Stored as a fraction (0.1 is 10%); 0 turns the floor off.",
+      section: ANOMALY_FIELD_SECTIONS.detection.id,
+      advanced: true,
+    })
+    .optional(),
+  driftEnabled: field
+    .boolean({
+      label: "Detect trend drift",
+      description: "Raise an anomaly when the value trends away from its baseline over time.",
+      section: ANOMALY_FIELD_SECTIONS.drift.id,
+    })
+    .optional(),
+  driftThreshold: field
+    .number({
+      label: "Drift threshold",
+      description:
+        "Drift fires when the trend over the window exceeds this many standard deviations times the sensitivity. Higher means only sharper trends count.",
+      unit: "σ",
+      section: ANOMALY_FIELD_SECTIONS.drift.id,
+      advanced: true,
+    })
+    .optional(),
 });
 export type AnomalyFieldConfig = z.infer<typeof AnomalyFieldConfigSchema>;
+/** What a caller may send: `sensitivity` also accepts a legacy multiplier. */
+export type AnomalyFieldConfigInput = z.input<typeof AnomalyFieldConfigSchema>;
+
+/** The per-field override form (one row of the anomaly editor). */
+export const anomalyFieldConfigForm = defineForm(AnomalyFieldConfigSchema, {
+  sections: [ANOMALY_FIELD_SECTIONS.detection, ANOMALY_FIELD_SECTIONS.drift],
+});
 
 export const AnomalySettingsSchema = z.object({
   enabled: z.boolean().default(true),
@@ -78,7 +192,11 @@ export type AnomalySettings = z.infer<typeof AnomalySettingsSchema>;
  */
 export const PartialAnomalySettingsSchema = z.object({
   enabled: z.boolean().optional(),
-  sensitivity: z.number().optional(),
+  /**
+   * Unused by the engine since detection became per field (kept so stored
+   * records and older clients still parse); a level like a field's.
+   */
+  sensitivity: anomalySensitivityField().optional(),
   confirmationWindow: z.number().int().optional(),
   baselineWindow: z.string().max(20).optional(),
   notify: z.boolean().optional(),

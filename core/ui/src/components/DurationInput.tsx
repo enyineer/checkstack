@@ -102,7 +102,7 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
   } = props;
   const storedAs = props.storedAs ?? "object";
   const ms = msFromStored({ value: props.value, storedAs });
-  const units = editableUnits({ storedAs });
+  const units = editableUnits({ storedAs, min });
 
   // The unit the person chose stays put while they type (typing 90 in seconds
   // must not jump to "1.5 minutes"); it follows the value when it changes from
@@ -112,15 +112,15 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
       ? OBJECT_UNIT_TO_STORAGE[(props as DurationObjectInputProps).defaultUnit ?? "minutes"]
       : undefined;
   const [unit, setUnit] = React.useState<DurationStorageUnit>(() =>
-    ms === undefined && fallbackUnit ? fallbackUnit : displayUnit({ ms, storedAs }),
+    ms === undefined && fallbackUnit ? fallbackUnit : displayUnit({ ms, storedAs, min }),
   );
   const lastEmitted = React.useRef<number | undefined>(ms);
   React.useEffect(() => {
     if (ms !== lastEmitted.current) {
       lastEmitted.current = ms;
-      if (ms !== undefined) setUnit(displayUnit({ ms, storedAs }));
+      if (ms !== undefined) setUnit(displayUnit({ ms, storedAs, min }));
     }
-  }, [ms, storedAs]);
+  }, [ms, storedAs, min]);
 
   const emit = (nextMs: number | undefined, nextUnit: DurationStorageUnit) => {
     const amount = nextMs === undefined ? undefined : nextMs / unitMs(nextUnit);
@@ -151,7 +151,7 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
                 disabled={disabled}
                 aria-pressed={selected}
                 onClick={() => {
-                  const nextUnit = displayUnit({ ms: option.ms, storedAs });
+                  const nextUnit = displayUnit({ ms: option.ms, storedAs, min });
                   setUnit(nextUnit);
                   emit(option.ms, nextUnit);
                   onBlur?.();

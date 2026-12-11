@@ -103,5 +103,15 @@
     "kind": "Satellite",
     "source": "minimal",
     "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Satellite\nmetadata:\n  name: eu-west-1\nspec:\n  region: eu-west-1\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:anomaly",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  anomaly:\n    - healthcheckRef:\n        kind: Healthcheck\n        name: payments-http\n      notify: false\n      fieldOverrides:\n        responseTimeMs:\n          sensitivity: minimal\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "extension:anomaly",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: https://payments.example.com/healthz\n  anomaly:\n    enabled: true\n    baselineWindow: 7d\n    notify: true\n    fieldOverrides:\n      responseTimeMs:\n        sensitivity: low\n        confirmationWindow: 3\n        direction: lower-is-better\n        minAbsoluteDelta: 50\n"
   }
 ]

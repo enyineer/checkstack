@@ -4,6 +4,8 @@ import {
   PICK_FETCH_CAP,
   describeSelected,
   excludeFromPickScope,
+  linkedChildIds,
+  restrictPickScope,
   pickPage,
   pickRuleId,
   resolvePickScope,
@@ -169,5 +171,55 @@ describe("describeSelected", () => {
     expect(describeSelected({ ids: ["a"], pickScope: blind, readScope: blind, names })).toEqual([
       { id: "a", name: null, accessible: false },
     ]);
+  });
+});
+
+describe("searching within a parent (x-resource.within)", () => {
+  const childrenOf = async ({ parentIds }: { parentIds: string[] }) =>
+    new Map(
+      parentIds.map((id) => [id, id === "sys-1" ? ["hc-1", "hc-2"] : id === "sys-2" ? ["hc-3"] : []]),
+    );
+
+  it("collects the children linked to the parents, none without an edge or a parent", async () => {
+    expect(await linkedChildIds({ parentIds: ["sys-1", "sys-2"], childrenOf })).toEqual(
+      new Set(["hc-1", "hc-2", "hc-3"]),
+    );
+    expect(await linkedChildIds({ parentIds: [], childrenOf })).toEqual(new Set());
+    expect(await linkedChildIds({ parentIds: ["sys-1"], childrenOf: undefined })).toEqual(new Set());
+  });
+
+  it("offers only linked resources the caller may still pick", async () => {
+    const linkedIds = await linkedChildIds({ parentIds: ["sys-1"], childrenOf });
+    // A global reader: every linked check.
+    expect(
+      restrictPickScope({ scope: { kind: "all", except: new Set() }, linkedIds }),
+    ).toEqual({ kind: "ids", ids: new Set(["hc-1", "hc-2"]) });
+    // A private check without a team role stays hidden.
+    expect(
+      restrictPickScope({ scope: { kind: "all", except: new Set(["hc-2"]) }, linkedIds }),
+    ).toEqual({ kind: "ids", ids: new Set(["hc-1"]) });
+    // A team-scoped caller: the intersection with their grants.
+    expect(
+      restrictPickScope({ scope: { kind: "ids", ids: new Set(["hc-2", "hc-3"]) }, linkedIds }),
+    ).toEqual({ kind: "ids", ids: new Set(["hc-2"]) });
+    // The page and the selection follow the narrowed scope.
+    const names = new Map([
+      ["hc-1", "Alpha"],
+      ["hc-2", "Bravo"],
+      ["hc-3", "Charlie"],
+    ]);
+    const scope = restrictPickScope({ scope: { kind: "all", except: new Set() }, linkedIds });
+    const page = await pickPage({
+      scope,
+      query: "",
+      limit: 20,
+      offset: 0,
+      search: async () => [],
+      resolveNames: async (ids) => new Map(ids.map((id) => [id, names.get(id) ?? id])),
+    });
+    expect(page.items.map((item) => item.id)).toEqual(["hc-1", "hc-2"]);
+    expect(
+      describeSelected({ ids: ["hc-3"], pickScope: scope, readScope: { kind: "all", except: new Set() }, names }),
+    ).toEqual([{ id: "hc-3", name: "Charlie", accessible: false }]);
   });
 });

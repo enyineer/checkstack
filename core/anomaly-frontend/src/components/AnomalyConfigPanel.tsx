@@ -7,15 +7,18 @@ import {
   CardContent,
   CardFooter,
   Button,
+  FormError,
 } from "@checkstack/ui";
 import { Activity, Save } from "lucide-react";
 import type { AssignmentIDEContext } from "@checkstack/healthcheck-frontend";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AnomalyApi,
-  type AnomalyFieldConfig,
+  PartialAnomalySettingsSchema,
 } from "@checkstack/anomaly-common";
 import { useAnomalyFields } from "./useAnomalyFields";
+import { checkAnomalySettings } from "./settingsValidation.logic";
+import { withTemplateDefaults } from "./fieldOverrideRow.logic";
 import {
   AnomalySettingsForm,
   type AnomalySettingsFormValues,
@@ -47,22 +50,11 @@ export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext 
 
   const baseAvailableFields = useAnomalyFields(context.configurationId);
 
-  // Cascade template-level field overrides into the available-fields metadata so
-  // each row's "default" reflects the template, not the engine fallback.
-  const availableFields = baseAvailableFields.map((field) => {
-    const templateOverride = templateRecord?.data?.fieldOverrides?.[field.path];
-    return {
-      ...field,
-      defaultEnabled: templateOverride?.enabled ?? field.defaultEnabled,
-      defaultSensitivity: templateOverride?.sensitivity ?? field.defaultSensitivity,
-      defaultConfirmationWindow:
-        templateOverride?.confirmationWindow ?? field.defaultConfirmationWindow,
-      defaultDirection: templateOverride?.direction ?? field.defaultDirection,
-      defaultDriftEnabled:
-        templateOverride?.driftEnabled ?? field.defaultDriftEnabled,
-      defaultDriftThreshold:
-        templateOverride?.driftThreshold ?? field.defaultDriftThreshold,
-    };
+  // A per-system row starts from the check's template override, then the
+  // collector default.
+  const availableFields = withTemplateDefaults({
+    fields: baseAvailableFields,
+    templateOverrides: templateRecord?.data?.fieldOverrides,
   });
 
   useEffect(() => {
@@ -73,9 +65,7 @@ export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext 
         baselineWindow:
           configRecord.data.baselineWindow ?? tpl?.baselineWindow ?? "7d",
         notify: configRecord.data.notify ?? tpl?.notify ?? true,
-        fieldOverrides:
-          (configRecord.data.fieldOverrides as Record<string, AnomalyFieldConfig>) ??
-          {},
+        fieldOverrides: configRecord.data.fieldOverrides ?? {},
       });
     }
   }, [configRecord, templateRecord]);
@@ -94,11 +84,18 @@ export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext 
     setValues((prev) => ({ ...prev, [key]: value }));
   };
 
+  // After the first save attempt, problems follow the edits live.
+  const [submitted, setSubmitted] = useState(false);
+  const check = checkAnomalySettings({ schema: PartialAnomalySettingsSchema, values });
+  const problems = submitted && !check.ok ? check : undefined;
+
   const handleSave = () => {
+    setSubmitted(true);
+    if (!check.ok) return;
     updateMutation.mutate({
       systemId: context.systemId,
       configurationId: context.configurationId,
-      config: values,
+      config: check.value,
     });
   };
 
@@ -127,21 +124,25 @@ export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext 
           availableFields={availableFields}
           isLocked={context.isLocked}
           variant="assignment"
+          fieldErrors={problems?.fieldErrors}
         />
       </CardContent>
 
-      <CardFooter className="justify-end border-t pt-4">
-        <Button
-          onClick={handleSave}
-          disabled={updateMutation.isPending || context.isLocked}
-        >
-          {updateMutation.isPending ? "Saving..." : (
-            <>
-              <Save className="mr-2 h-4 w-4" />
-              Save Exceptions
-            </>
-          )}
-        </Button>
+      <CardFooter className="flex flex-col items-stretch gap-3 border-t pt-4">
+        <FormError>{problems?.formError}</FormError>
+        <div className="flex justify-end">
+          <Button
+            onClick={handleSave}
+            disabled={updateMutation.isPending || context.isLocked}
+          >
+            {updateMutation.isPending ? "Saving..." : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                Save Exceptions
+              </>
+            )}
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );

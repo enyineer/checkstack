@@ -4394,6 +4394,15 @@
             },
             "maxItems": 100,
             "type": "array"
+          },
+          "withinParentIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [

@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import {
+  applySettingsKeywords,
   buildSettingsSearchIndex,
   searchSettings,
   type ResolvedSettingsPage,
   type SettingsSearchHit,
 } from "@checkstack/common";
 import { Input, cn, focusRing, useDebouncedValue } from "@checkstack/ui";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { CommandApi } from "@checkstack/command-common";
 import { moveSelection } from "../settings-route.logic";
 
 const DEBOUNCE_MS = 150;
@@ -39,7 +42,19 @@ export function SettingsSearch({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(-1);
   const debounced = useDebouncedValue(query, DEBOUNCE_MS);
-  const index = useMemo(() => buildSettingsSearchIndex({ pages }), [pages]);
+  // Keywords only the backend knows (e.g. the secret stores registered on
+  // this instance), for the pages the caller can open.
+  const commandClient = usePluginClient(CommandApi);
+  const { data: runtime } = commandClient.getSettingsKeywords.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+  });
+  const index = useMemo(
+    () =>
+      buildSettingsSearchIndex({
+        pages: applySettingsKeywords({ pages, contributions: runtime?.keywords ?? [] }),
+      }),
+    [pages, runtime],
+  );
   const hits: SettingsSearchHit[] = useMemo(
     () =>
       debounced.trim() === ""

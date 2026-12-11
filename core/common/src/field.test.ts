@@ -251,6 +251,28 @@ describe("defineForm", () => {
       }),
     ).toThrow(/undeclared section "tagret"/);
   });
+
+  it("serializes a resource field that searches within a sibling, and refuses an unknown sibling", () => {
+    const system = foreignResourceType({ qualified: "catalog.system" });
+    const check = foreignResourceType({ qualified: "healthcheck.healthcheck" });
+    const form = defineForm(
+      z.object({
+        systemId: field.resource({ type: system, action: "manage" }),
+        checkId: field.resource({ type: check, action: "read", within: "systemId" }).optional(),
+      }),
+    );
+    const properties = form.toJsonSchema().properties as Record<string, Record<string, unknown>>;
+    expect(properties.checkId["x-resource"]).toEqual({
+      type: "healthcheck.healthcheck",
+      action: "read",
+      within: "systemId",
+    });
+    expect(() =>
+      defineForm(
+        z.object({ checkId: field.resource({ type: check, action: "read", within: "sytemId" }) }),
+      ),
+    ).toThrow(/searches within unknown field "sytemId"/);
+  });
 });
 
 describe("registryConfig", () => {

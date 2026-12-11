@@ -62,3 +62,22 @@ export function newDependencyErrors({
       : {}),
   };
 }
+
+/**
+ * The create error to show for the current draft. A rejection (a cycle, a
+ * duplicate edge) is about the upstream it was submitted with, so it is shown
+ * only while that upstream is still picked: choosing another system clears a
+ * stale "circular dependency" panel instead of blaming the new choice.
+ */
+export function createErrorForDraft<E>({
+  error,
+  submittedTargetId,
+  currentTargetId,
+}: {
+  error: E | null | undefined;
+  submittedTargetId: string | undefined;
+  currentTargetId: string | undefined;
+}): E | undefined {
+  if (!error) return undefined;
+  return submittedTargetId === currentTargetId ? error : undefined;
+}

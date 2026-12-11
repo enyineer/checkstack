@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   ANY_SCOPE,
+  createErrorForDraft,
   newDependencyErrors,
   scopeAxisId,
   scopeAxisValue,
@@ -60,5 +61,30 @@ describe("newDependencyErrors", () => {
     expect(
       newDependencyErrors({ targetSystemId: "s2", cells: [cell({}), cell({})] }).scope,
     ).toBeDefined();
+  });
+});
+
+describe("createErrorForDraft", () => {
+  const error = new Error("circular chain: a -> b -> a");
+
+  it("shows the error while the rejected upstream is still picked", () => {
+    expect(
+      createErrorForDraft({ error, submittedTargetId: "b", currentTargetId: "b" }),
+    ).toBe(error);
+  });
+
+  it("drops a stale error once another upstream is picked", () => {
+    expect(
+      createErrorForDraft({ error, submittedTargetId: "b", currentTargetId: "c" }),
+    ).toBeUndefined();
+    expect(
+      createErrorForDraft({ error, submittedTargetId: "b", currentTargetId: undefined }),
+    ).toBeUndefined();
+  });
+
+  it("shows nothing without an error", () => {
+    expect(
+      createErrorForDraft({ error: null, submittedTargetId: "b", currentTargetId: "b" }),
+    ).toBeUndefined();
   });
 });
