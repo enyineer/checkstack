@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import type { CollectorDto } from "@checkstack/healthcheck-common";
 import type { AssertableFieldDto } from "@checkstack/common";
 import {
+  CHANGING_NUMBER_CAVEAT,
   describePickedRule,
+  pickedRuleCaveat,
   draftViewerKinds,
   ruleFromPick,
   splitPickPath,
@@ -193,5 +195,26 @@ describe("ruleFromPick ids and operators", () => {
     expect(
       describePickedRule({ pick: { sectionId: "nope", path: "$.x", value: 1 }, entryIds, assertableOf: () => assertable }),
     ).toBeUndefined();
+  });
+});
+
+// Regression (final UX critique M15): Shift+click on a changing counter added
+// an equality rule that fails on the next run, with no hint.
+describe("pickedRuleCaveat", () => {
+  it("warns on an equality with a number read from a body", () => {
+    const body: AssertableFieldDto[] = [{ field: "body", label: "Response body", kind: "json" }];
+    const sentence = describePickedRule({
+      pick: { sectionId: "e1:body", path: "$.uptime", value: 123456 },
+      entryIds: ["e1"],
+      assertableOf: () => body,
+    });
+    expect(sentence).toContain(CHANGING_NUMBER_CAVEAT);
+    expect(pickedRuleCaveat({ rule: { jsonPath: "$.count", operator: "equals", value: "42" } })).toBe(CHANGING_NUMBER_CAVEAT);
+  });
+
+  it("leaves exact fields, text and non-equality rules alone", () => {
+    expect(pickedRuleCaveat({ rule: { operator: "equals", value: 200 } })).toBeUndefined();
+    expect(pickedRuleCaveat({ rule: { jsonPath: "$.status", operator: "equals", value: "ok" } })).toBeUndefined();
+    expect(pickedRuleCaveat({ rule: { jsonPath: "$.uptime", operator: "greaterThan", value: 0 } })).toBeUndefined();
   });
 });

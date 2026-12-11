@@ -283,6 +283,7 @@ const TriggerCard: React.FC<{
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Toggle
+aria-label="Dwell: fire only if the matched state still holds"
             checked={value.for !== undefined}
             onCheckedChange={(checked) =>
               onChange({
@@ -307,6 +308,7 @@ const TriggerCard: React.FC<{
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Toggle
+aria-label="Rate: fire only after N occurrences within a window"
             checked={value.window !== undefined}
             onCheckedChange={(checked) =>
               onChange({

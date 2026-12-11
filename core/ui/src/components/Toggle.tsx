@@ -1,15 +1,27 @@
 import React from "react";
 import { cn, focusRing } from "../utils";
 
-interface ToggleProps {
-  /** Id of the switch, so a `<Label htmlFor>` names it. */
-  id?: string;
+interface ToggleBaseProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   className?: string;
-  "aria-label"?: string;
 }
+
+/**
+ * A switch must have an accessible name (final UX critique M12: several
+ * switches were announced as just "switch"). Name it with ONE of:
+ * - `aria-label`: the name itself;
+ * - `aria-labelledby`: the id of the visible text that names it;
+ * - `id`, with a `<label htmlFor={id}>` (or `<Label>`) next to it.
+ * Omitting all three is a type error.
+ */
+export type ToggleProps = ToggleBaseProps &
+  (
+    | { "aria-label": string; "aria-labelledby"?: string; id?: string }
+    | { "aria-labelledby": string; "aria-label"?: string; id?: string }
+    | { id: string; "aria-label"?: string; "aria-labelledby"?: string }
+  );
 
 export const Toggle: React.FC<ToggleProps> = ({
   id,
@@ -18,6 +30,7 @@ export const Toggle: React.FC<ToggleProps> = ({
   disabled = false,
   className,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }) => {
   const handleToggle = () => {
     if (!disabled) {
@@ -32,6 +45,7 @@ export const Toggle: React.FC<ToggleProps> = ({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       disabled={disabled}
       onClick={handleToggle}
       className={cn(

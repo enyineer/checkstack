@@ -186,5 +186,25 @@ export function describePickedRule({
 }): string | undefined {
   const made = ruleFromPick({ pick, entryIds, ruleId: "preview", assertableOf });
   if (!made) return undefined;
-  return describeRule({ rule: made.rule, assertable: assertableOf(made.entryId) });
+  const sentence = describeRule({ rule: made.rule, assertable: assertableOf(made.entryId) });
+  const caveat = pickedRuleCaveat({ rule: made.rule });
+  return caveat ? `${sentence}. ${caveat}` : sentence;
+}
+
+/** Shown with a picked "equals a number" rule on a value read from a body or output. */
+export const CHANGING_NUMBER_CAVEAT =
+  "Numbers like counters rarely stay the same between runs: change it to a range if this one changes";
+
+/**
+ * A warning for a picked rule that will likely fail on the next run: an
+ * equality on a number read through a JSONPath (an `uptime` of 123456 in a
+ * response body). Declared fields are exempt: a status code is meant to be
+ * compared exactly, and measurements already get a headroom bound
+ * (final UX critique M15).
+ */
+export function pickedRuleCaveat({ rule }: { rule: Pick<RuleInput, "jsonPath" | "operator" | "value"> }): string | undefined {
+  if (rule.operator !== "equals" || !rule.jsonPath) return undefined;
+  const numeric =
+    typeof rule.value === "number" || (typeof rule.value === "string" && NUMERIC_TEXT.test(rule.value));
+  return numeric ? CHANGING_NUMBER_CAVEAT : undefined;
 }

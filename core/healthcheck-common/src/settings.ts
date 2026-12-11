@@ -38,7 +38,7 @@ export const healthCheckSettingsPage = defineSettingsPage({
       keywords: ["notification defaults", "notifications", "de-escalation", "suppress"],
       gate: { procedure: healthCheckContract.setPlatformNotificationDefaults },
       fields: [
-        { id: "suppressDeEscalations", label: "Suppress de-escalation notifications" },
+        { id: "suppressDeEscalations", label: "Do not notify when a system gets better but is not yet healthy" },
       ],
       aiTools: [
         "healthcheck.getPlatformNotificationDefaults",

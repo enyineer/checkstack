@@ -28,6 +28,14 @@ describe("RuleEditor", () => {
     expect(render({ value: [], readOnly: true })).not.toContain("Add rule");
   });
 
+  it("leaves a new number rule visibly empty, not looking like 'is 0'", () => {
+    // Regression (final UX critique M15): an empty number value showed the
+    // placeholder "0", so a fresh group read as "Status code is 0".
+    const html = render({ value: [{ id: "a", field: "statusCode", operator: "equals" }] });
+    expect(html).toContain('placeholder="number"');
+    expect(html).not.toContain('placeholder="0"');
+  });
+
   it("frames the set as All of, renders groups, and shows Degraded only when set", () => {
     const html = render({
       value: [

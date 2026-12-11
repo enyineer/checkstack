@@ -103,7 +103,7 @@ export function RuleValueInput({
             onChange={(event) => onChange(valueFromInputText({ text: event.target.value, kind }))}
             onBlur={a11y.onBlur}
             disabled={a11y.disabled}
-            placeholder={kind === "pattern" ? "pattern, e.g. ^ok" : numeric ? "0" : "value"}
+            placeholder={kind === "pattern" ? "pattern, e.g. ^ok" : numeric ? "number" : "value"}
             aria-label={label}
             aria-invalid={a11y.invalid || undefined}
             aria-describedby={a11y.describedBy}
