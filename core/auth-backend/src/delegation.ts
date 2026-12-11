@@ -64,6 +64,33 @@ export function assertCallerHoldsRules({
   }
 }
 
+/**
+ * Delegation guard for actions that let someone else act AS a user: approving
+ * an account link request onto them, or vouching for their email address.
+ * A delegated (non-`*`) user manager may only do this for a user whose
+ * effective access rules they hold themselves; otherwise whoever controls the
+ * linked identity (possibly the caller) could sign in as a more privileged
+ * user, e.g. an administrator. `*` callers and trusted services may act on
+ * anyone. Pure; pinned per principal kind by `delegation.test.ts`.
+ */
+export function mayActAsUser({
+  caller,
+  targetRules,
+}: {
+  caller: AuthUser | undefined;
+  /** Effective access rules of the target user (`*` for an administrator). */
+  targetRules: readonly string[];
+}): boolean {
+  if (isWildcardOrService(caller)) return true;
+  if (!caller || caller.type === "service") return false;
+  return (
+    rulesNotHeldByCaller({
+      callerRules: caller.accessRules ?? [],
+      rules: targetRules,
+    }).length === 0
+  );
+}
+
 /** Whether the caller is a full (`*`) administrator or a trusted service. */
 export function isWildcardOrService(caller: AuthUser | undefined): boolean {
   if (caller?.type === "service") return true;

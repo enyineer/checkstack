@@ -102,7 +102,10 @@ export function ChatAccountsSection() {
 
 /**
  * The confirm step of linking: the signed-in recipient of the button enters
- * the code the chat reply showed, proving they hold that chat account.
+ * the code the chat reply showed, proving they hold that chat account. A team
+ * channel click's link (`clicker`) carries no code: the signed-in person
+ * claims the chat account first, and its next click gets a code that names
+ * them and only they can enter.
  */
 function ChatLinkConfirmDialog() {
   const client = usePluginClient(NotificationApi);
@@ -113,6 +116,7 @@ function ChatLinkConfirmDialog() {
   const clicker = readLinkClicker({ search: params.toString() });
   const [code, setCode] = useState("");
   const [result, setResult] = useState<string | undefined>();
+  const [claimedChannel, setClaimedChannel] = useState<string | undefined>();
 
   const { data: request, isLoading } = client.getChatLinkRequest.useQuery(
     { id: requestId ?? "", ...(clicker ? { clicker } : {}) },
@@ -126,7 +130,21 @@ function ChatLinkConfirmDialog() {
     setParams(next, { replace: true });
     setResult(undefined);
     setCode("");
+    setClaimedChannel(undefined);
   };
+
+  const claim = client.claimChatLink.useMutation({
+    toast: { fail: "Could not claim the account" },
+    onSuccess: (data) => {
+      if (data.status === "claimed") {
+        setClaimedChannel(data.channelName);
+        return;
+      }
+      setResult(
+        "This link is no longer valid. Click the button in chat again to get a new one.",
+      );
+    },
+  });
 
   const confirm = client.confirmChatLink.useMutation({
     toast: { fail: "Could not link the account" },
@@ -142,6 +160,61 @@ function ChatLinkConfirmDialog() {
 
   if (!requestId) return null;
   const pending = request?.status === "pending" ? request : undefined;
+  if (clicker && pending) {
+    const chatAccount = pending.displayName ?? pending.externalUserId;
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <DialogContent size="default">
+          <DialogHeader>
+            <DialogTitle>Is this your chat account?</DialogTitle>
+            <DialogDescription>
+              Linking lets this chat account's Acknowledge button act as you,
+              with your permissions.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border border-border bg-surface-inset p-3 text-sm">
+            <p className="font-medium">{pending.channelName}</p>
+            <p className="text-lg font-semibold">{chatAccount}</p>
+          </div>
+          {claimedChannel ? (
+            <Alert variant="info">
+              Now click the button in {claimedChannel} again. Its reply names
+              you and shows a code; open the link in that reply and enter the
+              code to finish.
+            </Alert>
+          ) : (
+            <Alert variant="warning">
+              Only continue if you clicked the button in {pending.channelName}{" "}
+              yourself, as {chatAccount}. If someone sent you this link, close
+              it: whoever controls that chat account could act as you.
+            </Alert>
+          )}
+          {result && <Alert variant="error">{result}</Alert>}
+          <DialogFooter>
+            <Button variant="secondary" onClick={close}>
+              {claimedChannel ? "Close" : "Cancel"}
+            </Button>
+            {!claimedChannel && (
+              <Button
+                disabled={claim.isPending}
+                onClick={() => {
+                  setResult(undefined);
+                  claim.mutate({ id: pending.id, clicker });
+                }}
+              >
+                {claim.isPending ? "Confirming..." : `Yes, ${chatAccount} is me`}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
   const canSubmit =
     pending !== undefined &&
     isCompleteChatLinkCode({ code }) &&
@@ -149,7 +222,7 @@ function ChatLinkConfirmDialog() {
   const submit = () => {
     if (!pending || !canSubmit) return;
     setResult(undefined);
-    confirm.mutate({ id: pending.id, code, ...(clicker ? { clicker } : {}) });
+    confirm.mutate({ id: pending.id, code });
   };
 
   return (

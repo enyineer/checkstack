@@ -14,22 +14,41 @@ import { sql } from "drizzle-orm";
 
 // --- Better Auth Schema ---
 // Tables use pgTable (schemaless) - runtime schema is set via search_path
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull(),
-  image: text("image"),
-  createdAt: timestamp("created_at").notNull(),
-  updatedAt: timestamp("updated_at").notNull(),
-  /**
-   * True only for a user an administrator created who has never signed in.
-   * The admin vouched for the address, so the FIRST external sign-in whose
-   * asserted email matches may link to this user without an approval
-   * (account linking case (c)). Cleared on the first session.
-   */
-  invitedPending: boolean("invited_pending").notNull().default(false),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull(),
+    image: text("image"),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+    /**
+     * True only for a user an administrator created who has never signed in.
+     * The admin vouched for the address, so the FIRST external sign-in whose
+     * asserted email matches may link to this user without an approval
+     * (account linking case (c)). Cleared on the first session.
+     */
+    invitedPending: boolean("invited_pending").notNull().default(false),
+    /**
+     * SHA-256 of the credential account's password hash as an administrator
+     * set it (`createCredentialUser`). While the stored hash still matches, the
+     * password is one someone else chose and may know: it is removed when an
+     * external identity is linked to the user or directory role sync gives
+     * them new roles. A password the user changed or reset no longer matches.
+     * Null when the user chose their own password or never had one.
+     */
+    adminPasswordFingerprint: text("admin_password_fingerprint"),
+  },
+  (t) => ({
+    // Email is unique regardless of case: external sign-ins and invites match
+    // case-insensitively, so two case variants of one address are ambiguous.
+    emailLowerUnique: uniqueIndex("user_email_lower_uidx").on(
+      sql`lower(${t.email})`,
+    ),
+  }),
+);
 
 export const session = pgTable("session", {
   id: text("id").primaryKey(),
@@ -740,6 +759,13 @@ export const accountLinkIntent = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** The session that minted the intent; the link fails once it is gone. */
     sessionId: text("session_id"),
+    /**
+     * SHA-256 of the browser binding (`bindLinkIntent`): set once, by a
+     * request that carried the minting session. Consumption requires the
+     * matching binding, so the token alone (it travels in URLs and the SAML
+     * RelayState) never completes a Connect.
+     */
+    bindingHash: text("binding_hash"),
     providerId: text("provider_id").notNull(),
     createdAt: timestamp("created_at").notNull(),
     expiresAt: timestamp("expires_at").notNull(),

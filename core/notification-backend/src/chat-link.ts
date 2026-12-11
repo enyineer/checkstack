@@ -95,7 +95,9 @@ export type StartChatLinkResult =
 
 /**
  * Issue the link code for an unlinked click and word the private reply the
- * clicker sees. `recipient` is the Checkstack user the button was sent to.
+ * clicker sees. `recipient` is the Checkstack user the code is bound to: the
+ * user the button was sent to, or (`claimed`) the user who claimed this chat
+ * account from a team channel click's link (see `startClickerChatLink`).
  */
 export async function startChatLink({
   verification,
@@ -104,6 +106,7 @@ export async function startChatLink({
   actor,
   strategyId,
   buildLinkUrl,
+  claimed = false,
 }: {
   verification: VerificationService;
   recipient: { userId: string; name: string; email?: string };
@@ -111,6 +114,7 @@ export async function startChatLink({
   actor: { externalUserId: string; displayName?: string };
   strategyId: string;
   buildLinkUrl: (args: { challengeId: string }) => string;
+  claimed?: boolean;
 }): Promise<StartChatLinkResult> {
   const context: ChatLinkContext = {
     strategyId,
@@ -139,6 +143,13 @@ export async function startChatLink({
     ? `${recipient.name} (${recipient.email})`
     : recipient.name;
   const linkUrl = buildLinkUrl({ challengeId: issued.challengeId });
+  if (claimed) {
+    return {
+      ok: true,
+      challengeId: issued.challengeId,
+      message: `${who} asked to link this ${channelName} account to their Checkstack account. Your clicks would then act as ${recipient.name}, with their permissions. Only if you are ${recipient.name}: open ${linkUrl} signed in as them and enter code ${formatVerificationCode({ code: issued.code })} (it works for ${describeMinutes({ ms: CHAT_LINK_TTL_MS })}). If you are not ${recipient.name}, ignore this and nothing is linked.`,
+    };
+  }
   return {
     ok: true,
     challengeId: issued.challengeId,
@@ -147,11 +158,17 @@ export async function startChatLink({
 }
 
 /**
- * Issue the link code for an unlinked click on a TEAM channel button. Nobody
- * in particular was sent the button, so the code is bound to the clicking chat
- * account ({@link clickerPrincipalId}): whoever opens the link signed in to
- * Checkstack and types the code (shown only to the clicker) links that chat
- * account to themselves. Rate limits count per clicker, never per channel.
+ * First step of linking from an unlinked click on a TEAM channel button.
+ * Nobody in particular was sent the button, so there is no Checkstack user to
+ * bind a code to yet. The reply carries only a link (a challenge bound to the
+ * clicking chat account, {@link clickerPrincipalId}, so rate limits count per
+ * clicker, never per channel) and NO code: the person who opens it signed in
+ * claims the chat account (`claimChatLink`). The chat account's next click
+ * then gets a code bound to that claiming user, in a reply that names them
+ * (`startChatLink` with `claimed`). Confirmed on both sides: a code can only
+ * be redeemed by the account that claimed it, and the chat account sees whom
+ * it is about to act as before it ever gets a code, so a code typed into the
+ * wrong session cannot link someone else.
  */
 export async function startClickerChatLink({
   verification,
@@ -177,7 +194,7 @@ export async function startClickerChatLink({
     purpose: CHAT_LINK_PURPOSE,
     subject: chatLinkSubject({ strategyId, externalUserId: actor.externalUserId }),
     requester: { name: `${who} on ${channelName}` },
-    action: `link this ${channelName} account to your Checkstack account`,
+    action: `claim this ${channelName} account for your Checkstack account`,
     context,
     ttlMs: CHAT_LINK_TTL_MS,
   });
@@ -195,6 +212,6 @@ export async function startClickerChatLink({
   return {
     ok: true,
     challengeId: issued.challengeId,
-    message: `To act from ${channelName}, link your account once: open ${linkUrl} signed in to Checkstack and enter code ${formatVerificationCode({ code: issued.code })}. The code works for ${describeMinutes({ ms: CHAT_LINK_TTL_MS })}; then click the button again. Only you can see this code: never share it.`,
+    message: `To act from ${channelName}, link your account once: open ${linkUrl} signed in to Checkstack and confirm it is your account, then click the button again to get your code. The link works for ${describeMinutes({ ms: CHAT_LINK_TTL_MS })}. Only you can see it: never share it.`,
   };
 }

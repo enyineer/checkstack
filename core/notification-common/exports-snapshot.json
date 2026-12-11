@@ -18,6 +18,8 @@
       "ChannelScheduleSchema": "const",
       "ChatLinkRequest": "type",
       "ChatLinkRequestSchema": "const",
+      "ClaimChatLinkResult": "type",
+      "ClaimChatLinkResultSchema": "const",
       "ConfirmChatLinkResult": "type",
       "ConfirmChatLinkResultSchema": "const",
       "ConfirmIdentityCodeResult": "type",

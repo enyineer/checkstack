@@ -165,13 +165,25 @@ export function createMemoryThreadStore(): ThreadStore & {
 export function createMemoryInteractionStore(): InteractionStore & {
   actions: Map<string, StoredAction>;
   identities: ChannelIdentity[];
+  claims: Map<string, { userId: string; expiresAt: Date }>;
 } {
   const actions = new Map<string, StoredAction>();
   const identities: ChannelIdentity[] = [];
   const replays = new Set<string>();
+  const claims = new Map<string, { userId: string; expiresAt: Date }>();
   return {
     actions,
     identities,
+    claims,
+    async claimChatLink({ strategyQualifiedId, externalUserId, userId, expiresAt }) {
+      claims.set(`${strategyQualifiedId}:${externalUserId}`, { userId, expiresAt });
+    },
+    async takeChatLinkClaim({ strategyQualifiedId, externalUserId, now }) {
+      const key = `${strategyQualifiedId}:${externalUserId}`;
+      const claim = claims.get(key);
+      claims.delete(key);
+      return claim && claim.expiresAt > now ? claim.userId : undefined;
+    },
     async createActions({ actionId, params, strategyQualifiedId, recipients, expiresAt }) {
       const handles = new Map<string, string>();
       for (const r of recipients) {

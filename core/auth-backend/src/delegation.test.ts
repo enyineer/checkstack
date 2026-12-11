@@ -3,6 +3,7 @@ import type { AuthUser } from "@checkstack/backend-api";
 import {
   assertCallerHoldsRules,
   assertMayRemoveRoles,
+  mayActAsUser,
   rulesNotHeldByCaller,
 } from "./delegation";
 
@@ -116,6 +117,53 @@ describe("assertMayRemoveRoles", () => {
         nextRoleIds: ["users"],
       }),
     ).not.toThrow();
+  });
+});
+
+describe("mayActAsUser (link approval / email vouching delegation guard)", () => {
+  const delegated = user(["auth.users.manage", "catalog.system.read"]);
+  const application: AuthUser = {
+    type: "application",
+    id: "app",
+    name: "App",
+    accessRules: ["auth.users.manage"],
+  };
+
+  it("a * administrator may act on an administrator", () => {
+    expect(mayActAsUser({ caller: user(["*"]), targetRules: ["*"] })).toBe(true);
+  });
+
+  it("a trusted service may act on anyone", () => {
+    expect(mayActAsUser({ caller: service, targetRules: ["*"] })).toBe(true);
+  });
+
+  it("a delegated user manager may NOT act on an administrator", () => {
+    expect(mayActAsUser({ caller: delegated, targetRules: ["*"] })).toBe(false);
+  });
+
+  it("a delegated user manager may NOT act on a user holding rules they lack", () => {
+    expect(
+      mayActAsUser({
+        caller: delegated,
+        targetRules: ["catalog.system.read", "catalog.system.manage"],
+      }),
+    ).toBe(false);
+  });
+
+  it("a delegated user manager may act on a user with a subset of their rules", () => {
+    expect(
+      mayActAsUser({ caller: delegated, targetRules: ["catalog.system.read"] }),
+    ).toBe(true);
+    expect(mayActAsUser({ caller: delegated, targetRules: [] })).toBe(true);
+  });
+
+  it("an API application is held to the same subset rule", () => {
+    expect(mayActAsUser({ caller: application, targetRules: ["*"] })).toBe(false);
+    expect(mayActAsUser({ caller: application, targetRules: [] })).toBe(true);
+  });
+
+  it("an anonymous caller may act on nobody", () => {
+    expect(mayActAsUser({ caller: undefined, targetRules: [] })).toBe(false);
   });
 });
 

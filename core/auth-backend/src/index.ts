@@ -632,6 +632,8 @@ export default createBackendPlugin({
           db: database,
           logger,
           baseUrl: process.env.BASE_URL,
+          onSessionsRevoked: (sessionIds) =>
+            resolvedAuthCache.markSessionsRevoked(sessionIds),
         });
 
         // Function to initialize/reinitialize better-auth

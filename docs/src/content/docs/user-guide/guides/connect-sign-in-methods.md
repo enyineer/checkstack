@@ -12,7 +12,9 @@ Checkstack never connects a sign-in to an existing account because the email add
 3. Next to the method you want to add (GitHub, SAML, LDAP, ...), click **Connect**.
 4. Complete the sign-in at the provider. For LDAP, enter your directory username and password in the form that opens.
 
-You return to the same section and the method is listed as connected. From then on either method signs you in to the same account. A connect request is valid for 10 minutes and works once, and only in the browser session that started it.
+You return to the same section and the method is listed as connected. From then on either method signs you in to the same account. A connect request is valid for 10 minutes and works once, and only in the browser session that started it: Checkstack checks your session cookie when the provider sign-in starts, so a Connect link opened in anyone else's browser is refused. SAML keeps that check in a short-lived HttpOnly cookie across the round trip to the identity provider, which browsers only send over HTTPS, so SAML Connect needs Checkstack served over HTTPS.
+
+A Connect only adds the sign-in method. It never changes your roles, groups, name or email, even when the provider would sync them at a normal sign-in.
 
 > [!NOTE]
 > If the external account is already connected to a different Checkstack user, the connect is refused. Ask an administrator to remove it from that user first.
@@ -25,6 +27,16 @@ Two cases link without approval:
 
 - **Connect.** The user started it while signed in (see above).
 - **Invited users.** An administrator created the user and they never signed in. Their first sign-in through any method connects that method. After the first sign-in the account is no longer "invited".
+
+### Admin-set passwords are removed
+
+A password an administrator set when creating a user is a shared secret: the administrator knows it. As soon as the account gets its own external sign-in, that password stops working, so nobody else can keep signing in as the user:
+
+- when an invited user's first external sign-in (LDAP, SAML, GitHub, ...) connects that method,
+- when the user connects an external sign-in method,
+- when a directory sign-in adds roles to the account.
+
+In each case, if the password is still the one the administrator set, Checkstack removes it, signs out the user's other sessions and records `admin-set-password-removed` in the identity audit log. A password the user changed themselves is kept.
 
 ## Approve it yourself with a code
 
@@ -61,6 +73,8 @@ Each request shows the external sign-in (strategy and account id), the email it 
 1. Confirm with the person, outside Checkstack, that the external account is theirs. A matching email is not proof.
 2. Click **Approve** to connect the identity, or **Deny** to reject it. Select several requests to decide them together.
 
+You can only approve a request for a user whose access you hold yourself: approving signs the new identity in as that user, so a delegated user manager cannot use it to act as an administrator. Such a request is skipped with outcome `forbidden`; a platform administrator decides it. The same rule applies to **Mark email verified**.
+
 An approved identity signs straight in from then on. A denied identity cannot reopen its request until it expires (14 days). Pending requests also expire after 14 days. The **Identity audit log** below the list records every approval, denial, connect, email verification and break-glass action, with who did it and when.
 
 An AI agent can do the same with `auth.listAccountLinkRequests` and `auth.decideAccountLinkRequests`; it is told to approve only after you confirm.
@@ -71,6 +85,7 @@ An email address is **verified** when Checkstack knows it belongs to the user:
 
 - It becomes verified when the user signs in through LDAP, SAML or GitHub and the provider asserts exactly the stored address.
 - It is cleared when users change their own email in their profile.
+- Email addresses are unique without regard to case: `Jane@Acme.com` and `jane@acme.com` are the same address. When upgrading, users that only differed in case keep the address on the oldest account; the others get `+dup-<id>` added before the `@`, lose their verified flag and are listed as `email-deduplicated` in the identity audit log, so an administrator can fix them.
 - LDAP entries without a `mail` attribute get a placeholder such as `jdoe@ldap.local`, which is never verified and receives no email.
 
 Your profile shows the state next to your email. The email notification channel reads the same flag to warn about an unverified address.

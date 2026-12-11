@@ -168,7 +168,7 @@ describe.skipIf(!isIntegrationEnabled())(
         name: "Asserted Name",
         password: undefined,
         issuer: undefined,
-        linkIntentToken: undefined,
+        linkIntent: undefined,
         emailIsPlaceholder: false,
         isRegistrationAllowed: async () => true,
       });
@@ -382,7 +382,7 @@ describe.skipIf(!isIntegrationEnabled())(
         name: "Asserted Name",
         password: undefined,
         issuer: undefined,
-        linkIntentToken: undefined,
+        linkIntent: undefined,
         emailIsPlaceholder: false,
         isRegistrationAllowed: async () => true,
       });

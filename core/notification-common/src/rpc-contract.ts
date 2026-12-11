@@ -22,6 +22,7 @@ import {
   QuietHoursSchema,
   LinkedChatAccountSchema,
   ChatLinkRequestSchema,
+  ClaimChatLinkResultSchema,
   ConfirmChatLinkResultSchema,
 } from "./schemas";
 import {
@@ -1047,7 +1048,7 @@ export const notificationContract = {
   getChatLinkRequest: proc({
     docs: {
       summary: "Look up a pending chat-account link from its link URL",
-      description: "The signed-in person opens a link produced by an unlinked chat click; this reads what is being linked so they can enter the code the click reply showed. For a personal button only the Checkstack user the button was sent to sees the details (anyone else gets `other-user`); for a team channel button (`clicker` set) the code itself is the proof, and the signed-in person links the chat account to themselves.",
+      description: "The signed-in person opens a link produced by an unlinked chat click; this reads what is being linked. For a personal button only the Checkstack user the button was sent to sees the details (anyone else gets `other-user`) and enters the code the click reply showed. For a team channel button (`clicker` set) the link carries no code: the signed-in person claims the chat account with `claimChatLink`, and the chat account's next click gets a code bound to them.",
     },
     ai: {
       exclude:
@@ -1066,11 +1067,41 @@ export const notificationContract = {
           .max(300)
           .optional()
           .describe(
-            "Chat account of a team channel click, from the link URL. A team channel button has no single recipient, so its code is bound to the clicking chat account and links it to whoever is signed in and types the code.",
+            "Chat account of a team channel click, from the link URL. A team channel button has no single recipient: the signed-in person claims the chat account first (`claimChatLink`).",
           ),
       }),
     )
     .output(ChatLinkRequestSchema),
+
+  claimChatLink: proc({
+    docs: {
+      summary: "Claim the chat account of a team channel click for the signed-in user",
+      description:
+        "First of the two confirmations that link a chat account from a team channel button. The click reply's link carries no code; opening it signed in and claiming records that the caller says this chat account is theirs. The chat account's next click then gets a code bound to the caller, in a reply that names the caller, and only the caller can enter it (`confirmChatLink` without `clicker`). So a code can never be redeemed by a session other than the one that claimed it, and the chat account sees whom it is about to act as.",
+      sideEffects: [
+        "Records the claim for 15 minutes; a later claim on the same chat account replaces it.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Claiming a chat account is an identity decision the person must make themselves in the browser; an agent must never claim an account from a link it was handed.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Link id from the link URL."),
+        clicker: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Chat account of the team channel click, from the link URL."),
+      }),
+    )
+    .output(ClaimChatLinkResultSchema),
 
   confirmChatLink: proc({
     docs: {
@@ -1079,7 +1110,7 @@ export const notificationContract = {
         "Links the chat identity to the caller so their button clicks act as them.",
       ],
       notes: [
-        "The 6-digit code was shown only to the chat account. For a personal button only the Checkstack user the button was sent to can confirm it; for a team channel button (`clicker` set) the signed-in person who types the code links the chat account to themselves. A wrong code returns `wrong-code` with the attempts left; too many wrong codes return `locked`.",
+        "The 6-digit code was shown only to the chat account, bound to one Checkstack user: the user the button was sent to, or the user who claimed the chat account from a team channel click (`claimChatLink`). Only that user can confirm it. A team channel link (`clicker` set) carries no code and always returns `expired` here. A wrong code returns `wrong-code` with the attempts left; too many wrong codes return `locked`.",
         "Returns `expired`, `locked`, `other-user` or `linked-to-other-user` instead of linking when the link cannot be used.",
       ],
     },
@@ -1105,7 +1136,7 @@ export const notificationContract = {
           .max(300)
           .optional()
           .describe(
-            "Chat account of a team channel click, from the link URL. A team channel button has no single recipient, so its code is bound to the clicking chat account and links it to whoever is signed in and types the code.",
+            "Chat account of a team channel click, from the link URL. Such a link carries no code (claim it with `claimChatLink` instead), so this always returns `expired`.",
           ),
       }),
     )

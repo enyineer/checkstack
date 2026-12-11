@@ -19,6 +19,8 @@ import {
 import {
   AuthApi,
   LDAP_PLACEHOLDER_EMAIL_DOMAIN,
+  LINK_INTENT_BROWSER_MISMATCH_MESSAGE,
+  type BoundLinkIntent,
 } from "@checkstack/auth-common";
 import { z } from "zod";
 import { Client as LdapClient } from "ldapts";
@@ -583,7 +585,7 @@ export default createBackendPlugin({
           ldapConfig: LdapConfig;
           username: string;
           ldapAttributes: Record<string, unknown>;
-          linkIntent: string | undefined;
+          linkIntent: BoundLinkIntent | undefined;
         }): Promise<
           | { outcome: "signed-in"; userId: string; email: string; name: string }
           | { outcome: "link-pending"; linkFlowToken: string }
@@ -747,12 +749,32 @@ export default createBackendPlugin({
               );
             }
 
+            // A Connect: the intent token alone proves nothing (anyone who
+            // read it could submit their own directory credentials with it).
+            // Bind it to THIS request, which must carry the browser session
+            // that minted it, before linking anything.
+            let boundIntent: BoundLinkIntent | undefined;
+            if (linkIntent) {
+              const bound = await authClient.bindLinkIntent({
+                token: linkIntent,
+                providerId: "ldap",
+                cookieHeader: req.headers.get("cookie") ?? "",
+              });
+              if (bound.outcome !== "bound") {
+                logger.warn(
+                  `Refused an LDAP Connect for ${username} from a browser without the session that started it.`,
+                );
+                return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
+              }
+              boundIntent = { token: linkIntent, binding: bound.binding };
+            }
+
             // Sync user to database
             const synced = await syncUser({
               ldapConfig,
               username,
               ldapAttributes: authResult.userAttributes,
-              linkIntent,
+              linkIntent: boundIntent,
             });
             // A link request: send the browser to the waiting page with its
             // link-flow cookie so the account owner can approve with a code.

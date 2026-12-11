@@ -22,7 +22,17 @@ Checkstack must know which Checkstack user a chat account belongs to. A chat pla
 2. Open the link and sign in as the person the alert was sent to. You land on **Settings > Personal > Notifications** and a dialog asks for the code.
 3. Enter the code, click **Link this account**, then click **Acknowledge** in chat again.
 
-On a **team channel** the alert was not sent to one person, so anyone in the channel may link: whoever opens the link signed in and enters the code links the clicking chat account to their own Checkstack account. The code is shown only to the person who clicked, and each chat account has its own code limit.
+On a **team channel** the alert was not sent to one person, so linking is confirmed on both sides:
+
+1. Click **Acknowledge**. The private reply has a link but no code.
+2. Open the link signed in to Checkstack. A dialog shows the chat account; click **Yes, ... is me** only if you clicked the button yourself.
+3. Click **Acknowledge** in chat again. The reply now names your Checkstack account and shows a 6-digit code that only your account can enter.
+4. Open the link in that reply, enter the code and click **Link this account**.
+
+So a code can never link a chat account to someone else's session: it is bound to the account that claimed it, and the chat account sees whom it is about to act as before it gets a code. Each chat account has its own code limit.
+
+> [!CAUTION]
+> Never claim or confirm a link someone else sent you. Whoever controls that chat account would act as you.
 
 The code works for 15 minutes and, for a personal alert, only for the Checkstack account the alert was sent to. After five wrong codes it locks; click the button again for a new one. Linked accounts are listed under **Linked chat accounts** on the same page, where you can unlink them. A chat account that is already linked to someone else cannot be taken over.
 

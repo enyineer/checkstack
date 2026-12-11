@@ -70,15 +70,20 @@ import {
   assertCallerHoldsRules,
   assertMayRemoveRoles,
   isWildcardOrService,
+  mayActAsUser,
 } from "./delegation";
 import { checkSignInLockout } from "./external-login";
 import {
   applyExternalLogin,
+  bindLinkIntent as bindLinkIntentRow,
   createLinkIntent as createLinkIntentRow,
   decideLinkRequests,
+  deleteOtherSessions,
   listIdentityAuditEvents,
   listLinkRequests,
   markEmailsVerified,
+  passwordHashFingerprint,
+  removeAdminSetPassword,
 } from "./account-linking-store";
 import {
   IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
@@ -347,6 +352,11 @@ const DEFAULT_LOGGER = {
   error: () => {},
   debug: () => {},
 };
+
+/** `user.email` equals `email`, ignoring case (matches `user_email_lower_uidx`). */
+function emailEqualsIgnoringCase(email: string) {
+  return sql`lower(${schema.user.email}) = lower(${email})`;
+}
 
 function linkFlowTokenOf(headers: Headers | undefined): string | undefined {
   return readLinkFlowToken({ cookieHeader: headers?.get("cookie") });
@@ -1273,11 +1283,11 @@ export const createAuthRouter = (
           });
         }
 
-        // Check email uniqueness
+        // Check email uniqueness (regardless of case, like the unique index)
         const existingUsers = await internalDb
           .select({ id: schema.user.id })
           .from(schema.user)
-          .where(eq(schema.user.email, email))
+          .where(emailEqualsIgnoringCase(email))
           .limit(1);
 
         if (existingUsers.length > 0 && existingUsers[0].id !== user.id) {
@@ -1494,7 +1504,7 @@ export const createAuthRouter = (
     const users = await internalDb
       .select({ id: schema.user.id })
       .from(schema.user)
-      .where(eq(schema.user.email, input.email))
+      .where(emailEqualsIgnoringCase(input.email))
       .limit(1);
 
     return users.length > 0 ? { id: users[0].id } : undefined;
@@ -1525,7 +1535,7 @@ export const createAuthRouter = (
         name,
         password,
         issuer: legacyLocalAccountIssuer(providerId),
-        linkIntentToken: linkIntent,
+        linkIntent,
         emailIsPlaceholder: emailIsPlaceholder ?? false,
         isRegistrationAllowed: () => isRegistrationAllowed(settings),
       });
@@ -1561,10 +1571,17 @@ export const createAuthRouter = (
       }
 
       const { userId, created, linked } = outcome;
+      await authCache.markSessionsRevoked(outcome.revokedSessionIds);
       if (created) {
         context.logger.info(`Created new user from ${providerId}: ${email}`);
       } else if (linked) {
         context.logger.info(`Linked ${providerId} sign-in to user ${userId}`);
+      }
+      // A Connect only adds a sign-in method to the signed-in user: it never
+      // renames them and never applies the directory's group-to-role mapping
+      // (a Connect must not be a way to collect roles).
+      if (linkIntent) {
+        return { outcome: "signed-in" as const, userId, created, linked };
       }
       if (!created && autoUpdateUser) {
         await internalDb
@@ -1645,6 +1662,22 @@ export const createAuthRouter = (
           addRoleIds: rolesToAdd,
           removeRoleIds: rolesToRemove,
         });
+
+        // The directory just gave this user more authority: a password an
+        // administrator chose for them must not carry it.
+        if (rolesToAdd.length > 0) {
+          const revoked = await internalDb.transaction(async (tx) => {
+            const removed = await removeAdminSetPassword({
+              runner: tx,
+              userId,
+              reason: "directory-roles-added",
+            });
+            return removed
+              ? deleteOtherSessions({ runner: tx, userId, exceptSessionId: undefined })
+              : [];
+          });
+          await authCache.markSessionsRevoked(revoked);
+        }
       }
 
       return { outcome: "signed-in" as const, userId, created, linked };
@@ -1742,6 +1775,24 @@ export const createAuthRouter = (
     };
   };
 
+  // A strategy binds a Connect to the browser that carries it: only a request
+  // with the live session that minted the intent gets the binding secret
+  // `upsertExternalUser` requires.
+  const bindLinkIntent = os.bindLinkIntent.handler(async ({ input }) => {
+    const requestSessionId = await resolveCurrentSessionId(
+      new Headers({ cookie: input.cookieHeader }),
+    );
+    const result = await bindLinkIntentRow({
+      runner: internalDb,
+      token: input.token,
+      providerId: input.providerId,
+      requestSessionId,
+    });
+    return result.kind === "bound"
+      ? { outcome: "bound" as const, binding: result.binding }
+      : { outcome: "refused" as const };
+  });
+
   const createSession = os.createSession.handler(async ({ input }) =>
     mintSession({
       userId: input.userId,
@@ -1827,13 +1878,40 @@ export const createAuthRouter = (
     },
   );
 
+  /**
+   * Delegation guard for link approval and email vouching: whether the caller
+   * may let someone act as `userId` (see `mayActAsUser`).
+   */
+  const mayCallerActAsUser = async ({
+    caller,
+    userId,
+  }: {
+    caller: AuthUser | undefined;
+    userId: string;
+  }): Promise<boolean> => {
+    if (isWildcardOrService(caller)) return true;
+    const roleRows = await internalDb
+      .select({ roleId: schema.userRole.roleId })
+      .from(schema.userRole)
+      .where(eq(schema.userRole.userId, userId));
+    const targetRules = await resolveRoleRules(roleRows.map((r) => r.roleId));
+    return mayActAsUser({ caller, targetRules });
+  };
+
   const markEmailVerified = os.markEmailVerified.handler(
     async ({ input, context }) => {
       const actor = requireRealUser(context.user);
+      const forbiddenUserIds = new Set<string>();
+      for (const userId of new Set(input.userIds)) {
+        if (!(await mayCallerActAsUser({ caller: context.user, userId }))) {
+          forbiddenUserIds.add(userId);
+        }
+      }
       const results = await markEmailsVerified({
         db: internalDb,
         userIds: input.userIds,
         actorId: actor.id,
+        forbiddenUserIds,
       });
       const verified = results.filter((r) => r.outcome === "verified");
       if (verified.length > 0) {
@@ -1863,6 +1941,11 @@ export const createAuthRouter = (
         ids: input.ids,
         decision: input.decision,
         actorId: actor.id,
+        // Approving lets whoever controls the identity sign in as the target:
+        // a delegated user manager may not do that for a user with more
+        // access than they hold (an administrator).
+        mayApproveForTarget: (targetUserId) =>
+          mayCallerActAsUser({ caller: context.user, userId: targetUserId }),
       });
       context.logger.info(
         `User ${actor.id} decided ${results.length} link request(s): ${input.decision}.`,
@@ -2013,11 +2096,13 @@ export const createAuthRouter = (
         });
       }
 
-      // Check if user already exists
+      // Check if user already exists (regardless of case, like the unique
+      // index: a case variant would let an invite capture the real person's
+      // first external sign-in).
       const existingUsers = await internalDb
         .select({ id: schema.user.id })
         .from(schema.user)
-        .where(eq(schema.user.email, email))
+        .where(emailEqualsIgnoringCase(email))
         .limit(1);
 
       if (existingUsers.length > 0) {
@@ -2043,6 +2128,10 @@ export const createAuthRouter = (
           // asserting it may link without an approval (cleared on first
           // sign-in).
           invitedPending: true,
+          // The admin chose this password and may know it: it is removed when
+          // an external identity is linked or directory sync adds roles,
+          // unless the user changed it first.
+          adminPasswordFingerprint: await passwordHashFingerprint(hashedPassword),
           createdAt: now,
           updatedAt: now,
         });
@@ -4133,6 +4222,7 @@ export const createAuthRouter = (
     listUsersWithAccessRule,
     findUserByEmail,
     upsertExternalUser,
+    bindLinkIntent,
     listMySignInMethods,
     createLinkIntent,
     markEmailVerified,

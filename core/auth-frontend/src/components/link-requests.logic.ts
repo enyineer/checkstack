@@ -27,7 +27,7 @@ export function decisionToastText({
   const skipped = results.length - approved - denied;
   if (skipped > 0) {
     parts.push(
-      `${skipped} skipped (expired, already decided or already connected elsewhere)`,
+      `${skipped} skipped (expired, already decided, already connected elsewhere or the user has more access than you)`,
     );
   }
   return parts.length > 0 ? parts.join(", ") : "Nothing to decide";

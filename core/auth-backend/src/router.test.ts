@@ -11,6 +11,7 @@ import { authAccess, pluginMetadata } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import * as schema from "./schema";
+import { hashLinkIntentToken } from "./account-linking-store";
 
 // Mock better-auth
 const mockAuth: any = {
@@ -1568,6 +1569,78 @@ describe("Auth Router", () => {
         userId: "invited-user",
         accountId: "attacker-nameid",
       });
+    });
+  });
+
+  describe("upsertExternalUser Connect (link intent)", () => {
+    it("H1: a Connect never applies directory role sync or profile updates", async () => {
+      const context = createMockRpcContext({ user: mockServiceUser });
+      const binding = "b".repeat(43);
+      const intentRow = {
+        tokenHash: "h",
+        userId: "me",
+        sessionId: "s1",
+        providerId: "saml",
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        bindingHash: await hashLinkIntentToken(binding),
+      };
+      const originalDelete = mockDb.delete;
+      mockDb.delete = mock(() => ({
+        where: mock(() => ({
+          returning: mock(() => Promise.resolve([intentRow])),
+        })),
+      }));
+      const inserted: Array<Record<string, unknown>> = [];
+      mockDb.insert = mock(() => ({
+        values: mock((values: Record<string, unknown>) => {
+          inserted.push(values);
+          return createChain();
+        }),
+      }));
+      const sets: Array<Record<string, unknown>> = [];
+      mockDb.update = mock(() => ({
+        set: mock((values: Record<string, unknown>) => {
+          sets.push(values);
+          return { where: mock(() => Promise.resolve()) };
+        }),
+      }));
+      selectOnce([{ id: "s1" }]); // the minting session is alive
+      selectOnce([]); // the identity is not linked yet
+
+      try {
+        const result = await call(
+          router.upsertExternalUser,
+          {
+            email: "me@corp.example",
+            name: "Directory Admin Name",
+            providerId: "saml",
+            accountId: "victim-nameid",
+            password: "hashed-password",
+            autoUpdateUser: true,
+            syncRoles: ["admin"],
+            managedRoleIds: ["admin"],
+            linkIntent: { token: "t".repeat(43), binding },
+          },
+          { context },
+        );
+        expect(result).toEqual({
+          outcome: "signed-in",
+          userId: "me",
+          created: false,
+          linked: true,
+        });
+      } finally {
+        mockDb.delete = originalDelete;
+      }
+      // The identity is linked to the minting user ...
+      expect(inserted.find((v) => v.providerId === "saml")).toMatchObject({
+        userId: "me",
+        accountId: "victim-nameid",
+      });
+      // ... but no role was granted and the profile was not renamed.
+      expect(inserted.some((v) => "roleId" in v)).toBe(false);
+      expect(sets.some((v) => v.name === "Directory Admin Name")).toBe(false);
     });
   });
 

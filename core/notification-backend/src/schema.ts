@@ -494,6 +494,32 @@ export const notificationChannelIdentities = pgTable(
   }),
 );
 
+/**
+ * A Checkstack user's claim on a chat account that clicked a TEAM channel
+ * button while unlinked. Opening the click's private link signed in records
+ * the claim; the chat account's NEXT click then gets a code bound to the
+ * claiming user, in a reply that names them. So the code is redeemable only by
+ * the account that claimed it, and the chat account sees whom it is about to
+ * act as before it gets a code. One claim per chat account (a later claim
+ * replaces it); spent when the next click issues the code.
+ */
+export const notificationChatLinkClaims = pgTable(
+  "notification_chat_link_claims",
+  {
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    externalUserId: text("external_user_id").notNull(),
+    userId: text("user_id").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.strategyQualifiedId, t.externalUserId] }),
+    expiresIdx: index("notification_chat_link_claims_expires_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
 /** Seen signed interaction deliveries, so a captured request cannot be replayed. */
 export const notificationInteractionReplays = pgTable(
   "notification_interaction_replays",

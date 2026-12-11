@@ -53,6 +53,27 @@ export const LINK_REQUEST_PENDING_MESSAGE =
 export const LINK_INTENT_INVALID_MESSAGE =
   "This connect request expired or was already used. Start it again from Settings > Profile > Sign-in methods.";
 
+/**
+ * User-facing text when a Connect reaches the strategy from a browser that is
+ * not the one that started it (no session of the minting user, or no binding
+ * cookie at the SAML ACS). A link intent travels in URLs and through the IdP,
+ * so the token alone never proves who is connecting.
+ */
+export const LINK_INTENT_BROWSER_MISMATCH_MESSAGE =
+  "This connect request must be finished in the browser that started it, while signed in. Start it again from Settings > Profile > Sign-in methods.";
+
+/**
+ * A link intent as a strategy presents it to `upsertExternalUser`: the token
+ * the browser carried through the external flow AND the binding secret the
+ * strategy obtained from `bindLinkIntent` for the browser session that minted
+ * it. The token alone is never enough (it travels in URLs and RelayState).
+ */
+export const BoundLinkIntentSchema = z.object({
+  token: z.string().min(1).max(200),
+  binding: z.string().min(1).max(200),
+});
+export type BoundLinkIntent = z.infer<typeof BoundLinkIntentSchema>;
+
 /** User-facing text when the external identity already belongs to someone else. */
 export const IDENTITY_OWNED_BY_OTHER_USER_MESSAGE =
   "This sign-in is already connected to a different Checkstack account.";
@@ -98,6 +119,16 @@ export const IdentityAuditActionSchema = z.enum([
   "link-request-approved-by-owner",
   /** The account owner said "This wasn't me": the request is denied. */
   "link-request-reported-not-me",
+  /**
+   * A password an administrator chose for the user was removed because an
+   * external identity was linked or directory role sync added roles.
+   */
+  "admin-set-password-removed",
+  /**
+   * The migration that made email unique regardless of case renamed this
+   * user's address (a later case variant of an existing one).
+   */
+  "email-deduplicated",
 ]);
 export type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 
