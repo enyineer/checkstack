@@ -24,40 +24,99 @@ import {
 export const RUN_FACET_ID = {
   status: "status",
   source: "source",
+  rule: "rule",
 } as const;
 
-/** Both run-filter ids, for `useDataTableFilters`. */
-export const runFacetIds = [RUN_FACET_ID.status, RUN_FACET_ID.source];
+/** Every run-filter id, for `useDataTableFilters`. */
+export const runFacetIds = [RUN_FACET_ID.status, RUN_FACET_ID.source, RUN_FACET_ID.rule];
 
 /**
- * Coarse status buckets. "Failing" collapses degraded and unhealthy because an
- * operator investigating a problem usually cares about "anything not green"
- * rather than the degraded/unhealthy distinction.
+ * Status values a link can carry. `healthy`, `degraded` and `unhealthy` are
+ * stored statuses; `failed` (a rule failed) and `transport` (the probe could
+ * not complete) split `unhealthy` by verdict; `failing` is the pre-1.0 coarse
+ * "anything not green" bucket, still honoured so old links keep working.
  */
-export const RunStatusFilterSchema = z.enum(["healthy", "failing"]);
+export const RunStatusFilterSchema = z.enum([
+  "healthy",
+  "degraded",
+  "unhealthy",
+  "failed",
+  "transport",
+  "failing",
+]);
 export type RunStatusFilter = z.infer<typeof RunStatusFilterSchema>;
 
 const RUN_STATUS_BUCKETS: Record<RunStatusFilter, HealthCheckStatus[]> = {
   healthy: ["healthy"],
+  degraded: ["degraded"],
+  unhealthy: ["unhealthy"],
+  failed: ["unhealthy"],
+  transport: ["unhealthy"],
   failing: ["degraded", "unhealthy"],
 };
 
 /**
- * Two short outcomes an operator scans for, so they stay one click away rather
- * than behind a dropdown.
+ * Verdict pills of the run history page, where runs carry their result so a
+ * transport failure can be told from a failed rule. Coloured, because on a
+ * health surface the status hue IS the vocabulary; degraded is amber.
+ */
+export const runVerdictControl: DataTableFacetControl = {
+  id: RUN_FACET_ID.status,
+  label: "Verdict",
+  anyLabel: "All",
+  kind: "pills",
+  options: [
+    { value: "healthy", label: "Passed", status: "up" },
+    { value: "degraded", label: "Degraded", status: "degraded" },
+    { value: "failed", label: "Failed", status: "down" },
+    { value: "transport", label: "Transport failure", status: "down" },
+  ],
+};
+
+/**
+ * Status pills for surfaces whose run list has no result payload (the
+ * drawer's public history): the three stored statuses.
  */
 export const runStatusControl: DataTableFacetControl = {
   id: RUN_FACET_ID.status,
   label: "Status",
   anyLabel: "All",
   kind: "pills",
-  // Coloured, because on a health surface green/red IS the vocabulary: a selected
-  // "Failing" must not look the same as a selected "Healthy".
   options: [
     { value: "healthy", label: "Healthy", status: "up" },
-    { value: "failing", label: "Failing", status: "down" },
+    { value: "degraded", label: "Degraded", status: "degraded" },
+    { value: "unhealthy", label: "Unhealthy", status: "down" },
   ],
 };
+
+/**
+ * The failing-rule control, built from the rules failing on the loaded page
+ * (`ruleFilterOptions`). A selection that arrives on a link but is not on this
+ * page stays offered, so it is visible and clearable.
+ */
+export function runRuleControl({
+  rules,
+  selected,
+}: {
+  rules: ReadonlyArray<{ key: string; text: string; count: number }>;
+  selected?: string;
+}): DataTableFacetControl {
+  const options = rules.map((rule) => ({ value: rule.key, label: `${rule.text} (${rule.count})` }));
+  if (selected && !options.some((option) => option.value === selected)) {
+    options.unshift({ value: selected, label: "Selected rule (not on this page)" });
+  }
+  return {
+    id: RUN_FACET_ID.rule,
+    label: "Failing rule",
+    anyLabel: "Any rule",
+    kind: "select",
+    options,
+    triggerClassName: "w-64",
+    ...(options.length === 0
+      ? { disabled: true, disabledReason: "No rule failed in the loaded runs." }
+      : {}),
+  };
+}
 
 /** A satellite offered by the source control. */
 export interface RunSourceSatellite {
@@ -66,9 +125,9 @@ export interface RunSourceSatellite {
 }
 
 /**
- * Where a run executed: the local core, or one of the registered satellites.
- * The option list is per-deployment, so the control is built rather than
- * declared.
+ * Where a run executed (its location): the local core, or one of the
+ * registered satellites. The option list is per-deployment, so the control is
+ * built rather than declared.
  */
 export function runSourceControl({
   satellites,
@@ -77,7 +136,7 @@ export function runSourceControl({
 }): DataTableFacetControl {
   return {
     id: RUN_FACET_ID.source,
-    label: "Source",
+    label: "Location",
     anyLabel: "All",
     kind: "pills",
     options: [
@@ -115,6 +174,28 @@ export function runStatusFilterInput({
 }): HealthCheckStatus[] | undefined {
   const selected = selectedRunStatus({ filters });
   return selected === undefined ? undefined : RUN_STATUS_BUCKETS[selected];
+}
+
+/**
+ * What the server cannot filter, applied to the loaded page: the verdict
+ * split of `unhealthy` (transport vs failed rule) and a failing rule.
+ */
+export function runRefinementInput({
+  filters,
+}: {
+  filters: DataTableFilterState;
+}): { transportOnly?: boolean; excludeTransport?: boolean; ruleKey?: string } {
+  const status = selectedRunStatus({ filters });
+  const ruleKey = parsedFacetValue({
+    filters,
+    facetId: RUN_FACET_ID.rule,
+    schema: z.string().min(1).max(500),
+  });
+  return {
+    ...(status === "transport" ? { transportOnly: true } : {}),
+    ...(status === "failed" ? { excludeTransport: true } : {}),
+    ...(ruleKey ? { ruleKey } : {}),
+  };
 }
 
 /**
