@@ -19,7 +19,7 @@ export function ReportPreview({
   level: ReportLevel | undefined;
 }): React.ReactElement {
   const client = usePluginClient(UsageReportingApi);
-  const query = client.previewReport.useQuery(
+  const query = client.previewReport.useGatedQuery(
     { level },
     // The preview reads live counts: always show a fresh one.
     { gcTime: 0, staleTime: 0 },

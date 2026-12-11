@@ -9,7 +9,7 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
  */
 export const AnomalyLandingStat: React.FC = () => {
   const client = usePluginClient(AnomalyApi);
-  const { data } = client.getAnomalyCounts.useQuery({});
+  const { data } = client.getAnomalyCounts.useGatedQuery({});
   if (!data) return <></>;
   const open = data.active + data.suspicious;
   return (

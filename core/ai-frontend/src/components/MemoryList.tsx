@@ -30,7 +30,7 @@ export function MemoryList({
   emptyDescription?: React.ReactNode;
 }) {
   const ai = usePluginClient(AiApi);
-  const { data, isLoading } = ai.listMemories.useQuery(
+  const { data, isLoading } = ai.listMemories.useGatedQuery(
     systemId ? { systemId } : {},
   );
   const deleteMemory = ai.deleteMemory.useMutation();

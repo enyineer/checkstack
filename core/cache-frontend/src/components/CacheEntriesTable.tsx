@@ -56,7 +56,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const { data, isLoading, error } = cacheClient.listEntries.useQuery(
+  const { data, isLoading, error } = cacheClient.listEntries.useGatedQuery(
     { offset, limit: PAGE_SIZE, sortBy },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );

@@ -82,7 +82,7 @@ const SkillsContent: React.FC = () => {
   const { allowed: canManage } = accessApi.useAccess(aiAccess.skillManage);
   const canCreate = canManage;
 
-  const query = client.listSkills.useQuery();
+  const query = client.listSkills.useGatedQuery();
   const skills = query.data?.skills ?? [];
 
   const [form, setForm] = React.useState<SkillFormState | undefined>();

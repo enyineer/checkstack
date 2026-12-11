@@ -312,8 +312,8 @@ export function AssistantConversation({
   const compact = variant === "panel";
   const ai = usePluginClient(AiApi);
   const queryClient = useQueryClient();
-  const integrationsQuery = ai.listChatIntegrations.useQuery();
-  const conversationsQuery = ai.listConversations.useQuery();
+  const integrationsQuery = ai.listChatIntegrations.useGatedQuery();
+  const conversationsQuery = ai.listConversations.useGatedQuery();
 
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [connectionId, setConnectionId] = useState<string | undefined>();
@@ -374,7 +374,7 @@ export function AssistantConversation({
   );
 
   // Skills available for chat (builtin + global user skills), for the picker.
-  const skillsQuery = ai.listSkills.useQuery({ target: "chat" });
+  const skillsQuery = ai.listSkills.useGatedQuery({ target: "chat" });
   const chatSkills = useMemo(
     () => skillsQuery.data?.skills ?? [],
     [skillsQuery.data],

@@ -183,7 +183,7 @@ function NextReportSection({
 
 function LastReportSection(): React.ReactElement {
   const client = usePluginClient(UsageReportingApi);
-  const last = client.getLastReport.useQuery();
+  const last = client.getLastReport.useGatedQuery();
 
   return (
     <SettingsSection

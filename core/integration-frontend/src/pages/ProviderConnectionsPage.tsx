@@ -86,7 +86,7 @@ export const ProviderConnectionsPage = () => {
 
   // Queries using hooks
   const { data: providers = [], isLoading: providersLoading } =
-    client.listProviders.useQuery({});
+    client.listProviders.useGatedQuery({});
 
   const {
     data: connections = [],

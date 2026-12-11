@@ -58,7 +58,7 @@ const synced: Provenance = {
 
 const gitopsApi = mockApi(GitOpsApi, {
   getProvenance: async () => synced,
-  listSyncedProvenance: async () => ({ items: [synced], total: 1 }),
+  listSyncedProvenance: async () => ({ items: [synced], truncated: false }),
 });
 
 describe("provenance lock hooks", () => {

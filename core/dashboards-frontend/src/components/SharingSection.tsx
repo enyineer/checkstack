@@ -50,7 +50,7 @@ const RolePicker: React.FC<{
   onChange: (roleIds: string[]) => void;
 }> = ({ value, onChange }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data, isLoading, error } = authClient.getRoles.useQuery({});
+  const { data, isLoading, error } = authClient.getRoles.useGatedQuery({});
   if (isLoading) return <p className="text-xs text-muted-foreground">Loading roles…</p>;
   if (error || !data) {
     return (

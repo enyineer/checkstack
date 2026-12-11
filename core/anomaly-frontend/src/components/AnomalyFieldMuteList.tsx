@@ -28,7 +28,7 @@ export const AnomalyFieldMuteList: React.FC<{
   // Notification mute is a per-user concern orthogonal to global suppression,
   // so the mute-management list must include suppressed rows — otherwise a
   // field that is both suppressed and muted would lose its unmute affordance.
-  const { data: anomalies = [] } = anomalyClient.getAnomalies.useQuery(
+  const { data: anomalies = [] } = anomalyClient.getAnomalies.useGatedQuery(
     { systemId, limit: 50, suppression: "all" },
     { staleTime: 30_000 },
   );

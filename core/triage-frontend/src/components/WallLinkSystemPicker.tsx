@@ -43,7 +43,7 @@ export function WallLinkSystemPicker({
   const query = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const offset = pageOffset({ page });
 
-  const result = client.searchWallLinkSystems.useQuery(
+  const result = client.searchWallLinkSystems.useGatedQuery(
     { query: query === "" ? undefined : query, limit: SYSTEM_PICKER_PAGE_SIZE, offset },
     { placeholderData: (previous) => previous },
   );

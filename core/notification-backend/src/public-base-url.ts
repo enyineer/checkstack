@@ -12,8 +12,13 @@ export function publicBaseUrl({
   env: Readonly<Record<string, string | undefined>>;
 }): string {
   const configured = env.BASE_URL?.trim();
-  return (configured && configured.length > 0 ? configured : "http://localhost:3000").replace(
-    /\/+$/,
-    "",
-  );
+  return stripTrailingSlashes({
+    value: configured && configured.length > 0 ? configured : "http://localhost:3000",
+  });
+}
+
+function stripTrailingSlashes({ value }: { value: string }): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
 }

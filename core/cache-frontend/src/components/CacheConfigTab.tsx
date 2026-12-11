@@ -66,10 +66,10 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
 
   // Fetch plugins and configuration. gcTime: 0 so a stale cached value can't
   // race the one-shot seed below when this tab remounts.
-  const { data: pluginsList } = cacheClient.getPlugins.useQuery();
+  const { data: pluginsList } = cacheClient.getPlugins.useGatedQuery();
   const editor = useEditorForm({
     useLoader: (options) =>
-      cacheClient.getConfiguration.useQuery(undefined, options),
+      cacheClient.getConfiguration.useGatedQuery(undefined, options),
     toForm: (loaded) => ({
       pluginId: loaded.pluginId,
       config: loaded.config as Record<string, unknown>,

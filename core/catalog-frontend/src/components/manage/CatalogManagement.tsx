@@ -136,7 +136,7 @@ export const CatalogManagement = ({
   const {
     data: groupsData,
     isLoading: groupsLoading,
-  } = catalogClient.listGroups.useQuery({});
+  } = catalogClient.listGroups.useGatedQuery({});
 
   // Fetch environments with useQuery
   const {

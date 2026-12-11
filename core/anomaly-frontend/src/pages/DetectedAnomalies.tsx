@@ -124,7 +124,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
       anomalyPageInput({ view, systemId, environmentId, range, cursor }),
     [view, systemId, environmentId, range, cursor],
   );
-  const pageQuery = client.listAnomaliesPage.useQuery(input);
+  const pageQuery = client.listAnomaliesPage.useGatedQuery(input);
   const items = pageQuery.data?.items ?? [];
   const nextCursor = pageQuery.data?.nextCursor ?? null;
 

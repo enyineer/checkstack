@@ -12,6 +12,7 @@ import {
   TopBarScopeSlot,
 } from "@checkstack/frontend-api";
 import {
+  catalogContract,
   catalogRoutes,
   pluginMetadata,
   catalogAccess,
@@ -60,8 +61,9 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/SystemsPage").then((m) => ({
           default: m.SystemsPage,
         })),
-      // Visible to anyone who can view systems in the catalog.
-      gate: { anyRule: [catalogAccess.system.read] },
+      // Visible to anyone who can list systems: the global read rule, or a
+      // team grant on a system (the list is filtered to what they can read).
+      gate: { procedure: catalogContract.listSystems },
     },
     {
       route: catalogRoutes.routes.groups,

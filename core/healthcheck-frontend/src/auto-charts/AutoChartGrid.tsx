@@ -59,7 +59,7 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
   const { schemas, loading } = useStrategySchemas(context.strategyId);
   const anomalyClient = usePluginClient(AnomalyApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useQuery({
+  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useGatedQuery({
     systemId: context.systemId,
     configurationId: context.configurationId,
   });

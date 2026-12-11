@@ -19,7 +19,7 @@ import {
 export function LagThresholdsCard(): React.ReactElement {
   const client = usePluginClient(QueueApi);
   // `gcTime: 0`: the form seeds from this query once.
-  const { data } = client.getLagStatus.useQuery(undefined, { gcTime: 0 });
+  const { data } = client.getLagStatus.useGatedQuery(undefined, { gcTime: 0 });
   const save = client.updateLagThresholds.useMutation({
     toast: { ok: "Lag thresholds saved", fail: "Failed to save the lag thresholds" },
   });

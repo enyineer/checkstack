@@ -50,7 +50,7 @@ const AnomaliesPageContent: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const countsQuery = anomalyClient.getAnomalyCounts.useQuery(
+  const countsQuery = anomalyClient.getAnomalyCounts.useGatedQuery(
     systemId ? { systemIds: [systemId] } : {},
   );
   // Rules are listed per health check the caller may read; the gate keeps a

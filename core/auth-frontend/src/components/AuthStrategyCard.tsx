@@ -36,7 +36,7 @@ export function AuthStrategyCard({
   const authClient = usePluginClient(AuthApi);
 
   // Fetch all roles once for the dropdown options
-  const { data: roles = [] } = authClient.getRoles.useQuery({});
+  const { data: roles = [] } = authClient.getRoles.useGatedQuery({});
 
   // Create resolver for dynamic role selection in group mapping
   // Uses the already-fetched roles data

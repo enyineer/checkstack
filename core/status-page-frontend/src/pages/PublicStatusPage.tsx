@@ -361,7 +361,7 @@ export const PublicStatusPageView: React.FC<{
   const renderers = useStatusWidgetRenderers();
   const loadRendererRemotes = useLoadRendererRemotes();
   const { data, isLoading, dataUpdatedAt } =
-    client.getPublishedStatusPage.useQuery(
+    client.getPublishedStatusPage.useGatedQuery(
       { slug },
       { refetchInterval: PUBLIC_REFRESH_INTERVAL_MS },
     );

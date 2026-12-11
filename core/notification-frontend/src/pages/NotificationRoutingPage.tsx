@@ -43,7 +43,7 @@ function DeliveryChannelsSection() {
   const notificationClient = usePluginClient(NotificationApi);
   const [saving, setSaving] = useState<string | undefined>();
   const { data: strategies = [], isLoading } =
-    notificationClient.getDeliveryStrategies.useQuery({});
+    notificationClient.getDeliveryStrategies.useGatedQuery({});
   const updateStrategy = notificationClient.updateDeliveryStrategy.useMutation({
     toast: { ok: "Updated delivery channel", fail: "Failed to update channel" },
     onSuccess: () => {
@@ -103,7 +103,7 @@ function DeliveryChannelsSection() {
 function RetentionSection() {
   const notificationClient = usePluginClient(NotificationApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = notificationClient.getRetentionSettings.useQuery(
+  const { data: fetched } = notificationClient.getRetentionSettings.useGatedQuery(
     {},
     { gcTime: 0 },
   );

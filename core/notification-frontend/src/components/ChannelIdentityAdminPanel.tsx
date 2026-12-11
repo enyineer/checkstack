@@ -51,7 +51,7 @@ const TONE_CLASS = {
 export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }) {
   const client = usePluginClient(NotificationApi);
   const toast = useToast();
-  const { data: admin, isLoading } = client.getChannelIdentityAdmin.useQuery(
+  const { data: admin, isLoading } = client.getChannelIdentityAdmin.useGatedQuery(
     { strategyId },
     { gcTime: 0 },
   );

@@ -112,6 +112,11 @@ export const INTENTIONAL_CHANGES: Readonly<Record<string, Allowance>> = {
       "createSource is authorized by manage on a stream (its parent); global stream manage holders are admitted like the backend does.",
   },
   "telemetry.section": { may: "widen", reason: "Same as telemetry.sources." },
+  "catalog.home": {
+    may: "widen",
+    reason:
+      "The Systems list is gated on its own procedure (listSystems, a listFilter read), so a team member holding a grant on a system opens the list of the systems they can read; the global-only rule gate locked them out although the backend serves them (found in the 1.0 browser verification).",
+  },
 };
 
 /**

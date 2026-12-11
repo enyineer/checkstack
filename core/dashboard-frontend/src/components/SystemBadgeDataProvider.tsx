@@ -1,27 +1,17 @@
 import React, { createContext, useContext, useCallback, useMemo } from "react";
-import {
-  accessApiRef,
-  useApi,
-  usePluginClient,
-} from "@checkstack/frontend-api";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess,
   type SystemHealthStatusResponse,
 } from "@checkstack/healthcheck-common";
 import {
   IncidentApi,
-  incidentAccess,
-  incidentResourceTypes,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
 import {
   MaintenanceApi,
-  maintenanceAccess,
-  maintenanceResourceTypes,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
-import { badgeQueryEnabled } from "./system-badge-gates.logic";
 
 /**
  * Data structure for system badge data.
@@ -69,61 +59,34 @@ export const SystemBadgeDataProvider: React.FC<
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const incidentClient = usePluginClient(IncidentApi);
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const accessApi = useApi(accessApiRef);
-
-  // Each bulk query is gated on the rule its procedure declares, so a caller
-  // that may not read incidents / maintenance / health status never fires a
-  // guaranteed 403 (and the badge for that source is simply absent). The
-  // incident and maintenance reads are team-scopable, so a team grant opens
-  // them too.
-  const { allowed: canReadHealth } = accessApi.useAccess(
-    healthCheckAccess.status,
-  );
-  const { allowed: canReadIncidents } = accessApi.useCanAccessType({
-    accessRule: incidentAccess.incident.read,
-    objectType: incidentResourceTypes.incident,
-  });
-  const { allowed: canReadMaintenances } = accessApi.useCanAccessType({
-    accessRule: maintenanceAccess.maintenance.read,
-    objectType: maintenanceResourceTypes.maintenance,
-  });
   const hasSystems = systemIds.length > 0;
 
   // -------------------------------------------------------------------------
   // BULK QUERIES
   // -------------------------------------------------------------------------
+  // Each bulk read is gated on its OWN contract (`useGatedQuery`): the
+  // health / incident / maintenance bulk reads are `parentRecord` on the
+  // systems, so a team member with a grant on a system reads its badges, and a
+  // caller who may not read a source never fires a guaranteed 403 (the badge
+  // for that source is simply absent). A hand-picked global rule here hid the
+  // health of team-owned systems ("No data" on the Systems page).
 
-  // Fetch bulk health status
   const { data: healthData, isLoading: healthLoading } =
-    healthCheckClient.getBulkSystemHealthStatus.useQuery(
+    healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
       { systemIds, environmentId: environmentId ?? undefined },
-      {
-        enabled: badgeQueryEnabled({ hasSystems, allowed: canReadHealth }),
-        staleTime: 30_000,
-      }
+      { enabled: hasSystems, staleTime: 30_000 },
     );
 
-  // Fetch bulk incidents
   const { data: incidentData, isLoading: incidentLoading } =
-    incidentClient.getBulkIncidentsForSystems.useQuery(
+    incidentClient.getBulkIncidentsForSystems.useGatedQuery(
       { systemIds },
-      {
-        enabled: badgeQueryEnabled({ hasSystems, allowed: canReadIncidents }),
-        staleTime: 30_000,
-      }
+      { enabled: hasSystems, staleTime: 30_000 },
     );
 
-  // Fetch bulk maintenances
   const { data: maintenanceData, isLoading: maintenanceLoading } =
-    maintenanceClient.getBulkMaintenancesForSystems.useQuery(
+    maintenanceClient.getBulkMaintenancesForSystems.useGatedQuery(
       { systemIds },
-      {
-        enabled: badgeQueryEnabled({
-          hasSystems,
-          allowed: canReadMaintenances,
-        }),
-        staleTime: 30_000,
-      }
+      { enabled: hasSystems, staleTime: 30_000 },
     );
 
   const loading = healthLoading || incidentLoading || maintenanceLoading;

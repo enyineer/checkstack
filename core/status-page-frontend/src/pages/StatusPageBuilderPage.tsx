@@ -335,7 +335,7 @@ const SubscribersSection: React.FC<{
 }> = ({ pageId, enabled, quota, verificationRequired }) => {
   const client = usePluginClient(StatusPageApi);
   const toast = useToast();
-  const { data } = client.listStatusPageSubscribers.useQuery({
+  const { data } = client.listStatusPageSubscribers.useGatedQuery({
     statusPageId: pageId,
   });
   const removeMutation = client.deleteStatusPageSubscriber.useMutation({

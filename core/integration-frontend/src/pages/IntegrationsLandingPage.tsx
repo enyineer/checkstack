@@ -23,7 +23,7 @@ import { ProviderCard } from "../components/ProviderCard";
  */
 export const IntegrationsLandingPage = () => {
   const client = usePluginClient(IntegrationApi);
-  const { data: providers = [], isLoading } = client.listProviders.useQuery({});
+  const { data: providers = [], isLoading } = client.listProviders.useGatedQuery({});
 
   if (isLoading) {
     return (

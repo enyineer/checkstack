@@ -56,7 +56,7 @@ export function KindRegistryPage() {
   const [search, setSearch] = useSearchParams();
   const [query, setQuery] = useState("");
 
-  const { data, isLoading, error } = client.listKinds.useQuery({});
+  const { data, isLoading, error } = client.listKinds.useGatedQuery({});
   const kinds = useMemo(() => data ?? [], [data]);
 
   const selection = useMemo(() => parseSelection({ search, kinds }), [search, kinds]);

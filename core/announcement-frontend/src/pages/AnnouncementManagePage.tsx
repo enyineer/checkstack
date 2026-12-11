@@ -503,7 +503,7 @@ const AnnouncementManageContent: React.FC = () => {
   >();
   const confirm = useConfirm();
 
-  const announcementsQuery = announcementClient.listAllAnnouncements.useQuery();
+  const announcementsQuery = announcementClient.listAllAnnouncements.useGatedQuery();
   const { data: announcementsData, isLoading, refetch } = announcementsQuery;
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({

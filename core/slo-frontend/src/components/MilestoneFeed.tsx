@@ -22,7 +22,7 @@ export const MilestoneFeed: React.FC<MilestoneFeedProps> = ({
 }) => {
   const sloClient = usePluginClient(SloApi);
 
-  const { data } = sloClient.getRecentMilestones.useQuery({ limit });
+  const { data } = sloClient.getRecentMilestones.useGatedQuery({ limit });
 
   const milestones = data?.milestones;
 

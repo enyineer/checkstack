@@ -14,7 +14,7 @@ import { AuthApi, registrationSettings } from "@checkstack/auth-common";
 export function RegistrationSection(): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: settings } = authClient.getRegistrationSettings.useQuery(
+  const { data: settings } = authClient.getRegistrationSettings.useGatedQuery(
     {},
     { gcTime: 0 },
   );

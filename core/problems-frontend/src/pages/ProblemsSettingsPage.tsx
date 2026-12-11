@@ -16,7 +16,7 @@ export function ProblemsSettingsPage() {
 function RetentionSection() {
   const client = usePluginClient(ProblemsApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = client.getRetentionSettings.useQuery({}, { gcTime: 0 });
+  const { data: fetched } = client.getRetentionSettings.useGatedQuery({}, { gcTime: 0 });
   const save = client.setRetentionSettings.useGatedMutation({
     toast: { ok: "Problem retention saved", fail: "Failed to save problem retention" },
   });

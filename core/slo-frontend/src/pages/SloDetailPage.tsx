@@ -65,7 +65,7 @@ const SloDetailPageContent: React.FC = () => {
     { enabled: !!sloId },
   );
 
-  const { data: streaksData } = sloClient.getStreaks.useQuery({});
+  const { data: streaksData } = sloClient.getStreaks.useGatedQuery({});
 
   // Gate derived from `getSystem`'s own contract: a viewer who may read the
   // SLO but not its system never fires the guaranteed-403 lookup.

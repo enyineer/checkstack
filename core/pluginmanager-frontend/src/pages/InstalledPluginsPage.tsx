@@ -45,7 +45,7 @@ const InstalledPluginsPageContent: React.FC = () => {
   const view = accessApi.useAccess(pluginManagerAccess.view);
   const manageAccess = accessApi.useAccess(pluginManagerAccess.manage);
 
-  const { data, isLoading } = client.list.useQuery();
+  const { data, isLoading } = client.list.useGatedQuery();
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
   const [choices, setChoices] = useState(initialUninstallChoices);

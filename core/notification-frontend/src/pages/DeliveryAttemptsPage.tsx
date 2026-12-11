@@ -91,14 +91,14 @@ export const DeliveryAttemptsSection = () => {
   };
 
   const { data: strategies = [] } =
-    notificationClient.getDeliveryStrategies.useQuery({});
+    notificationClient.getDeliveryStrategies.useGatedQuery({});
 
   const query = useMemo(
     () => buildAttemptsQuery({ filters, page, now: anchor }),
     [filters, page, anchor],
   );
   const { data, isLoading, isError, error, refetch } =
-    notificationClient.getDeliveryAttempts.useQuery(query);
+    notificationClient.getDeliveryAttempts.useGatedQuery(query);
 
   const attempts = data?.items ?? [];
   const total = data?.total ?? 0;

@@ -37,7 +37,7 @@ export function RunFromSatelliteSelect({
   disabled,
 }: RunFromSatelliteSelectProps) {
   const client = usePluginClient(SatelliteApi);
-  const { data, isLoading } = client.listSatellites.useQuery();
+  const { data, isLoading } = client.listSatellites.useGatedQuery();
 
   const options = buildRunFromOptions(data?.satellites ?? []);
 

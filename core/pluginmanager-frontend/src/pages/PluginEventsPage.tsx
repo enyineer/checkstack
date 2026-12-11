@@ -45,7 +45,7 @@ const PluginEventsPageContent: React.FC = () => {
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     pluginManagerAccess.view,
   );
-  const { data, isLoading } = client.listEvents.useQuery({ limit: 200 });
+  const { data, isLoading } = client.listEvents.useGatedQuery({ limit: 200 });
 
   if (accessLoading || isLoading) {
     return (

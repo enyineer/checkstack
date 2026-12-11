@@ -120,19 +120,19 @@ export const ProvenanceStatus = () => {
     data: syncedPage,
     isLoading,
     refetch: refetchSynced,
-  } = client.listProvenance.useQuery({
+  } = client.listProvenance.useGatedQuery({
     status: "synced",
     limit: SYNCED_PAGE_SIZE,
     offset: syncedOffset,
   });
   const { data: errorPage, refetch: refetchErrors } =
-    client.listProvenance.useQuery({
+    client.listProvenance.useGatedQuery({
       status: "error",
       limit: SYNCED_PAGE_SIZE,
       offset: errorOffset,
     });
   const { data: orphanedPage, refetch: refetchOrphaned } =
-    client.listProvenance.useQuery({
+    client.listProvenance.useGatedQuery({
       status: "orphaned",
       limit: SYNCED_PAGE_SIZE,
       offset: orphanedOffset,

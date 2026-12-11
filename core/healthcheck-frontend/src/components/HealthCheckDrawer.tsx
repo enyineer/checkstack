@@ -304,7 +304,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   const pagination = usePagination({ defaultLimit: 10 });
 
   const { data: historyData, isLoading: historyLoading } =
-    healthCheckClient.getHistory.useQuery({
+    healthCheckClient.getHistory.useGatedQuery({
     systemId,
     configurationId: item.configurationId,
     limit: pagination.limit,
