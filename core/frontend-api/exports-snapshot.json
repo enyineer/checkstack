@@ -211,6 +211,7 @@
       "pluginRegistry": "const",
       "readBootstrap": "function",
       "readNavigationOrigin": "function",
+      "readQueryOptions": "function",
       "readScopeParams": "function",
       "registerMentionRoutes": "function",
       "remoteEntryFor": "function",

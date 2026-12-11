@@ -3722,7 +3722,7 @@ export const createAuthRouter = (
         return { types: [] };
       }
       const userTeamIds = await resolveUserTeamIds(user.id, user.type);
-      const actions = [...new Set(input.actions ?? [])];
+      const actions = [...new Set(input.actions)];
       if (userTeamIds.length === 0) {
         return input.actions === undefined
           ? { types: [] }

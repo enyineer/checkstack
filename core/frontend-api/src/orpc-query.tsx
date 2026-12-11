@@ -534,7 +534,11 @@ export function readQueryOptions<TInput, TOutput>({
   proc,
   input,
 }: {
-  proc: Pick<ProcedureUtils<ClientContext, TInput, TOutput, Error>, "queryOptions" | "call">;
+  /** The oRPC procedure utils: the key comes from oRPC, the call is plain. */
+  proc: {
+    queryOptions: (options: { input: TInput }) => { queryKey: readonly unknown[] };
+    call: (input: TInput) => Promise<TOutput>;
+  };
   input: TInput;
 }) {
   const { queryKey } = proc.queryOptions({ input });

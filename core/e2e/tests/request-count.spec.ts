@@ -14,7 +14,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 const NAV_TIMEOUT = 30_000;
 /** How long the page may keep loading lazily (panels, below-the-fold reads). */
-const SETTLE_MS = 4_000;
+const SETTLE_MS = 4000;
 
 const PAGES = [
   "/",

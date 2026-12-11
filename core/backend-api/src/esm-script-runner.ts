@@ -231,23 +231,35 @@ export function ${helperFunctionName}(value) { return value; }
 }
 
 /**
- * A path inside a run's scratch directory (`.../checkstack-script-<id>/x`),
- * however the OS spells the temp root (`/var/...` vs `/private/var/...`).
+ * The scratch directory segment of a path (`checkstack-script-<id>/<file>`).
+ * Anchored on the literal, so the scan stays linear; the path before it is
+ * cut by walking back to the start of the token.
  */
-const SCRATCH_PATH =
-  /(?:[A-Za-z]:)?(?:[\\/][^\s"'`()\\/]+)*[\\/]checkstack-script-[A-Za-z0-9_-]+[\\/]([^\s"'`()]+)/g;
+const SCRATCH_SEGMENT = /checkstack-script-[\w-]+[\\/]([^\s"'`()]+)/g;
+
+/** Characters that end a path token in an error message. */
+const PATH_DELIMITERS = new Set([" ", "\t", "\n", "\r", '"', "'", "`", "(", ")"]);
 
 /**
  * Remove the server's scratch directory from text a script run shows to the
  * user (build errors, resolve errors, stacks): "5 errors building
  * \"/private/var/folders/.../checkstack-script-XXXX/user.mjs\"" leaked the
  * server's temp path (UX re-check N5). The user's module reads "your script";
- * other scratch files keep only their name.
+ * other scratch files keep only their name. Works however the OS spells the
+ * temp root (`/var/...`, `/private/var/...`, `C:\\...`).
  */
 export function scrubScratchPaths({ text }: { text: string }): string {
-  return text.replaceAll(SCRATCH_PATH, (_match, file: string) =>
-    file === "user.mjs" ? "your script" : file,
-  );
+  let out = "";
+  let copied = 0;
+  for (const match of text.matchAll(SCRATCH_SEGMENT)) {
+    const index = match.index ?? 0;
+    let start = index;
+    while (start > copied && !PATH_DELIMITERS.has(text[start - 1] ?? " ")) start--;
+    const file = match[1] ?? "";
+    out += text.slice(copied, start) + (file === "user.mjs" ? "your script" : file);
+    copied = index + match[0].length;
+  }
+  return out + text.slice(copied);
 }
 
 function buildRunnerSource({
