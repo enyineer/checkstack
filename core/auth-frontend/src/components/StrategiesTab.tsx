@@ -32,6 +32,8 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
   const { isLowPower } = usePerformance();
 
   const [reloading, setReloading] = useState(false);
+  // The lockout guard's explanation is too long for a toast; show it inline.
+  const [lockoutMessage, setLockoutMessage] = useState<string>();
   const [expandedStrategy, setExpandedStrategy] = useState<string>();
 
   // Seed the editable per-strategy configs once per set of strategies. Keying
@@ -58,7 +60,13 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
   const updateStrategyMutation = authClient.updateStrategy.useMutation({
     toast: { ok: "Strategy updated", fail: "Failed to update strategy" },
     onSuccess: () => {
+      setLockoutMessage(undefined);
       void onDataChange();
+    },
+    onError: (error) => {
+      if ("code" in error && error.code === "PRECONDITION_FAILED") {
+        setLockoutMessage(error.message);
+      }
     },
   });
 
@@ -74,7 +82,11 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
   });
 
   const handleToggleStrategy = async (strategyId: string, enabled: boolean) => {
-    await updateStrategyMutation.mutateAsync({ id: strategyId, enabled });
+    await updateStrategyMutation
+      .mutateAsync({ id: strategyId, enabled })
+      .catch(() => {
+        // Reported by the mutation toast (and the lockout alert below).
+      });
   };
 
   const handleSaveStrategyConfig = async (
@@ -110,6 +122,17 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
 
   return (
     <div className="space-y-4">
+      {lockoutMessage && (
+        <Alert variant="error">
+          <AlertIcon>
+            <Shield className="h-4 w-4" />
+          </AlertIcon>
+          <AlertContent>
+            <AlertTitle>This would lock everyone out</AlertTitle>
+            <AlertDescription>{lockoutMessage}</AlertDescription>
+          </AlertContent>
+        </Alert>
+      )}
       <div className="flex justify-end">
         <Button
           variant="outline"
