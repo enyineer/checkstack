@@ -65,6 +65,7 @@
       "admissionAllows": "function",
       "automaticRecoveryMs": "function",
       "buildProblemScopeClauses": "function",
+      "canReadProblemOfKind": "function",
       "canReadRef": "function",
       "canonicalJson": "function",
       "clampRecoveryMs": "function",
@@ -85,7 +86,8 @@
       "problemsSettingsAccess": "const",
       "problemsSettingsPage": "const",
       "scopeClausesAllow": "function",
-      "severityImportance": "function"
+      "severityImportance": "function",
+      "staticGateFacts": "function"
     },
     "./testing": {
       "FixtureCaller": "interface",

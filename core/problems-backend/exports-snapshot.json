@@ -16,6 +16,7 @@
       "ProblemSnapshot": "interface",
       "ProblemsExtensionPoint": "interface",
       "default": "const",
+      "deferProblemKind": "function",
       "problemsExtensionPoint": "const"
     }
   },

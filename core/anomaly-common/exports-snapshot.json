@@ -73,6 +73,7 @@
       "isAnomalous": "function",
       "isCategoricalAnomalous": "function",
       "isDriftFlatRelative": "function",
+      "metricAnomalyProblem": "const",
       "pluginMetadata": "const",
       "resolveEffectiveConfig": "function"
     }

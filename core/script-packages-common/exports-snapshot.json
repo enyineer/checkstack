@@ -52,6 +52,7 @@
       "RegistryConfigSchema": "const",
       "SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL": "const",
       "SCRIPT_PACKAGES_CHANGED_SIGNAL": "const",
+      "SCRIPT_PACKAGES_TREE_SCOPE": "const",
       "SDK_TYPES_PATH_PREFIX": "const",
       "SandboxPolicyChangedPayload": "type",
       "SandboxPolicyChangedPayloadSchema": "const",
@@ -63,6 +64,7 @@
       "ScriptPackagesChangedPayload": "type",
       "ScriptPackagesChangedPayloadSchema": "const",
       "ScriptPackagesContract": "type",
+      "ScriptPackagesFollowResource": "interface",
       "SdkTypesResponse": "type",
       "SdkTypesResponseSchema": "const",
       "SearchPackagesInput": "type",
@@ -80,6 +82,7 @@
       "auditSeverityToKind": "function",
       "buildSdkTypesPath": "function",
       "buildTypeAcquisitionPath": "function",
+      "createScriptPackageSubject": "const",
       "hostSyncStatusToKind": "function",
       "installStatusToKind": "function",
       "migrationStatusToKind": "function",
@@ -87,13 +90,18 @@
       "parseTypeAcquisitionPath": "function",
       "pluginMetadata": "const",
       "sandboxPolicyChangedHook": "const",
+      "scriptPackageAdvisoryCollapseKey": "const",
+      "scriptPackageVulnerabilityAlertType": "const",
+      "scriptPackageVulnerabilityProblem": "const",
       "scriptPackagesAccess": "const",
       "scriptPackagesCapabilities": "const",
       "scriptPackagesChangedHook": "const",
       "scriptPackagesContract": "const",
       "scriptPackagesRoutes": "const",
       "scriptPackagesSettingsPage": "const",
-      "scriptSandboxAccess": "const"
+      "scriptPackagesTarget": "const",
+      "scriptSandboxAccess": "const",
+      "vulnerabilityProblemSeverity": "function"
     }
   },
   "patterns": []

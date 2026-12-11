@@ -3,7 +3,8 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "default": "const"
+      "default": "const",
+      "queueLagCheckJob": "const"
     }
   },
   "patterns": []
