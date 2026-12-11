@@ -80,7 +80,7 @@ test.describe("notifications & subscriptions", () => {
     ).toBeVisible();
   });
 
-  test("settings page renders channels; the subscription manager lives on its own page", async ({
+  test("settings page renders channels; what you follow lives on its own page", async ({
     page,
   }) => {
     await page.goto("/settings/notifications", { waitUntil: "load" });
@@ -100,23 +100,24 @@ test.describe("notifications & subscriptions", () => {
       page.getByRole("heading", { name: "Your channels" }),
     ).toBeVisible();
 
-    // Subscriptions are their own section (`/settings/notifications/
-    // subscriptions`), so the channels view does not render them.
+    // Following is its own section (kept at the old
+    // `/settings/notifications/subscriptions` URL), so the channels view
+    // does not render it.
     await expect(
-      page.getByRole("heading", { name: "Subscriptions" }),
+      page.getByRole("heading", { name: "Everything", exact: true }),
     ).toHaveCount(0);
 
-    // The subscription manager (what the user is reached about) + its empty
-    // state render on the section's own deep link.
-    await page.getByRole("tab", { name: "Subscriptions" }).click();
+    // What the user follows (and "follow everything") render on the
+    // section's own deep link.
+    await page.getByRole("tab", { name: "Following" }).click();
     await expect(page).toHaveURL(/\/settings\/notifications\/subscriptions$/);
     await expect(
-      page.getByRole("heading", { name: "Subscriptions" }),
+      page.getByRole("heading", { name: "Everything", exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("body")).not.toContainText("Route not found");
 
-    // Empty DB -> no active subscriptions yet.
-    await expect(page.getByText("No active subscriptions")).toBeVisible();
+    // Empty DB -> nothing followed yet.
+    await expect(page.getByText("You do not follow anything yet.")).toBeVisible();
   });
 
   test("notification routing shows delivery, retention and attempts sections for the admin", async ({
