@@ -260,9 +260,12 @@ interface FakeChallenge {
 export function createFakeVerificationService({
   now = () => new Date(),
   rateLimited = false,
+  issueLimitPerUser,
 }: {
   now?: () => Date;
   rateLimited?: boolean;
+  /** Like the real per-user issue budget: refuse after this many per userId. */
+  issueLimitPerUser?: number;
 } = {}): VerificationService & {
   challenges: Map<string, FakeChallenge>;
   issued: Array<{ challengeId: string; code: string; input: VerificationIssueInput }>;
@@ -275,6 +278,12 @@ export function createFakeVerificationService({
     issued,
     async issue(input) {
       if (rateLimited) {
+        return { ok: false, reason: "rate-limited", retryAfterMs: 120_000 };
+      }
+      if (
+        issueLimitPerUser !== undefined &&
+        issued.filter((i) => i.input.userId === input.userId).length >= issueLimitPerUser
+      ) {
         return { ok: false, reason: "rate-limited", retryAfterMs: 120_000 };
       }
       for (const [id, open] of challenges) {

@@ -32,7 +32,19 @@ The channel receives nothing until it is verified. A Slack team channel needs an
 > [!NOTE]
 > A team can ask for at most 5 codes per minute. If a code expires or you typed it wrong too often, click **Send again**.
 
-Changing a channel's address (through the API or the AI assistant) makes it unverified again, so the new address has to prove it is reachable before it receives alerts.
+## Edit a channel
+
+Click the pencil next to a channel to rename it, change its schedule or change its address. Secret fields such as a webhook URL are not shown: leave them blank to keep the stored value. A changed address makes the channel unverified again: Checkstack posts a new code to the new address and the channel receives nothing until you type it under the channel and click **Verify**, the same as when you added it.
+
+## Schedule a channel
+
+Each channel has its own schedule, with the same choices you have for your personal channels:
+
+- **Instantly**: every alert right away.
+- **Hourly digest** or **Daily digest**: alerts are collected and posted as one summary at the start of each hour, or once a day at the time you pick.
+- **Quiet hours**: alerts during the window are held and posted as one summary when it ends. **Always deliver critical alerts** lets critical alerts through anyway.
+
+The channel row shows the schedule and how many alerts are waiting for the next digest.
 
 ## Choose what the team follows
 
@@ -46,10 +58,15 @@ A team cannot follow "everything". It follows concrete things, so that its chann
 
 - Only alerts about objects the team can read through its grants. Everyone in the shared channel sees these alerts, so they are never wider than what the team can see.
 - Alert types that need an extra rule (for example anomaly alerts) only while at least one current manager of the team holds that rule.
-- Every alert right away. Quiet hours and digests apply to people, not to teams.
+- Alerts on the channel's schedule: right away, or held for its digest or until its quiet hours end.
 - Updates of an incident or maintenance as one thread where the channel type supports threads.
+- An **Acknowledge** button where the alert offers one and the channel type supports buttons (Slack, Discord, Telegram, once an admin configured buttons for it). Digests carry no buttons.
 
-Team channels are visible only to the team's managers and to notification admins. Members of the team see the alerts in the shared channel itself.
+The team's managers and notification admins edit the channels and what the team follows. Other members of the team see both cards read-only.
+
+## Acknowledge from a team channel
+
+A click on **Acknowledge** in a shared channel acts as the Checkstack user linked to the clicking chat account, with that person's own permissions. The first time, the button replies privately with a link and a code. Open the link signed in to Checkstack and enter the code: the chat account is linked to you, and later clicks act as you. Each chat account has its own code limit, so one person clicking repeatedly never blocks the others in the channel.
 
 ## Troubleshooting
 
@@ -57,7 +74,7 @@ Team channels are visible only to the team's managers and to notification admins
 | --- | --- |
 | **Waiting for code** | Click **Send code** and type the code you receive in the channel. |
 | **Unavailable** | An admin turned the delivery channel off. Ask them to turn it on under Settings > Notifications. |
-| **Failing** with an error | The last delivery failed. Check the address (a deleted Slack webhook returns 404), then remove the channel and add it again with the right address. |
+| **Failing** with an error | The last delivery failed. Check the address (a deleted Slack webhook returns 404), then edit the channel and enter the right address. |
 | Checking a team under **Follow for a team** fails | The team cannot read the item, or the alert type needs a rule no manager of the team holds. Give the team a grant on the item first. |
 
 ## Related

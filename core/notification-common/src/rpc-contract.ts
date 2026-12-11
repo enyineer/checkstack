@@ -1042,7 +1042,7 @@ export const notificationContract = {
   getChatLinkRequest: proc({
     docs: {
       summary: "Look up a pending chat-account link from its link URL",
-      description: "The signed-in person opens a link produced by an unlinked chat click; this reads what is being linked so they can enter the code the click reply showed. Only the Checkstack user the button was sent to sees the details; anyone else gets `other-user`.",
+      description: "The signed-in person opens a link produced by an unlinked chat click; this reads what is being linked so they can enter the code the click reply showed. For a personal button only the Checkstack user the button was sent to sees the details (anyone else gets `other-user`); for a team channel button (`clicker` set) the code itself is the proof, and the signed-in person links the chat account to themselves.",
     },
     ai: {
       exclude:
@@ -1052,7 +1052,19 @@ export const notificationContract = {
     userType: "user",
     access: [],
   })
-    .input(z.object({ id: ResourceIdSchema.describe("Link id from the link URL.") }))
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Link id from the link URL."),
+        clicker: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Chat account of a team channel click, from the link URL. A team channel button has no single recipient, so its code is bound to the clicking chat account and links it to whoever is signed in and types the code.",
+          ),
+      }),
+    )
     .output(ChatLinkRequestSchema),
 
   confirmChatLink: proc({
@@ -1062,7 +1074,7 @@ export const notificationContract = {
         "Links the chat identity to the caller so their button clicks act as them.",
       ],
       notes: [
-        "The 6-digit code was shown only to the chat account; only the Checkstack user the button was sent to can confirm it. A wrong code returns `wrong-code` with the attempts left; too many wrong codes return `locked`.",
+        "The 6-digit code was shown only to the chat account. For a personal button only the Checkstack user the button was sent to can confirm it; for a team channel button (`clicker` set) the signed-in person who types the code links the chat account to themselves. A wrong code returns `wrong-code` with the attempts left; too many wrong codes return `locked`.",
         "Returns `expired`, `locked`, `other-user` or `linked-to-other-user` instead of linking when the link cannot be used.",
       ],
     },
@@ -1082,6 +1094,14 @@ export const notificationContract = {
           .min(6)
           .max(20)
           .describe("The 6-digit code the chat reply showed; spaces are ignored."),
+        clicker: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Chat account of a team channel click, from the link URL. A team channel button has no single recipient, so its code is bound to the clicking chat account and links it to whoever is signed in and types the code.",
+          ),
       }),
     )
     .output(ConfirmChatLinkResultSchema),

@@ -58,9 +58,11 @@ A new channel, and a channel whose address changed, is unverified and receives n
 
 Every URL in an address passes the outbound egress guard before it is stored, so a manager cannot point a channel at cloud metadata or another blocked host.
 
+`updateTeamChannel` with a changed address works like create: the address is validated (secret fields left blank keep the stored value, `mergeKeptSecrets`), `verifiedAt` is cleared and a fresh code is sent to the new address, returned as `code`. A rename or a schedule change keeps the verification.
+
 ## Who may manage a team's channels
 
-All team channel procedures are `access: []` and authorized in the handler through the pure `canManageTeamChannels`: a manager of the team, a holder of `notification.notification.manage` or a service caller. Anyone else gets `FORBIDDEN`, an unknown team `NOT_FOUND`. The decision is pinned per principal kind in `team-channel-access.test.ts` and documented with an `accessNote` on every procedure.
+All team channel procedures are `access: []` and authorized in the handler. Writes go through the pure `canManageTeamChannels`: a manager of the team, a holder of `notification.notification.manage` or a service caller. The two reads `listTeamChannels` and `listTeamFollows` go through `canViewTeamChannels`, which also lets the team's other members in (read-only); `getTeamChannelAccess` returns both verdicts (`canManage`, `canView`) for the UI. Anyone else gets `FORBIDDEN`, an unknown team `NOT_FOUND`. The decisions are pinned per principal kind in `team-channel-access.test.ts` and documented with an `accessNote` on every procedure.
 
 ## What a team receives
 
@@ -78,7 +80,13 @@ A team is a read principal of its own (`{ kind: "team", teamId }`), never "the u
 
 ## Delivery
 
-Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. It is instant: quiet hours, digests and Acknowledge buttons apply to people only. Each channel gets one delivery row per notification key (idempotent across retries and pods), follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
+Team delivery runs in the same dispatch as personal delivery, after the follow graph and the team read filter. Each channel gets one delivery row per notification key (idempotent across retries and pods), follow-ups thread under the channel's first message where the strategy supports threads, and `lastDeliveredAt` / `lastError` are stored on the channel for the UI.
+
+Team channels reuse the personal delivery machinery rather than a copy of it. The recipient id of a channel in that machinery is `team-channel:<channelId>` (`teamChannelRecipient`), which never collides with a user id:
+
+- **Schedule.** Each channel row stores a schedule (`deliveryMode`, `dailyAt`, quiet hours). After claiming the delivery row, `deliverOne` asks the same pure `decideDelivery` a person's channel uses. A hold inserts a `notification_digest_items` row for the channel's recipient id instead of sending.
+- **Digests.** The digest flush job claims held items as before; `routeDigestDelivery` hands a `team-channel:` group to `teamChannels.deliverDigest` (which re-resolves the channel and drops the items when it was removed, turned off or re-addressed) and everything else to the person path. Claims, leases and retries are shared.
+- **Acknowledge.** When `notifyFollowers` carries `acknowledge` and the event is not a resolve, one interaction handle per channel is minted for the channel's recipient id where the strategy reports `interactions.isEnabled`. A click acts as the Checkstack user linked to the clicking chat account. An unlinked click issues the link code with `startClickerChatLink`: the verification user is the clicking chat account (`clickerPrincipalId`), so the per-user issue budget counts per clicker, never per channel, and the link URL carries `linkClicker=<strategyId>:<externalUserId>`. `getChatLinkRequest` / `confirmChatLink` with `clicker` verify against that principal and link the chat account to the signed-in person who typed the code.
 
 ## Where the state lives
 
@@ -88,6 +96,9 @@ Team delivery runs in the same dispatch as personal delivery, after the follow g
 | Full address | Config store, id `team-channel-address:<channelId>`, secrets encrypted |
 | Team follows | `notification_team_follows` |
 | Deliveries (idempotency) | `notification_team_deliveries`, pruned after the retention window |
+| Schedule | Columns of `notification_team_channels` |
+| Held alerts | `notification_digest_items` with `user_id = team-channel:<channelId>` |
+| Acknowledge handles | `notification_interaction_actions` with the channel's recipient id |
 | Threads | `notification_team_thread_messages` |
 | Code rate limit | Shared cache, fixed one-minute window per team |
 

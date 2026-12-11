@@ -8,7 +8,7 @@ import {
   createMemoryDigestStore,
   createMemoryInteractionStore,
 } from "./test-doubles";
-import { CHAT_LINK_PURPOSE, chatLinkSubject } from "./chat-link";
+import { CHAT_LINK_PURPOSE, chatLinkSubject, clickerPrincipalId } from "./chat-link";
 import { createNotificationRouter } from "./router";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
@@ -114,6 +114,58 @@ async function issueLink({
   if (!issued.ok) throw new Error("issue failed");
   return issued;
 }
+
+describe("chat account linking from a team channel button (clicker-bound)", () => {
+  async function issueClickerLink({
+    verification,
+    externalUserId = "U7",
+  }: {
+    verification: ReturnType<typeof createFakeVerificationService>;
+    externalUserId?: string;
+  }) {
+    const issued = await verification.issue({
+      userId: clickerPrincipalId({ strategyId: SLACK, externalUserId }),
+      purpose: CHAT_LINK_PURPOSE,
+      subject: chatLinkSubject({ strategyId: SLACK, externalUserId }),
+      requester: { name: "Ada" },
+      action: "link",
+      context: { strategyId: SLACK, externalUserId, displayName: "Ada" },
+    });
+    if (!issued.ok) throw new Error("issue failed");
+    return issued;
+  }
+
+  it("whoever opens the link signed in and types the code links that chat account to themselves", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id, code } = await issueClickerLink({ verification });
+    const clicker = `${SLACK}:U7`;
+    expect(
+      await call(router.getChatLinkRequest, { id, clicker }, { context: ctx("ada") }),
+    ).toMatchObject({ status: "pending", externalUserId: "U7" });
+    expect(
+      (await call(router.confirmChatLink, { id, code, clicker }, { context: ctx("ada") })).status,
+    ).toBe("linked");
+    expect(interactionStore.identities[0]).toMatchObject({ userId: "ada", externalUserId: "U7" });
+  });
+
+  it("without the clicker, or with another clicker, the challenge is not found", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id, code } = await issueClickerLink({ verification });
+    expect(
+      (await call(router.confirmChatLink, { id, code }, { context: ctx("ada") })).status,
+    ).toBe("other-user");
+    expect(
+      (
+        await call(
+          router.confirmChatLink,
+          { id, code, clicker: `${SLACK}:U-OTHER` },
+          { context: ctx("ada") },
+        )
+      ).status,
+    ).toBe("other-user");
+    expect(interactionStore.identities).toHaveLength(0);
+  });
+});
 
 describe("chat account linking", () => {
   it("the button's recipient confirms with the code from the chat reply, once", async () => {

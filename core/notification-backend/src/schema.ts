@@ -561,6 +561,26 @@ export const notificationTeamChannels = pgTable(
     lastDeliveredAt: timestamp("last_delivered_at"),
     /** Last failed send, already passed through `extractErrorMessage`. */
     lastError: text("last_error"),
+    /**
+     * Delivery schedule, the same choices a person has per channel: `instant`
+     * (default), or an `hourly` / `daily` digest. Held items live in
+     * `notification_digest_items` under the recipient `team-channel:<id>`.
+     */
+    deliveryMode: text("delivery_mode")
+      .$type<"instant" | "hourly" | "daily">()
+      .notNull()
+      .default("instant"),
+    /** `HH:MM` local time of the daily digest. */
+    dailyAt: text("daily_at").notNull().default("09:00"),
+    /** IANA time zone of the quiet window and the daily digest. */
+    timeZone: text("time_zone").notNull().default("UTC"),
+    quietHoursEnabled: boolean("quiet_hours_enabled").notNull().default(false),
+    /** `HH:MM` (24 h), inclusive start of the quiet window. */
+    quietStart: text("quiet_start").notNull().default("22:00"),
+    /** `HH:MM` (24 h), exclusive end of the quiet window. */
+    quietEnd: text("quiet_end").notNull().default("07:00"),
+    /** Critical notifications skip quiet hours and digests. */
+    criticalBypass: boolean("critical_bypass").notNull().default(true),
   },
   (t) => ({
     teamIdx: index("notification_team_channels_team_idx").on(t.teamId),
@@ -726,5 +746,22 @@ export const notificationIdentitySignIns = pgTable(
     expiresIdx: index("notification_identity_sign_ins_expires_idx").on(
       t.expiresAt,
     ),
+  }),
+);
+
+/**
+ * One external-audience fan-out (status page subscribers, ...) per
+ * idempotency key. `notifyFollowers` claims the key BEFORE calling the sinks,
+ * so a retried dispatch with the same key reaches no sink twice, on any pod.
+ * Rows are pruned after the team delivery retention window.
+ */
+export const notificationAudienceDispatches = pgTable(
+  "notification_audience_dispatches",
+  {
+    idempotencyKey: text("idempotency_key").primaryKey(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    createdIdx: index("notification_audience_dispatches_created_idx").on(t.createdAt),
   }),
 );

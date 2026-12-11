@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
@@ -7,6 +7,7 @@ import {
   type ConfigService,
   type ErasedNotificationSendContext,
   type Logger,
+  type NotificationDigest,
   type NotificationPayload,
   type NotificationStrategyRegistry,
   type RegisteredNotificationStrategy,
@@ -17,6 +18,7 @@ import {
   extractErrorMessage,
   resolveOptionalText,
   resolveText,
+  secretFieldNames,
   type InferClient,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
@@ -29,6 +31,7 @@ import {
   type FollowSubject,
   type TeamChannel,
   type TeamChannelCodeResult,
+  type TeamChannelSchedule,
   type TeamChannelStrategy,
   type TeamDestinationOption,
 } from "@checkstack/notification-common";
@@ -40,8 +43,19 @@ import {
   filterTeamRecipientsByReadAccess,
   resolveTeamFollowRecipients,
 } from "./follow-engine";
-import { canManageTeamChannels, teamChannelCallerOf } from "./team-channel-access";
+import {
+  canManageTeamChannels,
+  canViewTeamChannels,
+  teamChannelCallerOf,
+  type TeamChannelVerdict,
+} from "./team-channel-access";
 import { validateWebhookUrl } from "./egress";
+import { decideDelivery, type QuietHoursSettings, type ChannelDeliveryPrefs } from "./delivery-schedule";
+import type { DigestStore, HeldItem } from "./delivery-stores";
+import { INTERACTION_ACTION_TTL_MS, type InteractionStore } from "./interaction-stores";
+import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
+import type { DigestDeliveryOutcome, FanOutAcknowledge } from "./external-delivery";
+import { buildDigestPlainPayload } from "./rich-digest";
 
 /** The auth S2S procedures team channels need (a trusted service client). */
 export type TeamChannelAuthClient = Pick<
@@ -105,6 +119,130 @@ export function urlsIn(value: unknown): string[] {
 }
 
 /**
+ * The recipient id of a team channel in the shared person-delivery machinery
+ * (held digest items, Acknowledge button handles). Never a real user id: user
+ * ids carry no `:`.
+ */
+export function teamChannelRecipient(channelId: string): string {
+  return `${TEAM_CHANNEL_RECIPIENT_PREFIX}${channelId}`;
+}
+export const TEAM_CHANNEL_RECIPIENT_PREFIX = "team-channel:";
+
+/** The team channel id behind a recipient id, or undefined for a person. */
+export function teamChannelIdOfRecipient(recipient: string): string | undefined {
+  return recipient.startsWith(TEAM_CHANNEL_RECIPIENT_PREFIX)
+    ? recipient.slice(TEAM_CHANNEL_RECIPIENT_PREFIX.length)
+    : undefined;
+}
+
+type TeamChannelRow = typeof schema.notificationTeamChannels.$inferSelect;
+
+/** A channel row's schedule as the contract shapes it. */
+export function scheduleOfRow(row: TeamChannelRow): TeamChannelSchedule {
+  return {
+    mode: row.deliveryMode,
+    dailyAt: row.dailyAt,
+    quietHours: {
+      enabled: row.quietHoursEnabled,
+      timeZone: row.timeZone,
+      start: row.quietStart,
+      end: row.quietEnd,
+      criticalBypass: row.criticalBypass,
+    },
+  };
+}
+
+/** The columns a contract schedule is stored in. */
+export function scheduleColumns(
+  schedule: TeamChannelSchedule,
+): Pick<
+  TeamChannelRow,
+  | "deliveryMode"
+  | "dailyAt"
+  | "timeZone"
+  | "quietHoursEnabled"
+  | "quietStart"
+  | "quietEnd"
+  | "criticalBypass"
+> {
+  return {
+    deliveryMode: schedule.mode,
+    dailyAt: schedule.dailyAt,
+    timeZone: schedule.quietHours.timeZone,
+    quietHoursEnabled: schedule.quietHours.enabled,
+    quietStart: schedule.quietHours.start,
+    quietEnd: schedule.quietHours.end,
+    criticalBypass: schedule.quietHours.criticalBypass,
+  };
+}
+
+/** The person-delivery scheduler's inputs for one team channel. */
+export function deliverySettingsOfRow(row: TeamChannelRow): {
+  quiet: QuietHoursSettings;
+  channel: ChannelDeliveryPrefs;
+} {
+  return {
+    quiet: {
+      timeZone: row.timeZone,
+      quietHoursEnabled: row.quietHoursEnabled,
+      quietStart: row.quietStart,
+      quietEnd: row.quietEnd,
+      criticalBypass: row.criticalBypass,
+    },
+    // A team channel's quiet window is its own, so it always applies.
+    channel: { mode: row.deliveryMode, dailyAt: row.dailyAt, respectQuietHours: true },
+  };
+}
+
+/** Throw the RPC error a non-allowed verdict stands for. */
+function throwVerdict({
+  verdict,
+  teamId,
+  message,
+}: {
+  verdict: TeamChannelVerdict;
+  teamId: string;
+  message: string;
+}): void {
+  if (verdict === "forbidden") throw new ORPCError("FORBIDDEN", { message });
+  if (verdict === "team-not-found") {
+    throw new ORPCError("NOT_FOUND", { message: `Team ${teamId} not found` });
+  }
+}
+
+/** The non-secret address fields the row keeps (prefills an edit). */
+function redactedAddressOf(row: TeamChannelRow): Record<string, unknown> {
+  const parsed = z.record(z.string(), z.unknown()).safeParse(row.address.data);
+  return parsed.success ? parsed.data : {};
+}
+
+/**
+ * Keep stored secrets the editor left blank: the browser only ever sees the
+ * redacted address, so an edit that does not retype a webhook URL or token
+ * sends it empty. Non-secret fields are taken as typed.
+ */
+export function mergeKeptSecrets({
+  addressSchema,
+  current,
+  input,
+}: {
+  addressSchema: unknown;
+  current: unknown;
+  input: Record<string, unknown>;
+}): Record<string, unknown> {
+  if (!(addressSchema instanceof z.ZodObject)) return input;
+  if (!current || typeof current !== "object") return input;
+  const stored = current as Record<string, unknown>;
+  const merged: Record<string, unknown> = { ...input };
+  for (const key of secretFieldNames(addressSchema)) {
+    const typed = input[key];
+    const blank = typed === undefined || (typeof typed === "string" && typed.trim() === "");
+    if (blank && stored[key] !== undefined) merged[key] = stored[key];
+  }
+  return merged;
+}
+
+/**
  * Team channels: storage, the manager check, code verification and delivery
  * of followed notifications the TEAM can read. All state is in Postgres (and
  * the shared cache for the send limit), so every pod decides the same way.
@@ -119,6 +257,10 @@ export function createTeamChannelService({
   verification,
   cacheScope,
   getResourceAccessResolver,
+  digests,
+  interactions,
+  acknowledgeActions,
+  buildDigest,
   lookupFn,
   now = () => new Date(),
 }: {
@@ -138,6 +280,13 @@ export function createTeamChannelService({
   getResourceAccessResolver: (
     targetTypeId: string,
   ) => NotificationResourceAccessResolver | undefined;
+  /** Held items for digests and quiet hours (shared with people). */
+  digests: Pick<DigestStore, "insert">;
+  /** Acknowledge button handles (shared with people). */
+  interactions: Pick<InteractionStore, "createActions">;
+  acknowledgeActions: AcknowledgeActionRegistry;
+  /** Builds one digest from held items (the person digest builder). */
+  buildDigest: (args: { items: HeldItem[]; now: Date }) => NotificationDigest;
   /** DNS lookup for the egress check (tests). */
   lookupFn?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
   now?: () => Date;
@@ -145,6 +294,18 @@ export function createTeamChannelService({
   const onReadCheckError = (error: unknown) => logReadCheckError({ logger, error });
 
   // ─── Authorization ───────────────────────────────────────────────────────
+
+  /** The caller and their relation to the team, looked up once. */
+  const lookupTeam = async ({ user, teamId }: { user: ContextUser; teamId: string }) => {
+    const caller = teamChannelCallerOf(user);
+    const lookup =
+      caller.kind === "user"
+        ? await authClient.isManagerOfTeam({ userId: caller.userId, teamId })
+        : caller.kind === "service"
+          ? await authClient.isManagerOfTeam({ userId: "service", teamId })
+          : { isManager: false, isMember: false, teamExists: false, teamName: undefined };
+    return { caller, lookup };
+  };
 
   /** Throw unless the caller may manage the team; returns the team's name. */
   const authorize = async ({
@@ -154,27 +315,60 @@ export function createTeamChannelService({
     user: ContextUser;
     teamId: string;
   }): Promise<{ teamName: string }> => {
-    const caller = teamChannelCallerOf(user);
-    const lookup =
-      caller.kind === "user"
-        ? await authClient.isManagerOfTeam({ userId: caller.userId, teamId })
-        : caller.kind === "service"
-          ? await authClient.isManagerOfTeam({ userId: "service", teamId })
-          : { isManager: false, teamExists: false, teamName: undefined };
-    const verdict = canManageTeamChannels({
-      caller,
-      isManager: lookup.isManager,
-      teamExists: lookup.teamExists,
+    const { caller, lookup } = await lookupTeam({ user, teamId });
+    throwVerdict({
+      verdict: canManageTeamChannels({
+        caller,
+        isManager: lookup.isManager,
+        teamExists: lookup.teamExists,
+      }),
+      teamId,
+      message: "Only a manager of this team or a notification admin can manage its channels.",
     });
-    if (verdict === "forbidden") {
-      throw new ORPCError("FORBIDDEN", {
-        message: "Only a manager of this team or a notification admin can manage its channels.",
-      });
-    }
-    if (verdict === "team-not-found") {
-      throw new ORPCError("NOT_FOUND", { message: `Team ${teamId} not found` });
-    }
     return { teamName: lookup.teamName ?? teamId };
+  };
+
+  /** Throw unless the caller may SEE the team's channels (members too). */
+  const authorizeView = async ({
+    user,
+    teamId,
+  }: {
+    user: ContextUser;
+    teamId: string;
+  }): Promise<void> => {
+    const { caller, lookup } = await lookupTeam({ user, teamId });
+    throwVerdict({
+      verdict: canViewTeamChannels({
+        caller,
+        isManager: lookup.isManager,
+        isMember: lookup.isMember,
+        teamExists: lookup.teamExists,
+      }),
+      teamId,
+      message: "Only members of this team or a notification admin can see its channels.",
+    });
+  };
+
+  /** What the caller may do with the team's channels (no throw). */
+  const accessOf = async ({
+    user,
+    teamId,
+  }: {
+    user: ContextUser;
+    teamId: string;
+  }): Promise<{ canManage: boolean; canView: boolean }> => {
+    const { caller, lookup } = await lookupTeam({ user, teamId });
+    const canManage =
+      canManageTeamChannels({ caller, isManager: lookup.isManager, teamExists: lookup.teamExists }) ===
+      "allowed";
+    const canView =
+      canViewTeamChannels({
+        caller,
+        isManager: lookup.isManager,
+        isMember: lookup.isMember,
+        teamExists: lookup.teamExists,
+      }) === "allowed";
+    return { canManage, canView };
   };
 
   /** Whether the caller may manage the team (no throw). */
@@ -391,6 +585,26 @@ export function createTeamChannelService({
       .orderBy(schema.notificationTeamChannels.createdAt);
     const strategies = await availableStrategies();
     const available = new Set(strategies.map((s) => s.qualifiedId));
+    const pending =
+      rows.length === 0
+        ? []
+        : await database
+            .select({
+              userId: schema.notificationDigestItems.userId,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(schema.notificationDigestItems)
+            .where(
+              and(
+                inArray(
+                  schema.notificationDigestItems.userId,
+                  rows.map((row) => teamChannelRecipient(row.id)),
+                ),
+                isNull(schema.notificationDigestItems.deliveredAt),
+              ),
+            )
+            .groupBy(schema.notificationDigestItems.userId);
+    const pendingBy = new Map(pending.map((p) => [p.userId, p.count]));
     return Promise.all(
       rows.map(async (row) => {
         const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
@@ -420,6 +634,9 @@ export function createTeamChannelService({
           lastError: row.lastError ?? undefined,
           createdAt: row.createdAt,
           strategyAvailable: available.has(row.strategyQualifiedId),
+          schedule: scheduleOfRow(row),
+          pendingCount: pendingBy.get(teamChannelRecipient(row.id)) ?? 0,
+          address: redactedAddressOf(row),
         };
       }),
     );
@@ -611,24 +828,66 @@ export function createTeamChannelService({
     return { id: row.id, code };
   };
 
+  /**
+   * An edited address with every secret the editor left blank filled from the
+   * stored one (the editor only ever sees the redacted address). The caller
+   * must have authorized the channel.
+   */
+  const withKeptSecrets = async ({
+    channelId,
+    strategyQualifiedId,
+    address,
+  }: {
+    channelId: string;
+    strategyQualifiedId: string;
+    address: Record<string, unknown>;
+  }): Promise<Record<string, unknown>> => {
+    const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+    if (!strategy?.team) return address;
+    let current: unknown;
+    try {
+      current = await addressOf({ strategy, channelId });
+    } catch {
+      current = undefined;
+    }
+    return mergeKeptSecrets({ addressSchema: strategy.team.address.schema, current, input: address });
+  };
+
+  /**
+   * Rename, switch, reschedule or re-address a channel. A changed address is
+   * unverified at once and gets a fresh code, exactly like a new channel: the
+   * returned `code` drives the same "type the code" step.
+   */
   const update = async ({
     user,
     input,
   }: {
     user: ContextUser;
-    input: { id: string; name?: string; enabled?: boolean; address?: unknown };
-  }): Promise<void> => {
-    const { row } = await authorizeChannel({ user, id: input.id });
+    input: {
+      id: string;
+      name?: string;
+      enabled?: boolean;
+      address?: Record<string, unknown>;
+      schedule?: TeamChannelSchedule;
+    };
+  }): Promise<{ code?: TeamChannelCodeResult }> => {
+    const { row, teamName } = await authorizeChannel({ user, id: input.id });
     const patch: Partial<typeof schema.notificationTeamChannels.$inferInsert> = {
       updatedAt: now(),
     };
     if (input.name !== undefined) patch.name = input.name.trim();
     if (input.enabled !== undefined) patch.enabled = input.enabled;
+    if (input.schedule !== undefined) Object.assign(patch, scheduleColumns(input.schedule));
+    let addressChanged = false;
     if (input.address !== undefined) {
       const validated = await validateDraft({
         strategyQualifiedId: row.strategyQualifiedId,
         name: input.name ?? row.name,
-        address: input.address,
+        address: await withKeptSecrets({
+          channelId: row.id,
+          strategyQualifiedId: row.strategyQualifiedId,
+          address: input.address,
+        }),
       });
       if (!validated.ok) throw badRequest(validated.issues);
       const before = await fingerprintOf(row);
@@ -638,12 +897,18 @@ export function createTeamChannelService({
         data: validated.draft.address.data,
       });
       // A new address must be proven again before it receives anything.
-      if ((await fingerprintOf(row)) !== before) patch.verifiedAt = null;
+      if ((await fingerprintOf(row)) !== before) {
+        patch.verifiedAt = null;
+        addressChanged = true;
+      }
     }
-    await database
+    const [updated] = await database
       .update(schema.notificationTeamChannels)
       .set(patch)
-      .where(eq(schema.notificationTeamChannels.id, row.id));
+      .where(eq(schema.notificationTeamChannels.id, row.id))
+      .returning();
+    if (!addressChanged || !updated) return {};
+    return { code: await sendCode({ user, row: updated, teamName }) };
   };
 
   const remove = async ({ user, id }: { user: ContextUser; id: string }): Promise<void> => {
@@ -732,11 +997,72 @@ export function createTeamChannelService({
   };
 
   /**
+   * Acknowledge button handles for the channels that render buttons: one per
+   * channel, minted for the channel (`team-channel:<id>`), not a person. A
+   * click acts as the clicker's linked Checkstack user.
+   */
+  const createAckHandles = async ({
+    channels,
+    acknowledge,
+  }: {
+    channels: readonly TeamChannelRow[];
+    acknowledge: FanOutAcknowledge;
+  }): Promise<{ handles: Map<string, string>; label?: string }> => {
+    const handles = new Map<string, string>();
+    const action = acknowledgeActions.get(acknowledge.actionId);
+    const params = action?.paramsSchema.safeParse(acknowledge.params);
+    if (!action || !params?.success) {
+      logger.warn(
+        `[team-channels] Ignoring acknowledge button: ${action ? "invalid params" : `unknown action ${acknowledge.actionId}`}`,
+      );
+      return { handles };
+    }
+    const expiresAt = new Date(now().getTime() + INTERACTION_ACTION_TTL_MS);
+    const byStrategy = new Map<string, TeamChannelRow[]>();
+    for (const row of channels) {
+      const list = byStrategy.get(row.strategyQualifiedId) ?? [];
+      list.push(row);
+      byStrategy.set(row.strategyQualifiedId, list);
+    }
+    for (const [strategyQualifiedId, rows] of byStrategy) {
+      const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+      if (!strategy?.interactions) continue;
+      try {
+        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+        if (strategyConfig === undefined || !strategy.interactions.isEnabled({ strategyConfig })) {
+          continue;
+        }
+        const created = await interactions.createActions({
+          actionId: acknowledge.actionId,
+          params: params.data as Record<string, unknown>,
+          strategyQualifiedId,
+          recipients: rows.map((row) => ({
+            userId: teamChannelRecipient(row.id),
+            notificationId: null,
+          })),
+          expiresAt,
+        });
+        for (const row of rows) {
+          const handle = created.get(teamChannelRecipient(row.id));
+          if (handle) handles.set(row.id, handle);
+        }
+      } catch (error) {
+        logger.error(
+          `[team-channels] Could not create acknowledge handles for ${strategyQualifiedId}: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+    return { handles, label: action.label };
+  };
+
+  /**
    * Deliver one followed notification to every verified, enabled channel of
-   * the teams that may receive it. Instant (teams have no quiet hours or
-   * digests); one message per channel; replies in the channel's thread when
-   * the notification is threaded. With an idempotency key a retried dispatch
-   * sends nothing twice: the delivery row is claimed before sending.
+   * the teams that may receive it. Each channel follows its own schedule: sent
+   * now, or held for its digest (hourly / daily) or until its quiet hours end.
+   * One message per channel; replies in the channel's thread when the
+   * notification is threaded; an Acknowledge button when the caller attached
+   * one and the channel renders buttons. With an idempotency key a retried
+   * dispatch sends (or holds) nothing twice: the delivery row is claimed first.
    */
   const dispatch = async ({
     alertTypeId,
@@ -747,6 +1073,7 @@ export function createTeamChannelService({
     idempotencyKey,
     payload,
     thread,
+    acknowledge,
   }: {
     alertTypeId: string;
     readRuleIds: readonly string[];
@@ -757,6 +1084,7 @@ export function createTeamChannelService({
     /** The externally-qualified payload (absolute links). */
     payload: NotificationPayload;
     thread?: { key: string; event: "start" | "update" | "resolve" };
+    acknowledge?: FanOutAcknowledge;
   }): Promise<{ deliveredChannels: number }> => {
     const teamIds = await resolveTeams({
       alertTypeId,
@@ -776,10 +1104,31 @@ export function createTeamChannelService({
           isNotNull(schema.notificationTeamChannels.verifiedAt),
         ),
       );
+    const ack =
+      acknowledge && thread?.event !== "resolve" && channels.length > 0
+        ? await createAckHandles({ channels, acknowledge })
+        : undefined;
     let delivered = 0;
     for (const row of channels) {
+      const handle = ack?.handles.get(row.id);
+      const withButton: NotificationPayload = handle
+        ? {
+            ...payload,
+            interactive: {
+              acknowledge: { actionId: handle, ...(ack?.label ? { label: ack.label } : {}) },
+            },
+          }
+        : payload;
       try {
-        if (await deliverOne({ row, alertTypeId, idempotencyKey, payload, thread })) {
+        if (
+          await deliverOne({
+            row,
+            alertTypeId,
+            idempotencyKey,
+            payload: withButton,
+            thread,
+          })
+        ) {
           delivered += 1;
         }
       } catch (error) {
@@ -818,6 +1167,33 @@ export function createTeamChannelService({
       .onConflictDoNothing()
       .returning({ id: schema.notificationTeamDeliveries.id });
     if (!claim) return false;
+
+    // Quiet hours / digest: hold instead of sending, like a person's channel.
+    const decision = decideDelivery({
+      now: now(),
+      importance: payload.importance,
+      ...deliverySettingsOfRow(row),
+    });
+    if (decision.kind === "hold") {
+      // Digests carry no buttons: the held copy is the plain notification.
+      const { interactive: _button, thread: _thread, ...held } = payload;
+      await digests.insert({
+        item: {
+          userId: teamChannelRecipient(row.id),
+          strategyQualifiedId: row.strategyQualifiedId,
+          notificationId: null,
+          payload: { ...held },
+          importance: payload.importance,
+          heldBy: decision.heldBy,
+          releaseAt: decision.releaseAt,
+        },
+      });
+      await database
+        .update(schema.notificationTeamDeliveries)
+        .set({ status: "success", errorMessage: null, attemptedAt: now() })
+        .where(eq(schema.notificationTeamDeliveries.id, claim.id));
+      return false;
+    }
 
     const [root] = thread
       ? await database
@@ -917,10 +1293,85 @@ export function createTeamChannelService({
     return errorMessage === undefined;
   };
 
+  /**
+   * Deliver ONE digest of a team channel: every claimed held item, as one
+   * message. Resolves the channel from scratch (it may have been removed,
+   * turned off or re-addressed while the items were held).
+   */
+  const deliverDigest = async ({
+    channelId,
+    items,
+  }: {
+    channelId: string;
+    items: HeldItem[];
+  }): Promise<DigestDeliveryOutcome> => {
+    const row = await loadChannel(channelId);
+    if (!row) return { outcome: "dropped", reason: "team channel removed" };
+    if (!row.enabled || row.verifiedAt === null) {
+      return { outcome: "dropped", reason: "team channel off or unverified" };
+    }
+    const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
+    if (!strategy?.team) return { outcome: "dropped", reason: "channel no longer serves teams" };
+    const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
+    if (!meta.enabled) return { outcome: "dropped", reason: "channel disabled" };
+    const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+    if (strategyConfig === undefined) {
+      return { outcome: "dropped", reason: "channel not configured" };
+    }
+    const digest = buildDigest({ items, now: now() });
+    if (digest.items.length === 0) {
+      return { outcome: "dropped", reason: "no readable held notification" };
+    }
+    const layoutConfig = await strategyService.getLayoutConfig({ strategy });
+    let errorMessage: string | undefined;
+    try {
+      const address = await addressOf({ strategy, channelId: row.id });
+      const { contact, userConfig } = strategy.team.toRecipient({ address });
+      const user = { userId: `team:${row.teamId}`, displayName: row.name };
+      const result = strategy.sendDigest
+        ? await strategy.sendDigest({
+            user,
+            contact,
+            digest,
+            strategyConfig,
+            userConfig,
+            layoutConfig,
+            logger,
+          })
+        : await strategy.send({
+            user,
+            contact,
+            notification: buildDigestPlainPayload({ digest, now: now() }),
+            strategyConfig,
+            userConfig,
+            layoutConfig,
+            logger,
+          });
+      if (!result.success) errorMessage = extractErrorMessage(result.error ?? "Delivery failed");
+    } catch (error) {
+      errorMessage = extractErrorMessage(error);
+    }
+    await database
+      .update(schema.notificationTeamChannels)
+      .set(
+        errorMessage === undefined
+          ? { lastDeliveredAt: now(), lastError: null }
+          : { lastError: errorMessage.slice(0, 1000) },
+      )
+      .where(eq(schema.notificationTeamChannels.id, row.id));
+    return errorMessage === undefined
+      ? { outcome: "delivered" }
+      : { outcome: "failed", error: errorMessage };
+  };
+
   return {
     authorize,
+    authorizeView,
+    accessOf,
     authorizeChannel,
     canManage,
+    deliverDigest,
+    withKeptSecrets,
     listStrategies,
     search,
     validateDraft,

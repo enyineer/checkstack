@@ -21,7 +21,12 @@ import {
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { LINK_CHANNEL_PARAM, readLinkRequestId } from "./deliverySchedule.logic";
+import {
+  LINK_CHANNEL_PARAM,
+  LINK_CLICKER_PARAM,
+  readLinkClicker,
+  readLinkRequestId,
+} from "./deliverySchedule.logic";
 import { chatLinkResultMessage, isCompleteChatLinkCode } from "./chatLink.logic";
 
 /**
@@ -104,17 +109,20 @@ function ChatLinkConfirmDialog() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const requestId = readLinkRequestId({ search: params.toString() });
+  // Team channel buttons: the code is bound to the clicking chat account.
+  const clicker = readLinkClicker({ search: params.toString() });
   const [code, setCode] = useState("");
   const [result, setResult] = useState<string | undefined>();
 
   const { data: request, isLoading } = client.getChatLinkRequest.useQuery(
-    { id: requestId ?? "" },
+    { id: requestId ?? "", ...(clicker ? { clicker } : {}) },
     { enabled: requestId !== undefined, gcTime: 0 },
   );
 
   const close = () => {
     const next = new URLSearchParams(params);
     next.delete(LINK_CHANNEL_PARAM);
+    next.delete(LINK_CLICKER_PARAM);
     setParams(next, { replace: true });
     setResult(undefined);
     setCode("");
@@ -141,7 +149,7 @@ function ChatLinkConfirmDialog() {
   const submit = () => {
     if (!pending || !canSubmit) return;
     setResult(undefined);
-    confirm.mutate({ id: pending.id, code });
+    confirm.mutate({ id: pending.id, code, ...(clicker ? { clicker } : {}) });
   };
 
   return (

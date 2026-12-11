@@ -3047,8 +3047,8 @@ export const authContract = {
   // notification channels).
   isManagerOfTeam: proc({
     docs: {
-      summary: "Ask whether a user manages one team (service only)",
-      description: "Backs handler-enforced checks in other plugins that let a team's managers configure something for their team, such as team notification channels.",
+      summary: "Ask whether a user manages or belongs to one team (service only)",
+      description: "Backs handler-enforced checks in other plugins that let a team's managers configure something for their team, such as team notification channels, and its members see it.",
     },
     operationType: "query",
     userType: "service",
@@ -3063,6 +3063,8 @@ export const authContract = {
     .output(
       z.object({
         isManager: z.boolean(),
+        /** A member of the team (a manager counts as one). */
+        isMember: z.boolean(),
         teamExists: z.boolean(),
         /** The team's name, when it exists (for messages naming the team). */
         teamName: z.string().optional(),

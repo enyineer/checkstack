@@ -249,7 +249,10 @@ above it is readable by everyone signed in. Resolver errors fail closed.
 Status page email subscribers are not users. notification-backend calls each
 `notificationAudienceExtensionPoint` sink once per `notifyFollowers` with the
 affected system ids, taken from the `catalog.system` subjects and parents of
-the alert. See
+the alert. With an `idempotencyKey` the fan-out happens at most once per key:
+the key is claimed in `notification_audience_dispatches` before any sink runs,
+so a retried call on any pod emails nobody twice (claims are pruned with the
+team delivery rows). See
 [Status pages](/checkstack/developer-guide/architecture/status-pages/#anonymous-email-subscriptions).
 
 ## Frontend

@@ -2,6 +2,7 @@ import type {
   ConfirmTeamChannelResult,
   TeamChannel,
   TeamChannelCodeResult,
+  TeamChannelSchedule,
 } from "@checkstack/notification-common";
 
 /** What a team channel row shows as its state. */
@@ -85,4 +86,98 @@ export function confirmFailureMessage(
       return "This code does not belong to this channel. Send a new one.";
     }
   }
+}
+
+/** One line describing when a team channel receives its alerts. */
+export function describeTeamSchedule(schedule: TeamChannelSchedule): string {
+  const { quietHours } = schedule;
+  const delivery =
+    schedule.mode === "instant"
+      ? "Instant"
+      : schedule.mode === "hourly"
+        ? "Hourly digest"
+        : `Daily digest at ${schedule.dailyAt}`;
+  if (!quietHours.enabled) return delivery;
+  const bypass = quietHours.criticalBypass ? ", critical alerts always" : "";
+  return `${delivery}, quiet ${quietHours.start} to ${quietHours.end} (${quietHours.timeZone})${bypass}`;
+}
+
+/** `3 alerts held for the next digest`, or undefined when nothing is held. */
+export function describePending(count: number): string | undefined {
+  if (count <= 0) return undefined;
+  return count === 1 ? "1 alert held for the next digest" : `${count} alerts held for the next digest`;
+}
+
+/**
+ * A destination picked from the strategy's list fills only the fields the
+ * list knows (a Slack channel id), keeping what was typed (the webhook URL).
+ */
+export function mergePickedAddress({
+  current,
+  picked,
+}: {
+  current: Record<string, unknown>;
+  picked: Record<string, unknown>;
+}): Record<string, unknown> {
+  return { ...current, ...picked };
+}
+
+/** The editable fields of a team channel (what the edit form binds to). */
+export interface TeamChannelEditDraft {
+  name: string;
+  address: Record<string, unknown>;
+  addressTouched: boolean;
+  schedule: TeamChannelSchedule;
+}
+
+export function toEditDraft(channel: TeamChannel): TeamChannelEditDraft {
+  return {
+    name: channel.name,
+    address: { ...channel.address },
+    addressTouched: false,
+    schedule: structuredClone(channel.schedule),
+  };
+}
+
+/**
+ * The update payload: only what changed, so saving a rename never re-sends a
+ * code, and an untouched address is never re-verified.
+ */
+export function editPatch({
+  channel,
+  draft,
+}: {
+  channel: TeamChannel;
+  draft: TeamChannelEditDraft;
+}):
+  | {
+      id: string;
+      name?: string;
+      address?: Record<string, unknown>;
+      schedule?: TeamChannelSchedule;
+    }
+  | undefined {
+  const name = draft.name.trim();
+  const patch: {
+    id: string;
+    name?: string;
+    address?: Record<string, unknown>;
+    schedule?: TeamChannelSchedule;
+  } = { id: channel.id };
+  if (name !== channel.name) patch.name = name;
+  if (draft.addressTouched) patch.address = draft.address;
+  if (JSON.stringify(draft.schedule) !== JSON.stringify(channel.schedule)) {
+    patch.schedule = draft.schedule;
+  }
+  return Object.keys(patch).length === 1 ? undefined : patch;
+}
+
+/** Validation message for an edit draft, or undefined when it can be saved. */
+export function validateEditDraft(draft: TeamChannelEditDraft): string | undefined {
+  if (draft.name.trim() === "") return "Give the channel a name.";
+  const { quietHours } = draft.schedule;
+  if (quietHours.enabled && quietHours.start === quietHours.end) {
+    return "Quiet hours need different start and end times.";
+  }
+  return undefined;
 }
