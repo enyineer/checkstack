@@ -336,6 +336,20 @@ const RequestConfigSecretsMessageSchema = z.object({
 });
 
 /**
+ * The outcome of an ad-hoc `test_run` ("Test now" on a satellite location),
+ * correlated by `correlationId`. Carries the RAW result (the core grades it
+ * against the draft's rules) or an `error` when the run could not start.
+ * Never persisted as a run.
+ */
+export const TestResultMessageSchema = z.object({
+  type: z.literal("test_result"),
+  correlationId: z.string().min(1).max(100),
+  result: ResultMessageSchema.optional(),
+  error: z.string().max(10_000).optional(),
+});
+export type TestResultMessage = z.infer<typeof TestResultMessageSchema>;
+
+/**
  * Discriminated union of all messages that a satellite can send to the core.
  */
 export const SatelliteToCoreMessageSchema = z.discriminatedUnion("type", [
@@ -351,6 +365,7 @@ export const SatelliteToCoreMessageSchema = z.discriminatedUnion("type", [
   TelemetryBatchMessageSchema,
   CapabilityStatusMessageSchema,
   CapabilitySecretRequestMessageSchema,
+  TestResultMessageSchema,
 ]);
 
 export type SatelliteToCoreMessage = z.infer<
@@ -570,6 +585,25 @@ const CapabilitySecretResponseMessageSchema = z.object({
 });
 
 /**
+ * Run one assignment ONCE, now, without scheduling or reporting it as a run
+ * ("Test now" on a satellite location). The assignment's config secrets are
+ * already resolved (the core resolved them for this test), and `runSecrets`
+ * carries the resolved `secretEnv` per collector entry id, so the satellite
+ * needs no JIT round-trip. Reply with `test_result` and the same
+ * `correlationId`.
+ */
+export const TestRunMessageSchema = z.object({
+  type: z.literal("test_run"),
+  correlationId: z.string().min(1).max(100),
+  assignment: SatelliteAssignmentSchema,
+  environment: SatelliteEnvironmentSchema.nullable(),
+  runSecrets: z
+    .record(z.string(), z.record(z.string(), z.string()))
+    .optional(),
+});
+export type TestRunMessage = z.infer<typeof TestRunMessageSchema>;
+
+/**
  * Discriminated union of all messages that the core can send to a satellite.
  */
 export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
@@ -586,6 +620,7 @@ export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
   TelemetryAckMessageSchema,
   CapabilityConfigMessageSchema,
   CapabilitySecretResponseMessageSchema,
+  TestRunMessageSchema,
 ]);
 
 export type CoreToSatelliteMessage = z.infer<
