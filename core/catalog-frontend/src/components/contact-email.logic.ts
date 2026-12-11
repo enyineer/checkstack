@@ -9,3 +9,51 @@ export function isPlausibleEmail({ email }: { email: string }): boolean {
   const domain = email.slice(email.indexOf("@") + 1);
   return domain.slice(1, -1).includes(".");
 }
+
+/** Users shown per page of the contact user picker. */
+export const USER_PAGE_SIZE = 20;
+
+/**
+ * Inline errors of the add-contact form: a user contact needs a picked user,
+ * a mailbox contact a plausible e-mail address.
+ */
+export function contactFormErrors({
+  userId,
+  email,
+}: {
+  userId: string;
+  email: string;
+}): { user?: string; email?: string } {
+  const trimmed = email.trim();
+  let emailError: string | undefined;
+  if (trimmed === "") emailError = "Enter an e-mail address.";
+  else if (!isPlausibleEmail({ email: trimmed })) {
+    emailError = "Enter a valid e-mail address, like team@example.com.";
+  }
+  return {
+    ...(userId ? {} : { user: "Pick a user." }),
+    ...(emailError ? { email: emailError } : {}),
+  };
+}
+
+/**
+ * One page of the user picker from a directory search: users already on the
+ * system are left out BEFORE paging, so a page is never short because of them.
+ */
+export function pageOfUsers({
+  users,
+  excludeIds,
+  offset,
+}: {
+  users: ReadonlyArray<{ id: string; name: string; email: string }>;
+  excludeIds: ReadonlySet<string>;
+  offset: number;
+}): { items: Array<{ id: string; name: string }>; hasMore: boolean } {
+  const available = users.filter((user) => !excludeIds.has(user.id));
+  return {
+    items: available
+      .slice(offset, offset + USER_PAGE_SIZE)
+      .map((user) => ({ id: user.id, name: `${user.name} (${user.email})` })),
+    hasMore: available.length > offset + USER_PAGE_SIZE,
+  };
+}

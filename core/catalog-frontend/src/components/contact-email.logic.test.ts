@@ -1,5 +1,46 @@
 import { describe, expect, it } from "bun:test";
-import { isPlausibleEmail } from "./contact-email.logic";
+import {
+  USER_PAGE_SIZE,
+  contactFormErrors,
+  isPlausibleEmail,
+  pageOfUsers,
+} from "./contact-email.logic";
+
+describe("contactFormErrors", () => {
+  it("asks for a user and an address instead of a toast", () => {
+    expect(contactFormErrors({ userId: "", email: " " })).toEqual({
+      user: "Pick a user.",
+      email: "Enter an e-mail address.",
+    });
+  });
+
+  it("rejects a malformed address", () => {
+    expect(contactFormErrors({ userId: "u1", email: "ops@example" }).email).toBeDefined();
+  });
+
+  it("is empty for a valid draft", () => {
+    expect(contactFormErrors({ userId: "u1", email: "ops@example.com" })).toEqual({});
+  });
+});
+
+describe("pageOfUsers", () => {
+  const users = Array.from({ length: USER_PAGE_SIZE + 2 }, (_, index) => ({
+    id: `u${index}`,
+    name: `User ${index}`,
+    email: `u${index}@example.com`,
+  }));
+
+  it("leaves existing contacts out before paging", () => {
+    const page = pageOfUsers({ users, excludeIds: new Set(["u0", "u1"]), offset: 0 });
+    expect(page.items).toHaveLength(USER_PAGE_SIZE);
+    expect(page.items[0]).toEqual({ id: "u2", name: "User 2 (u2@example.com)" });
+    expect(page.hasMore).toBe(false);
+  });
+
+  it("reports more when the search returned another page", () => {
+    expect(pageOfUsers({ users, excludeIds: new Set(), offset: 0 }).hasMore).toBe(true);
+  });
+});
 
 const ORIGINAL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
