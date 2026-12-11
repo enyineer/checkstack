@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -179,6 +180,23 @@ export type PingAggregatedResult = InferAggregatedResult<
 // PING COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const pingResultContract = defineCollectorResult({
+  schema: pingResultSchema,
+  assertable: {
+    packetsSent: { label: "Packets sent", kind: "number" },
+    packetsReceived: { label: "Packets received", kind: "number" },
+    packetLoss: { label: "Packet loss", kind: "percent", unit: "%" },
+    minLatency: { label: "Minimum latency", kind: "duration", unit: "ms" },
+    avgLatency: { label: "Average latency", kind: "duration", unit: "ms" },
+    maxLatency: { label: "Maximum latency", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "packetLoss", operator: "lessThan", value: 100, expectedType: "number" },
+    { field: "packetLoss", operator: "lessThanOrEqual", value: 20, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Built-in Ping collector.
  * Performs ICMP ping and checks latency.
@@ -199,6 +217,7 @@ export class PingCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   result = new Versioned({ version: 1, schema: pingResultSchema });
+  resultContract = pingResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: pingAggregatedFields,

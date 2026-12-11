@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `operation-latency` collector: assert on ONE service/operation's latency +
  * error profile within a window - e.g. `p95Ms > 500` for a slow endpoint, or
@@ -210,6 +211,19 @@ export type OperationLatencyAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const operationLatencyResultContract = defineCollectorResult({
+  schema: operationLatencyResultSchema,
+  assertable: {
+    p95Ms: { label: "Latency (p95)", kind: "duration", unit: "ms" },
+    avgMs: { label: "Average latency", kind: "duration", unit: "ms" },
+    maxMs: { label: "Maximum latency", kind: "duration", unit: "ms" },
+    spanCount: { label: "Spans", kind: "number" },
+    errorCount: { label: "Error spans", kind: "number" },
+    errorRate: { label: "Error rate", kind: "percent" },
+  },
+});
+
 export class OperationLatencyCollector
   implements
     CollectorStrategy<
@@ -229,6 +243,7 @@ export class OperationLatencyCollector
 
   config = new Versioned({ version: 1, schema: operationLatencyConfigSchema });
   result = new Versioned({ version: 1, schema: operationLatencyResultSchema });
+  resultContract = operationLatencyResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: operationLatencyAggregatedFields,

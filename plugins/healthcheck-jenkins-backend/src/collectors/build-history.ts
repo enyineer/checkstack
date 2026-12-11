@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -185,6 +186,24 @@ export type BuildHistoryAggregatedResult = InferAggregatedResult<
 // BUILD HISTORY COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const buildHistoryResultContract = defineCollectorResult({
+  schema: buildHistoryResultSchema,
+  assertable: {
+    totalBuilds: { label: "Total builds", kind: "number" },
+    successCount: { label: "Successful", kind: "number" },
+    failureCount: { label: "Failed", kind: "number" },
+    unstableCount: { label: "Unstable", kind: "number" },
+    abortedCount: { label: "Aborted", kind: "number" },
+    successRate: { label: "Success rate", kind: "percent", unit: "%" },
+    avgDurationMs: { label: "Average duration", kind: "duration", unit: "ms" },
+    minDurationMs: { label: "Minimum duration", kind: "duration", unit: "ms" },
+    maxDurationMs: { label: "Maximum duration", kind: "duration", unit: "ms" },
+    lastSuccessBuildNumber: { label: "Last successful build number", kind: "number" },
+    lastFailureBuildNumber: { label: "Last failed build number", kind: "number" },
+  },
+});
+
 /**
  * Collector for Jenkins build history.
  * Analyzes recent builds for trends and patterns.
@@ -204,6 +223,7 @@ export class BuildHistoryCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: buildHistoryConfigSchema });
   result = new Versioned({ version: 1, schema: buildHistoryResultSchema });
+  resultContract = buildHistoryResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: buildHistoryAggregatedFields,

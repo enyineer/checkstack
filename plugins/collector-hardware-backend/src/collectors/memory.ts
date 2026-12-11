@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -144,6 +145,22 @@ export type MemoryAggregatedResult = InferAggregatedResult<
 // MEMORY COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const memoryResultContract = defineCollectorResult({
+  schema: memoryResultSchema,
+  assertable: {
+    totalMb: { label: "Total memory", kind: "number", unit: "MB" },
+    usedMb: { label: "Used memory", kind: "number", unit: "MB" },
+    freeMb: { label: "Free memory", kind: "number", unit: "MB" },
+    usedPercent: { label: "Memory usage", kind: "percent", unit: "%" },
+    swapUsedMb: { label: "Swap used", kind: "number", unit: "MB" },
+    swapTotalMb: { label: "Swap total", kind: "number", unit: "MB" },
+  },
+  defaults: [
+    { field: "usedPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class MemoryCollector implements CollectorStrategy<
   SshTransportClient,
   MemoryConfig,
@@ -158,6 +175,7 @@ export class MemoryCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: memoryConfigSchema });
   result = new Versioned({ version: 1, schema: memoryResultSchema });
+  resultContract = memoryResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: memoryAggregatedFields,

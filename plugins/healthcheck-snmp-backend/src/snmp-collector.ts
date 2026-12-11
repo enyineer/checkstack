@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -54,6 +55,18 @@ const renderedOidSchema = z.string().trim().min(1);
 // SNMP COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const snmpResultContract = defineCollectorResult({
+  schema: snmpResultSchema,
+  assertable: {
+    value: { label: "OID value", kind: "number" },
+    valueString: { label: "OID value (text)", kind: "string" },
+    valueType: { label: "SNMP type", kind: "string" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    error: { label: "Error", kind: "string" },
+  },
+});
+
 /**
  * Built-in SNMP collector. Reads a single OID and exposes the returned value,
  * its SNMP type, and the round-trip time as assertable metrics. Only a genuine
@@ -77,6 +90,7 @@ export class SnmpCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: snmpCollectorConfigSchema });
   result = new Versioned({ version: 1, schema: snmpResultSchema });
+  resultContract = snmpResultContract;
   aggregatedResult = createSnmpAggregatedResult();
 
   async execute({

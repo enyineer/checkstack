@@ -1,4 +1,4 @@
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
+import { MAX_RESOURCE_ID_CHARS, defineCollectorResult } from "@checkstack/common";
 /**
  * `pattern-metric` collector: assert on the numeric `<*>` wildcard values of a
  * single Drain pattern - e.g. a template `response time <*>ms` whose variable at
@@ -189,6 +189,17 @@ export type PatternMetricAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const patternMetricResultContract = defineCollectorResult({
+  schema: patternMetricResultSchema,
+  assertable: {
+    avgValue: { label: "Average value", kind: "number" },
+    minValue: { label: "Minimum value", kind: "number" },
+    maxValue: { label: "Maximum value", kind: "number" },
+    sampleCount: { label: "Sample count", kind: "number" },
+  },
+});
+
 export class PatternMetricCollector
   implements
     CollectorStrategy<
@@ -208,6 +219,7 @@ export class PatternMetricCollector
 
   config = new Versioned({ version: 1, schema: patternMetricConfigSchema });
   result = new Versioned({ version: 1, schema: patternMetricResultSchema });
+  resultContract = patternMetricResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: patternMetricAggregatedFields,

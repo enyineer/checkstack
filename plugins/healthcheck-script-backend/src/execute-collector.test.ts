@@ -1,10 +1,27 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
-  evaluateAssertions,
   renderTemplatableConfig,
 } from "@checkstack/backend-api";
 import { ExecuteCollector, type ExecuteConfig } from "./execute-collector";
 import type { ScriptTransportClient } from "./transport-client";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** First failing rule's message (v2 engine), or null when every rule passes. */
+function firstRuleFailure({
+  rules,
+  result,
+}: {
+  rules: unknown;
+  result: Record<string, unknown>;
+}): string | null {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet(rules),
+    result,
+  });
+  return evaluation.verdict === "healthy"
+    ? null
+    : (evaluation.summary ?? "Rule failed");
+}
+
 
 describe("ExecuteCollector", () => {
   const createMockClient = (
@@ -77,18 +94,12 @@ describe("ExecuteCollector", () => {
 
       // A "success is true" assertion fails - the user decides this is
       // unhealthy, not the collector.
-      const failed = evaluateAssertions(
-        [{ field: "success", operator: "isTrue" }],
-        result.result as Record<string, unknown>,
-      );
+      const failed = firstRuleFailure({ rules: [{ field: "success", operator: "isTrue" }], result: result.result });
       expect(failed).not.toBeNull();
 
       // A check that WANTS exit code 1 (e.g. "this file should be absent") can
       // be green by asserting on the exit code.
-      const failedWanted = evaluateAssertions(
-        [{ field: "exitCode", operator: "equals", value: 1 }],
-        result.result as Record<string, unknown>,
-      );
+      const failedWanted = firstRuleFailure({ rules: [{ field: "exitCode", operator: "equals", value: 1 }], result: result.result });
       expect(failedWanted).toBeNull();
     });
 

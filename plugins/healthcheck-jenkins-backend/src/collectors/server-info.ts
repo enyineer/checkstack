@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -103,6 +104,19 @@ export type ServerInfoAggregatedResult = InferAggregatedResult<
 // SERVER INFO COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const serverInfoResultContract = defineCollectorResult({
+  schema: serverInfoResultSchema,
+  assertable: {
+    jenkinsVersion: { label: "Jenkins version", kind: "string" },
+    mode: { label: "Server mode", kind: "string" },
+    numExecutors: { label: "Executors", kind: "number" },
+    usableWorkers: { label: "Usable workers", kind: "number" },
+    totalJobs: { label: "Total jobs", kind: "number" },
+    uptime: { label: "Uptime", kind: "number", unit: "hours" },
+  },
+});
+
 /**
  * Built-in collector for Jenkins server information.
  * Fetches basic server health metrics via /api/json.
@@ -121,6 +135,7 @@ export class ServerInfoCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: serverInfoConfigSchema });
   result = new Versioned({ version: 1, schema: serverInfoResultSchema });
+  resultContract = serverInfoResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: serverInfoAggregatedFields,

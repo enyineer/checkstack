@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -136,6 +137,22 @@ export type QueueInfoAggregatedResult = InferAggregatedResult<
 // QUEUE INFO COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const queueInfoResultContract = defineCollectorResult({
+  schema: queueInfoResultSchema,
+  assertable: {
+    queueLength: { label: "Queue length", kind: "number" },
+    blockedCount: { label: "Blocked items", kind: "number" },
+    buildableCount: { label: "Buildable items", kind: "number" },
+    stuckCount: { label: "Stuck items", kind: "number" },
+    oldestWaitingMs: { label: "Oldest wait time", kind: "duration", unit: "ms" },
+    avgWaitingMs: { label: "Average wait time", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "stuckCount", operator: "equals", value: 0, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Collector for Jenkins build queue.
  * Monitors queue length and wait times.
@@ -154,6 +171,7 @@ export class QueueInfoCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: queueInfoConfigSchema });
   result = new Versioned({ version: 1, schema: queueInfoResultSchema });
+  resultContract = queueInfoResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: queueInfoAggregatedFields,

@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -103,6 +104,15 @@ export type CommandAggregatedResult = InferAggregatedResult<
 // COMMAND COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const commandResultContract = defineCollectorResult({
+  schema: commandResultSchema,
+  assertable: {
+    response: { label: "Response", kind: "string" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+  },
+});
+
 /**
  * Generic RCON command collector.
  * Allows users to run arbitrary RCON commands as check items.
@@ -124,6 +134,7 @@ export class CommandCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });
+  resultContract = commandResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: commandAggregatedFields,

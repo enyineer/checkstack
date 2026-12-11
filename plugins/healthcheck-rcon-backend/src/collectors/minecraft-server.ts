@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -97,6 +98,15 @@ export type MinecraftServerAggregatedResult = InferAggregatedResult<
 // MINECRAFT SERVER COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const minecraftServerResultContract = defineCollectorResult({
+  schema: minecraftServerResultSchema,
+  assertable: {
+    motd: { label: "Message of the day", kind: "string" },
+    tps: { label: "Ticks per second", kind: "number" },
+  },
+});
+
 /**
  * Minecraft server info collector.
  * Can optionally collect TPS for Paper/Spigot servers.
@@ -117,6 +127,7 @@ export class MinecraftServerCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: minecraftServerConfigSchema });
   result = new Versioned({ version: 1, schema: minecraftServerResultSchema });
+  resultContract = minecraftServerResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: minecraftServerAggregatedFields,

@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -321,6 +322,22 @@ function isExecuteConfigV1(
   return isRecord(data) && "command" in data && !("script" in data);
 }
 
+/** What this result means to a user: assertable fields, default rules. */
+export const executeResultContract = defineCollectorResult({
+  schema: executeResultSchema,
+  assertable: {
+    exitCode: { label: "Exit code", kind: "number" },
+    stdout: { label: "Standard output", kind: "string" },
+    stderr: { label: "Standard error", kind: "string" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    success: { label: "Success", kind: "boolean" },
+    timedOut: { label: "Timed out", kind: "boolean" },
+  },
+  defaults: [
+    { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },
+  ],
+});
+
 /**
  * Shell-script execute collector.
  *
@@ -386,6 +403,7 @@ export class ExecuteCollector implements CollectorStrategy<
     }),
   });
   result = new Versioned({ version: 1, schema: executeResultSchema });
+  resultContract = executeResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: executeAggregatedFields,

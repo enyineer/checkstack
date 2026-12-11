@@ -1,10 +1,27 @@
 import { describe, expect, it, mock } from "bun:test";
-import { evaluateAssertions } from "@checkstack/backend-api";
 import { HealthCollector, type HealthConfig } from "./health-collector";
 import type {
   GrpcTransportClient,
   GrpcHealthResponse,
 } from "./transport-client";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** First failing rule's message (v2 engine), or null when every rule passes. */
+function firstRuleFailure({
+  rules,
+  result,
+}: {
+  rules: unknown;
+  result: Record<string, unknown>;
+}): string | null {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet(rules),
+    result,
+  });
+  return evaluation.verdict === "healthy"
+    ? null
+    : (evaluation.summary ?? "Rule failed");
+}
+
 
 describe("HealthCollector", () => {
   const createMockClient = (
@@ -56,18 +73,12 @@ describe("HealthCollector", () => {
 
       // A "serving is true" assertion fails - the user decides this is
       // unhealthy, not the collector.
-      const failed = evaluateAssertions(
-        [{ field: "serving", operator: "isTrue" }],
-        result.result as Record<string, unknown>,
-      );
+      const failed = firstRuleFailure({ rules: [{ field: "serving", operator: "isTrue" }], result: result.result });
       expect(failed).not.toBeNull();
 
       // A check that WANTS NOT_SERVING (e.g. asserting a service is drained)
       // can be green.
-      const failedWanted = evaluateAssertions(
-        [{ field: "status", operator: "equals", value: "NOT_SERVING" }],
-        result.result as Record<string, unknown>,
-      );
+      const failedWanted = firstRuleFailure({ rules: [{ field: "status", operator: "equals", value: "NOT_SERVING" }], result: result.result });
       expect(failedWanted).toBeNull();
     });
 
