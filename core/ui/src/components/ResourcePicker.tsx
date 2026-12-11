@@ -18,6 +18,16 @@ import {
   type SelectedResource,
 } from "./ResourcePicker.logic";
 
+
+/**
+ * "a system", "an environment": the article that fits the noun's sound for
+ * the common cases (a vowel letter; "an SLO" style acronyms are rare in
+ * pickers and read fine either way). Pure (UX critic L2: "a environment").
+ */
+export function withIndefiniteArticle({ noun }: { noun: string }): string {
+  return /^[aeiou]/i.test(noun) ? `an ${noun}` : `a ${noun}`;
+}
+
 export {
   LOCAL_RESOURCE_PAGE_SIZE,
   resolveLocalResources,
@@ -260,7 +270,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
         invalid={invalid}
         placeholder={
           placeholder ??
-          (multiple || ids.length === 0 ? `Search for a ${noun}` : `Search to replace the ${noun}`)
+          (multiple || ids.length === 0 ? `Search for ${withIndefiniteArticle({ noun })}` : `Search to replace the ${noun}`)
         }
         onFocus={() => setOpen(true)}
         onChange={(event) => {

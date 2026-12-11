@@ -274,7 +274,7 @@ const SlosPageContent: React.FC = () => {
         plugin={sloPluginMetadata}
         id="config.intro"
         gate={{ open: "Explains the concept; suggests no action." }}
-        title="What an SLO does here"
+        title="What an SLO does"
         description={
           <>
             An SLO is a reliability target for a system, for example healthy

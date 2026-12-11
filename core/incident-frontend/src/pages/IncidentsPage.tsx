@@ -595,7 +595,7 @@ const IncidentsPageContent: React.FC = () => {
           plugin={incidentPluginMetadata}
           id="config.intro"
           gate={{ procedure: incidentContract.createIncident }}
-          title="What an incident is here"
+          title="What an incident is"
           description={
             <>
               An incident is a manual record of a real, user-visible outage. You
