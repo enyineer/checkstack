@@ -21,10 +21,10 @@ export const VisibilityBadge: React.FC<{ visibility: string }> = ({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium",
-        isInternal
-          ? "bg-status-warn/10 text-status-warn"
-          : "bg-status-info/10 text-status-info",
+        // The label stays on the foreground colour so 10px text keeps AA
+        // contrast on the tinted chip in both themes; the glyph carries the hue.
+        "inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium text-foreground",
+        isInternal ? "bg-status-warn/10" : "bg-status-info/10",
       )}
       title={
         isInternal
@@ -32,7 +32,10 @@ export const VisibilityBadge: React.FC<{ visibility: string }> = ({
           : "Visible only to logged-in users"
       }
     >
-      <Icon className="h-3 w-3" aria-hidden />
+      <Icon
+        className={cn("h-3 w-3", isInternal ? "text-status-warn" : "text-status-info")}
+        aria-hidden
+      />
       {label}
     </span>
   );

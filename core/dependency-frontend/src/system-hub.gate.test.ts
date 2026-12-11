@@ -46,10 +46,20 @@ describe("dependencies tab read gate", () => {
     },
     { name: "an admin", facts: principal({ accessRules: ["*"] }), visible: true },
     {
-      name: "a team-scoped user with a team grant on the dependency type",
+      // The query is `parent` on catalog.system: a grant on a dependency edge
+      // alone does not admit the caller, so the tab stays hidden for them.
+      name: "a team-scoped user with a team grant only on the dependency type",
       facts: principal({
         isInAnyTeam: true,
         manageableTypes: new Set(["dependency.dependency"]),
+      }),
+      visible: false,
+    },
+    {
+      name: "a team-scoped user with a team grant on the system",
+      facts: principal({
+        isInAnyTeam: true,
+        manageableTypes: new Set(["catalog.system"]),
       }),
       visible: true,
     },
