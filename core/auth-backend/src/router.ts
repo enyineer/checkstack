@@ -1321,6 +1321,62 @@ export const createAuthRouter = (
     loadReplacedRoles(),
   );
 
+  const listUserIdentityFacts = os.listUserIdentityFacts.handler(
+    async ({ input }) => {
+      const { providerId, userIds, afterId, limit } = input;
+      const conditions = [
+        ...(userIds ? [inArray(schema.user.id, userIds)] : []),
+        ...(afterId ? [sql`${schema.user.id} > ${afterId}`] : []),
+      ];
+      const rows = await internalDb
+        .select({
+          id: schema.user.id,
+          name: schema.user.name,
+          email: schema.user.email,
+          emailVerified: schema.user.emailVerified,
+        })
+        .from(schema.user)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(schema.user.id)
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const accountIds = new Map<string, string>();
+      if (providerId && page.length > 0) {
+        const accounts = await internalDb
+          .select({
+            userId: schema.account.userId,
+            accountId: schema.account.accountId,
+          })
+          .from(schema.account)
+          .where(
+            and(
+              eq(schema.account.providerId, providerId),
+              inArray(
+                schema.account.userId,
+                page.map((row) => row.id),
+              ),
+            ),
+          );
+        for (const account of accounts) {
+          accountIds.set(account.userId, account.accountId);
+        }
+      }
+      return {
+        users: page.map((row) => {
+          const accountId = accountIds.get(row.id);
+          return {
+            ...row,
+            emailIsPlaceholder: isPlaceholderEmail({ email: row.email }),
+            ...(accountId === undefined ? {} : { accountId }),
+          };
+        }),
+        ...(rows.length > limit
+          ? { nextAfterId: page.at(-1)?.id }
+          : {}),
+      };
+    },
+  );
+
   const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
     async ({ input }) => {
       const { userIds, accessRule } = input;
@@ -3690,6 +3746,7 @@ export const createAuthRouter = (
     updateCurrentUser,
     getAnonymousAccessRules,
     getUserById,
+    listUserIdentityFacts,
     filterUsersByAccessRule,
     listUsersWithAccessRule,
     findUserByEmail,

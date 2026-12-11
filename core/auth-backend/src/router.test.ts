@@ -381,6 +381,50 @@ describe("Auth Router", () => {
     expect(result).toBeUndefined();
   });
 
+  it("listUserIdentityFacts pages users, flags placeholder emails and joins the provider account", async () => {
+    const context = createMockRpcContext({
+      user: { type: "service", pluginId: "notification" } as any,
+    });
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() =>
+        createChain([
+          { id: "a", name: "Ann", email: "ann@corp.example", emailVerified: true },
+          { id: "b", name: "Bob", email: "bob@ldap.local", emailVerified: false },
+          { id: "c", name: "Cid", email: "cid@corp.example", emailVerified: true },
+        ]),
+      ),
+    }));
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ userId: "b", accountId: "bob-uid" }])),
+    }));
+
+    const result = await call(
+      router.listUserIdentityFacts,
+      { providerId: "ldap", limit: 2 },
+      { context },
+    );
+    expect(result.users).toEqual([
+      { id: "a", name: "Ann", email: "ann@corp.example", emailVerified: true, emailIsPlaceholder: false },
+      {
+        id: "b",
+        name: "Bob",
+        email: "bob@ldap.local",
+        emailVerified: false,
+        emailIsPlaceholder: true,
+        accountId: "bob-uid",
+      },
+    ]);
+    // A third row came back, so there is a next page after the last id.
+    expect(result.nextAfterId).toBe("b");
+  });
+
+  it("listUserIdentityFacts refuses services other than notification", async () => {
+    const context = createMockRpcContext({ user: mockServiceUser });
+    await expect(
+      call(router.listUserIdentityFacts, {}, { context }),
+    ).rejects.toThrow();
+  });
+
   it("upsertExternalUser creates new user and account", async () => {
     const context = createMockRpcContext({ user: mockServiceUser });
     const insertedValues: Array<Record<string, unknown>> = [];
