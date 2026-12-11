@@ -44,16 +44,10 @@
       "path": "../secrets-frontend"
     },
     {
-      "path": "../signal-frontend"
-    },
-    {
       "path": "../template-engine"
     },
     {
       "path": "../test-utils-frontend"
-    },
-    {
-      "path": "../tips-common"
     },
     {
       "path": "../ui"

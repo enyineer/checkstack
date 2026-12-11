@@ -35,9 +35,6 @@
       "path": "../problems-frontend"
     },
     {
-      "path": "../signal-common"
-    },
-    {
       "path": "../telemetry-common"
     },
     {
@@ -45,9 +42,6 @@
     },
     {
       "path": "../test-utils-frontend"
-    },
-    {
-      "path": "../tips-common"
     },
     {
       "path": "../tracestream-common"

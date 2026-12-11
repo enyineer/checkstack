@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../cache-common"
-    },
-    {
       "path": "../common"
     },
     {

@@ -11,25 +11,16 @@
   ],
   "references": [
     {
-      "path": "../about-frontend"
-    },
-    {
       "path": "../announcement-frontend"
     },
     {
       "path": "../auth-frontend"
     },
     {
-      "path": "../catalog-frontend"
-    },
-    {
       "path": "../command-frontend"
     },
     {
       "path": "../common"
-    },
-    {
-      "path": "../dependency-frontend"
     },
     {
       "path": "../frontend-api"

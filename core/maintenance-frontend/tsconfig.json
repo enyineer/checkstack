@@ -29,13 +29,7 @@
       "path": "../notification-frontend"
     },
     {
-      "path": "../signal-frontend"
-    },
-    {
       "path": "../test-utils-frontend"
-    },
-    {
-      "path": "../tips-common"
     },
     {
       "path": "../tips-frontend"
