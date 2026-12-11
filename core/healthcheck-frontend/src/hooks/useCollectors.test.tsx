@@ -6,6 +6,9 @@ import {
   HealthCheckApi,
   healthCheckAccess,
   healthCheckResourceTypes,
+  type CollectorDto,
+  type HealthCheckStrategyDto,
+  StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
   cleanup,
@@ -49,26 +52,28 @@ const probePlugin = createFrontendPlugin({
   routes: [{ route: routes.routes.page, gate: { signedIn: true }, element: <Probe /> }],
 });
 
+const strategy: HealthCheckStrategyDto = {
+  id: "http",
+  displayName: "HTTP",
+  category: StrategyCategory.NETWORKING,
+  configSchema: {},
+  resultSchema: {},
+  aggregatedResultSchema: {},
+};
+
+const collector: CollectorDto = {
+  id: "healthcheck-http.request",
+  displayName: "Request",
+  configSchema: {},
+  resultSchema: {},
+  aggregatedResultSchema: {},
+  allowMultiple: false,
+  result: { assertable: [], defaults: [] },
+};
+
 const healthCheckApi = mockApi(HealthCheckApi, {
-  getStrategies: async () => [
-    {
-      id: "http",
-      displayName: "HTTP",
-      configSchema: {},
-      resultSchema: {},
-      aggregatedResultSchema: {},
-    },
-  ],
-  getCollectors: async () => [
-    {
-      id: "healthcheck-http.request",
-      displayName: "Request",
-      configSchema: {},
-      resultSchema: {},
-      aggregatedResultSchema: {},
-      allowMultiple: false,
-    },
-  ],
+  getStrategies: async () => [strategy],
+  getCollectors: async () => [collector],
 });
 
 describe("type-scoped health check reads", () => {
