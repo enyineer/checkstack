@@ -42,6 +42,9 @@ must follow.
   a workflow, or is missing from `bun run check` (`scripts/run-all.ts`), so a
   new guard cannot be added without wiring it into CI. A convenience subset of
   `bun run test` is a `test:*` script (for example `test:forms`), not a check.
+- `test` also runs the docs link guard (`scripts/docs-links.test.ts`): a
+  relative link, a root link outside `/checkstack/` or a `/checkstack/` link
+  that names no page fails it.
 - `typecheck`, `lint`, `deps`, `test`, `storybook`, `integration` and the
   sharded `e2e` suite. `test` runs `bun run test`, the same harness as a local
   run.
