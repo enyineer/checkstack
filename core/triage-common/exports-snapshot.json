@@ -120,6 +120,7 @@
       "WallTileSchema": "const",
       "WallViewPayload": "type",
       "WallViewPayloadSchema": "const",
+      "countGroups": "function",
       "countGroupsByTone": "function",
       "countTones": "function",
       "defineTriageIssueKind": "function",

@@ -35,6 +35,8 @@ When only one or two systems need attention, their rows start expanded. On a pho
 
 **Folded counts** keep the table short. While a system has an open incident at least as bad as its failing checks, those checks fold into the incident ("3 checks · 18 alerts"). An incident never makes a down system look better: a Major incident reads Degraded, so a down check stays its own problem and the system stays Down, on Home, the Systems list and the system page alike. A system whose only problem is that it depends on another failing system is listed under that system instead of as its own row, and its own issues say "downstream of checkout-api". During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
 
+The line under the page title, like "3 systems need attention · 1 acknowledged · worst first", counts systems, not individual problems. It matches the Critical, Degraded and Watch counts above the table added together, and the Home badge counts the same systems minus the acknowledged ones.
+
 Under the table, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems up**. On a fresh install with no systems yet, it says so and links to **Systems** to add the first one, instead of reporting an all-clear. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
 
 ## Open problems
@@ -84,7 +86,7 @@ Announcements shown as a banner (display mode **Banner only** or **Both**) appea
 
 ## The badge and the tab icon
 
-The **Home** entry in the sidebar shows how many systems in your saved scope have problems nobody has acknowledged yet, with the worst status as its glyph. The badge and the tab icon follow the scope you saved, not a `?scope=` link you opened, so they agree on every device. The browser tab icon follows the same worst status, so you notice a problem even when Checkstack is in a background tab.
+The **Home** entry in the sidebar shows how many systems in your saved scope and the selected environment have problems nobody has acknowledged yet, with the worst status as its glyph. The badge and the tab icon follow the scope you saved, not a `?scope=` link you opened, so they agree on every device. The browser tab icon follows the same worst status, so you notice a problem even when Checkstack is in a background tab.
 
 ## Live updates
 

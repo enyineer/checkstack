@@ -583,15 +583,5 @@ export function buildGroups({
   };
 }
 
-/** Badge numbers for a set of visible groups. */
-export function countGroups({ groups }: { groups: readonly TriageGroup[] }): {
-  unacknowledged: number;
-  total: number;
-  worstStatus: StatusKind | null;
-} {
-  return {
-    unacknowledged: groups.filter((g) => !g.acknowledgement).length,
-    total: groups.length,
-    worstStatus: worstStatus({ statuses: groups.map((g) => g.status) }) ?? null,
-  };
-}
+/** Badge numbers for a set of visible groups: shared with the frontend. */
+export { countGroups } from "@checkstack/triage-common";

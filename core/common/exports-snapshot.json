@@ -264,6 +264,7 @@
       "ProceduresOf": "type",
       "REFRESH_INTERVALS": "const",
       "RESERVED_MOUNTS": "const",
+      "RESULT_VERDICT_WORD": "const",
       "RULE_ID_MAX": "const",
       "RULE_OPERATORS": "const",
       "ReadScope": "type",

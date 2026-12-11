@@ -1,4 +1,4 @@
-import type { StatusOrNeutral } from "@checkstack/common";
+import { worstStatus, type StatusKind, type StatusOrNeutral } from "@checkstack/common";
 import type { TriageGroup, TriageTone } from "./schemas";
 import { severityToTone } from "./severity";
 
@@ -66,4 +66,28 @@ export function countGroupsByTone({
   groups: ReadonlyArray<Pick<TriageGroup, "worstSeverity">>;
 }): TriageToneCounts {
   return countTones({ tones: groups.map((group) => groupTone({ group })) });
+}
+
+/**
+ * The ONE count of the systems that need attention, for every number Home
+ * shows about them: the summary line, the tone legend (same groups through
+ * {@link countGroupsByTone}), the sidebar badge (`unacknowledged`) and the
+ * favicon (`worstStatus`). The backend's `getIssueCount` returns exactly this
+ * for the same groups (UX re-check M11: "7 open problems", "3 critical", a
+ * badge of 3 and 4 listed problems on one screen).
+ */
+export function countGroups({
+  groups,
+}: {
+  groups: ReadonlyArray<Pick<TriageGroup, "acknowledgement" | "status">>;
+}): {
+  unacknowledged: number;
+  total: number;
+  worstStatus: StatusKind | null;
+} {
+  return {
+    unacknowledged: groups.filter((group) => !group.acknowledgement).length,
+    total: groups.length,
+    worstStatus: worstStatus({ statuses: groups.map((group) => group.status) }) ?? null,
+  };
 }

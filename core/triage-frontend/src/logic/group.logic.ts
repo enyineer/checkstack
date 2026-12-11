@@ -8,6 +8,7 @@ import type {
   TriageSeverity,
   TriageTask,
 } from "@checkstack/triage-common";
+import { countGroups } from "@checkstack/triage-common";
 import { scopeSuffix } from "./scope.logic";
 
 const SEVERITY_WORD: Readonly<Record<TriageSeverity, string>> = {
@@ -135,22 +136,25 @@ export function acknowledgementText({
   return `Acknowledged by ${acknowledgement.byName}${when}`;
 }
 
-/** "6 open problems on 3 systems · 41 alerts folded into them · worst first". */
+/**
+ * "3 systems need attention · 1 acknowledged · worst first". Counted with
+ * {@link countGroups} over the SAME groups the tone legend counts, so the
+ * line, the legend's sum and the sidebar badge (the unacknowledged ones)
+ * always agree. It counts systems, not issues: "7 open problems" next to a
+ * list of 4 problems read as a contradiction (UX re-check M11).
+ */
 export function summaryText({
-  totals,
+  groups,
 }: {
-  totals: GetIssuesOutput["totals"];
+  groups: GetIssuesOutput["groups"];
 }): string {
-  if (totals.systems === 0) return "Nothing needs attention";
+  const { total, unacknowledged } = countGroups({ groups });
+  if (total === 0) return "Nothing needs attention";
   const parts = [
-    `${countWithUnit({ count: totals.issues, unit: "open problems" })} on ${countWithUnit({
-      count: totals.systems,
-      unit: "systems",
-    })}`,
+    `${countWithUnit({ count: total, unit: "systems" })} ${total === 1 ? "needs" : "need"} attention`,
   ];
-  if (totals.folded > totals.issues) {
-    parts.push(`${countWithUnit({ count: totals.folded, unit: "alerts" })} folded into them`);
-  }
+  const acknowledged = total - unacknowledged;
+  if (acknowledged > 0) parts.push(`${acknowledged} acknowledged`);
   parts.push("worst first");
   return parts.join(" · ");
 }
