@@ -1,8 +1,7 @@
-import React, { useState } from "react";
+import React from "react";
 import {
-  DEFAULT_NOTIFICATION_POLICY,
   HealthCheckApi,
-  type NotificationPolicy,
+  notificationDefaultsSettings,
 } from "@checkstack/healthcheck-common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -11,9 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  LoadingSpinner,
+  SettingsForm,
 } from "@checkstack/ui";
-import { NotificationsPanel } from "./NotificationsPanel";
 
 interface PlatformDefaultsDialogProps {
   open: boolean;
@@ -21,13 +19,13 @@ interface PlatformDefaultsDialogProps {
 }
 
 /**
- * Modal editor for platform-wide notification defaults. Reuses the
- * per-assignment NotificationsPanel because the shape is identical —
- * the only difference is where it reads from and writes to.
+ * Modal editor for platform-wide notification defaults, rendered from the
+ * `notificationDefaultsSettings` schema (the same one the per-assignment
+ * policy and `setPlatformNotificationDefaults` validate with).
  *
  * Once saved, every assignment with `notificationPolicy = null`
  * (the "Use platform defaults" state) picks up the new values on the
- * next read. In-flight auto-incidents are unaffected — their cooldown
+ * next read. In-flight auto-incidents are unaffected - their cooldown
  * was snapshotted at open time.
  */
 export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
@@ -36,10 +34,13 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
 }) => {
   const client = usePluginClient(HealthCheckApi);
 
-  const { data, isLoading } =
-    client.getPlatformNotificationDefaults.useQuery(undefined, {
-      enabled: open,
-    });
+  // `gcTime: 0`: the form seeds from this query once per open (the dialog
+  // content unmounts on close), so a reopened dialog never shows a pre-save
+  // cache entry and a realtime refetch never wipes an edit in progress.
+  const { data } = client.getPlatformNotificationDefaults.useQuery(undefined, {
+    enabled: open,
+    gcTime: 0,
+  });
 
   const setMutation = client.setPlatformNotificationDefaults.useMutation({
     toast: { ok: "Platform notification defaults saved", fail: "Failed to save defaults" },
@@ -47,25 +48,6 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
       onOpenChange(false);
     },
   });
-
-  const [draft, setDraft] = useState<NotificationPolicy>(
-    DEFAULT_NOTIFICATION_POLICY,
-  );
-
-  // Seed the editable draft from the loaded defaults ONCE per open session -
-  // the first render on which the query has resolved. A naive
-  // `useEffect(() => { if (data) setDraft(data) }, [data])` re-seeds on every
-  // background refetch (realtime healthcheck signals invalidate this query),
-  // wiping the operator's in-progress edits. Seeding during render with a guard
-  // is StrictMode-safe: a setState scheduled from an effect can be dropped on
-  // StrictMode's double-mount.
-  const [seededForOpen, setSeededForOpen] = useState(false);
-  if (open && data && !seededForOpen) {
-    setSeededForOpen(true);
-    setDraft(data);
-  } else if (!open && seededForOpen) {
-    setSeededForOpen(false);
-  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,16 +61,15 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        {isLoading ? (
-          <LoadingSpinner />
-        ) : (
-          <NotificationsPanel
-            policy={draft}
-            onChange={setDraft}
-            onSave={() => setMutation.mutate(draft)}
-            saving={setMutation.isPending}
-          />
-        )}
+        <SettingsForm
+          settings={notificationDefaultsSettings}
+          value={data}
+          onSave={(value) =>
+            setMutation.mutateAsync(value)
+          }
+          saving={setMutation.isPending}
+          saveLabel="Save defaults"
+        />
       </DialogContent>
     </Dialog>
   );

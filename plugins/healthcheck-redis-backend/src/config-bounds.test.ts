@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
 import { auditConfigBounds } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { RedisHealthCheckStrategy as StrategyRedisHealthCheckStrategy } from "./strategy";
 import { CommandCollector as CommandCommandCollector } from "./command-collector";
 
@@ -63,5 +64,25 @@ describe("Redis config bounds", () => {
       base: {},
       patch: { args: "x".repeat(8193) },
     });
+  });
+});
+
+/**
+ * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * checks: a value outside the enum is rejected, and every value has a label.
+ */
+describe("labelled enums", () => {
+  test("command: command rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "command", base: {}, patch: { command: "FLUSHALL" } });
+    const schema = schemas["command"];
+    if (!schema) throw new Error("unknown role command");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["command"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
   });
 });

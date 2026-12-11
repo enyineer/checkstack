@@ -62,6 +62,8 @@ import {
   pairsToRecord,
   secretReferenceName,
   secretReference,
+  inferredDuration,
+  numberRangeHint,
 } from "./fieldHints.logic";
 
 /**
@@ -69,6 +71,7 @@ import {
  */
 export const FormField: React.FC<FormFieldProps> = ({
   id,
+  fieldKey,
   label,
   propSchema,
   value,
@@ -637,9 +640,44 @@ export const FormField: React.FC<FormFieldProps> = ({
     );
   }
 
-  // Number
+  // A plain number whose key names its time unit (`timeoutMs`,
+  // `retentionDays`) is a time span: edit it as one, stored as before.
+  const inferredSpan = inferredDuration({ key: fieldKey, propSchema });
+  if (inferredSpan) {
+    const cleanDesc = getCleanDescription(description);
+    const fallback = typeof propSchema.default === "number" ? propSchema.default : undefined;
+    return (
+      <div className="space-y-2">
+        <div>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
+          {cleanDesc && (
+            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+          )}
+        </div>
+        <DurationInput
+          id={id}
+          storedAs={inferredSpan.storedAs}
+          min={inferredSpan.min}
+          max={inferredSpan.max}
+          value={typeof value === "number" ? value : fallback}
+          onChange={(next: number | undefined) =>
+            onChange(
+              next !== undefined && propSchema.type === "integer" ? Math.round(next) : next,
+            )
+          }
+          invalid={invalid}
+          aria-describedby={describedBy}
+          onBlur={onBlur}
+        />
+      </div>
+    );
+  }
+
+  // Number. The bounds are the schema's: they show as a hint and are
+  // reported inline by the form's validation, never by the browser.
   if (propSchema.type === "number" || propSchema.type === "integer") {
     const cleanDesc = getCleanDescription(description);
+    const rangeHint = numberRangeHint({ propSchema });
     return (
       <div className="space-y-2">
         <div>
@@ -652,8 +690,6 @@ export const FormField: React.FC<FormFieldProps> = ({
           <Input
             id={id}
             type="number"
-            min={propSchema.minimum}
-            max={propSchema.maximum}
             value={
               value === undefined
                 ? (propSchema.default as number | string) || ""
@@ -677,6 +713,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             <span className="text-sm text-muted-foreground">{propSchema["x-unit"]}</span>
           )}
         </div>
+        {rangeHint && <p className="text-xs text-muted-foreground">{rangeHint}</p>}
       </div>
     );
   }
@@ -798,6 +835,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           <FormField
             key={key}
             id={`${id}.${key}`}
+            fieldKey={key}
             label={fieldLabel({ key, propSchema: subSchema })}
             propSchema={subSchema}
             value={(value as Record<string, unknown>)?.[key]}
@@ -1068,6 +1106,7 @@ export const FormField: React.FC<FormFieldProps> = ({
               <FormField
                 key={`${id}.${key}`}
                 id={`${id}.${key}`}
+                fieldKey={key}
                 label={fieldLabel({ key, propSchema: subSchema })}
                 propSchema={subSchema}
                 value={currentValue?.[key]}

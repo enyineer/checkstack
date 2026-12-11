@@ -480,6 +480,20 @@ describe("healthcheck.propose composite tool", () => {
       );
     });
 
+    test("dryRun rejects a malformed notification policy with its path", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          notificationPolicy: { suppressDeEscalations: "sometimes" as unknown as boolean },
+        },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/notificationPolicy\.suppressDeEscalations: /);
+    });
+
     test("dryRun rejects thresholds or policy without assignToSystemId", async () => {
       const createAndAssign = mock();
       const tool = createHealthcheckProposeTool();

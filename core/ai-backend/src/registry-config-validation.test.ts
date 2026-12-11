@@ -17,6 +17,7 @@ import {
 } from "./registry-config-validation";
 import { buildProjectedTool } from "./projection";
 import { ToolValidationError } from "./propose-apply/validation-error";
+import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 
 const providers = defineConfigRegistry({
   id: "test.providers",
@@ -276,5 +277,58 @@ describe("generated dry run", () => {
       rpcClient: stubRpcClient({ forPlugin: () => ({}) }),
     });
     expect(preview?.summary).toBe("Create a connection.");
+  });
+});
+
+describe("integration dry run with the real OpenAI-compatible connection schema", () => {
+  const aiProviders: RegistryConfigValidators = {
+    get: (id) =>
+      id === providers.id
+        ? {
+            registry: providers,
+            schemaOf: ({ typeId }) =>
+              typeId === "ai.openai-compatible" ? OpenAiCompatibleConnectionSchema : undefined,
+            typeIds: () => ["ai.openai-compatible"],
+            typeOfObject: async () => undefined,
+          }
+        : undefined,
+  };
+  const valid = {
+    baseUrl: "https://api.openai.com/v1",
+    apiKey: "sk-test",
+    defaultModel: "gpt-4o-mini",
+  };
+
+  async function aiIssues(config: Record<string, unknown>) {
+    return validateRegistryConfigs({
+      fields: collectRegistryConfigFields({ schema: CreateInput }),
+      input: { providerId: "ai.openai-compatible", name: "AI", config },
+      validators: aiProviders,
+    });
+  }
+
+  test("a labelled model family and a duration spend cap validate", async () => {
+    expect(
+      await aiIssues({
+        ...valid,
+        modelFamily: "anthropic",
+        spendCap: { tokenBudget: 1000, windowMinutes: 60 },
+      }),
+    ).toEqual([]);
+  });
+
+  test("a model family outside the enum is rejected at its path", async () => {
+    const issues = await aiIssues({ ...valid, modelFamily: "gpt" });
+    expect(issues.map((issue) => issue.path.join("."))).toEqual(["config.modelFamily"]);
+  });
+
+  test("a spend cap window that is not a whole number of minutes is rejected", async () => {
+    const issues = await aiIssues({
+      ...valid,
+      spendCap: { tokenBudget: 1000, windowMinutes: 1.5 },
+    });
+    expect(issues.map((issue) => issue.path.join("."))).toEqual([
+      "config.spendCap.windowMinutes",
+    ]);
   });
 });

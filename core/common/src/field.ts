@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ResourceType } from "./access-utils";
 import {
   DurationObjectSchema,
+  DURATION_UNIT_LABELS,
   DURATION_UNIT_MS,
   formatDuration,
   requireDurationLiteral,
@@ -300,6 +301,12 @@ export interface DurationFieldUi<S extends DurationStorageUnit | "object"> exten
   min?: DurationLiteral;
   /** Largest allowed value, e.g. `"24h"`. */
   max?: DurationLiteral;
+  /**
+   * The stored number is a whole number of `storedAs` units (an existing
+   * `.int()` column such as `retentionDays` or `windowMinutes`). `ms` storage
+   * is always whole. Ignored for `storedAs: "object"`.
+   */
+  integer?: boolean;
 }
 
 function durationSchema<S extends DurationStorageUnit | "object">(
@@ -326,6 +333,10 @@ function durationSchema<S extends DurationStorageUnit | "object">(
     const unitMs = DURATION_UNIT_MS[ui.storedAs as DurationStorageUnit];
     let number = z.number().nonnegative();
     if (ui.storedAs === "ms") number = number.int();
+    else if (ui.integer) {
+      const unitName = DURATION_UNIT_LABELS[ui.storedAs as DurationStorageUnit].many;
+      number = number.int({ message: `Must be a whole number of ${unitName}.` });
+    }
     if (minMs !== undefined) number = number.min(minMs / unitMs, { message: tooSmall });
     if (maxMs !== undefined) number = number.max(maxMs / unitMs, { message: tooLarge });
     schema = number;

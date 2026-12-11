@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineSettings } from "@checkstack/common";
+import { defineForm, defineSettings, field, withConfigMeta } from "@checkstack/common";
 import { authAccess } from "./access";
 
 /**
@@ -17,13 +17,13 @@ export const MCP_OAUTH_SETTING_DESCRIPTIONS = {
     "When enabled, MCP clients may self-register via Dynamic Client Registration.",
   dcrRateLimitMax: "Maximum DCR registrations per IP per window.",
   dcrRateLimitWindowSeconds:
-    "DCR rate-limit fixed-window length in seconds.",
+    "Length of the fixed window the registrations per IP are counted in (stored in seconds).",
   writeTools:
     "Which tools that change data MCP clients may use. None: read-only. Non-destructive: creating and updating, but never deleting or revoking. All: everything the signed-in user and the token scope allow. The client's own tool approval is the consent for each change.",
   accessTokenTtlSeconds:
-    "Lifetime of an OAuth access token in seconds. Clients refresh it silently when it expires.",
+    "Lifetime of an OAuth access token (stored in seconds). Clients refresh it silently when it expires.",
   refreshTokenTtlSeconds:
-    "Lifetime of an OAuth refresh token in seconds. Sliding: every refresh issues a new token with a fresh lifetime.",
+    "Lifetime of an OAuth refresh token (stored in seconds). Sliding: every refresh issues a new token with a fresh lifetime.",
 } as const;
 
 /** What the MCP server lets clients do beyond reading. */
@@ -34,6 +34,25 @@ export const MCP_WRITE_TOOLS_POLICIES = [
 ] as const;
 export const mcpWriteToolsPolicySchema = z.enum(MCP_WRITE_TOOLS_POLICIES);
 export type McpWriteToolsPolicy = z.infer<typeof mcpWriteToolsPolicySchema>;
+
+/** Labels of the write-tools policies, read by the settings form and agents. */
+export const MCP_WRITE_TOOLS_LABELS = {
+  none: {
+    label: "None (read-only)",
+    description: "MCP clients can only read.",
+  },
+  "non-destructive": {
+    label: "Non-destructive (create and update)",
+    description: "Clients may create and update, but never delete or revoke.",
+  },
+  all: {
+    label: "All (including delete and revoke)",
+    description: "Everything the signed-in user and the token scope allow.",
+  },
+} as const satisfies Record<
+  McpWriteToolsPolicy,
+  { label: string; description: string }
+>;
 
 /**
  * The MCP toolsets a client picks with `?toolset=` on the endpoint URL. `full`
@@ -63,68 +82,124 @@ export const OAUTH_TOKEN_TTL_BOUNDS = {
   },
 } as const;
 
-/** Zod schema of the access token lifetime (bounded, whole seconds). */
-export const accessTokenTtlSecondsSchema = z
-  .number()
-  .int()
-  .min(OAUTH_TOKEN_TTL_BOUNDS.accessToken.min)
-  .max(OAUTH_TOKEN_TTL_BOUNDS.accessToken.max)
-  .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.accessTokenTtlSeconds);
+/**
+ * Zod schema of the access token lifetime (bounded, whole seconds; the
+ * `min` / `max` literals are {@link OAUTH_TOKEN_TTL_BOUNDS}`.accessToken`).
+ */
+export const accessTokenTtlSecondsSchema = field.duration({
+  label: "Access token lifetime",
+  description: MCP_OAUTH_SETTING_DESCRIPTIONS.accessTokenTtlSeconds,
+  storedAs: "s",
+  integer: true,
+  presets: ["15m", "1h", "8h", "24h"],
+  min: "5m",
+  max: "24h",
+  section: "tokens",
+});
 
-/** Zod schema of the refresh token lifetime (bounded, whole seconds). */
-export const refreshTokenTtlSecondsSchema = z
-  .number()
-  .int()
-  .min(OAUTH_TOKEN_TTL_BOUNDS.refreshToken.min)
-  .max(OAUTH_TOKEN_TTL_BOUNDS.refreshToken.max)
-  .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.refreshTokenTtlSeconds);
+/**
+ * Zod schema of the refresh token lifetime (bounded, whole seconds; the
+ * `min` / `max` literals are {@link OAUTH_TOKEN_TTL_BOUNDS}`.refreshToken`).
+ */
+export const refreshTokenTtlSecondsSchema = field.duration({
+  label: "Refresh token lifetime",
+  description: MCP_OAUTH_SETTING_DESCRIPTIONS.refreshTokenTtlSeconds,
+  storedAs: "s",
+  integer: true,
+  presets: ["1d", "7d", "30d", "90d"],
+  min: "1h",
+  max: "365d",
+  section: "tokens",
+});
 
 /**
  * The AI platform OAuth AS + MCP server settings: the persisted shape AND the
  * wire shape of `getMcpOAuthSettings` / `setMcpOAuthSettings`. Every field has
  * a default, so a row stored before a field existed still parses and keeps the
  * previous behavior (token lifetimes were added later with Better Auth's own
- * defaults, 1h / 30d).
+ * defaults, 1h / 30d). The field hints and {@link mcpOAuthSettingsForm}'s
+ * sections drive the Settings > Sign-in > MCP server form (`SettingsForm`).
  */
 export const mcpOAuthSettingsSchema = z.object({
-  enabled: z
-    .boolean()
-    .default(false)
-    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.enabled),
-  allowDynamicClientRegistration: z
-    .boolean()
-    .default(false)
-    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration),
-  /**
-   * Enforced by a shared-Postgres counter (never in-memory) so the cap holds
-   * across all pods.
-   */
-  dcrRateLimitMax: z
-    .number()
-    .int()
-    .positive()
-    .default(5)
-    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax),
-  dcrRateLimitWindowSeconds: z
-    .number()
-    .int()
-    .positive()
-    .default(3600)
-    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
+  enabled: field
+    .boolean({
+      label: "Enable MCP server",
+      description: MCP_OAUTH_SETTING_DESCRIPTIONS.enabled,
+      section: "server",
+    })
+    .default(false),
   /**
    * Cap on the tools that change data over MCP. Read by ai-backend's MCP
    * handler on every list/call (through `getMcpWriteToolsPolicy`), so a change
    * takes effect on every pod immediately.
    */
-  writeTools: mcpWriteToolsPolicySchema
-    .default(DEFAULT_MCP_WRITE_TOOLS_POLICY)
-    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools),
+  writeTools: field
+    .enum(MCP_WRITE_TOOLS_POLICIES, {
+      label: "Write tools",
+      description: MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools,
+      labels: MCP_WRITE_TOOLS_LABELS,
+      section: "server",
+    })
+    .default(DEFAULT_MCP_WRITE_TOOLS_POLICY),
+  allowDynamicClientRegistration: field
+    .boolean({
+      label: "Allow dynamic client registration",
+      description: MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration,
+      section: "registration",
+    })
+    .default(false),
+  /**
+   * Enforced by a shared-Postgres counter (never in-memory) so the cap holds
+   * across all pods.
+   */
+  // `.positive()` (not `min: 1`) keeps the released contract input exactly as
+  // it was; the hints are attached to that schema instead of a builder's.
+  dcrRateLimitMax: withConfigMeta(
+    z
+      .number()
+      .int()
+      .positive()
+      .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax)
+      .meta({ title: "Registrations per IP" }),
+    { "x-section": "registration" },
+  ).default(5),
+  dcrRateLimitWindowSeconds: withConfigMeta(
+    z
+      .number()
+      .int()
+      .positive()
+      .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds)
+      .meta({ title: "Rate-limit window" }),
+    {
+      "x-section": "registration",
+      "x-duration": { storedAs: "s", presets: ["1m", "15m", "1h", "1d"], min: "1s" },
+    },
+  ).default(3600),
   accessTokenTtlSeconds: accessTokenTtlSecondsSchema.default(
     OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
   ),
   refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema.default(
     OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
   ),
+});
+
+/** The MCP server settings form: sections over {@link mcpOAuthSettingsSchema}. */
+export const mcpOAuthSettingsForm = defineForm(mcpOAuthSettingsSchema, {
+  sections: [
+    { id: "server", title: "Server" },
+    {
+      id: "registration",
+      title: "Client registration",
+      description:
+        "While dynamic client registration is on, any client that can reach this instance can register itself (rate limited per IP). A registered client still needs a user to sign in and approve it, and keeps working after you turn registration off.",
+    },
+    {
+      id: "tokens",
+      title: "Token lifetimes",
+      description:
+        "New lifetimes apply to tokens issued after saving; tokens already issued keep their expiry. Revoke a client to end its access now.",
+    },
+  ],
 });
 
 export type McpOAuthSettings = z.infer<typeof mcpOAuthSettingsSchema>;

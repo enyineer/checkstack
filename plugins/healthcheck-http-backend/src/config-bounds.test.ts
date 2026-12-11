@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
 import { auditConfigBounds } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { HttpHealthCheckStrategy as StrategyHttpHealthCheckStrategy } from "./strategy";
 import { RequestCollector as RequestRequestCollector } from "./request-collector";
 
@@ -110,5 +111,38 @@ describe("HTTP config bounds", () => {
       base: { url: "https://example.com" },
       patch: { timeout: 600_001 },
     });
+  });
+});
+
+/**
+ * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * checks: a value outside the enum is rejected, and every value has a label.
+ */
+describe("labelled enums", () => {
+  test("strategy: authType rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "strategy", base: {}, patch: { authType: "oauth" } });
+    const schema = schemas["strategy"];
+    if (!schema) throw new Error("unknown role strategy");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["authType"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
+  });
+  test("request: method rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "request", base: { url: "https://example.com" }, patch: { method: "PATCH" } });
+    const schema = schemas["request"];
+    if (!schema) throw new Error("unknown role request");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["method"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
   });
 });

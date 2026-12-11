@@ -36,15 +36,51 @@ export interface AssignmentDetails {
   recoverySeconds?: number | null;
 }
 
-/** Whole minutes of a stored recovery time, for the editor's minutes field. */
-export function recoveryMinutesFromSeconds({ seconds }: { seconds: number }): number {
-  return Math.round(seconds / 60);
+/**
+ * A typed run count (window size, failures before a state change): a whole
+ * number, or `fallback` for an empty or non-numeric input. Not clamped while
+ * typing (typing 20 passes through 2); {@link runCountError} reports a count
+ * outside the schema bounds.
+ */
+export function parseRunCount({ raw, fallback }: { raw: string; fallback: number }): number {
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
 }
 
-/** A typed number of minutes as a stored recovery time, clamped to 1 min .. 24 h. */
-export function recoverySecondsFromMinutes({ minutes }: { minutes: number }): number {
-  const seconds = Math.round(minutes) * 60;
-  return Math.min(MAX_RECOVERY_SECONDS, Math.max(MIN_RECOVERY_SECONDS, seconds));
+/** Why a run count is outside the threshold schema's bounds, or `undefined`. */
+export function runCountError({
+  value,
+  min,
+  max,
+}: {
+  value: number;
+  min: number;
+  max?: number;
+}): string | undefined {
+  if (value < min) return `Must be at least ${min}.`;
+  if (max !== undefined && value > max) return `Must be at most ${max}.`;
+  return undefined;
+}
+
+/** Whether a threshold configuration's run counts are all inside the schema bounds. */
+export function thresholdCountsValid({ thresholds }: { thresholds: StateThresholds }): boolean {
+  const failures = [thresholds.degraded.minFailureCount, thresholds.unhealthy.minFailureCount];
+  if (failures.some((value) => runCountError({ value, min: 1 }) !== undefined)) return false;
+  return thresholds.mode !== "window" || runCountError({ value: thresholds.windowSize, min: 3, max: 100 }) === undefined;
+}
+
+/** A recovery time as stored: whole seconds, clamped to 1 minute .. 24 hours. */
+export function clampRecoverySeconds({ seconds }: { seconds: number }): number {
+  return Math.min(MAX_RECOVERY_SECONDS, Math.max(MIN_RECOVERY_SECONDS, Math.round(seconds)));
+}
+
+/** Whether a recovery time is one the server accepts (whole seconds, 1 min .. 24 h). */
+export function isValidRecoverySeconds({ seconds }: { seconds: number }): boolean {
+  return (
+    Number.isInteger(seconds) &&
+    seconds >= MIN_RECOVERY_SECONDS &&
+    seconds <= MAX_RECOVERY_SECONDS
+  );
 }
 
 /** What Automatic resolves to for a check running every `intervalSeconds`. */

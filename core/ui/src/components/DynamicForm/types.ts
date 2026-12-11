@@ -286,6 +286,11 @@ export interface DynamicFormProps {
 /** Props for the FormField component */
 export interface FormFieldProps {
   id: string;
+  /**
+   * The property key of the field in its object (`retentionDays`). Lets the
+   * renderer read the unit a plain time-keyed number is stored in.
+   */
+  fieldKey?: string;
   label: string;
   propSchema: JsonSchemaProperty;
   value: unknown;

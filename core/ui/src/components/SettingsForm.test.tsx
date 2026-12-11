@@ -1,6 +1,6 @@
 import "@checkstack/test-dom-setup";
-import { describe, expect, it, mock } from "bun:test";
-import { fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { z } from "zod";
 import { defineSettings } from "@checkstack/common";
 import { SettingsForm } from "./SettingsForm";
@@ -20,7 +20,19 @@ const retention = defineSettings({
   default: { enabled: false, retentionDays: 30 },
 });
 
+/** Type into a controlled input (Bun + React quirk, see storedSecretMarker.test.tsx). */
+function typeInto(el: HTMLElement, value: string): void {
+  act(() => {
+    el.focus();
+    fireEvent.focusIn(el);
+  });
+  fireEvent.change(el, { target: { value } });
+  fireEvent.keyUp(el);
+}
+
 describe("SettingsForm", () => {
+  afterEach(() => cleanup());
+
   it("shows no save button until the value is loaded", () => {
     const { queryByRole } = render(
       <SettingsForm
@@ -55,5 +67,50 @@ describe("SettingsForm", () => {
       enabled: false,
       retentionDays: 14,
     });
+  });
+
+  it("edits a time-keyed number (retentionDays) as a duration, stored in days", () => {
+    const { getByLabelText } = render(
+      <SettingsForm
+        settings={retention}
+        value={{ enabled: true, retentionDays: 14 }}
+        onSave={() => {}}
+        saveLabel="Save retention"
+      />,
+    );
+    expect(getByLabelText("Duration unit")).toBeDefined();
+  });
+
+  it("never saves an invalid value: it lists the problem instead", () => {
+    const onSave = mock((_value: Record<string, unknown>) => {});
+    const { getByRole, getByText, container } = render(
+      <SettingsForm
+        settings={retention}
+        value={{ enabled: true, retentionDays: 14 }}
+        onSave={onSave}
+        saveLabel="Save retention"
+      />,
+    );
+    const days = container.querySelector('input[type="number"]') as HTMLInputElement;
+    typeInto(days, "999");
+    fireEvent.click(getByRole("button", { name: "Save retention" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(getByText("Fix 1 problem to save")).toBeDefined();
+  });
+
+  it("offers Discard once the value changed and restores the loaded value", () => {
+    const { getByRole, queryByRole, container } = render(
+      <SettingsForm
+        settings={retention}
+        value={{ enabled: true, retentionDays: 14 }}
+        onSave={() => {}}
+        saveLabel="Save retention"
+      />,
+    );
+    expect(queryByRole("button", { name: "Discard" })).toBeNull();
+    const days = container.querySelector('input[type="number"]') as HTMLInputElement;
+    typeInto(days, "20");
+    fireEvent.click(getByRole("button", { name: "Discard" }));
+    expect(days.value).toBe("14");
   });
 });

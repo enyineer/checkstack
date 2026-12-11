@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import { ResourceIdSchema, field } from "@checkstack/common";
 import {
   SatelliteRunResultSchema,
   SatelliteRunStatusSchema,
@@ -406,7 +406,13 @@ export const NotificationPolicySchema = z.object({
    * `unhealthy → degraded`). Escalations and recoveries to `healthy`
    * still notify.
    */
-  suppressDeEscalations: z.boolean().default(false),
+  suppressDeEscalations: field
+    .boolean({
+      label: "Suppress de-escalation notifications",
+      description:
+        "Skips intermediate notifications such as unhealthy to degraded. Followers are still notified when the system gets worse or fully recovers.",
+    })
+    .default(false),
 });
 
 export type NotificationPolicy = z.infer<typeof NotificationPolicySchema>;

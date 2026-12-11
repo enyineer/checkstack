@@ -3,21 +3,16 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import {
   NavigationApi,
+  findabilitySettings,
   type FindabilityReport,
-  type FindabilitySettings,
 } from "@checkstack/navigation-common";
 import {
   Button,
   useConfirm,
   EmptyState,
-  Label,
   LoadingSpinner,
   SegmentedControl,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  SettingsForm,
   SettingsPageLayout,
   SettingsSection,
   Table,
@@ -26,12 +21,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Toggle,
 } from "@checkstack/ui";
 import { useRoutes } from "../hooks";
 import {
   REPORT_WINDOWS,
-  RETENTION_CHOICES,
   formatReachTime,
   routeLabel,
   type ReportWindow,
@@ -54,9 +47,11 @@ export function FindabilitySettingsPage(): React.ReactElement {
 
 function CollectionSection(): React.ReactElement {
   const client = usePluginClient(NavigationApi);
-  const settings = client.getFindabilitySettings.useQuery();
+  // `gcTime: 0`: the form seeds from this query once, so a reopened page
+  // never starts from a pre-save cache entry.
+  const settings = client.getFindabilitySettings.useQuery({}, { gcTime: 0 });
   const update = client.setFindabilitySettings.useMutation({
-    toast: { fail: "Could not save the setting" },
+    toast: { ok: "Findability settings saved", fail: "Could not save the settings" },
   });
   const clear = client.clearFindabilityData.useMutation({
     toast: { ok: (result) => `Deleted ${result.deletedRows} counter row(s)`, fail: "Could not delete the data" },
@@ -73,7 +68,6 @@ function CollectionSection(): React.ReactElement {
     if (confirmed) clear.mutate({});
   };
 
-  const save = (patch: Partial<FindabilitySettings>) => update.mutate(patch);
   const current = settings.data;
 
   return (
@@ -103,83 +97,15 @@ function CollectionSection(): React.ReactElement {
         </Button>
       }
     >
-      {current === undefined ? (
-        <LoadingSpinner />
-      ) : (
-        <div className="space-y-4 text-sm">
-          <SettingRow
-            label="Collect findability telemetry"
-            hint="Off by default. While off, browsers send nothing."
-          >
-            <Toggle
-              checked={current.enabled}
-              onCheckedChange={(enabled) => save({ enabled })}
-              disabled={update.isPending}
-              aria-label="Collect findability telemetry"
-            />
-          </SettingRow>
-          <SettingRow
-            label="Keep normalized search terms"
-            hint="Lowercased, numbers masked, cut to 48 characters. Off: search counts are kept per page only."
-          >
-            <Toggle
-              checked={current.recordSearchTerms}
-              onCheckedChange={(recordSearchTerms) =>
-                save({ recordSearchTerms })
-              }
-              disabled={update.isPending}
-              aria-label="Keep normalized search terms"
-            />
-          </SettingRow>
-          <SettingRow
-            label="Retention"
-            hint="Daily counters older than this are deleted."
-          >
-            <Select
-              value={String(current.retentionDays)}
-              onValueChange={(value) => save({ retentionDays: Number(value) })}
-              disabled={update.isPending}
-            >
-              <SelectTrigger className="w-32" aria-label="Retention">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RETENTION_CHOICES.map((days) => (
-                  <SelectItem key={days} value={String(days)}>
-                    {days} days
-                  </SelectItem>
-                ))}
-                {RETENTION_CHOICES.includes(current.retentionDays) ? undefined : (
-                  <SelectItem value={String(current.retentionDays)}>
-                    {current.retentionDays} days
-                  </SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-          </SettingRow>
-        </div>
-      )}
+      <SettingsForm
+        id="field-findability-collection"
+        settings={findabilitySettings}
+        value={current}
+        onSave={(value) => update.mutateAsync(value)}
+        saving={update.isPending}
+        saveLabel="Save collection settings"
+      />
     </SettingsSection>
-  );
-}
-
-function SettingRow({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 space-y-0.5">
-        <Label>{label}</Label>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
-      {children}
-    </div>
   );
 }
 

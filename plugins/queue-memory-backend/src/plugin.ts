@@ -2,6 +2,7 @@ import { QueuePlugin, Queue } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
+import { field } from "@checkstack/common";
 import { InMemoryQueue } from "./memory-queue";
 
 const configSchema = z.object({
@@ -36,15 +37,16 @@ const configSchema = z.object({
    * This ensures jobs are processed even if setTimeout fails (e.g., after system sleep).
    * Set to 0 to disable.
    */
-  heartbeatIntervalMs: z
-    .number()
-    .int()
-    .min(0)
-    .max(3_600_000)
-    .default(5000)
-    .describe(
-      "Heartbeat interval in ms to check for ready jobs (default: 5000). Set to 0 to disable.",
-    ),
+  heartbeatIntervalMs: field
+    .duration({
+      label: "Heartbeat interval",
+      description:
+        "How often to check for ready jobs (stored in milliseconds, default 5 seconds). Set to 0 to disable.",
+      storedAs: "ms",
+      presets: ["1s", "5s", "30s", "1m"],
+      max: "1h",
+    })
+    .default(5000),
 });
 
 export type InMemoryQueueConfig = z.infer<typeof configSchema>;

@@ -6,8 +6,11 @@ import {
 import {
   buildAssociationBody,
   describeAutomaticRecovery,
-  recoveryMinutesFromSeconds,
-  recoverySecondsFromMinutes,
+  clampRecoverySeconds,
+  parseRunCount,
+  runCountError,
+  thresholdCountsValid,
+  isValidRecoverySeconds,
   resolveNotificationPolicyView,
   seedRetentionData,
   seedSpecificEnvironmentIds,
@@ -209,12 +212,52 @@ describe("seedSpecificEnvironmentIds", () => {
   });
 });
 
+describe("run counts", () => {
+  test("parses a whole count without clamping while typing", () => {
+    expect(parseRunCount({ raw: "2", fallback: 10 })).toBe(2);
+    expect(parseRunCount({ raw: "4.7", fallback: 1 })).toBe(4);
+    expect(parseRunCount({ raw: "", fallback: 1 })).toBe(1);
+    expect(parseRunCount({ raw: "abc", fallback: 10 })).toBe(10);
+  });
+
+  test("reports a count outside the schema bounds", () => {
+    expect(runCountError({ value: 2, min: 3, max: 100 })).toBe("Must be at least 3.");
+    expect(runCountError({ value: 101, min: 3, max: 100 })).toBe("Must be at most 100.");
+    expect(runCountError({ value: 10, min: 3, max: 100 })).toBeUndefined();
+  });
+
+  test("validates a whole threshold configuration", () => {
+    expect(
+      thresholdCountsValid({
+        thresholds: { mode: "window", windowSize: 2, degraded: { minFailureCount: 1 }, unhealthy: { minFailureCount: 2 } },
+      }),
+    ).toBe(false);
+    expect(
+      thresholdCountsValid({
+        thresholds: { mode: "consecutive", degraded: { minFailureCount: 0 }, unhealthy: { minFailureCount: 5 } },
+      }),
+    ).toBe(false);
+    expect(
+      thresholdCountsValid({
+        thresholds: { mode: "consecutive", degraded: { minFailureCount: 2 }, unhealthy: { minFailureCount: 5 } },
+      }),
+    ).toBe(true);
+  });
+});
+
 describe("recovery time helpers", () => {
-  test("minutes are clamped to 1 minute .. 24 hours", () => {
-    expect(recoverySecondsFromMinutes({ minutes: 0 })).toBe(60);
-    expect(recoverySecondsFromMinutes({ minutes: 15 })).toBe(900);
-    expect(recoverySecondsFromMinutes({ minutes: 5000 })).toBe(86_400);
-    expect(recoveryMinutesFromSeconds({ seconds: 900 })).toBe(15);
+  test("a recovery time is clamped to whole seconds in 1 minute .. 24 hours", () => {
+    expect(clampRecoverySeconds({ seconds: 0 })).toBe(60);
+    expect(clampRecoverySeconds({ seconds: 900.4 })).toBe(900);
+    expect(clampRecoverySeconds({ seconds: 300_000 })).toBe(86_400);
+  });
+
+  test("only whole seconds in 1 minute .. 24 hours are valid", () => {
+    expect(isValidRecoverySeconds({ seconds: 60 })).toBe(true);
+    expect(isValidRecoverySeconds({ seconds: 86_400 })).toBe(true);
+    expect(isValidRecoverySeconds({ seconds: 59 })).toBe(false);
+    expect(isValidRecoverySeconds({ seconds: 86_401 })).toBe(false);
+    expect(isValidRecoverySeconds({ seconds: 90.5 })).toBe(false);
   });
 
   test("Automatic is about two runs, between 2 and 30 minutes", () => {

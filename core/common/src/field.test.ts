@@ -190,6 +190,17 @@ describe("field.duration", () => {
     expect(retention.safeParse(30).success).toBe(true);
   });
 
+  it("keeps a whole-number column whole with `integer`", () => {
+    const days = field.duration({ storedAs: "d", integer: true, min: "1d", max: "365d" });
+    expect(days.safeParse(30).success).toBe(true);
+    const fractional = days.safeParse(1.5);
+    expect(fractional.success).toBe(false);
+    expect(fractional.error?.issues[0]?.message).toBe("Must be a whole number of days.");
+    expect(props(z.object({ days })).days).toMatchObject({ type: "integer" });
+    // Without it a fraction of the unit is allowed, as before.
+    expect(field.duration({ storedAs: "min" }).safeParse(1.5).success).toBe(true);
+  });
+
   it("stores the single-unit object form without changing stored data", () => {
     const dwell = field.duration({ storedAs: "object", min: "1m" });
     expect(dwell.safeParse({ minutes: 5 }).success).toBe(true);

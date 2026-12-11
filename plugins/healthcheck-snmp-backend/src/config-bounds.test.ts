@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ZodType } from "zod";
 import { auditConfigBounds } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { SnmpHealthCheckStrategy as StrategySnmpHealthCheckStrategy } from "./strategy";
 import { SnmpCollector as SnmpSnmpCollector } from "./snmp-collector";
 
@@ -63,5 +64,64 @@ describe("SNMP config bounds", () => {
       base: { oid: "1.3.6.1.2.1.1.3.0" },
       patch: { oid: "x".repeat(1025) },
     });
+  });
+});
+
+/**
+ * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * checks: a value outside the enum is rejected, and every value has a label.
+ */
+describe("labelled enums", () => {
+  test("strategy: version rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "strategy", base: { host: "h" }, patch: { version: "2" } });
+    const schema = schemas["strategy"];
+    if (!schema) throw new Error("unknown role strategy");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["version"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
+  });
+  test("strategy: v3SecurityLevel rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "strategy", base: { host: "h" }, patch: { v3SecurityLevel: "none" } });
+    const schema = schemas["strategy"];
+    if (!schema) throw new Error("unknown role strategy");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["v3SecurityLevel"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
+  });
+  test("strategy: v3AuthProtocol rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "strategy", base: { host: "h" }, patch: { v3AuthProtocol: "sha1" } });
+    const schema = schemas["strategy"];
+    if (!schema) throw new Error("unknown role strategy");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["v3AuthProtocol"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
+  });
+  test("strategy: v3PrivProtocol rejects a value outside the enum and labels every value", () => {
+    expectRejected({ role: "strategy", base: { host: "h" }, patch: { v3PrivProtocol: "aes128" } });
+    const schema = schemas["strategy"];
+    if (!schema) throw new Error("unknown role strategy");
+    const json = toJsonSchema(schema) as {
+      properties: Record<string, { enum?: string[]; "x-enum-labels"?: Record<string, unknown> }>;
+    };
+    const node = json.properties["v3PrivProtocol"];
+    expect(node?.enum?.length ?? 0).toBeGreaterThan(0);
+    expect(Object.keys(node?.["x-enum-labels"] ?? {}).toSorted()).toEqual(
+      [...(node?.enum ?? [])].toSorted(),
+    );
   });
 });

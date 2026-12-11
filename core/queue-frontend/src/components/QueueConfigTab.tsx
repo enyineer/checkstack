@@ -18,6 +18,7 @@ import {
 } from "@checkstack/ui";
 import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
 import { QueueLagAlert } from "./QueueLagAlert";
+import { LagThresholdsCard } from "./LagThresholdsCard";
 
 /**
  * Queue configuration tab component.
@@ -107,6 +108,8 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           </Button>
         </CardFooter>
       </Card>
+
+      {canUpdate && <LagThresholdsCard />}
 
       {/* Performance Guidance */}
       <Card>
