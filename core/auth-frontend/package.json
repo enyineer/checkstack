@@ -23,7 +23,6 @@
   "dependencies": {
     "@better-auth/oauth-provider": "^1.7.7",
     "@checkstack/auth-common": "workspace:*",
-    "@checkstack/automation-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/tips-common": "workspace:*",

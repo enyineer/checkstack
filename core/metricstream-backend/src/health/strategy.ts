@@ -32,7 +32,7 @@ import {
 import {
   pluginMetadata,
   METRICSTREAM_STRATEGY_ID,
-  METRICSTREAM_STREAM_OPTIONS_RESOLVER,
+  metricstreamResourceTypes,
 } from "@checkstack/metricstream-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -48,7 +48,7 @@ import {
 
 export const metricStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
   streamId: configString({
-    "x-options-resolver": METRICSTREAM_STREAM_OPTIONS_RESOLVER,
+    "x-resource": { type: metricstreamResourceTypes.stream, action: "read" },
   })
     .min(1)
     .max(MAX_RESOURCE_ID_CHARS)

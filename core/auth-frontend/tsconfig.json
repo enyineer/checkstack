@@ -8,9 +8,6 @@
       "path": "../auth-common"
     },
     {
-      "path": "../automation-common"
-    },
-    {
       "path": "../common"
     },
     {

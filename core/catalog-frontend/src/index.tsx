@@ -1,12 +1,14 @@
 import {
   AutomationEntityLinkSlot,
-  AutomationOptionsResolverSlot,
+  AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER,
 } from "@checkstack/automation-common";
-import { buildCatalogAutomationResolvers } from "./automation-options-resolvers";
+import { resolveStateEntityOptions } from "./automation-options-resolvers";
 import { buildCatalogEntityLinkResolvers } from "./automation-entity-links";
 import {
   createFrontendPlugin,
+  defineOptionsResolverExtension,
   extensionScope,
+  OptionsResolverSlot,
   TopBarScopeSlot,
 } from "@checkstack/frontend-api";
 import {
@@ -141,9 +143,13 @@ export const catalogPlugin = createFrontendPlugin({
       id: "shell.default-environment",
       component: OrganizationDefaultEnvironmentReporter,
     }),
-    ext.metadata(AutomationOptionsResolverSlot, {
-      id: "automation-options-resolvers",
-      metadata: { buildResolvers: buildCatalogAutomationResolvers },
+    // The automation `state` condition's entity picker lists systems.
+    ext.metadata(OptionsResolverSlot, {
+      id: "options.state-entities",
+      metadata: defineOptionsResolverExtension({
+        resolver: AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER,
+        resolve: resolveStateEntityOptions,
+      }),
     }),
     // Automation pages show system ids (artifact keys) as named system links.
     ext.metadata(AutomationEntityLinkSlot, {

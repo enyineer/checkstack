@@ -1,5 +1,3 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-import { buildHealthCheckAutomationResolvers } from "./automation-options-resolvers";
 import {
   IaLandingStatSlot,
   NavItemDecoratorSlot,
@@ -70,14 +68,6 @@ export {
   type TypedAggregatedBucket,
 } from "./slots";
 
-// Contribution point for editor dropdown resolvers: a plugin owning a strategy
-// with `x-options-resolver` config fields contributes a factory here.
-export {
-  HealthCheckConfigOptionsResolverSlot,
-  type ConfigOptionsResolverContext,
-  type ConfigOptionsResolverFactory,
-  type ConfigOptionsResolverMetadata,
-} from "./components/editor/options-resolvers";
 
 
 // Export hooks for reusable data fetching
@@ -189,10 +179,6 @@ export default createFrontendPlugin({
     // System dashboard data sources (dashboards plugin slot).
     healthMetricsDataSource,
     healthStatusDataSource,
-    ext.metadata(AutomationOptionsResolverSlot, {
-      id: "automation-options-resolvers",
-      metadata: { buildResolvers: buildHealthCheckAutomationResolvers },
-    }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-health-badge",
       component: SystemHealthBadge,

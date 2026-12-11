@@ -69,7 +69,7 @@ export const PATTERN_OPTIONS_RESOLVER = LOGSTREAM_PATTERN_OPTIONS_RESOLVER;
 
 const patternOccurrenceConfigSchema = z.object({
   patternId: configString({
-    "x-options-resolver": PATTERN_OPTIONS_RESOLVER,
+    "x-options-resolver": PATTERN_OPTIONS_RESOLVER.id,
   })
     .min(1)
     .max(MAX_RESOURCE_ID_CHARS)

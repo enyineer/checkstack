@@ -2,8 +2,8 @@ import {
   createFrontendPlugin,
   extensionScope,
   IaLandingStatSlot,
+  OptionsResolverSlot,
 } from "@checkstack/frontend-api";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { metricstreamSystemHubExtensions } from "./system-hub";
 import {
   metricstreamRoutes,
@@ -11,10 +11,9 @@ import {
   pluginMetadata,
   metricstreamAccess,
   metricstreamResourceTypes,
-  METRICSTREAM_STRATEGY_ID,
   metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
-import { buildMetricstreamOptionsResolvers } from "./health-options-resolvers";
+import { metricstreamOptionsResolverExtensions } from "./health-options-resolvers";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useMetricsTabCount } from "./lib/use-signals-tab-count";
 import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
@@ -66,13 +65,10 @@ export default createFrontendPlugin({
           default: m.MetricsSignalsTab,
         })),
     }),
-    ext.metadata(HealthCheckConfigOptionsResolverSlot, {
-      id: "health-config-options-resolvers",
-      metadata: {
-        strategyId: METRICSTREAM_STRATEGY_ID,
-        buildResolvers: buildMetricstreamOptionsResolvers,
-      },
-    }),
+    // Options lists of this plugin's health-check collector fields.
+    ...metricstreamOptionsResolverExtensions().map((metadata) =>
+      ext.metadata(OptionsResolverSlot, { id: `options.${metadata.resolver}`, metadata }),
+    ),
     // Compact "Metrics" card on the catalog system detail page listing the
     // streams linked to the system. Lazy - only loads when a system-detail page
     // renders (and the card self-hides when the system has no linked streams).

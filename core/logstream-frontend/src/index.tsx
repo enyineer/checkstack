@@ -2,8 +2,8 @@ import {
   createFrontendPlugin,
   extensionScope,
   IaLandingStatSlot,
+  OptionsResolverSlot,
 } from "@checkstack/frontend-api";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
 import { logstreamSystemHubExtensions } from "./system-hub";
 import {
@@ -12,12 +12,11 @@ import {
   pluginMetadata,
   logstreamAccess,
   logstreamResourceTypes,
-  LOGSTREAM_STRATEGY_ID,
   logstreamSettingsSection,
 } from "@checkstack/logstream-common";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useLogsTabCount } from "./lib/use-signals-tab-count";
-import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
+import { logstreamOptionsResolverExtensions } from "./health-options-resolvers";
 import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
 import { logsDashboardDataSource } from "./dashboards/logs-data-source";
@@ -67,13 +66,10 @@ export default createFrontendPlugin({
           default: m.LogsSignalsTab,
         })),
     }),
-    ext.metadata(HealthCheckConfigOptionsResolverSlot, {
-      id: "health-config-options-resolvers",
-      metadata: {
-        strategyId: LOGSTREAM_STRATEGY_ID,
-        buildResolvers: buildLogstreamOptionsResolvers,
-      },
-    }),
+    // Options lists of this plugin's health-check collector fields.
+    ...logstreamOptionsResolverExtensions().map((metadata) =>
+      ext.metadata(OptionsResolverSlot, { id: `options.${metadata.resolver}`, metadata }),
+    ),
     // Contribute the "correlated logs" panel to the trace detail view: the log
     // lines sharing the open trace's id, grouped per stream. Self-hides when the
     // trace has no correlated logs.

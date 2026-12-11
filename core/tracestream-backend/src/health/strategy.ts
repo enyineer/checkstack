@@ -31,7 +31,7 @@ import {
 import {
   pluginMetadata,
   TRACESTREAM_STRATEGY_ID as TRACESTREAM_STRATEGY_ID_SHARED,
-  TRACESTREAM_STREAM_OPTIONS_RESOLVER,
+  tracestreamResourceTypes,
 } from "@checkstack/tracestream-common";
 import type { Storage } from "../storage";
 import {
@@ -43,22 +43,13 @@ import {
 /** Strategy id (unqualified). Registered as `tracestream.tracestream`. */
 export const TRACESTREAM_STRATEGY_ID = TRACESTREAM_STRATEGY_ID_SHARED;
 
-/**
- * Resolver name the config's `streamId` field references for dynamic dropdown
- * options (a stream picker). DynamicForm renders it as a plain input until the
- * host editor supplies a matching resolver, so the annotation is safe. The shared
- * name lives in `tracestream-common` so the frontend resolver cannot drift from
- * this annotation.
- */
-export const STREAM_OPTIONS_RESOLVER = TRACESTREAM_STREAM_OPTIONS_RESOLVER;
-
 // ============================================================================
 // CONFIG
 // ============================================================================
 
 export const traceStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
   streamId: configString({
-    "x-options-resolver": STREAM_OPTIONS_RESOLVER,
+    "x-resource": { type: tracestreamResourceTypes.stream, action: "read" },
   })
     .min(1)
     .max(MAX_RESOURCE_ID_CHARS)

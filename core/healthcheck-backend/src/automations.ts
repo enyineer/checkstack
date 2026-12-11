@@ -34,7 +34,7 @@ import {
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
 import {
-  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  catalogResourceTypes,
   type CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
@@ -50,7 +50,7 @@ import {
   defineEntityTrigger,
 } from "@checkstack/automation-backend";
 import {
-  HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
+  healthCheckResourceTypes,
   HealthCheckStatusSchema,
   SystemHealthStatusSchema,
 } from "@checkstack/healthcheck-common";
@@ -266,8 +266,7 @@ const systemField = ({
   help: FieldHelp;
 }) =>
   configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": help,
   })
     .min(1)
@@ -283,8 +282,7 @@ const configurationField = ({
   help: FieldHelp;
 }) =>
   configString({
-    "x-options-resolver": HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: healthCheckResourceTypes.configuration, action: "read" },
     "x-help": help,
   })
     .min(1)

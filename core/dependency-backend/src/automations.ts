@@ -28,7 +28,7 @@ import {
   type Hook,
 } from "@checkstack/backend-api";
 import {
-  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
@@ -44,7 +44,7 @@ import {
 } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  DEPENDENCY_OPTIONS_RESOLVER,
+  dependencyResourceTypes,
   DerivedStateSchema,
   ImpactTypeSchema,
 } from "@checkstack/dependency-common";
@@ -184,8 +184,7 @@ const impactTypeSchema = withConfigMeta(
 
 const dependencyCreateConfigSchema = z.object({
   sourceSystemId: configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": {
       summary: "The system that is depended on (upstream), for example a database.",
       details:
@@ -197,8 +196,7 @@ const dependencyCreateConfigSchema = z.object({
     .describe("The upstream system the target depends on")
     .meta({ title: "Source system" }),
   targetSystemId: configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": {
       summary: "The system that relies on the source (downstream), for example the app using that database.",
       details:
@@ -234,8 +232,7 @@ export type DependencyCreateConfig = z.infer<
 
 const dependencyRemoveConfigSchema = z.object({
   dependencyId: configString({
-    "x-options-resolver": DEPENDENCY_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: dependencyResourceTypes.dependency, action: "read" },
     "x-help": {
       summary: "The dependency to delete.",
       details:

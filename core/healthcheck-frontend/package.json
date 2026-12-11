@@ -18,7 +18,6 @@
   "dependencies": {
     "@checkstack/anomaly-common": "workspace:*",
     "@checkstack/auth-frontend": "workspace:*",
-    "@checkstack/automation-common": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/catalog-frontend": "workspace:*",
     "@checkstack/common": "workspace:*",

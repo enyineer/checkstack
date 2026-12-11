@@ -2,7 +2,7 @@ import { resolveRoute } from "@checkstack/common";
 import type {
   AutomationEntityLink,
   AutomationEntityLinkResolver,
-  AutomationOptionsResolverContext,
+  AutomationEntityLinkContext,
   EntityRefKind,
 } from "@checkstack/automation-common";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
@@ -37,7 +37,7 @@ export function systemLinksFor({
  */
 export function buildCatalogEntityLinkResolvers({
   rpcApi,
-}: AutomationOptionsResolverContext): Partial<
+}: AutomationEntityLinkContext): Partial<
   Record<EntityRefKind, AutomationEntityLinkResolver>
 > {
   return {

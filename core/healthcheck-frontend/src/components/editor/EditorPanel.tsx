@@ -16,8 +16,7 @@ import { SystemsSection } from "./SystemsSection";
 import { TeamAccessEditor, TeamOwnershipPicker } from "@checkstack/auth-frontend";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import type { Environment, PreviewSystem } from "@checkstack/catalog-frontend";
-import type { TemplateCompletionProvider } from "@checkstack/ui";
-import { useConfigOptionsResolvers } from "./options-resolvers";
+import { FormHostProvider, type TemplateCompletionProvider } from "@checkstack/ui";
 
 // =============================================================================
 // TYPES
@@ -109,7 +108,23 @@ interface EditorPanelProps {
 // PANEL COMPONENT
 // =============================================================================
 
-export const EditorPanel: React.FC<EditorPanelProps> = ({
+/**
+ * The editor panel. Its config forms share the strategy config as host
+ * values, so an options list a plugin contributes for a COLLECTOR field (the
+ * log-stream pattern picker, a trace span picker) can read the stream chosen
+ * in the sibling STRATEGY form (`OptionsResolverSlot`'s `hostValues`).
+ */
+export const EditorPanel: React.FC<EditorPanelProps> = (props) => {
+  const strategyConfig = props.formState.strategyConfig;
+  const host = React.useMemo(() => ({ hostValues: strategyConfig }), [strategyConfig]);
+  return (
+    <FormHostProvider value={host}>
+      <EditorPanelBody {...props} />
+    </FormHostProvider>
+  );
+};
+
+const EditorPanelBody: React.FC<EditorPanelProps> = ({
   selectedNode,
   formState,
   strategy,
@@ -149,15 +164,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
   const { allowed: allowGlobal } = accessApi.useAccess(
     healthCheckAccess.configuration.manage,
   );
-  // Dropdown resolvers for `x-options-resolver` config fields, contributed by
-  // the plugin that owns this strategy (e.g. the log-stream stream/pattern
-  // pickers). Stable object; shared by the strategy and collector config forms.
-  // The collector forms get the SAME strategy config so a collector-field
-  // resolver can read a selection made in the strategy form.
-  const configOptionsResolvers = useConfigOptionsResolvers({
-    strategyId,
-    strategyConfig: formState.strategyConfig,
-  });
   // A stable fingerprint of the strategy config, handed to the COLLECTOR forms
   // as their external resolver dependency. A collector-field resolver may read a
   // selection made in the sibling STRATEGY form (e.g. the stream a
@@ -192,7 +198,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
           }
           templatePreviewContext={templatePreviewContext}
           templateCompletionProvider={templateCompletionProvider}
-          optionsResolvers={configOptionsResolvers}
           onNameChange={onNameChange}
           onIntervalChange={onIntervalChange}
           onStrategyConfigChange={onStrategyConfigChange}
@@ -315,7 +320,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
           }
           templatePreviewContext={templatePreviewContext}
           templateCompletionProvider={templateCompletionProvider}
-          optionsResolvers={configOptionsResolvers}
           resolversDependencyKey={strategyConfigDependencyKey}
         />
       </div>

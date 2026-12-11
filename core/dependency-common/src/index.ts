@@ -39,6 +39,5 @@ export {
 // =============================================================================
 
 export { DEPENDENCY_CHANGED, DEPENDENCY_WARNINGS_CHANGED } from "./realtime-signals";
-export * from "./automation-options-resolvers";
 export * from "./status-kind";
 export * from "./tour";

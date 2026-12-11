@@ -56,7 +56,7 @@ export const PATTERN_METRIC_COLLECTOR_ID = "pattern-metric";
 
 const patternMetricConfigSchema = z.object({
   patternId: configString({
-    "x-options-resolver": LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
+    "x-options-resolver": LOGSTREAM_PATTERN_OPTIONS_RESOLVER.id,
   })
     .min(1)
     .max(MAX_RESOURCE_ID_CHARS)
@@ -66,7 +66,7 @@ const patternMetricConfigSchema = z.object({
         "patterns discovered on that stream.",
     ),
   variableIndex: configNumber({
-    "x-options-resolver": LOGSTREAM_VARIABLE_OPTIONS_RESOLVER,
+    "x-options-resolver": LOGSTREAM_VARIABLE_OPTIONS_RESOLVER.id,
     // The variable picker resolves against the pattern chosen in the SAME
     // form; without this the options fetch runs once at mount (patternId
     // still empty) and never again, leaving the picker permanently empty.

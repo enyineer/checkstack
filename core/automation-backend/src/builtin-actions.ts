@@ -92,7 +92,7 @@ const NOTIFY_IMPORTANCE_HELP = {
 
 const notifyUserConfigSchema = z.object({
   userId: configString({
-    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
+    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id,
     "x-searchable": true,
     "x-help": NOTIFY_USER_ID_HELP,
   })

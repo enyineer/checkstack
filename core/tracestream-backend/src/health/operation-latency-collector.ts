@@ -53,7 +53,7 @@ export const OPERATION_LATENCY_COLLECTOR_ID = "operation-latency";
 
 const operationLatencyConfigSchema = z.object({
   serviceName: configString({
-    "x-options-resolver": TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
+    "x-options-resolver": TRACESTREAM_SERVICE_OPTIONS_RESOLVER.id,
   })
     .min(1)
     .max(256)
@@ -63,7 +63,7 @@ const operationLatencyConfigSchema = z.object({
         "stream has received spans).",
     ),
   spanName: configString({
-    "x-options-resolver": TRACESTREAM_OPERATION_OPTIONS_RESOLVER,
+    "x-options-resolver": TRACESTREAM_OPERATION_OPTIONS_RESOLVER.id,
     // The operation picker reads `serviceName` from the SAME form; the editor
     // only re-fetches a picker's options when a field in `x-depends-on` changes.
     // Without this the fetch runs once at mount (serviceName still empty) and the

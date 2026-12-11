@@ -180,9 +180,9 @@ describe("OperationLatencyCollector", () => {
     const jsonSchema = toJsonSchema(collector.config.schema);
     expect(jsonSchema).toMatchObject({
       properties: {
-        serviceName: { "x-options-resolver": "tracestreamServiceName" },
+        serviceName: { "x-options-resolver": "tracestream.service-names" },
         spanName: {
-          "x-options-resolver": "tracestreamSpanName",
+          "x-options-resolver": "tracestream.span-names",
           "x-depends-on": ["serviceName"],
         },
       },

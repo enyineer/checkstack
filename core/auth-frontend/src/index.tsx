@@ -1,12 +1,13 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-import { buildAuthAutomationResolvers } from "./automation-options-resolvers";
+import { resolveUserOptions } from "./automation-options-resolvers";
 import {
   ApiRef,
   accessApiRef,
   createFrontendPlugin,
   defineFieldRenderer,
+  defineOptionsResolverExtension,
   extensionScope,
   FieldRendererSlot,
+  OptionsResolverSlot,
   TopBarActionsSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
@@ -36,6 +37,7 @@ import { ApiTokensPage } from "./components/api-tokens/ApiTokensPage";
 import {
   accessSettingsPage,
   apiTokensSettingsPage,
+  AUTH_USER_OPTIONS_RESOLVER,
   authRoutes,
   authLegacyRedirects,
   pluginMetadata,
@@ -339,9 +341,13 @@ export const authPlugin = createFrontendPlugin({
       id: "field-renderer.resource",
       ...defineFieldRenderer({ kind: BUILTIN_FIELD_KINDS.resource, component: ResourceField }),
     }),
-    ext.metadata(AutomationOptionsResolverSlot, {
-      id: "automation-options-resolvers",
-      metadata: { buildResolvers: buildAuthAutomationResolvers },
+    // Every `field.options(AUTH_USER_OPTIONS_RESOLVER)` field lists users.
+    ext.metadata(OptionsResolverSlot, {
+      id: "options.users",
+      metadata: defineOptionsResolverExtension({
+        resolver: AUTH_USER_OPTIONS_RESOLVER,
+        resolve: resolveUserOptions,
+      }),
     }),
     ext.slot(TopBarActionsSlot, {
       id: "topbar.account",

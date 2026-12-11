@@ -33,7 +33,7 @@ import {
   type PlainConfigMeta,
 } from "@checkstack/backend-api";
 import {
-  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
@@ -50,7 +50,7 @@ import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
   MaintenanceStatusEnum,
   type MaintenanceStatus,
-  MAINTENANCE_OPTIONS_RESOLVER,
+  maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 
 import type {
@@ -152,8 +152,7 @@ type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
 /** A system picker (with template fallback) for maintenance targets. */
 const systemIdField = ({ help }: { help?: FieldHelp } = {}) =>
   configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
     ...(help ? { "x-help": help } : {}),
   }).max(200);
 
@@ -177,8 +176,7 @@ const SUPPRESS_HELP: FieldHelp = {
 };
 
 const maintenanceIdField = configString({
-  "x-options-resolver": MAINTENANCE_OPTIONS_RESOLVER,
-  "x-searchable": true,
+  "x-resource": { type: maintenanceResourceTypes.maintenance, action: "read" },
   "x-help": {
     summary: "The maintenance window to change.",
     details:
