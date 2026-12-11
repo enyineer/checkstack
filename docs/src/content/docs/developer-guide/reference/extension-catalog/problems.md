@@ -99,6 +99,7 @@ Usage:
 ```ts
 import { problemsExtensionPoint } from "@checkstack/problems-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(problemsExtensionPoint).register(/* see the signature above */);
 ```

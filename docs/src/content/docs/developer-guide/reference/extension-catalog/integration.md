@@ -26,6 +26,7 @@ Usage:
 ```ts
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(integrationProviderExtensionPoint).register(/* provider: IntegrationProvider<TConnection> */);
 ```

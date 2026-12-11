@@ -22,6 +22,8 @@ Three rules decide when you are notified:
 2. **Recovery time.** When it passes again it is recovering. It closes after it stayed healthy for the recovery time (each kind sets its own; for a periodic check it is about two runs, between 2 and 30 minutes), and you get one "recovered" message. Failing again inside that time continues the same problem: no new message.
 3. **Flapping.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it closed, the same problem reopens as **Flapping** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
 
+So a check that keeps failing and recovering for hours sends four messages in all: "opened", "recovered", "flapping" and a final "recovered" that sums up how often it came back.
+
 A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Suppress notifications**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message.
 
 ## The problems page

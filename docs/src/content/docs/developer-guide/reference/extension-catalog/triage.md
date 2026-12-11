@@ -191,7 +191,8 @@ Usage:
 ```ts
 import { triageIssuesExtensionPoint } from "@checkstack/triage-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(triageIssuesExtensionPoint).register(/* source: TriageIssueSource */);
 ```
 
@@ -215,7 +216,8 @@ Usage:
 ```ts
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(triageScopeExtensionPoint).register(/* provider: TriageScopeProvider */);
 ```
 
@@ -238,7 +240,8 @@ Usage:
 ```ts
 import { triageTasksExtensionPoint } from "@checkstack/triage-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(triageTasksExtensionPoint).register(/* source: TriageTaskSource */);
 ```
 
@@ -261,7 +264,8 @@ Usage:
 ```ts
 import { triageTimelineExtensionPoint } from "@checkstack/triage-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(triageTimelineExtensionPoint).register(/* provider: TriageTimelineProvider */);
 ```
 
@@ -284,6 +288,7 @@ Usage:
 ```ts
 import { triageWallViewExtensionPoint } from "@checkstack/triage-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(triageWallViewExtensionPoint).register(/* provider: TriageWallViewProvider */);
 ```

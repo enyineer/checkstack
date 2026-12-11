@@ -101,7 +101,7 @@ function simulateCheck({
 }
 
 describe("health-check problems: notifications of a flapping check", () => {
-  it("failing for 2 runs every 20 min over 4 h: 3 messages while it flaps (opened, recovered, flapping), then one recovered", () => {
+  it("failing for 2 runs every 20 min over 4 h: 4 messages in all (opened, recovered, flapping, then one recovered after the stable window)", () => {
     // 60 s interval, Automatic recovery = 2 min; default thresholds open the
     // problem on the 2nd failing run (degraded).
     const sim = simulateCheck({ intervalSeconds: 60 });

@@ -287,6 +287,10 @@ describe("rendering", () => {
     expect(pointExample).toContain(
       "env.getExtensionPoint(thingExtensionPoint).registerThing(",
     );
+    // Contributions belong in init: the loader refuses getExtensionPoint
+    // while register() runs, so the example must never place it there.
+    expect(pointExample).toContain("env.registerInit({ init: async () => {");
+    expect(pointExample).not.toContain("register(env) { ... }");
   });
 
   test("oversizedPages flags a page over the docs-index budget", () => {

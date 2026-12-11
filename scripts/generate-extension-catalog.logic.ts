@@ -688,7 +688,10 @@ export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
     "```ts",
     `import { ${entry.name} } from "${entry.packageName}";`,
     "",
-    "// in createBackendPlugin({ register(env) { ... } })",
+    // Contributions go in `init`: the loader refuses `getExtensionPoint` while
+    // `register()` itself runs (see plugin-loader.ts).
+    "// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })",
+    "// (never in register() itself: getExtensionPoint is refused there)",
   ];
   if (method === undefined) {
     lines.push(

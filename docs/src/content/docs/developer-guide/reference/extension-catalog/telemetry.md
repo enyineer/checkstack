@@ -136,7 +136,8 @@ Usage:
 ```ts
 import { telemetryDeriveTapExtensionPoint } from "@checkstack/telemetry-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(/* see the signature above */);
 ```
 
@@ -159,7 +160,8 @@ Usage:
 ```ts
 import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(telemetrySinkExtensionPoint).register(/* contribution: TelemetrySinkContribution */);
 ```
 
@@ -182,6 +184,7 @@ Usage:
 ```ts
 import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(telemetrySourceExtensionPoint).register(/* def: TelemetrySourceTypeDefinition */);
 ```

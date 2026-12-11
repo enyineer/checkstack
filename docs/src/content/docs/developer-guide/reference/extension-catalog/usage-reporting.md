@@ -31,6 +31,7 @@ Usage:
 ```ts
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(usageMetricsExtensionPoint).register(/* definition: { kind: "size" } & SizeMetricDefinition */);
 ```

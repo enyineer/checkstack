@@ -23,6 +23,8 @@ Every kind uses the same three rules, driven by one knob, the recovery time R:
 2. **Recovery time R.** After a `clear` report (or, for `clear: "quiet"` kinds, after no `bad` report for R) the problem is `recovering`. It closes after it stayed healthy for R and sends `recovered`. Failing again inside R continues the same problem and sends nothing.
 3. **Flapping.** A `bad` report within W = max(1 h, 4 R) after it closed reopens the SAME problem as `flapping` and sends one `flapping` message. Nothing more is sent until it stayed healthy for S = max(30 min, 3 R); then it closes and sends one `recovered`.
 
+A source that flaps for hours therefore sends four messages in all, on one problem row: `opened`, `recovered` (the first close, before anyone knew it would flap), `flapping`, and one final `recovered` with the flap summary after S. A source that fails again before R ends never closes, so it sends only `opened` and `recovered`.
+
 | Window | Default | Meaning |
 | --- | --- | --- |
 | R | the kind's `recovery.defaultMs`, or the source's `recoveryMs` | Healthy time before it closes. Clamped to 0 .. 24 h. |

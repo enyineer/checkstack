@@ -26,7 +26,8 @@ Usage:
 ```ts
 import { linkCodeChannelExtensionPoint } from "@checkstack/auth-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(linkCodeChannelExtensionPoint).register(/* provider: LinkCodeChannelProvider */);
 ```
 
@@ -49,6 +50,7 @@ Usage:
 ```ts
 import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(authStrategyExtensionPoint).register(/* strategy: AuthStrategy<unknown> */);
 ```
