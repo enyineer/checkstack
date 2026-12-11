@@ -8,16 +8,14 @@ import {
 } from "@checkstack/problems-common";
 import { StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
 import { statusToKind, statusToLabel } from "../components/healthcheckDisplay.logic";
-import {
-  evidenceCollectorRows,
-  evidenceHeading,
-  evidenceSubject,
-} from "./problem-evidence.logic";
+import { evidenceCollectorRows, evidenceSubject } from "./problem-evidence.logic";
 
 /**
  * One evidence column of a health-check problem: the run's status, its
  * one-line failure and what each collector reported. The problem page renders
  * it once per moment (open, then latest or close), which gives "then vs now".
+ * The page already heads and frames each column (the moment it shows),
+ * so this renders neither its own heading nor its own card.
  */
 export function HealthCheckProblemEvidence({
   evidence,
@@ -25,25 +23,19 @@ export function HealthCheckProblemEvidence({
 }: ProblemEvidenceRendererProps<Evidence>) {
   const rows = evidenceCollectorRows({ evidence });
   return (
-    <div
-      className="space-y-3 rounded-md border border-border bg-card p-4"
-      data-testid={`hc-evidence-${moment}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">
-          {evidenceHeading({ moment })}
-        </p>
+    <div className="space-y-3" data-testid={`hc-evidence-${moment}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-0.5">
+          <p className="text-sm font-medium">{evidenceSubject({ evidence })}</p>
+          <p className="text-xs text-muted-foreground">
+            Run {formatRelativeTime(new Date(evidence.runAt))}
+            {evidence.sourceLabel ? ` · ${evidence.sourceLabel}` : ""}
+            {evidence.latencyMs === null ? "" : ` · ${Math.round(evidence.latencyMs)} ms`}
+          </p>
+        </div>
         <StatusPill status={statusToKind({ status: evidence.status })} size="sm">
           {statusToLabel({ status: evidence.status })}
         </StatusPill>
-      </div>
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium">{evidenceSubject({ evidence })}</p>
-        <p className="text-xs text-muted-foreground">
-          Run {formatRelativeTime(new Date(evidence.runAt))}
-          {evidence.sourceLabel ? ` · ${evidence.sourceLabel}` : ""}
-          {evidence.latencyMs === null ? "" : ` · ${Math.round(evidence.latencyMs)} ms`}
-        </p>
       </div>
       {evidence.failure && <p className="text-sm text-destructive">{evidence.failure}</p>}
       {rows.length > 0 && (

@@ -16,6 +16,7 @@ import {
   type ProblemKindInfo,
   type ProblemLinkType,
   type ProblemPage,
+  plainProblemSummary,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import { resolveGateFacts } from "./facts";
@@ -244,7 +245,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               condition: input.condition,
               severity: input.severity,
               title: input.title,
-              summary: input.summary ?? null,
+              summary: plainProblemSummary({ summary: input.summary }),
               evidence,
               observedAt: input.observedAt,
               recoveryMs: clampRecoveryMs({

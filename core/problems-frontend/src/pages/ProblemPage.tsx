@@ -33,7 +33,9 @@ import {
   flattenEvidence,
   problemDurationMs,
   problemEventLabel,
+  problemFlappingLine,
   problemLifecycleLine,
+  problemRecoveryLine,
   problemSeverityLabel,
   problemStateLabel,
   problemStateStatus,
@@ -68,7 +70,6 @@ export function ProblemPage() {
   return (
     <PageLayout
       title={problem.title}
-      status={problemStateStatus({ state: problem.state }) === "up" ? "up" : "down"}
       meta={<ProblemMeta problem={problem} />}
       actions={
         <div className="flex items-center gap-2">
@@ -116,16 +117,18 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
           <dd>{formatDuration(problemDurationMs({ problem, now }))}</dd>
           <dt>Recovery time</dt>
           <dd>
-            {formatDuration(problem.recoveryMs)} healthy before it closes
+            {problemRecoveryLine({ recoveryMs: problem.recoveryMs, formatDuration })}
           </dd>
           {problem.flapCount > 0 && (
             <>
               <dt>Flapping</dt>
               <dd>
-                Came back {problem.flapCount} time{problem.flapCount === 1 ? "" : "s"}
-                {problem.flapStartedAt ? ` since ${formatDateTime(problem.flapStartedAt)}` : ""}.
-                It closes after {formatDuration(problem.stableMs)} without failing; nobody is
-                notified about each return.
+                {problemFlappingLine({
+                  problem,
+                  stableMs: problem.stableMs,
+                  formatTime: (value) => formatDateTime(value),
+                  formatDuration,
+                })}
               </dd>
             </>
           )}

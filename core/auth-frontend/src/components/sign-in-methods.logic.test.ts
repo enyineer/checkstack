@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
   connectRedirectUrl,
+  authErrorChrome,
   describeAuthError,
   emailVerificationState,
   planConnect,
+  refreshAfterFormConnect,
   verifiableUserIds,
 } from "./sign-in-methods.logic";
 
@@ -87,6 +89,40 @@ describe("describeAuthError", () => {
     expect(describeAuthError({ error: undefined }).message).toContain("unexpected");
     expect(describeAuthError({ error: "access_denied" }).message).toContain("cancelled");
     expect(describeAuthError({ error: "Something_odd" }).message).toBe("Something odd");
+  });
+});
+
+describe("refreshAfterFormConnect", () => {
+  it("invalidates every auth query, so the profile's email badge refreshes too", async () => {
+    const keys: (readonly unknown[])[] = [];
+    await refreshAfterFormConnect({
+      queryClient: {
+        invalidateQueries: async ({ queryKey }) => {
+          keys.push(queryKey);
+        },
+      },
+    });
+    // The plugin-wide key, not one procedure's: a connect changes the method
+    // list AND (by verifying the email) getCurrentUserProfile.
+    expect(keys).toEqual([[["auth"]]]);
+  });
+});
+
+describe("authErrorChrome", () => {
+  it("frames a pending link request as waiting, not as an error", () => {
+    const chrome = authErrorChrome({
+      view: describeAuthError({ error: "link_request_pending" }),
+    });
+    expect(chrome.alertVariant).toBe("info");
+    expect(chrome.heading).not.toContain("error");
+  });
+
+  it("keeps real failures as errors", () => {
+    const chrome = authErrorChrome({
+      view: describeAuthError({ error: "access_denied" }),
+    });
+    expect(chrome.alertVariant).toBe("error");
+    expect(chrome.heading).toBe("Authentication error");
   });
 });
 

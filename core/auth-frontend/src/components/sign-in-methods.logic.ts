@@ -5,6 +5,7 @@ import {
   LINK_INTENT_PARAM,
   LINK_REQUEST_PENDING_CODE,
   LINK_REQUEST_PENDING_MESSAGE,
+  pluginMetadata as authPluginMetadata,
 } from "@checkstack/auth-common";
 
 /** The client flow of an enabled strategy, as `getEnabledStrategies` serves it. */
@@ -98,6 +99,59 @@ export interface AuthErrorView {
    * of the existing account can approve it (when this browser holds the flow).
    */
   linkPending: boolean;
+}
+
+/**
+ * The card around an auth error view. A pending link request is not an error:
+ * the sign-in worked and waits for approval, so the page must not read
+ * "Authentication error" with a red alert (it tells people something broke
+ * and hides the "Send me a code" path below it).
+ */
+export interface AuthErrorChrome {
+  heading: string;
+  description: string;
+  alertVariant: "error" | "info";
+}
+
+export function authErrorChrome({
+  view,
+}: {
+  view: Pick<AuthErrorView, "linkPending">;
+}): AuthErrorChrome {
+  if (view.linkPending) {
+    return {
+      heading: "Almost there",
+      description: "Your sign-in worked and is waiting for approval",
+      alertVariant: "info",
+    };
+  }
+  return {
+    heading: "Authentication error",
+    description: "We encountered a problem during sign-in",
+    alertVariant: "error",
+  };
+}
+
+/** The slice of the react-query client {@link refreshAfterFormConnect} needs. */
+export interface QueryInvalidator {
+  invalidateQueries(filters: { queryKey: readonly unknown[] }): Promise<void>;
+}
+
+/**
+ * After a form strategy (LDAP) connected: the connect is a plain `fetch` to
+ * the strategy's endpoint, not an oRPC mutation, so nothing invalidated the
+ * auth queries. Refresh ALL of them, not only the method list: a connect also
+ * verifies the email when the provider asserts the stored address, and the
+ * profile's "Not verified" badge reads it from `getCurrentUserProfile`.
+ */
+export async function refreshAfterFormConnect({
+  queryClient,
+}: {
+  queryClient: QueryInvalidator;
+}): Promise<void> {
+  await queryClient.invalidateQueries({
+    queryKey: [[authPluginMetadata.pluginId]],
+  });
 }
 
 export const CONNECT_HINT_TEXT =

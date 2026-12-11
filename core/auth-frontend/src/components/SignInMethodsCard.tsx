@@ -11,14 +11,19 @@ import {
   SettingsSection,
   StatusPill,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi, authRoutes, LINK_INTENT_PARAM } from "@checkstack/auth-common";
+import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
+import {
+  AuthApi,
+  authRoutes,
+  LINK_INTENT_PARAM,
+} from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import { getAuthClientLazy } from "../lib/auth-client";
 import {
   connectRedirectUrl,
   describeAuthError,
   planConnect,
+  refreshAfterFormConnect,
   type ConnectPlan,
 } from "./sign-in-methods.logic";
 
@@ -31,6 +36,7 @@ type FormPlan = Extract<ConnectPlan, { kind: "form" }>;
  */
 export const SignInMethodsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string>();
   const [connecting, setConnecting] = useState<string>();
   const [formFor, setFormFor] = useState<{ id: string; plan: FormPlan }>();
@@ -39,7 +45,7 @@ export const SignInMethodsCard: React.FC = () => {
   const { data: strategies = [] } = authClient.getEnabledStrategies.useQuery(
     {},
   );
-  const { data: mine, refetch } = authClient.listMySignInMethods.useQuery({});
+  const { data: mine } = authClient.listMySignInMethods.useQuery({});
   const linkIntentMutation = authClient.createLinkIntent.useMutation({
     toast: { fail: "Could not start connecting" },
   });
@@ -122,7 +128,7 @@ export const SignInMethodsCard: React.FC = () => {
         return;
       }
       setFormFor(undefined);
-      await refetch();
+      await refreshAfterFormConnect({ queryClient });
     } catch {
       // The mutation toast already reported a failure to start.
     } finally {

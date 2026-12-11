@@ -20,6 +20,34 @@ function formatPercent(value: number): string {
 }
 
 /**
+ * "<system> used up the error budget ...". Plain for the problem's summary
+ * (shown as text on the problem page, Home and the AI tools); the
+ * notification body bolds the system name.
+ */
+function breachSentence({
+  systemName,
+  slo,
+  budgetRemainingPercent,
+  availability,
+  boldName,
+}: {
+  systemName: string;
+  slo: string;
+  budgetRemainingPercent: number;
+  availability: number | null;
+  boldName: boolean;
+}): string {
+  const name = boldName ? `**${systemName}**` : systemName;
+  return (
+    `${name} used up the error budget of its ${slo} objective ` +
+    `(${formatPercent(budgetRemainingPercent)} left). Availability is ` +
+    (availability === null
+      ? "below the target."
+      : `${formatPercent(availability)}, below the target.`)
+  );
+}
+
+/**
  * The report for one published budget evaluation: `bad` (critical) when the
  * error budget is used up (at or below 0 %), `clear` otherwise. Pure.
  */
@@ -44,12 +72,13 @@ export function sloBreachProblemReport({
     condition: exhausted ? "bad" : "clear",
     severity: "critical",
     title: `SLO breached: ${systemName} (${slo})`,
-    summary:
-      `**${systemName}** used up the error budget of its ${slo} objective ` +
-      `(${formatPercent(budgetRemainingPercent)} left). Availability is ` +
-      (availability === null
-        ? "below the target."
-        : `${formatPercent(availability)}, below the target.`),
+    summary: breachSentence({
+      systemName,
+      slo,
+      budgetRemainingPercent,
+      availability,
+      boldName: false,
+    }),
     evidence: {
       systemName,
       target: objective.target,
@@ -72,7 +101,8 @@ export function buildSloBreachProblemDispatch({
   context: ProblemNotifyContext<Key, Evidence>;
 }) {
   const { message, problem, idempotencyKey, flapSummary } = context;
-  const { systemName, target, windowDays, budgetRemainingPercent } = problem.evidenceLatest;
+  const { systemName, target, windowDays, budgetRemainingPercent, availability } =
+    problem.evidenceLatest;
   const slo = `${formatPercent(target)} over ${windowDays} days`;
   const recovered = message === "recovered";
   const title =
@@ -86,7 +116,13 @@ export function buildSloBreachProblemDispatch({
   const body = recovered
     ? `**${systemName}** has error budget left again (${formatPercent(budgetRemainingPercent)}).` +
       (flapSummary ? ` It ${flapSummary}.` : "")
-    : (problem.summary ?? `**${systemName}** breached its ${slo} objective.`);
+    : breachSentence({
+        systemName,
+        slo,
+        budgetRemainingPercent,
+        availability: availability ?? null,
+        boldName: true,
+      });
   const systemUrl = resolveRoute(catalogRoutes.routes.systemDetail, {
     systemId: problem.key.systemId,
   });

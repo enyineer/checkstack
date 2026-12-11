@@ -43,6 +43,9 @@ describe("SLO breached problem", () => {
     });
     expect(report.evidence.availability).toBe(99.8234);
     expect(report.summary).toContain("Availability is 99.823%, below the target.");
+    // The summary is plain text (problem page, Home, AI tools): no markdown.
+    expect(report.summary).toStartWith("Payments API used up the error budget");
+    expect(report.summary).not.toContain("**");
     const empty = sloBreachProblemReport({
       objective,
       systemName: "Payments API",
@@ -75,6 +78,10 @@ describe("SLO breached problem", () => {
     });
     expect(sent[0]!.action.url).toBe(result.href!);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
+    // The notification (markdown) bolds the system; the stored summary does not.
+    expect(sent[0]!.body).toBe(
+      "**Payments API** used up the error budget of its 99.9% over 30 days objective (-0.5% left). Availability is 99.82%, below the target.",
+    );
   });
 
   it("exactly 0 % left counts as breached", async () => {

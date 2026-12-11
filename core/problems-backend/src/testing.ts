@@ -122,6 +122,7 @@ export {
 
 import {
   clampRecoveryMs,
+  plainProblemSummary,
   type ProblemEvidence,
   type ProblemKey,
   type ProblemKind,
@@ -285,7 +286,7 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
             condition: input.condition,
             severity: input.severity,
             title: input.title,
-            summary: input.summary ?? null,
+            summary: plainProblemSummary({ summary: input.summary }),
             evidence,
             observedAt: input.observedAt,
             recoveryMs: clampRecoveryMs({ recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs }),
