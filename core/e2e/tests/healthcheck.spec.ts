@@ -97,7 +97,8 @@ test.describe("health checks", () => {
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(row.getByText("HTTP or HTTPS", { exact: true })).toBeVisible();
+    // The Type column names the check type as the picker does.
+    await expect(row.getByText("Website or API", { exact: true })).toBeVisible();
   });
 
   test("opening the editor seeds the saved values", async ({ page }) => {

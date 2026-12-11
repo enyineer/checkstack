@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { pickResource } from "./support/pickers";
 
 /**
  * Authenticated E2E for the Incidents area.
@@ -133,16 +134,8 @@ test.describe("incidents", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // Empty catalog → "Add your first system"; fall back to "Add System".
-    const addFirst = page.getByRole("button", {
-      name: "Add your first system",
-    });
-    const addFirstVisible = await addFirst
-      .isVisible()
-      .catch(() => false);
-    await (addFirstVisible
-      ? addFirst.click()
-      : page.getByRole("button", { name: "Add System" }).click());
+    // The page header's "Add system" is the one create entry point.
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
@@ -171,9 +164,13 @@ test.describe("incidents", () => {
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
     await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
 
-    // Select the system we created (rows are clickable, labelled by name).
-    await dialog.getByText(SYSTEM_NAME).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    // Select the system we created by searching the picker for it.
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
 
     await dialog.getByRole("button", { name: "Report incident" }).click();
     await expect(dialog).toBeHidden();

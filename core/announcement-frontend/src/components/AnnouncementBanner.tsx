@@ -122,7 +122,10 @@ function BannerItem({
               "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
               !isLowPower && "transition-colors",
             )}
-            aria-label={expanded ? "Collapse details" : "Expand details"}
+            // Named after its announcement: with several banners, a screen
+            // reader user must know which one a control acts on.
+            aria-label={`Details of ${announcement.title}`}
+            aria-expanded={expanded}
           >
             {expanded ? (
               <ChevronUp className="h-4 w-4" />
@@ -139,7 +142,7 @@ function BannerItem({
               "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
               !isLowPower && "transition-colors",
             )}
-          aria-label="Dismiss announcement"
+          aria-label={`Dismiss ${announcement.title}`}
         >
           <X className="h-4 w-4" />
         </button>

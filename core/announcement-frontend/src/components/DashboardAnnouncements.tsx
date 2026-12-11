@@ -142,11 +142,12 @@ export const DashboardAnnouncements: React.FC<{
   const { isLowPower } = usePerformance();
   const announcementClient = usePluginClient(AnnouncementApi);
 
-  // Always refetch on mount so the dashboard shows fresh data when navigated to.
-  // Realtime updates arrive via SignalAutoInvalidator on `[["announcement"]]`.
+  // Realtime updates arrive via SignalAutoInvalidator on `[["announcement"]]`,
+  // so the cached read stays fresh. It does not refetch on every mount: the app
+  // remounts once when the auth plugin replaces the access placeholder, and
+  // refetching on mount sent this read a second time on every page load.
   const { data, isLoading } = announcementClient.getActiveAnnouncements.useQuery(
     { includeDismissed: true },
-    { refetchOnMount: "always" },
   );
 
   const dashboardAnnouncements = React.useMemo(() => {

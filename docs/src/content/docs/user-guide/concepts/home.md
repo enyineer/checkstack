@@ -43,6 +43,8 @@ Under the table, a line like "38 systems in My teams are up" counts the healthy 
 
 Below the table, **Open problems** lists up to ten open, recovering or flapping [problems](/checkstack/user-guide/concepts/problems/) you can see in the selected environment, newest first, each linking to its problem page. It includes problems that are not about a system, such as queue lag, a failing GitOps sync or a failing webhook endpoint, which the table cannot show. **All problems** opens the full list.
 
+If you cannot see the table (a guest, or a team member whose team looks after no system), Home is titled **Home** and shows only the open problems you can see. A guest also gets a card to sign in.
+
 ## Scope and environment
 
 Use the switch in the page header to choose whose systems you see:

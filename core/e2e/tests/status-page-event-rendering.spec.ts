@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwright";
 import { seedPublishedStatusPage } from "./support/status-page-seed";
+import { fillDateTime, pickResource } from "./support/pickers";
 
 /**
  * Public status-page rendering of incident / maintenance event feeds, reported by
@@ -55,23 +56,6 @@ const NAV_TIMEOUT = 30_000;
 /** Resolved from the catalog browse row; shared across tests in this file. */
 let systemId = "";
 
-async function fillDateTime({
-  page,
-  label,
-  date,
-}: {
-  page: Page;
-  label: string;
-  date: Date;
-}): Promise<void> {
-  const group = page.getByRole("group", { name: label });
-  const pad = (v: number): string => String(v).padStart(2, "0");
-  await group.getByPlaceholder("DD").fill(pad(date.getDate()));
-  await group.getByPlaceholder("MM").first().fill(pad(date.getMonth() + 1));
-  await group.getByPlaceholder("YYYY").fill(String(date.getFullYear()));
-  await group.getByPlaceholder("HH").fill(pad(date.getHours()));
-  await group.getByPlaceholder("MM").last().fill(pad(date.getMinutes()));
-}
 
 /** Post a PUBLIC update (default visibility) on the currently-open detail page. */
 async function postUpdate({
@@ -158,8 +142,12 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
     await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
     await dialog.getByRole("button", { name: "Report incident" }).click();
     // Covers the create round-trip; the 15s global is not enough under
     // parallel workers against the one shared backend.
@@ -189,16 +177,20 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
     await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
     await fillDateTime({
       page,
-      label: "Start Date & Time",
+      label: "Start",
       date: new Date(Date.now() + 60 * 60 * 1000),
     });
     await fillDateTime({
       page,
-      label: "End Date & Time",
+      label: "End",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
     await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
@@ -357,16 +349,20 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeVisible();
     await dialog.getByLabel("Title").fill(OFFPAGE_WINDOW);
-    await dialog.getByText(OFFPAGE_SYSTEM, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: OFFPAGE_SYSTEM,
+    });
     await fillDateTime({
       page,
-      label: "Start Date & Time",
+      label: "Start",
       date: new Date(Date.now() + 60 * 60 * 1000),
     });
     await fillDateTime({
       page,
-      label: "End Date & Time",
+      label: "End",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
     await dialog.getByRole("button", { name: "Schedule maintenance" }).click();

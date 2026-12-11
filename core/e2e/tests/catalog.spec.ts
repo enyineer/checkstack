@@ -50,27 +50,33 @@ test.describe("Systems & Catalog", () => {
   test("creating a system requires a name", async ({ page }) => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
 
-    // With an empty name the submit button is disabled — the form can't be
-    // submitted until a name is provided.
+    // One error model: submitting without a name keeps the dialog open and
+    // shows the name error inline under the field (nothing is saved).
     const submit = dialog.getByRole("button", { name: "Add system" });
-    await expect(submit).toBeDisabled();
+    const nameField = dialog.getByLabel("Name");
 
-    // Filling only the description keeps the submit disabled (name required).
+    // Filling only the description is not enough: the name is required.
     await dialog
       .getByPlaceholder("Describe what this system does...")
       .fill(SYSTEM_DESCRIPTION);
-    await expect(submit).toBeDisabled();
+    await submit.click();
+    await expect(dialog.getByText("Enter a name.")).toBeVisible();
+    await expect(nameField).toHaveAttribute("aria-invalid", "true");
+    await expect(
+      dialog.getByRole("heading", { name: "Add system" }),
+    ).toBeVisible();
 
-    // Typing a name enables submission.
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await expect(submit).toBeEnabled();
+    // Typing a name clears the error.
+    await nameField.fill(SYSTEM_NAME);
+    await expect(dialog.getByText("Enter a name.")).toBeHidden();
+    await expect(nameField).not.toHaveAttribute("aria-invalid", "true");
 
     // Close without saving so the next test owns the create.
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -82,7 +88,7 @@ test.describe("Systems & Catalog", () => {
   }) => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
@@ -126,7 +132,7 @@ test.describe("Systems & Catalog", () => {
     const managementTable = page.getByRole("table");
     await expect(managementTable.getByText(SYSTEM_NAME)).toBeVisible();
 
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
     await dialog
@@ -226,11 +232,15 @@ test.describe("Systems & Catalog", () => {
       dialog.getByRole("heading", { name: "Add group" }),
     ).toBeVisible();
 
-    // The group name is required: submit is disabled until it's filled.
+    // The group name is required: submitting without one keeps the dialog
+    // open with the error inline under the field.
     const submit = dialog.getByRole("button", { name: "Add group" });
-    await expect(submit).toBeDisabled();
-    await dialog.getByLabel("Name").fill(GROUP_NAME);
-    await expect(submit).toBeEnabled();
+    const nameField = dialog.getByLabel("Name");
+    await submit.click();
+    await expect(dialog.getByText("Enter a name.")).toBeVisible();
+    await expect(nameField).toHaveAttribute("aria-invalid", "true");
+    await nameField.fill(GROUP_NAME);
+    await expect(dialog.getByText("Enter a name.")).toBeHidden();
     await submit.click();
 
     await expect(page.getByRole("dialog")).toHaveCount(0);

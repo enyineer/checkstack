@@ -92,9 +92,17 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // DynamicForm from the registration schema) and its Save action. This is
     // the registration-management surface; profile.spec only checks the
     // strategy listing + reload button, not these controls.
+    // The page's one h1 is the settings page ("Sign-in"); the deep link
+    // selects the Registration tab, whose panel titles itself at level 2.
     await expect(
-      page.getByRole("heading", { name: "Registration", level: 1 }),
+      page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await expect(
+      page.getByRole("tab", { name: "Registration", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("heading", { name: "Registration", level: 2 }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Save registration" }),
     ).toBeVisible();

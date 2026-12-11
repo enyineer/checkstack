@@ -5,6 +5,7 @@ import { accessApiRef, useApi, useGlobalScopeOptional } from "@checkstack/fronte
 import { triageContract } from "@checkstack/triage-common";
 import { problemsRoutes } from "@checkstack/problems-common";
 import { ProblemsList } from "@checkstack/problems-frontend";
+import { PageLayout } from "@checkstack/ui";
 
 /** Open problems shown on Home; the rest are one click away. */
 export const HOME_PROBLEMS_LIMIT = 10;
@@ -48,6 +49,10 @@ export const HomeOpenProblems: React.FC<{
  * hidden from them, yet they can still read the problems they may see. A
  * caller who gets the queue (the same `triage.getIssues` gate) sees the list
  * inside it, so this renders nothing for them (no duplicate).
+ *
+ * The queue's page header ("Needs attention") is Home's h1 for everyone who
+ * gets the queue; for this caller (a guest, a stream-only team member) the
+ * section carries the page title instead, so Home is never a page without one.
  */
 export const HomeOpenProblemsSection: React.FC = () => {
   const accessApi = useApi(accessApiRef);
@@ -55,8 +60,8 @@ export const HomeOpenProblemsSection: React.FC = () => {
   const environmentId = useGlobalScopeOptional()?.environmentId;
   if (loading || allowed) return null;
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <PageLayout title="Home" maxWidth="5xl">
       <HomeOpenProblems environmentId={environmentId} />
-    </div>
+    </PageLayout>
   );
 };

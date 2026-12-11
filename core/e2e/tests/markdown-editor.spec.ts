@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { pickResource } from "./support/pickers";
 
 /**
  * Authenticated E2E for the markdown authoring surface: the Write/Preview
@@ -45,11 +46,8 @@ test.describe("markdown editor", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    const addFirst = page.getByRole("button", { name: "Add your first system" });
-    const addFirstVisible = await addFirst.isVisible().catch(() => false);
-    await (addFirstVisible
-      ? addFirst.click()
-      : page.getByRole("button", { name: "Add System" }).click());
+    // The page header's "Add system" is the one create entry point.
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
@@ -90,7 +88,12 @@ test.describe("markdown editor", () => {
 
     await dialog.getByLabel("Title").fill(MAINTENANCE_TITLE);
     // A maintenance requires a system, same as an incident.
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
 
     // The description is a MarkdownEditor: a Write/Preview tablist plus a
     // toolbar, in place of the plain textarea it replaced.
@@ -235,9 +238,13 @@ test.describe("markdown editor", () => {
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    // The affected-systems picker is a selectable row, not a button - same
-    // selector the maintenance spec uses.
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
+    // Search the affected-systems picker for the seeded system.
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
     await dialog.getByRole("button", { name: "Report incident", exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 

@@ -81,6 +81,9 @@ describe("Home open problems section (no triage rule)", () => {
     });
     expect(await view.findByText("Background jobs are falling behind")).toBeTruthy();
     expect(view.getByRole("heading", { name: "Open problems" })).toBeTruthy();
+    // Home's one h1 for a caller the queue (and its "Needs attention" title)
+    // is hidden from, e.g. an anonymous guest.
+    expect(view.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Home"]);
   });
 
   it("renders nothing for a triage rule holder (the queue already lists them)", async () => {

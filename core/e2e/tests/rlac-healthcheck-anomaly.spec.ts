@@ -131,7 +131,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     const resourceSearch = page.getByPlaceholder("Search resources by name");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(CHECK, { delay: 30 });
-    const grantResult = page.getByRole("button", { name: CHECK, exact: true });
+    const grantResult = page.getByRole("option", { name: CHECK, exact: true });
     await expect(grantResult).toBeVisible({ timeout: 15_000 });
     await grantResult.click();
     await expect(page.getByText("Access granted")).toBeVisible({

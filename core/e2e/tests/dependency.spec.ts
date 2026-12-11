@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { pickResource } from "./support/pickers";
 
 /**
  * Dependencies & map area.
@@ -60,9 +61,9 @@ async function createSystem({
     page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
 
-  // The "Add System" header button is always present once the page renders;
-  // the empty-state CTA shares the dialog, so target the stable header button.
-  await page.getByRole("button", { name: "Add System" }).click();
+  // The "Add system" header link is always present once the page renders;
+  // the empty-state CTA shares the dialog, so target the stable header link.
+  await page.getByRole("link", { name: "Add system", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(
@@ -151,14 +152,14 @@ test.describe("dependency map", () => {
     // editor's own "Add" button only exists once the tab has edges.)
     await dialog.getByRole("link", { name: "Add dependency" }).click();
 
-    // Pick the target system as the upstream dependency. The system picker is
-    // the native <select> that carries the "Select a system..." placeholder
-    // option (DependencyEditor.tsx) — scope to it rather than the first
-    // combobox, since the add form also renders an impact-type select.
-    await dialog
-      .locator("select")
-      .filter({ hasText: "Select a system..." })
-      .selectOption({ label: TARGET_SYSTEM });
+    // Pick the target system as the upstream dependency in the searchable
+    // "Depends on (upstream)" picker.
+    await pickResource({
+      page,
+      scope: dialog,
+      label: /^Depends on \(upstream\)/,
+      name: TARGET_SYSTEM,
+    });
 
     await dialog.getByRole("button", { name: "Create" }).click();
 

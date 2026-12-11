@@ -155,7 +155,9 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // POSITIVE "select a service account": the Run-as picker resolves under the
     // team grant (getBindableApplications is not global-gated), lists the seeded
-    // service account, and it can be selected - no 403.
+    // service account, and it can be selected - no 403. The picker lives in
+    // the collapsed "Advanced" card.
+    await memberPage.getByRole("button", { name: /^Advanced/ }).click();
     await expect(
       memberPage.getByText("Run as (service account)"),
     ).toBeVisible({ timeout: NAV });

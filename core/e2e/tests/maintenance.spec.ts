@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { fillDateTime, pickResource } from "./support/pickers";
 
 /**
  * Data-isolated, boot-once variant of the "Maintenance windows" E2E coverage.
@@ -38,34 +39,6 @@ const WINDOW_DESCRIPTION = "Rolling restart of the primary database cluster.";
 /** systemId resolved from the catalog browse row link; shared across tests. */
 let systemId = "";
 
-/**
- * Fill the DateTimePicker that owns the given Date & Time label. The picker has
- * no single labelled input, so we scope to the labelled field group and drive
- * its DD/MM/YYYY + HH/MM text inputs by their placeholders. The editor now wraps
- * each datetime field in a `role="group"` labelled (via aria-labelledby) by its
- * "Start Date & Time" / "End Date & Time" label, so locate the group by role.
- */
-async function fillDateTime({
-  page,
-  label,
-  date,
-}: {
-  page: Page;
-  label: string;
-  date: Date;
-}): Promise<void> {
-  const group = page.getByRole("group", { name: label });
-
-  const pad = (value: number): string => String(value).padStart(2, "0");
-
-  await group.getByPlaceholder("DD").fill(pad(date.getDate()));
-  await group.getByPlaceholder("MM").first().fill(pad(date.getMonth() + 1));
-  await group.getByPlaceholder("YYYY").fill(String(date.getFullYear()));
-  await group.getByPlaceholder("HH").fill(pad(date.getHours()));
-  // The minute input shares the "MM" placeholder with the month field; it is
-  // the second "MM" within the picker (after the month field).
-  await group.getByPlaceholder("MM").last().fill(pad(date.getMinutes()));
-}
 
 test.describe("maintenance windows", () => {
   test("creates the prerequisite system via the catalog UI", async ({
@@ -157,15 +130,17 @@ test.describe("maintenance windows", () => {
     ).toBeVisible();
 
     // 3. End-before-start: pick the system, then set end earlier than start.
-    await dialog
-      .getByText(SYSTEM_NAME, { exact: true })
-      .click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
 
     const start = new Date(Date.now() + 60 * 60 * 1000);
     const endBeforeStart = new Date(Date.now() - 60 * 60 * 1000);
-    await fillDateTime({ page, label: "Start Date & Time", date: start });
-    await fillDateTime({ page, label: "End Date & Time", date: endBeforeStart });
+    await fillDateTime({ page, label: "Start", date: start });
+    await fillDateTime({ page, label: "End", date: endBeforeStart });
 
     await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
     await expect(
@@ -206,13 +181,17 @@ test.describe("maintenance windows", () => {
 
     await dialog.getByLabel("Title").fill(WINDOW_TITLE);
     await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
 
     const start = new Date(Date.now() + 60 * 60 * 1000);
     const end = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    await fillDateTime({ page, label: "Start Date & Time", date: start });
-    await fillDateTime({ page, label: "End Date & Time", date: end });
+    await fillDateTime({ page, label: "Start", date: start });
+    await fillDateTime({ page, label: "End", date: end });
 
     await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
 
@@ -291,7 +270,7 @@ test.describe("maintenance windows", () => {
     await expect(titleInput).toHaveValue(WINDOW_TITLE);
     await titleInput.fill(WINDOW_TITLE_EDITED);
 
-    await dialog.getByRole("button", { name: "Update", exact: true }).click();
+    await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
 
     await expect(
       page.getByRole("row", { name: WINDOW_TITLE_EDITED }),

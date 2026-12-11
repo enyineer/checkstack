@@ -51,7 +51,7 @@ test.describe("announcements (boot-once)", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create announcement" }),
+      dialog.getByRole("heading", { name: "New announcement" }),
     ).toBeVisible();
 
     const titleInput = dialog.getByLabel("Title");
@@ -72,7 +72,7 @@ test.describe("announcements (boot-once)", () => {
     // dialog open with the field invalid.
     await createButton.click();
     await expect(
-      dialog.getByRole("heading", { name: "Create announcement" }),
+      dialog.getByRole("heading", { name: "New announcement" }),
     ).toBeVisible();
     await expect(titleInput).toHaveJSProperty("validity.valid", false);
 
@@ -90,7 +90,7 @@ test.describe("announcements (boot-once)", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create announcement" }),
+      dialog.getByRole("heading", { name: "New announcement" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(TITLE);
@@ -113,13 +113,15 @@ test.describe("announcements (boot-once)", () => {
   test("surfaces the active announcement on Home", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    // Home renders active dashboard/both-mode announcements as compact cards
-    // at the top of the page.
-    const card = page.getByRole("button", { name: new RegExp(TITLE) });
-    await expect(card).toBeVisible({ timeout: 30_000 });
+    // A new announcement shows as the banner above the app (Home's cards
+    // skip what the banner already shows, so it is listed once).
+    await expect(page.getByText(TITLE, { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(TITLE, { exact: true })).toHaveCount(1);
 
-    // Expanding the card reveals the markdown message body.
-    await card.click();
+    // Expanding the banner reveals the markdown message body.
+    await page.getByRole("button", { name: `Details of ${TITLE}` }).click();
     await expect(page.getByText(MESSAGE)).toBeVisible();
   });
 

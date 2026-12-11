@@ -31,9 +31,10 @@ test.describe.configure({ mode: "serial" });
 // Unique per run so parallel specs sharing one DB never collide.
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 
-// A small, deterministic CPU-seconds value derived from NS so the sandbox save
-// is a real round-trip (not a no-op) without colliding with other runs.
-const CPU_SECONDS = 10 + (Number.parseInt(NS.slice(0, 4), 36) % 50);
+// A small, deterministic CPU-time value (in minutes, the field's unit for the
+// default 1m cap) derived from NS so the sandbox save is a real round-trip
+// (not a no-op) without colliding with other runs.
+const CPU_MINUTES = 2 + (Number.parseInt(NS.slice(0, 4), 36) % 8);
 
 const NAV_TIMEOUT = 30_000;
 
@@ -152,7 +153,7 @@ test.describe("Script Sandbox settings", () => {
       page.getByRole("heading", { name: "Network egress" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Filesystem & privilege" }),
+      page.getByRole("heading", { name: "Filesystem and privilege" }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Resource caps" }),
@@ -167,24 +168,29 @@ test.describe("Script Sandbox settings", () => {
     ).toBeVisible();
   });
 
-  test("switching network mode to allowlist reveals the destinations field", async ({
+  test("the destinations field shows only for the allowlist network mode", async ({
     page,
   }) => {
     await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
-    // The allowlist textarea is only rendered when mode === "allowlist".
-    const allowList = page.getByLabel(
-      "Allowed destinations (one IP / CIDR per line)",
-    );
+    // The policy is secure by default: an allowlist (empty = no egress), so
+    // the destinations field shows. Nothing is saved here, so the shared
+    // global policy is left as it is.
+    const mode = page.getByRole("combobox", { name: "Mode", exact: true });
+    const allowList = page.getByLabel("Allowed destinations", { exact: true });
+    await expect(mode).toBeVisible({ timeout: NAV_TIMEOUT });
+    await expect(mode).toContainText("Allowlist");
+    await expect(allowList).toBeVisible();
+
+    // Deny (loopback only) has no destinations to list: the field hides.
+    await mode.click();
+    await page.getByRole("option", { name: /^Deny/ }).click();
+    await expect(mode).toContainText("Deny");
     await expect(allowList).toHaveCount(0);
 
-    // The Network egress "Mode" select trigger carries id="network-mode".
-    await page.locator("#network-mode").click();
-    await page
-      .getByRole("option", { name: "Allowlist (only listed destinations)" })
-      .click();
-
-    // The destinations textarea now appears.
+    // Back to the allowlist: the destinations field shows again.
+    await mode.click();
+    await page.getByRole("option", { name: /^Allowlist/ }).click();
     await expect(allowList).toBeVisible();
   });
 
@@ -199,8 +205,8 @@ test.describe("Script Sandbox settings", () => {
 
     // Set a benign, valid resource cap so the save is a real round-trip and the
     // value is unique per run (avoids a no-op being indistinguishable).
-    const cpu = page.getByLabel("CPU seconds");
-    await cpu.fill(String(CPU_SECONDS));
+    const cpu = page.getByRole("spinbutton", { name: "CPU time" });
+    await cpu.fill(String(CPU_MINUTES));
 
     await page.getByRole("button", { name: "Save policy" }).click();
 

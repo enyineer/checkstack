@@ -43,7 +43,9 @@ async function createServiceAccount({
   await page.getByRole("button", { name: "New application" }).click();
 
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("New application")).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "New application" }),
+  ).toBeVisible();
   await dialog.getByPlaceholder("My application").fill(name);
   // The dialog's confirm button is the only "Create" (the page's opener button
   // reads "New application").
@@ -111,7 +113,9 @@ test.describe("automations", () => {
     // Name.
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(AUTOMATION_NAME);
 
-    // Run as (Service Account) — pick the one we just created.
+    // Run as (Service Account) — pick the one we just created. It lives in
+    // the collapsed "Advanced" card after When / If / Then.
+    await page.getByRole("button", { name: /^Advanced/ }).click();
     await page.getByLabel("Run as (service account)").click();
     await page
       .getByRole("option", { name: SERVICE_ACCOUNT_NAME })

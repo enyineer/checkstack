@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { pickResource } from "./support/pickers";
 
 /**
  * Authenticated E2E coverage for the SLO app area.
@@ -34,8 +35,8 @@ test.describe("SLOs", () => {
 
     // The "Add your first system" CTA only renders on an empty catalog; on a
     // shared, non-empty DB other specs may have already seeded systems, so use
-    // the always-present "Add System" header button instead.
-    await page.getByRole("button", { name: "Add System" }).first().click();
+    // the always-present "Add system" header link instead.
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const systemDialog = page.getByRole("dialog");
     await expect(
@@ -65,55 +66,62 @@ test.describe("SLOs", () => {
       dialog.getByRole("heading", { name: "New SLO" }),
     ).toBeVisible();
 
-    // EDGE: the editor is now disabled-until-valid. With no system selected the
-    // form is invalid, so the Create button is disabled rather than surfacing a
-    // toast on click.
-    const createButton = dialog.getByRole("button", { name: "Create" });
-    await expect(createButton).toBeDisabled();
+    // One error model: Save is never disabled. Saving an incomplete form
+    // keeps the dialog open, lists every problem in a summary on top and
+    // marks each field inline; the errors then follow the edits live.
+    const createButton = dialog.getByRole("button", { name: "Create SLO" });
+    const problems = dialog.getByRole("alert", { name: /to save$/ });
+    const systemField = dialog.getByRole("combobox", { name: /^System/ });
 
-    // Select the seeded system from the Radix Select (renders role=option).
-    await dialog.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: SYSTEM_NAME }).click();
-    // The system control's value now shows the selection. Scope to the first
-    // combobox: a plain getByText would also match the native <select> option.
-    await expect(dialog.getByRole("combobox").first()).toContainText(
-      SYSTEM_NAME,
-    );
+    // EDGE: no system picked.
+    await createButton.click();
+    await expect(problems).toContainText("System is required.");
+    await expect(systemField).toHaveAttribute("aria-invalid", "true");
+    await expect(
+      dialog.getByRole("heading", { name: "New SLO" }),
+    ).toBeVisible();
 
-    // With a system selected and the default valid target/window, Create enables.
-    await expect(createButton).toBeEnabled();
+    // Pick the seeded system: the system problem clears.
+    await pickResource({
+      page,
+      scope: dialog,
+      label: /^System/,
+      name: SYSTEM_NAME,
+    });
+    await expect(dialog.getByText("System is required.")).toHaveCount(0);
 
-    // EDGE: a target above 100 is rejected (range is 0-100). The editor now
-    // shows an inline error (revealed on blur) and keeps Create disabled.
-    const targetInput = dialog.getByLabel("Availability Target (%)");
+    // EDGE: a target above 100 is rejected (range is 0-100).
+    const targetInput = dialog.getByRole("spinbutton", { name: /^Target/ });
     await targetInput.fill("150");
     await targetInput.blur();
-    await expect(
-      dialog.getByText("Target must be between 0 and 100"),
-    ).toBeVisible();
-    await expect(createButton).toBeDisabled();
+    await expect(problems).toContainText("Must be at most 100%.");
+    await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
     // EDGE: a negative target is rejected too.
     await targetInput.fill("-5");
     await targetInput.blur();
-    await expect(
-      dialog.getByText("Target must be between 0 and 100"),
-    ).toBeVisible();
-    await expect(createButton).toBeDisabled();
+    await expect(problems).toContainText("Must be at least 0%.");
+    await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
-    // EDGE: a window below 1 day is rejected with its own inline error.
+    // EDGE: a window below 1 day is rejected with its own error.
     await targetInput.fill("99.9");
-    const windowInput = dialog.getByLabel("Rolling Window (days)");
+    const windowInput = dialog.getByRole("spinbutton", {
+      name: /^Rolling window/,
+    });
     await windowInput.fill("0");
     await windowInput.blur();
-    await expect(
-      dialog.getByText("Window must be at least 1 day"),
-    ).toBeVisible();
-    await expect(createButton).toBeDisabled();
+    await expect(problems).toContainText("Must be at least 1 day.");
+    await expect(windowInput).toHaveAttribute("aria-invalid", "true");
 
-    // --- Happy path: valid target + window re-enables Create and submits ---
+    // Saving while it is still invalid keeps the dialog open.
+    await createButton.click();
+    await expect(
+      dialog.getByRole("heading", { name: "New SLO" }),
+    ).toBeVisible();
+
+    // --- Happy path: a valid target + window clears every problem and saves.
     await windowInput.fill("30");
-    await expect(createButton).toBeEnabled();
+    await expect(problems).toHaveCount(0);
     await createButton.click();
 
     await expect(dialog).toBeHidden();

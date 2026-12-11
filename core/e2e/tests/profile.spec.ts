@@ -51,11 +51,13 @@ test.describe("auth profile, password & strategies", () => {
     ).toBeVisible({ timeout: 20_000 });
     // The settings shell renders the page description from its descriptor.
     await expect(
-      page.getByText("Your name and email, your password, where you are signed in"),
+      page.getByText(
+        "Your name and email, your password, the sign-in methods connected to your account",
+      ),
     ).toBeVisible();
 
     // The form is seeded from the current user's profile query.
-    await expect(page.getByLabel("Name")).toHaveValue(ADMIN_NAME);
+    await expect(page.getByLabel("Display name")).toHaveValue(ADMIN_NAME);
     await expect(page.getByLabel("Email")).toHaveValue(ADMIN_EMAIL);
 
     // The credential admin can reach the change-password flow from here.
@@ -157,7 +159,7 @@ test.describe("auth profile, password & strategies", () => {
     // Its switch confirms we landed on the strategies section (changes apply
     // at once, so there is no separate reload control).
     await expect(
-      page.getByRole("switch", { name: "Email & password enabled" }),
+      page.getByRole("switch", { name: "Enable Email & password" }),
     ).toBeVisible();
   });
 
@@ -179,7 +181,10 @@ test.describe("auth profile, password & strategies", () => {
     // user menu for an anonymous "Sign in" link pointing at the login gate, and
     // the admin's user-menu trigger disappears. We assert these durable signals
     // rather than a hard redirect (the dashboard stays mounted).
-    const loginLink = page.getByRole("link", { name: "Sign in" });
+    // The top bar's link (Home's guest card offers a second "Sign in").
+    const loginLink = page
+      .getByRole("banner")
+      .getByRole("link", { name: "Sign in" });
     await expect(loginLink).toBeVisible({ timeout: 20_000 });
     await expect(loginLink).toHaveAttribute("href", "/auth/login");
     await expect(

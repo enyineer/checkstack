@@ -217,7 +217,7 @@ test.describe("navigation, sidebar & access", () => {
     await expect(page).toHaveURL(/\/incidents$/, { timeout: 15_000 });
     // The admin can manage, so the merged page shows the management action.
     await expect(
-      page.getByRole("button", { name: "Report Incident" }).first(),
+      page.getByRole("button", { name: "Report incident" }).first(),
     ).toBeVisible({ timeout: 15_000 });
     // The root entry stays highlighted on its own page. The active root also
     // lists its children, which can include an "Incidents" entry of its own,

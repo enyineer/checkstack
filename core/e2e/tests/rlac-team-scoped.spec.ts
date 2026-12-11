@@ -112,7 +112,7 @@ test("a team member manages only the systems their team is granted", async ({
       memberPage.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible({ timeout: NAV });
     await expect(
-      memberPage.getByRole("button", { name: "Report Incident" }),
+      memberPage.getByRole("button", { name: "Report incident" }),
     ).toHaveCount(0);
 
     // --- ADMIN: create a team, add the member, grant MANAGE on SYS_MANAGED --
@@ -130,7 +130,7 @@ test("a team member manages only the systems their team is granted", async ({
     const resourceSearch = page.getByPlaceholder("Search systems by name");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(SYS_MANAGED, { delay: 30 });
-    const grantResult = page.getByRole("button", {
+    const grantResult = page.getByRole("option", {
       name: SYS_MANAGED,
       exact: true,
     });
@@ -174,23 +174,32 @@ test("a team member manages only the systems their team is granted", async ({
     await expect(
       incidentDialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
-    await expect(incidentDialog.getByText(SYS_MANAGED)).toBeVisible();
-    await expect(incidentDialog.getByText(SYS_OTHER)).toHaveCount(0);
+    // The picker searches on the server, scoped to what the caller may use:
+    // searching this run's namespace (both systems match it) offers the
+    // managed system and never the other one. The option list is a portaled
+    // popover, so its options are located on the page.
+    const systemsField = incidentDialog.getByRole("combobox", {
+      name: /Affected systems/,
+    });
+    await systemsField.fill(NS);
+    const managedOption = memberPage.getByRole("option", {
+      name: SYS_MANAGED,
+      exact: true,
+    });
+    await expect(managedOption).toBeVisible({ timeout: NAV });
+    await expect(memberPage.getByRole("option", { name: SYS_OTHER })).toHaveCount(0);
 
     // And the member can create it: the owning team auto-selects (their only
     // eligible owner), and the backend - which requires manage on the system -
     // accepts it.
-    await incidentDialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    // Select the managed system via its checkbox within the Affected systems
-    // group (the dialog also has a "Suppress notifications" checkbox, so scope to
-    // the group; only the managed system is offered here).
-    await incidentDialog
-      .getByRole("group", { name: /Affected systems/ })
-      .getByRole("checkbox")
-      .click();
+    await managedOption.click();
     await expect(
-      incidentDialog.getByText("1 system(s) selected"),
+      incidentDialog
+        .getByRole("list", { name: "Selected systems" })
+        .getByText(SYS_MANAGED, { exact: true }),
     ).toBeVisible();
+    await systemsField.press("Tab");
+    await incidentDialog.getByLabel("Title").fill(INCIDENT_TITLE);
     await incidentDialog
       .getByRole("button", { name: "Report incident", exact: true })
       .click();

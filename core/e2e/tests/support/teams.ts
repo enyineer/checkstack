@@ -36,7 +36,9 @@ export async function createTeamAndOpen({
     await row.getByRole("button", { name: teamName, exact: true }).click();
     // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
     await expect(
-      page.getByRole("heading", { name: teamName, level: 1 }),
+      // The team opens inside the "Teams and access" page (its one h1), titled
+      // at level 2.
+      page.getByRole("heading", { name: teamName, level: 2 }),
     ).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: NAV });
 }

@@ -11,7 +11,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *    mailto link;
  *  - a "License" card naming the Elastic License 2.0 (ELv2);
  *  - a "Version information" card that fetches `/api/about` and renders the
- *    "Checkstack Core" version as a `v<version>` badge plus a loaded-plugins
+ *    "Checkstack core" version as a `v<version>` badge plus a loaded-plugins
  *    table.
  *
  * `PageLayout`/`PageHeader` renders the page title as an `<h2>` and `CardTitle`
@@ -78,10 +78,10 @@ test.describe("about area", () => {
     // showing only one is what made the number unmatchable to a release.
     // `/api/about` is fetched on mount; wait for the labels, then the badges.
     await expect(
-      page.getByText("Checkstack Release", { exact: true }),
+      page.getByText("Checkstack release", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
-      page.getByText("Checkstack Core", { exact: true }),
+      page.getByText("Checkstack core", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Badges render `v<version>` (e.g. "v1.2.3", "v1.2.3-beta.4"); assert the
