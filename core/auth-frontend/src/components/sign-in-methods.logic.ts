@@ -93,6 +93,11 @@ export interface AuthErrorView {
   message: string;
   /** Show "sign in with your existing method, then connect" guidance. */
   suggestConnect: boolean;
+  /**
+   * A link request is waiting: the page offers "Send me a code" so the owner
+   * of the existing account can approve it (when this browser holds the flow).
+   */
+  linkPending: boolean;
 }
 
 export const CONNECT_HINT_TEXT =
@@ -114,6 +119,7 @@ export function describeAuthError({
       title: failed,
       message: "An unexpected error occurred during authentication.",
       suggestConnect: false,
+      linkPending: false,
     };
   }
   const code = error.toLowerCase();
@@ -126,8 +132,9 @@ export function describeAuthError({
     return {
       title: "Waiting for approval",
       message:
-        "An account with this email address already exists. Checkstack does not connect accounts by email, so an administrator has to approve this sign-in.",
+        "An account with this email address already exists. Checkstack does not connect accounts by email, so the owner of that account or an administrator has to approve this sign-in.",
       suggestConnect: true,
+      linkPending: true,
     };
   }
   if (code === ACCOUNT_NOT_LINKED_CODE) {
@@ -136,10 +143,11 @@ export function describeAuthError({
       message:
         "An account with this email address already exists, but this sign-in is not connected to it.",
       suggestConnect: true,
+      linkPending: false,
     };
   }
   if (decoded === IDENTITY_OWNED_BY_OTHER_USER_MESSAGE) {
-    return { title: "Already connected", message: decoded, suggestConnect: false };
+    return { title: "Already connected", message: decoded, suggestConnect: false, linkPending: false };
   }
   if (decoded.includes("Registration is currently disabled")) {
     return {
@@ -147,6 +155,7 @@ export function describeAuthError({
       message:
         "Registration is currently disabled. Please contact an administrator if you need access.",
       suggestConnect: false,
+      linkPending: false,
     };
   }
   if (code.includes("access_denied") || code.includes("user_denied")) {
@@ -155,6 +164,7 @@ export function describeAuthError({
       message:
         "Authorization was cancelled. Please try again if you wish to sign in.",
       suggestConnect: false,
+      linkPending: false,
     };
   }
   if (code.includes("unknown")) {
@@ -163,9 +173,10 @@ export function describeAuthError({
       message:
         "An unexpected error occurred. Please try again or contact support if the problem persists.",
       suggestConnect: false,
+      linkPending: false,
     };
   }
-  return { title: failed, message: decoded, suggestConnect: false };
+  return { title: failed, message: decoded, suggestConnect: false, linkPending: false };
 }
 
 

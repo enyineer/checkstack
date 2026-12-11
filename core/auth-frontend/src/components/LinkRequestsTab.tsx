@@ -40,6 +40,8 @@ const AUDIT_LABEL: Record<IdentityAuditAction, string> = {
   "email-marked-verified": "Marked email verified",
   "link-request-approved": "Approved link request",
   "link-request-denied": "Denied link request",
+  "link-request-approved-by-owner": "Account owner approved a link request with a code",
+  "link-request-reported-not-me": "Account owner reported a link request as not theirs",
   "sign-in-method-connected": "Connected a sign-in method",
   "linked-invited-user": "Invited user signed in for the first time",
   "password-login-re-enabled": "Re-enabled password login (break-glass)",

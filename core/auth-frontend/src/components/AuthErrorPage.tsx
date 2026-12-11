@@ -17,6 +17,7 @@ import {
   AlertDescription,
 } from "@checkstack/ui";
 import { CONNECT_HINT_TEXT, describeAuthError } from "./sign-in-methods.logic";
+import { LinkByCodePanel } from "./LinkByCodePanel";
 
 export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
@@ -43,6 +44,7 @@ export const AuthErrorPage = () => {
               <AlertDescription>{view.message}</AlertDescription>
             </AlertContent>
           </Alert>
+          {view.linkPending && <LinkByCodePanel />}
           {view.suggestConnect && (
             <p className="mt-4 text-sm text-muted-foreground">
               {CONNECT_HINT_TEXT}
