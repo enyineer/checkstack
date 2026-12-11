@@ -22,6 +22,7 @@ import { incidentMention } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
 import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
+import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 const ext = extensionScope(pluginMetadata);
@@ -92,6 +93,15 @@ export default createFrontendPlugin({
     ext.headless({
       id: "mention-registrar",
       component: IncidentMentionRegistrar,
+    }),
+    // "Open incident" / "Link to incident" on the problem page. Each button
+    // gates itself on the incident contract (createIncident / linkProblems).
+    ext.slot(ProblemActionsSlot, {
+      id: "problem-actions.incident",
+      load: () =>
+        import("./components/ProblemIncidentActions").then((m) => ({
+          default: m.ProblemIncidentActions,
+        })),
     }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-incident-badge",

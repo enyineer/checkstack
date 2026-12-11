@@ -56,6 +56,7 @@ import {
 import { VisibilityBadge } from "../utils/visibilityBadge";
 import { format, formatDistanceToNow } from "date-fns";
 import { IncidentUpdatesSection } from "../components/IncidentUpdatesSection";
+import { IncidentLinkedProblems } from "../components/IncidentLinkedProblems";
 import {
   getIncidentStatusBadge,
   getIncidentSeverityBadge,
@@ -408,6 +409,9 @@ const IncidentDetailPageContent: React.FC = () => {
             />
           </CardContent>
         </Card>
+
+        {/* Problems behind the incident (internal; readers of the problems only). */}
+        <IncidentLinkedProblems incidentId={incident.id} />
 
         {/* Hotlinks editor - self-persisting, managers only. Moved off the edit
             dialog so the living data lives on the detail page. */}

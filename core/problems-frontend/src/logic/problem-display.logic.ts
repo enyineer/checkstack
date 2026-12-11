@@ -1,37 +1,11 @@
-import type { StatusOrNeutral } from "@checkstack/common";
 import type {
   ProblemEventType,
   ProblemSeverity,
-  ProblemState,
   ProblemSummary,
 } from "@checkstack/problems-common";
 
-const STATE_LABELS: Record<ProblemState, string> = {
-  open: "Open",
-  recovering: "Recovering",
-  flapping: "Flapping",
-  closed: "Closed",
-};
-
-export function problemStateLabel({ state }: { state: ProblemState }): string {
-  return STATE_LABELS[state];
-}
-
-/** The state carries the row's colour; severity is a plain word next to it. */
-export function problemStateStatus({ state }: { state: ProblemState }): StatusOrNeutral {
-  switch (state) {
-    case "open":
-    case "flapping": {
-      return "down";
-    }
-    case "recovering": {
-      return "degraded";
-    }
-    case "closed": {
-      return "up";
-    }
-  }
-}
+// Shared with every frontend that lists problems.
+export { problemStateLabel, problemStateStatus } from "@checkstack/problems-common";
 
 const SEVERITY_LABELS: Record<ProblemSeverity, string> = {
   info: "Info",

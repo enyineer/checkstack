@@ -1,4 +1,8 @@
-import type { IncidentStatus } from "@checkstack/incident-common";
+import type {
+  IncidentHealthOverride,
+  IncidentSeverity,
+  IncidentStatus,
+} from "@checkstack/incident-common";
 
 /**
  * Pure, DOM-free helpers for the incident plugin: list ordering and the two
@@ -102,4 +106,40 @@ export function validateIncidentUpdate({
     return { ok: false, error: "Update message is required" };
   }
   return { ok: true };
+}
+
+/**
+ * Whether the CREATE editor holds anything the user would lose on close. The
+ * baseline is the preset the editor opened with (a system's "Declare
+ * incident", a problem's "Open incident"), not an empty form: otherwise a
+ * pre-filled dialog counts as dirty the moment it opens and closing it nags.
+ */
+export function isCreateDraftDirty({
+  preset,
+  draft,
+}: {
+  preset: { title?: string; severity?: IncidentSeverity; systemIds?: string[] } | undefined;
+  draft: {
+    title: string;
+    description: string;
+    severity: IncidentSeverity;
+    healthOverride: IncidentHealthOverride | "none";
+    suppressNotifications: boolean;
+    systemIds: string[];
+    ownerTeamId: string | null;
+  };
+}): boolean {
+  const initial = [...(preset?.systemIds ?? [])].toSorted();
+  const current = draft.systemIds.toSorted();
+  const systemsChanged =
+    initial.length !== current.length || initial.some((id, i) => id !== current[i]);
+  return (
+    draft.title.trim() !== (preset?.title ?? "") ||
+    draft.description.trim() !== "" ||
+    draft.severity !== (preset?.severity ?? "major") ||
+    draft.healthOverride !== "none" ||
+    draft.suppressNotifications ||
+    systemsChanged ||
+    draft.ownerTeamId !== null
+  );
 }
