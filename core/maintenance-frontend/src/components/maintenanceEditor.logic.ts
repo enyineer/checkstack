@@ -67,3 +67,51 @@ export function isMaintenanceFormValid(
 ): boolean {
   return Object.keys(errors).length === 0;
 }
+
+/**
+ * Length of the window in milliseconds, for the editor's duration field.
+ * `undefined` while a date is missing or the end is not after the start (the
+ * end field already shows that error).
+ */
+export function windowDurationMs({
+  startAt,
+  endAt,
+}: {
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+}): number | undefined {
+  if (!startAt || !endAt) return undefined;
+  const ms = endAt.getTime() - startAt.getTime();
+  return ms > 0 ? ms : undefined;
+}
+
+/** The end of a window that starts at `startAt` and lasts `durationMs`. */
+export function endAtForDuration({
+  startAt,
+  durationMs,
+}: {
+  startAt: Date | undefined;
+  durationMs: number | undefined;
+}): Date | undefined {
+  if (!startAt || durationMs === undefined || durationMs <= 0) return undefined;
+  return new Date(startAt.getTime() + durationMs);
+}
+
+/**
+ * The window after moving its start: the end moves along so the window keeps
+ * its length (rescheduling a 2-hour window keeps it 2 hours). Without a valid
+ * length the end stays where it is.
+ */
+export function moveWindowStart({
+  startAt,
+  endAt,
+  nextStart,
+}: {
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+  nextStart: Date | undefined;
+}): { startAt: Date | undefined; endAt: Date | undefined } {
+  const durationMs = windowDurationMs({ startAt, endAt });
+  const movedEnd = endAtForDuration({ startAt: nextStart, durationMs });
+  return { startAt: nextStart, endAt: movedEnd ?? endAt };
+}
