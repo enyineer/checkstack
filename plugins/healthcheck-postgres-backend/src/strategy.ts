@@ -222,6 +222,7 @@ export function buildPostgresSslOptions({
 
 interface DbQueryResult {
   rowCount: number | null;
+  rows?: unknown[];
 }
 
 export interface DbClient {
@@ -245,7 +246,7 @@ const defaultDbClient: DbClient = {
     return {
       async query(sql: string): Promise<DbQueryResult> {
         const result = await client.query(sql);
-        return { rowCount: result.rowCount };
+        return { rowCount: result.rowCount, rows: result.rows };
       },
       async end() {
         await client.end();
@@ -409,7 +410,10 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
             0,
             Math.round(performance.now() - queryStart),
           );
-          return { rowCount: result.rowCount ?? 0 };
+          return {
+            rowCount: result.rowCount ?? 0,
+            ...(result.rows ? { rows: result.rows } : {}),
+          };
         } catch (error) {
           return {
             rowCount: 0,

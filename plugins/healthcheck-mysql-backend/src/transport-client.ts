@@ -13,6 +13,8 @@ export interface SqlQueryRequest {
  */
 export interface SqlQueryResult {
   rowCount: number;
+  /** The returned rows (column -> value), when the query returned any. */
+  rows?: unknown[];
   error?: string;
 }
 

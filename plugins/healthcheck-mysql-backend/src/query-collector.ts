@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -16,8 +17,8 @@ import {
 import {
   healthResultNumber,
   healthResultBoolean,
-  healthResultSchema,
-} from "@checkstack/healthcheck-common";
+  healthResultString,
+  healthResultSchema, sqlResultGridViewer, serializeSqlRows } from "@checkstack/healthcheck-common";
 import {
   mysqlTransportPlugin,
   type MysqlTransportClient,
@@ -87,6 +88,14 @@ const queryResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-chart-good-direction": "up",
   }),
+  /**
+   * The first rows the query returned (JSON text, at most 50 rows).
+   * Ephemeral: captured with the run for the result grid, never stored.
+   */
+  rows: healthResultString({
+    "x-chart-label": "Rows",
+    "x-ephemeral": true,
+  }).optional(),
 });
 
 export type QueryResult = z.infer<typeof queryResultSchema>;
@@ -126,6 +135,22 @@ export type QueryAggregatedResult = InferAggregatedResult<
 // QUERY COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const queryResultContract = defineCollectorResult({
+  schema: queryResultSchema,
+  assertable: {
+    rowCount: { label: "Row count", kind: "number" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    success: { label: "Success", kind: "boolean" },
+    rows: {
+      label: "Returned rows",
+      kind: "json",
+      description: "The first 50 rows as JSON; use a JSONPath like $[0].status",
+    },
+  },
+  viewer: sqlResultGridViewer,
+});
+
 /**
  * Built-in MySQL query collector.
  * Executes SQL queries and checks results.
@@ -146,6 +171,7 @@ export class QueryCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: queryConfigSchema });
   result = new Versioned({ version: 1, schema: queryResultSchema });
+  resultContract = queryResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: queryAggregatedFields,
@@ -186,6 +212,9 @@ export class QueryCollector implements CollectorStrategy<
         rowCount: response.rowCount,
         executionTimeMs,
         success: !response.error,
+        ...(response.rows && response.rows.length > 0
+          ? { rows: serializeSqlRows({ rows: response.rows }) }
+          : {}),
       },
       error: response.error,
     };
