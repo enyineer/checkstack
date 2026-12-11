@@ -1,24 +1,13 @@
 /**
  * Pure logic for `bun run check:story-coverage`: every exported React component
- * under `core/ui/src/components` must appear in a Storybook story, or be listed
- * (with a reason) in `core/ui/story-coverage-allowlist.json`.
+ * under `core/ui/src/components` must appear in a Storybook story. There is no
+ * allowlist: an internal part that needs no story of its own is not exported.
  *
  * A component is "covered" when a `*.stories.tsx` file imports it by name, or a
  * story file is named after it (`Card.stories.tsx` covers `Card`).
  */
 
 import ts from "typescript";
-import { z } from "zod";
-
-export const storyCoverageAllowlistSchema = z.object({
-  $comment: z.string().optional(),
-  /** Component name -> why it intentionally has no story. */
-  components: z.record(z.string(), z.string().min(1)),
-});
-
-export type StoryCoverageAllowlist = z.infer<
-  typeof storyCoverageAllowlistSchema
->;
 
 const COMPONENT_WRAPPERS = new Set(["forwardRef", "memo", "lazy"]);
 
@@ -162,40 +151,22 @@ export interface ComponentEntry {
 }
 
 export interface StoryCoverageReport {
-  /** Components with no story and no allowlist entry (CI failure). */
+  /** Components with no story (CI failure). */
   missing: ComponentEntry[];
-  /** Allowlist entries that now have a story or no longer exist (CI failure). */
-  stale: { name: string; reason: "covered" | "unknown" }[];
   covered: number;
-  allowlisted: number;
 }
 
 export function evaluateStoryCoverage({
   components,
   coveredNames,
-  allowlist,
 }: {
   components: ComponentEntry[];
   coveredNames: ReadonlySet<string>;
-  allowlist: StoryCoverageAllowlist;
 }): StoryCoverageReport {
-  const allowed = allowlist.components;
-  const known = new Set(components.map((component) => component.name));
-  const missing: ComponentEntry[] = [];
-  let covered = 0;
-  let allowlisted = 0;
-  for (const component of components) {
-    if (coveredNames.has(component.name)) covered++;
-    else if (component.name in allowed) allowlisted++;
-    else missing.push(component);
-  }
-  const stale: StoryCoverageReport["stale"] = [];
-  for (const name of Object.keys(allowed).toSorted()) {
-    if (!known.has(name)) stale.push({ name, reason: "unknown" });
-    else if (coveredNames.has(name)) stale.push({ name, reason: "covered" });
-  }
-  missing.sort((a, b) => a.name.localeCompare(b.name));
-  return { missing, stale, covered, allowlisted };
+  const missing = components
+    .filter((component) => !coveredNames.has(component.name))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+  return { missing, covered: components.length - missing.length };
 }
 
 export function formatStoryCoverage({
@@ -203,35 +174,14 @@ export function formatStoryCoverage({
 }: {
   report: StoryCoverageReport;
 }): string[] {
-  const lines: string[] = [];
-  if (report.missing.length > 0) {
-    lines.push(
-      `✗ ${report.missing.length} exported @checkstack/ui component(s) have no Storybook story:`,
-    );
-    for (const entry of report.missing) {
-      lines.push(`  - ${entry.name} (${entry.file})`);
-    }
-    lines.push(
-      "",
-      "  Add a story under core/ui/stories/ that imports the component, or - only for an",
-      "  intentional exception - list it with a reason in core/ui/story-coverage-allowlist.json.",
-    );
+  if (report.missing.length === 0) {
+    return [`✓ Story coverage holds: ${report.covered} component(s) covered.`];
   }
-  if (report.stale.length > 0) {
-    if (lines.length > 0) lines.push("");
-    lines.push("✗ Stale entries in core/ui/story-coverage-allowlist.json:");
-    for (const entry of report.stale) {
-      lines.push(
-        entry.reason === "covered"
-          ? `  - ${entry.name}: now has a story, remove it from the allowlist`
-          : `  - ${entry.name}: no exported component with this name, remove it`,
-      );
-    }
-  }
-  if (lines.length === 0) {
-    lines.push(
-      `✓ Story coverage holds: ${report.covered} component(s) covered, ${report.allowlisted} allowlisted.`,
-    );
-  }
-  return lines;
+  return [
+    `✗ ${report.missing.length} exported @checkstack/ui component(s) have no Storybook story:`,
+    ...report.missing.map((entry) => `  - ${entry.name} (${entry.file})`),
+    "",
+    "  Add a story under core/ui/stories/ that renders the component. An internal",
+    "  part used only inside its own module should not be exported instead.",
+  ];
 }

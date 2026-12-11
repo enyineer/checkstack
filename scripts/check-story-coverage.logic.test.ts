@@ -72,16 +72,13 @@ describe("evaluateStoryCoverage", () => {
     { name: "Orphan", file: "core/ui/src/components/Orphan.tsx" },
   ];
 
-  it("passes covered and allowlisted components", () => {
+  it("passes when every component has a story", () => {
     const report = evaluateStoryCoverage({
       components,
-      coveredNames: new Set(["Card", "CardFooter", "Toast"]),
-      allowlist: { components: { Orphan: "internal part" } },
+      coveredNames: new Set(["Card", "CardFooter", "Toast", "Orphan"]),
     });
     expect(report.missing).toEqual([]);
-    expect(report.stale).toEqual([]);
-    expect(report.covered).toBe(3);
-    expect(report.allowlisted).toBe(1);
+    expect(report.covered).toBe(4);
     expect(formatStoryCoverage({ report })[0]).toContain("holds");
   });
 
@@ -89,29 +86,14 @@ describe("evaluateStoryCoverage", () => {
     const report = evaluateStoryCoverage({
       components,
       coveredNames: new Set(["Card", "Toast"]),
-      allowlist: { components: {} },
     });
     expect(report.missing.map((entry) => entry.name)).toEqual([
       "CardFooter",
       "Orphan",
     ]);
+    expect(report.covered).toBe(2);
     const text = formatStoryCoverage({ report }).join("\n");
     expect(text).toContain("CardFooter (core/ui/src/components/Card.tsx)");
-    expect(text).toContain("story-coverage-allowlist.json");
-  });
-
-  it("reports stale allowlist entries", () => {
-    const report = evaluateStoryCoverage({
-      components,
-      coveredNames: new Set(["Card", "CardFooter", "Toast", "Orphan"]),
-      allowlist: { components: { Orphan: "x", Gone: "y" } },
-    });
-    expect(report.stale).toEqual([
-      { name: "Gone", reason: "unknown" },
-      { name: "Orphan", reason: "covered" },
-    ]);
-    const text = formatStoryCoverage({ report }).join("\n");
-    expect(text).toContain("Orphan: now has a story");
-    expect(text).toContain("Gone: no exported component");
+    expect(text).not.toContain("allowlist");
   });
 });

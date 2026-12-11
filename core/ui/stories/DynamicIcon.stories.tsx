@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { DynamicIcon } from "../src/components/DynamicIcon";
+import RegistryIcon from "../src/components/iconRegistry";
 
 const meta: Meta<typeof DynamicIcon> = {
   title: "Components/Display/DynamicIcon",
@@ -47,6 +48,20 @@ export const Gallery: Story = {
           <span className="text-muted-foreground">{name}</span>
         </div>
       ))}
+    </div>
+  ),
+};
+
+/**
+ * The lazily loaded renderer behind `DynamicIcon`. Pages use `DynamicIcon`,
+ * which loads this module on demand; an unknown name falls back to `Settings`.
+ */
+export const Registry: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <RegistryIcon name="Server" className="h-6 w-6" />
+      <RegistryIcon name="Database" className="h-6 w-6" />
+      <RegistryIcon name="Globe" className="h-6 w-6" />
     </div>
   ),
 };

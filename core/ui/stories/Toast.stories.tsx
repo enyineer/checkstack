@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
-import { useToast } from "../src/components/ToastProvider";
+import { ToastProvider, useToast } from "../src/components/ToastProvider";
 
 const meta: Meta = {
   title: "Components/Feedback/Toast",
@@ -31,3 +31,15 @@ const Demo = () => {
 };
 
 export const Triggers: Story = { render: () => <Demo /> };
+
+/**
+ * The app mounts one `ToastProvider` at its root (the Storybook preview does
+ * too). Components call `useToast()` under it.
+ */
+export const WithProvider: Story = {
+  render: () => (
+    <ToastProvider>
+      <Demo />
+    </ToastProvider>
+  ),
+};

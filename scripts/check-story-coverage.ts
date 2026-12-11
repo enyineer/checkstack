@@ -2,12 +2,9 @@
 /**
  * Story coverage guard (CI). Every exported React component under
  * `core/ui/src/components` must be imported by a Storybook story in
- * `core/ui/stories/`, or be listed with a reason in
- * `core/ui/story-coverage-allowlist.json`. Allowlist entries that gained a
- * story (or no longer exist) also fail, so the list only shrinks.
+ * `core/ui/stories/`. There is no allowlist.
  *
  * Run: `bun run check:story-coverage`.
- * Print the current gaps as allowlist JSON: `bun run check:story-coverage --print-missing`.
  */
 
 import path from "node:path";
@@ -16,14 +13,12 @@ import {
   evaluateStoryCoverage,
   exportedComponents,
   formatStoryCoverage,
-  storyCoverageAllowlistSchema,
   storyCoveredNames,
   type ComponentEntry,
 } from "./check-story-coverage.logic.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const UI_ROOT = path.join(ROOT, "core", "ui");
-const ALLOWLIST_PATH = path.join(UI_ROOT, "story-coverage-allowlist.json");
 
 const NON_COMPONENT_FILE = /(?:\.test|\.logic|\.stories)\.tsx?$/;
 
@@ -64,22 +59,9 @@ async function main(): Promise<void> {
     collectComponents(),
     collectCoveredNames(),
   ]);
-  const file = Bun.file(ALLOWLIST_PATH);
-  const allowlist = storyCoverageAllowlistSchema.parse(
-    (await file.exists()) ? await file.json() : { components: {} },
-  );
+  const report = evaluateStoryCoverage({ components, coveredNames });
 
-  const report = evaluateStoryCoverage({ components, coveredNames, allowlist });
-
-  if (process.argv.includes("--print-missing")) {
-    const missing = Object.fromEntries(
-      report.missing.map((entry) => [entry.name, `TODO: reason (${entry.file})`]),
-    );
-    console.log(JSON.stringify(missing, undefined, 2));
-    return;
-  }
-
-  const failed = report.missing.length > 0 || report.stale.length > 0;
+  const failed = report.missing.length > 0;
   const log = failed ? console.error : console.log;
   for (const line of formatStoryCoverage({ report })) log(line);
   if (failed) process.exit(1);
