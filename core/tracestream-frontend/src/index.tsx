@@ -91,7 +91,11 @@ export default createFrontendPlugin({
     // contribution).
     // Options lists of this plugin's health-check collector fields.
     ...tracestreamOptionsResolverExtensions().map((metadata) =>
-      ext.metadata(OptionsResolverSlot, { id: `options.${metadata.resolver}`, metadata }),
+      ext.metadata(OptionsResolverSlot, {
+        // `<plugin>.<list>` -> `options.<list>` (the scope adds the plugin id).
+        id: `options.${metadata.resolver.slice(metadata.resolver.indexOf(".") + 1)}`,
+        metadata,
+      }),
     ),
     // Catalog system detail: a compact "Traces" card of the streams linked to
     // the system (self-hides when none). Lazy so it stays out of the initial

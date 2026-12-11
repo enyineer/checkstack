@@ -707,52 +707,43 @@ ext.slot(CatalogBrowseDataBoundarySlot, {
 });
 ```
 
-##### `HealthCheckConfigOptionsResolverSlot` (check-editor dropdown resolvers)
+##### `OptionsResolverSlot` and `FieldRendererSlot` (form fields)
 
-The health-check editor renders every strategy's config and collector forms
-generically via `DynamicForm`. A schema field annotated with
-`x-options-resolver: "<name>"` renders as a dropdown only when a matching
-resolver function is supplied - and the editor cannot know any strategy's
-resolvers without importing the strategy's plugin (a forbidden dependency
-direction). This slot inverts that: healthcheck-frontend defines the point and
-the strategy's owning plugin contributes the resolvers as static metadata.
+The shared form (`SchemaForm` / `DynamicForm`) renders every config schema generically, and two slots from `@checkstack/frontend-api` let the plugin that owns a field supply what the form cannot know:
+
+- `OptionsResolverSlot`: the options of a `field.options(ref)` field, keyed by the typed `defineOptionsResolver` ref. The resolver gets the form's values, the page's host values (`FormHostProvider`, e.g. the health-check strategy config) and the `rpcApi`.
+- `FieldRendererSlot`: the component of a `field.custom(kind)` field, typed by the kind and ranked.
 
 ```typescript
-import { extensionScope } from "@checkstack/frontend-api";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
+import {
+  OptionsResolverSlot,
+  defineOptionsResolverExtension,
+  extensionScope,
+} from "@checkstack/frontend-api";
+import { LOGSTREAM_PATTERN_OPTIONS_RESOLVER } from "@checkstack/logstream-common";
 
 const ext = extensionScope(pluginMetadata);
 
-// Metadata-only contribution: no component, nothing is rendered.
-ext.metadata(HealthCheckConfigOptionsResolverSlot, {
-  id: "healthcheck.options-resolvers",
-  metadata: {
-    strategyId: "logstream",
-    buildResolvers: ({ rpcApi, strategyConfig }) => ({
-      logstreamStreamId: async () => {
-        const client = rpcApi.forPlugin(LogstreamApi);
-        const streams = await client.listStreamsForPicker();
-        return streams.map((s) => ({ value: s.id, label: s.name }));
-      },
-    }),
-  },
+ext.metadata(OptionsResolverSlot, {
+  id: "options.logstream.patterns",
+  metadata: defineOptionsResolverExtension({
+    resolver: LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
+    resolve: async ({ hostValues, rpcApi }) => {
+      const streamId = hostValues.streamId;
+      if (typeof streamId !== "string") return [];
+      const patterns = await rpcApi.forPlugin(LogstreamApi).listPatterns({ streamId, limit: 200 });
+      return patterns.map((p) => ({ value: p.id, label: p.template }));
+    },
+  }),
 });
 ```
 
-Contract rules:
+Full guide: [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/).
 
-- `strategyId` is the unqualified strategy id; the editor only invokes factories
-  whose id matches the strategy being edited.
-- `buildResolvers` is a plain synchronous function (no hooks). It receives the
-  generic `rpcApi` (scope it with `rpcApi.forPlugin(...)`) and the CURRENT
-  strategy-config values, which is how a collector-field resolver can depend on
-  a sibling strategy-form selection (the log-stream pattern picker reads the
-  chosen `streamId` this way).
-- Backend procedures called by resolvers should use `instanceAccess: { by: "type" }` (or otherwise
-  reachable by team-scoped managers), so the dropdown populates for every user
-  who can legitimately edit the check.
-- When no contribution matches, the annotated field degrades to a plain text
-  input; the editor stays fully functional.
+##### `HealthCheckConfigOptionsResolverSlot` and `AutomationOptionsResolverSlot` (removed)
+
+> [!WARNING]
+> BREAKING: `HealthCheckConfigOptionsResolverSlot` (`@checkstack/healthcheck-frontend`) and `AutomationOptionsResolverSlot` (`@checkstack/automation-common`) are removed, together with the plain-string resolver constants (`CATALOG_SYSTEM_OPTIONS_RESOLVER`, `INCIDENT_OPTIONS_RESOLVER`, `*_STREAM_OPTIONS_RESOLVER`, ...). A field holding an entity id is now `field.resource({ type, action })`, rendered by the caller-scoped resource picker. Every other list is a `defineOptionsResolver` ref contributed once through `OptionsResolverSlot`; the health-check editor passes the strategy config as form host values instead of `strategyConfig`.
 
 ##### `SystemSignalsSlot` (removed)
 

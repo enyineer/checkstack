@@ -48,7 +48,7 @@ const EMPTY_VALUES: Readonly<Record<string, unknown>> = {};
  * latest contributions, explicit map and host values.
  */
 export function useFormOptionsResolvers(
-  explicit: Record<string, OptionsResolver> | undefined,
+  explicit?: Record<string, OptionsResolver>,
 ): Record<string, OptionsResolver> {
   const extensions = useSlotExtensions(OptionsResolverSlot);
   const rpcApi = useOptionalApi(rpcApiRef);

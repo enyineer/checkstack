@@ -22,7 +22,6 @@
       "EditIncidentUpdateInput": "type",
       "EditIncidentUpdateInputSchema": "const",
       "INCIDENT_MENTION_TYPE": "const",
-      "INCIDENT_OPTIONS_RESOLVER": "const",
       "INCIDENT_REFERENCE_PREFIX": "const",
       "INCIDENT_SIGNAL_SOURCE_ID": "const",
       "INCIDENT_UPDATED": "const",

@@ -109,7 +109,7 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
 function useStateEntityItems(): EntityPickerItem[] {
   // The form resolver proxy is stable; it waits briefly for the owning
   // plugin's contribution and rejects (-> manual entry) when there is none.
-  const resolvers = useFormOptionsResolvers(undefined);
+  const resolvers = useFormOptionsResolvers();
   const resolver = resolvers[AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER.id];
   const [items, setItems] = React.useState<EntityPickerItem[]>([]);
 

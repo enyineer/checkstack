@@ -78,37 +78,42 @@ triggers.register(
 );
 ```
 
-### Entity pickers in config (`AutomationOptionsResolverSlot`)
+### Entity pickers in config
 
-When an action or trigger config field holds the id of something a plugin owns (a system, an incident, a user), give it `"x-options-resolver": "<owner>.<things>"` and let the OWNING plugin's frontend contribute the resolver through `AutomationOptionsResolverSlot` (from `@checkstack/automation-common`). The automation editor never imports a domain plugin; it merges every contribution by name. The resolver calls the owning plugin's own list endpoint as the signed-in user, so the picker only offers what that user may read.
+When an action or trigger config field holds the id of something a plugin owns (a system, an incident, a health check), declare it as a resource field. The automation editor renders the caller-scoped resource picker (`auth.pickResources`), which offers only what the signed-in user may read or manage, and never imports a domain plugin:
 
 ```ts
-// catalog-frontend/src/index.tsx
-ext.metadata(AutomationOptionsResolverSlot, {
-  id: "automation-options-resolvers", // becomes "catalog.automation-options-resolvers"
-  metadata: {
-    buildResolvers: ({ rpcApi }) => ({
-      [CATALOG_SYSTEM_OPTIONS_RESOLVER]: async () => {
-        const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
-        return systems.map((s) => ({ value: s.id, label: s.name }));
-      },
-    }),
-  },
+import { configString } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+
+const configSchema = z.object({
+  systemId: configString({
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
+  })
+    .min(1)
+    .describe("The system to change")
+    .meta({ title: "System" }),
+});
+```
+
+A list that is not a resource (users, for example) is a `defineOptionsResolver` ref from the owner's `*-common`, referenced as `"x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id` and contributed by the owner's frontend through `OptionsResolverSlot`. In the editor these fields offer **pick or template**, so a value from the run (`{{ trigger.payload.systemId }}`) still works.
+
+The editor's own `state` condition picks its entity from the platform-owned list `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER` (from `@checkstack/automation-common`), which the catalog contributes with its systems:
+
+```ts
+ext.metadata(OptionsResolverSlot, {
+  id: "options.state-entities",
+  metadata: defineOptionsResolverExtension({
+    resolver: AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER,
+    resolve: async ({ rpcApi }) => {
+      const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
+      return systems.map((s) => ({ value: s.id, label: s.name, description: s.id }));
+    },
+  }),
 }),
 ```
 
-Export the resolver name from the owner's `*-common` package so backend schemas in any plugin can reference it. In the editor, these fields offer **pick or template**, so a value from the run (`{{ trigger.payload.systemId }}`) still works.
-
-The editor's own `state` condition picks its entity through the same slot, under the platform-owned name `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER` (from `@checkstack/automation-common`). The catalog contributes it with its systems. With no contribution the picker falls back to manual id entry.
-
-```ts
-buildResolvers: ({ rpcApi }) => ({
-  [AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER]: async () => {
-    const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
-    return systems.map((s) => ({ value: s.id, label: s.name, description: s.id }));
-  },
-}),
-```
+See [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) for the whole field system.
 
 ### Friendly config labels (`title`)
 

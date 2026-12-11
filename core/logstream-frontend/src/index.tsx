@@ -68,7 +68,11 @@ export default createFrontendPlugin({
     }),
     // Options lists of this plugin's health-check collector fields.
     ...logstreamOptionsResolverExtensions().map((metadata) =>
-      ext.metadata(OptionsResolverSlot, { id: `options.${metadata.resolver}`, metadata }),
+      ext.metadata(OptionsResolverSlot, {
+        // `<plugin>.<list>` -> `options.<list>` (the scope adds the plugin id).
+        id: `options.${metadata.resolver.slice(metadata.resolver.indexOf(".") + 1)}`,
+        metadata,
+      }),
     ),
     // Contribute the "correlated logs" panel to the trace detail view: the log
     // lines sharing the open trace's id, grouped per stream. Self-hides when the

@@ -88,6 +88,8 @@ beforeAll(async () => {
     for await (const file of new Glob(pattern).scan(ROOT)) {
       if (/\.(?:test|it\.test|stories)\.tsx?$/.test(file)) continue;
       if (file.endsWith("core/common/src/field.ts")) continue;
+      // Generated files (the docs index) quote documentation examples.
+      if (file.includes("/generated/")) continue;
       references.push(
         ...extractFormReferences({ file, source: readFileSync(join(ROOT, file), "utf8") }),
       );

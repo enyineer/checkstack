@@ -46,7 +46,6 @@
       "GetBulkSystemHeartbeatInputSchema": "const",
       "GetBulkSystemHeartbeatOutput": "type",
       "GetBulkSystemHeartbeatOutputSchema": "const",
-      "HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER": "const",
       "HEALTHCHECK_CONFIG_CHANGED": "const",
       "HEALTHCHECK_SECRET_MARKER_PREFIX": "const",
       "HEALTHCHECK_SIGNAL_SOURCE_ID": "const",

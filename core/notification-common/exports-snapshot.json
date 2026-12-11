@@ -106,6 +106,7 @@
       "notificationContract": "const",
       "notificationRoutes": "const",
       "notificationRoutingSettingsPage": "const",
+      "notificationStrategyRegistry": "const",
       "notificationTourContribution": "const",
       "notificationsSettingsPage": "const",
       "pluginMetadata": "const",

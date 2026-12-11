@@ -67,7 +67,11 @@ export default createFrontendPlugin({
     }),
     // Options lists of this plugin's health-check collector fields.
     ...metricstreamOptionsResolverExtensions().map((metadata) =>
-      ext.metadata(OptionsResolverSlot, { id: `options.${metadata.resolver}`, metadata }),
+      ext.metadata(OptionsResolverSlot, {
+        // `<plugin>.<list>` -> `options.<list>` (the scope adds the plugin id).
+        id: `options.${metadata.resolver.slice(metadata.resolver.indexOf(".") + 1)}`,
+        metadata,
+      }),
     ),
     // Compact "Metrics" card on the catalog system detail page listing the
     // streams linked to the system. Lazy - only loads when a system-detail page

@@ -690,7 +690,7 @@ export const authContract = {
     .input(
       z.object({
         resourceType: ResourceIdSchema.describe(
-          "Resource type, from auth.getResourceKinds (e.g. catalog.system).",
+          "Resource type, as the resource kinds tool lists it (e.g. catalog.system).",
         ),
         action: z
           .enum(["read", "manage"])

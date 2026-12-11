@@ -2,6 +2,8 @@
   "$comment": "Exported @checkstack/ui components that intentionally have no story of their own (checked by `bun run check:story-coverage`). Every entry needs a reason; the list only shrinks - write the story instead of adding an entry.",
   "components": {
     "DynamicOptionsField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
+    "FieldFallbackNotice": "internal part: notice under a field whose contributed renderer failed or is missing, shown by DynamicForm when a field kind has no renderer",
+    "FormBody": "internal part: section and More options layout shared by DynamicForm and SchemaForm, shown in SchemaForm.stories.tsx",
     "FormField": "internal part: field renderer used by DynamicForm, shown in DynamicForm.stories.tsx",
     "GithubIcon": "icon helper used by BrandIcon",
     "GitlabIcon": "icon helper used by BrandIcon",

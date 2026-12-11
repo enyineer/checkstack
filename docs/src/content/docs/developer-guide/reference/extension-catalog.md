@@ -15,7 +15,6 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [automation](/checkstack/developer-guide/reference/extension-catalog/automation/)
 
-- `automation.editor.options-resolvers` (`@checkstack/automation-common`): Contribution point for automation-editor dropdowns over DOMAIN entities.
 - `automation.entity-links` (`@checkstack/automation-common`): Contribution point for showing entity references (artifact keys, run subjects) as named links on automation pages.
 
 ### [catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/)
@@ -56,6 +55,8 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `core.shell.topbar.scope` (`@checkstack/frontend-api`): Global scope controls the shell cannot own because a domain plugin owns the data (the environment picker is contributed by the catalog plugin).
 - `core.shell.topbar.search` (`@checkstack/frontend-api`): The top bar's search entry (the command palette trigger).
 - `dashboard` (`@checkstack/frontend-api`): Core layout slots - no context required
+- `forms.field-renderer` (`@checkstack/frontend-api`): Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher rank).
+- `forms.options-resolver` (`@checkstack/frontend-api`): The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings).
 
 ### [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/)
 
@@ -64,7 +65,6 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `healthcheck.config.ide.node` (`@checkstack/healthcheck-frontend`): Extension slot for adding items to the Health Check Configuration IDE tree
 - `healthcheck.config.ide.panel` (`@checkstack/healthcheck-frontend`): Extension slot for rendering the panel of a Health Check Configuration IDE item
 - `healthcheck.diagram` (`@checkstack/healthcheck-frontend`): Extension slot for custom health check diagrams.
-- `healthcheck.editor.config-options-resolver` (`@checkstack/healthcheck-frontend`): Contribution point for health-check-editor dropdown resolvers.
 - `plugin.healthcheck.config-details` (`@checkstack/healthcheck-common`): Slot for read-only metadata on a health-check configuration's detail/history view.
 - `plugin.healthcheck.run-detail-extras` (`@checkstack/healthcheck-common`): Slot on the run detail panel (single-run view) for other plugins to add per-run actions or context - e.g. tracestream-frontend contributes a "View trace" jump when a collector recorded a `traceId` for the run (use `extractRunTraceIds` from this package to read them).
 
@@ -146,6 +146,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [backend-api](/checkstack/developer-guide/reference/extension-catalog/backend-api/)
 
+- `ai.configRegistryValidator` (`@checkstack/backend-api`): Contribute the validator of a config registry your plugin owns.
 - `cache.backend` (`@checkstack/backend-api`): Register a cache backend (in-memory, Redis, ...) that the cache manager can select.
 - `core.publicHost` (`@checkstack/backend-api`): Register a resolver that maps a custom-domain Host header to a public surface (for example a status page).
 - `core.publicPath` (`@checkstack/backend-api`): Declare a same-origin path prefix whose pages are public and render through the lean public bundle.

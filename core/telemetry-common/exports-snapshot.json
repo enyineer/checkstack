@@ -203,6 +203,7 @@
       "telemetryRoutes": "const",
       "telemetrySettingsPage": "const",
       "telemetrySourceResource": "const",
+      "telemetrySourceTypeRegistry": "const",
       "telemetryTourContribution": "const",
       "toSignalsTabCount": "function",
       "wireLogRecordToNormalized": "function",

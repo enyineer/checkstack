@@ -3,7 +3,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { defineForm, field } from "@checkstack/common";
 
-import { SchemaForm } from "../src/components/DynamicForm";
+import { FormHostProvider, SchemaForm } from "../src/components/DynamicForm";
 
 const meta: Meta = {
   title: "Components/Forms/SchemaForm",
@@ -78,3 +78,33 @@ export const Editing: Story = {
     <Demo initial={{ url: "https://shop.example/health", method: "HEAD", intervalSeconds: 300, timeoutMs: 30_000 }} />
   ),
 };
+
+const webhookForm = defineForm(
+  z.object({
+    url: field.text({ label: "Webhook URL", format: "url" }),
+    signingKey: field.secret({
+      label: "Signing key",
+      allowReference: true,
+      help: { summary: "Pick a stored secret or type a new value." },
+    }),
+  }),
+);
+
+/**
+ * `FormHostProvider` supplies page values to every form below it: here the
+ * stored secret names a secret field can reference.
+ */
+export const WithHostValues: Story = {
+  render: function Render() {
+    const [value, setValue] = useState<Record<string, unknown>>({});
+    return (
+      <FormHostProvider value={HOST}>
+        <div className="max-w-2xl">
+          <SchemaForm form={webhookForm} value={value} onChange={setValue} onSubmit={() => {}} saveBar="static" />
+        </div>
+      </FormHostProvider>
+    );
+  },
+};
+
+const HOST = { secretNames: ["WEBHOOK_SIGNING_KEY", "SLACK_TOKEN"] };

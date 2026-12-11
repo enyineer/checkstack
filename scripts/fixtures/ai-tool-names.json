@@ -138,6 +138,9 @@
     "auth_createTeam": {
       "effect": "mutate"
     },
+    "auth_decideAccountLinkRequests": {
+      "effect": "mutate"
+    },
     "auth_deleteApplication": {
       "effect": "destructive"
     },
@@ -166,6 +169,9 @@
       "effect": "read"
     },
     "auth_getCurrentUserProfile": {
+      "effect": "read"
+    },
+    "auth_getIdentityAuditLog": {
       "effect": "read"
     },
     "auth_getMcpConnectionInfo": {
@@ -207,7 +213,13 @@
     "auth_getUsers": {
       "effect": "read"
     },
+    "auth_listAccountLinkRequests": {
+      "effect": "read"
+    },
     "auth_listMyAccessibleResources": {
+      "effect": "read"
+    },
+    "auth_listMySignInMethods": {
       "effect": "read"
     },
     "auth_listObjectRelations": {
@@ -225,10 +237,16 @@
     "auth_listTeamCreateGrants": {
       "effect": "read"
     },
+    "auth_markEmailVerified": {
+      "effect": "mutate"
+    },
     "auth_myAccessibleTypes": {
       "effect": "read"
     },
     "auth_myManageableTypes": {
+      "effect": "read"
+    },
+    "auth_pickResources": {
       "effect": "read"
     },
     "auth_previewRoleChange": {
@@ -768,6 +786,9 @@
     "incident_getIncidentsForSystem": {
       "effect": "read"
     },
+    "incident_linkProblems": {
+      "effect": "mutate"
+    },
     "incident_list": {
       "effect": "read"
     },
@@ -775,6 +796,9 @@
       "effect": "destructive"
     },
     "incident_resolve": {
+      "effect": "mutate"
+    },
+    "incident_unlinkProblem": {
       "effect": "mutate"
     },
     "incident_update": {
@@ -1617,6 +1641,7 @@
     "auth.createApplication": "auth_createApplication",
     "auth.createCustomRole": "auth_createCustomRole",
     "auth.createTeam": "auth_createTeam",
+    "auth.decideAccountLinkRequests": "auth_decideAccountLinkRequests",
     "auth.deleteApplication": "auth_deleteApplication",
     "auth.deleteRole": "auth_deleteRole",
     "auth.deleteTeam": "auth_deleteTeam",
@@ -1627,6 +1652,7 @@
     "auth.getBindableApplications": "auth_getBindableApplications",
     "auth.getCapabilities": "auth_getCapabilities",
     "auth.getCurrentUserProfile": "auth_getCurrentUserProfile",
+    "auth.getIdentityAuditLog": "auth_getIdentityAuditLog",
     "auth.getMcpConnectionInfo": "auth_getMcpConnectionInfo",
     "auth.getMcpOAuthSettings": "auth_getMcpOAuthSettings",
     "auth.getMyAccessRules": "auth_getMyAccessRules",
@@ -1640,14 +1666,18 @@
     "auth.getTeamCoverage": "auth_getTeamCoverage",
     "auth.getTeams": "auth_getTeams",
     "auth.getUsers": "auth_getUsers",
+    "auth.listAccountLinkRequests": "auth_listAccountLinkRequests",
     "auth.listMyAccessibleResources": "auth_listMyAccessibleResources",
+    "auth.listMySignInMethods": "auth_listMySignInMethods",
     "auth.listObjectRelations": "auth_listObjectRelations",
     "auth.listObjectRelationsBulk": "auth_listObjectRelationsBulk",
     "auth.listPersonalAccessTokens": "auth_listPersonalAccessTokens",
     "auth.listSubjectRelations": "auth_listSubjectRelations",
     "auth.listTeamCreateGrants": "auth_listTeamCreateGrants",
+    "auth.markEmailVerified": "auth_markEmailVerified",
     "auth.myAccessibleTypes": "auth_myAccessibleTypes",
     "auth.myManageableTypes": "auth_myManageableTypes",
+    "auth.pickResources": "auth_pickResources",
     "auth.previewRoleChange": "auth_previewRoleChange",
     "auth.removeRelation": "auth_removeRelation",
     "auth.removeTeamManager": "auth_removeTeamManager",
@@ -1820,9 +1850,11 @@
     "incident.getBulkIncidentUpdates": "incident_getBulkIncidentUpdates",
     "incident.getIncident": "incident_get",
     "incident.getIncidentsForSystem": "incident_getIncidentsForSystem",
+    "incident.linkProblems": "incident_linkProblems",
     "incident.listIncidents": "incident_list",
     "incident.removeLink": "incident_removeLink",
     "incident.resolveIncident": "incident_resolve",
+    "incident.unlinkProblem": "incident_unlinkProblem",
     "incident.updateIncident": "incident_update",
     "incident.updateLink": "incident_updateLink",
     "integration.createConnection": "integration_createConnection",

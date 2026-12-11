@@ -26,6 +26,7 @@
       "integrationAccess": "const",
       "integrationCapabilities": "const",
       "integrationContract": "const",
+      "integrationProviderRegistry": "const",
       "integrationRoutes": "const",
       "integrationSettingsPage": "const",
       "pluginMetadata": "const"
