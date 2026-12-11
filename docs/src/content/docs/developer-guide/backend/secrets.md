@@ -338,7 +338,7 @@ An automation is an editable TREE of steps that are re-ordered, nested and dupli
 
 The legacy GitOps `secrets` table is promoted into the local backend's table without loss: a guarded, idempotent migration copies existing rows (skipping name conflicts) and leaves the gitops table in place. GitOps switches to resolving and managing secrets through the platform's service refs, so there is a single source of truth.
 
-The GitOps secret procedures (`gitops.listSecrets`, `createSecret`, `rotateSecret`, `deleteSecret`, `getSecretUsage`) and the `gitops.secret` access pair were removed. Use the `secrets.*` procedures. A one-time auth migration copied every role grant of `gitops.secret.read` / `gitops.secret.manage` to `secrets.secret.read` / `secrets.secret.manage`, so nobody lost access when the Secrets page moved to Settings > Organization > Secrets. GitOps listens to the `secretsChangedHook` and clears the `lastSyncHash` of every provenance row that references a changed secret, so a rotated secret re-syncs its entities.
+GitOps listens to the `secretsChangedHook` and clears the `lastSyncHash` of every provenance row that references a changed secret, so a rotated secret re-syncs its entities.
 
 ## Team ownership
 

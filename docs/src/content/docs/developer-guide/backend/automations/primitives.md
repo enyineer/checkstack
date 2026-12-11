@@ -466,7 +466,7 @@ actions:
 ```
 
 > [!NOTE]
-> Flapping is now PER-SYSTEM (the aggregated `health` entity), not per-check. Trigger `filter` strings are bare expressions (no `{{ }}` wrapper) - the same grammar as a `choose: when` clause.
+> Flapping is PER-SYSTEM (the aggregated `health` entity), not per-check. Trigger `filter` strings are bare expressions (no `{{ }}` wrapper) - the same grammar as a `choose: when` clause.
 
 ## Conditions
 

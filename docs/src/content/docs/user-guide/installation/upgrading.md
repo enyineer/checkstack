@@ -115,7 +115,7 @@ A quick post-flight check:
 The release that introduces the redesigned navigation moves most pages to a new place and a new address. Nothing is lost and no data changes; only where you find things changes:
 
 - The sidebar has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom, split into **Personal**, **Organization** and **Platform**.
-- The landing page is **Home**, a triage list of what needs attention. The old dashboard is Home's **Dashboard** view.
+- The landing page is **Home**, a triage list of what needs attention. Your home dashboard becomes your first pinned dashboard on Home (see [Pin dashboards to Home](/checkstack/user-guide/concepts/system-dashboards/#pin-dashboards-to-home)).
 - Every old URL redirects to its new address and keeps its query string. Bookmarks, links in stored notifications and emails, and links from other tools keep working. You do not need to change anything for them.
 - Public status pages, public dashboards and sign-in pages keep their addresses. API paths are versioned (`/api/<plugin>/v1/...`) with the unversioned paths as an alias of v1, and some procedures were renamed in 1.0: see [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
 

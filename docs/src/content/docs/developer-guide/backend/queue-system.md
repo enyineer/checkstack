@@ -153,7 +153,7 @@ interface Queue<T = unknown> {
     data: T,
     options?: {
       priority?: number;
-      startDelay?: number;  // Delay before job becomes available (renamed from delaySeconds)
+      startDelay?: number;  // Delay before job becomes available
       jobId?: string;       // For deduplication
     }
   ): Promise<string>;

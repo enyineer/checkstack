@@ -109,8 +109,8 @@ A `wait_until` that is not already satisfied suspends with a durable `kind: "unt
 - The single timeout timer handles the deadline - one job, not a re-check loop. On timeout the run resumes (continue) or fails per `continue_on_timeout` (default `true`).
 - The stalled sweeper applies the timeout policy as a backstop if the timer job is ever lost.
 
-> [!CAUTION]
-> `wait_until` changed from interval polling to reactive wake-on-change. The semantics are preserved (it wakes when the condition becomes true and times out at the deadline), but the `poll_seconds` field is now inert - a wait is no longer re-checked on a timer. The `automation-wait-until` re-check queue and its consumer were removed, along with the sweeper's periodic `until`-lock re-tick.
+> [!NOTE]
+> `wait_until` is reactive: it wakes when the condition becomes true and times out at the deadline. A wait is never re-checked on a timer.
 
 ## Outcome triggers
 
@@ -151,11 +151,9 @@ An outcome trigger with `for:` arms its dwell with `armedStatus = "outcome"` (co
 
 When a target provider reports `membershipChanged` (group members, environment links, team grants), the change travels on the internal `automation.target.membershipChanged` work-queue hook. The claiming pod runs every enabled `first` / `all` outcome trigger through the normal pipeline with a membership source, so a latch follows membership instead of waiting for the next member state change.
 
+### Timers
 
-
-The polling built-in `template` trigger is removed. Its real cases are covered reactively by the `numeric_state` and `state` triggers and conditions over reactive entity state. Re-author any `template` trigger as a `numeric_state` / `state` trigger or condition.
-
-Time-driven timers are NOT polling and are kept: `delay`, the `for:` dwell, `cron` / `interval` triggers, and the wait timeout timer. They fire on a schedule rather than re-evaluating state on an interval.
+There is no polling trigger: state-driven cases use the reactive `numeric_state` and `state` triggers and conditions over reactive entity state. Time-driven timers are not polling: `delay`, the `for:` dwell, `cron` / `interval` triggers, and the wait timeout timer. They fire on a schedule rather than re-evaluating state on an interval.
 
 ## Durability model
 

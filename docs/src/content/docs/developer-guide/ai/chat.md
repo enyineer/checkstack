@@ -197,7 +197,7 @@ tool({
 ```
 
 > [!NOTE]
-> The earlier `modelFamily` calibration note was removed together with the all-caps emphasis it compensated for. The connection setting remains a declaration of intent and does not change the prompt.
+> The connection's `modelFamily` setting is a declaration of intent and does not change the prompt.
 
 ## Off-topic guard
 

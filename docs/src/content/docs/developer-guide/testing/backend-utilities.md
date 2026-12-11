@@ -89,7 +89,7 @@ describe("MyService", () => {
 
 Creates a mock Drizzle database instance with support for the most common query patterns.
 
-**Source**: [`core/test-utils-backend/src/mock-db.ts`](/core/test-utils-backend/src/mock-db.ts)
+**Source**: [`core/test-utils-backend/src/mock-db.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-db.ts)
 
 #### Supported Query Patterns
 
@@ -135,32 +135,28 @@ test("should fetch user from database", async () => {
 });
 ```
 
-#### Customizing Return Values
+#### Returning specific rows
 
-For complex queries, you can override the mock to return specific data:
+The default chains resolve to empty results, which is enough to assert that a query ran. To feed specific rows into the code under test, keep the query behind a small typed function or store and hand the code a fake of it. The test then stays typed end to end; nothing casts the mock:
 
 ```typescript
-import { createMockDb } from "@checkstack/test-utils-backend";
+import { test, expect } from "bun:test";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createUserService, type UserStore } from "./user-service";
 
-test("should return specific user data", async () => {
-  const mockDb = createMockDb();
-  const mockUserData = [{ id: "user-1", name: "Alice", role: "admin" }];
+test("returns the user with their role", async () => {
+  const store: UserStore = {
+    getUserWithRole: async ({ id }) => ({ id, name: "Alice", role: "admin" }),
+  };
+  const service = createUserService({ store, logger: createMockLogger() });
 
-  // Override the select chain to return mock data
-  (mockDb.select as any) = mock(() => ({
-    from: mock(() => ({
-      innerJoin: mock(() => ({
-        where: mock(() => Promise.resolve(mockUserData)),
-      })),
-    })),
-  }));
+  const result = await service.getUserWithRole({ id: "user-1" });
 
-  const service = new UserService(mockDb);
-  const result = await service.getUserWithRole("user-1");
-
-  expect(result).toEqual(mockUserData);
+  expect(result).toEqual({ id: "user-1", name: "Alice", role: "admin" });
 });
 ```
+
+To test the SQL itself, run it against a real database with `withTestDb` in an integration test (`*.it.test.ts`, run under `CHECKSTACK_IT=1`).
 
 #### Module Mocking
 
@@ -183,7 +179,7 @@ import { db } from "./db"; // This is mocked
 
 Creates a mock logger instance with support for all standard logging levels and child logger creation.
 
-**Source**: [`core/test-utils-backend/src/mock-logger.ts`](/core/test-utils-backend/src/mock-logger.ts)
+**Source**: [`core/test-utils-backend/src/mock-logger.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-logger.ts)
 
 #### Basic Usage
 
@@ -246,7 +242,7 @@ import { rootLogger } from "./logger"; // This is mocked
 
 Creates a mock Fetch service for testing HTTP requests and inter-plugin communication.
 
-**Source**: [`core/test-utils-backend/src/mock-fetch.ts`](/core/test-utils-backend/src/mock-fetch.ts)
+**Source**: [`core/test-utils-backend/src/mock-fetch.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-fetch.ts)
 
 #### Basic Usage
 
@@ -297,20 +293,20 @@ await catalogApi.delete("/entities/123");
 
 #### Customizing Responses
 
+`forPlugin` is a typed method, so override it with `spyOn` and return a full plugin client built from the default one:
+
 ```typescript
+import { test, expect, mock, spyOn } from "bun:test";
+import { createMockFetch } from "@checkstack/test-utils-backend";
+
 test("should handle API response", async () => {
   const mockFetch = createMockFetch();
   const mockData = { entities: [{ id: "1", name: "Service A" }] };
 
-  // Override to return specific data
-  (mockFetch.forPlugin as any) = mock(() => ({
-    get: mock(() => 
-      Promise.resolve({ 
-        ok: true, 
-        json: () => Promise.resolve(mockData) 
-      })
-    ),
-  }));
+  spyOn(mockFetch, "forPlugin").mockReturnValue({
+    ...mockFetch.forPlugin("catalog-backend"),
+    get: mock(async () => Response.json(mockData)),
+  });
 
   const service = new IntegrationService(mockFetch);
   const result = await service.getCatalogEntities();
@@ -319,13 +315,15 @@ test("should handle API response", async () => {
 });
 ```
 
+For typed cross-plugin RPC calls, mock the client with `createMockRpcClient` instead (see [Mocking RPC clients](#mocking-rpc-clients)).
+
 ---
 
 ### createMockQueueManager
 
 Creates a mock QueueManager that produces simple in-memory mock queues for testing.
 
-**Source**: [`core/test-utils-backend/src/mock-queue-factory.ts`](/core/test-utils-backend/src/mock-queue-factory.ts)
+**Source**: [`core/test-utils-backend/src/mock-queue-factory.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-queue-factory.ts)
 
 #### Basic Usage
 
@@ -347,8 +345,8 @@ test("should enqueue job", async () => {
 ```typescript
 test("should process queued jobs", async () => {
   const mockQueueManager = createMockQueueManager();
-  const queue = mockQueueManager.getQueue("tasks");
-  const processedJobs: any[] = [];
+  const queue = mockQueueManager.getQueue<{ task: string }>("tasks");
+  const processedJobs: Array<{ task: string }> = [];
 
   // Register consumer
   await queue.consume(async (job) => {
@@ -376,76 +374,50 @@ test("should process queued jobs", async () => {
 
 Creates a complete mock RPC context with all dependencies pre-configured.
 
-**Source**: [`core/test-utils-backend/src/mock-rpc-context.ts`](/core/test-utils-backend/src/mock-rpc-context.ts)
+**Source**: [`core/test-utils-backend/src/mock-rpc-context.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-rpc-context.ts)
 
-#### Basic Usage
+`createMockRpcContext(overrides?: Partial<RpcContext>)` returns a full `RpcContext` (`pluginMetadata`, `db`, `logger`, `fetch`, `auth`, `healthCheckRegistry`, `collectorRegistry`, `queueManager`, `cacheManager`, `user`, `emitHook`, ...). Every service is a mock; `user` defaults to a user holding every rule (`accessRules: ["*"]`) and `auth.check` allows everything. Spread your overrides over it:
 
 ```typescript
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 
-test("should handle RPC request", async () => {
-  const ctx = createMockRpcContext();
-  const result = await myRpcHandler({ ctx, input: { id: "123" } });
-
-  expect(ctx.db.select).toHaveBeenCalled();
-  expect(result).toBeDefined();
+const ctx = createMockRpcContext({
+  user: { type: "user", id: "user-123", accessRules: ["catalog.system.read"] },
 });
 ```
 
-#### Context Properties
+Use it directly for code that takes an `RpcContext`, such as a helper a handler calls.
 
-The mock context includes:
+#### Testing router handlers
 
-```typescript
-interface RpcContext {
-  db: MockDb;                    // Chainable database mock
-  logger: MockLogger;            // Logger with child() support
-  fetch: MockFetch;              // HTTP/inter-plugin requests
-  auth: MockAuth;                // Authentication methods
-  queueManager: MockQueueManager; // Queue management mock
-  user?: User;                   // Optional authenticated user
-}
-```
-
-#### Overriding Properties
-
-You can override specific properties for your test:
+Do not build a context and call a handler by hand: call the procedure with `callRouter` from the same package. It runs the real middleware chain (user type, access rules, `instanceAccess`) on a context built with `createMockRpcContext`, as the principal you choose:
 
 ```typescript
-test("should handle authenticated request", async () => {
-  const ctx = createMockRpcContext({
-    user: { id: "user-123", email: "test@example.com", role: "admin" },
+import { test, expect } from "bun:test";
+import {
+  callRouter,
+  createMockLogger,
+  userPrincipal,
+} from "@checkstack/test-utils-backend";
+import { createUserRouter } from "./router";
+
+test("returns a user", async () => {
+  const router = createUserRouter({
+    store: { getUser: async ({ id }) => ({ id, name: "Alice" }) },
+    logger: createMockLogger(),
   });
 
-  const result = await protectedHandler({ ctx, input: {} });
+  const result = await callRouter({
+    procedure: router.getUser,
+    input: { id: "user-1" },
+    as: userPrincipal({ rules: ["users.user.read"] }),
+  });
 
-  expect(ctx.user?.role).toBe("admin");
-  expect(result).toBeDefined();
+  expect(result).toEqual({ id: "user-1", name: "Alice" });
 });
 ```
 
-#### Testing Router Handlers
-
-```typescript
-import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import { myRouter } from "./router";
-
-test("should handle getUser RPC call", async () => {
-  const ctx = createMockRpcContext();
-  const mockUser = { id: "user-1", name: "Alice" };
-
-  (ctx.db.select as any) = mock(() => ({
-    from: mock(() => ({
-      where: mock(() => Promise.resolve([mockUser])),
-    })),
-  }));
-
-  const caller = myRouter.createCaller(ctx);
-  const result = await caller.getUser({ id: "user-1" });
-
-  expect(result).toEqual(mockUser);
-});
-```
+To build the router through the plugin's own `init`, use `createTestPlugin` (see [Testing a whole plugin](#testing-a-whole-plugin-createtestplugin-and-callrouter)).
 
 ---
 
@@ -469,75 +441,71 @@ describe("UserService", () => {
     expect(mockDb.insert).toHaveBeenCalled();
     expect(mockLogger.info).toHaveBeenCalledWith("User created");
   });
-
-  test("should fetch user by ID", async () => {
-    const mockDb = createMockDb();
-    const mockLogger = createMockLogger();
-    const mockUserData = [{ id: "1", name: "Alice" }];
-
-    (mockDb.select as any) = mock(() => ({
-      from: mock(() => ({
-        where: mock(() => Promise.resolve(mockUserData)),
-      })),
-    }));
-
-    const service = new UserService(mockDb, mockLogger);
-    const result = await service.getUserById("1");
-
-    expect(result).toEqual(mockUserData[0]);
-  });
 });
 ```
 
-### Pattern 2: Testing Routers with Full Context
+### Pattern 2: Testing routers through the middleware
 
 ```typescript
 import { test, expect } from "bun:test";
-import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import {
+  callRouter,
+  callRouterError,
+  createMockDb,
+  createMockLogger,
+  userPrincipal,
+} from "@checkstack/test-utils-backend";
 import { createUserRouter } from "./router";
 
-test("should handle createUser RPC call", async () => {
-  const ctx = createMockRpcContext({
-    user: { id: "admin-1", role: "admin" },
+test("creates a user for a caller holding the manage rule", async () => {
+  const db = createMockDb();
+  const router = createUserRouter({ db, logger: createMockLogger() });
+
+  await callRouter({
+    procedure: router.createUser,
+    input: { name: "Bob", email: "bob@example.com" },
+    as: userPrincipal({ rules: ["users.user.manage"] }),
   });
 
-  const router = createUserRouter();
-  const caller = router.createCaller(ctx);
+  expect(db.insert).toHaveBeenCalled();
+});
 
-  await caller.createUser({ name: "Bob", email: "bob@example.com" });
+test("refuses a caller without the rule", async () => {
+  const router = createUserRouter({ db: createMockDb(), logger: createMockLogger() });
 
-  expect(ctx.db.insert).toHaveBeenCalled();
-  expect(ctx.logger.info).toHaveBeenCalled();
+  const error = await callRouterError({
+    procedure: router.createUser,
+    input: { name: "Bob", email: "bob@example.com" },
+    as: userPrincipal({ rules: [] }),
+  });
+
+  expect(error).toMatchObject({ code: "FORBIDDEN" });
 });
 ```
 
 ### Pattern 3: Testing Inter-Plugin Communication
 
+Cross-plugin calls go through typed RPC clients; mock them with `createMockRpcClient` and `mockApi`:
+
 ```typescript
-import { test, expect } from "bun:test";
-import { createMockFetch } from "@checkstack/test-utils-backend";
-import { CatalogIntegration } from "./catalog-integration";
+import { test, expect, mock } from "bun:test";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { CatalogApi } from "@checkstack/catalog-common";
+import { createCatalogIntegration } from "./catalog-integration";
 
-test("should fetch entities from catalog plugin", async () => {
-  const mockFetch = createMockFetch();
-  const mockEntities = [{ id: "1", name: "Service A" }];
+test("reads a system from the catalog plugin", async () => {
+  const getSystem = mock(async () => system);
+  const rpcClient = createMockRpcClient([mockApi(CatalogApi, { getSystem })]);
 
-  (mockFetch.forPlugin as any) = mock(() => ({
-    get: mock(() => 
-      Promise.resolve({ 
-        ok: true, 
-        json: () => Promise.resolve({ entities: mockEntities }) 
-      })
-    ),
-  }));
+  const integration = createCatalogIntegration({ rpcClient });
+  const result = await integration.describeSystem({ systemId: system.id });
 
-  const integration = new CatalogIntegration(mockFetch);
-  const result = await integration.getEntities();
-
-  expect(mockFetch.forPlugin).toHaveBeenCalledWith("catalog-backend");
-  expect(result.entities).toEqual(mockEntities);
+  expect(getSystem).toHaveBeenCalled();
+  expect(result.name).toBe(system.name);
 });
 ```
+
+`system` stands for a fixture typed from the catalog's system schema.
 
 ### Pattern 4: Testing Queue Consumers
 
@@ -551,8 +519,8 @@ test("should process email jobs", async () => {
   const mockLogger = createMockLogger();
   const worker = new EmailWorker(mockQueueManager, mockLogger);
 
-  const queue = mockQueueManager.getQueue("emails");
-  const sentEmails: any[] = [];
+  const queue = mockQueueManager.getQueue<{ to: string; subject: string }>("emails");
+  const sentEmails: Array<{ to: string; subject: string }> = [];
 
   await queue.consume(async (job) => {
     sentEmails.push(job.data);
@@ -642,18 +610,9 @@ mock.module("./db", () => createMockDbModule());
 import { myServiceThatImportsDb } from "./my-service";
 ```
 
-### 4. Customize Mocks Only When Necessary
+### 4. Fake your own seams, not Drizzle chains
 
-Start with the default mock and override only when you need specific behavior:
-
-```typescript
-const mockDb = createMockDb();
-
-// Override only the specific method you need
-(mockDb.select as any) = mock(() => ({
-  from: mock(() => Promise.resolve([{ id: "1", name: "Test" }])),
-}));
-```
+Start with the default mocks and assert on calls. When the code needs specific data, inject a typed fake of your own store or client (see [Returning specific rows](#returning-specific-rows)) rather than rebuilding a query chain.
 
 ### 5. Test Asynchronous Operations Properly
 
@@ -670,14 +629,9 @@ test("should process async operation", async () => {
 });
 ```
 
-### 6. Use Type Assertions for Complex Overrides
+### 6. Never cast a mock
 
-When TypeScript complains about mock overrides:
-
-```typescript
-// Use 'as any' for type assertion when overriding
-(mockDb.select as any) = mock(() => customBehavior);
-```
+Do not silence a type error with `as any` or a cast to an erased type: the error usually means the fake no longer matches the real shape. Type the fake from the real interface (`const store: UserStore = { ... }`), use `spyOn(object, "method").mockReturnValue(...)` with a value of the method's return type, or use the typed builders (`mockApi`, `mockClient`).
 
 ---
 
@@ -713,31 +667,20 @@ import { MyClass } from "./my-class"; // Not from index
 
 ### "Mock not being called as expected"
 
-**Problem**: The mock was overridden incorrectly.
+**Problem**: The code under test does not reach the mock you assert on.
 
-**Solution**: Check that you're overriding the right method in the chain:
-
-```typescript
-// Verify which method you need to override
-(mockDb.select as any) = mock(() => ({
-  from: mock(() => ({
-    where: mock(() => Promise.resolve([expectedData])),
-  })),
-}));
-```
+**Solution**: Check that the code receives the instance you created (constructor or factory argument, or `createTestPlugin({ database })`), and that you `await` the call before asserting.
 
 ### "Type error when using createMockRpcContext"
 
-**Problem**: TypeScript can't infer the correct types.
+**Problem**: An override does not match `RpcContext`.
 
-**Solution**: Use type assertions or provide explicit overrides:
+**Solution**: Pass a value of the real type. A user is a discriminated union on `type`:
 
 ```typescript
-import { RpcContext } from "@checkstack/backend-api";
-
 const ctx = createMockRpcContext({
-  user: { id: "1", email: "test@example.com" } as any,
-}) as RpcContext;
+  user: { type: "user", id: "1", accessRules: [] },
+});
 ```
 
 ### "Queue consumer not being called"
@@ -747,7 +690,8 @@ const ctx = createMockRpcContext({
 **Solution**: Remember that `createMockQueueManager` executes consumers immediately when jobs are enqueued:
 
 ```typescript
-const results: any[] = [];
+const queue = mockQueueManager.getQueue<{ data: string }>("test");
+const results: Array<{ data: string }> = [];
 
 // Register consumer first
 await queue.consume(async (job) => {
@@ -776,11 +720,11 @@ The Checkstack backend test utilities provide:
 Always use these utilities from their dedicated package (`@checkstack/test-utils-backend`) to ensure clean, maintainable, and reliable tests.
 
 For reference implementations, see:
-- [`createMockDb`](/core/test-utils-backend/src/mock-db.ts)
-- [`createMockLogger`](/core/test-utils-backend/src/mock-logger.ts)
-- [`createMockFetch`](/core/test-utils-backend/src/mock-fetch.ts)
-- [`createMockQueueManager`](/core/test-utils-backend/src/mock-queue-factory.ts)
-- [`createMockRpcContext`](/core/test-utils-backend/src/mock-rpc-context.ts)
+- [`createMockDb`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-db.ts)
+- [`createMockLogger`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-logger.ts)
+- [`createMockFetch`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-fetch.ts)
+- [`createMockQueueManager`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-queue-factory.ts)
+- [`createMockRpcContext`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-rpc-context.ts)
 
 ## Mocking RPC clients
 

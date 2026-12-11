@@ -5,9 +5,6 @@ description: "The auto-generated metric tile grid, the @checkstack/ui chart prim
 
 Health check charts are generated automatically from the chart annotations on a strategy or collector result schema, and rendered with the shared chart kit in `@checkstack/ui`. This page covers the auto tile grid the platform builds for every check, the primitives you can reuse, and the diagram slot for shipping a strategy-specific visualization.
 
-> [!NOTE]
-> The earlier Recharts-based auto-chart renderers have been removed. All health check visualizations now render through the token-driven SVG primitives in `@checkstack/ui`. If you maintained a custom diagram that imported `recharts`, migrate it to those primitives.
-
 ## The auto tile grid
 
 Every check gets an auto-generated visualization with no per-strategy code: `AutoChartGrid` reads the strategy's aggregated result schema, extracts the chart annotations (`x-chart-*`), and renders one compact tile per annotated field. Fields are grouped by collector instance, and each group is a prioritized two-up grid (single column on mobile).
@@ -155,32 +152,29 @@ type TypedAggregatedBucket<TAggregatedResult> = AggregatedBucketBase & {
 
 ### Register a diagram extension
 
-Create a pre-typed helper once in your strategy's common package, then register a single aggregated component in the frontend package.
-
-```ts
-// @checkstack/healthcheck-http-common/src/slots.ts
-import { createDiagramExtensionFactory } from "@checkstack/healthcheck-frontend";
-import { httpCheckMetadata } from "./plugin-metadata";
-import type { HttpAggregatedResult } from "./types";
-
-export const createHttpDiagramExtension =
-  createDiagramExtensionFactory<HttpAggregatedResult>(httpCheckMetadata);
-```
+Create a pre-typed helper with `createDiagramExtensionFactory` in your strategy's FRONTEND package and register one aggregated component with it. The factory comes from `@checkstack/healthcheck-frontend`, so it never belongs in a `*-common` package (a `*-common` package must not depend on a frontend). Keep only the metadata and the result types in the common package. The names below are placeholders for your own plugin:
 
 ```tsx
-// @checkstack/healthcheck-http-frontend/src/index.tsx
+// @checkstack/healthcheck-myproto-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { createHttpDiagramExtension } from "@checkstack/healthcheck-http-common";
-import { HttpStatusDistribution } from "./charts/HttpStatusDistribution";
+import { createDiagramExtensionFactory } from "@checkstack/healthcheck-frontend";
+import {
+  pluginMetadata,
+  type MyProtoAggregatedResult,
+} from "@checkstack/healthcheck-myproto-common";
+import { MyProtoStatusDistribution } from "./charts/MyProtoStatusDistribution";
 
-const httpStatusDiagram = createHttpDiagramExtension({
-  id: "http-check.status-distribution",
-  component: HttpStatusDistribution,
+const createMyProtoDiagramExtension =
+  createDiagramExtensionFactory<MyProtoAggregatedResult>(pluginMetadata);
+
+const statusDiagram = createMyProtoDiagramExtension({
+  id: "healthcheck-myproto.status-distribution",
+  component: MyProtoStatusDistribution,
 });
 
 export default createFrontendPlugin({
-  name: "healthcheck-http-frontend",
-  extensions: [httpStatusDiagram],
+  metadata: pluginMetadata,
+  extensions: [statusDiagram],
 });
 ```
 

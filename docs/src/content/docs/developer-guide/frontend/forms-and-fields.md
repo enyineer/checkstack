@@ -205,7 +205,7 @@ ext.metadata(OptionsResolverSlot, {
 - Call procedures the field's editors can reach (`instanceAccess: { by: "type" }` for an editor helper), so the list fills for team-scoped managers too.
 
 > [!NOTE]
-> `AutomationOptionsResolverSlot` and `HealthCheckConfigOptionsResolverSlot` are removed. Entity ids moved to `field.resource`, every other list to `OptionsResolverSlot`. Integration providers keep their connection-scoped option ids (`connectionOptions`, `projectOptions`, ...), which the automation editor resolves on the server.
+> Integration providers have their own connection-scoped option ids (`connectionOptions`, `projectOptions`, ...), which the automation editor resolves on the server.
 
 ## Custom field kinds and renderers
 

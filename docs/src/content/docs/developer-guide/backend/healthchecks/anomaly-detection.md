@@ -66,7 +66,7 @@ Spikes and drifts on the same metric are tracked independently (`kind = 'spike'`
 
 ## 2. The `x-anomaly-*` Schema Annotations
 
-Every chartable health-result field **must** declare its anomaly behaviour. The type system enforces this - see the discriminated union `HealthResultMeta` in [core/common/src/chart-types.ts](../../core/common/src/chart-types.ts).
+Every chartable health-result field **must** declare its anomaly behaviour. The type system enforces this - see the discriminated union `HealthResultMeta` in [core/common/src/chart-types.ts](https://github.com/enyineer/checkstack/blob/main/core/common/src/chart-types.ts).
 
 ### 2.1 Authoring Result Schemas
 
@@ -131,7 +131,7 @@ type HealthResultMeta =
   | NonChartMeta;              // No x-chart-type — anomaly detection N/A
 ```
 
-> **Removed in Phase 1**: an earlier draft auto-inferred `direction` from `x-chart-type` + `x-chart-unit`. This caused silent surprises when guesses were wrong, so the inference module was deleted. Plugin authors now declare direction explicitly. Missing annotations are a compile error, not a silent default.
+> Plugin authors declare `direction` explicitly; it is never inferred from `x-chart-type` or `x-chart-unit`. Missing annotations are a compile error, not a silent default.
 
 ### 2.4 Direction Semantics
 
@@ -145,7 +145,7 @@ type HealthResultMeta =
 For `dominance`, the engine tracks the most-common value and the ratio at which it occurs. It only alerts when:
 
 1. The current value differs from the historical dominant value, **and**
-2. The historical dominant ratio exceeds the threshold floor (default `0.9`, scaled by sensitivity - see [core/anomaly-common/src/engine/thresholds.ts](../../core/anomaly-common/src/engine/thresholds.ts)).
+2. The historical dominant ratio exceeds the threshold floor (default `0.9`, scaled by sensitivity - see [core/anomaly-common/src/engine/thresholds.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/thresholds.ts)).
 
 This prevents false positives on fields that legitimately alternate between states.
 
@@ -274,7 +274,7 @@ internalCounter: healthResultNumber({
 
 ## 4. Override Model
 
-Configuration is field-only. The runtime uses [resolveEffectiveConfig](../../core/anomaly-common/src/engine/config.ts) to compute the final values for each field.
+Configuration is field-only. The runtime uses [resolveEffectiveConfig](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/config.ts) to compute the final values for each field.
 
 **Resolution precedence (highest to lowest):**
 
@@ -327,7 +327,7 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
 
 ### 5.1 Storage Model
 
-`anomalies` table ([core/anomaly-backend/src/schema.ts](../../core/anomaly-backend/src/schema.ts)) - at most one open row per `(systemId, configurationId, environmentId, fieldPath, kind)`. Spike and drift on the same metric are independent rows, and so are two environments of the same check (see [5.7](#57-per-environment-scoping)).
+`anomalies` table ([core/anomaly-backend/src/schema.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/schema.ts)) - at most one open row per `(systemId, configurationId, environmentId, fieldPath, kind)`. Spike and drift on the same metric are independent rows, and so are two environments of the same check (see [5.7](#57-per-environment-scoping)).
 
 | Column | Description |
 |---|---|
@@ -396,14 +396,14 @@ The engine refuses to evaluate a field until the baseline has at least **24 samp
 
 ### 5.5 Self-resolution (new normal)
 
-A confirmed anomaly used to be able to stay stuck indefinitely when the metric settled at a *new* level that became the real normal (the classic "broken, then fixed at a clearly different value" case): every fresh sample was still anomalous against the stale baseline, so the baseline-relative recovery branch never ran, and the row only cleared once the slow hourly analyzer dragged the mean across - hours to days later.
+Without an escape hatch, a confirmed anomaly could stay stuck indefinitely when the metric settled at a *new* level that became the real normal (the classic "broken, then fixed at a clearly different value" case): every fresh sample was still anomalous against the stale baseline, so the baseline-relative recovery branch never ran, and the row only cleared once the slow hourly analyzer dragged the mean across - hours to days later.
 
-Both detectors now carry a baseline-independent escape hatch:
+Both detectors therefore carry a baseline-independent escape hatch:
 
-- **Spike** ([detector.ts](../../core/anomaly-backend/src/detector.ts)): each healthy sample for a confirmed anomaly is appended to a rolling window stored on the row's `metadata.recentSamples`. Once `STABLE_RESOLUTION_RUN_COUNT` (5) consecutive samples sit inside a relative band of each other (`STABLE_RESOLUTION_RELATIVE_BAND`, 10%), the row self-resolves to `recovered` - even while still anomalous against the old baseline.
-- **Drift** ([drift-evaluator.ts](../../core/anomaly-backend/src/drift-evaluator.ts)): the slope-based detector keeps reporting drift while the 7-day window straddles both regimes. When the *projected change relative to the new mean* goes flat for `STABLE_DRIFT_RESOLUTION_RUN_COUNT` (2) consecutive analyzer runs (tracked via `metadata.stableDriftRunCount`), the row self-resolves.
+- **Spike** ([detector.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/detector.ts)): each healthy sample for a confirmed anomaly is appended to a rolling window stored on the row's `metadata.recentSamples`. Once `STABLE_RESOLUTION_RUN_COUNT` (5) consecutive samples sit inside a relative band of each other (`STABLE_RESOLUTION_RELATIVE_BAND`, 10%), the row self-resolves to `recovered` - even while still anomalous against the old baseline.
+- **Drift** ([drift-evaluator.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/drift-evaluator.ts)): the slope-based detector keeps reporting drift while the 7-day window straddles both regimes. When the *projected change relative to the new mean* goes flat for `STABLE_DRIFT_RESOLUTION_RUN_COUNT` (2) consecutive analyzer runs (tracked via `metadata.stableDriftRunCount`), the row self-resolves.
 
-The constants live in [engine/self-resolution.ts](../../core/anomaly-common/src/engine/self-resolution.ts). The original baseline-relative recovery path is unchanged and still fires first when applicable. The rolling counters live on the shared `anomalies` row (Postgres), so they survive across whichever pod claims the work.
+The constants live in [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts). The original baseline-relative recovery path is unchanged and still fires first when applicable. The rolling counters live on the shared `anomalies` row (Postgres), so they survive across whichever pod claims the work.
 
 ### 5.6 Global suppression
 
@@ -436,7 +436,7 @@ Drift is a property of the windowed baseline, not of any single observation. The
 
 1. Computes `mean`, `stdDev`, `trendSlope`, and `dominantValue/Ratio` for each monitored field.
 2. Persists baselines to `anomaly_baselines` and updates the cache.
-3. Calls [detectDrift](../../core/anomaly-common/src/engine/drift.ts) on each numeric field with a fresh baseline.
+3. Calls [detectDrift](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/drift.ts) on each numeric field with a fresh baseline.
 
 The drift trigger is:
 
@@ -471,7 +471,7 @@ To make drift detection more conservative for a noisy metric:
 
 ## 7. Signals
 
-The anomaly plugin broadcasts three signals on the platform signal bus ([core/anomaly-common/src/index.ts](../../core/anomaly-common/src/index.ts)). Frontend or backend code can subscribe to these for live updates.
+The anomaly plugin broadcasts three signals on the platform signal bus ([core/anomaly-common/src/index.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/index.ts)). Frontend or backend code can subscribe to these for live updates.
 
 | Signal | Payload | When |
 |---|---|---|
@@ -485,18 +485,20 @@ The dashboard feed and chart range bands subscribe to these to update without a 
 
 ## 8. Notifications
 
-Anomaly notifications are dispatched through the shared notification sidecar ([core/anomaly-backend/src/notification.ts](../../core/anomaly-backend/src/notification.ts)). Plugin authors don't need to wire anything - confirmed and recovered transitions automatically fire the appropriate notification.
+Anomalies notify through the problems engine. The detectors report each confirm and recover edge to the `anomaly.metric-anomaly` problem kind ([core/anomaly-common/src/problems.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/problems.ts)), keyed by system, environment, configuration, field and anomaly kind (`spike` or `drift`). The plugin registers that kind with a `notify` callback ([core/anomaly-backend/src/problems.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/problems.ts)), so the problems engine decides when to send an alert (open, recovered, flapping, still open) and the callback only builds the message. Plugin authors don't need to wire anything. See [Problems](/checkstack/developer-guide/backend/problems/) for the engine.
 
-| Action | Importance |
+| Edge reported | Problem condition |
 |---|---|
-| `confirmed` (spike) | `warning` |
-| `drift_confirmed` | `warning` |
-| `recovered` | `info` (Good news) |
-| `drift_recovered` | `info` |
+| `confirmed` (spike) | `bad` (opens the problem) |
+| `drift_confirmed` | `bad` |
+| `recovered` | `clear` (recovers the problem) |
+| `drift_recovered` | `clear` |
+
+Suppressing a confirmed anomaly also clears its problem, and un-suppressing opens it again. The alert sent for an open, flapping or still-open problem has importance `warning`; the recovery alert has importance `info`.
 
 ### 8.1 Follow model
 
-Anomaly notifications use their own alert type, `anomaly.anomalies`, about the system (`catalog.system`). Users who follow the system (or one of its groups, or everything) for anomaly detection receive them, so a user can opt out of anomaly noise without losing incident or health alerts for the same system. The alert type replaces the pre-1.0 `anomaly.system` and `anomaly.group` subscription specs: on first registration every subscriber of those groups became a follow of the same system or group for `anomaly.anomalies`. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
+Anomaly notifications use their own alert type, `anomaly.anomalies`, about the system (`catalog.system`). Users who follow the system (or one of its groups, or everything) for anomaly detection receive them, so a user can opt out of anomaly noise without losing incident or health alerts for the same system. The alert type replaces the pre-1.0 `anomaly.system` and `anomaly.group` subscription specs (`replacesSpecLocalIds`): on first registration every subscriber of those groups became a follow of the same system or group for `anomaly.anomalies`. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
 
 ### 8.2 Per-field and per-system mute
 
@@ -589,16 +591,16 @@ The statistical core lives in `core/anomaly-common` and has zero database/cache 
 
 | Function | File | Purpose |
 |---|---|---|
-| `computeMean` / `computeStdDev` | [engine/baseline.ts](../../core/anomaly-common/src/engine/baseline.ts) | Aggregate statistics. |
-| `computeLinearRegressionSlope` | [engine/baseline.ts](../../core/anomaly-common/src/engine/baseline.ts) | Slope used by drift evaluator. |
-| `computeDominance` | [engine/baseline.ts](../../core/anomaly-common/src/engine/baseline.ts) | Mode + ratio for categorical fields. |
-| `computeThresholds` / `isAnomalous` | [engine/thresholds.ts](../../core/anomaly-common/src/engine/thresholds.ts) | Spike trigger math. |
-| `isCategoricalAnomalous` | [engine/thresholds.ts](../../core/anomaly-common/src/engine/thresholds.ts) | Dominance trigger math. |
-| `detectDrift` | [engine/drift.ts](../../core/anomaly-common/src/engine/drift.ts) | Drift trigger math. |
-| `resolveEffectiveConfig` | [engine/config.ts](../../core/anomaly-common/src/engine/config.ts) | Three-layer override resolution. |
-| `hasSettledAtNewLevel` / `appendRecentSample` | [engine/self-resolution.ts](../../core/anomaly-common/src/engine/self-resolution.ts) | Spike self-resolution: rolling window + tight-band test. |
-| `isDriftFlatRelative` | [engine/self-resolution.ts](../../core/anomaly-common/src/engine/self-resolution.ts) | Drift self-resolution: flat-relative-slope test. |
-| `hasChangedSinceSuppression` | [engine/self-resolution.ts](../../core/anomaly-common/src/engine/self-resolution.ts) | Auto-unsuppress: relative-move test. |
+| `computeMean` / `computeStdDev` | [engine/baseline.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/baseline.ts) | Aggregate statistics. |
+| `computeLinearRegressionSlope` | [engine/baseline.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/baseline.ts) | Slope used by drift evaluator. |
+| `computeDominance` | [engine/baseline.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/baseline.ts) | Mode + ratio for categorical fields. |
+| `computeThresholds` / `isAnomalous` | [engine/thresholds.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/thresholds.ts) | Spike trigger math. |
+| `isCategoricalAnomalous` | [engine/thresholds.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/thresholds.ts) | Dominance trigger math. |
+| `detectDrift` | [engine/drift.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/drift.ts) | Drift trigger math. |
+| `resolveEffectiveConfig` | [engine/config.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/config.ts) | Three-layer override resolution. |
+| `hasSettledAtNewLevel` / `appendRecentSample` | [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts) | Spike self-resolution: rolling window + tight-band test. |
+| `isDriftFlatRelative` | [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts) | Drift self-resolution: flat-relative-slope test. |
+| `hasChangedSinceSuppression` | [engine/self-resolution.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-common/src/engine/self-resolution.ts) | Auto-unsuppress: relative-move test. |
 
 These are deterministic, side-effect-free functions - ideal for unit tests.
 
@@ -609,7 +611,7 @@ These are deterministic, side-effect-free functions - ideal for unit tests.
 | Phase | Status | Scope |
 |---|---|---|
 | Pre-req | ✅ Shipped | [Cache System](/checkstack/developer-guide/backend/cache-system/) abstraction + Infrastructure Configuration UI. |
-| Phase 1 | ✅ Shipped | Spike/drop detection with confirmation window, field-level overrides, range bands on charts, system anomaly badge + feed widget, sidecar notifications. |
+| Phase 1 | ✅ Shipped | Spike/drop detection with confirmation window, field-level overrides, range bands on charts, system anomaly badge + feed widget, notifications through the problems engine. |
 | Phase 2 | ✅ Shipped | Trend drift detection in the background analyzer (`kind = 'drift'` rows), drift confirmation across consecutive analyzer runs, trend-line overlay on `AutoChartGrid` charts. |
 | Phase 3 | ❌ Dropped | Cross-metric correlation - investigated 2026-04-29 and dropped (cost/value did not justify the work; schema is forward-compatible if revived). |
 | Phase 4 | 🚧 In progress | This document and supporting developer docs. |

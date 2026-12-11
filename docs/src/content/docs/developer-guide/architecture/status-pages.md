@@ -213,7 +213,7 @@ Each is `POST` (array input), keyed by the resource id, and gated with the `reco
 
 ### Per-item detail pages: `resolveDetail`
 
-The summary block a widget renders is deliberately lean: an event-feed widget caps each item's update timeline to the block's `maxUpdates` and omits long-form fields (an incident/maintenance `description`). A widget that has a dedicated per-item **detail page** (e.g. `/status/<slug>/incident/<id>`) implements the OPTIONAL `resolveDetail` to return that ONE item with ALL its public updates (no cap) and its description:
+The summary block a widget renders is deliberately lean: an event-feed widget caps each item's update timeline to the block's `maxUpdates` and omits long-form fields (an incident/maintenance `description`). A widget that has a dedicated per-item **detail page** (e.g. `/statuspage/view/<slug>/incident/<id>`) implements the OPTIONAL `resolveDetail` to return that ONE item with ALL its public updates (no cap) and its description:
 
 ```ts
 resolveDetail: async ({ id, config, ctx }) => {
@@ -306,7 +306,7 @@ Pass the LOCAL id and your plugin metadata; the qualified id (`${pluginId}.laten
 > [!IMPORTANT]
 > A renderer MUST be a PURE, prop-only component: it receives the resolved DTO and has no RPC client or `fetch`. That is what keeps third-party widgets unable to leak - a renderer can only draw the DTO it is handed.
 
-Plugin-contributed renderers load on the admin builder preview. The public status page - whether on a **custom domain** OR the same-origin **`/status/<slug>`** path - is rendered by the lean public bundle, which loads NO plugins; it loads a widget's renderer on demand as a Module Federation remote. Declare the renderer's frontend package as `rendererRemote` on the backend widget type so the page knows which remote to fetch:
+Plugin-contributed renderers load on the admin builder preview. The public status page - whether on a **custom domain** OR the same-origin **`/statuspage/view/<slug>`** path - is rendered by the lean public bundle, which loads NO plugins; it loads a widget's renderer on demand as a Module Federation remote. Declare the renderer's frontend package as `rendererRemote` on the backend widget type so the page knows which remote to fetch:
 
 ```ts
 const latency = defineWidgetType({
@@ -428,4 +428,4 @@ const { pages } = await statusPageClient.listSystemReferences({ systemId });
 
 ## Phases
 
-Phase 1 shipped the secure core, the admin builder, and the public page as a no-access-rule route at `/status/<slug>`. Custom domains (with a separate public bundle, edge-delegated TLS, and on-demand loading of third-party widget renderers) now ship too (see [Custom domains](#custom-domains)), as does pluggable widget rendering (see [Contributing a widget type](#contributing-a-widget-type)). Anonymous email subscriptions now ship too, with per-subscription category + system scope (see [Anonymous email subscriptions](#anonymous-email-subscriptions)). Drag-to-reorder, live-data preview, and the rest of distribution (embeds, SVG badges, RSS) are the next phases. The data-isolation guarantee is server-enforced and holds regardless of how the public page is bundled or hosted.
+Phase 1 shipped the secure core, the admin builder, and the public page as a no-access-rule route at `/statuspage/view/<slug>`. Custom domains (with a separate public bundle, edge-delegated TLS, and on-demand loading of third-party widget renderers) now ship too (see [Custom domains](#custom-domains)), as does pluggable widget rendering (see [Contributing a widget type](#contributing-a-widget-type)). Anonymous email subscriptions now ship too, with per-subscription category + system scope (see [Anonymous email subscriptions](#anonymous-email-subscriptions)). Drag-to-reorder, live-data preview, and the rest of distribution (embeds, SVG badges, RSS) are the next phases. The data-isolation guarantee is server-enforced and holds regardless of how the public page is bundled or hosted.

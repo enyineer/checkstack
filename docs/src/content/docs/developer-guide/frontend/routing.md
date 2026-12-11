@@ -7,7 +7,7 @@ A frontend plugin's routes are data: a `*-common` package declares every path on
 
 ## Define routes in the common package
 
-`createRoutes(pluginId, routes, options?)` takes a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required, so the bare path string form no longer exists:
+`createRoutes(pluginId, routes, options?)` takes a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required:
 
 ```ts
 // your-plugin-common/src/routes.ts

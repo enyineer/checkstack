@@ -217,7 +217,7 @@ const { data } = client.getIssues.useQuery(
 
 ## Home preferences
 
-The triage scope is saved per user, so it follows the user across browsers and the badge and favicon agree on every device. Home has no saved view: it stacks every `HomeSectionSlot` section, so the former `view` field, `HomeViewIdSchema` and the `triage_home_preferences.view` column are gone.
+The triage scope is saved per user, so it follows the user across browsers and the badge and favicon agree on every device. Home has no saved view: it stacks every `HomeSectionSlot` section.
 
 ```ts
 // getHomePreferences (query) and setHomePreferences (mutation)
@@ -322,7 +322,3 @@ A wall link has a `view` (`home` or `dashboard`). Triage owns the token, expiry,
 - Wall links live in `triage_wall_links`. The per-link rate-limit window and `last_used_at` are updated in ONE atomic `UPDATE ... RETURNING` on that row, so the limit holds across every pod.
 - Heartbeat strips are cached on the shared platform cache by healthcheck-backend (30 s, evicted with the system's status cache).
 - The source registry and the 1 s signal debounce are pod-local, but they are derived at boot or pure timing, never a source of truth.
-
-## Removed: legacy signal contributors
-
-BREAKING: ai-backend's `systemSignalsExtensionPoint`, `SystemSignalsContributor` and `createGatedSystemSignalsContributor` were removed, and triage no longer registers an adapter for them (`draftsFromLegacyMap` and the per-principal read path are gone). Contribute a `TriageIssueSource` instead. `signalToDraft` stays for plugins that map a shared signal deriver to drafts.

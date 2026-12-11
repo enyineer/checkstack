@@ -233,39 +233,21 @@ a live upgrade refreshes the injected libs.
 
 The editor bundle declares only the subpath module names
 (`@checkstack/sdk/healthcheck`, `@checkstack/sdk/integration`, and the root
-`@checkstack/sdk`). An old bare-name import (`@checkstack/healthcheck`,
-`@checkstack/integration`) now shows an unresolved-module error in the editor,
-surfacing the migration.
+`@checkstack/sdk`).
 
-## BREAKING migration from bare-name imports
+## Importing the script helpers
 
-Before the `@checkstack/sdk` package was introduced, scripts imported helpers
-using virtual bare-name modules:
+Scripts import the helpers from the `@checkstack/sdk` subpaths:
 
 ```ts
-// Old - no longer works.
-import { defineHealthCheck } from "@checkstack/healthcheck";
-import { defineIntegration } from "@checkstack/integration";
-```
-
-These bare names were hand-rolled ambient declarations injected into Monaco.
-They are no longer declared anywhere - the editor now errors on them. Update
-existing scripts to the `@checkstack/sdk` subpath form:
-
-```ts
-// New - use the published subpath.
 import { defineHealthCheck } from "@checkstack/sdk/healthcheck";
 import { defineIntegration } from "@checkstack/sdk/integration";
 ```
 
-The helper names (`defineHealthCheck`, `defineIntegration`) and their runtime
-behaviour are unchanged - only the module specifier moves. Scripts that do not
-import the helper at all (using the global form instead) need no change.
-
 > [!NOTE]
-> In-app scripts that use the global helper form (`export default
-> defineHealthCheck({ ... })` with no import statement) continue to work
-> unchanged. The editor starters use this form.
+> In-app scripts can also use the global helper form (`export default
+> defineHealthCheck({ ... })` with no import statement). The editor declares
+> `defineHealthCheck` and `defineIntegration` as globals, so both forms type-check.
 
 ## CI guard - SDK drift detection
 

@@ -20,9 +20,7 @@ that catches new effects that forget this.
   [Theming](/checkstack/developer-guide/frontend/theming/).
 - The operating system reports `prefers-reduced-motion: reduce`.
 
-There is no automatic hardware detection. Earlier versions measured the frame
-rate on first load and silently switched to "low power"; that probe is gone.
-The flag keeps its `isLowPower` name so existing consumers need no change.
+There is no automatic hardware detection.
 
 ```tsx
 const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
@@ -35,10 +33,9 @@ const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
 
 ## What is left to degrade after Porcelain
 
-The Porcelain redesign removed the heaviest effects outright rather than
-gating them: the aurora background layer, glass `backdrop-blur` panels, glow
-shadows, gradient fills and the radial gauge are gone, and overlay scrims are
-a plain `bg-ink/40` with no blur. The status primitives (`StatusGlyph`,
+The Porcelain design has no heavy effects to gate: there is no aurora
+background layer, no glass `backdrop-blur` panel, no glow shadow, gradient fill
+or radial gauge, and overlay scrims are a plain `bg-ink/40` with no blur. The status primitives (`StatusGlyph`,
 `StatusBadge`, `HeartbeatStrip`, `SloScale`, `CountPill`,
 `FreshnessIndicator`) are static by design: no pulse, no spin, no
 interpolation, so they need no fallback.

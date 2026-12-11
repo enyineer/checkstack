@@ -196,7 +196,7 @@ echo "environment: ${CHECKSTACK_ENV_NAME} (id: ${CHECKSTACK_ENV_ID})"
 **Inline TypeScript/JavaScript** scripts read `globalThis.context.environment`:
 
 ```ts
-import { defineHealthCheck } from "@checkstack/healthcheck";
+import { defineHealthCheck } from "@checkstack/sdk/healthcheck";
 
 const baseUrl = context.environment?.fields.baseUrl ?? "http://localhost";
 export default defineHealthCheck({

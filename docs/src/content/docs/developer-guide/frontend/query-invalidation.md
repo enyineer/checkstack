@@ -203,8 +203,8 @@ const { data } = client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta
 
 ### Coalescing is per resource
 
-Invalidations are still coalesced through a 300ms trailing debounce, but the
-coalesce bucket is now keyed on `pluginId` + `resourceId`. A burst for stream A
+Invalidations are coalesced through a 300ms trailing debounce, and the
+coalesce bucket is keyed on `pluginId` + `resourceId`. A burst for stream A
 and a burst for stream B stay in independent buckets - they neither collapse
 into each other nor degrade into a blanket invalidation.
 

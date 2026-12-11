@@ -52,7 +52,7 @@ const either = {
 
 Rules of thumb:
 
-- A route or section that calls a procedure of a team-scopable type gates on that procedure, never on the bare rule, or team-scoped users never see it. This replaces the old `accessRule` + `manageCapability` pair.
+- A route or section that calls a procedure of a team-scopable type gates on that procedure, never on the bare rule, or team-scoped users never see it.
 - A gate has no negation, so a gate satisfied by the facts loaded so far is final even while the rest is loading.
 - A guest (the Anonymous role holding a rule) does not pass a `{ procedure }` gate whose `userType` is `authenticated`: the backend would reject the call. Add `{ anyRule }` inside an `any` when a rule-holding guest must pass.
 - `bun run check:manage-capabilities` audits every route and settings gate (`auditGateCapabilities`): a bare manage rule of a team-scopable resource with no procedure gate fails.

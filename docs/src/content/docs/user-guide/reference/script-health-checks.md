@@ -179,18 +179,11 @@ Web Worker; it's an actual subprocess that can do everything a
 standalone Bun script can.
 
 `defineHealthCheck` from the `@checkstack/sdk/healthcheck`
-module is recommended but optional. It's a runtime identity
+subpath of the published [`@checkstack/sdk`](/checkstack/developer-guide/tooling/sdk/)
+package is recommended but optional. It's a runtime identity
 function - its only job is to assert at the type level that you
 return a valid `HealthCheckScriptResult`, so the editor catches
 mistakes like `{ success: "yes" }` before the script ever runs.
-
-> [!IMPORTANT]
-> **Breaking change:** the helper import moved from the old bare
-> `@checkstack/healthcheck` module to the `@checkstack/sdk/healthcheck`
-> subpath of the published [`@checkstack/sdk`](/checkstack/) package. The old
-> bare-name import no longer resolves - update existing scripts to
-> `import { defineHealthCheck } from "@checkstack/sdk/healthcheck"`. The helper
-> name and behaviour are unchanged; only the module specifier moved.
 
 ### Run context (`context.check`, `context.system`, `context.environment`)
 

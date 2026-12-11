@@ -39,208 +39,64 @@ interface Strategy {
 
 ### HealthCheckStrategy
 
-Implements custom health check methods.
+A health-check strategy is a kind of check (HTTP, TCP, SQL, ...). It does not decide health itself: it opens a connection (`createClient`) and returns a transport client, and the platform runs the check's collectors and assertions on it. Implement a strategy by extending `HealthCheckStrategyBase` from `@checkstack/backend-api`, which validates the stored config against your `config` schema before your `connect` runs.
 
 #### Interface
 
+The full interface is `HealthCheckStrategy` in [`core/backend-api/src/health-check.ts`](https://github.com/enyineer/checkstack/blob/main/core/backend-api/src/health-check.ts). Its main members:
+
 ```typescript
-interface HealthCheckStrategy<Config = unknown> {
-  /** Unique identifier for this strategy */
-  id: string;
-
-  /** Human-readable name */
-  displayName: string;
-
-  /** Optional description */
-  description?: string;
-
-  /** Current version of the configuration schema */
-  configVersion: number;
-
-  /** Validation schema for the strategy-specific config */
-  configSchema: z.ZodType<Config>;
-
-  /** Optional migrations for backward compatibility */
-  migrations?: MigrationChain<Config>;
-
-  /** Execute the health check */
-  execute(config: Config): Promise<HealthCheckResult>;
-}
-
-interface HealthCheckResult {
-  status: "healthy" | "unhealthy" | "degraded";
-  latency?: number; // ms
-  message?: string;
-  metadata?: Record<string, unknown>;
+interface HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
+  extends RegistryDefinition<TConfig> {
+  // From RegistryDefinition: id, label, description?, icon?, config (Versioned)
+  category?: string;
+  setupInstructions?: string;
+  templates?: ReadonlyArray<StrategyTemplate>;
+  result?: Versioned<TResult>;
+  aggregatedResult: VersionedAggregated<TAggregatedFields>;
+  createClient(
+    config: unknown,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>>;
+  mergeResult(
+    existing: Record<string, unknown> | undefined,
+    newRun: HealthCheckRunForAggregation<TResult>,
+  ): Record<string, unknown>;
 }
 ```
 
-#### Example: HTTP Health Check
+#### Registering a health check strategy
+
+Register strategies (and their collectors) from `init` through `healthCheckStrategyExtensionPoint`:
 
 ```typescript
-import { z } from "zod";
-import { HealthCheckStrategy } from "@checkstack/backend-api";
-
-const httpCheckConfig = z.object({
-  url: z.string().url().describe("URL to check"),
-  method: z.enum(["GET", "POST", "HEAD"]).default("GET"),
-  timeout: z.number().min(100).max(30000).default(5000),
-  expectedStatus: z.number().min(100).max(599).default(200),
-  headers: z.record(z.string()).optional(),
-});
-
-type HttpCheckConfig = z.infer<typeof httpCheckConfig>;
-
-export const httpHealthCheckStrategy: HealthCheckStrategy<HttpCheckConfig> = {
-  id: "http-check",
-  displayName: "HTTP Health Check",
-  description: "Check if an HTTP endpoint is responding",
-  configVersion: 1,
-  configSchema: httpCheckConfig,
-
-  async execute(config: HttpCheckConfig): Promise<HealthCheckResult> {
-    const startTime = Date.now();
-
-    try {
-      const response = await fetch(config.url, {
-        method: config.method,
-        headers: config.headers,
-        signal: AbortSignal.timeout(config.timeout),
-      });
-
-      const latency = Date.now() - startTime;
-
-      if (response.status === config.expectedStatus) {
-        return {
-          status: "healthy",
-          latency,
-          message: `HTTP ${response.status}`,
-        };
-      } else {
-        return {
-          status: "unhealthy",
-          latency,
-          message: `Expected ${config.expectedStatus}, got ${response.status}`,
-        };
-      }
-    } catch (error) {
-      return {
-        status: "unhealthy",
-        latency: Date.now() - startTime,
-        message: error instanceof Error ? error.message : "Unknown error",
-      };
-    }
-  },
-};
-```
-
-#### Registering a Health Check Strategy
-
-```typescript
-import { healthCheckExtensionPoint } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
+import { TcpHealthCheckStrategy } from "./strategy";
+import { BannerCollector } from "./banner-collector";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Get the health check registry
-    const registry = env.getExtensionPoint(healthCheckExtensionPoint);
-
-    // Register the strategy
-    registry.register(httpHealthCheckStrategy);
-  },
-});
-```
-
-### ExporterStrategy
-
-Exports metrics and data in various formats.
-
-#### Interface
-
-```typescript
-interface ExporterStrategy<Config = unknown> {
-  id: string;
-  displayName: string;
-  description?: string;
-  configVersion: number;
-  configSchema: z.ZodType<Config>;
-  migrations?: MigrationChain<Config>;
-
-  /** Export type: endpoint or file */
-  type: "endpoint" | "file";
-
-  /** For endpoint exporters: register routes */
-  registerRoutes?(router: Hono, config: Config): void;
-
-  /** For file exporters: generate file */
-  generateFile?(config: Config): Promise<{
-    filename: string;
-    content: string | Buffer;
-    mimeType: string;
-  }>;
-}
-```
-
-#### Example: Prometheus Exporter
-
-```typescript
-const prometheusConfig = z.object({
-  path: z.string().default("/metrics"),
-  includeTimestamps: z.boolean().default(false),
-});
-
-type PrometheusConfig = z.infer<typeof prometheusConfig>;
-
-export const prometheusExporter: ExporterStrategy<PrometheusConfig> = {
-  id: "prometheus",
-  displayName: "Prometheus Metrics",
-  description: "Export metrics in Prometheus format",
-  configVersion: 1,
-  configSchema: prometheusConfig,
-  type: "endpoint",
-
-  registerRoutes(router, config) {
-    router.get(config.path, async (c) => {
-      const metrics = await collectMetrics();
-      const output = formatPrometheus(metrics, config.includeTimestamps);
-      return c.text(output, 200, {
-        "Content-Type": "text/plain; version=0.0.4",
-      });
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(healthCheckStrategyExtensionPoint)
+          .register(new TcpHealthCheckStrategy());
+        env
+          .getExtensionPoint(healthCheckCollectorExtensionPoint)
+          .register(new BannerCollector());
+      },
     });
   },
-};
-```
-
-#### Example: CSV Exporter
-
-```typescript
-const csvConfig = z.object({
-  includeHeaders: z.boolean().default(true),
-  delimiter: z.string().default(","),
 });
-
-type CsvConfig = z.infer<typeof csvConfig>;
-
-export const csvExporter: ExporterStrategy<CsvConfig> = {
-  id: "csv",
-  displayName: "CSV Export",
-  description: "Export data as CSV file",
-  configVersion: 1,
-  configSchema: csvConfig,
-  type: "file",
-
-  async generateFile(config) {
-    const data = await fetchData();
-    const csv = formatCsv(data, config);
-
-    return {
-      filename: `export-${Date.now()}.csv`,
-      content: csv,
-      mimeType: "text/csv",
-    };
-  },
-};
 ```
+
+See [Health check strategy development](/checkstack/developer-guide/backend/healthchecks/strategies/) for a full walkthrough and [`plugins/healthcheck-tcp-backend`](https://github.com/enyineer/checkstack/blob/main/plugins/healthcheck-tcp-backend/src/strategy.ts) for a complete strategy.
 
 ### NotificationStrategy
 
@@ -483,8 +339,7 @@ import {
 
 The app shell (sidebar, top bar, breadcrumb row, right panel) is filled
 through the shell slots listed in
-[App shell](/checkstack/developer-guide/frontend/app-shell/#shell-slots). The
-old `NavbarLeftSlot`, `NavbarCenterSlot` and `NavbarRightSlot` are gone: mount
+[App shell](/checkstack/developer-guide/frontend/app-shell/#shell-slots). Mount
 headless components on `ShellHeadlessSlot` and top bar controls on
 `TopBarActionsSlot`.
 
@@ -527,9 +382,6 @@ ext.slot(HomeSectionSlot, {
 A section renders its own heading and returns `null` when it has nothing to show, so it takes no space. A section with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
 To add rows, chips or actions to the triage list itself, use the triage slots and the backend issue sources described in [Triage](/checkstack/developer-guide/backend/triage/).
-
-> [!WARNING]
-> `HomeViewSlot` and the Home view switch (`?view=`) were removed. Contribute a `HomeSectionSlot` section instead. `HomePageSlot` was removed earlier.
 
 #### Plugin-Defined Slots
 
@@ -779,19 +631,6 @@ ext.slot(HealthCheckEditorSectionSlot, {
 ```
 
 The anomaly plugin's **Anomaly defaults** and per-system **Anomaly exceptions** are the reference fillers (`core/anomaly-frontend/src/components/AnomalyDefaultsSection.tsx`, `AnomalyExceptionsSection.tsx`).
-
-> [!WARNING]
-> BREAKING: the IDE slots `HealthCheckConfigIDENodeSlot`, `HealthCheckConfigIDEPanelSlot`, `AssignmentIDENodeSlot` and `AssignmentIDEPanelSlot` (with `HealthCheckConfigIDEContext` / `AssignmentIDEContext`) are removed together with the tree editor. Render one section through the slots above and save through `registerPart`.
-
-##### `HealthCheckConfigOptionsResolverSlot` and `AutomationOptionsResolverSlot` (removed)
-
-> [!WARNING]
-> BREAKING: `HealthCheckConfigOptionsResolverSlot` (`@checkstack/healthcheck-frontend`) and `AutomationOptionsResolverSlot` (`@checkstack/automation-common`) are removed, together with the plain-string resolver constants (`CATALOG_SYSTEM_OPTIONS_RESOLVER`, `INCIDENT_OPTIONS_RESOLVER`, `*_STREAM_OPTIONS_RESOLVER`, ...). A field holding an entity id is now `field.resource({ type, action })`, rendered by the caller-scoped resource picker. Every other list is a `defineOptionsResolver` ref contributed once through `OptionsResolverSlot`; the health-check editor passes the strategy config as form host values instead of `strategyConfig`.
-
-##### `SystemSignalsSlot` (removed)
-
-> [!WARNING]
-> BREAKING: `SystemSignalsSlot` (slot id `plugin.catalog.system-signals`) and its context type `SystemSignalsSlotContext` were removed from `@checkstack/catalog-common`. Nothing rendered the slot since Home and the dashboard System health widget moved to `triage.getIssues`, so fillers were already inert. Remove your `createSlotExtension(SystemSignalsSlot, ...)` registration and contribute a `TriageIssueSource` from your backend instead (see [triage](/checkstack/developer-guide/backend/triage/)). The `SystemSignal` / `SystemSignalsMap` value types stay: shared signal derivers still return them and backends convert them with `signalToDraft`.
 
 ##### `AboutSectionsSlot` (platform About page)
 
@@ -1208,9 +1047,6 @@ How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 - **Outage banner.** A bordered box with a 3px status-coloured top rule and a two-column fact grid (Down for, Failing, Response, Reach) built by `buildOutageBanner`, then Acknowledge and the one filled primary action.
 - **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readAccess`.
 
-> [!WARNING]
-> The pre-hub slots `SystemDetailsSlot`, `SystemDetailsTopSlot`, `SystemEditorSlot` and `SystemMetaSlot` were removed. Move a full panel to `SystemTabsSlot` (or a section of a container tab via `SystemTabSectionsSlot`), a summary to `SystemOverviewCardsSlot`, an editor or read-only fact to `SystemSettingsSectionsSlot`, and a prominent alert to the situation banner (contribute to `catalog.getSystemSituation` from your backend, see the [system hub](/checkstack/developer-guide/backend/system-hub/)).
-
 Contributions in the tree, as a reference:
 
 | Plugin | Contribution |
@@ -1353,8 +1189,8 @@ id: "notif"
 ### 2. Provide Clear Descriptions
 
 ```typescript
-displayName: "HTTP Health Check",
-description: "Checks if an HTTP endpoint is responding with the expected status code"
+label: "HTTP",
+description: "Checks if an HTTP endpoint is responding",
 ```
 
 ### 3. Use Zod Descriptions
@@ -1370,34 +1206,42 @@ These descriptions are used to generate UI forms automatically.
 
 ### 4. Handle Errors Gracefully
 
+Turn an unknown thrown value into a message with `extractErrorMessage` from `@checkstack/common`, never with an `instanceof Error` check:
+
 ```typescript
-async execute(config) {
+import { extractErrorMessage } from "@checkstack/common";
+
+async testConnection(config) {
   try {
-    // Implementation
+    await pingService(config);
+    return { success: true };
   } catch (error) {
-    return {
-      status: "unhealthy",
-      message: error instanceof Error ? error.message : "Unknown error",
-    };
+    return { success: false, message: extractErrorMessage(error) };
   }
 }
 ```
 
+A health-check strategy is the exception: its `createClient` throws on a transport failure (connection refused, timeout), and the executor records it. See [Collector plugin development](/checkstack/developer-guide/backend/healthchecks/collectors/) for what may and may not fail a run.
+
 ### 5. Test Strategies
 
+Inject the transport so a test does not need the network:
+
 ```typescript
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it } from "bun:test";
+import { TcpHealthCheckStrategy } from "./strategy";
 
-describe("HTTP Health Check Strategy", () => {
-  test("returns healthy for 200 response", async () => {
-    const result = await httpHealthCheckStrategy.execute({
-      url: "https://example.com",
-      method: "GET",
-      timeout: 5000,
-      expectedStatus: 200,
-    });
+describe("TcpHealthCheckStrategy", () => {
+  it("throws when the connection is refused", async () => {
+    const strategy = new TcpHealthCheckStrategy(() => ({
+      connect: () => Promise.reject(new Error("Connection refused")),
+      read: () => Promise.resolve(undefined),
+      close: () => {},
+    }));
 
-    expect(result.status).toBe("healthy");
+    await expect(
+      strategy.createClient({ host: "localhost", port: 12345, timeout: 5000 }),
+    ).rejects.toThrow("Connection refused");
   });
 });
 ```
