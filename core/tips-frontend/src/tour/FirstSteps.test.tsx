@@ -4,13 +4,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import {
-  catalogAccess,
-  catalogTourContribution,
-} from "@checkstack/catalog-common";
-import {
-  healthCheckAccess,
-  healthcheckTourContribution,
-} from "@checkstack/healthcheck-common";
+  gadgetsAccess,
+  gadgetsTourContribution,
+  widgetsAccess,
+  widgetsTourContribution,
+} from "../testing/fixture-plugin.test-utils";
 import { notificationTourContribution } from "@checkstack/notification-common";
 import {
   FIRST_STEPS_CHAPTER_ID,
@@ -24,8 +22,8 @@ const harness = createGateHarness();
 // Contributed in the "wrong" order on purpose: assembly sorts by `order`.
 const contributions = [
   notificationTourContribution,
-  healthcheckTourContribution,
-  catalogTourContribution,
+  gadgetsTourContribution,
+  widgetsTourContribution,
   tipsTourContribution,
 ];
 const chapters = resolveContributedChapters({
@@ -96,20 +94,20 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
   it("is a platform chapter in the tips namespace, ordered by step order", () => {
     expect(FIRST_STEPS_CHAPTER_ID).toBe("tips.first-steps");
     expect(firstSteps?.levels[0]?.steps.map((s) => s.id)).toEqual([
-      "add-system",
-      "attach-check",
+      "add-widget",
+      "attach-gadget",
       "connect-channel",
     ]);
   });
 
   it("global-rule holder: every step they can act on", async () => {
     harness.hold([
-      rule(catalogAccess.system.manage),
-      rule(healthCheckAccess.configuration.manage),
+      rule(widgetsAccess.widget.manage),
+      rule(gadgetsAccess.gadget.manage),
     ]);
     expect(await stepIds()).toEqual([
-      "add-system",
-      "attach-check",
+      "add-widget",
+      "attach-gadget",
       "connect-channel",
     ]);
   });
@@ -117,7 +115,7 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
   it("team creator grant only (no global rule): the steps their grant allows", async () => {
     harness.holdTeam({ canCreate: true });
     const ids = await stepIds();
-    expect(ids).toContain("add-system");
+    expect(ids).toContain("add-widget");
     expect(ids).toContain("connect-channel");
   });
 
@@ -127,13 +125,13 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
 
   it("an established instance: First steps is completed once every usable step is detected done", async () => {
     harness.hold([
-      rule(catalogAccess.system.manage),
-      rule(healthCheckAccess.configuration.manage),
+      rule(widgetsAccess.widget.manage),
+      rule(gadgetsAccess.gadget.manage),
     ]);
     const done = () => true;
     stepDone = {
-      [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: done,
-      [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: done,
+      [`${FIRST_STEPS_CHAPTER_ID}/add-widget`]: done,
+      [`${FIRST_STEPS_CHAPTER_ID}/attach-gadget`]: done,
       [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: done,
     };
     let completed: ReadonlySet<string> | undefined;
@@ -154,9 +152,9 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
   });
 
   it("a fresh instance: one undone step keeps it open", async () => {
-    harness.hold([rule(catalogAccess.system.manage)]);
+    harness.hold([rule(widgetsAccess.widget.manage)]);
     stepDone = {
-      [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: () => true,
+      [`${FIRST_STEPS_CHAPTER_ID}/add-widget`]: () => true,
       [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: () => false,
     };
     let completed: ReadonlySet<string> | undefined;
@@ -179,8 +177,8 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
   it("a plugin that is not installed adds no step and the chapter still works", () => {
     const without = resolveContributedChapters({
       chapters: [...tipsTourContribution.chapters],
-      steps: catalogTourContribution.steps,
+      steps: widgetsTourContribution.steps,
     });
-    expect(without[0]?.levels[0]?.steps.map((s) => s.id)).toEqual(["add-system"]);
+    expect(without[0]?.levels[0]?.steps.map((s) => s.id)).toEqual(["add-widget"]);
   });
 });

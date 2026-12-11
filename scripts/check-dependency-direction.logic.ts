@@ -31,6 +31,21 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "telemetry",
   "usage-reporting",
   "problems",
+  // Shell and infrastructure plugins: they host what other plugins contribute
+  // (settings pages, navigation, tips, signals, the theme, queues, caches, API
+  // docs, the plugin manager, the About page) and name no domain.
+  "about",
+  "api-docs",
+  "cache",
+  "navigation",
+  "pluginmanager",
+  "queue",
+  "settings",
+  "signal",
+  "theme",
+  "tips",
+  // Shared test helpers: every package may use them, so they import no domain.
+  "test-utils",
 ];
 
 /** Plugin names that form the domain layer (concrete capabilities). */
@@ -46,11 +61,34 @@ export const DOMAIN_PLUGINS: readonly string[] = [
   "metricstream",
   "tracestream",
   "announcement",
-  // Dashboards owns generic widget extension points, but its content is bound to
-  // catalog systems (per-system dashboards, system pickers, the system hub tab),
-  // so it sits in the domain layer until those catalog edges are inverted.
+  // Dashboards is a domain feature: its content is bound to catalog systems
+  // (per-system dashboards, system pickers, the system hub tab). The widget
+  // extension points it owns are filled by peer domain plugins, which is a
+  // same-layer dependency.
   "dashboards",
+  // The home dashboard shell (`dashboard-frontend`) renders catalog, health,
+  // incident and maintenance content.
+  "dashboard",
+  "k8s-events",
 ];
+
+/**
+ * Every `core/<stem>-(common|backend|frontend)` stem must be classified in
+ * exactly one of the two lists (packages under `plugins/` are domain by their
+ * location). An unclassified stem would silently escape the guard.
+ */
+export function findUnclassifiedPlugins({
+  stems,
+  platform = PLATFORM_PLUGINS,
+  domain = DOMAIN_PLUGINS,
+}: {
+  stems: readonly string[];
+  platform?: readonly string[];
+  domain?: readonly string[];
+}): string[] {
+  const known = new Set([...platform, ...domain]);
+  return [...new Set(stems)].filter((stem) => !known.has(stem)).toSorted();
+}
 
 export interface PackageManifest {
   name: string;

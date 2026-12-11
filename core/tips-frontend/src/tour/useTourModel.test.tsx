@@ -4,14 +4,14 @@ import { act, cleanup, render } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import {
-  catalogAccess,
-  catalogResourceTypes,
-  catalogTourContribution,
-} from "@checkstack/catalog-common";
+  widgetsAccess,
+  widgetsResourceTypes,
+  widgetsTourContribution,
+} from "../testing/fixture-plugin.test-utils";
 
 const realFrontendApiModule = { ...realFrontendApi };
 const harness = createGateHarness();
-const chapter = catalogTourContribution.chapters[0];
+const chapter = widgetsTourContribution.chapters[0];
 
 mock.module("@checkstack/frontend-api", () => ({
   ...realFrontendApiModule,
@@ -30,8 +30,8 @@ const { LevelProbes } = await import("./LevelProbes");
 const { useTourModel } = await import("./useTourModel");
 const { resetVerdictsForUser } = await import("./verdict-store");
 
-const MANAGE = `${catalogAccess.system.manage.pluginId}.${catalogAccess.system.manage.id}`;
-const READ = `${catalogAccess.system.read.pluginId}.${catalogAccess.system.read.id}`;
+const MANAGE = `${widgetsAccess.widget.manage.pluginId}.${widgetsAccess.widget.manage.id}`;
+const READ = `${widgetsAccess.widget.read.pluginId}.${widgetsAccess.widget.read.id}`;
 
 type Model = ReturnType<typeof useTourModel>;
 
@@ -77,7 +77,7 @@ describe("the tour model gives each principal the chapters the real UI would", (
   });
 
   it("team viewer grant only: the view text", async () => {
-    harness.holdTeam({ types: [catalogResourceTypes.system] });
+    harness.holdTeam({ types: [widgetsResourceTypes.widget] });
     expect(level(await modelFor())).toBe("view");
   });
 
@@ -106,7 +106,7 @@ describe("the tour model gives each principal the chapters the real UI would", (
     harness.setQueryData({ "auth.myAccessibleTypes": { types: [] } });
     const before = (await modelFor()).fingerprint;
     harness.setQueryData({
-      "auth.myAccessibleTypes": { types: [catalogResourceTypes.system] },
+      "auth.myAccessibleTypes": { types: [widgetsResourceTypes.widget] },
     });
     cleanup();
     resetVerdictsForUser({ userId: undefined });

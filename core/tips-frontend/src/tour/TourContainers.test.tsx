@@ -4,7 +4,7 @@ import { fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { catalogTourContribution } from "@checkstack/catalog-common";
+import { widgetsTourContribution } from "../testing/fixture-plugin.test-utils";
 import type { NewForYouItem, UsableChapter } from "@checkstack/tips-common";
 
 const realFrontendApiModule = { ...realFrontendApi };
@@ -15,7 +15,7 @@ mock.module("@checkstack/frontend-api", () => ({
   usePluginClient: harness.usePluginClient,
 }));
 
-const chapter = catalogTourContribution.chapters[0];
+const chapter = widgetsTourContribution.chapters[0];
 const usable: UsableChapter[] = [{ chapter, level: "edit" }];
 const baseModel = {
   authenticated: true,
@@ -70,8 +70,8 @@ describe("TourWelcomeCard (Home, first sign-in)", () => {
   it("shows chapters picked for the person and answers on Not now", () => {
     const { getByText, getByLabelText } = wrap(<TourWelcomeCard />);
     expect(getByText("Welcome to Checkstack")).not.toBeNull();
-    fireEvent.click(getByLabelText("Show me: Systems"));
-    expect(actions.open).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
+    fireEvent.click(getByLabelText("Show me: Widgets"));
+    expect(actions.open).toHaveBeenCalledWith({ chapterId: "widgets.widgets" });
     fireEvent.click(getByText("Not now"));
     expect(actions.dismissWelcome).toHaveBeenCalled();
   });
@@ -101,7 +101,7 @@ describe("TourWelcomeCard on an established instance", () => {
 
 describe("TourPrompt (new for you)", () => {
   const newItem: NewForYouItem = {
-    chapterId: "catalog.systems",
+    chapterId: "widgets.widgets",
     level: "edit",
     reason: "gained-access",
   };
@@ -120,12 +120,12 @@ describe("TourPrompt (new for you)", () => {
   it("offers Show me, Later and Don't ask again for the chapter", () => {
     model = { ...baseModel, baselineTaken: true, newItems: [newItem] };
     const { getByLabelText } = wrap(<TourPrompt />);
-    fireEvent.click(getByLabelText("Later: Systems"));
-    expect(actions.later).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
-    fireEvent.click(getByLabelText("Don't ask again: Systems"));
-    expect(actions.mute).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
-    fireEvent.click(getByLabelText("Show me: Systems"));
-    expect(actions.open).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
+    fireEvent.click(getByLabelText("Later: Widgets"));
+    expect(actions.later).toHaveBeenCalledWith({ chapterId: "widgets.widgets" });
+    fireEvent.click(getByLabelText("Don't ask again: Widgets"));
+    expect(actions.mute).toHaveBeenCalledWith({ chapterId: "widgets.widgets" });
+    fireEvent.click(getByLabelText("Show me: Widgets"));
+    expect(actions.open).toHaveBeenCalledWith({ chapterId: "widgets.widgets" });
   });
 
   it("is hidden while the tour panel is open and when nothing is new", () => {

@@ -12,7 +12,9 @@ import { Glob } from "bun";
 import {
   findClassificationConflicts,
   findDependencyDirectionViolations,
+  findUnclassifiedPlugins,
   formatDependencyViolations,
+  pluginStem,
   type PackageManifest,
 } from "./check-dependency-direction.logic.ts";
 
@@ -24,8 +26,10 @@ const DEPENDENCY_SECTIONS = [
   "peerDependencies",
 ] as const;
 
-async function collectPackages(): Promise<PackageManifest[]> {
-  const packages: PackageManifest[] = [];
+async function collectPackages(): Promise<
+  Array<PackageManifest & { directory: string }>
+> {
+  const packages: Array<PackageManifest & { directory: string }> = [];
   for (const pattern of ["core/*/package.json", "plugins/*/package.json"]) {
     for await (const relative of new Glob(pattern).scan({ cwd: ROOT })) {
       const manifest = (await Bun.file(path.join(ROOT, relative)).json()) as {
@@ -35,10 +39,26 @@ async function collectPackages(): Promise<PackageManifest[]> {
       const dependencies = DEPENDENCY_SECTIONS.flatMap((section) =>
         Object.keys(manifest[section] ?? {}),
       ).filter((name) => name.startsWith("@checkstack/"));
-      packages.push({ name: manifest.name, dependencies });
+      packages.push({ name: manifest.name, dependencies, directory: path.dirname(relative) });
     }
   }
   return packages;
+}
+
+const corePackages = (await collectPackages()).filter((pkg) =>
+  pkg.directory.startsWith("core/"),
+);
+const unclassified = findUnclassifiedPlugins({
+  stems: corePackages.flatMap((pkg) => {
+    const stem = pluginStem({ name: pkg.name });
+    return stem === undefined ? [] : [stem];
+  }),
+});
+if (unclassified.length > 0) {
+  console.error(
+    `Plugin(s) under core/ classified as neither platform nor domain: ${unclassified.join(", ")}. Add each to PLATFORM_PLUGINS or DOMAIN_PLUGINS in scripts/check-dependency-direction.logic.ts.`,
+  );
+  process.exit(1);
 }
 
 const conflicts = findClassificationConflicts();
