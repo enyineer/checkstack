@@ -1,3 +1,4 @@
+import React from "react";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -18,6 +19,10 @@ import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidge
 
 const ext = extensionScope(pluginMetadata);
 
+/** Home: dashboard-only announcements (the banner above shows the rest). */
+const HomeAnnouncements: React.FC = () => (
+  <DashboardAnnouncements skipShownAsBanner />
+);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -39,7 +44,7 @@ export default createFrontendPlugin({
     // cards stay available as a widget for any dashboard.
     ext.slot(HomeTopSlot, {
       id: "home.cards",
-      component: DashboardAnnouncements,
+      component: HomeAnnouncements,
     }),
     ext.dashboardWidget({
       id: "dashboard.cards",

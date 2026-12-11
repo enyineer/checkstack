@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import type { StatusOrNeutral } from "@checkstack/common";
+import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
   TriageSummarySlot,
@@ -86,7 +86,7 @@ export const TriageSummaryStrip: React.FC<{
             <span className="font-semibold tabular-nums text-foreground">
               {data.healthy.count}
             </span>
-            <span>healthy</span>
+            <span>{STATUS_WORD.up.toLowerCase()}</span>
           </Link>
         ) : (
           <span className={cn(ITEM_CLASSES, "border-transparent text-muted-foreground")}>

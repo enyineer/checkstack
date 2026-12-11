@@ -1,3 +1,4 @@
+import { STATUS_WORD } from "@checkstack/common";
 import {
   TRIAGE_TONES_WORST_FIRST,
   TRIAGE_TONE_BUCKETS,
@@ -138,7 +139,10 @@ export function healthyCountText({
 }: {
   count: number | null;
 }): string | null {
-  return count === null ? null : `${count.toLocaleString("en-US")} healthy`;
+  // The glossary word ("up"), as on every status glyph (UX critic M1).
+  return count === null
+    ? null
+    : `${count.toLocaleString("en-US")} ${STATUS_WORD.up.toLowerCase()}`;
 }
 
 /** The line under a filtered table that hides rows: "Showing 2 critical systems of 5." */

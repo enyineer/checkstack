@@ -45,6 +45,7 @@ const frontendSources = readdirSync(path.join(ROOT, "core"))
 const FORBIDDEN: ReadonlyArray<{ pattern: RegExp; use: string }> = [
   { pattern: /All systems healthy/, use: "All systems up" },
   { pattern: /label:\s*"(Healthy|Unhealthy)"/, use: "STATUS_WORD.up / STATUS_WORD.down" },
+  { pattern: /<span>healthy<\/span>|\} healthy`/, use: "STATUS_WORD.up for the count of up systems" },
 ];
 
 describe("status glossary", () => {

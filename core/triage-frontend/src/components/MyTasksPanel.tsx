@@ -11,7 +11,12 @@ import {
   type TriageScope,
   type TriageTask,
 } from "@checkstack/triage-common";
-import { orderTasks, taskKindText } from "../logic/group.logic";
+import {
+  orderTasks,
+  taskActionText,
+  taskGridColumns,
+  taskKindText,
+} from "../logic/group.logic";
 
 /** At most this many tasks show; the rest are counted. */
 const MAX_TASKS = 6;
@@ -23,7 +28,14 @@ const TaskBody: React.FC<{ task: TriageTask; now: Date }> = ({ task, now }) => (
     </span>
     <span className="font-semibold">{task.title}</span>
     {task.detail && (
-      <span className="text-sm text-muted-foreground">{task.detail}</span>
+      <span className="line-clamp-2 text-sm text-muted-foreground">
+        {task.detail}
+      </span>
+    )}
+    {task.href && (
+      <span className="mt-1 text-sm font-medium text-link">
+        {taskActionText({ kind: task.kind })}
+      </span>
     )}
   </>
 );
@@ -69,7 +81,7 @@ export const MyTasksPanel: React.FC<{
           clipped frame, so an unfilled slot in the last row shows the card,
           not a grey gap background. */}
       <div className="overflow-hidden rounded-md border border-border bg-card">
-        <ul className="-mb-px -mr-px grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className={`-mb-px -mr-px grid ${taskGridColumns({ count: shown.length })}`}>
           {shown.map((task) => (
             <li key={task.id} className="flex border-b border-r border-border">
               {task.href ? (
