@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormError,
 } from "@checkstack/ui";
 import type { DiffGroup, RoleDiffModel } from "./role-preview.logic";
 
@@ -24,6 +25,8 @@ export interface RoleChangeDiffDialogProps {
   /** The preview, or undefined while it loads. */
   model: RoleDiffModel | undefined;
   saving: boolean;
+  /** Why the check or the save failed, shown in the dialog. */
+  error?: string;
   confirmLabel?: string;
   onConfirm: () => void;
 }
@@ -39,6 +42,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
   title,
   model,
   saving,
+  error,
   confirmLabel = "Save changes",
   onConfirm,
 }) => (
@@ -52,7 +56,9 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
       </DialogHeader>
 
       {model === undefined ? (
-        <p className="text-sm text-muted-foreground">Checking the change...</p>
+        error ? undefined : (
+          <p className="text-sm text-muted-foreground">Checking the change...</p>
+        )
       ) : (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-foreground">{model.affectedText}</p>
@@ -118,6 +124,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
         </div>
       )}
 
+      <FormError>{error}</FormError>
       <DialogFooter>
         <Button
           type="button"

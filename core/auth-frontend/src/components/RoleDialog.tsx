@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormError,
   Input,
   Label,
   Select,
@@ -202,20 +203,25 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="role-name">Name</Label>
+              <Label htmlFor="role-name" required>
+                Name
+              </Label>
               <Input
                 id="role-name"
                 value={state.name}
                 disabled={lockedByOwnRole}
                 aria-invalid={showNameError && nameError !== undefined}
+                aria-describedby={
+                  showNameError && nameError ? "role-name-error" : undefined
+                }
                 onChange={(e) =>
                   setState((s) => ({ ...s, name: e.target.value }))
                 }
                 placeholder="On-call responder"
               />
-              {showNameError && nameError && (
-                <p className="text-xs text-status-down-text">{nameError}</p>
-              )}
+              <FormError id="role-name-error" className="text-xs">
+                {showNameError ? nameError : undefined}
+              </FormError>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="role-description">Description</Label>
