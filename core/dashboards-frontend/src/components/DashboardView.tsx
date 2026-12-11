@@ -263,23 +263,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setWidgetPickerOpen(false);
   };
 
-  // Section headers open the editor to name them; dividers just drop in.
+  // Panels named by their title (section headers) open the editor to name
+  // them; other layout panels (dividers) just drop in.
   const handleAddLayout = (type: string) => {
     const visualization = visualizations.get(type);
     if (!visualization) return;
     const base = draft ?? dashboard;
     const id = newPanelId({ existing: base.panels.map((p) => p.id) });
-    const section = type === BUILTIN_VISUALIZATION_IDS.section;
+    const { newPanelTitle } = visualization.metadata;
     const panel: Panel = {
       id,
       type,
-      title: section ? "New section" : "",
+      title: newPanelTitle ?? "",
       gridPos: { x: 0, y: 0, ...visualization.metadata.defaultSize },
       queries: [],
       options: { ...visualization.metadata.defaultOptions },
     };
     setDraft({ ...base, panels: addPanel({ panels: base.panels, panel }) });
-    if (section) {
+    if (newPanelTitle !== undefined) {
       setPendingNewPanelId(id);
       setEditingPanelId(id);
     }

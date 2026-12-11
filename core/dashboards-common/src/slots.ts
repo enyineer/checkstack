@@ -245,6 +245,12 @@ export interface DashboardVisualizationMetadata {
    * elements like section headers and dividers, which draw their own title.
    */
   chrome?: "card" | "none";
+  /**
+   * For a visualization whose panel title IS its content (a section header):
+   * the title a new panel starts with. Adding one opens its editor so it can
+   * be named; without it a new layout panel just drops in untitled.
+   */
+  newPanelTitle?: string;
   OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>;
   /** Sort position in the picker (lower first). */
   order?: number;
