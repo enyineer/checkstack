@@ -43,7 +43,7 @@ import {
   gitopsSyncFailingProblem,
   gitopsSyncHealthAlertType,
 } from "@checkstack/gitops-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
 import {
   alertTypeToRecord,
   NotificationApi,
@@ -118,9 +118,7 @@ export default createBackendPlugin({
     // (it depends on gitops), so the follow target and alert type are
     // registered over RPC.
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const syncProblems = env
-      .getExtensionPoint(problemsExtensionPoint)
-      .register(gitopsSyncFailingProblem, {
+    const syncProblems = deferProblemKind(gitopsSyncFailingProblem, {
         notify: async (context) => {
           if (!problemNotifications) {
             throw new Error("Notification client not ready yet; the outbox retries");
@@ -147,6 +145,8 @@ export default createBackendPlugin({
         queueManager,
         secrets,
       }) => {
+        // Problem kinds are contributed from init (register() only declares).
+        syncProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
         const { resolver: secretResolver } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(gitopsTourContribution);

@@ -14,7 +14,7 @@ import {
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { NotificationApi } from "@checkstack/notification-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
 import { createQueueRouter } from "./router";
 import { buildQueueLagProblemDispatch, createQueueLagChecker } from "./problems";
 
@@ -32,7 +32,7 @@ export default createBackendPlugin({
     // calls `notify` from its outbox (queue settings readers hear about it
     // without a follow).
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const lagProblems = env.getExtensionPoint(problemsExtensionPoint).register(queueLagProblem, {
+    const lagProblems = deferProblemKind(queueLagProblem, {
       notify: async (context) => {
         if (!problemNotifications) {
           throw new Error("Notification client not ready yet; the outbox retries");
@@ -60,6 +60,8 @@ export default createBackendPlugin({
         queueManager,
         signalService,
       }) => {
+        // Problem kinds are contributed from init (register() only declares).
+        lagProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
         logger.debug("📋 Initializing Queue Settings Backend...");
 
         // 4. Register oRPC router

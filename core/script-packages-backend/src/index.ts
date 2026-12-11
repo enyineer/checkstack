@@ -23,7 +23,7 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import type { InferClient } from "@checkstack/common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
 import {
   scriptPackagesTarget,
   scriptPackageVulnerabilityAlertType,
@@ -113,9 +113,7 @@ export default createBackendPlugin({
     // hear about it without a follow). notification-backend depends on this
     // plugin, so the follow target and alert type are registered over RPC.
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const vulnerabilityProblems = env
-      .getExtensionPoint(problemsExtensionPoint)
-      .register(scriptPackageVulnerabilityProblem, {
+    const vulnerabilityProblems = deferProblemKind(scriptPackageVulnerabilityProblem, {
         notify: async (context) => {
           if (!problemNotifications) {
             throw new Error("Notification client not ready yet; the outbox retries");
@@ -156,6 +154,8 @@ export default createBackendPlugin({
         settings,
         secrets,
       }) => {
+        // Problem kinds are contributed from init (register() only declares).
+        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
         const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 

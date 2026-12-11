@@ -24,7 +24,7 @@ import {
   telemetrySourceHealthAlertType,
   telemetrySourceTarget,
 } from "@checkstack/telemetry-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { NotificationApi } from "@checkstack/notification-common";
 import type { InferClient } from "@checkstack/common";
@@ -172,9 +172,7 @@ export default createBackendPlugin({
     // the problems platform owns the lifecycle and calls `notify` from its
     // outbox for the messages that are due (global source readers by default).
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const sourceProblems = env
-      .getExtensionPoint(problemsExtensionPoint)
-      .register(telemetrySourceFailingProblem, {
+    const sourceProblems = deferProblemKind(telemetrySourceFailingProblem, {
         notify: async (context) => {
           if (!problemNotifications) {
             throw new Error("Notification client not ready yet; the outbox retries");
@@ -213,6 +211,8 @@ export default createBackendPlugin({
         resourceResolverRegistry,
         secrets,
       }) => {
+        // Problem kinds are contributed from init (register() only declares).
+        sourceProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(telemetryTourContribution);

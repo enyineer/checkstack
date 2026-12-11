@@ -179,18 +179,7 @@ export default createBackendPlugin({
     // the problems platform owns the lifecycle and calls `notify` from its
     // outbox for the messages that are due.
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const breachProblems = env
-      .getExtensionPoint(problemsExtensionPoint)
-      .register(sloBreachProblem, {
-        notify: async (context) => {
-          if (!problemNotifications) {
-            throw new Error("Notification client not ready yet; the outbox retries");
-          }
-          await problemNotifications.notifyFollowers(
-            buildSloBreachProblemDispatch({ context }),
-          );
-        },
-      });
+    // The kind is registered in init (register() only declares).
 
     const triageNotifier = createTriageChangeNotifier();
     // The same broadcast also re-announces the system hub situation of the
@@ -236,6 +225,18 @@ export default createBackendPlugin({
         advisoryLock,
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
+        const breachProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(sloBreachProblem, {
+            notify: async (context) => {
+              if (!problemNotifications) {
+                throw new Error("Notification client not ready yet; the outbox retries");
+              }
+              await problemNotifications.notifyFollowers(
+                buildSloBreachProblemDispatch({ context }),
+              );
+            },
+          });
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(sloTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
@@ -464,7 +465,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ SLO Backend initialized.");
-        return { sloEntity, sharedEngine: engine };
+        return { sloEntity, sharedEngine: engine, breachProblems };
       },
 
       afterPluginsReady: async ({ clients: { dependency: dependencyClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, catalog: catalogClient },
@@ -476,7 +477,7 @@ export default createBackendPlugin({
         advisoryLock,
         initResult,
       }) => {
-        const { sloEntity, sharedEngine } = initResult;
+        const { sloEntity, sharedEngine, breachProblems } = initResult;
         problemNotifications = notificationClient;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
