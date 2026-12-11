@@ -1,17 +1,18 @@
 import { telemetrySourceFailingEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
+  defineFieldRenderer,
   extensionScope,
+  FieldRendererSlot,
 } from "@checkstack/frontend-api";
 import {
   pluginMetadata,
   telemetryRoutes,
   telemetrySettingsPage,
-  SourceConfigSlot,
-  LOG_TO_METRIC_SOURCE_TYPE_ID,
-  LOG_TO_TRACE_SOURCE_TYPE_ID,
+  telemetrySampleRateKind,
   SIGNALS_EXPLORER_GATE,
 } from "@checkstack/telemetry-common";
+import { SampleRateField } from "./components/SampleRateField";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
 
 const ext = extensionScope(pluginMetadata);
@@ -76,28 +77,13 @@ export default createFrontendPlugin({
       gate: { public: true },
     },
   ],
-  // Bespoke config editors for the platform's built-in DERIVE source types. Each
-  // filler matches the generic source dialog's config section by the type's
-  // qualified id (single-sourced in telemetry-common), giving the derive types a
-  // real input-stream picker instead of the schema-driven DynamicForm.
   tour: { contribution: telemetryTourContribution },
   extensions: [
     telemetrySourceFailingEvidence,
-    ext.slot(SourceConfigSlot, {
-      id: "log-to-metric-config",
-      metadata: { sourceTypeId: LOG_TO_METRIC_SOURCE_TYPE_ID },
-      load: () =>
-        import("./components/derive/LogToMetricConfig").then((m) => ({
-          default: m.LogToMetricConfig,
-        })),
-    }),
-    ext.slot(SourceConfigSlot, {
-      id: "log-to-trace-config",
-      metadata: { sourceTypeId: LOG_TO_TRACE_SOURCE_TYPE_ID },
-      load: () =>
-        import("./components/derive/LogToTraceConfig").then((m) => ({
-          default: m.LogToTraceConfig,
-        })),
+    // Every sample rate (a fraction stored 0 to 1) is edited as a percentage.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.sample-rate",
+      ...defineFieldRenderer({ kind: telemetrySampleRateKind, component: SampleRateField }),
     }),
   ],
 });
@@ -107,5 +93,11 @@ export default createFrontendPlugin({
 export { StreamSourcesSection } from "./components/StreamSourcesSection";
 export type { StreamSourcesSectionProps } from "./components/StreamSourcesSection";
 export * from "./api";
+// The shared settings form of the log, metric and trace streams.
+export { StreamSettingsSchemaForm } from "./components/StreamSettingsSchemaForm";
+export type { StreamSettingsSchemaFormProps } from "./components/StreamSettingsSchemaForm";
+// Sample rate input (fraction stored, percent shown) for bespoke stream editors.
+export { SampleRateInput } from "./components/SampleRateField";
+export type { SampleRateInputProps } from "./components/SampleRateField";
 // Shared scope line of the Signals explorer tabs (stream plugins render it).
 export { SignalsScopeNotice } from "./components/SignalsScopeNotice";

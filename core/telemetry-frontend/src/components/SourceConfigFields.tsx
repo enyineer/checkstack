@@ -1,19 +1,18 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
+import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
-  ExtensionComponent,
-  useApi,
-  useSlotExtensions,
-  accessApiRef,
-} from "@checkstack/frontend-api";
-import { DynamicForm, Input, Label, Textarea } from "@checkstack/ui";
+  DurationInput,
+  DynamicForm,
+  FormError,
+  FormRow,
+  Input,
+  Textarea,
+} from "@checkstack/ui";
 import { satelliteAccess } from "@checkstack/satellite-common";
-import {
-  SourceConfigSlot,
-  type SourceTypeDescriptor,
-} from "@checkstack/telemetry-common";
 import {
   MAX_SOURCE_NAME_CHARS,
   MAX_SOURCE_DESCRIPTION_CHARS,
+  type SourceTypeDescriptor,
 } from "@checkstack/telemetry-common";
 import {
   asConfigSchema,
@@ -21,9 +20,9 @@ import {
   isPullType,
   isPushType,
   supportsSatellitePicker,
+  type SourceEditorErrors,
   type SourceEditorValues,
 } from "../lib/source-form.logic";
-import { selectConfigFiller } from "../lib/source-config-slot.logic";
 import { TestConnectionButton } from "./TestConnectionButton";
 import { RunFromSatelliteSelect } from "./RunFromSatelliteSelect";
 import { PushSnippetsPanel } from "./PushSnippetsPanel";
@@ -37,13 +36,18 @@ export interface SourceConfigFieldsProps {
   /** Existing source id, so "Test connection" can reuse stored secrets. */
   sourceId?: string;
   disabled?: boolean;
+  /** Inline problems shown after a save attempt (see `validateSourceEditor`). */
+  errors?: SourceEditorErrors;
+  /** The config form's validity, for the save check. */
+  onConfigValidChange?: (valid: boolean) => void;
 }
 
 /**
  * The name/description/config/interval fields shared by the create and edit
- * dialogs. The config section is schema-driven (DynamicForm from the type's
- * serialized `configSchema`) unless a `SourceConfigSlot` filler renders a
- * bespoke editor for this `sourceTypeId`, in which case it replaces the form.
+ * dialogs. The config section is rendered from the type's serialized
+ * `configSchema` with its field hints (labels, durations, enums, and
+ * caller-scoped `field.resource` pickers); a field that needs its own control
+ * contributes a renderer through `FieldRendererSlot`.
  */
 export function SourceConfigFields({
   descriptor,
@@ -52,6 +56,8 @@ export function SourceConfigFields({
   keepExistingSecretFields,
   sourceId,
   disabled,
+  errors = {},
+  onConfigValidChange,
 }: SourceConfigFieldsProps) {
   const pull = isPullType(descriptor);
   // A push-mode type with an empty config schema has nothing to configure - the
@@ -73,8 +79,7 @@ export function SourceConfigFields({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1.5">
-        <Label htmlFor="source-name">Name</Label>
+      <FormRow label="Name" htmlFor="source-name" required error={errors.name}>
         <Input
           id="source-name"
           value={values.name}
@@ -83,11 +88,11 @@ export function SourceConfigFields({
           autoFocus
           maxLength={MAX_SOURCE_NAME_CHARS}
           disabled={disabled}
+          invalid={errors.name !== undefined}
         />
-      </div>
+      </FormRow>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="source-description">Description</Label>
+      <FormRow label="Description" htmlFor="source-description">
         <Textarea
           id="source-description"
           value={values.description}
@@ -97,7 +102,7 @@ export function SourceConfigFields({
           maxLength={MAX_SOURCE_DESCRIPTION_CHARS}
           disabled={disabled}
         />
-      </div>
+      </FormRow>
 
       {pushWithoutConfig ? (
         descriptor.push && (
@@ -107,38 +112,36 @@ export function SourceConfigFields({
           />
         )
       ) : (
-        <ConfigSection
-          descriptor={descriptor}
-          config={values.config}
-          onConfigChange={(config) => onChange({ config })}
-          keepExistingSecretFields={keepExistingSecretFields}
-          disabled={disabled}
-        />
+        <div className="space-y-2">
+          <ConfigSection
+            descriptor={descriptor}
+            config={values.config}
+            onConfigChange={(config) => onChange({ config })}
+            keepExistingSecretFields={keepExistingSecretFields}
+            onValidChange={onConfigValidChange}
+          />
+          {errors.config && <FormError>{errors.config}</FormError>}
+        </div>
       )}
 
-      {pull && (
-        <div className="space-y-1.5">
-          <Label htmlFor="source-interval">Poll interval (seconds)</Label>
-          <Input
+      {pull && descriptor.pull && (
+        <FormRow
+          label="Poll interval"
+          htmlFor="source-interval"
+          hint={`Minimum ${descriptor.pull.minIntervalSeconds} seconds. Leave empty to use the default of ${descriptor.pull.defaultIntervalSeconds} seconds.`}
+          error={errors.intervalSeconds}
+        >
+          <DurationInput
             id="source-interval"
-            type="number"
-            min={descriptor.pull?.minIntervalSeconds}
-            value={values.intervalSeconds ?? ""}
-            onChange={(e) =>
-              onChange({
-                intervalSeconds:
-                  e.target.value === "" ? null : Number(e.target.value),
-              })
-            }
+            storedAs="s"
+            presets={intervalPresets(descriptor.pull.minIntervalSeconds)}
+            min={`${descriptor.pull.minIntervalSeconds}s`}
+            value={values.intervalSeconds ?? undefined}
+            onChange={(next) => onChange({ intervalSeconds: next ?? null })}
             disabled={disabled}
+            invalid={errors.intervalSeconds !== undefined}
           />
-          {descriptor.pull && (
-            <p className="text-xs text-muted-foreground">
-              Minimum {descriptor.pull.minIntervalSeconds}s. Defaults to{" "}
-              {descriptor.pull.defaultIntervalSeconds}s.
-            </p>
-          )}
-        </div>
+        </FormRow>
       )}
 
       {showSatellitePicker && (
@@ -161,65 +164,46 @@ export function SourceConfigFields({
   );
 }
 
+/** Quick picks of a poll interval that respect the type's minimum. */
+function intervalPresets(minSeconds: number): string[] {
+  const candidates: Array<[number, string]> = [
+    [30, "30s"],
+    [60, "1m"],
+    [300, "5m"],
+    [900, "15m"],
+    [3600, "1h"],
+  ];
+  return candidates.filter(([seconds]) => seconds >= minSeconds).map(([, literal]) => literal);
+}
+
 /**
- * Config editor: renders the `SourceConfigSlot` filler whose
- * `metadata.sourceTypeId` matches this type, or falls back to a schema-driven
- * DynamicForm when none matches. The host filters fillers by metadata (see
- * `selectConfigFiller`), so unrelated fillers are never mounted and the
- * generic form shows only for types without a bespoke editor.
+ * Config editor: the type's config schema rendered with its field hints. Inline
+ * errors show as you edit; the dialog blocks the save while it is invalid.
  */
 function ConfigSection({
   descriptor,
   config,
   onConfigChange,
   keepExistingSecretFields,
-  disabled,
+  onValidChange,
 }: {
   descriptor: SourceTypeDescriptor;
   config: Record<string, unknown>;
   onConfigChange: (config: Record<string, unknown>) => void;
   keepExistingSecretFields?: string[];
-  disabled?: boolean;
+  onValidChange?: (valid: boolean) => void;
 }) {
-  const extensions = useSlotExtensions(SourceConfigSlot);
-
-  // Stable callback so the memoized slot context bails out on unchanged values
-  // (see `.claude/rules/performance.md`). `config` legitimately changes per
-  // keystroke; `sourceTypeId`/`disabled` are primitives.
-  const handleConfigChange = useCallback(
-    (next: Record<string, unknown>) => onConfigChange(next),
-    [onConfigChange],
-  );
-
-  const slotContext = useMemo(
-    () => ({
-      sourceTypeId: descriptor.id,
-      config,
-      onConfigChange: handleConfigChange,
-      disabled,
-    }),
-    [descriptor.id, config, handleConfigChange, disabled],
-  );
-
   const schema = useMemo(
     () => asConfigSchema(descriptor.configSchema),
     [descriptor.configSchema],
   );
 
-  const filler = selectConfigFiller({
-    extensions,
-    sourceTypeId: descriptor.id,
-  });
-
-  if (filler) {
-    return <ExtensionComponent extension={filler} context={slotContext} />;
-  }
-
   return (
     <DynamicForm
       schema={schema}
       value={config}
-      onChange={handleConfigChange}
+      onChange={onConfigChange}
+      onValidChange={onValidChange}
       keepExistingSecretFields={keepExistingSecretFields}
       showInlineErrors
     />
