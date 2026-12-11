@@ -230,15 +230,13 @@ export function ${helperFunctionName}(value) { return value; }
 `;
 }
 
-/**
- * The scratch directory segment of a path (`checkstack-script-<id>/<file>`).
- * Anchored on the literal, so the scan stays linear; the path before it is
- * cut by walking back to the start of the token.
- */
-const SCRATCH_SEGMENT = /checkstack-script-[\w-]+[\\/]([^\s"'`()]+)/g;
+/** The literal that starts the scratch directory name (`checkstack-script-<id>`). */
+const SCRATCH_PREFIX = "checkstack-script-";
 
 /** Characters that end a path token in an error message. */
 const PATH_DELIMITERS = new Set([" ", "\t", "\n", "\r", '"', "'", "`", "(", ")"]);
+
+const isIdChar = (ch: string): boolean => /[\w-]/.test(ch);
 
 /**
  * Remove the server's scratch directory from text a script run shows to the
@@ -247,17 +245,41 @@ const PATH_DELIMITERS = new Set([" ", "\t", "\n", "\r", '"', "'", "`", "(", ")"]
  * server's temp path (UX re-check N5). The user's module reads "your script";
  * other scratch files keep only their name. Works however the OS spells the
  * temp root (`/var/...`, `/private/var/...`, `C:\\...`).
+ *
+ * A hand-written linear scan, not a regex: `checkstack-script-[\w-]+[\\/]`
+ * backtracks quadratically on text that repeats the prefix (CodeQL
+ * js/polynomial-redos). Each character is visited a bounded number of times.
  */
 export function scrubScratchPaths({ text }: { text: string }): string {
   let out = "";
   let copied = 0;
-  for (const match of text.matchAll(SCRATCH_SEGMENT)) {
-    const index = match.index ?? 0;
+  let from = 0;
+  while (from < text.length) {
+    const index = text.indexOf(SCRATCH_PREFIX, from);
+    if (index === -1) break;
+    let cursor = index + SCRATCH_PREFIX.length;
+    const idStart = cursor;
+    while (cursor < text.length && isIdChar(text[cursor] ?? "")) cursor++;
+    const separator = text[cursor];
+    if (cursor === idStart || (separator !== "/" && separator !== "\\")) {
+      // Not a scratch path. Resume after the id run: any prefix inside it
+      // would fail the same way, so the scan stays linear.
+      from = Math.max(cursor, index + 1);
+      continue;
+    }
+    const fileStart = cursor + 1;
+    let fileEnd = fileStart;
+    while (fileEnd < text.length && !PATH_DELIMITERS.has(text[fileEnd] ?? " ")) fileEnd++;
+    if (fileEnd === fileStart) {
+      from = fileStart;
+      continue;
+    }
     let start = index;
     while (start > copied && !PATH_DELIMITERS.has(text[start - 1] ?? " ")) start--;
-    const file = match[1] ?? "";
+    const file = text.slice(fileStart, fileEnd);
     out += text.slice(copied, start) + (file === "user.mjs" ? "your script" : file);
-    copied = index + match[0].length;
+    copied = fileEnd;
+    from = fileEnd;
   }
   return out + text.slice(copied);
 }

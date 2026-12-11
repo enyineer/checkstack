@@ -288,6 +288,21 @@ describe("script errors never show the server's scratch path (UX re-check N5)", 
       scrubScratchPaths({ text: "at /var/x/checkstack-script-abc/runner.mjs:12:3" }),
     ).toBe("at runner.mjs:12:3");
     expect(scrubScratchPaths({ text: "Unexpected ;" })).toBe("Unexpected ;");
+    expect(
+      scrubScratchPaths({ text: "C:\\Temp\\checkstack-script-q\\user.mjs failed" }),
+    ).toBe("your script failed");
+    expect(
+      scrubScratchPaths({
+        text: "a checkstack-script- b checkstack-script-x c /t/checkstack-script-y/user.mjs",
+      }),
+    ).toBe("a checkstack-script- b checkstack-script-x c your script");
+  });
+
+  it("stays linear on text that repeats the scratch prefix (CodeQL polynomial ReDoS)", () => {
+    const hostile = "checkstack-script-".repeat(200_000);
+    const started = performance.now();
+    expect(scrubScratchPaths({ text: hostile })).toBe(hostile);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("shows the first of several build errors with its position, and no path", async () => {
