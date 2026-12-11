@@ -31,13 +31,23 @@ import type { StrategyService, UserPreferenceConfig } from "./strategy-service";
  *   the chat platform;
  * - a per-user chat contact (`user-config`, e.g. a Telegram chat id or Webex
  *   person id) ONLY when it equals a chat identity the user linked with a code
- *   (`notification_channel_identities`).
+ *   (`notification_channel_identities`);
+ * - a personal channel address (`identity`, e.g. a Backstage user) ONLY when
+ *   the person proved it by signing in or typing a code back
+ *   (`notification_personal_identities`, see `isProvenByPerson`), never an
+ *   admin-vouched, imported or guessed one.
  *
  * Kept in this one file so the seam stays small and isolated.
  */
 
 /** A confirmed channel plus what delivery needs (never sent to the browser). */
 export interface ConfirmedChannel extends LinkCodeChannel {
+  strategyQualifiedId: string;
+  contact: string;
+}
+
+/** A personal channel address the person proved (sign-in or a code). */
+export interface ProvenPersonalContact {
   strategyQualifiedId: string;
   contact: string;
 }
@@ -57,12 +67,15 @@ export function confirmedLinkCodeChannels({
   enabledStrategyIds,
   preferences,
   identities,
+  personalContacts = [],
   verifiedEmail,
 }: {
   strategies: readonly StrategyFacts[];
   enabledStrategyIds: ReadonlySet<string>;
   preferences: ReadonlyMap<string, Pick<UserPreferenceConfig, "externalId" | "userConfig">>;
   identities: readonly Pick<ChannelIdentity, "strategyQualifiedId" | "externalUserId">[];
+  /** Personal channel addresses the person proved themselves. */
+  personalContacts?: readonly ProvenPersonalContact[];
   verifiedEmail: string | undefined;
 }): ConfirmedChannel[] {
   const channels: ConfirmedChannel[] = [];
@@ -118,9 +131,29 @@ export function confirmedLinkCodeChannels({
         }
         break;
       }
+      case "identity": {
+        const contact = toUsableContact(
+          personalContacts.find((p) => p.strategyQualifiedId === strategy.qualifiedId)
+            ?.contact,
+        );
+        if (contact) {
+          channels.push({
+            id: `personal:${strategy.qualifiedId}`,
+            kind: "chat",
+            label: strategy.displayName,
+            strategyQualifiedId: strategy.qualifiedId,
+            contact,
+          });
+        }
+        break;
+      }
       case "auth-provider": {
         // Derived from the account email: not a separately confirmed channel.
         break;
+      }
+      default: {
+        const unknown: never = resolution;
+        throw new Error(`Unknown contact resolution: ${JSON.stringify(unknown)}`);
       }
     }
   }
@@ -131,6 +164,7 @@ export function createLinkCodeChannelProvider({
   strategies,
   strategyService,
   listIdentities,
+  listPersonalContacts,
   getUserName,
   logger,
 }: {
@@ -140,6 +174,8 @@ export function createLinkCodeChannelProvider({
     "getStrategyMeta" | "getStrategyConfig" | "getLayoutConfig" | "getUserPreference"
   >;
   listIdentities: (args: { userId: string }) => Promise<ChannelIdentity[]>;
+  /** The identity service's `provenContactsOf`. */
+  listPersonalContacts: (args: { userId: string }) => Promise<ProvenPersonalContact[]>;
   getUserName: (args: { userId: string }) => Promise<string | undefined>;
   logger: Logger;
 }): LinkCodeChannelProvider {
@@ -170,6 +206,7 @@ export function createLinkCodeChannelProvider({
       enabledStrategyIds: enabled,
       preferences,
       identities: await listIdentities({ userId }),
+      personalContacts: await listPersonalContacts({ userId }),
       verifiedEmail,
     });
   };

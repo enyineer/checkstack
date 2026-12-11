@@ -16,3 +16,4 @@ export { notificationRoutes } from "./routes";
 export * from "./status-kind";
 export * from "./settings";
 export * from "./tour";
+export * from "./identity";

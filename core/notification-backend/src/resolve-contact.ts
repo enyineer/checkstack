@@ -57,6 +57,11 @@ export function resolveContact({
       // it is not skipped.
       return resolution.fallbackToEmail ? toUsableContact(userEmail) : undefined;
     }
+    case "identity": {
+      // A proven personal address, resolved by the identity service
+      // (`contactsFor`); never derived from stored settings here.
+      return undefined;
+    }
     default: {
       const unknown: never = resolution;
       throw new Error(

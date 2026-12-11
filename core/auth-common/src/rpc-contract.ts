@@ -1578,6 +1578,45 @@ export const authContract = {
         .optional(),
     ),
 
+  listUserIdentityFacts: proc({
+    docs: {
+      summary: "List users with their email trust and sign-in account ids (notification only)",
+      description:
+        "Used by personal notification channels to match people to an outside directory: only a VERIFIED, non-placeholder email or a sign-in account id is ever matched. Keyset-paginated by user id.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+    serviceScope: ["notification"],
+  })
+    .input(
+      z.object({
+        /** Include the account id of this sign-in provider (e.g. `ldap`). */
+        providerId: z.string().min(1).max(100).optional(),
+        /** Only these users (omit for everyone). */
+        userIds: z.array(ResourceIdSchema).max(1000).optional(),
+        /** Keyset cursor: return users with an id greater than this. */
+        afterId: ResourceIdSchema.optional(),
+        limit: z.number().int().min(1).max(1000).default(500),
+      }),
+    )
+    .output(
+      z.object({
+        users: z.array(
+          z.object({
+            id: ResourceIdSchema,
+            name: z.string(),
+            email: z.string(),
+            emailVerified: z.boolean(),
+            emailIsPlaceholder: z.boolean(),
+            /** Account id at `providerId`, when the user has one. */
+            accountId: z.string().optional(),
+          }),
+        ),
+        nextAfterId: ResourceIdSchema.optional(),
+      }),
+    ),
+
   filterUsersByAccessRule: proc({
     docs: {
       summary: "Filter a list of user ids to those holding an access rule (service only)",

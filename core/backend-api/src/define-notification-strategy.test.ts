@@ -190,6 +190,110 @@ describe("defineNotificationStrategy", () => {
     };
     expect(defineNotificationStrategy(typed).id).toBe("typed");
   });
+
+  describe("personal addresses", () => {
+    const addressSchema = z.object({ ref: z.string().regex(/^user:/) });
+    type Address = z.infer<typeof addressSchema>;
+
+    function personalStrategy() {
+      const calls: string[] = [];
+      const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Address> = {
+        id: "dir",
+        label: "Directory",
+        contactResolution: { type: "identity" },
+        config: new Versioned({ version: 1, schema: configSchema }),
+        personal: {
+          address: addressSchema,
+          describe: ({ address }) => address.ref,
+          contact: ({ address }) => address.ref.toUpperCase(),
+          parseInput: ({ input, config }) =>
+            input.startsWith("user:") ? { ref: `${input}@${config.channel}` } : undefined,
+          login: ({ config }) => ({
+            discoveryUrl: `https://${config.token}/.well-known/openid-configuration`,
+            client: { type: "static", clientId: "checkstack" },
+            toAddress: ({ claims }) => ({ ref: String(claims.sub) }),
+          }),
+          directory: {
+            fields: { email: "Email" },
+            emailField: "email",
+            list: async ({ config }) => {
+              calls.push(`list:${config.channel}`);
+              return { entries: [] };
+            },
+            lookup: async ({ address, config }) => {
+              calls.push(`lookup:${address.ref}:${config.channel}`);
+              return undefined;
+            },
+          },
+          legacy: {
+            fromUserConfig: ({ userConfig, config }) =>
+              typeof userConfig.entityRef === "string"
+                ? { ref: `${userConfig.entityRef}${config.channel}` }
+                : undefined,
+          },
+        },
+        send: async () => ({ success: true }),
+      };
+      return { strategy, calls };
+    }
+
+    it("parses the address and config before the typed functions run", async () => {
+      const { strategy, calls } = personalStrategy();
+      const personal = defineNotificationStrategy(strategy).personal;
+      expect(personal?.contact({ address: { ref: "user:jane" } })).toBe("USER:JANE");
+      expect(() => personal?.contact({ address: { ref: "group:x" } })).toThrow();
+      expect(personal?.parseInput({ input: "user:a", config: { token: "t" } })).toEqual({
+        ref: "user:a@#general",
+      });
+      await personal?.directory?.list({ config: { token: "t" }, fields: [], logger });
+      await personal?.directory?.lookup({
+        config: { token: "t" },
+        address: { ref: "user:b" },
+        fields: [],
+        logger,
+      });
+      expect(calls).toEqual(["list:#general", "lookup:user:b:#general"]);
+      expect(
+        personal?.login?.({ config: { token: "bs.example" } })?.discoveryUrl,
+      ).toBe("https://bs.example/.well-known/openid-configuration");
+      expect(
+        personal?.legacy?.fromUserConfig?.({
+          userConfig: { entityRef: "user:x" },
+          config: { token: "t" },
+        }),
+      ).toEqual({ ref: "user:x#general" });
+    });
+
+    it("refuses an identity strategy without a personal address", () => {
+      expect(() =>
+        defineNotificationStrategy({
+          id: "broken",
+          label: "Broken",
+          contactResolution: { type: "identity" },
+          config: new Versioned({ version: 1, schema: configSchema }),
+          send: async () => ({ success: true }),
+        }),
+      ).toThrow(/personal/);
+    });
+
+    it("types the address from the schema (compile-time)", () => {
+      const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Address> = {
+        id: "typed-address",
+        label: "Typed",
+        contactResolution: { type: "identity" },
+        config: new Versioned({ version: 1, schema: configSchema }),
+        personal: {
+          address: addressSchema,
+          // @ts-expect-error the address has no `email`; it is typed from the schema.
+          describe: ({ address }) => address.email,
+          contact: ({ address }) => address.ref,
+          parseInput: () => undefined,
+        },
+        send: async () => ({ success: true }),
+      };
+      expect(strategy.id).toBe("typed-address");
+    });
+  });
 });
 
 describe("defineNotificationStrategy: team destinations", () => {

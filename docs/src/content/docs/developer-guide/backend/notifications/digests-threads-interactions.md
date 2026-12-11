@@ -64,8 +64,12 @@ A caller opts in by passing `thread: { event }` (`start`, `update` or `resolve`)
 interface NotificationThreadContext {
   event: "start" | "update" | "resolve";
   root?: { externalId: string; meta?: Record<string, string> };
+  /** The collapse key: the same for every message of one thread. */
+  key?: string;
 }
 ```
+
+`key` lets a channel that has its own grouping use it directly: Backstage sends it as the notification `scope`, so updates refresh the same inbox entry instead of adding one. The payload also carries `alertType` (the alert type id of a `notifyFollowers` call, for example `health.down`), which a channel can map to its own topic or category.
 
 A strategy that can thread replies to `root`, and on `resolve` marks or edits the original. After a successful send it returns `threadRoot` in its `NotificationDeliveryResult` so the platform stores it. If the original is gone (the API says so), the strategy sends a fresh message and returns the new root. Strategies that cannot thread ignore `thread`; the platform has already ensured an update without a stored root becomes a new root.
 

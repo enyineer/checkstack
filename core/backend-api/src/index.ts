@@ -58,6 +58,7 @@ export * from "./actor";
 export * from "./plugin-source";
 export * from "./plugin-artifact-store";
 export * from "./notification-strategy";
+export * from "./notification-identity";
 export * from "./define-notification-strategy";
 export * from "./notification-acknowledge";
 export * from "./verification";

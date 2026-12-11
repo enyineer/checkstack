@@ -15,6 +15,7 @@ import type {
   NotificationTeamDestination,
   StrategyOAuthConfig,
 } from "./notification-strategy";
+import type { NotificationPersonalChannel } from "./notification-identity";
 
 /** Which of a strategy's stored values failed to parse. */
 export type NotificationConfigKind = "strategy" | "user" | "layout" | "team";
@@ -78,8 +79,15 @@ export function defineNotificationStrategy<
   TUserConfig = undefined,
   TLayoutConfig = undefined,
   TTeamAddress = undefined,
+  TPersonalAddress = unknown,
 >(
-  strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress>,
+  strategy: NotificationStrategy<
+    TConfig,
+    TUserConfig,
+    TLayoutConfig,
+    TTeamAddress,
+    TPersonalAddress
+  >,
 ): ErasedNotificationStrategy {
   const {
     send,
@@ -87,12 +95,18 @@ export function defineNotificationStrategy<
     interactions,
     oauth,
     team,
+    personal,
     config,
     userConfig,
     layoutConfig,
     ...metadata
   } = strategy;
   const strategyId = strategy.id;
+  if (strategy.contactResolution.type === "identity" && !personal) {
+    throw new Error(
+      `Notification strategy ${strategyId} resolves contacts by identity but declares no \`personal\` address`,
+    );
+  }
 
   const parseConfig = (raw: unknown): TConfig =>
     parseNotificationConfig({ versioned: config, raw, strategyId, kind: "strategy" });
@@ -168,6 +182,73 @@ export function defineNotificationStrategy<
     erased.oauth = erasedOAuth;
   }
 
+  if (personal) {
+    erased.personal = erasePersonal({ personal, parseConfig });
+  }
+
+  return erased;
+}
+
+/**
+ * Erase a typed personal channel: every function parses the config through the
+ * strategy's schema and the address through `personal.address` first, so a
+ * stored address of an older shape is rejected instead of reaching the plugin.
+ */
+function erasePersonal<TConfig, TAddress>({
+  personal,
+  parseConfig,
+}: {
+  personal: NotificationPersonalChannel<TConfig, TAddress>;
+  parseConfig: (raw: unknown) => TConfig;
+}): NotificationPersonalChannel<unknown, unknown> {
+  const parseAddress = (raw: unknown): TAddress => personal.address.parse(raw);
+  const { login, directory, legacy, key } = personal;
+  const erased: NotificationPersonalChannel<unknown, unknown> = {
+    address: personal.address,
+    inputHint: personal.inputHint,
+    describe: ({ address }) => personal.describe({ address: parseAddress(address) }),
+    contact: ({ address }) => personal.contact({ address: parseAddress(address) }),
+    parseInput: ({ input, config }) =>
+      personal.parseInput({ input, config: parseConfig(config) }),
+  };
+  if (key) {
+    erased.key = ({ address }) => key({ address: parseAddress(address) });
+  }
+  if (login) {
+    erased.login = ({ config }) => login({ config: parseConfig(config) });
+  }
+  if (directory) {
+    erased.directory = {
+      fields: directory.fields,
+      emailField: directory.emailField,
+      customField: directory.customField,
+      list: ({ config, ...args }) =>
+        directory.list({ ...args, config: parseConfig(config) }),
+      lookup: ({ config, address, ...args }) =>
+        directory.lookup({
+          ...args,
+          config: parseConfig(config),
+          address: parseAddress(address),
+        }),
+    };
+  }
+  if (legacy) {
+    const { fromUserConfig, guess } = legacy;
+    erased.legacy = {
+      ...(fromUserConfig
+        ? {
+            fromUserConfig: ({ userConfig, config }) =>
+              fromUserConfig({ userConfig, config: parseConfig(config) }),
+          }
+        : {}),
+      ...(guess
+        ? {
+            guess: ({ email, config }) =>
+              guess({ email, config: parseConfig(config) }),
+          }
+        : {}),
+    };
+  }
   return erased;
 }
 

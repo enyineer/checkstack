@@ -103,6 +103,45 @@ describe("confirmedLinkCodeChannels", () => {
     ).toEqual([]);
   });
 
+  it("offers a personal channel (Backstage) only with an address the person proved", () => {
+    const backstage = {
+      qualifiedId: "backstage.backstage",
+      displayName: "Backstage",
+      contactResolution: { type: "identity" as const },
+    };
+    const base = {
+      strategies: [backstage],
+      enabledStrategyIds: new Set([backstage.qualifiedId]),
+      preferences: new Map(),
+      identities: [],
+      verifiedEmail: undefined,
+    };
+    expect(confirmedLinkCodeChannels(base)).toEqual([]);
+    expect(
+      confirmedLinkCodeChannels({
+        ...base,
+        personalContacts: [
+          { strategyQualifiedId: "backstage.backstage", contact: "user:default/jane" },
+        ],
+      }),
+    ).toEqual([
+      {
+        id: "personal:backstage.backstage",
+        kind: "chat",
+        label: "Backstage",
+        strategyQualifiedId: "backstage.backstage",
+        contact: "user:default/jane",
+      },
+    ]);
+    // A proven address on another channel proves nothing here.
+    expect(
+      confirmedLinkCodeChannels({
+        ...base,
+        personalContacts: [{ strategyQualifiedId: "other.other", contact: "x" }],
+      }),
+    ).toEqual([]);
+  });
+
   it("skips channels an administrator has not enabled and configured", () => {
     expect(
       confirmedLinkCodeChannels({

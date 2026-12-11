@@ -7,6 +7,7 @@ import {
   type NotificationPayload,
   type ErasedNotificationSendContext,
   type NotificationStrategyRegistry,
+  type RegisteredNotificationStrategy,
   type RpcClient,
   type SafeDatabase,
 } from "@checkstack/backend-api";
@@ -65,7 +66,15 @@ export interface FanOutContext {
   /** strategyQualifiedId -> userId -> button handle. */
   ackHandles: Map<string, Map<string, string>>;
   ackLabel?: string;
+  /** strategyQualifiedId -> userId -> contact, for personal (identity) channels. */
+  identityContacts: Map<string, Map<string, string>>;
 }
+
+/** Resolves proven personal addresses (the identity service's `contactsFor`). */
+export type IdentityContactResolver = (args: {
+  strategy: RegisteredNotificationStrategy;
+  userIds: string[];
+}) => Promise<Map<string, string>>;
 
 export interface ExternalDeliveryDeps {
   database: SafeDatabase<typeof schema>;
@@ -81,6 +90,8 @@ export interface ExternalDeliveryDeps {
   getDispatchHookSink: () => DispatchAttemptHookSink | undefined;
   /** Public base URL (absolute links), when configured. */
   getBaseUrl: () => string | undefined;
+  /** Personal channel addresses; without it identity channels reach nobody. */
+  identityContacts?: IdentityContactResolver;
   now?: () => Date;
 }
 
@@ -138,7 +149,36 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     acknowledgeActions,
     getDispatchHookSink,
     getBaseUrl,
+    identityContacts,
   } = deps;
+
+  /**
+   * The contact of one user on one channel: the proven personal identity for
+   * `identity` channels (from the batch-loaded map when there is one),
+   * otherwise the stored contact settings.
+   */
+  const contactFor = async ({
+    strategy,
+    userId,
+    userEmail,
+    userPreference,
+    loaded,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+    userId: string;
+    userEmail: string | undefined;
+    userPreference: Parameters<typeof resolveContact>[0]["userPreference"];
+    loaded?: Map<string, Map<string, string>>;
+  }): Promise<string | undefined> => {
+    if (strategy.contactResolution.type !== "identity") {
+      return resolveContact({ strategy, userEmail, userPreference });
+    }
+    const batch = loaded?.get(strategy.qualifiedId);
+    if (batch) return batch.get(userId);
+    if (!identityContacts) return undefined;
+    const contacts = await identityContacts({ strategy, userIds: [userId] });
+    return contacts.get(userId);
+  };
   const clock = deps.now ?? (() => new Date());
 
   /**
@@ -164,7 +204,27 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       roots: new Map(),
       thread,
       ackHandles: new Map(),
+      identityContacts: new Map(),
     };
+
+    // Personal channels: one query per channel for every recipient's address.
+    if (identityContacts) {
+      for (const strategyQualifiedId of preparedConfigs.keys()) {
+        const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+        if (strategy?.contactResolution.type !== "identity") continue;
+        try {
+          context.identityContacts.set(
+            strategyQualifiedId,
+            await identityContacts({ strategy, userIds: recipients }),
+          );
+        } catch (error) {
+          // Leave it unloaded: contactFor falls back to a per-user lookup.
+          logger.error(
+            `[external-delivery] Could not load ${strategyQualifiedId} addresses: ${extractErrorMessage(error)}`,
+          );
+        }
+      }
+    }
     try {
       context.schedules = await schedule.loadForUsers({ userIds: recipients });
     } catch (error) {
@@ -255,6 +315,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       title: string;
       body?: string;
       importance: NotificationPayload["importance"];
+      /** The alert type id (e.g. `healthcheck.unhealthy`), when known. */
+      alertType?: string;
     };
     preparedConfigs: Map<string, PreparedStrategyConfig>;
     qualifiedAction: NotificationPayload["action"];
@@ -288,10 +350,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           continue;
         }
 
-        const contact = resolveContact({
+        const contact = await contactFor({
           strategy,
+          userId,
           userEmail: user.email,
           userPreference: pref,
+          loaded: fanOut.identityContacts,
         });
         if (!contact) {
           logger.debug(
@@ -309,6 +373,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           subjects: qualifiedSubjects,
           ...rich,
           type: "notification",
+          ...(notification.alertType ? { alertType: notification.alertType } : {}),
         };
 
         // Quiet hours / digest: hold the notification instead of sending.
@@ -348,6 +413,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
                 ? "update"
                 : fanOut.thread.event
               : "start",
+            key: fanOut.thread.key,
             ...(root ? { root } : {}),
           };
         }
@@ -477,8 +543,9 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     }
     const user = await rpcApi.forPlugin(AuthApi).getUserById({ userId });
     if (!user) return { outcome: "dropped", reason: "user not found" };
-    const contact = resolveContact({
+    const contact = await contactFor({
       strategy,
+      userId,
       userEmail: user.email,
       userPreference: pref,
     });

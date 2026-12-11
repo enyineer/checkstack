@@ -15,6 +15,7 @@ import {
   implementContract,
   notFound,
   type VerificationService,
+  type RegisteredNotificationStrategy,
 } from "@checkstack/backend-api";
 import { CHAT_LINK_PURPOSE, parseChatLinkContext } from "./chat-link";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
@@ -102,6 +103,8 @@ async function readableResourceKeysFor({
 }
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import { resolveContact } from "./resolve-contact";
+import { createIdentityHandlers } from "./identity-router";
+import type { IdentityService } from "./identity-service";
 import {
   createExternalDelivery,
   type ExternalDelivery,
@@ -220,6 +223,10 @@ export interface NotificationRouterDeps {
   externalDelivery?: ExternalDelivery;
   /** Team channels (index.ts shares it with the prune job and hook listener). */
   teamChannels?: TeamChannelService;
+  /** Personal channel identities (absent only in stripped-down tests). */
+  identity?: IdentityService;
+  /** Queue a directory sync of one personal channel. */
+  enqueueIdentitySync?: (args: { strategyId: string }) => Promise<void>;
 }
 
 function toThreadNotification(
@@ -264,7 +271,31 @@ export const createNotificationRouter = ({
   externalDelivery,
   verification,
   teamChannels: providedTeamChannels,
+  identity,
+  enqueueIdentitySync,
 }: NotificationRouterDeps) => {
+  /**
+   * The address a strategy delivers to for one user: a proven personal
+   * identity for `identity` channels, otherwise the stored contact settings.
+   */
+  const contactOf = async ({
+    strategy,
+    userId,
+    userEmail,
+    userPreference,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+    userId: string;
+    userEmail: string | undefined;
+    userPreference: Parameters<typeof resolveContact>[0]["userPreference"];
+  }): Promise<string | undefined> => {
+    if (strategy.contactResolution.type === "identity") {
+      const contacts = await identity?.contactsFor({ strategy, userIds: [userId] });
+      return contacts?.get(userId);
+    }
+    return resolveContact({ strategy, userEmail, userPreference });
+  };
+
   const logAccessResolverError = (error: unknown) => {
     logger.error(
       `[notification] resource access resolver failed (failing closed): ${extractErrorMessage(error)}`,
@@ -319,6 +350,7 @@ export const createNotificationRouter = ({
       acknowledgeActions,
       getDispatchHookSink,
       getBaseUrl: () => process.env.BASE_URL,
+      ...(identity ? { identityContacts: identity.contactsFor } : {}),
     });
 
   type RegisteredStrategy = ReturnType<
@@ -546,6 +578,8 @@ export const createNotificationRouter = ({
           source: alertType.displayTitle,
           timestamp: new Date().toISOString(),
           type: "notification",
+          // Channels with topics (Backstage) group a team's alerts by type.
+          alertType: input.alertTypeId,
         },
         thread:
           input.thread && input.collapseKey
@@ -1333,6 +1367,7 @@ export const createNotificationRouter = ({
                   title,
                   body,
                   importance: importance ?? "info",
+                  alertType: input.alertTypeId,
                 },
                 preparedConfigs,
                 qualifiedAction,
@@ -1404,7 +1439,8 @@ export const createNotificationRouter = ({
         );
 
         // Resolve contact based on contactResolution type
-        const contact = resolveContact({
+        const contact = await contactOf({
+          userId,
           strategy,
           userEmail: user.email,
           userPreference: pref,
@@ -1662,6 +1698,15 @@ export const createNotificationRouter = ({
         // Update config if provided
         if (config !== undefined) {
           await strategyService.setStrategyConfig({ strategy, config });
+          // Probe the sign-in server of a personal channel on save (never on
+          // a timer): the admin card shows whether its OAuth server is on.
+          await identity
+            ?.probeAfterSave({ strategyId })
+            .catch((error: unknown) =>
+              logger.warn(
+                `[identity] Sign-in probe for ${strategyId} failed: ${extractErrorMessage(error)}`,
+              ),
+            );
         }
 
         // Update layout config if provided
@@ -1698,6 +1743,14 @@ export const createNotificationRouter = ({
           })
         );
 
+        // Personal channels are ready when the user has an ACTIVE identity.
+        const identityReady = new Set<string>();
+        for (const { strategy, enabled } of enabledStrategies) {
+          if (!enabled || strategy.contactResolution.type !== "identity") continue;
+          const contacts = await identity?.contactsFor({ strategy, userIds: [userId] });
+          if (contacts?.has(userId)) identityReady.add(strategy.qualifiedId);
+        }
+
         const result = enabledStrategies
           .filter((s) => s.enabled)
           .map(({ strategy }) => {
@@ -1728,6 +1781,10 @@ export const createNotificationRouter = ({
                   (resolution.type === "user-config" &&
                     resolution.fallbackToEmail === true &&
                     !!(context.user as RealUser).email);
+                break;
+              }
+              case "identity": {
+                isConfigured = identityReady.has(strategy.qualifiedId);
                 break;
               }
               default: {
@@ -2010,6 +2067,13 @@ export const createNotificationRouter = ({
       },
     ),
 
+    // Personal channel identities (separate module, same contract).
+    ...createIdentityHandlers({
+      identity,
+      rpcApi,
+      enqueueSync: enqueueIdentitySync,
+    }),
+
     sendTestNotification: os.sendTestNotification.handler(
       async ({ input, context }) => {
         const userId = (context.user as RealUser).id;
@@ -2041,7 +2105,8 @@ export const createNotificationRouter = ({
           userId,
           strategyId
         );
-        const contact = resolveContact({
+        const contact = await contactOf({
+          userId,
           strategy,
           userEmail: user.email,
           userPreference: pref,
