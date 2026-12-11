@@ -15,6 +15,13 @@
       "when": 1767754210380,
       "tag": "0001_rich_fixer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796992636935,
+      "tag": "0002_breezy_raza",
+      "breakpoints": true
     }
   ]
 }

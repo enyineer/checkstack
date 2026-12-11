@@ -111,11 +111,6 @@ export const notificationTargets = pgTable("notification_targets", {
   ownerPlugin: text("owner_plugin").notNull(),
   resourceKind: text("resource_kind").notNull(),
   parentTargetTypeId: text("parent_target_type_id"),
-  /**
-   * Template the backend substitutes `{resourceKey}` into to compute
-   * the legacy groupId for migration. Null means no legacy migration.
-   */
-  legacyGroupIdTemplate: text("legacy_group_id_template"),
   /** Page of one resource, `{resourceKey}` filled in (from the target's `linkOf`). */
   linkTemplate: text("link_template"),
   registeredAt: timestamp("registered_at").defaultNow().notNull(),
@@ -270,24 +265,6 @@ export const followMigrations = pgTable("notification_follow_migrations", {
   migratedFollows: integer("migrated_follows").notNull(),
   migratedAt: timestamp("migrated_at").defaultNow().notNull(),
 });
-
-/**
- * Tracks which legacy notification groups have already been migrated
- * for a given (spec × resource) pair. Set after the one-shot seeding
- * runs so re-registering a spec doesn't re-seed (which would silently
- * resubscribe users who deliberately unsubscribed).
- */
-export const subscriptionMigrations = pgTable(
-  "subscription_migrations",
-  {
-    specId: text("spec_id").notNull(),
-    resourceKey: text("resource_key").notNull(),
-    migratedAt: timestamp("migrated_at").defaultNow().notNull(),
-  },
-  (t) => ({
-    pk: primaryKey({ columns: [t.specId, t.resourceKey] }),
-  }),
-);
 
 /**
  * Status enum for per-channel delivery attempts. Each attempted send
