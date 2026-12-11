@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import {
   resolveSettingsPath,
   type ResolvedSettingsPage,
@@ -7,13 +7,6 @@ import {
 import { useText } from "@checkstack/frontend-api";
 import {
   DynamicIcon,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
   cn,
   focusRing,
 } from "@checkstack/ui";
@@ -22,7 +15,8 @@ import { groupSettingsPages } from "../settings-route.logic";
 /**
  * The settings section nav: Personal ("you"), Organization ("managers"),
  * Platform ("admins"), each listing the pages the caller may see. On small
- * screens it collapses into a select at the top.
+ * screens it is hidden: the settings search box lists the pages when focused,
+ * so one control picks the page (UX critic M14).
  */
 export function SettingsNav({
   pages,
@@ -31,35 +25,10 @@ export function SettingsNav({
   pages: readonly ResolvedSettingsPage[];
   activePageId: string | undefined;
 }): React.ReactElement {
-  const navigate = useNavigate();
   const t = useText();
   const groups = groupSettingsPages({ pages });
   return (
     <>
-      <div className="md:hidden">
-        <Select
-          value={activePageId}
-          onValueChange={(pageId) => navigate(`/settings/${pageId}`)}
-        >
-          <SelectTrigger aria-label="Settings page">
-            <SelectValue placeholder="Choose a settings page" />
-          </SelectTrigger>
-          <SelectContent>
-            {groups.map(({ group, meta, pages: groupPages }) => (
-              <SelectGroup key={group}>
-                <SelectLabel>
-                  {meta.label} · {meta.audience}
-                </SelectLabel>
-                {groupPages.map((page) => (
-                  <SelectItem key={page.id} value={page.id}>
-                    {t(page.label)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
       <nav aria-label="Settings sections" className="hidden space-y-4 md:block">
         {groups.map(({ group, meta, pages: groupPages }) => (
           <div key={group} className="space-y-1">

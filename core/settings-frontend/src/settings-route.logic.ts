@@ -9,6 +9,8 @@ import {
   type ResolvedSettingsPage,
   type SettingsGroup,
   type SettingsGroupMeta,
+  type SettingsSearchEntry,
+  type SettingsSearchHit,
 } from "@checkstack/common";
 import type {
   RegisteredSettings,
@@ -210,4 +212,20 @@ export function deniedHint({
     : [];
   const sections = named.length > 0 ? named : page.sections;
   return describeWhoCanChange({ gate: { any: sections.map((s) => s.gate) } });
+}
+
+/**
+ * PURE: the page-level entries of a settings search index, as hits in index
+ * order (group order, then page order). Shown when the search box is focused
+ * but empty, so the one box is also the page picker on a narrow screen (UX
+ * critic M14: search, a page dropdown and tabs stacked three controls deep).
+ */
+export function pageHits({
+  index,
+}: {
+  index: readonly SettingsSearchEntry[];
+}): SettingsSearchHit[] {
+  return index
+    .filter((entry) => entry.sectionId === undefined && entry.fieldId === undefined)
+    .map((entry) => ({ entry, score: 0, match: "label" as const }));
 }
