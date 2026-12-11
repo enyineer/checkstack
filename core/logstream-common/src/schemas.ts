@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
   extractErrorMessage,
+  field,
   MAX_RESOURCE_ID_CHARS,
   ResourceIdSchema,
 } from "@checkstack/common";
+import { telemetrySampleRateKind } from "@checkstack/telemetry-common";
 import { SEVERITY_BANDS } from "./severity";
 import { assessRegexSafety } from "./regex-safety";
 import { PatternMuteSchema } from "./pattern-mute";
@@ -181,23 +183,90 @@ export type TraceExtractionRules = z.infer<typeof TraceExtractionRulesSchema>;
  */
 export const LogStreamConfigSchema = z.object({
   /** Days to keep raw `log_events` rows. */
-  rawRetentionDays: z.number().int().min(1).max(90).default(3),
-  /** Hours to keep minute-grain buckets before rolling them up to hourly. */
-  minuteRetentionHours: z.number().int().min(1).max(24 * 30).default(48),
-  /** Days to keep hourly buckets, patterns and important events. */
-  hourlyRetentionDays: z.number().int().min(1).max(730).default(90),
-  /** Fraction (0..1) of INFO/DEBUG lines to keep as raw rows (WARN+ always kept). */
-  infoSampleRate: z.number().min(0).max(1).default(0.05),
-  /** Hard cap on raw rows kept per stream per minute (overflow dropped). */
-  maxRawPerMinute: z.number().int().min(0).max(100_000).default(600),
-  /** Truncate a single line's body to this many bytes. */
-  maxLineBytes: z.number().int().min(256).max(1_048_576).default(32_768),
-  /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
-  softRateLimitPerMinute: z
-    .number()
+  rawRetentionDays: field
+    .duration({
+      label: "Raw lines",
+      description: "How long raw lines are kept.",
+      storedAs: "d",
+      presets: ["1d", "3d", "7d", "30d"],
+      min: "1d",
+      max: "90d",
+      section: "retention",
+    })
     .int()
-    .min(0)
-    .max(10_000_000)
+    .default(3),
+  /** Hours to keep minute-grain buckets before rolling them up to hourly. */
+  minuteRetentionHours: field
+    .duration({
+      label: "Minute buckets",
+      description: "How long minute buckets are kept before they roll up to hourly buckets.",
+      storedAs: "h",
+      presets: ["24h", "48h", "7d"],
+      min: "1h",
+      max: "30d",
+      section: "retention",
+    })
+    .int()
+    .default(48),
+  /** Days to keep hourly buckets, patterns and important events. */
+  hourlyRetentionDays: field
+    .duration({
+      label: "Hourly buckets, patterns and events",
+      description: "How long hourly buckets, message patterns and important events are kept.",
+      storedAs: "d",
+      presets: ["30d", "90d", "365d"],
+      min: "1d",
+      max: "730d",
+      section: "retention",
+    })
+    .int()
+    .default(90),
+  /** Fraction (0..1) of INFO/DEBUG lines to keep as raw rows (WARN+ always kept). */
+  infoSampleRate: field
+    .custom(telemetrySampleRateKind, {
+      label: "Info and debug sample rate",
+      description:
+        "Share of info and debug lines kept as raw rows, as a fraction from 0 to 1. Warn and above are always kept.",
+      section: "sampling",
+    })
+    .default(0.05),
+  /** Hard cap on raw rows kept per stream per minute (overflow dropped). */
+  maxRawPerMinute: field
+    .number({
+      label: "Max raw lines per minute",
+      description: "Hard cap on raw lines kept per minute; lines above it are dropped.",
+      unit: "lines/min",
+      integer: true,
+      min: 0,
+      max: 100_000,
+      section: "sampling",
+    })
+    .default(600),
+  /** Truncate a single line's body to this many bytes. */
+  maxLineBytes: field
+    .number({
+      label: "Max line size",
+      description: "A single line's body is truncated to this many bytes.",
+      unit: "bytes",
+      integer: true,
+      min: 256,
+      max: 1_048_576,
+      section: "sampling",
+      advanced: true,
+    })
+    .default(32_768),
+  /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
+  softRateLimitPerMinute: field
+    .number({
+      label: "Soft rate limit",
+      description: "Ingest above this many lines per minute is answered with 429 (retry later).",
+      unit: "lines/min",
+      integer: true,
+      min: 0,
+      max: 10_000_000,
+      section: "sampling",
+      advanced: true,
+    })
     .default(60_000),
   /**
    * Which part of a line's body Drain mines into patterns. `firstLine` (the
@@ -206,7 +275,21 @@ export const LogStreamConfigSchema = z.object({
    * shown. A body whose first line is only an opening bracket (pretty-printed
    * JSON) is mined in full. `fullBody` mines every line.
    */
-  patternMiningScope: z.enum(["firstLine", "fullBody"]).default("firstLine"),
+  patternMiningScope: field
+    .enum(["firstLine", "fullBody"], {
+      label: "Mine patterns from",
+      labels: {
+        firstLine: {
+          label: "First line only",
+          description:
+            "Keeps stack traces and multi-line dumps from splitting into one pattern per variation. Bodies whose first line is only an opening bracket are mined in full.",
+        },
+        fullBody: { label: "Full body", description: "Every line of the body is mined." },
+      },
+      style: "segmented",
+      section: "pattern-mining",
+    })
+    .default("firstLine"),
   /**
    * Optional per-stream severity remapping (value map + pattern overrides).
    * Omitted by default; stored in the same `config` jsonb (no column change).

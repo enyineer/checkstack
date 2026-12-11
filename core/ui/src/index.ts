@@ -61,6 +61,8 @@ export * from "./components/PaginatedList";
 export * from "./hooks/usePagination";
 export * from "./components/DateTimePicker";
 export * from "./components/DurationInput";
+export * from "./components/NumberInput";
+export * from "./components/FormRow";
 export * from "./components/TimeOfDayInput";
 export * from "./components/DateRangeFilter";
 export * from "./components/BackLink";

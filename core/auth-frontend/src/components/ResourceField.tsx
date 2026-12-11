@@ -1,10 +1,14 @@
 import React from "react";
-import { BUILTIN_FIELD_KINDS, type FieldKindValue } from "@checkstack/common";
+import {
+  BUILTIN_FIELD_KINDS,
+  foreignResourceType,
+  type FieldKindValue,
+} from "@checkstack/common";
 import type { FieldRendererProps } from "@checkstack/frontend-api";
-import { ResourcePicker, SegmentedControl } from "@checkstack/ui";
+import { SegmentedControl } from "@checkstack/ui";
 
-import { resourceFieldMode, resourceHintOf, resourceNoun } from "./ResourceField.logic";
-import { usePickResourcesSource } from "./ScopedResourcePicker";
+import { resourceFieldMode, resourceHintOf } from "./ResourceField.logic";
+import { ScopedResourcePicker } from "./ScopedResourcePicker";
 
 /**
  * The renderer of every `field.resource(...)` field: a searchable picker over
@@ -27,14 +31,9 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
   const hint = resourceHintOf(schema);
   const [chosenTemplate, setChosenTemplate] = React.useState<boolean | undefined>();
 
-  const resourceType = hint?.type ?? "";
-  const action = hint?.action ?? "read";
-  const multiple = hint?.multiple === true;
-  // The same caller-scoped source as every other entity picker.
-  const { search, resolveSelected } = usePickResourcesSource({ resourceType, action });
-
   if (!hint) return null;
 
+  const multiple = hint.multiple === true;
   const textValue = typeof value === "string" ? value : "";
   const mode = resourceFieldMode({
     templatable: templating !== undefined && !multiple,
@@ -42,22 +41,26 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
     chosenTemplate,
   });
 
-  const picker = (
-    <ResourcePicker
-      id={id}
-      noun={resourceNoun(resourceType)}
-      multiple={multiple}
-      value={
-        multiple
-          ? (Array.isArray(value) ? value : [])
-          : textValue
-      }
+  const shared = {
+    id,
+    resourceType: foreignResourceType({ qualified: hint.type }),
+    action: hint.action,
+    disabled,
+    invalid,
+    "aria-describedby": errorId,
+  };
+  const picker = multiple ? (
+    <ScopedResourcePicker
+      {...shared}
+      multiple
+      value={Array.isArray(value) ? value : []}
       onChange={(next) => onChange(next)}
-      search={search}
-      resolveSelected={resolveSelected}
-      disabled={disabled}
-      invalid={invalid}
-      aria-describedby={errorId}
+    />
+  ) : (
+    <ScopedResourcePicker
+      {...shared}
+      value={textValue === "" ? undefined : textValue}
+      onChange={(next) => onChange(next)}
     />
   );
 

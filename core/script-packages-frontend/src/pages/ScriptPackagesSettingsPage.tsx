@@ -33,6 +33,7 @@ import {
   StatusBadge,
   Button,
   Input,
+  NumberInput,
   Label,
   Badge,
   Toggle,
@@ -168,15 +169,15 @@ const SettingsContent: React.FC = () => {
   const sizeCapEditor = useEditorForm({
     data: sizeCapQuery.data,
     key: () => "size-cap",
-    toForm: (cfg) => ({
-      warnMb: String(cfg.warnBytes / (1024 * 1024)),
-      blockMb: String(cfg.blockBytes / (1024 * 1024)),
+    toForm: (cfg): { warnMb: number | undefined; blockMb: number | undefined } => ({
+      warnMb: cfg.warnBytes / (1024 * 1024),
+      blockMb: cfg.blockBytes / (1024 * 1024),
     }),
-    initial: { warnMb: "", blockMb: "" },
+    initial: { warnMb: undefined, blockMb: undefined },
   });
   const { warnMb, blockMb } = sizeCapEditor.form;
-  const setWarnMb = (value: string) => sizeCapEditor.patch({ warnMb: value });
-  const setBlockMb = (value: string) => sizeCapEditor.patch({ blockMb: value });
+  const setWarnMb = (value: number | undefined) => sizeCapEditor.patch({ warnMb: value });
+  const setBlockMb = (value: number | undefined) => sizeCapEditor.patch({ blockMb: value });
 
   const storageEditor = useEditorForm({
     data: storageQuery.data,
@@ -294,8 +295,8 @@ const SettingsContent: React.FC = () => {
 
   const handleSaveSizeCap = async () => {
     setError(null);
-    const warn = Number(warnMb);
-    const block = Number(blockMb);
+    const warn = warnMb ?? Number.NaN;
+    const block = blockMb ?? Number.NaN;
     if (!Number.isFinite(warn) || !Number.isFinite(block) || warn <= 0 || block <= 0) {
       setError("Size thresholds must be positive numbers (MB).");
       return;
@@ -877,25 +878,27 @@ const SettingsContent: React.FC = () => {
                 </p>
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="w-40">
-                    <Label htmlFor="warn-mb">Warn at (MB)</Label>
-                    <Input
+                    <Label htmlFor="warn-mb">Warn at</Label>
+                    <NumberInput
                       id="warn-mb"
-                      type="number"
-                      min={1}
                       value={warnMb}
-                      onChange={(e) => setWarnMb(e.target.value)}
+                      onChange={setWarnMb}
+                      optional
+                      min={1}
+                      unit="MB"
                       disabled={!setSizeCapMutation.allowed}
                       placeholder="150"
                     />
                   </div>
                   <div className="w-40">
-                    <Label htmlFor="block-mb">Block at (MB)</Label>
-                    <Input
+                    <Label htmlFor="block-mb">Block at</Label>
+                    <NumberInput
                       id="block-mb"
-                      type="number"
-                      min={1}
                       value={blockMb}
-                      onChange={(e) => setBlockMb(e.target.value)}
+                      onChange={setBlockMb}
+                      optional
+                      min={1}
+                      unit="MB"
                       disabled={!setSizeCapMutation.allowed}
                       placeholder="300"
                     />
@@ -905,8 +908,8 @@ const SettingsContent: React.FC = () => {
                     type="button"
                     onClick={handleSaveSizeCap}
                     disabled={
-                      !warnMb.trim() ||
-                      !blockMb.trim() ||
+                      warnMb === undefined ||
+                      blockMb === undefined ||
                       setSizeCapMutation.isPending
                     }
                   >

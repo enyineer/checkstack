@@ -13,6 +13,8 @@ import {
 import {
   Button,
   Dialog,
+  FieldGroup,
+  FormRow,
   DialogContent,
   DialogTitle,
   Input,
@@ -34,7 +36,7 @@ import type {
 } from "../hooks/registries";
 import { nextRefId } from "../lib/layout";
 import { DashboardPanel } from "./DashboardPanel";
-import { Field, OptionGroup, PanelMessage } from "./option-fields";
+import { PanelMessage } from "./option-fields";
 
 interface PanelEditorProps {
   /** The panel being edited; null closes the editor. */
@@ -239,7 +241,8 @@ export const QueryRow: React.FC<{
               Data source &quot;{query.dataSourceId}&quot; is not installed.
             </p>
           )}
-          <Field
+          <FormRow
+            size="sm"
             label="Legend"
             hint="Series name override. {{name}} inserts the original name."
           >
@@ -254,7 +257,7 @@ export const QueryRow: React.FC<{
                 })
               }
             />
-          </Field>
+          </FormRow>
         </div>
       )}
     </div>
@@ -442,8 +445,8 @@ const PanelEditorBody: React.FC<
 
         {/* Right: panel + visualization options */}
         <div className="min-h-0 space-y-5 overflow-y-auto border-t border-border bg-card p-4 lg:border-l lg:border-t-0">
-          <OptionGroup title="Panel">
-            <Field label="Title">
+          <FieldGroup title="Panel">
+            <FormRow size="sm" label="Title">
               <Input
                 className="h-8 text-sm"
                 value={draft.title}
@@ -451,8 +454,9 @@ const PanelEditorBody: React.FC<
                   setDraft((d) => ({ ...d, title: e.target.value }))
                 }
               />
-            </Field>
-            <Field
+            </FormRow>
+            <FormRow
+              size="sm"
               label="Description"
               hint={
                 chromeless
@@ -472,15 +476,15 @@ const PanelEditorBody: React.FC<
                   }))
                 }
               />
-            </Field>
-          </OptionGroup>
-          <OptionGroup title="Visualization">
+            </FormRow>
+          </FieldGroup>
+          <FieldGroup title="Visualization">
             <VisualizationPicker
               value={draft.type}
               visualizations={pickable}
               onChange={changeVisualization}
             />
-          </OptionGroup>
+          </FieldGroup>
           {OptionsEditor && (
             <Suspense fallback={<Skeleton className="h-40 w-full" />}>
               <OptionsEditor

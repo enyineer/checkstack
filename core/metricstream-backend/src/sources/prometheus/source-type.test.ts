@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
+import { toJsonSchema } from "@checkstack/common";
 import {
   EMPTY_MASKING_CONTEXT,
   type SecretResolverService,
@@ -260,10 +261,15 @@ describe("executePrometheusPull", () => {
 
 describe("PrometheusScrapeConfigSchema", () => {
   it("describes every config field for the editor", () => {
-    const { shape } = PrometheusScrapeConfigSchema;
-    expect(shape.url.description).toBeTruthy();
-    expect(shape.timeoutMs.description).toBeTruthy();
-    expect(shape.bearerToken.description).toBeTruthy();
+    // The editor and agents read the JSON Schema (a `.default()` wrapper keeps
+    // the description on the inner node there).
+    const { properties } = toJsonSchema(PrometheusScrapeConfigSchema) as {
+      properties: Record<string, { description?: string; "x-duration"?: unknown }>;
+    };
+    expect(properties.url?.description).toBeTruthy();
+    expect(properties.timeoutMs?.description).toBeTruthy();
+    expect(properties.timeoutMs?.["x-duration"]).toMatchObject({ storedAs: "ms" });
+    expect(properties.bearerToken?.description).toBeTruthy();
   });
 });
 

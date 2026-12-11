@@ -14,6 +14,7 @@ import {
   isPushType,
   isWebhookType,
   supportsSatellitePicker,
+  validateSourceEditor,
   type SourceEditorValues,
 } from "./source-form.logic";
 
@@ -95,6 +96,43 @@ const values = (over: Partial<SourceEditorValues>): SourceEditorValues => ({
   satelliteId: null,
   bindings: {},
   ...over,
+});
+
+describe("validateSourceEditor", () => {
+  it("passes a complete editor state", () => {
+    expect(
+      validateSourceEditor({
+        descriptor: pullDescriptor,
+        values: values({ intervalSeconds: 60, bindings: { metrics: "stream-1" } }),
+        configValid: true,
+      }),
+    ).toEqual({});
+  });
+
+  it("reports every problem at once, by field", () => {
+    expect(
+      validateSourceEditor({
+        descriptor: pullDescriptor,
+        values: values({ name: "  ", intervalSeconds: 10, bindings: { metrics: null } }),
+        configValid: false,
+      }),
+    ).toEqual({
+      name: "Enter a name.",
+      config: "Fix the highlighted configuration fields.",
+      intervalSeconds: "The poll interval must be at least 30 seconds.",
+      bindings: "Route at least one signal to a stream.",
+    });
+  });
+
+  it("ignores the interval of a type that does not poll", () => {
+    expect(
+      validateSourceEditor({
+        descriptor: webhookDescriptor,
+        values: values({ intervalSeconds: 1, bindings: { logs: "stream-1" } }),
+        configValid: true,
+      }),
+    ).toEqual({});
+  });
 });
 
 describe("mode predicates", () => {

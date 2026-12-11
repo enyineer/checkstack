@@ -12,7 +12,8 @@ The `telemetry` platform plugin owns a signal-agnostic source/sink abstraction. 
 
 ```text
 core/telemetry-common    → signal model, normalized record schemas, source instance
-                           schemas, RPC contract, access rules, SourceConfigSlot
+                           schemas, RPC contract, access rules, stream settings
+                           form helpers, the telemetry.sample-rate field kind
 core/telemetry-backend   → telemetrySourceExtensionPoint + telemetrySinkExtensionPoint,
                            source instance storage/service/router, pull reconciler,
                            webhook mounting, config-secret channel, guarded fetch
@@ -332,7 +333,21 @@ import { StreamSourcesSection } from "@checkstack/telemetry-frontend";
 <StreamSourcesSection signal="metrics" streamId={stream.id} />
 ```
 
-The section self-hides while no source types exist for the signal, so streams show no empty shell on installations without source plugins. A source plugin can replace the generic schema-driven config form with a bespoke editor by filling `SourceConfigSlot` for its `sourceTypeId`.
+The section self-hides while no source types exist for the signal, so streams show no empty shell on installations without source plugins. The config section renders the type's `configSchema` with its field hints: labels, durations, labelled enums, `hiddenWhen` and caller-scoped `field.resource` pickers. There is no per-type editor slot. When one field needs its own control, define a field kind (`defineFieldKind`) in your `*-common` and contribute its renderer through `FieldRendererSlot`, so the same field renders the same way in every form and stays described for agents.
+
+```ts
+// The input stream of a derive source: a caller-scoped picker of the log
+// streams the caller may manage, with no bespoke editor.
+inputStreamId: field
+  .resource({
+    type: DERIVE_INPUT_LOG_STREAM_TYPE, // foreignResourceType({ qualified: "logstream.stream" })
+    action: "manage",
+    label: "Input log stream",
+  })
+  .max(100),
+```
+
+The dialogs validate before saving and show each problem at its field (`validateSourceEditor`): the name, the config form (its fields show their own messages), the poll interval (a duration input in seconds, at least the type's `minIntervalSeconds`) and the signal routing.
 
 The add/edit dialogs drive routing through a **multi-signal binding editor**: one stream picker per signal the selected type emits, each fed by `listBindableStreams({ signal })` (the streams the caller may manage). A signal can be left unrouted as long as one binding remains. When opened from a stream section, the embedding stream presets the matching signal; a single-signal type opened this way collapses to that preset with no extra interaction. Editing keeps a bound-but-no-longer-listable stream visible as a synthetic option so a save never silently drops it.
 

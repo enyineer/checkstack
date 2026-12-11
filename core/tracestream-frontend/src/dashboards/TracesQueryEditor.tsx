@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Input,
   Label,
+  NumberInput,
   Select,
   SelectContent,
   SelectItem,
@@ -23,11 +23,6 @@ import {
 /** Radix Select forbids an empty item value - stands in for "any". */
 const ALL = "__all__";
 
-function clampLimit(raw: string, fallback: number): number {
-  const n = Math.round(Number(raw));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(TRACES_MAX_LIMIT, Math.max(1, n));
-}
 
 /**
  * Query editor of the `tracestream.traces` data source: a stream picker scoped
@@ -64,13 +59,6 @@ export function TracesQueryEditor({
     }
   }, [query, onlyStreamId, onChange]);
 
-  const [limit, setLimit] = useState(String(query.limit));
-  useEffect(() => setLimit(String(query.limit)), [query.limit]);
-  const commitLimit = () => {
-    const next = clampLimit(limit, query.limit);
-    setLimit(String(next));
-    if (next !== query.limit) onChange({ ...query, limit: next });
-  };
 
   // Keep a stored selection visible even if it fell out of the lists.
   const serviceNames = services.map((s) => s.serviceName);
@@ -198,17 +186,16 @@ export function TracesQueryEditor({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="traces-query-limit">Max traces</Label>
-            <Input
+            <NumberInput
               id="traces-query-limit"
-              type="number"
+              value={query.limit}
+              onChange={(next) => {
+                if (next !== undefined && next !== query.limit) onChange({ ...query, limit: next });
+              }}
               min={1}
               max={TRACES_MAX_LIMIT}
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              onBlur={commitLimit}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitLimit();
-              }}
+              integer
+              unit="traces"
             />
           </div>
         </>

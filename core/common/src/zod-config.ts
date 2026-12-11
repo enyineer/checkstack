@@ -234,7 +234,7 @@ export type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
 /**
  * Unwraps a Zod schema to get the inner schema, handling:
  * - ZodOptional
- * - ZodDefault
+ * - ZodDefault / ZodPrefault
  * - ZodNullable
  *
  * Loops so that multi-level wrappers (e.g. `.optional().default()`) are fully
@@ -249,7 +249,7 @@ function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
       current = current.unwrap() as z.ZodTypeAny;
       continue;
     }
-    if (current instanceof z.ZodDefault) {
+    if (current instanceof z.ZodDefault || current instanceof z.ZodPrefault) {
       current = current.def.innerType as z.ZodTypeAny;
       continue;
     }
@@ -272,7 +272,8 @@ export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
     const isWrapper =
       current instanceof z.ZodOptional ||
       current instanceof z.ZodNullable ||
-      current instanceof z.ZodDefault;
+      current instanceof z.ZodDefault ||
+      current instanceof z.ZodPrefault;
     if (!isWrapper) break;
     const meta = configRegistry.get(current);
     if (meta) wrapperMetas.push(meta);
@@ -288,12 +289,12 @@ export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
   return merged;
 }
 
-/** Strip exactly one Optional/Nullable/Default wrapper. */
+/** Strip exactly one Optional/Nullable/Default/Prefault wrapper. */
 function peelOnce(schema: z.ZodTypeAny): z.ZodTypeAny {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
     return schema.unwrap() as z.ZodTypeAny;
   }
-  if (schema instanceof z.ZodDefault) {
+  if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) {
     return schema.def.innerType as z.ZodTypeAny;
   }
   return schema;

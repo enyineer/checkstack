@@ -167,7 +167,7 @@ The reference fillers are `LogsSignalsTab`, `MetricsSignalsTab` and `TracesSigna
 
 ## Environment scope
 
-`SignalsExplorerTabContext.environmentId` is the top-bar environment. Every multi-stream read takes `environmentId` in its scope (`StreamScopeInputSchema`); the handler keeps the streams of that environment plus the streams with no environment (`streamMatchesEnvironment`, applied inside `resolveStreamScopeCandidates`). The environment is stored on the stream (`environmentId`, nullable) by each stream plugin, set in the stream editor with the shared `StreamEnvironmentField` from `@checkstack/catalog-frontend`. On the client, use `filterStreamsByEnvironment({ streams, environmentId })` to narrow a loaded stream list (the stream picker and the landing counts do).
+`SignalsExplorerTabContext.environmentId` is the top-bar environment. Every multi-stream read takes `environmentId` in its scope (`StreamScopeInputSchema`); the handler keeps the streams of that environment plus the streams with no environment (`streamMatchesEnvironment`, applied inside `resolveStreamScopeCandidates`). The environment is stored on the stream (`environmentId`, nullable) by each stream plugin, set in the stream create and settings forms with a caller-scoped `field.resource` picker of catalog environments (`streamDetailsShape` and `STREAM_ENVIRONMENT_FIELD_UI` from `@checkstack/telemetry-common`). On the client, use `filterStreamsByEnvironment({ streams, environmentId })` to narrow a loaded stream list (the stream picker and the landing counts do).
 
 ```ts
 import { buildSignalsStreamScope } from "@checkstack/telemetry-common";

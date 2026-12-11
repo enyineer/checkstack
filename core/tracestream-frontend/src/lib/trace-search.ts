@@ -150,11 +150,3 @@ export function maxTraceDuration(traces: ReadonlyArray<TraceSummary>): number {
   return max;
 }
 
-/** Parse a duration input field into a non-negative number, or null when blank/invalid. */
-export function parseDurationInput(value: string): number | null {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return null;
-  const n = Number(trimmed);
-  if (!Number.isFinite(n) || n < 0) return null;
-  return n;
-}

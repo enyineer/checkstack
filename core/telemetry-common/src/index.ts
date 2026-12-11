@@ -24,11 +24,9 @@ export * from "./signals";
 // satellite-side scheduler; browser-safe pure zod + converters)
 export * from "./satellite/pull-capability";
 
-// Frontend slots
-export * from "./slots";
 
 // Built-in derive source type ids (shared by the platform backend registration
-// and the frontend config-slot fillers)
+// and the source descriptors)
 export * from "./derive-types";
 
 // Shared schemas for explicit stream -> catalog-system links
@@ -52,3 +50,7 @@ export * from "./tour";
 
 // Problems: "Telemetry source failing" kind + its follow target and alert type.
 export * from "./problems";
+
+// Stream settings forms: shared details fields, the sample-rate field kind and
+// the stream <-> form value mapping used by the log, metric and trace streams.
+export * from "./stream-settings-form";

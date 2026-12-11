@@ -16,9 +16,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DurationInput,
   FormError,
-  Input,
   Label,
+  NumberInput,
   Select,
   SelectContent,
   SelectItem,
@@ -96,9 +97,9 @@ function PatternAlertForm({
     () => suggestAlertDefaults({ band: pattern.band }),
     [pattern.band],
   );
-  const [threshold, setThreshold] = useState(String(defaults.threshold));
-  const [windowMinutes, setWindowMinutes] = useState(
-    String(defaults.windowMinutes),
+  const [threshold, setThreshold] = useState<number | undefined>(defaults.threshold);
+  const [windowMinutes, setWindowMinutes] = useState<number | undefined>(
+    defaults.windowMinutes,
   );
   const [systemId, setSystemId] = useState("");
   const [step, setStep] = useState<Step>("edit");
@@ -131,8 +132,9 @@ function PatternAlertForm({
   // Default to the first system the stream is linked to.
   const effectiveSystemId = systemId || sortedSystems[0]?.id || "";
 
-  const thresholdValue = Number(threshold);
-  const windowValue = Number(windowMinutes);
+  // An emptied input is NaN, which the validator reports inline.
+  const thresholdValue = threshold ?? Number.NaN;
+  const windowValue = windowMinutes ?? Number.NaN;
   const errors = validateAlertForm({
     threshold: thresholdValue,
     windowMinutes: windowValue,
@@ -266,30 +268,28 @@ function PatternAlertForm({
                 <Label htmlFor="pattern-alert-threshold">
                   Alert at this many lines
                 </Label>
-                <Input
+                <NumberInput
                   id="pattern-alert-threshold"
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
                   value={threshold}
-                  onChange={(event) => setThreshold(event.target.value)}
-                  aria-invalid={errors.threshold !== undefined}
+                  onChange={setThreshold}
+                  optional
+                  integer
+                  unit="lines"
+                  invalid={errors.threshold !== undefined}
                 />
                 <FormError>{errors.threshold}</FormError>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pattern-alert-window">
-                  Within (minutes)
-                </Label>
-                <Input
+                <Label htmlFor="pattern-alert-window">Within</Label>
+                <DurationInput
                   id="pattern-alert-window"
-                  type="number"
-                  min={1}
-                  max={MAX_WINDOW_MINUTES}
-                  inputMode="numeric"
+                  storedAs="min"
+                  presets={["5m", "15m", "1h"]}
+                  min="1m"
+                  max={`${MAX_WINDOW_MINUTES}m`}
                   value={windowMinutes}
-                  onChange={(event) => setWindowMinutes(event.target.value)}
-                  aria-invalid={errors.windowMinutes !== undefined}
+                  onChange={setWindowMinutes}
+                  invalid={errors.windowMinutes !== undefined}
                 />
                 <FormError>{errors.windowMinutes}</FormError>
               </div>

@@ -23,6 +23,7 @@
  * cannot exhaust memory.
  */
 
+import { field } from "@checkstack/common";
 import { z } from "zod";
 import { type Logger, secret, Versioned } from "@checkstack/backend-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
@@ -91,15 +92,17 @@ export const PrometheusScrapeConfigSchema = z.object({
   url: ScrapeTargetUrlSchema.describe(
     "Prometheus text-exposition endpoint to scrape (e.g. https://app.internal:9090/metrics).",
   ),
-  timeoutMs: z
-    .number()
-    .int()
-    .min(1000)
-    .max(120_000)
-    .default(DEFAULT_SCRAPE_TIMEOUT_MS)
-    .describe(
-      "How long one scrape may take before it is aborted, in milliseconds (1000-120000).",
-    ),
+  timeoutMs: field
+    .duration({
+      label: "Timeout",
+      description:
+        "How long one scrape may take before it is aborted, in milliseconds (1000-120000).",
+      storedAs: "ms",
+      presets: ["5s", "10s", "30s", "1m"],
+      min: "1s",
+      max: "2m",
+    })
+    .default(DEFAULT_SCRAPE_TIMEOUT_MS),
   bearerToken: secret()
     .max(4096)
     .optional()

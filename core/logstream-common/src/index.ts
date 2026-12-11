@@ -21,6 +21,7 @@ export * from "./token";
 // Schemas and inferred types
 export * from "./ids";
 export * from "./schemas";
+export * from "./settings-form";
 export * from "./multi-stream-schemas";
 
 // Log-pattern alerts (a health check on one pattern): schemas + lookup helpers

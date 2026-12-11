@@ -9,6 +9,7 @@
  * health, never the collector.
  */
 
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -17,7 +18,6 @@ import {
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configNumber,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -36,8 +36,6 @@ import {
 } from "./strategy";
 import { buildWindowMetrics, type WindowMetricsResult } from "./window";
 
-/** Longest evaluation window a health collector accepts (one day). */
-const MAX_WINDOW_SECONDS = 86_400;
 
 export const WINDOW_METRICS_COLLECTOR_ID = "window-metrics";
 
@@ -46,14 +44,20 @@ export const WINDOW_METRICS_COLLECTOR_ID = "window-metrics";
 // ============================================================================
 
 const windowMetricsConfigSchema = z.object({
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .max(MAX_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type WindowMetricsConfig = z.infer<typeof windowMetricsConfigSchema>;

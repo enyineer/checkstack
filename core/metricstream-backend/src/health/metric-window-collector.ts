@@ -20,6 +20,7 @@
  * one aggregate of each side (see `computeRatio`).
  */
 
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -50,11 +51,12 @@ import {
   MAX_LABEL_CHARS,
   MAX_METRIC_NAME_CHARS,
   METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER,
+  RATIO_OPERAND_FIELDS,
+  RATIO_OPERAND_FIELD_LABELS,
   METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER,
   METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER,
   METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER,
-  RatioOperandFieldSchema,
   collectRatioConfigIssues,
   collectRatioTypeIssues,
   isRatioEnabled,
@@ -153,14 +155,20 @@ const metricWindowConfigSchema = z.object({
         "key=value pair; extra labels on the series are ignored. Leave empty to " +
         "aggregate across all series of the metric.",
     ),
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .max(86_400)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
   denominatorMetricName: configString({
     "x-options-resolver": METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER.id,
     "x-searchable": true,
@@ -182,20 +190,22 @@ const metricWindowConfigSchema = z.object({
       "Exact-match label filters for the denominator selection. Leave empty to " +
         "divide by all series of the denominator metric.",
     ),
-  numeratorField: withConfigMeta(RatioOperandFieldSchema, {
-    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
-  })
-    .optional()
-    .describe(
-      `Which aggregate of the numerator selection to divide. Required for a ratio. ${operandDescription}`,
-    ),
-  denominatorField: withConfigMeta(RatioOperandFieldSchema, {
-    "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR,
-  })
-    .optional()
-    .describe(
-      `Which aggregate of the denominator selection to divide by. Required for a ratio. ${operandDescription}`,
-    ),
+  numeratorField: field
+    .enum(RATIO_OPERAND_FIELDS, {
+      label: "Numerator aggregate",
+      description: `Which aggregate of the numerator selection to divide. Required for a ratio. ${operandDescription}`,
+      labels: RATIO_OPERAND_FIELD_LABELS,
+      hiddenWhen: HIDDEN_WITHOUT_DENOMINATOR,
+    })
+    .optional(),
+  denominatorField: field
+    .enum(RATIO_OPERAND_FIELDS, {
+      label: "Denominator aggregate",
+      description: `Which aggregate of the denominator selection to divide by. Required for a ratio. ${operandDescription}`,
+      labels: RATIO_OPERAND_FIELD_LABELS,
+      hiddenWhen: HIDDEN_WITHOUT_DENOMINATOR,
+    })
+    .optional(),
   minDenominator: configNumber({ "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR })
     .min(0)
     .max(1_000_000_000_000)
