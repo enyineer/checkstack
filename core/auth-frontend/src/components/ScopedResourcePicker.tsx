@@ -1,0 +1,199 @@
+import React from "react";
+import { AuthApi } from "@checkstack/auth-common";
+import type { ResourceType } from "@checkstack/common";
+import { usePluginClient, useQuery } from "@checkstack/frontend-api";
+import { ResourcePicker, type ResourcePage, type SelectedResource } from "@checkstack/ui";
+
+import { resourceNoun } from "./ResourceField.logic";
+
+/** Page size of one picker search. */
+const PICK_PAGE_SIZE = 20;
+
+export interface PickResourcesSourceArgs {
+  /** The branded type from the owner's `*-common` (`catalogResourceTypes.system`). */
+  resourceType: ResourceType | string;
+  /** `read`: point at a resource; `manage`: the caller must be able to change it. */
+  action: "read" | "manage";
+  /** Ids the form rules out (the edited object itself, already linked ones). */
+  excludeIds?: readonly string[];
+}
+
+/**
+ * The `search` / `resolveSelected` pair of a `ResourcePicker`, served by the
+ * caller-scoped `auth.pickResources`: the server searches, pages and filters
+ * by what the signed-in user may use at `action`. ONE source for every picker
+ * of an entity id (`field.resource`, incident/maintenance systems, dependency
+ * targets, ...), so they cannot disagree about what is offered.
+ */
+export function usePickResourcesSource({
+  resourceType,
+  action,
+  excludeIds,
+}: PickResourcesSourceArgs): {
+  search: (args: { query: string; offset: number }) => Promise<ResourcePage>;
+  resolveSelected: (ids: string[]) => Promise<SelectedResource[]>;
+} {
+  const client = usePluginClient(AuthApi);
+  // The picker re-runs its lookups when these callbacks change, so they are
+  // keyed on the inputs only; the client is read through a ref.
+  const clientRef = React.useRef(client);
+  clientRef.current = client;
+  const excludeKey = [...(excludeIds ?? [])].toSorted().join(" ");
+
+  const search = React.useCallback(
+    async ({ query, offset }: { query: string; offset: number }) => {
+      const page = await clientRef.current.pickResources.call({
+        resourceType,
+        action,
+        query,
+        offset,
+        limit: PICK_PAGE_SIZE,
+        excludeIds: excludeKey === "" ? [] : excludeKey.split(" "),
+      });
+      return { items: page.items, hasMore: page.hasMore };
+    },
+    [resourceType, action, excludeKey],
+  );
+  const resolveSelected = React.useCallback(
+    async (ids: string[]) => {
+      const page = await clientRef.current.pickResources.call({
+        resourceType,
+        action,
+        limit: 1,
+        selectedIds: ids,
+      });
+      return page.selected;
+    },
+    [resourceType, action],
+  );
+  return { search, resolveSelected };
+}
+
+interface ScopedResourcePickerBaseProps extends PickResourcesSourceArgs {
+  id?: string;
+  /** Singular noun for the placeholder and empty state; derived from the type by default. */
+  noun?: string;
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  "aria-describedby"?: string;
+  onBlur?: () => void;
+}
+
+export interface ScopedSingleResourcePickerProps extends ScopedResourcePickerBaseProps {
+  multiple?: false;
+  value: string | undefined;
+  onChange: (next: string | undefined) => void;
+}
+
+export interface ScopedMultipleResourcePickerProps extends ScopedResourcePickerBaseProps {
+  multiple: true;
+  value: readonly string[];
+  onChange: (next: string[]) => void;
+}
+
+export type ScopedResourcePickerProps =
+  | ScopedSingleResourcePickerProps
+  | ScopedMultipleResourcePickerProps;
+
+/**
+ * A searchable picker over the resources of one type the signed-in user may
+ * use at `action` (their global rule or team grants), paged on the server. An
+ * existing selection the user can no longer pick stays visible as "No longer
+ * accessible" (the `keepIds` behaviour), so editing never silently drops it.
+ */
+export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props) => {
+  const { resourceType, action, excludeIds, noun, ...rest } = props;
+  const source = usePickResourcesSource({ resourceType, action, excludeIds });
+  const common = {
+    id: rest.id,
+    noun: noun ?? resourceNoun(resourceType),
+    placeholder: rest.placeholder,
+    disabled: rest.disabled,
+    invalid: rest.invalid,
+    "aria-describedby": rest["aria-describedby"],
+    onBlur: rest.onBlur,
+    search: source.search,
+    resolveSelected: source.resolveSelected,
+  };
+  if (props.multiple) {
+    const { onChange } = props;
+    return (
+      <ResourcePicker
+        {...common}
+        multiple
+        value={props.value}
+        onChange={(next) => onChange(Array.isArray(next) ? next : next ? [next] : [])}
+      />
+    );
+  }
+  const { onChange } = props;
+  return (
+    <ResourcePicker
+      {...common}
+      value={props.value ?? ""}
+      onChange={(next) => onChange(typeof next === "string" && next !== "" ? next : undefined)}
+    />
+  );
+};
+
+/** Most ids `auth.pickResources` resolves in one call. */
+const RESOLVE_CHUNK = 100;
+
+/**
+ * Resolve names in chunks the endpoint accepts; ids the caller may not read
+ * (name `null`) are left out, so the row falls back to its own label.
+ */
+export async function resolveNamesInChunks({
+  ids,
+  resolve,
+}: {
+  ids: readonly string[];
+  resolve: (chunk: string[]) => Promise<Array<{ id: string; name: string | null }>>;
+}): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (let start = 0; start < ids.length; start += RESOLVE_CHUNK) {
+    const resolved = await resolve(ids.slice(start, start + RESOLVE_CHUNK));
+    for (const resource of resolved) {
+      if (resource.name !== null) names.set(resource.id, resource.name);
+    }
+  }
+  return names;
+}
+
+/**
+ * Display names of some resources of one type, resolved caller-scoped through
+ * `auth.pickResources` (a name comes back only when the caller may read the
+ * resource). For rows that reference resources by id (a dependency's other
+ * system), so a page never loads every resource just to name a few.
+ */
+export function useResourceNames({
+  resourceType,
+  ids,
+}: {
+  resourceType: ResourceType | string;
+  ids: readonly string[];
+}): { names: ReadonlyMap<string, string>; isLoading: boolean } {
+  const client = usePluginClient(AuthApi);
+  const unique = [...new Set(ids)].toSorted();
+  const { data, isLoading } = useQuery({
+    queryKey: ["auth", "resourceNames", resourceType, unique],
+    enabled: unique.length > 0,
+    queryFn: () =>
+      resolveNamesInChunks({
+        ids: unique,
+        resolve: async (chunk) => {
+          const page = await client.pickResources.call({
+            resourceType,
+            action: "read",
+            limit: 1,
+            selectedIds: chunk,
+          });
+          return page.selected;
+        },
+      }),
+  });
+  return { names: data ?? EMPTY_NAMES, isLoading: unique.length > 0 && isLoading };
+}
+
+const EMPTY_NAMES: ReadonlyMap<string, string> = new Map();

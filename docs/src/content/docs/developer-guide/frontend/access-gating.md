@@ -323,9 +323,15 @@ systems, an SLO's target system, a group's members), offer only the resources
 the backend will accept. Match the filter to the backend's actual authorization:
 
 - If the mutation requires MANAGE on every referenced resource (incident and
-  maintenance require manage on every system; SLO create parent-gates the target
-  system), filter the picker with `useResourceAccess(...).canAccess(id)` on the
-  `manage` rule (or show all when the user holds the global rule).
+  maintenance require manage on every system; a dependency needs manage on its
+  target), use `ScopedResourcePicker` from `@checkstack/auth-frontend` with
+  `action="manage"`. It searches `auth.pickResources`, which scopes the results
+  to the caller on the server, so the page never loads every resource to filter
+  it client-side. Pass `excludeIds` for what the form rules out (the edited
+  object itself, resources it already links); they are dropped before paging.
+- When the caller holds the global manage rule of the OWNING resource and the
+  backend then accepts any system (incident and maintenance editors), pass
+  `action="read"` instead.
 - A status page follows the systems its widgets show, and saving it needs the
   Editor role on EVERY one of them, so its builder manage-filters the system
   pickers with `useManageableResources` (`allowAllOverride` when the caller holds
@@ -337,18 +343,21 @@ the backend will accept. Match the filter to the backend's actual authorization:
 
 ```tsx
 const { allowed: allowGlobal } = accessApi.useAccess(incidentAccess.incident.manage);
-const { canAccess: canManageSystem } = accessApi.useResourceAccess({
-  accessRule: catalogAccess.system.manage,
-  objectType: catalogResourceTypes.system,
-  resourceIds: systems.map((s) => s.id),
-});
-const selectableSystems = allowGlobal
-  ? systems
-  : systems.filter((s) => canManageSystem(s.id) || selectedSystemIds.has(s.id));
+
+<ScopedResourcePicker
+  id="incident-systems"
+  multiple
+  resourceType={catalogResourceTypes.system}
+  action={allowGlobal ? "read" : "manage"}
+  value={systemIds}
+  onChange={setSystemIds}
+/>;
 ```
 
-Keep already-selected resources visible when editing (the `|| selectedIds.has(id)`
-above) so existing links don't vanish.
+A selected id the caller can no longer use stays visible (named "No longer
+accessible") so editing never silently drops an existing link. To show names for
+ids a page already holds (list rows, an error naming a cycle), use
+`useResourceNames({ resourceType, ids })` rather than loading the whole list.
 
 ## Gate affordances, not structure
 

@@ -23,9 +23,11 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  FormError,
   useToast,
   formatDate,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -62,6 +64,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const [createAppDialogOpen, setCreateAppDialogOpen] = useState(false);
   const [newAppName, setNewAppName] = useState("");
   const [newAppDescription, setNewAppDescription] = useState("");
+  // Inline errors of the create dialog (never toast-only).
+  const [createAttempted, setCreateAttempted] = useState(false);
 
   // Query: Applications list
   const {
@@ -74,9 +78,9 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   // Mutations
   const createApplicationMutation = authClient.createApplication.useMutation({
-    toast: { fail: "Failed to create application" },
     onSuccess: (result) => {
       setCreateAppDialogOpen(false);
+      setCreateAttempted(false);
       setNewAppName("");
       setNewAppDescription("");
       setNewSecretDialog({
@@ -100,12 +104,19 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
       toast: { fail: "Failed to regenerate secret" },
     });
 
+  const appNameError =
+    createAttempted && !newAppName.trim() ? "Enter a name." : undefined;
+  const createError = createApplicationMutation.error
+    ? extractErrorMessage(
+        createApplicationMutation.error,
+        "Could not create the application.",
+      )
+    : undefined;
+
   const handleCreateApplication = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAppName.trim()) {
-      toast.error("Application name is required");
-      return;
-    }
+    setCreateAttempted(true);
+    if (!newAppName.trim()) return;
     createApplicationMutation.mutate({
       name: newAppName.trim(),
       description: newAppDescription.trim() || undefined,
@@ -370,9 +381,15 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   value={newAppName}
                   onChange={(e) => setNewAppName(e.target.value)}
                   placeholder="My application"
-                  required
+                  aria-invalid={appNameError ? true : undefined}
+                  aria-describedby={
+                    appNameError ? "create-application-name-error" : undefined
+                  }
                   autoFocus
                 />
+                <FormError id="create-application-name-error">
+                  {appNameError}
+                </FormError>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="create-application-description">
@@ -392,6 +409,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   default. You can manage roles after creation.
                 </AlertDescription>
               </Alert>
+              <FormError>{createError}</FormError>
             </div>
             <DialogFooter>
               <Button
@@ -407,9 +425,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               </Button>
               <Button
                 type="submit"
-                disabled={
-                  !newAppName.trim() || createApplicationMutation.isPending
-                }
+                disabled={createApplicationMutation.isPending}
               >
                 {createApplicationMutation.isPending ? "Creating..." : "Create"}
               </Button>

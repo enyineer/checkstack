@@ -7,7 +7,7 @@ import {
   accessApiRef,
   useMentions,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { IncidentApi } from "../api";
 import type {
   IncidentWithSystems,
@@ -15,15 +15,13 @@ import type {
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
 import {
+  IncidentHealthOverrideEnum,
+  IncidentSeverityEnum,
   incidentAccess,
   incidentRoutes,
   incidentSeverityLabel,
 } from "@checkstack/incident-common";
-import type { System } from "@checkstack/catalog-common";
-import {
-  catalogAccess,
-  catalogResourceTypes,
-} from "@checkstack/catalog-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   Dialog,
   DialogContent,
@@ -42,13 +40,12 @@ import {
   SelectContent,
   SelectItem,
   FormError,
-  SystemMultiSelect,
   useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import {
+  ScopedResourcePicker,
   TeamOwnershipPicker,
   teamCreateErrorMessage,
-  useManageableResources,
 } from "@checkstack/auth-frontend";
 import {
   isCreateDraftDirty,
@@ -76,7 +73,6 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   incident?: IncidentWithSystems;
-  systems: System[];
   onSave: () => void;
   /** Called with the new incident after a create succeeded. */
   onCreated?: (incident: IncidentWithSystems) => void;
@@ -88,7 +84,6 @@ export const IncidentEditor: React.FC<Props> = ({
   open,
   onOpenChange,
   incident,
-  systems,
   onSave,
   onCreated,
   preset,
@@ -135,19 +130,13 @@ export const IncidentEditor: React.FC<Props> = ({
   );
   const [suppressNotifications, setSuppressNotifications] = useState(false);
 
-  // Systems offered in the picker: everything for a global incident manager,
-  // otherwise only systems the user manages, plus any already attached to the
-  // incident being edited (so existing links stay visible even if unmanaged).
-  // The backend requires manage on EVERY referenced system, so filtering here
-  // keeps the picker consistent with what the create/update will accept.
-  const { manageable: selectableSystems } = useManageableResources({
-    items: systems,
-    getId: (s) => s.id,
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    keepIds: selectedSystemIds,
-    allowAllOverride: allowGlobal,
-  });
+  // Systems offered in the picker (server-side, caller-scoped): every system
+  // the caller can see for a global incident manager, otherwise only systems
+  // the caller manages. The backend requires manage on EVERY referenced system
+  // otherwise, so the picker offers exactly what the save accepts. Systems
+  // already attached stay visible ("No longer accessible" when unmanaged).
+  // The same picker renders the automation "create incident" action's systems.
+  const systemPickAction = allowGlobal ? "read" : "manage";
 
   // Inline validation: a per-field error map is the single source of truth for
   // both the inline FormError messages and submit-validity. Errors are only
@@ -318,6 +307,13 @@ export const IncidentEditor: React.FC<Props> = ({
   };
 
   const saving = createMutation.isPending || updateMutation.isPending;
+  // A failed save is shown in the form (not only as a toast). The owning-team
+  // error is already shown on the team picker, so it is not repeated here.
+  const saveFailure = createMutation.error ?? updateMutation.error;
+  const saveError =
+    saveFailure && submitAttempted && !ownerTeamError
+      ? extractErrorMessage(saveFailure, "Could not save.")
+      : undefined;
 
   return (
     <Dialog
@@ -396,30 +392,40 @@ export const IncidentEditor: React.FC<Props> = ({
               </Label>
               <Select
                 value={severity}
-                onValueChange={(v) => setSeverity(v as IncidentSeverity)}
+                onValueChange={(v) => {
+                  const parsed = IncidentSeverityEnum.safeParse(v);
+                  if (parsed.success) setSeverity(parsed.data);
+                }}
               >
                 <SelectTrigger aria-labelledby="severity-label">
                   <SelectValue placeholder="Select severity" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="minor">
-                    {incidentSeverityLabel({ severity: "minor" })}
-                  </SelectItem>
-                  <SelectItem value="major">Major</SelectItem>
-                  <SelectItem value="critical">Critical</SelectItem>
+                  {IncidentSeverityEnum.options.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {incidentSeverityLabel({ severity: option })}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="grid gap-2">
-              <Label id="systems-label" required>
+              <Label htmlFor="incident-systems" required>
                 Affected systems
               </Label>
-              <SystemMultiSelect
-                systems={selectableSystems}
-                selectedIds={[...selectedSystemIds]}
+              <ScopedResourcePicker
+                id="incident-systems"
+                resourceType={catalogResourceTypes.system}
+                action={systemPickAction}
+                noun="system"
+                multiple
+                value={[...selectedSystemIds]}
                 onChange={handleSystemChange}
-                labelledBy="systems-label"
+                invalid={Boolean(showError("systems"))}
+                aria-describedby={
+                  showError("systems") ? "systems-error" : undefined
+                }
               />
               <FormError id="systems-error" className="text-xs">
                 {showError("systems")}
@@ -431,9 +437,10 @@ export const IncidentEditor: React.FC<Props> = ({
               <Label id="health-override-label">Override system health</Label>
               <Select
                 value={healthOverride}
-                onValueChange={(v) =>
-                  setHealthOverride(v as IncidentHealthOverride | "none")
-                }
+                onValueChange={(v) => {
+                  const parsed = IncidentHealthOverrideEnum.safeParse(v);
+                  setHealthOverride(parsed.success ? parsed.data : "none");
+                }}
               >
                 <SelectTrigger aria-labelledby="health-override-label">
                   <SelectValue placeholder="No override" />
@@ -515,6 +522,7 @@ export const IncidentEditor: React.FC<Props> = ({
           )}
         </div>
 
+        <FormError>{saveError}</FormError>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={requestClose}>
             Cancel

@@ -7,6 +7,8 @@ export {
 } from "./rpc-contract";
 export {
   ImpactTypeSchema,
+  IMPACT_TYPE_LABELS,
+  duplicateScopeCellIndexes,
   DerivedStateSchema,
   HealthCheckRuleSchema,
   DependencySchema,

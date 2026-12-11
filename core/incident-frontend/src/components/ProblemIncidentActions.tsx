@@ -7,7 +7,8 @@ import {
   useQueryClient,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { useResourceNames } from "@checkstack/auth-frontend";
 import {
   incidentDraftFromProblem,
   incidentProblemLink,
@@ -86,10 +87,16 @@ function OpenIncidentDialog({
   onOpenChange,
 }: ProblemActionsContext & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate();
-  const catalogClient = usePluginClient(CatalogApi);
-  const { data } = catalogClient.listSystems.useQuery({});
-  const systems = useMemo(() => data?.systems ?? [], [data]);
-  const systemName = systems.find((system) => system.id === problem.systemId)?.name;
+  // Name the problem's system for the draft title, caller-scoped (no load-all).
+  const systemIds = useMemo(
+    () => (problem.systemId ? [problem.systemId] : []),
+    [problem.systemId],
+  );
+  const { names } = useResourceNames({
+    resourceType: catalogResourceTypes.system,
+    ids: systemIds,
+  });
+  const systemName = problem.systemId ? names.get(problem.systemId) : undefined;
   const preset = useMemo<IncidentEditorPreset>(
     () => ({
       ...incidentDraftFromProblem({ problem, systemName }),
@@ -101,7 +108,6 @@ function OpenIncidentDialog({
     <IncidentEditor
       open={open}
       onOpenChange={onOpenChange}
-      systems={systems}
       preset={preset}
       onSave={() => onOpenChange(false)}
       onCreated={(incident) =>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { useToast, withToast } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   AuthApi,
   type CapabilityCatalog,
@@ -43,18 +43,20 @@ export function useRoleReviewFlow({
   catalog: CapabilityCatalog | undefined;
 }) {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [request, setRequest] = useState<RoleReviewRequest>();
   const [model, setModel] = useState<RoleDiffModel>();
   const [open, setOpen] = useState(false);
+  // A failed check or save is shown in the review dialog (never toast-only),
+  // which stays open so the admin can go back and adjust.
+  const [error, setError] = useState<string>();
 
   // `useGatedMutation` fuses the access verdict: `allowed` is false without
   // `auth.roles.manage`, and `review` refuses to open the dialog then.
   const create = authClient.createCustomRole.useGatedMutation({
-    toast: { ok: "Role created", fail: "Failed to create role" },
+    toast: { ok: "Role created" },
   });
   const update = authClient.updateCustomRole.useGatedMutation({
-    toast: { ok: "Role updated", fail: "Failed to update role" },
+    toast: { ok: "Role updated" },
   });
   const saving = create.isPending || update.isPending;
   const allowed = create.allowed && update.allowed;
@@ -63,35 +65,35 @@ export function useRoleReviewFlow({
     if (!catalog || !allowed) return;
     setRequest(next);
     setModel(undefined);
+    setError(undefined);
     setOpen(true);
-    const previewed = await withToast(
-      toast,
-      authClient.previewRoleChange.call({
+    try {
+      const preview = await authClient.previewRoleChange.call({
         roleId: next.roleId,
         name: next.name,
         basePreset: next.draft.basePreset,
         addedCapabilities: next.draft.addedCapabilities,
         removedCapabilities: next.draft.removedCapabilities,
         extraRules: next.draft.extraRules,
-      }),
-      { fail: "Could not check the change" },
-    );
-    if (previewed.ok) {
+      });
       setModel(
         buildRoleDiffModel({
-          preview: previewed.value,
+          preview,
           catalog,
           draft: next.draft,
           isNew: next.roleId === undefined,
         }),
       );
-    } else {
-      setOpen(false);
+    } catch (previewError) {
+      setError(
+        `Could not check the change: ${extractErrorMessage(previewError, "unknown error")}`,
+      );
     }
   };
 
   const confirm = async (): Promise<void> => {
     if (!request || !model?.canSave) return;
+    setError(undefined);
     try {
       const payload = {
         name: request.name,
@@ -103,9 +105,9 @@ export function useRoleReviewFlow({
         : update.mutateAsync({ id: request.roleId, ...payload }));
       setOpen(false);
       request.onSaved?.();
-    } catch {
-      // The mutation's onError already showed the reason; keep the review open
-      // so the admin can go back and adjust.
+    } catch (saveError) {
+      // Keep the review open so the admin can go back and adjust.
+      setError(extractErrorMessage(saveError, "Could not save the role."));
     }
   };
 
@@ -119,6 +121,7 @@ export function useRoleReviewFlow({
       title: request?.title ?? "Review changes",
       model,
       saving,
+      error,
       confirmLabel: request?.confirmLabel,
       onConfirm: () => void confirm(),
     },

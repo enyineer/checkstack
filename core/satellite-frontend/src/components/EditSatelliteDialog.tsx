@@ -14,22 +14,23 @@ import {
   DialogTitle,
   DialogFooter,
   Button,
+  DurationInput,
+  FormError,
   Input,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  useToast,
+  Toggle,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
+import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import { CapabilityExplainer } from "./CapabilityExplainer";
 import {
-  DEFAULT_THRESHOLD_VALUE,
-  fromSelectValue,
-  optionsWithCurrent,
-  toSelectValue,
+  OFFLINE_THRESHOLD_MAX,
+  OFFLINE_THRESHOLD_MIN,
+  OFFLINE_THRESHOLD_PRESETS,
+  deriveSatelliteFormErrors,
+  formatDuration,
+  hasSatelliteFormErrors,
 } from "./offline-threshold.logic";
 
 interface Props {
@@ -49,11 +50,13 @@ export const EditSatelliteDialog: React.FC<Props> = ({
   onUpdated,
 }) => {
   const satelliteClient = usePluginClient(SatelliteApi);
-  const toast = useToast();
 
   const [name, setName] = useState("");
   const [region, setRegion] = useState("");
-  const [thresholdValue, setThresholdValue] = useState(DEFAULT_THRESHOLD_VALUE);
+  // Offline tolerance: the platform default, or an override (milliseconds).
+  const [useDefaultThreshold, setUseDefaultThreshold] = useState(true);
+  const [thresholdMs, setThresholdMs] = useState<number | undefined>();
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   // Seed once when the dialog opens (satellite becomes defined) so an
   // in-flight background refetch of `satellite` doesn't wipe in-progress edits.
@@ -61,30 +64,40 @@ export const EditSatelliteDialog: React.FC<Props> = ({
     if (satellite) {
       setName(satellite.name);
       setRegion(satellite.region);
-      setThresholdValue(
-        toSelectValue({ offlineThresholdMs: satellite.offlineThresholdMs }),
-      );
+      const stored = satellite.offlineThresholdMs ?? undefined;
+      setUseDefaultThreshold(stored === undefined);
+      setThresholdMs(stored);
+      setSubmitAttempted(false);
     }
   });
 
   const updateMutation = satelliteClient.updateSatellite.useMutation({
-    toast: { ok: "Satellite updated", fail: "Failed to update satellite" },
+    // A failed save is shown inline in the dialog.
+    toast: { ok: "Satellite updated" },
     onSuccess: () => {
       onUpdated();
       onClose();
     },
   });
 
+  const errors = deriveSatelliteFormErrors({
+    name,
+    region,
+    threshold: useDefaultThreshold
+      ? { useDefault: true }
+      : { useDefault: false, ms: thresholdMs },
+  });
+  const nameError = submitAttempted ? errors.name : undefined;
+  const regionError = submitAttempted ? errors.region : undefined;
+  const thresholdError = submitAttempted ? errors.offlineThreshold : undefined;
+  const saveError = updateMutation.error
+    ? extractErrorMessage(updateMutation.error, "Could not save the satellite.")
+    : undefined;
+
   const handleSubmit = () => {
     if (!satellite) return;
-    if (!name.trim()) {
-      toast.error("Name is required");
-      return;
-    }
-    if (!region.trim()) {
-      toast.error("Region is required");
-      return;
-    }
+    setSubmitAttempted(true);
+    if (hasSatelliteFormErrors(errors)) return;
 
     updateMutation.mutate({
       id: satellite.id,
@@ -92,7 +105,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
       region: region.trim(),
       // `null` clears the override back to the platform default - distinct
       // from omitting the field, which would leave it unchanged.
-      offlineThresholdMs: fromSelectValue({ value: thresholdValue }),
+      offlineThresholdMs: useDefaultThreshold ? null : thresholdMs,
     });
   };
 
@@ -111,23 +124,33 @@ export const EditSatelliteDialog: React.FC<Props> = ({
 
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
-            <Label htmlFor="edit-sat-name">Name</Label>
+            <Label htmlFor="edit-sat-name" required>
+              Name
+            </Label>
             <Input
               id="edit-sat-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="EU West Production"
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? "edit-sat-name-error" : undefined}
             />
+            <FormError id="edit-sat-name-error">{nameError}</FormError>
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="edit-sat-region">Region</Label>
+            <Label htmlFor="edit-sat-region" required>
+              Region
+            </Label>
             <Input
               id="edit-sat-region"
               value={region}
               onChange={(e) => setRegion(e.target.value)}
               placeholder="eu-west-1"
+              aria-invalid={regionError ? true : undefined}
+              aria-describedby={regionError ? "edit-sat-region-error" : undefined}
             />
+            <FormError id="edit-sat-region-error">{regionError}</FormError>
             <p className="text-xs text-muted-foreground">
               A descriptive identifier for the geographic location, e.g.
               &quot;eu-west-1&quot;, &quot;us-east-2&quot;, or
@@ -137,27 +160,38 @@ export const EditSatelliteDialog: React.FC<Props> = ({
 
           <div className="grid gap-2">
             <Label htmlFor="edit-sat-threshold">Offline after</Label>
-            <Select value={thresholdValue} onValueChange={setThresholdValue}>
-              <SelectTrigger id="edit-sat-threshold">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {optionsWithCurrent({
-                  offlineThresholdMs: satellite.offlineThresholdMs,
-                }).map((option) => (
-                  <SelectItem
-                    key={option.value ?? DEFAULT_THRESHOLD_VALUE}
-                    value={
-                      option.value === null
-                        ? DEFAULT_THRESHOLD_VALUE
-                        : String(option.value)
-                    }
-                  >
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3">
+              <span className="text-sm">
+                Use the platform default ({formatDuration(OFFLINE_THRESHOLD_MS)})
+              </span>
+              <Toggle
+                checked={useDefaultThreshold}
+                onCheckedChange={(checked) => {
+                  setUseDefaultThreshold(checked);
+                  if (!checked && thresholdMs === undefined) {
+                    setThresholdMs(5 * 60_000);
+                  }
+                }}
+                aria-label="Use the platform default"
+              />
+            </div>
+            {!useDefaultThreshold && (
+              <DurationInput
+                id="edit-sat-threshold"
+                storedAs="ms"
+                value={thresholdMs}
+                onChange={setThresholdMs}
+                presets={OFFLINE_THRESHOLD_PRESETS}
+                min={OFFLINE_THRESHOLD_MIN}
+                max={OFFLINE_THRESHOLD_MAX}
+                unitAriaLabel="Offline after unit"
+                invalid={Boolean(thresholdError)}
+                aria-describedby={
+                  thresholdError ? "edit-sat-threshold-error" : undefined
+                }
+              />
+            )}
+            <FormError id="edit-sat-threshold-error">{thresholdError}</FormError>
             <p className="text-xs text-muted-foreground">
               How long this satellite may go without a heartbeat before it is
               reported offline. Raise it for a link known to be flaky; a
@@ -186,6 +220,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
           </div>
         </div>
 
+        <FormError>{saveError}</FormError>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel

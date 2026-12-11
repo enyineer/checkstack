@@ -161,7 +161,7 @@ describe("RolesTab", () => {
     fireEvent.click(
       screen().getAllByRole("button", { name: /Duplicate as custom/ })[0]!,
     );
-    const name = await screen().findByLabelText("Name");
+    const name = await screen().findByLabelText(/^Name/);
     expect((name as HTMLInputElement).value).toBe("Viewer (copy)");
     fireEvent.click(screen().getByRole("button", { name: "Review changes" }));
     // The diff dialog is shown before anything is written.

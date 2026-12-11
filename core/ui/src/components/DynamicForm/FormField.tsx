@@ -760,6 +760,8 @@ export const FormField: React.FC<FormFieldProps> = ({
           onChange={(pairs) => onChange(pairsToRecord(pairs))}
           keyPlaceholder={labels.keyLabel ?? "Key"}
           valuePlaceholder={labels.valueLabel ?? "Value"}
+          keyLabel={labels.keyLabel ?? "Key"}
+          valueLabel={labels.valueLabel ?? "Value"}
         />
       </div>
     );

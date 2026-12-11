@@ -810,7 +810,6 @@ const IncidentsPageContent: React.FC = () => {
         open={editorOpen}
         onOpenChange={setEditorOpen}
         incident={editingIncident}
-        systems={systems}
         onSave={() => setEditorOpen(false)}
       />
     </PageLayout>

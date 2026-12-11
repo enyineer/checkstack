@@ -240,7 +240,8 @@ export const CatalogManagement = ({
   });
 
   const updateSystemMutation = catalogClient.updateSystem.useMutation({
-    toast: { ok: "System updated successfully", fail: "Failed to update system" },
+    // A failed update is shown inline in the SystemEditor (mutateAsync below).
+    toast: { ok: "System updated successfully" },
     onSuccess: () => {
       setIsSystemEditorOpen(false);
       setEditingSystem(undefined);
@@ -271,7 +272,8 @@ export const CatalogManagement = ({
   });
 
   const updateGroupMutation = catalogClient.updateGroup.useMutation({
-    toast: { ok: "Group updated successfully", fail: "Failed to update group" },
+    // A failed update is shown inline in the GroupEditor (mutateAsync below).
+    toast: { ok: "Group updated successfully" },
     onSuccess: () => {
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
@@ -299,7 +301,8 @@ export const CatalogManagement = ({
   });
 
   const updateEnvironmentMutation = catalogClient.updateEnvironment.useMutation({
-    toast: { ok: "Environment updated successfully", fail: "Failed to update environment" },
+    // A failed update is shown inline in the EnvironmentEditor (mutateAsync below).
+    toast: { ok: "Environment updated successfully" },
     onSuccess: () => {
       setIsEnvironmentEditorOpen(false);
       setEditingEnvironment(undefined);
@@ -325,27 +328,25 @@ export const CatalogManagement = ({
     metadata?: Record<string, string>;
   }) => {
     // A clone has an `editingSystem` (its source) but must CREATE.
-    if (systemEditorMode === "edit" && editingSystem) {
-      updateSystemMutation.mutate({
-        id: editingSystem.id,
-        data: {
-          name: data.name,
-          description: data.description,
-          metadata: data.metadata,
-        },
-      });
-    } else {
-      // mutateAsync so errors propagate to SystemEditor's catch block, which
-      // routes team-create errors inline to the TeamOwnershipPicker.
-      await createSystemMutation.mutateAsync(data);
-    }
+    // mutateAsync so a failure propagates to SystemEditor's catch block, which
+    // shows it inline (team-create errors at the TeamOwnershipPicker).
+    await (systemEditorMode === "edit" && editingSystem
+      ? updateSystemMutation.mutateAsync({
+          id: editingSystem.id,
+          data: {
+            name: data.name,
+            description: data.description,
+            metadata: data.metadata,
+          },
+        })
+      : createSystemMutation.mutateAsync(data));
   };
 
   const handleSaveGroup = async (data: { name: string; teamId?: string }) => {
     if (editingGroup) {
       // Edit never carries teamId (create-only); strip it defensively.
       const { teamId: _teamId, ...updateData } = data;
-      updateGroupMutation.mutate({ id: editingGroup.id, data: updateData });
+      await updateGroupMutation.mutateAsync({ id: editingGroup.id, data: updateData });
     } else {
       // mutateAsync so team-create errors propagate to GroupEditor's catch
       // (inline OWNER_TEAM_REQUIRED routing to the TeamOwnershipPicker).
@@ -419,7 +420,7 @@ export const CatalogManagement = ({
     if (environmentEditorMode === "edit" && editingEnvironment) {
       // Edit never carries teamId (create-only); strip it defensively.
       const { teamId: _teamId, ...updateData } = data;
-      updateEnvironmentMutation.mutate({
+      await updateEnvironmentMutation.mutateAsync({
         environmentId: editingEnvironment.id,
         data: updateData,
       });

@@ -7,6 +7,7 @@ import {
   CardContent,
   Button,
   Badge,
+  FormError,
   useToast,
   LoadingSpinner,
   Select,
@@ -29,7 +30,7 @@ import {
 import { Link } from "react-router";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import { AuthApi, authAccess, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import type { TeamRole } from "@checkstack/common";
 import { deriveTeamAccessSummary } from "../lib/deriveTeamAccessSummary";
 import { isSelfRevokingChange } from "../lib/selfLockout";
@@ -220,7 +221,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
 
   // Mutations
   const setAccessMutation = authClient.writeRelation.useMutation({
-    toast: { ok: "Team access updated", fail: "Failed to update access" },
+    toast: { ok: "Team access updated" },
     onSuccess: () => {
       setSelectedTeamId("");
       onChange?.();
@@ -228,18 +229,26 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   });
 
   const removeAccessMutation = authClient.removeRelation.useMutation({
-    toast: { ok: "Team access removed", fail: "Failed to remove access" },
+    toast: { ok: "Team access removed" },
     onSuccess: () => {
       onChange?.();
     },
   });
 
   const setSettingsMutation = authClient.setObjectPublic.useMutation({
-    toast: { fail: "Failed to update settings" },
     onSuccess: () => {
       onChange?.();
     },
   });
+
+  // A failed change is shown inline next to the access list (never toast-only).
+  const failedChange =
+    setAccessMutation.error ??
+    removeAccessMutation.error ??
+    setSettingsMutation.error;
+  const changeError = failedChange
+    ? extractErrorMessage(failedChange, "Could not change team access.")
+    : undefined;
 
   const handleAddTeam = () => {
     if (!selectedTeamId) return;
@@ -527,6 +536,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       {statusBanner}
       {privateRow}
       {addRow}
+      <FormError>{changeError}</FormError>
       <div className="space-y-2">
         {typedAccessList.map((a) => accessRow(a))}
       </div>

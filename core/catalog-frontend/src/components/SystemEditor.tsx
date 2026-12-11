@@ -14,15 +14,13 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  useToast,
-  withToast,
+  FormError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import { Copy, Layers } from "lucide-react";
 import { Link } from "react-router";
 import {
   TeamOwnershipPicker,
-  teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import { buildClonedName, resolveRoute } from "@checkstack/common";
@@ -36,9 +34,13 @@ import {
 import {
   metadataToRows,
   rowsToMetadata,
-  hasDuplicateKeys,
   type CustomFieldRow,
 } from "./environment-fields.logic";
+import {
+  catalogSaveError,
+  deriveCatalogEditorErrors,
+  hasCatalogEditorErrors,
+} from "./catalog-editor.logic";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
 
 interface SystemEditorProps {
@@ -95,7 +97,8 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
     metadataToRows(initialData?.metadata),
   );
   const [loading, setLoading] = useState(false);
-  const toast = useToast();
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [saveError, setSaveError] = useState<string | undefined>();
 
   const accessApi = useApi(accessApiRef);
   const { allowed: allowGlobal } = accessApi.useAccess(catalogAccess.system.manage);
@@ -106,6 +109,8 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
   // while this dialog is open - a naive `useEffect([open, initialData])` would
   // re-seed on those refetches and wipe the user's in-progress edits.
   useSeedFormOnOpen(open, () => {
+    setSubmitAttempted(false);
+    setSaveError(undefined);
     setName(seededName);
     setDescription(initialData?.description || "");
     setOwnerTeamId(null);
@@ -113,36 +118,34 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
     setFields(metadataToRows(initialData?.metadata));
   });
 
+  // One error model: inline messages under the fields after the first submit,
+  // and the save failure inline above the buttons (never a toast-only error).
+  const errors = deriveCatalogEditorErrors({ name, fields });
+  const nameError = submitAttempted ? errors.name : undefined;
+  const fieldsError = submitAttempted ? errors.fields : undefined;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    if (hasDuplicateKeys(fields)) {
-      toast.error("Custom field keys must be unique");
-      return;
-    }
+    setSubmitAttempted(true);
+    setSaveError(undefined);
+    if (hasCatalogEditorErrors(errors)) return;
 
     setLoading(true);
     setOwnerTeamError(null);
-    const saved = await withToast(
-      toast,
-      onSave({
-          name: name.trim(),
-          description: description.trim() || undefined,
-          metadata: rowsToMetadata(fields),
-          // A clone saves through the CREATE path, so it must carry the owning
-          // team like any other new system - not be treated as an update.
-          ...(creating ? { teamId: ownerTeamId ?? undefined } : {}),
-        }),
-      {
-        fail: "Failed to save system",
-        suppress: (error) => Boolean(teamCreateErrorMessage(error)),
-      },
-    );
-    if (saved.ok) {
+    try {
+      await onSave({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        metadata: rowsToMetadata(fields),
+        // A clone saves through the CREATE path, so it must carry the owning
+        // team like any other new system - not be treated as an update.
+        ...(creating ? { teamId: ownerTeamId ?? undefined } : {}),
+      });
       onClose();
-    } else {
-      const inline = teamCreateErrorMessage(saved.error);
-      if (inline) setOwnerTeamError(inline);
+    } catch (error) {
+      const failure = catalogSaveError({ error, fallback: "Failed to save system." });
+      if ("team" in failure) setOwnerTeamError(failure.team);
+      else setSaveError(failure.form);
     }
     setLoading(false);
   };
@@ -170,14 +173,18 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="system-name">Name</Label>
+              <Label htmlFor="system-name" required>
+                Name
+              </Label>
               <Input
                 id="system-name"
                 placeholder="e.g. Payments API"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                required
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "system-name-error" : undefined}
               />
+              <FormError id="system-name-error">{nameError}</FormError>
             </div>
 
             <div className="space-y-2">
@@ -204,6 +211,7 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
                 </>
               }
             />
+            <FormError>{fieldsError}</FormError>
 
             {/* Clone scope - states plainly what did NOT come along, so nobody
                 assumes the copy inherited the source's checks or memberships. */}
@@ -275,11 +283,12 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
             )}
           </div>
 
+          <FormError>{saveError}</FormError>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || !name.trim()}>
+            <Button type="submit" disabled={loading}>
               {loading
                 ? "Saving..."
                 : editorMode === "edit"

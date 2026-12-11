@@ -14,14 +14,12 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  useToast,
-  withToast,
+  FormError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
   TeamAccessEditor,
-  teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import { buildClonedName } from "@checkstack/common";
@@ -35,9 +33,13 @@ import {
 import {
   metadataToRows,
   rowsToMetadata,
-  hasDuplicateKeys,
   type CustomFieldRow,
 } from "./environment-fields.logic";
+import {
+  catalogSaveError,
+  deriveCatalogEditorErrors,
+  hasCatalogEditorErrors,
+} from "./catalog-editor.logic";
 import { Copy } from "lucide-react";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
 
@@ -103,7 +105,8 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
   const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const toast = useToast();
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [saveError, setSaveError] = useState<string | undefined>();
 
   // Global manage holders may create a team-less (global) environment;
   // team-scoped creators must pick an owning team.
@@ -117,6 +120,8 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
   // environment while open, so a `useEffect([open, initialData])` would re-seed
   // on refetch and wipe in-progress edits.
   useSeedFormOnOpen(open, () => {
+    setSubmitAttempted(false);
+    setSaveError(undefined);
     setName(seededName);
     setDescription(initialData?.description ?? "");
     setFields(metadataToRows(initialData?.metadata));
@@ -124,36 +129,34 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
     setOwnerTeamError(null);
   });
 
+  // One error model: inline messages under the fields after the first submit,
+  // and the save failure inline above the buttons (never a toast-only error).
+  const errors = deriveCatalogEditorErrors({ name, fields });
+  const nameError = submitAttempted ? errors.name : undefined;
+  const fieldsError = submitAttempted ? errors.fields : undefined;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    if (hasDuplicateKeys(fields)) {
-      toast.error("Custom field keys must be unique");
-      return;
-    }
+    setSubmitAttempted(true);
+    setSaveError(undefined);
+    if (hasCatalogEditorErrors(errors)) return;
 
     setLoading(true);
     setOwnerTeamError(null);
-    const saved = await withToast(
-      toast,
-      onSave({
-          name: name.trim(),
-          description: description.trim() || undefined,
-          metadata: rowsToMetadata(fields),
-          // A clone saves through the CREATE path, so it must carry the owning
-          // team like any other new environment - not be treated as an update.
-          ...(creating ? { teamId: ownerTeamId ?? undefined } : {}),
-        }),
-      {
-        fail: "Failed to save environment",
-        suppress: (error) => Boolean(teamCreateErrorMessage(error)),
-      },
-    );
-    if (saved.ok) {
+    try {
+      await onSave({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        metadata: rowsToMetadata(fields),
+        // A clone saves through the CREATE path, so it must carry the owning
+        // team like any other new environment - not be treated as an update.
+        ...(creating ? { teamId: ownerTeamId ?? undefined } : {}),
+      });
       onClose();
-    } else {
-      const inline = teamCreateErrorMessage(saved.error);
-      if (inline) setOwnerTeamError(inline);
+    } catch (error) {
+      const failure = catalogSaveError({ error, fallback: "Failed to save environment." });
+      if ("team" in failure) setOwnerTeamError(failure.team);
+      else setSaveError(failure.form);
     }
     setLoading(false);
   };
@@ -181,14 +184,18 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="environment-name">Name</Label>
+              <Label htmlFor="environment-name" required>
+                Name
+              </Label>
               <Input
                 id="environment-name"
                 placeholder="e.g. Production"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                required
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "environment-name-error" : undefined}
               />
+              <FormError id="environment-name-error">{nameError}</FormError>
             </div>
 
             <div className="space-y-2">
@@ -208,6 +215,7 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
               onChange={setFields}
               description="Free-form key/value pairs (baseUrl, region, tier, ...). These surface to checks assigned to systems in this environment."
             />
+            <FormError>{fieldsError}</FormError>
 
             {/* Clone scope - states plainly what did NOT come along, so nobody
                 assumes the copy inherited the source's team access. */}
@@ -253,11 +261,12 @@ export const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({
             )}
           </div>
 
+          <FormError>{saveError}</FormError>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || !name.trim()}>
+            <Button type="submit" disabled={loading}>
               {loading
                 ? "Saving..."
                 : editorMode === "edit"
