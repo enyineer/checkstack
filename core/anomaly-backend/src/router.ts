@@ -8,6 +8,10 @@ import {
 } from "@checkstack/backend-api";
 import type { AnomalyRouterCache } from "./router-cache";
 import {
+  createAnomalyConfigWriter,
+  type AnomalyConfigWriter,
+} from "./config-writes";
+import {
   assertAnomalySystemReadable,
   resolveAnomalySystemScope,
 } from "./read-access";
@@ -22,6 +26,12 @@ export interface AnomalyRouterHooks {
     anomalyId: string;
     suppressed: boolean;
   }) => Promise<void>;
+  /**
+   * The shared write path for detection settings (also used by the GitOps
+   * anomaly extensions). Defaults to one built from the same service and
+   * cache, which runs the identical code.
+   */
+  configWriter?: AnomalyConfigWriter;
 }
 
 export function createRouter(
@@ -30,6 +40,9 @@ export function createRouter(
   cache: AnomalyRouterCache,
   hooks: AnomalyRouterHooks = {},
 ) {
+  const configWriter =
+    hooks.configWriter ??
+    createAnomalyConfigWriter({ service, cache, logger });
   const announceSuppression = async (args: {
     systemId: string;
     anomalyId: string;
@@ -135,17 +148,12 @@ export function createRouter(
     ),
 
     updateAnomalyConfig: os.updateAnomalyConfig.handler(
-      async ({ input }) => {
-        const result = await service.updateAnomalyConfig(input.configurationId, input.config);
-        // Config updates can change which fields are flagged; drop both
-        // anomaly-list and baseline-list caches before returning so any
-        // immediate refetch by the admin UI sees fresh state.
-        await Promise.all([
-          cache.invalidateAnomalies(),
-          cache.invalidateBaselines(),
-        ]);
-        return result;
-      }
+      async ({ input }) =>
+        configWriter.updateTemplateConfig({
+          configurationId: input.configurationId,
+          config: input.config,
+          caller: "rpc",
+        }),
     ),
 
     getAnomalyAssignmentConfig: os.getAnomalyAssignmentConfig.handler(
@@ -156,14 +164,13 @@ export function createRouter(
     ),
 
     updateAnomalyAssignmentConfig: os.updateAnomalyAssignmentConfig.handler(
-      async ({ input }) => {
-        const result = await service.updateAnomalyAssignmentConfig(input.systemId, input.configurationId, input.config);
-        await Promise.all([
-          cache.invalidateAnomalies(),
-          cache.invalidateBaselines(),
-        ]);
-        return result;
-      }
+      async ({ input }) =>
+        configWriter.updateAssignmentConfig({
+          systemId: input.systemId,
+          configurationId: input.configurationId,
+          config: input.config,
+          caller: "rpc",
+        }),
     ),
 
     suppressAnomaly: os.suppressAnomaly.handler(

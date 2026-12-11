@@ -1,16 +1,12 @@
 import { ORPCError } from "@orpc/server";
-import {
-  dependencyContract,
-  DEPENDENCY_CHANGED,
-  DEPENDENCY_WARNINGS_CHANGED,
-} from "@checkstack/dependency-common";
+import { dependencyContract } from "@checkstack/dependency-common";
 import {
   type Logger,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import type { SignalService } from "@checkstack/signal-common";
 import type { DependencyService } from "./services/dependency-service";
+import type { DependencyLifecycle } from "./services/dependency-lifecycle";
 import { buildSystemStatuses } from "./services/fetch-system-statuses";
 import type {
   WarningEvaluationService,
@@ -20,13 +16,6 @@ import type { InferClient } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import type { EntityHandle } from "@checkstack/automation-backend";
-import {
-  removeDependencyEdge,
-  toDependencyEdgeState,
-  writeDependencyEdge,
-  type DependencyEdgeState,
-} from "./dependency-entity";
 import {
   authorizeTargetSystem,
   edgeBelongsToSystem,
@@ -34,23 +23,26 @@ import {
   readableEndpointIds,
 } from "./edge-access";
 
+/**
+ * RPC router for dependencies. Every create / update / delete goes through the
+ * shared {@link DependencyLifecycle} (also used by the GitOps
+ * `System.dependencies` extension); the router keeps only the RPC caller's
+ * authorization (target-system role, source pairing) and ORPC error mapping.
+ */
 export function createRouter({
   service,
+  lifecycle,
   warningService,
-  signalService,
   catalogClient,
   healthCheckClient,
   logger,
-  getDependencyEntity,
 }: {
   service: DependencyService;
+  lifecycle: DependencyLifecycle;
   warningService: WarningEvaluationService;
-  signalService: SignalService;
   catalogClient: InferClient<typeof CatalogApi>;
   healthCheckClient: InferClient<typeof HealthCheckApi>;
   logger: Logger;
-  /** Resolver for the reactive `dependency-edge` entity (§10.5). */
-  getDependencyEntity?: () => EntityHandle<DependencyEdgeState> | undefined;
 }) {
   /**
    * Fetch system statuses (incl. per-environment slices) for warning
@@ -175,28 +167,9 @@ export function createRouter({
           });
         }
         try {
-          // Drive the create through the reactive `dependency-edge` entity
-          // (§10.5): `apply` performs the REAL `dependencies` write (the
-          // plugin's own db/tx, including cycle/duplicate validation that may
-          // throw) and returns the new reactive state; the deriver fires
-          // `dependency.created` from the resulting change. The id is
-          // generated up front so the handle is keyed on it and the create's
-          // `prev` snapshot reads the not-yet-existing row as absent. A
-          // throwing `apply` means no transition is appended and nothing is
-          // emitted (the create never happened).
-          const dependencyId = crypto.randomUUID();
-          let result!: Awaited<ReturnType<typeof service.createDependency>>;
-          await writeDependencyEdge({
-            handle: getDependencyEntity?.(),
-            dependencyId,
-            apply: async () => {
-              result = await service.createDependency(input, dependencyId);
-              return toDependencyEdgeState(result);
-            },
-          });
-
-
-          return result;
+          // The shared write path (also used by GitOps): entity write,
+          // validation, declared effects.
+          return await lifecycle.createDependency({ input, caller: "rpc" });
         } catch (error) {
           const message = extractErrorMessage(error);
           if (
@@ -222,27 +195,13 @@ export function createRouter({
           throw notFound("Dependency");
         }
 
-        // Drive the update through the reactive `dependency-edge` entity
-        // (§10.5); the REAL update runs INSIDE `apply`, so `prev` is
-        // snapshotted before the write and the deriver fires
-        // `dependency.updated` from the resulting change.
-        let result!: NonNullable<
-          Awaited<ReturnType<typeof service.updateDependency>>
-        >;
-        await writeDependencyEdge({
-          handle: getDependencyEntity?.(),
-          dependencyId: input.id,
-          apply: async () => {
-            const updated = await service.updateDependency(input);
-            if (!updated) {
-              throw notFound("Dependency");
-            }
-            result = updated;
-            return toDependencyEdgeState(result);
-          },
+        const result = await lifecycle.updateDependency({
+          input,
+          caller: "rpc",
         });
-
-
+        if (!result) {
+          throw notFound("Dependency");
+        }
         return result;
       },
     ),
@@ -259,34 +218,7 @@ export function createRouter({
           throw notFound("Dependency");
         }
 
-        // Drive the delete through the reactive `dependency-edge` entity
-        // tombstone (§10.5). The REAL delete runs INSIDE `apply`, so `prev`
-        // is snapshotted before it and the deriver fires `dependency.deleted`
-        // from the tombstone. `success` tracks whether the row was actually
-        // deleted.
-        let success = false;
-        await removeDependencyEdge({
-          handle: getDependencyEntity?.(),
-          dependencyId: input.id,
-          apply: async () => {
-            success = await service.deleteDependency(input.id);
-          },
-        });
-
-        if (success && existing) {
-          await signalService.broadcast(DEPENDENCY_CHANGED, {
-            dependencyId: input.id,
-            sourceSystemId: existing.sourceSystemId,
-            targetSystemId: existing.targetSystemId,
-            action: "deleted",
-          });
-
-          await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-            affectedSystemIds: [existing.sourceSystemId],
-          });
-        }
-
-        return { success };
+        return lifecycle.deleteDependency({ id: input.id, caller: "rpc" });
       },
     ),
 

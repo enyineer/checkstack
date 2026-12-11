@@ -117,15 +117,16 @@ function buildRegistry() {
   });
   registerSatelliteGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: satelliteMetadata }),
-    getService: unused,
+    getLifecycle: unused,
   });
   registerDependencyGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: dependencyMetadata }),
     getService: unused,
+    getLifecycle: unused,
   });
   registerAnomalyGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: anomalyMetadata }),
-    getService: unused,
+    getConfigWriter: unused,
   });
   return kindRegistry;
 }

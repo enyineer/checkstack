@@ -2245,6 +2245,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@orpc/server": "1.15.0",
         "@types/bun": "^1.0.0",
         "@types/pg": "^8.20.0",
         "drizzle-kit": "^0.31.10",

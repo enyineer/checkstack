@@ -10,12 +10,24 @@ import {
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import type { SatelliteService } from "./service";
+import type { SatelliteLifecycle } from "./satellite-lifecycle";
 import { satelliteKindDocs } from "./satellite-gitops-docs";
 
 interface SatelliteGitOpsKindsDeps {
-  /** Lazy accessor — populated during init(), invoked at reconcile time. */
-  getService: () => SatelliteService;
+  /**
+   * Lazy accessor — populated during init(), invoked at reconcile time. The
+   * SAME write path the RPC router uses, so a GitOps create / update / delete
+   * has every side effect of the UI's (problem cleanup, `satellite.removed`,
+   * signals).
+   */
+  getLifecycle: () => Pick<
+    SatelliteLifecycle,
+    | "getSatellite"
+    | "getSatelliteByName"
+    | "createSatellite"
+    | "updateSatellite"
+    | "deleteSatellite"
+  >;
 }
 
 // ─── Satellite Spec Schema ─────────────────────────────────────────────────
@@ -70,23 +82,30 @@ export function buildSatelliteKind(
       existingEntityId?: string;
       context: ReconcileContext;
     }) => {
-      const service = deps.getService();
+      const lifecycle = deps.getLifecycle();
       const { spec, metadata } = entity;
       const tags = metadata.labels ?? {};
 
       // Try the provenance hint first; fall back to a name lookup so we
-      // adopt pre-existing satellites that match by name on first sync.
+      // adopt pre-existing satellites that match by name on first sync. The
+      // adoption is a deliberate, documented feature of this kind (see
+      // `satelliteKindDocs.onApply.create` and the GitOps kinds reference):
+      // a satellite's agent holds a token that GitOps can never re-issue, so
+      // re-creating a UI-made satellite instead would strand its agent.
       const existing =
         existingEntityId && !existingEntityId.startsWith("pending-")
-          ? await service.getSatellite(existingEntityId)
-          : await service.getSatelliteByName(metadata.name);
+          ? await lifecycle.getSatellite(existingEntityId)
+          : await lifecycle.getSatelliteByName(metadata.name);
 
       if (existing) {
-        const updated = await service.updateSatelliteMetadata({
-          id: existing.id,
-          name: metadata.name,
-          region: spec.region,
-          tags,
+        const updated = await lifecycle.updateSatellite({
+          input: {
+            id: existing.id,
+            name: metadata.name,
+            region: spec.region,
+            tags,
+          },
+          caller: "internal",
         });
         const finalId = updated?.id ?? existing.id;
         context.logger.info(
@@ -98,10 +117,9 @@ export function buildSatelliteKind(
       // First-time create. The plaintext token is intentionally discarded —
       // an operator must use the UI's "Rotate token" affordance to retrieve a
       // working token. This keeps the secret out of YAML and out of logs.
-      const created = await service.createSatellite({
-        name: metadata.name,
-        region: spec.region,
-        tags,
+      const created = await lifecycle.createSatellite({
+        input: { name: metadata.name, region: spec.region, tags },
+        caller: "internal",
       });
       context.logger.info(
         `GitOps: created Satellite "${metadata.name}" (id: ${created.satellite.id}). ` +
@@ -119,7 +137,9 @@ export function buildSatelliteKind(
       context: ReconcileContext;
     }) => {
       if (!entityId) return;
-      await deps.getService().deleteSatellite(entityId);
+      await deps
+        .getLifecycle()
+        .deleteSatellite({ id: entityId, caller: "internal" });
       context.logger.info(`GitOps: deleted Satellite (id: ${entityId})`);
     },
   };

@@ -65,8 +65,10 @@ import {
 } from "./capability-registry";
 import {
   satelliteCapabilityConfigChangedHook,
+  satelliteHooks,
   satelliteTestRunRequestedHook,
 } from "./hooks";
+import { createSatelliteLifecycle } from "./satellite-lifecycle";
 import { createScopedCache } from "@checkstack/cache-api";
 import { createSatelliteTestRunRouter } from "./test-run-router";
 import { heartbeatCheckJob } from "./jobs";
@@ -183,15 +185,45 @@ export default createBackendPlugin({
         });
         logger.debug("🛰️ Initializing Satellite Backend...");
 
+        // ONE service instance for the whole plugin: the follow-resource sync
+        // is attached to it in afterPluginsReady, so router / GitOps writes
+        // keep the notification resources in step too.
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
+
+        // `satellite.removed` can only be emitted once hooks are available
+        // (afterPluginsReady binds it). Deletes cannot happen before then: the
+        // RPC server and GitOps syncs start after every plugin is ready.
+        let emitSatelliteRemoved:
+          | ((payload: { satelliteId: string }) => Promise<void>)
+          | undefined;
+
+        // The ONE write path for satellites, shared by the RPC router and
+        // the GitOps kind so their side effects cannot diverge.
+        const lifecycle = createSatelliteLifecycle({
+          service,
+          signalService,
+          logger,
+          removeProblems: async ({ satelliteId }) => {
+            await offlineProblems.deleteForSubject({ satelliteId });
+          },
+          emitRemoved: async (payload) => {
+            if (!emitSatelliteRemoved) {
+              logger.warn(
+                `satellite.removed for ${payload.satelliteId} not emitted: hooks are not ready yet`,
+              );
+              return;
+            }
+            await emitSatelliteRemoved(payload);
+          },
+        });
 
         // ─── GitOps Entity Kind Registration ─────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         registerSatelliteGitOpsKinds({
           kindRegistry,
-          getService: () => service,
+          getLifecycle: () => lifecycle,
         });
 
         // Declare the reactive `satellite-connection` entity once. PLUGIN-
@@ -212,12 +244,9 @@ export default createBackendPlugin({
 
         const router = createSatelliteRouter({
           service,
-          signalService,
+          lifecycle,
           logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
-          onSatelliteDeleted: async ({ satelliteId }) => {
-            await offlineProblems.deleteForSubject({ satelliteId });
-          },
         });
         rpc.registerRouter(router, satelliteContract);
 
@@ -239,11 +268,19 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Satellite Backend initialized.");
-        return { satelliteEntityHandle, offlineProblems };
+        return {
+          satelliteEntityHandle,
+          offlineProblems,
+          service,
+          bindSatelliteRemovedEmitter: (
+            emit: (payload: { satelliteId: string }) => Promise<void>,
+          ) => {
+            emitSatelliteRemoved = emit;
+          },
+        };
       },
       afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
         initResult,
-        database,
         logger,
         signalService,
         wsRegistry,
@@ -253,9 +290,14 @@ export default createBackendPlugin({
         emitHook,
       }) => {
         const { resolver: secretResolver } = secrets;
-        const { satelliteEntityHandle, offlineProblems } = initResult;
-        const service = new SatelliteService(
-          database as SafeDatabase<typeof schema>,
+        const {
+          satelliteEntityHandle,
+          offlineProblems,
+          service,
+          bindSatelliteRemovedEmitter,
+        } = initResult;
+        bindSatelliteRemovedEmitter((payload) =>
+          emitHook(satelliteHooks.satelliteRemoved, payload),
         );
 
         // Wire ConfigRelay to the contributed health-check bridge

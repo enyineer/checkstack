@@ -38,8 +38,7 @@ import {
   type PluginMetadata,
 } from "@checkstack/common";
 import type { Hook } from "./hooks";
-import { releaseDeletedGrants } from "./release-grants";
-import { emitProcedureSignals } from "./procedure-emits";
+import { runDeclaredEffects } from "./declared-effects";
 import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
 import type { Signal } from "@checkstack/signal-common";
 
@@ -264,24 +263,16 @@ export const autoAuthMiddleware = os.middleware(
               });
             }
             const result = await rawNext(...args);
-            if (deletes) {
-              await releaseDeletedGrants({
-                deletes,
-                input,
-                output: result.output,
-                auth: context.auth,
-                logger: context.logger,
-              });
-            }
-            if (emits) {
-              await emitProcedureSignals({
-                emits,
-                input,
-                output: result.output,
-                broadcast: context.broadcastSignal,
-                logger: context.logger,
-              });
-            }
+            // The same routine an internal caller of a shared write runs
+            // (`runDeclaredProcedureEffects`), so the two cannot diverge.
+            await runDeclaredEffects({
+              declared: { deletes, emits },
+              input,
+              output: result.output,
+              broadcast: context.broadcastSignal,
+              auth: context.auth,
+              logger: context.logger,
+            });
             return result;
           }) as unknown as typeof rawNext
         : rawNext;

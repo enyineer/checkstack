@@ -1,24 +1,25 @@
-import {
-  satelliteContract,
-  SATELLITE_STATUS_CHANGED,
-} from "@checkstack/satellite-common";
+import { satelliteContract } from "@checkstack/satellite-common";
 import {
   type Logger,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
 import type { SatelliteLivenessCache } from "./liveness-cache";
+import type { SatelliteLifecycle } from "./satellite-lifecycle";
 
 /**
  * RPC router for satellite management.
  * Implements the satelliteContract from satellite-common using oRPC's
  * implement pattern with autoAuthMiddleware.
+ *
+ * Every create / update / delete goes through the shared
+ * {@link SatelliteLifecycle} (also used by the GitOps `Satellite` kind); the
+ * router only maps "not found" to an ORPC error.
  */
 export function createSatelliteRouter(props: {
   service: SatelliteService;
-  signalService: SignalService;
+  lifecycle: SatelliteLifecycle;
   logger: Logger;
   /**
    * Short-TTL cache for the online-id list. The health-check executor asks per
@@ -26,10 +27,8 @@ export function createSatelliteRouter(props: {
    * would scale with the number of such checks.
    */
   livenessCache: SatelliteLivenessCache;
-  /** Removes the deleted satellite's problems (its "Satellite offline" history). */
-  onSatelliteDeleted?: (args: { satelliteId: string }) => Promise<void>;
 }) {
-  const { service, signalService, logger, livenessCache, onSatelliteDeleted } = props;
+  const { service, lifecycle, logger, livenessCache } = props;
 
   const os = implementContract(satelliteContract);
 
@@ -41,47 +40,26 @@ export function createSatelliteRouter(props: {
 
     getSatellite: os.getSatellite.handler(async ({ input }) => {
       const satellite = await service.getSatellite(input.id);
-       
       return satellite ?? null;
     }),
 
     createSatellite: os.createSatellite.handler(async ({ input }) => {
-      const { satellite, plaintextToken } =
-        await service.createSatellite(input);
-
-      logger.info(
-        `Satellite created: ${satellite.name} (${satellite.region})`,
-      );
-
+      const { satellite, plaintextToken } = await lifecycle.createSatellite({
+        input,
+        caller: "rpc",
+      });
       return { satellite, token: plaintextToken };
     }),
 
     deleteSatellite: os.deleteSatellite.handler(async ({ input }) => {
-      const satellite = await service.getSatellite(input.id);
-      if (!satellite) return;
-
-      await service.deleteSatellite(input.id);
-      await onSatelliteDeleted?.({ satelliteId: input.id });
-
-      logger.info(
-        `Satellite deleted: ${satellite.name} (${satellite.region})`,
-      );
-
-      // Signal status change (satellite gone)
-      await signalService.broadcast(SATELLITE_STATUS_CHANGED, {
-        satelliteId: input.id,
-        status: "offline",
-        name: satellite.name,
-        region: satellite.region,
-      });
+      await lifecycle.deleteSatellite({ id: input.id, caller: "rpc" });
     }),
 
     updateSatellite: os.updateSatellite.handler(async ({ input }) => {
-      const updated = await service.updateSatelliteMetadata(input);
+      const updated = await lifecycle.updateSatellite({ input, caller: "rpc" });
       if (!updated) {
         throw notFound("Satellite", { id: input.id });
       }
-      logger.info(`Satellite metadata updated: ${updated.name}`);
       return updated;
     }),
 

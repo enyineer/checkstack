@@ -3,6 +3,7 @@ import { call } from "@orpc/server";
 import { createMockRpcContext, createInheritanceWorld, PRIVATE_MARKER, teamRole, type InheritanceWorld } from "@checkstack/test-utils-backend";
 import { dependencyResourceTypes } from "@checkstack/dependency-common";
 import { createRouter } from "./router";
+import { createDependencyLifecycle } from "./services/dependency-lifecycle";
 import { DependencyService } from "./services/dependency-service";
 
 /**
@@ -58,13 +59,20 @@ function build({ world }: { world: InheritanceWorld }) {
     getAllDependencies: mock(async () => [...edges.values()]),
     getDependencies: mock(async () => [...edges.values()]),
   } as unknown as DependencyService;
+  const logger = createMockRpcContext().logger;
   const router = createRouter({
     service,
+    lifecycle: createDependencyLifecycle({
+      service,
+      signalService: { broadcast: mock(async () => {}) },
+      auth: undefined,
+      logger,
+      getDependencyEntity: () => undefined,
+    }),
     warningService: {} as never,
-    signalService: { broadcast: mock(async () => {}) } as never,
     catalogClient: {} as never,
     healthCheckClient: {} as never,
-    logger: createMockRpcContext().logger,
+    logger,
   });
   return { router, edges, service };
 }

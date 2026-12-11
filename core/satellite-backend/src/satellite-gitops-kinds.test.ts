@@ -4,7 +4,11 @@ import {
   type ReconcileContext,
 } from "@checkstack/gitops-common";
 import { CreateSatelliteSchema, type SatelliteWithStatus } from "@checkstack/satellite-common";
-import type { SatelliteService } from "./service";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import {
+  createSatelliteLifecycle,
+  type SatelliteLifecycleStore,
+} from "./satellite-lifecycle";
 import { buildSatelliteKind, satelliteSpec } from "./satellite-gitops-kinds";
 
 const noopLogger = {
@@ -86,12 +90,25 @@ const stubService = (initial?: SatelliteWithStatus | undefined) => {
       createSatellite,
       updateSatelliteMetadata,
       deleteSatellite,
-    } as unknown as SatelliteService,
+    } as unknown as SatelliteLifecycleStore,
     get current() {
       return stored;
     },
   };
 };
+
+/** The kind over the REAL shared lifecycle, backed by the stub store. */
+const buildKind = (stub: ReturnType<typeof stubService>) =>
+  buildSatelliteKind({
+    getLifecycle: () =>
+      createSatelliteLifecycle({
+        service: stub.service,
+        signalService: { broadcast: async () => {} },
+        logger: createMockLogger(),
+        removeProblems: async () => {},
+        emitRemoved: async () => {},
+      }),
+  });
 
 const mkEntity = (
   name: string,
@@ -110,7 +127,7 @@ describe("buildSatelliteKind", () => {
 
   beforeEach(() => {
     stub = stubService();
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
   });
 
   it("registers as Satellite kind", () => {
@@ -147,7 +164,7 @@ describe("buildSatelliteKind", () => {
       status: "online",
     };
     stub = stubService(existing);
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
 
     const result = await kind.reconcile({
       entity: mkEntity(
@@ -179,7 +196,7 @@ describe("buildSatelliteKind", () => {
       status: "online",
     };
     stub = stubService(existing);
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
 
     const result = await kind.reconcile({
       entity: mkEntity("renamed", { region: "eu-west-1" }),
@@ -203,7 +220,7 @@ describe("buildSatelliteKind", () => {
       status: "online",
     };
     stub = stubService(existing);
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
 
     await kind.reconcile({
       entity: mkEntity("eu-west-1", { region: "eu-west-1" }),
@@ -228,6 +245,16 @@ describe("buildSatelliteKind", () => {
   });
 
   it("delegates delete to the service", async () => {
+    stub = stubService({
+      id: "sat-1",
+      name: "eu-west-1",
+      region: "eu-west-1",
+      tags: {},
+      capabilities: [],
+      createdAt: new Date(),
+      status: "offline",
+    });
+    kind = buildKind(stub);
     await kind.delete!({
       entityName: "eu-west-1",
       entityId: "sat-1",

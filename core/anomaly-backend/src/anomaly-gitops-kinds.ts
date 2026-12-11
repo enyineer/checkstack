@@ -15,15 +15,16 @@ import {
   systemAnomalyExtensionDocs,
 } from "./anomaly-gitops-docs";
 import type { CollectorRegistry } from "@checkstack/backend-api";
-import type { AnomalyService } from "./service";
+import type { AnomalyConfigWriter } from "./config-writes";
 
 interface AnomalyGitOpsKindsDeps {
   /**
-   * Lazy accessor — populated during init(), invoked at reconcile time.
-   * Mirrors the pattern healthcheck-backend uses to expose its service to
-   * the GitOps reconciler without bleeding init order into kind registration.
+   * Lazy accessor — populated during init(), invoked at reconcile time. The
+   * SAME write path the RPC router's `updateAnomalyConfig` /
+   * `updateAnomalyAssignmentConfig` use, so a GitOps change drops the cached
+   * anomaly / baseline lists exactly like a UI change.
    */
-  getService: () => AnomalyService;
+  getConfigWriter: () => AnomalyConfigWriter;
 }
 
 // ─── Shared schemas ─────────────────────────────────────────────────────────
@@ -84,7 +85,11 @@ export function buildHealthcheckAnomalyExtension(
       context: ReconcileContext;
     }) => {
       if (!extensionSpec) return;
-      await deps.getService().updateAnomalyConfig(entityId, extensionSpec);
+      await deps.getConfigWriter().updateTemplateConfig({
+        configurationId: entityId,
+        config: extensionSpec,
+        caller: "internal",
+      });
       context.logger.info(
         `GitOps: applied anomaly defaults to Healthcheck (id: ${entityId})`,
       );
@@ -137,7 +142,7 @@ export function buildSystemAnomalyExtension(
     }) => {
       if (!extensionSpec || extensionSpec.length === 0) return;
 
-      const service = deps.getService();
+      const writer = deps.getConfigWriter();
       const systemId = entityId;
 
       for (const entry of extensionSpec) {
@@ -154,11 +159,12 @@ export function buildSystemAnomalyExtension(
         const { healthcheckRef: _ref, ...overrides } = entry;
         void _ref;
 
-        await service.updateAnomalyAssignmentConfig(
+        await writer.updateAssignmentConfig({
           systemId,
           configurationId,
-          overrides,
-        );
+          config: overrides,
+          caller: "internal",
+        });
 
         context.logger.info(
           `GitOps: applied anomaly overrides for Healthcheck "${entry.healthcheckRef.name}" on System (id: ${systemId})`,

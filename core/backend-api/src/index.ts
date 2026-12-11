@@ -51,6 +51,7 @@ export {
 } from "./rpc";
 export * from "./release-grants";
 export * from "./procedure-emits";
+export * from "./declared-effects";
 export * from "./gitops-lock";
 export * from "./read-scope-sql";
 export * from "./hooks";

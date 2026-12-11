@@ -1,6 +1,8 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import type { ReconcileContext } from "@checkstack/gitops-common";
 import type { AnomalyService } from "./service";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createAnomalyConfigWriter } from "./config-writes";
 import {
   buildHealthcheckAnomalyExtension,
   buildSystemAnomalyExtension,
@@ -46,6 +48,17 @@ const stubService = () => {
   };
 };
 
+/** The REAL shared write path over the stub service. */
+const writerOver = (stub: ReturnType<typeof stubService>) =>
+  createAnomalyConfigWriter({
+    service: stub.service,
+    cache: {
+      invalidateAnomalies: async () => 0,
+      invalidateBaselines: async () => 0,
+    },
+    logger: createMockLogger(),
+  });
+
 describe("buildHealthcheckAnomalyExtension", () => {
   let stub: ReturnType<typeof stubService>;
   let extension: ReturnType<typeof buildHealthcheckAnomalyExtension>;
@@ -53,7 +66,7 @@ describe("buildHealthcheckAnomalyExtension", () => {
   beforeEach(() => {
     stub = stubService();
     extension = buildHealthcheckAnomalyExtension({
-      getService: () => stub.service,
+      getConfigWriter: () => writerOver(stub),
     });
   });
 
@@ -99,7 +112,7 @@ describe("buildSystemAnomalyExtension", () => {
   beforeEach(() => {
     stub = stubService();
     extension = buildSystemAnomalyExtension({
-      getService: () => stub.service,
+      getConfigWriter: () => writerOver(stub),
     });
   });
 
