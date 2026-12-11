@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import type { CacheProvider } from "@checkstack/cache-api";
 import type { Logger, VerificationIssueInput } from "@checkstack/backend-api";
 import {
   VERIFICATION_EVENT_RETENTION_MS,
@@ -7,6 +6,7 @@ import {
   createVerificationService,
   deriveVerificationPepper,
   hashVerificationCode,
+  issueQuotaVerdict,
 } from "./verification-service";
 
 const logger = {
@@ -16,34 +16,6 @@ const logger = {
   error() {},
 } as unknown as Logger;
 
-/** A Map-backed cache with TTLs on the injected clock (a shared cache stand-in). */
-function memoryCache({ now }: { now: () => Date }): CacheProvider {
-  const entries = new Map<string, { value: unknown; expiresAt?: number }>();
-  const live = (key: string) => {
-    const entry = entries.get(key);
-    if (!entry) return;
-    if (entry.expiresAt !== undefined && entry.expiresAt <= now().getTime()) {
-      entries.delete(key);
-      return;
-    }
-    return entry;
-  };
-  return {
-    get: async <T,>(key: string) => live(key)?.value as T | undefined,
-    set: async (key, value, ttlMs) => {
-      entries.set(key, {
-        value,
-        expiresAt: ttlMs === undefined ? undefined : now().getTime() + ttlMs,
-      });
-    },
-    delete: async (key) => {
-      entries.delete(key);
-    },
-    deleteByPrefix: async () => 0,
-    has: async (key) => live(key) !== undefined,
-  };
-}
-
 const PEPPER = deriveVerificationPepper({ masterKeyHex: "ab".repeat(32) });
 
 function setup() {
@@ -52,12 +24,10 @@ function setup() {
   const store = createMemoryVerificationStore();
   let codeCounter = 0;
   let idCounter = 0;
-  // One cache shared by two service instances = two pods behind one Redis.
-  const cache = memoryCache({ now });
+  // One store shared by two service instances = two pods on one database.
   const make = () =>
     createVerificationService({
       store,
-      getCache: () => cache,
       pepper: PEPPER,
       logger,
       now,
@@ -292,7 +262,7 @@ describe("verification service: confirm", () => {
   });
 });
 
-describe("verification service: rate limits (shared cache)", () => {
+describe("verification service: rate limits (atomic store counters)", () => {
   it("limits one user to 5 codes per hour across pods and purposes", async () => {
     const { service, otherPod, advance } = setup();
     for (let index = 0; index < 5; index++) {
@@ -325,17 +295,82 @@ describe("verification service: rate limits (shared cache)", () => {
   });
 
   it("a refused issue does not count against the other limit", async () => {
-    const { service } = setup();
+    const { service, store } = setup();
     for (const userId of ["a", "b", "c"]) await service.issue(input({ userId }));
-    // user "a" was refused nothing yet; spend their remaining budget elsewhere.
-    for (let index = 0; index < 4; index++) {
+    // User "d" is refused twice by the exhausted SUBJECT limit; neither refusal
+    // may spend d's own per-user budget.
+    expect((await service.issue(input({ userId: "d" }))).ok).toBe(false);
+    expect((await service.issue(input({ userId: "d" }))).ok).toBe(false);
+    expect(store.rateWindows.get("issue:user:d")).toBeUndefined();
+    for (let index = 0; index < 5; index++) {
       expect(
-        (await service.issue(input({ userId: "a", subject: `s${index}` }))).ok,
+        (await service.issue(input({ userId: "d", subject: `s${index}` }))).ok,
       ).toBe(true);
     }
-    expect((await service.issue(input({ userId: "a", subject: "s9" }))).ok).toBe(
+    expect((await service.issue(input({ userId: "d", subject: "s9" }))).ok).toBe(
       false,
     );
+  });
+
+  it("never lets concurrent issues past a limit", async () => {
+    const { service, otherPod, store } = setup();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        (index % 2 === 0 ? service : otherPod).issue(
+          input({ subject: `slack:U${index}` }),
+        ),
+      ),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(5);
+    expect(store.rateWindows.get("issue:user:user-jane")?.count).toBe(5);
+  });
+});
+
+describe("issueQuotaVerdict", () => {
+  const now = new Date("2026-12-01T10:30:00Z");
+  const windowStart = new Date("2026-12-01T10:00:00Z");
+  it("allows while every counter is within its max", () => {
+    expect(
+      issueQuotaVerdict({
+        counted: [{ limit: { key: "a", max: 3 }, count: 3, windowStart }],
+        now,
+        windowMs: 3_600_000,
+      }),
+    ).toEqual({ allowed: true });
+  });
+
+  it("refuses past a max and waits for the latest exhausted window to end", () => {
+    expect(
+      issueQuotaVerdict({
+        counted: [
+          { limit: { key: "a", max: 3 }, count: 4, windowStart },
+          {
+            limit: { key: "b", max: 5 },
+            count: 6,
+            windowStart: new Date("2026-12-01T10:20:00Z"),
+          },
+          { limit: { key: "c", max: 5 }, count: 1, windowStart: now },
+        ],
+        now,
+        windowMs: 3_600_000,
+      }),
+    ).toEqual({ allowed: false, retryAfterMs: 50 * 60_000 });
+  });
+
+  it("asks for at least a second", () => {
+    expect(
+      issueQuotaVerdict({
+        counted: [
+          {
+            limit: { key: "a", max: 1 },
+            count: 2,
+            windowStart: new Date(now.getTime() - 3_600_000 + 10),
+          },
+        ],
+        now,
+        windowMs: 3_600_000,
+      }),
+    ).toEqual({ allowed: false, retryAfterMs: 1000 });
   });
 });
 
@@ -372,13 +407,20 @@ describe("verification service: inspect and sweep", () => {
     ).toBeUndefined();
   });
 
-  it("sweeps expired challenges and audit events past retention", async () => {
+  it("sweeps expired challenges, audit events past retention and ended rate windows", async () => {
     const { service, store, advance } = setup();
     await issueOk(service);
     advance(VERIFICATION_EVENT_RETENTION_MS + 1);
     await issueOk(service, { subject: "slack:U2" });
-    expect(await service.sweep()).toEqual({ challenges: 1, events: 1 });
+    // The first subject's window ended; the user's window restarted with the
+    // second issue, which also opened the second subject's window.
+    expect(await service.sweep()).toEqual({
+      challenges: 1,
+      events: 1,
+      rateWindows: 1,
+    });
     expect(store.challenges.size).toBe(1);
     expect(store.events).toHaveLength(1);
+    expect(store.rateWindows.size).toBe(2);
   });
 });

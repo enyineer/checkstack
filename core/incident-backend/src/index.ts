@@ -236,17 +236,24 @@ export default createBackendPlugin({
         // Problems: the `incident.incident` link type (linked problems, their
         // lifecycle on the timeline as internal updates) and the incident
         // suppression mute source. See ./problems.ts.
+        const onTimelineChanged = async ({
+          incidentId,
+          systemIds,
+        }: {
+          incidentId: string;
+          systemIds: string[];
+        }) => {
+          await cache.invalidateForMutation({ incidentId, systemIds });
+          await signalService.broadcast(INCIDENT_UPDATED, {
+            incidentId,
+            systemIds,
+            action: "updated",
+          });
+        };
         const { links: problemLinks, mute: incidentMute } = wireIncidentProblems({
           problems: env.getExtensionPoint(problemsExtensionPoint),
           service,
-          onTimelineChanged: async ({ incidentId, systemIds }) => {
-            await cache.invalidateForMutation({ incidentId, systemIds });
-            await signalService.broadcast(INCIDENT_UPDATED, {
-              incidentId,
-              systemIds,
-              action: "updated",
-            });
-          },
+          onTimelineChanged,
         });
 
         const router = createRouter({
@@ -275,6 +282,25 @@ export default createBackendPlugin({
           service,
           getIncidentEntity: () => incidentEntity,
           eventBus,
+          problemLinks,
+          // `incident.create` checks problem reads with the automation's
+          // service account, resolved LIVE (current rules + teams), never a
+          // trusted service principal.
+          resolveRunPrincipal: async ({ runAs }) => {
+            const enriched = await authClient.enrichApplicationPrincipal({
+              applicationId: runAs,
+            });
+            if (!enriched) return;
+            return {
+              type: "application",
+              id: enriched.id,
+              name: enriched.name,
+              roles: enriched.roles,
+              accessRules: enriched.accessRules,
+              teamIds: enriched.teamIds,
+            };
+          },
+          onTimelineChanged,
         })) {
           automationActions.register(action);
         }

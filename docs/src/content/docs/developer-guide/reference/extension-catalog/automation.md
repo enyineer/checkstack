@@ -88,7 +88,8 @@ Usage:
 ```ts
 import { automationActionExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationActionExtensionPoint).register(/* definition: DefinedAction */);
 ```
 
@@ -111,7 +112,8 @@ Usage:
 ```ts
 import { automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationArtifactTypeExtensionPoint).register(/* definition: ArtifactTypeDefinition<T> */);
 ```
 
@@ -136,7 +138,8 @@ Usage:
 ```ts
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 const point = env.getExtensionPoint(entityExtensionPoint);
 // read the interface above for what to call on it
 ```
@@ -160,7 +163,8 @@ Usage:
 ```ts
 import { automationFilterExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationFilterExtensionPoint).register(/* definition: FilterDefinition */);
 ```
 
@@ -183,7 +187,8 @@ Usage:
 ```ts
 import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationHealthStateExtensionPoint).register(/* provider: AutomationHealthStateProvider */);
 ```
 
@@ -207,7 +212,8 @@ Usage:
 ```ts
 import { automationOutcomeExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationOutcomeExtensionPoint).register(/* outcome: DefinedOutcome */);
 ```
 
@@ -232,7 +238,8 @@ Usage:
 ```ts
 import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationTargetProviderExtensionPoint).register(/* provider: AutomationTargetProvider */);
 ```
 
@@ -255,7 +262,8 @@ Usage:
 ```ts
 import { automationTemplateExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationTemplateExtensionPoint).register(/* template: AutomationTemplateInput */);
 ```
 
@@ -279,6 +287,7 @@ Usage:
 ```ts
 import { automationTriggerExtensionPoint } from "@checkstack/automation-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(automationTriggerExtensionPoint).register(/* definition: DefinedTrigger */);
 ```

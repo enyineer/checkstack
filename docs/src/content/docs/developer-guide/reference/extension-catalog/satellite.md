@@ -28,7 +28,8 @@ Usage:
 ```ts
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(satelliteCapabilityExtensionPoint).register(/* handler: SatelliteCapabilityHandler */);
 ```
 
@@ -53,6 +54,7 @@ Usage:
 ```ts
 import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(satelliteCheckBridgeExtensionPoint).register(/* bridge: SatelliteCheckBridge */);
 ```

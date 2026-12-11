@@ -413,6 +413,7 @@ Usage:
 ```ts
 import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(systemHubExtensionPoint).register(/* contributor: SystemHubContributor */);
 ```

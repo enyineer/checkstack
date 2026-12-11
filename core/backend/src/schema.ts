@@ -181,6 +181,25 @@ export const verificationChallenges = pgTable(
   }),
 );
 
+// Fixed-window issue rate limits of verification codes (per user, per
+// subject). One row per limit key; counted with an atomic upsert inside a
+// transaction, so the limit holds exactly across pods.
+export const verificationRateLimits = pgTable(
+  "verification_rate_limits",
+  {
+    /** `issue:user:<id>` or `issue:subject:<purpose>:<subject>`. */
+    key: text("key").primaryKey(),
+    /** Issues counted in the current window. */
+    count: integer("count").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    windowStartIdx: index("verification_rate_limits_window_start_idx").on(
+      table.windowStart,
+    ),
+  }),
+);
+
 // Audit trail of verification codes: who asked for, confirmed, mistyped or
 // exhausted a code, for which purpose and subject. The code is never recorded.
 export const verificationEvents = pgTable(

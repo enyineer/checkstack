@@ -88,7 +88,7 @@ function createSim({
 }
 
 describe("lifecycle: flapping guard (resolution-3 section 1)", () => {
-  it("a check failing 2 min every 20 min for 4 h sends exactly 3 messages while it flaps, then one recovered with a summary", () => {
+  it("a check failing 2 min every 20 min for 4 h sends 4 messages in all: opened, recovered, flapping, then one recovered with a summary after the stable window", () => {
     const sim = createSim({ recoveryMs: 2 * MIN });
     for (let cycle = 0; cycle < 12; cycle++) {
       const start = T0 + cycle * 20 * MIN;

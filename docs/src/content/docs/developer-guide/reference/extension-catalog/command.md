@@ -26,6 +26,7 @@ Usage:
 ```ts
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(searchProviderExtensionPoint).register(/* contribution: RegisterSearchProviderOptions */);
 ```

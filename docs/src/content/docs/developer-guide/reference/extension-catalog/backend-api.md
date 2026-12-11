@@ -26,7 +26,8 @@ Usage:
 ```ts
 import { cacheBackendExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(cacheBackendExtensionPoint).register(/* plugin: CachePlugin<unknown> */);
 ```
 
@@ -49,7 +50,8 @@ Usage:
 ```ts
 import { publicHostResolverExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(publicHostResolverExtensionPoint).register(/* resolver: PublicHostResolver */);
 ```
 
@@ -73,7 +75,8 @@ Usage:
 ```ts
 import { publicPathExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(publicPathExtensionPoint).register(/* def: { pathPrefix: string } */);
 ```
 
@@ -96,7 +99,8 @@ Usage:
 ```ts
 import { healthCheckCollectorExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(/* collector: CollectorStrategy<TransportClient<unknown, unknown>> */);
 ```
 
@@ -119,7 +123,8 @@ Usage:
 ```ts
 import { healthCheckStrategyExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: S */);
 ```
 
@@ -142,7 +147,8 @@ Usage:
 ```ts
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(notificationAcknowledgeActionExtensionPoint).register(/* action: NotificationAcknowledgeAction<TParams> */);
 ```
 
@@ -165,6 +171,7 @@ Usage:
 ```ts
 import { queueBackendExtensionPoint } from "@checkstack/backend-api";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(queueBackendExtensionPoint).register(/* plugin: QueuePlugin<unknown> */);
 ```

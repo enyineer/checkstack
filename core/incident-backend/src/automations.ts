@@ -17,8 +17,11 @@ import {
   configString,
   Versioned,
   withConfigMeta,
+  type AuthUser,
   type EventBus,
 } from "@checkstack/backend-api";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   CATALOG_SYSTEM_OPTIONS_RESOLVER,
   CatalogApi,
@@ -44,6 +47,7 @@ import {
 
 import type { IncidentService } from "./service";
 import { emitIncidentLifecycleChanged } from "./hooks";
+import { linkProblemsToIncident } from "./problems";
 import {
   incidentChangeToPayload,
   incidentEntity,
@@ -269,6 +273,39 @@ const incidentCreateConfigSchema = z.object({
     .default(false)
     .describe("Reuse the system's already-open incident instead of opening a duplicate")
     .meta({ title: "Reuse open incident" }),
+  /**
+   * Problems the incident is opened from, linked exactly like the RPC
+   * `createIncident({ fromProblemIds })`: the automation's service account
+   * must read every problem BEFORE anything is written, the problem details go
+   * only into ONE internal update, and the public title stays system-level.
+   */
+  fromProblemIds: withConfigMeta(
+    z
+      .array(
+        configString({
+          "x-help": {
+            summary: "The id of a problem to link to the incident.",
+            example: "0d9c3f5e-7a51-4f0c-9a43-2f1b8f6e2c11",
+          },
+        })
+          .max(200)
+          .describe("A problem id (UUID) to link"),
+      )
+      .max(20)
+      .optional(),
+    {
+      "x-help": {
+        summary:
+          "Problems this incident is opened from. They are linked to it and listed in an internal update.",
+        details:
+          "Each row is one problem id: a template from the event or an id from the problems read tools. The service account the automation runs as must be able to read every problem, or the step fails before anything is created. Problem and check names appear only in the internal update, so keep the title and the first message about the affected systems. When an open incident is reused, the problems are linked to it instead. Empty rows are ignored.",
+      },
+    },
+  )
+    .describe(
+      "Problem ids the incident is opened from (at most 20). Linked to the incident and listed in an internal update; the runAs service account must read every one. Keep the title and messages system-level.",
+    )
+    .meta({ title: "Linked problems" }),
 });
 
 /** The incident a close/update action targets (optional: see below). */
@@ -400,6 +437,72 @@ export function planStatusMessage({
 const NO_INCIDENT_ERROR =
   "No incidentId given and no upstream incident artifact found";
 
+/**
+ * The problem ids an `incident.create` step links: rendered rows trimmed,
+ * empty rows (a template that rendered nothing) dropped, duplicates removed.
+ */
+export function planProblemIds({
+  config,
+}: {
+  config: Pick<z.infer<typeof incidentCreateConfigSchema>, "fromProblemIds">;
+}): string[] {
+  const ids = (config.fromProblemIds ?? [])
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  return [...new Set(ids)];
+}
+
+/** The dry-run summary tail naming how many problems a step would link. */
+function linkSummary({ problemIds }: { problemIds: string[] }): string {
+  if (problemIds.length === 0) return "";
+  return ` and link ${problemIds.length} problem(s) in an internal update`;
+}
+
+/**
+ * Check that the automation's ACTING principal (its `runAs` service account)
+ * may read every problem, BEFORE the incident is written. Mirrors the RPC
+ * `createIncident({ fromProblemIds })` check with the caller. Fails closed:
+ * no service account, an unresolvable one, or no problems platform is a
+ * refusal with a readable reason, never a link made without the check.
+ */
+export async function authorizeProblemLinks({
+  problemIds,
+  runAs,
+  problemLinks,
+  resolveRunPrincipal,
+}: {
+  problemIds: string[];
+  runAs: string | null | undefined;
+  problemLinks: ProblemLinkHandle | undefined;
+  resolveRunPrincipal: IncidentActionDeps["resolveRunPrincipal"];
+}): Promise<
+  | { ok: true; links: ProblemLinkHandle; actor: AuthUser }
+  | { ok: false; error: string }
+> {
+  if (!problemLinks || !resolveRunPrincipal) {
+    return { ok: false, error: "Problems are not available, so no problems can be linked." };
+  }
+  if (!runAs) {
+    return {
+      ok: false,
+      error: "Linking problems needs the automation to run as a service account (runAs).",
+    };
+  }
+  const actor = await resolveRunPrincipal({ runAs });
+  if (!actor) {
+    return { ok: false, error: `Service account "${runAs}" could not be resolved.` };
+  }
+  try {
+    await problemLinks.assertReadable({ problemIds, actor });
+  } catch (error) {
+    return {
+      ok: false,
+      error: `The service account may not read every problem to link: ${extractErrorMessage(error)}`,
+    };
+  }
+  return { ok: true, links: problemLinks, actor };
+}
+
 // ─── Actions ───────────────────────────────────────────────────────────
 
 export interface IncidentActionDeps {
@@ -420,12 +523,63 @@ export interface IncidentActionDeps {
    * the incident-sourced downtime event would leak open. Undefined in tests.
    */
   eventBus?: EventBus;
+  /**
+   * The `incident.incident` problem link handle. `incident.create` links its
+   * `fromProblemIds` through it. Undefined in tests that do not link problems
+   * (a step with problem ids then fails before creating anything).
+   */
+  problemLinks?: ProblemLinkHandle;
+  /**
+   * Resolve the automation's `runAs` service account to its live principal
+   * (rules + teams). Problem reads are checked with it.
+   */
+  resolveRunPrincipal?: (args: { runAs: string }) => Promise<AuthUser | undefined>;
+  /** Invalidate caches and tell open pages after a timeline write. */
+  onTimelineChanged?: (args: { incidentId: string; systemIds: string[] }) => Promise<void>;
 }
 
 export function createIncidentActions(
   deps: IncidentActionDeps,
 ): DefinedAction[] {
-  const { service, getIncidentEntity, eventBus } = deps;
+  const {
+    service,
+    getIncidentEntity,
+    eventBus,
+    problemLinks,
+    resolveRunPrincipal,
+    onTimelineChanged,
+  } = deps;
+
+  /**
+   * Link the authorized problems to the incident the step created or reused,
+   * with ONE internal update naming them (problem details never go public).
+   */
+  const linkStepProblems = async ({
+    authorized,
+    incident,
+    problemIds,
+    reused,
+  }: {
+    authorized: { links: ProblemLinkHandle; actor: AuthUser } | undefined;
+    incident: { id: string; number: number; title: string; systemIds: string[] };
+    problemIds: string[];
+    reused: boolean;
+  }): Promise<number> => {
+    if (!authorized || problemIds.length === 0) return 0;
+    const linked = await linkProblemsToIncident({
+      links: authorized.links,
+      service,
+      incident,
+      problemIds,
+      actor: authorized.actor,
+      verb: reused ? "linked" : "opened",
+      userId: undefined,
+    });
+    if (linked > 0) {
+      await onTimelineChanged?.({ incidentId: incident.id, systemIds: incident.systemIds });
+    }
+    return linked;
+  };
 
   const createAction = defineAction({
     id: "create",
@@ -440,8 +594,20 @@ export function createIncidentActions(
     produces: incidentArtifactType,
     // Reads the systems (as the service account) and, with dedupe, the open
     // incident. Writes nothing and emits no lifecycle event.
-    dryRun: async ({ config, rpcClient }) => {
+    dryRun: async ({ config, rpcClient, runAs }) => {
       const problems: string[] = [];
+      // Problems to link are checked first with the acting principal, exactly
+      // like the real run, so a refused link is reported before anything else.
+      const problemIds = planProblemIds({ config });
+      if (problemIds.length > 0) {
+        const authorized = await authorizeProblemLinks({
+          problemIds,
+          runAs,
+          problemLinks,
+          resolveRunPrincipal,
+        });
+        if (!authorized.ok) problems.push(authorized.error);
+      }
       const catalog = rpcClient.forPlugin(CatalogApi);
       for (const systemId of config.systemIds) {
         const system = await catalog
@@ -461,8 +627,8 @@ export function createIncidentActions(
         );
         if (open) {
           return dryRunPlan({
-            summary: `Would reuse the already-open incident ${open.id} on system ${config.systemIds[0]} instead of opening a new one.`,
-            payload: { reuse: true, incidentId: open.id, status: open.status },
+            summary: `Would reuse the already-open incident ${open.id} on system ${config.systemIds[0]} instead of opening a new one${linkSummary({ problemIds })}.`,
+            payload: { reuse: true, incidentId: open.id, status: open.status, problemIds },
             externalId: open.id,
             artifact: {
               incidentId: open.id,
@@ -474,13 +640,28 @@ export function createIncidentActions(
         }
       }
       return dryRunPlan({
-        summary: `Would open a ${config.severity} incident "${config.title}" on ${config.systemIds.length} system(s).`,
-        payload: { reuse: false, incident: createInput },
+        summary: `Would open a ${config.severity} incident "${config.title}" on ${config.systemIds.length} system(s)${linkSummary({ problemIds })}.`,
+        payload: { reuse: false, incident: createInput, problemIds },
       });
     },
-    execute: async ({ config, logger, runId }) => {
+    execute: async ({ config, logger, runId, runAs }) => {
       const createInput = planIncidentCreate({ config });
       const handle = getIncidentEntity?.();
+
+      // Problems to link: the acting principal must read every one BEFORE the
+      // incident is written (as the RPC does), so a refused step creates nothing.
+      const problemIds = planProblemIds({ config });
+      let authorized: { links: ProblemLinkHandle; actor: AuthUser } | undefined;
+      if (problemIds.length > 0) {
+        const verdict = await authorizeProblemLinks({
+          problemIds,
+          runAs,
+          problemLinks,
+          resolveRunPrincipal,
+        });
+        if (!verdict.ok) return { success: false, error: verdict.error };
+        authorized = verdict;
+      }
 
       // Per-system dedup (opt-in): if an open incident already exists on
       // the first target system, reuse it instead of opening a duplicate.
@@ -541,6 +722,7 @@ export function createIncidentActions(
             },
           });
         }
+        await linkStepProblems({ authorized, incident, problemIds, reused });
         return {
           success: true,
           externalId: incident.id,
@@ -573,6 +755,7 @@ export function createIncidentActions(
           action: "created",
         },
       });
+      await linkStepProblems({ authorized, incident, problemIds, reused: false });
       return {
         success: true,
         externalId: incident.id,

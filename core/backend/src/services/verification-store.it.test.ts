@@ -13,9 +13,20 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { eq } from "drizzle-orm";
+import {
+  VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR,
+  VERIFICATION_ISSUES_PER_USER_PER_HOUR,
+  type Logger,
+} from "@checkstack/backend-api";
 import * as schema from "../schema";
 import { createDrizzleVerificationStore } from "./verification-store";
-import type { StoredChallenge, VerificationStore } from "./verification-service";
+import {
+  createVerificationService,
+  deriveVerificationPepper,
+  type StoredChallenge,
+  type VerificationStore,
+} from "./verification-service";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -121,5 +132,113 @@ describe.skipIf(!isIntegrationEnabled())("verification store (Postgres)", () => 
         cutoff: new Date(Date.now() - 90 * 24 * 3_600_000),
       }),
     ).toBe(1);
+  });
+
+  describe("issue rate limits across pods", () => {
+    const logger = {
+      debug() {},
+      info() {},
+      warn() {},
+      error() {},
+    } as unknown as Logger;
+    const pepper = deriveVerificationPepper({ masterKeyHex: "ab".repeat(32) });
+    const servicePods = () => [
+      createVerificationService({ store: podA, pepper, logger }),
+      createVerificationService({ store: podB, pepper, logger }),
+    ];
+    const issueInput = ({
+      userId,
+      subject,
+    }: {
+      userId: string;
+      subject: string;
+    }) => ({
+      userId,
+      purpose: "notification.chat-link",
+      subject,
+      requester: { name: "Jane" },
+      action: "link this account",
+    });
+    const counterOf = async ({ key }: { key: string }) => {
+      const [row] = await testDb.db
+        .select()
+        .from(schema.verificationRateLimits)
+        .where(eq(schema.verificationRateLimits.key, key));
+      return row?.count;
+    };
+
+    it("never lets concurrent issues by one user on two pods past the per-user limit", async () => {
+      const userId = `user-${crypto.randomUUID()}`;
+      const pods = servicePods();
+      const results = await Promise.all(
+        Array.from({ length: 30 }, (_, index) =>
+          pods[index % 2]!.issue(
+            issueInput({ userId, subject: `slack:${userId}:${index}` }),
+          ),
+        ),
+      );
+      expect(results.filter((result) => result.ok)).toHaveLength(
+        VERIFICATION_ISSUES_PER_USER_PER_HOUR,
+      );
+      expect(
+        results.filter((result) => !result.ok && result.reason === "rate-limited"),
+      ).toHaveLength(30 - VERIFICATION_ISSUES_PER_USER_PER_HOUR);
+      expect(await counterOf({ key: `issue:user:${userId}` })).toBe(
+        VERIFICATION_ISSUES_PER_USER_PER_HOUR,
+      );
+    });
+
+    it("never lets concurrent issues for one subject on two pods past the per-subject limit, and refusals count nowhere", async () => {
+      const subject = `slack:${crypto.randomUUID()}`;
+      const users = Array.from({ length: 20 }, (_, index) => `user-${subject}-${index}`);
+      const pods = servicePods();
+      const results = await Promise.all(
+        users.map((userId, index) =>
+          pods[index % 2]!.issue(issueInput({ userId, subject })),
+        ),
+      );
+      expect(results.filter((result) => result.ok)).toHaveLength(
+        VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR,
+      );
+      expect(
+        await counterOf({ key: `issue:subject:notification.chat-link:${subject}` }),
+      ).toBe(VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR);
+      // A refused issue rolled back its per-user count too: only the users
+      // that got a code have a counter.
+      const userCounts = await Promise.all(
+        users.map((userId) => counterOf({ key: `issue:user:${userId}` })),
+      );
+      expect(userCounts.filter((count) => count === 1)).toHaveLength(
+        VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR,
+      );
+      expect(userCounts.filter((count) => count === undefined)).toHaveLength(
+        20 - VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR,
+      );
+    });
+
+    it("restarts a window that is over and sweeps ended windows", async () => {
+      const key = `issue:user:${crypto.randomUUID()}`;
+      const start = new Date(Date.now() - 2 * 3_600_000);
+      const limits = [{ key, max: 1 }];
+      expect(
+        await podA.takeIssueQuota({ limits, now: start, windowMs: 3_600_000 }),
+      ).toEqual({ allowed: true });
+      const refused = await podB.takeIssueQuota({
+        limits,
+        now: new Date(start.getTime() + 60_000),
+        windowMs: 3_600_000,
+      });
+      expect(refused).toEqual({ allowed: false, retryAfterMs: 3_540_000 });
+      expect(await counterOf({ key })).toBe(1);
+      const later = new Date(start.getTime() + 3_600_000);
+      expect(
+        await podB.takeIssueQuota({ limits, now: later, windowMs: 3_600_000 }),
+      ).toEqual({ allowed: true });
+      expect(await counterOf({ key })).toBe(1);
+      expect(
+        await podA.deleteRateWindowsBefore({ before: new Date(later.getTime() + 1) }),
+      ).toBeGreaterThanOrEqual(1);
+      expect(await counterOf({ key })).toBeUndefined();
+    });
   });
 });

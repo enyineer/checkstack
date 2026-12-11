@@ -37,7 +37,7 @@ export type HealthProblemHandle = ProblemKindHandle<
 
 let problemHandle: HealthProblemHandle | undefined;
 
-/** Bind the registered kind (plugin `register()`); unset in unit tests. */
+/** Bind the registered kind (from the plugin's `init`); unset in unit tests. */
 export function setHealthProblemHandle(handle: HealthProblemHandle | undefined): void {
   problemHandle = handle;
 }

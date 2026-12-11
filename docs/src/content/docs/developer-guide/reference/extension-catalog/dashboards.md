@@ -146,6 +146,7 @@ Usage:
 ```ts
 import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(dashboardBlockExtensionPoint).register(/* block: DashboardDataSourceBlock<Q> | DashboardWidgetBlock */);
 ```

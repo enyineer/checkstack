@@ -119,6 +119,19 @@ An incident can be opened from a [problem](/checkstack/user-guide/concepts/probl
 - Each linked problem's lifecycle (came back, recovered, still open) is added to the incident timeline as an **internal** update. Internal updates never notify followers and never appear on status pages, and the incident's own status never changes because of a problem.
 - The public title and updates stay about the affected systems; the problem and its check names are named only in internal updates.
 
+An automation can link problems too: give the **Create incident** (`incident.create`) step up to 20 problem ids in **Linked problems** (`fromProblemIds`). The service account the automation runs as must be able to read every one of them, or the step fails before anything is created. The problems are linked and listed in one internal update, exactly as when you open the incident from the problem page. When the step reuses a system's open incident (`dedupe_open_for_system`), the problems are linked to that incident instead.
+
+```yaml
+- id: open
+  action: incident.create
+  config:
+    title: "{{ trigger.payload.systemName }} is degraded"
+    severity: major
+    systemIds: ["{{ trigger.payload.systemId }}"]
+    fromProblemIds:                     # problem ids (UUIDs) or templates that render one
+      - "0d9c3f5e-7a51-4f0c-9a43-2f1b8f6e2c11"
+```
+
 ## Suppress notifications
 
 Active incidents carry a **suppress notifications** toggle. When enabled, [problems](/checkstack/user-guide/concepts/problems/) on the incident's systems that START while the incident is active are silent for their whole life. The rule is "you hear the end of what you heard the start of":

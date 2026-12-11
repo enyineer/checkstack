@@ -26,7 +26,8 @@ Usage:
 ```ts
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(aiGuidanceExtensionPoint).register(/* section: AiGuidanceSection */);
 ```
 
@@ -49,7 +50,8 @@ Usage:
 ```ts
 import { aiSkillExtensionPoint } from "@checkstack/ai-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(aiSkillExtensionPoint).register(/* skill: AiSkillDefinitionInput */);
 ```
 
@@ -72,7 +74,8 @@ Usage:
 ```ts
 import { aiSystemScopeExtensionPoint } from "@checkstack/ai-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(aiSystemScopeExtensionPoint).register(/* scope: AiSystemScope */);
 ```
 
@@ -95,6 +98,7 @@ Usage:
 ```ts
 import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(aiToolExtensionPoint).register(/* tool: RegisteredAiTool<TInput, TOutput> */);
 ```

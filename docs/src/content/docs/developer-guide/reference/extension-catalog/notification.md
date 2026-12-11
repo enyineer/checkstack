@@ -89,7 +89,8 @@ Usage:
 ```ts
 import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(notificationAudienceExtensionPoint).register(/* sink: NotificationAudienceSink */);
 ```
 
@@ -113,7 +114,8 @@ Usage:
 ```ts
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(notificationFollowExtensionPoint).registerTarget(/* target: AnyNotificationTarget */);
 ```
 
@@ -136,7 +138,8 @@ Usage:
 ```ts
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(/* resolver: NotificationResourceAccessResolver */);
 ```
 
@@ -160,6 +163,7 @@ Usage:
 ```ts
 import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
 
-// in createBackendPlugin({ register(env) { ... } })
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(notificationStrategyExtensionPoint).register(/* strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress> */);
 ```
