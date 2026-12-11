@@ -12,6 +12,7 @@ import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
 import {
   type AccessLevel,
+  type AccessRule,
   type InstanceAccess,
   type InstanceAccessMode,
   type ObjectAccessAction,
@@ -1433,6 +1434,38 @@ export function readScopeOf({
     });
   }
   return context.readScope.read();
+}
+
+/**
+ * The caller's read scope over the objects ONE access rule guards, for a
+ * handler that must filter by several resource types at once (and so cannot
+ * declare one `listFilter` rule), e.g. GitOps provenance spanning systems,
+ * health checks and SLOs. Same verdict as the `listFilter` middleware: a
+ * service caller reads everything, an anonymous caller without the anonymous
+ * role's rule reads nothing, otherwise the global rule plus team grants.
+ * FAILS CLOSED on an auth-service error.
+ */
+export async function resolveCallerReadScope({
+  context,
+  rule,
+}: {
+  context: Pick<RpcContext, "auth" | "user">;
+  rule: Pick<AccessRule, "qualifiedId" | "pluginId" | "resource" | "level">;
+}): Promise<ReadScope> {
+  const user = context.user;
+  if (user?.type === "service") return UNRESTRICTED_READ_SCOPE;
+  const resolved = await resolveListReadScope({
+    auth: context.auth,
+    rule: {
+      qualifiedId: rule.qualifiedId,
+      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
+      level: rule.level,
+    },
+    userId: user?.id,
+    userType: user?.type,
+    userAccessRules: user?.accessRules ?? [],
+  });
+  return resolved.scope;
 }
 
 /**

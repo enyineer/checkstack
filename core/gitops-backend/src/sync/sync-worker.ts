@@ -14,6 +14,7 @@ import type { GitOpsProviderTypeRegistry } from "../provider-types";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { GitopsSyncOutcomeReporter } from "../problems";
+import type { SyncLocks } from "./sync-locks";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -33,6 +34,8 @@ interface SyncWorkerDeps {
    * Best-effort: a failed report is logged, never fails the sync.
    */
   onSyncOutcome?: GitopsSyncOutcomeReporter;
+  /** Cluster-wide sync locks (Postgres advisory locks, see `sync-locks.ts`). */
+  locks: SyncLocks;
 }
 
 /**
@@ -42,7 +45,7 @@ interface SyncWorkerDeps {
 export function createSyncWorker(
   deps: SyncWorkerDeps,
 ): WorkerDefinition<SyncJobPayload> {
-  const { db, logger, kindRegistry, providerTypes, secretStore, onSyncOutcome } = deps;
+  const { db, logger, kindRegistry, providerTypes, secretStore, onSyncOutcome, locks } = deps;
   const reportOutcome = async (outcome: { providerId: string; error: string | null }) => {
     if (!onSyncOutcome) return;
     try {
@@ -57,6 +60,16 @@ export function createSyncWorker(
     ...syncWorker,
     payload: SyncJobPayloadSchema,
     handler: async ({ providerId }) => {
+      // One sync per provider at a time, across every pod: a recurring tick and
+      // a "Sync now" job (or two pods) must never reconcile one repository
+      // concurrently. The sync already running covers this request.
+      const providerLock = await locks.tryAcquireProvider({ providerId });
+      if (!providerLock) {
+        logger.info(
+          `GitOps sync: provider ${providerId} is already syncing; skipping this run`,
+        );
+        return;
+      }
       logger.info(`GitOps sync: starting sync for provider ${providerId}`);
 
       try {
@@ -67,6 +80,7 @@ export function createSyncWorker(
           kindRegistry,
           providerTypes,
           secretStore,
+          withClaim: locks.withClaim,
         });
 
         logger.info(
@@ -80,6 +94,8 @@ export function createSyncWorker(
           `GitOps sync: failed for provider ${providerId}: ${error}`,
         );
         await reportOutcome({ providerId, error: String(error) });
+      } finally {
+        await providerLock.release();
       }
     },
   };
@@ -117,8 +133,9 @@ async function runSyncForProvider(params: {
   kindRegistry: InternalEntityKindRegistry;
   providerTypes: GitOpsProviderTypeRegistry;
   secretStore: SecretStore;
+  withClaim: SyncLocks["withClaim"];
 }) {
-  const { providerId, db, logger, kindRegistry, providerTypes, secretStore } = params;
+  const { providerId, db, logger, kindRegistry, providerTypes, secretStore, withClaim } = params;
 
   const rows = await db
     .select()
@@ -167,6 +184,7 @@ async function runSyncForProvider(params: {
     kindRegistry,
     secretStore,
     scraper,
+    withClaim,
   });
 }
 

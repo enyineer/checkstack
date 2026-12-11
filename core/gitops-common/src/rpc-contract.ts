@@ -43,6 +43,10 @@ export const gitopsContract = {
     // sit on the DEFAULT `provenance.read` rule - not on `provider.read`,
     // which admin-gates the GitOps page.
     access: [gitopsAccess.provenance.read],
+    accessNote: {
+      summary:
+        "Returns null unless the caller can read the managed object (the kind's read rule, globally or through a team grant); holders of gitops.provider.read see every entry.",
+    },
   })
     .input(
       z.object({
@@ -72,6 +76,10 @@ export const gitopsContract = {
     userType: "public",
     // Same default `provenance.read` rule as getProvenance (see above).
     access: [gitopsAccess.provenance.read],
+    accessNote: {
+      summary:
+        "Rows are filtered in the handler to objects the caller can read (each kind's read rule, globally or through a team grant); placeholder rows of objects that do not exist yet and kinds without a read rule are shown only to holders of gitops.provider.read, who see every row.",
+    },
   })
     .input(
       PaginationInput.extend({
@@ -103,6 +111,10 @@ export const gitopsContract = {
     operationType: "query",
     userType: "public",
     access: [gitopsAccess.provenance.read],
+    accessNote: {
+      summary:
+        "Rows are filtered in the handler to objects the caller can read (each kind's read rule, globally or through a team grant); placeholder rows of objects that do not exist yet and kinds without a read rule are shown only to holders of gitops.provider.read, who see every row.",
+    },
   })
     .input(
       z.object({
@@ -134,6 +146,10 @@ export const gitopsContract = {
     // Same default `provenance.read` rule as getProvenance: provenance facts
     // are shown next to every managed entity, not only on the admin page.
     access: [gitopsAccess.provenance.read],
+    accessNote: {
+      summary:
+        "Events are returned only for entity ids the caller can read (the kind's read rule, globally or through a team grant); other ids are dropped. Holders of gitops.provider.read see every id.",
+    },
   })
     .input(
       z.object({
@@ -409,6 +425,10 @@ export const gitopsContract = {
     // returns nothing `provenance.read` (also a default) does not already show,
     // and never a secret value.
     access: [gitopsAccess.kinds.read],
+    accessNote: {
+      summary:
+        "The existing-provenance facts in the result (provider, repository, file, sync state) are filtered in the handler to objects the caller can read, the same rule as gitops.listProvenance.",
+    },
   })
     .input(
       z.object({

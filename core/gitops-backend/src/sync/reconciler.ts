@@ -11,7 +11,8 @@ import { runKindValidation } from "../manifest/kind-validation";
 import { sortEntitiesByDependency, type CollectedEntity } from "./sort-entities";
 import { resolveSecretsBySchema } from "../secret-resolver";
 import * as schema from "../schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne, notLike } from "drizzle-orm";
+import type { SyncLocks } from "./sync-locks";
 import {
   decideProvenanceEvent,
   isPendingEntityId,
@@ -41,6 +42,11 @@ interface ReconcileProviderParams {
   secretStore: SecretStore;
   scraper: Scraper;
   fetchFn?: FetchFn;
+  /**
+   * Serializes taking ownership of a (kind, name) across providers (see
+   * `SyncLocks.withClaim`). Omitted only in tests that run one provider.
+   */
+  withClaim?: SyncLocks["withClaim"];
 }
 
 interface ReconcileResult {
@@ -77,6 +83,7 @@ export async function reconcileProvider(
     secretStore,
     scraper,
     fetchFn,
+    withClaim,
   } = params;
 
   const result: ReconcileResult = {
@@ -154,6 +161,7 @@ export async function reconcileProvider(
         kindRegistry,
         secretStore,
         result,
+        withClaim,
       });
     } catch (error) {
       logger.error(
@@ -204,6 +212,7 @@ async function reconcileEntity(params: {
   kindRegistry: InternalEntityKindRegistry;
   secretStore: SecretStore;
   result: ReconcileResult;
+  withClaim?: SyncLocks["withClaim"];
 }): Promise<void> {
   const {
     entity,
@@ -216,6 +225,7 @@ async function reconcileEntity(params: {
     kindRegistry,
     secretStore,
     result,
+    withClaim,
   } = params;
 
   // Build resolve function that queries local provenance (no RPC round-trip)
@@ -231,6 +241,9 @@ async function reconcileEntity(params: {
           eq(schema.provenance.kind, refParams.kind),
           eq(schema.provenance.entityName, refParams.entityName),
           eq(schema.provenance.status, "synced"),
+          // Only the OWNER row holds a real object id (a conflicting
+          // provider's row is a `pending-` placeholder), so this is unique.
+          notLike(schema.provenance.entityId, "pending-%"),
         ),
       );
     return rows[0]?.entityId;
@@ -300,18 +313,13 @@ async function reconcileEntity(params: {
     await secretStore.resolve(name);
   }
 
-  // Check provenance for diff
-  const existingProvenance = await db
-    .select()
-    .from(schema.provenance)
-    .where(
-      and(
-        eq(schema.provenance.kind, entity.kind),
-        eq(schema.provenance.entityName, entity.metadata.name),
-      ),
-    );
-
-  const existing = existingProvenance[0];
+  // Check THIS provider's provenance for diff (provenance is provider-scoped).
+  const existing = await findOwnProvenance({
+    db,
+    providerId,
+    kind: entity.kind,
+    entityName: entity.metadata.name,
+  });
 
   if (existing && existing.status === "synced" && existing.lastSyncHash === contentHash) {
     // Unchanged and synced — skip reconciliation
@@ -319,15 +327,27 @@ async function reconcileEntity(params: {
     return;
   }
 
+  const ownedEntityId =
+    existing && !isPendingEntityId(existing.entityId)
+      ? existing.entityId
+      : undefined;
+
+  const applyEntity = async (): Promise<void> => {
+  if (ownedEntityId === undefined) {
+    await assertNotOwnedByAnotherProvider({
+      db,
+      providerId,
+      kind: entity.kind,
+      entityName: entity.metadata.name,
+    });
+  }
+
   // Semantic checks the kind (and its extensions) declare. The manifest
   // validator runs the very same function, so the two cannot disagree.
   const semanticIssues = await runKindValidation({
     kindRegistry,
     entity,
-    existingEntityId:
-      existing && !existing.entityId.startsWith("pending-")
-        ? existing.entityId
-        : undefined,
+    existingEntityId: ownedEntityId,
   });
   if (semanticIssues.length > 0) {
     throw new Error(
@@ -343,7 +363,7 @@ async function reconcileEntity(params: {
     // `spec` is always present for the kind (the registry checks it against
     // the kind's schema before the typed reconcile runs).
     entity: { ...entity, spec: entity.spec },
-    existingEntityId: existing && !existing.entityId.startsWith("pending-") ? existing.entityId : undefined,
+    existingEntityId: ownedEntityId,
     context,
   });
 
@@ -383,6 +403,98 @@ async function reconcileEntity(params: {
     result.updated++;
   } else {
     result.created++;
+  }
+  };
+
+  if (ownedEntityId !== undefined || !withClaim) {
+    await applyEntity();
+    return;
+  }
+  // Not ours yet: claim the name under the cross-provider claim lock, so a
+  // second provider declaring the same new name concurrently sees this one's
+  // provenance and reports a conflict instead of creating a duplicate.
+  await withClaim({
+    kind: entity.kind,
+    entityName: entity.metadata.name,
+    fn: applyEntity,
+  });
+}
+
+/** This provider's provenance row for one (kind, name), if any. */
+async function findOwnProvenance({
+  db,
+  providerId,
+  kind,
+  entityName,
+}: {
+  db: Db;
+  providerId: string;
+  kind: string;
+  entityName: string;
+}): Promise<typeof schema.provenance.$inferSelect | undefined> {
+  const rows = await db
+    .select()
+    .from(schema.provenance)
+    .where(
+      and(
+        eq(schema.provenance.providerId, providerId),
+        eq(schema.provenance.kind, kind),
+        eq(schema.provenance.entityName, entityName),
+      ),
+    );
+  return rows[0];
+}
+
+/**
+ * A (kind, name) another provider already OWNS (its row holds a real object
+ * id) is a conflict: one provider may never take over, overwrite or later
+ * delete another provider's object.
+ */
+export class ProvenanceOwnershipConflictError extends Error {
+  constructor(args: {
+    kind: string;
+    entityName: string;
+    ownerProviderId: string;
+    ownerRepository: string;
+    ownerFilePath: string;
+  }) {
+    super(
+      `${args.kind} "${args.entityName}" is already managed by another GitOps provider (${args.ownerProviderId}, ${args.ownerRepository}/${args.ownerFilePath}). A provider cannot take over another provider's objects: declare it in one repository only, or rename it.`,
+    );
+    this.name = "ProvenanceOwnershipConflictError";
+  }
+}
+
+async function assertNotOwnedByAnotherProvider({
+  db,
+  providerId,
+  kind,
+  entityName,
+}: {
+  db: Db;
+  providerId: string;
+  kind: string;
+  entityName: string;
+}): Promise<void> {
+  const [owner] = await db
+    .select()
+    .from(schema.provenance)
+    .where(
+      and(
+        eq(schema.provenance.kind, kind),
+        eq(schema.provenance.entityName, entityName),
+        ne(schema.provenance.providerId, providerId),
+        notLike(schema.provenance.entityId, "pending-%"),
+      ),
+    );
+  if (owner) {
+    throw new ProvenanceOwnershipConflictError({
+      kind,
+      entityName,
+      ownerProviderId: owner.providerId,
+      ownerRepository: owner.repository,
+      ownerFilePath: owner.filePath,
+    });
   }
 }
 
@@ -503,6 +615,7 @@ async function upsertProvenance(params: {
       .from(schema.provenance)
       .where(
         and(
+          eq(schema.provenance.providerId, providerId),
           eq(schema.provenance.kind, entity.kind),
           eq(schema.provenance.entityName, entity.metadata.name),
         ),
