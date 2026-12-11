@@ -52,6 +52,7 @@ import {
   type HealthCheckTab,
 } from "./healthChecksIndex.logic";
 import { createHealthCheckGate } from "../create-gate";
+import { healthCheckContract } from "@checkstack/healthcheck-common";
 
 /**
  * In-app deep-link to the Health checks concept page (same-origin Starlight
@@ -444,7 +445,9 @@ const HealthChecksPageContent = ({
               <Tip
                 plugin={healthcheckPluginMetadata}
                 id="create"
-                gate={createHealthCheckGate}
+                // The button is already gated (createHealthCheckGate); the tip shows to
+                // anyone who may use the create surface.
+                gate={{ procedure: healthCheckContract.createAndAssign, surface: true }}
                 title="Health checks bring systems to life"
                 description={
                   <>

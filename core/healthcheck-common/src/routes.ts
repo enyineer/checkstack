@@ -42,6 +42,12 @@ export const healthcheckRoutes = mergeRoutes(
           ia: { parentRoute: "config", label: "Health check" },
           legacy: ["/healthcheck/config/:configId/edit"],
         },
+        // Every run of ONE check, across its systems (the check page's "All
+        // runs"), below the check in the breadcrumbs.
+        checkRuns: {
+          path: "/:configId/runs",
+          ia: { parentRoute: "edit", label: "Runs" },
+        },
         history: {
           path: "/runs",
           ia: { parentRoute: "config", label: "Runs" },

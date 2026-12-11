@@ -91,6 +91,7 @@ import { describeLastTest, liveTestOutcome } from "../components/editor/live-tes
 import { TypeChips } from "../components/editor/TypeChips";
 import { useEditorParts } from "../components/editor/editor-parts";
 import { WhereItRunsSection } from "../components/assignments/WhereItRunsSection";
+import { CheckStatusPanel } from "../components/CheckStatusPanel";
 import {
   buildHealthCheckTemplateProperties,
   buildTemplatePreviewContext,
@@ -294,6 +295,11 @@ const HealthCheckEditorPageContent = () => {
   const systemName = React.useCallback(
     (id: string) => systems.find((system) => system.id === id)?.name ?? "Unnamed system",
     [systems],
+  );
+  // The SAVED assignments, named: what the status panel reports on.
+  const savedSystems = React.useMemo(
+    () => serverRows.map((row) => ({ id: row.systemId, name: systemName(row.systemId) })),
+    [serverRows, systemName],
   );
 
   // --- Page state ------------------------------------------------------------------
@@ -1154,6 +1160,14 @@ const HealthCheckEditorPageContent = () => {
               </Button>
             )}
           </Alert>
+        )}
+
+        {mode === "edit" && routeConfigId && savedConfig && assignmentsSettled && serverRows.length > 0 && (
+          <CheckStatusPanel
+            configurationId={routeConfigId}
+            systems={savedSystems}
+            paused={savedConfig.paused}
+          />
         )}
 
         <div className="flex gap-6">

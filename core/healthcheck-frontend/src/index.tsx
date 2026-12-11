@@ -148,6 +148,16 @@ export default createFrontendPlugin({
       gate: managerGate,
     },
     {
+      route: healthcheckRoutes.routes.checkRuns,
+      load: () =>
+        import("./pages/CheckRunsPage").then((m) => ({
+          default: m.CheckRunsPage,
+        })),
+      // Same manager gate as the run history: the backend scopes the runs to
+      // the checks and systems the caller manages.
+      gate: managerGate,
+    },
+    {
       route: healthcheckRoutes.routes.history,
       load: () =>
         import("./pages/HealthChecksPage").then((m) => ({
