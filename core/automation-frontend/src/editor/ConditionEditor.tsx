@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   CardContent,
-  DurationInput,
   Input,
   Label,
   Select,
@@ -20,25 +19,32 @@ import {
   TimeOfDayInput,
   Toggle,
   VariablePicker,
-  type DurationValue,
   type TemplateCompletionProvider,
   type VariableNode,
 } from "@checkstack/ui";
 import type {
   ConditionInput,
-  Duration,
   NumericStateCondition,
   OutcomeCondition,
   StateCondition,
   TimeCondition,
 } from "@checkstack/automation-common";
 import {
+  CONDITION_KIND_GROUPS,
+  CONDITION_KIND_META,
   defaultForKind,
   kindOf,
   type ConditionKind,
 } from "./condition-kind";
 import { SystemEntityPicker } from "./SystemEntityPicker";
 import { OutcomeConditionCard } from "./OutcomeConditionCard";
+import { DwellInput } from "./DwellInput";
+import {
+  HEALTH_STATUS_LABELS,
+  NUMERIC_OPERATOR_LABELS,
+  optionsOf,
+  type NumericOperator,
+} from "./select-options";
 
 export interface ConditionEditorProps {
   value: ConditionInput;
@@ -114,27 +120,24 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
               </SelectTrigger>
               <SelectContent>
                 {/* Structured kinds are the common case and lead the list. */}
-                <SelectGroup>
-                  <SelectLabel>Structured</SelectLabel>
-                  <SelectItem value="numeric_state">numeric state</SelectItem>
-                  <SelectItem value="time">time of day</SelectItem>
-                  <SelectItem value="state">system state</SelectItem>
-                </SelectGroup>
-                <SelectSeparator />
-                <SelectGroup>
-                  <SelectLabel>Logical</SelectLabel>
-                  <SelectItem value="and">and</SelectItem>
-                  <SelectItem value="or">or</SelectItem>
-                  <SelectItem value="not">not</SelectItem>
-                </SelectGroup>
-                <SelectSeparator />
                 {/* Raw expression stays the escape hatch for anything the
                     structured variants don't cover — de-emphasised at the
-                    bottom, but still reachable. */}
-                <SelectGroup>
-                  <SelectLabel>Advanced</SelectLabel>
-                  <SelectItem value="expr">expression</SelectItem>
-                </SelectGroup>
+                    bottom (Advanced), but still reachable. */}
+                {CONDITION_KIND_GROUPS.map((group, index) => (
+                  <React.Fragment key={group}>
+                    {index > 0 && <SelectSeparator />}
+                    <SelectGroup>
+                      <SelectLabel>{group}</SelectLabel>
+                      {Object.values(CONDITION_KIND_META)
+                        .filter((meta) => meta.group === group)
+                        .map((meta) => (
+                          <SelectItem key={meta.kind} value={meta.kind}>
+                            {meta.label}
+                          </SelectItem>
+                        ))}
+                    </SelectGroup>
+                  </React.Fragment>
+                ))}
                 {/* An outcome needs an outcome id, so it is added from the
                     Add dialog's Outcomes tab; listed here only so a nested
                     outcome condition shows its kind. */}
@@ -144,7 +147,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
                     <SelectGroup>
                       <SelectLabel>Outcomes</SelectLabel>
                       <SelectItem value="outcome" disabled>
-                        outcome
+                        Outcome
                       </SelectItem>
                     </SelectGroup>
                   </>
@@ -250,7 +253,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
 
 // ─── numeric_state ─────────────────────────────────────────────────────
 
-type NumericOp = "above" | "below" | "between";
+type NumericOp = NumericOperator;
 
 function numericOpOf(c: NumericStateCondition["numeric_state"]): NumericOp {
   if (c.above !== undefined && c.below !== undefined) return "between";
@@ -309,9 +312,11 @@ const NumericStateBody: React.FC<{
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="above">above (&gt;)</SelectItem>
-            <SelectItem value="below">below (&lt;)</SelectItem>
-            <SelectItem value="between">between</SelectItem>
+            {optionsOf(NUMERIC_OPERATOR_LABELS).map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         {op !== "below" && (
@@ -319,6 +324,7 @@ const NumericStateBody: React.FC<{
             type="number"
             className="w-28"
             placeholder="above"
+            aria-label="Above"
             value={ns.above ?? ""}
             onChange={(event) =>
               patch({
@@ -335,6 +341,7 @@ const NumericStateBody: React.FC<{
             type="number"
             className="w-28"
             placeholder="below"
+            aria-label="Below"
             value={ns.below ?? ""}
             onChange={(event) =>
               patch({
@@ -470,9 +477,11 @@ const StateBody: React.FC<{
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="healthy">healthy</SelectItem>
-              <SelectItem value="degraded">degraded</SelectItem>
-              <SelectItem value="unhealthy">unhealthy</SelectItem>
+              {optionsOf(HEALTH_STATUS_LABELS).map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -486,11 +495,8 @@ const StateBody: React.FC<{
         />
         <Label className="text-xs">Require held for a minimum duration</Label>
       </div>
-      {hasDwell && (
-        <DurationInput
-          value={s.for as DurationValue | undefined}
-          onChange={(next) => patch({ for: (next as Duration) ?? undefined })}
-        />
+      {s.for !== undefined && (
+        <DwellInput value={s.for} onChange={(next) => patch({ for: next })} />
       )}
     </div>
   );

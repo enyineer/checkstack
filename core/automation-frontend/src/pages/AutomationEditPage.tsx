@@ -99,6 +99,12 @@ import {
 import { focusBlocker } from "../editor/focus-blocker";
 import { useDraftHistory, type DraftHistory } from "../editor/useDraftHistory";
 import { ItemPanelLayout, ItemPanelProvider } from "../editor/ItemPanel";
+import {
+  CONCURRENCY_MODE_LABELS,
+  CONCURRENCY_SCOPE_LABELS,
+  optionsOf,
+  usesMaxRuns,
+} from "../editor/select-options";
 
 const STARTER_DEFINITION: AutomationDefinition = {
   name: "New automation",
@@ -923,10 +929,11 @@ const AutomationEditContent: React.FC = () => {
                       <Select
                         value={definition.mode}
                         onValueChange={(value) => {
-                          setDefinition({
-                            ...definition,
-                            mode: value as AutomationDefinition["mode"],
-                          });
+                          const option = optionsOf(CONCURRENCY_MODE_LABELS).find(
+                            (candidate) => candidate.value === value,
+                          );
+                          if (!option) return;
+                          setDefinition({ ...definition, mode: option.value });
                         }}
                         disabled={!canManage}
                       >
@@ -934,12 +941,16 @@ const AutomationEditContent: React.FC = () => {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="single">single (skip new runs)</SelectItem>
-                          <SelectItem value="parallel">parallel (run together)</SelectItem>
-                          <SelectItem value="queued">queued (wait in line)</SelectItem>
-                          <SelectItem value="restart">restart (cancel the old run)</SelectItem>
+                          {optionsOf(CONCURRENCY_MODE_LABELS).map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
+                      <p className="text-xs text-muted-foreground">
+                        {CONCURRENCY_MODE_LABELS[definition.mode].description}
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <HelpLabel
@@ -964,28 +975,35 @@ const AutomationEditContent: React.FC = () => {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="automation">whole automation</SelectItem>
-                          <SelectItem value="context_key">per system / incident</SelectItem>
+                          {optionsOf(CONCURRENCY_SCOPE_LABELS).map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-1">
-                      <HelpLabel helpId="automation.maxRuns" htmlFor="max_runs" className="text-sm">Max concurrent runs</HelpLabel>
-                      <Input
-                        id="max_runs"
-                        type="number"
-                        min={1}
-                        max={1000}
-                        value={definition.max_runs}
-                        onChange={(e) => {
-                          setDefinition({
-                            ...definition,
-                            max_runs: Math.max(1, Number(e.target.value)),
-                          });
-                        }}
-                        disabled={!canManage}
-                      />
-                    </div>
+                    {/* Only the parallel and queued modes cap concurrent runs. */}
+                    {usesMaxRuns({ mode: definition.mode }) && (
+                      <div className="space-y-1">
+                        <HelpLabel helpId="automation.maxRuns" htmlFor="max_runs" className="text-sm">Max concurrent runs</HelpLabel>
+                        <Input
+                          id="max_runs"
+                          type="number"
+                          min={1}
+                          max={1000}
+                          value={definition.max_runs}
+                          onChange={(e) => {
+                            setDefinition({
+                              ...definition,
+                              max_runs: Math.min(1000, Math.max(1, Number(e.target.value))),
+                            });
+                          }}
+                          disabled={!canManage}
+                        />
+                        <p className="text-xs text-muted-foreground">Between 1 and 1000.</p>
+                      </div>
+                    )}
                 </MetadataRow>
               </CardContent>
             </Card>

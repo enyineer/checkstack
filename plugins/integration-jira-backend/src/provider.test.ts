@@ -127,8 +127,8 @@ describe("Jira connection auth mode", () => {
       properties: { authMode: { "x-enum-labels"?: Record<string, { label: string }> } };
     };
     expect(json.properties.authMode["x-enum-labels"]).toEqual({
-      cloud: expect.objectContaining({ label: "Jira Cloud" }),
-      datacenter: expect.objectContaining({ label: "Jira Data Center / Server" }),
+      cloud: expect.objectContaining({ label: "Cloud" }),
+      datacenter: expect.objectContaining({ label: "Self-hosted" }),
     });
   });
 

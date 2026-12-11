@@ -62,10 +62,10 @@ export const JiraConnectionConfigSchema = z
     authMode: field
       .enum(JIRA_AUTH_MODES, {
         labels: {
-          cloud: { label: "Jira Cloud", description: "Your e-mail and an API token" },
+          cloud: { label: "Cloud", description: "Jira Cloud: your e-mail and an API token" },
           datacenter: {
-            label: "Jira Data Center / Server",
-            description: "A personal access token",
+            label: "Self-hosted",
+            description: "Jira Data Center or Server: a personal access token",
           },
         },
       })

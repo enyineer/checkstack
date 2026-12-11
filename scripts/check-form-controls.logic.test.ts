@@ -19,6 +19,26 @@ describe("auditFormControls", () => {
     expect(auditFormControls({ source })["time-number"]).toBe(1);
   });
 
+  test("does not read a min / max bounds prop as the unit minutes", () => {
+    const source = [
+      `<Label>Max concurrent runs</Label>`,
+      `<Input`,
+      `  type="number"`,
+      `  min={1}`,
+      `  max="1000"`,
+      `/>`,
+    ].join("\n");
+    expect(auditFormControls({ source })["time-number"]).toBe(0);
+  });
+
+  test("still counts a bounded number input labelled in minutes", () => {
+    const source = [
+      `<Label>Window (minutes)</Label>`,
+      `<Input type="number" min={1} max={1440} />`,
+    ].join("\n");
+    expect(auditFormControls({ source })["time-number"]).toBe(1);
+  });
+
   test("ignores a plain number input, comments and non-element uses", () => {
     const source = [
       `<Label>Retries</Label>`,

@@ -20,15 +20,16 @@ import {
   SelectTrigger,
   SelectValue,
   VariablePicker,
-  type DurationValue,
   type TemplateCompletionProvider,
   type VariableNode,
 } from "@checkstack/ui";
-import type {
-  Duration,
-  Trigger,
-  Window,
+import {
+  AUTOMATION_DURATION_FIELDS,
+  type Trigger,
+  type Window,
 } from "@checkstack/automation-common";
+import { DwellInput } from "./DwellInput";
+import { WINDOW_REFIRE_LABELS, optionsOf } from "./select-options";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { AddItemButton } from "./AddItemDialog";
 import {
@@ -296,14 +297,9 @@ const TriggerCard: React.FC<{
           </HelpLabel>
         </div>
         {value.for !== undefined && (
-          <DurationInput
-            value={value.for as DurationValue}
-            onChange={(next) =>
-              onChange({
-                ...value,
-                for: (next as Duration) ?? undefined,
-              })
-            }
+          <DwellInput
+            value={value.for}
+            onChange={(next) => onChange({ ...value, for: next })}
             disabled={disabled}
           />
         )}
@@ -434,12 +430,29 @@ const WindowInput: React.FC<{
   const defaultPartition = contextKeyLabel
     ? `per ${contextKeyLabel}`
     : "per automation";
+  const baseId = React.useId();
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="space-y-1">
+        <Label htmlFor={`${baseId}-within`} className="text-xs">
+          Within
+        </Label>
+        <DurationInput
+          id={`${baseId}-within`}
+          {...AUTOMATION_DURATION_FIELDS.window}
+          value={value.minutes}
+          // A cleared value stays visible with its "at least" message.
+          onChange={(next: number | undefined) => onChange({ ...value, minutes: next ?? 0 })}
+          disabled={disabled}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label className="text-xs">Count</Label>
+          <Label htmlFor={`${baseId}-count`} className="text-xs">
+            Occurrences
+          </Label>
           <Input
+            id={`${baseId}-count`}
             type="number"
             min={1}
             max={1000}
@@ -453,25 +466,9 @@ const WindowInput: React.FC<{
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Within (minutes)</Label>
-          <Input
-            type="number"
-            min={1}
-            max={1440}
-            value={value.minutes}
-            onChange={(e) => {
-              const minutes = Number.parseInt(e.target.value, 10);
-              onChange({
-                ...value,
-                minutes: Number.isFinite(minutes) ? minutes : 1,
-              });
-            }}
-            disabled={disabled}
-            className="text-xs"
-          />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Re-fire</Label>
+          <Label htmlFor={`${baseId}-refire`} className="text-xs">
+            Fire
+          </Label>
           <Select
             value={value.refire}
             onValueChange={(next) =>
@@ -479,14 +476,20 @@ const WindowInput: React.FC<{
             }
             disabled={disabled}
           >
-            <SelectTrigger className="text-xs">
+            <SelectTrigger id={`${baseId}-refire`} className="text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="every">every occurrence</SelectItem>
-              <SelectItem value="once">once (crossing edge)</SelectItem>
+              {optionsOf(WINDOW_REFIRE_LABELS).map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
+          <p className="text-xs text-muted-foreground">
+            {WINDOW_REFIRE_LABELS[value.refire].description}
+          </p>
         </div>
       </div>
       <div className="space-y-1">

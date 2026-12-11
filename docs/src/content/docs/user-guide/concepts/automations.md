@@ -288,6 +288,12 @@ When an automation fires again while an earlier run is still going, the **mode**
 
 With `concurrency_scope: context_key` the mode applies per context (per system, per issue) instead of to the whole automation.
 
+In the editor, the **Concurrency mode** picker names each mode (**Single**, **Parallel**, **Queued**, **Restart**) with a one-line explanation, **Concurrency scope** offers **Whole automation** or **Per system or incident**, and **Max concurrent runs** appears only for the parallel and queued modes, which are the ones that use it.
+
+## Durations in the editor
+
+Every time span in the editor (a delay, a wait step's timeout, a dwell, a rate window) is one duration input: quick picks for the common values, or a number with a unit picker. The value is stored as the definition already stores it (`delay.seconds`, `timeout_seconds`, `window.minutes`, a `for:` object such as `{ minutes: 5 }`), so YAML and GitOps files do not change. A value outside the allowed range shows its limit under the input, for example "Must be at most 1 day." for a delay. A wait step's timeout is optional: switch off **Stop waiting after** to wait until the run resumes.
+
 ## Build, test, and debug
 
 **Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Open an incident when a system stays down*). Picking one opens it in the editor with placeholders to fill in, including the systems an outcome trigger watches (its target). Nothing is saved until you click **Save**. Templates cover what Checkstack does not do on its own; to be told about health changes, incidents or maintenance, subscribe to [notifications](/checkstack/user-guide/concepts/notifications/) instead. **Start blank** opens an empty editor.

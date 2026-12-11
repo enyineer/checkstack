@@ -26,6 +26,7 @@ import type {
 import type { LucideIconName } from "@checkstack/ui";
 import { ACTION_KIND_META, type ActionKind } from "./action-helpers";
 import {
+  CONDITION_KIND_GROUPS,
   CONDITION_KIND_META,
   type ConditionKind,
   type ConditionKindGroup,
@@ -210,11 +211,7 @@ export function isBuildingBlockKind(kind: ActionKind): boolean {
   return kind !== "action";
 }
 
-const CONDITION_GROUP_ORDER: readonly ConditionKindGroup[] = [
-  "Structured",
-  "Logical",
-  "Advanced",
-];
+const CONDITION_GROUP_ORDER: readonly ConditionKindGroup[] = CONDITION_KIND_GROUPS;
 
 /** Sentence case for registry labels that are stored lower case. */
 export function sentenceCase(text: string): string {
