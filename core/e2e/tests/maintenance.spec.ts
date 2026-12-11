@@ -268,8 +268,8 @@ test.describe("maintenance windows", () => {
 
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
     await expect(row).toBeVisible();
-    // The edit action is the first ghost button in the row's Actions cell.
-    await row.getByRole("button").first().click();
+    // Click the edit action by name: the row also has select and Follow buttons.
+    await row.getByRole("button", { name: `Edit ${WINDOW_TITLE}` }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
