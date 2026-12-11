@@ -124,6 +124,55 @@ const BLOCK_GAP = 160;
 const DEFAULT_ORIGIN = { x: 100, y: 100 } as const;
 
 /**
+ * Fit-to-view options for the map: never zoom out past half size, so "Fit"
+ * on a big map stays readable instead of shrinking boxes to specks (UX
+ * critic M7). Pan to see the rest.
+ */
+export const FIT_VIEW_OPTIONS = { padding: 0.3, minZoom: 0.5 } as const;
+
+/**
+ * The map's layout save status. Saving is automatic, so there is no Save
+ * button, only this line (UX critic M7). Pure.
+ */
+export function layoutSaveStatusText({
+  saving,
+  unsaved,
+}: {
+  saving: boolean;
+  unsaved: boolean;
+}): string {
+  if (saving) return "Saving layout...";
+  if (unsaved) return "Layout changed, saving shortly";
+  return "Layout saves automatically";
+}
+
+/**
+ * Place systems with no dependency in a compact grid (about as wide as it is
+ * tall on screen) starting at `origin`, instead of one long column that
+ * forces "Fit" to zoom out to specks (UX critic M7). Pure.
+ */
+export function gridBlock({
+  ids,
+  origin,
+}: {
+  ids: readonly string[];
+  origin: { x: number; y: number };
+}): NodePositionMap {
+  const map: NodePositionMap = new Map();
+  if (ids.length === 0) return map;
+  // Columns are twice as wide as rows are tall, so ~sqrt(n) columns give a
+  // roughly 2:1 (landscape) block.
+  const columns = Math.max(1, Math.ceil(Math.sqrt(ids.length)));
+  for (const [index, id] of ids.entries()) {
+    map.set(id, {
+      x: origin.x + (index % columns) * COL_SPACING,
+      y: origin.y + Math.floor(index / columns) * ROW_SPACING,
+    });
+  }
+  return map;
+}
+
+/**
  * Place a set of nodes given a signed column index per node. Each distinct
  * column is a vertical stack, and every column is centered vertically around
  * `origin.y` so the block reads as a tidy, balanced band. Columns are laid out
@@ -319,7 +368,7 @@ function orderByBarycenter({
  * Sugiyama-style layered layout for a set of systems. Systems connected by any
  * edge are arranged left→right by dependency depth (upstream to the right).
  * Systems with no edge to any other node in the set are "edgeless" and parked in
- * a single column off to the right so they never tangle with the wired graph.
+ * a compact grid off to the right so they never tangle with the wired graph.
  */
 export function sugiyamaLayout({
   systemIds,
@@ -365,8 +414,11 @@ export function sugiyamaLayout({
     const maxX = Math.max(...[...map.values()].map((p) => p.x));
     parkX = maxX + COL_SPACING + BLOCK_GAP;
   }
-  for (const [index, id] of edgeless.entries()) {
-    map.set(id, { x: parkX, y: origin.y + index * ROW_SPACING });
+  for (const [id, pos] of gridBlock({
+    ids: edgeless,
+    origin: { x: parkX, y: origin.y },
+  })) {
+    map.set(id, pos);
   }
 
   return map;
@@ -450,11 +502,11 @@ export function centerLayout({
   if (disconnected.length > 0) {
     const maxY = Math.max(origin.y, ...[...map.values()].map((p) => p.y));
     const parkTop = maxY + ROW_SPACING + BLOCK_GAP;
-    for (const [index, id] of disconnected.entries()) {
-      map.set(id, {
-        x: origin.x + index * COL_SPACING,
-        y: parkTop,
-      });
+    for (const [id, pos] of gridBlock({
+      ids: disconnected,
+      origin: { x: origin.x, y: parkTop },
+    })) {
+      map.set(id, pos);
     }
   }
 

@@ -35,16 +35,14 @@ import {
 import { FollowButton } from "@checkstack/notification-frontend";
 import {
   Button,
-  Badge,
   LoadingSpinner,
   PageLayout,
   useToast,
-  usePerformance,
+  useIsMobile,
   cn,
 } from "@checkstack/ui";
 import {
   Maximize2,
-  Save,
   RefreshCw,
   Trash2,
   Network,
@@ -70,6 +68,8 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   autoLayout,
   centerLayout,
+  FIT_VIEW_OPTIONS,
+  layoutSaveStatusText,
   sugiyamaLayout,
   type DependencyEdgeInput,
   type NodePositionMap,
@@ -79,7 +79,7 @@ const nodeTypes = { system: SystemNodeComponent };
 const edgeTypes = { dependency: DependencyEdgeComponent };
 
 function DependencyMapContent() {
-  const { isLowPower } = usePerformance();
+  const isMobile = useIsMobile();
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
@@ -464,7 +464,7 @@ function DependencyMapContent() {
       });
       savePositions({ positions });
       // Refit once React Flow has committed the new positions.
-      setTimeout(() => fitView({ padding: 0.3 }), 50);
+      setTimeout(() => fitView(FIT_VIEW_OPTIONS), 50);
     },
     [setNodes, savePositions, fitView],
   );
@@ -507,6 +507,67 @@ function DependencyMapContent() {
   }
 
   return (
+    <div className="flex-1 min-h-0 flex flex-col gap-2">
+      {/* The toolbar sits above the canvas so it never covers a box (UX
+          critic M7). Layout saves on its own: a status, no Save button. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            void refetchDeps();
+            void refetchWarnings();
+            if (isAuthenticated) void refetchPositions();
+          }}
+        >
+          <RefreshCw className="h-4 w-4 mr-1" />
+          Refresh
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => fitView(FIT_VIEW_OPTIONS)}
+        >
+          <Maximize2 className="h-4 w-4 mr-1" />
+          Fit
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleCenterOnSelection}
+          disabled={!selectedNodeId}
+          title={
+            selectedNodeId
+              ? `Rebuild the layout around ${
+                  systemNameMap.get(selectedNodeId) ?? "the selected system"
+                }`
+              : "Select a system, then center the layout on it"
+          }
+        >
+          <Crosshair className="h-4 w-4 mr-1" />
+          Center on box
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleResetLayout}
+          title="Re-arrange every box with the automatic layered layout"
+        >
+          <Network className="h-4 w-4 mr-1" />
+          Reset layout
+        </Button>
+        {isAuthenticated && (
+          <span
+            className="ml-auto text-xs text-muted-foreground"
+            aria-live="polite"
+          >
+            {layoutSaveStatusText({
+              saving: saveMutation.isPending,
+              unsaved: hasUnsaved,
+            })}
+          </span>
+        )}
+      </div>
     <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-surface-inset">
       <ReactFlow<SystemNode, DependencyEdge>
         nodes={nodes}
@@ -540,7 +601,7 @@ function DependencyMapContent() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        fitViewOptions={{ padding: 0.3 }}
+        fitViewOptions={FIT_VIEW_OPTIONS}
         minZoom={0.2}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
@@ -553,6 +614,8 @@ function DependencyMapContent() {
           showInteractive={false}
           className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
         />
+        {/* No minimap on a phone: it would cover half the canvas. */}
+        {!isMobile && (
         <MiniMap
           className="!bg-card !border-border !shadow-float"
           nodeColor={(n) => {
@@ -564,79 +627,8 @@ function DependencyMapContent() {
           }}
           maskColor="hsl(var(--foreground) / 0.12)"
         />
+        )}
 
-        {/* Top-right panel with actions */}
-        <Panel position="top-right" className="flex flex-wrap justify-end gap-2 max-w-[calc(100vw-2rem)]">
-          {hasUnsaved && (
-            <Badge
-              variant="outline"
-              className={cn(!isLowPower && "animate-pulse")}
-            >
-              Unsaved
-            </Badge>
-          )}
-          {isAuthenticated && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleSave}
-              disabled={saveMutation.isPending || !hasUnsaved}
-              className="bg-card"
-            >
-              <Save className="h-4 w-4 mr-1" />
-              {saveMutation.isPending ? "Saving..." : "Save layout"}
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              void refetchDeps();
-              void refetchWarnings();
-              if (isAuthenticated) void refetchPositions();
-            }}
-            className="bg-card"
-          >
-            <RefreshCw className="h-4 w-4 mr-1" />
-            Refresh
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => fitView({ padding: 0.3 })}
-            className="bg-card"
-          >
-            <Maximize2 className="h-4 w-4 mr-1" />
-            Fit
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCenterOnSelection}
-            disabled={!selectedNodeId}
-            title={
-              selectedNodeId
-                ? `Rebuild the layout around ${
-                    systemNameMap.get(selectedNodeId) ?? "the selected system"
-                  }`
-                : "Select a system, then center the layout on it"
-            }
-            className="bg-card"
-          >
-            <Crosshair className="h-4 w-4 mr-1" />
-            Center on box
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleResetLayout}
-            title="Re-arrange every box with the automatic layered layout"
-            className="bg-card"
-          >
-            <Network className="h-4 w-4 mr-1" />
-            Reset layout
-          </Button>
-        </Panel>
 
         {/* Bottom-left legend */}
         <Panel position="bottom-left">
@@ -645,9 +637,10 @@ function DependencyMapContent() {
               "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
             )}
           >
-            <p className="text-xs font-semibold text-muted-foreground mb-2">
+            <details open={!isMobile} className="group/legend">
+            <summary className="text-xs font-semibold text-muted-foreground cursor-pointer select-none group-open/legend:mb-2">
               Legend
-            </p>
+            </summary>
 
             {/* Direction legend */}
             <div className="space-y-1.5 mb-3">
@@ -713,6 +706,7 @@ function DependencyMapContent() {
                   C's failure; single-hop only sees B directly.
                 </p>
               </div>
+            </details>
             </details>
           </div>
         </Panel>
@@ -818,6 +812,7 @@ function DependencyMapContent() {
         })()}
       </ReactFlow>
     </div>
+    </div>
   );
 }
 
@@ -830,7 +825,7 @@ const DependencyMapPageContent = () => {
   return (
     <PageLayout
       title="Dependency map"
-      subtitle="Interactive topology view of system dependencies. Drag nodes to rearrange; positions auto-save."
+      subtitle="How your systems depend on each other. Drag a box to move it; your layout saves on its own."
       fillHeight
       actions={<FollowButton everything alertType={dependencyAlertType} />}
     >

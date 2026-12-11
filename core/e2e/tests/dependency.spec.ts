@@ -92,7 +92,7 @@ test.describe("dependency map", () => {
       page.getByRole("heading", { name: "Dependency map" }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByText(/Interactive topology view of system dependencies/),
+      page.getByText(/How your systems depend on each other/),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -104,9 +104,8 @@ test.describe("dependency map", () => {
     await expect(
       page.getByRole("button", { name: "Fit", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Save layout" }),
-    ).toBeVisible();
+    // Layout saves automatically: a status line, no Save button (UX critic M7).
+    await expect(page.getByText("Layout saves automatically")).toBeVisible();
 
     // The legend (impact / direction key) is part of the toolbar surface.
     await expect(page.getByText("Legend")).toBeVisible();

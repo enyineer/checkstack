@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  FIT_VIEW_OPTIONS,
+  gridBlock,
+  layoutSaveStatusText,
   autoLayout,
   centerLayout,
   combineStatus,
@@ -214,5 +217,39 @@ describe("autoLayout", () => {
     expect(
       autoLayout({ systemIds: [], savedPositions: [], edges: [] }).size,
     ).toBe(0);
+  });
+});
+
+describe("unconnected systems (UX critic M7)", () => {
+  test("lay out in a grid, not one long column", () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `s${i}`);
+    const map = sugiyamaLayout({ systemIds: ids, edges: [] });
+    const xs = new Set([...map.values()].map((p) => p.x));
+    const ys = new Set([...map.values()].map((p) => p.y));
+    expect(xs.size).toBe(5);
+    expect(ys.size).toBe(4);
+  });
+
+  test("gridBlock places one system at the origin", () => {
+    expect(gridBlock({ ids: ["a"], origin: { x: 10, y: 20 } }).get("a")).toEqual({
+      x: 10,
+      y: 20,
+    });
+  });
+
+  test("Fit never zooms out past half size", () => {
+    expect(FIT_VIEW_OPTIONS.minZoom).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+describe("layoutSaveStatusText (UX critic M7)", () => {
+  test("names the automatic save state", () => {
+    expect(layoutSaveStatusText({ saving: true, unsaved: true })).toBe("Saving layout...");
+    expect(layoutSaveStatusText({ saving: false, unsaved: true })).toBe(
+      "Layout changed, saving shortly",
+    );
+    expect(layoutSaveStatusText({ saving: false, unsaved: false })).toBe(
+      "Layout saves automatically",
+    );
   });
 });
