@@ -29,6 +29,9 @@
     "core.shell.landing.stat": [
       "anomaly.landing.open-count"
     ],
+    "forms.field-renderer": [
+      "anomaly.field-renderer.relative-change"
+    ],
     "healthcheck.assignment.ide.node": [
       "anomaly.assignment-ide.node"
     ],

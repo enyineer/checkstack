@@ -24,7 +24,7 @@ export const secretsSettingsPage = defineSettingsPage({
   // Route keys and old URLs of the page (see "Routes are synthesized").
   routes: { page: "home", legacy: ["/secrets"] },
   subRoutes: [{ path: "/:name", label: "Secret", key: "detail" }],
-  keywords: ["vault", "credentials", "rotate"],
+  keywords: ["credentials", "rotate"],
   order: 3,
   sections: [
     {
@@ -138,6 +138,28 @@ env.registerInit({
 ```
 
 The command registry resolves pages per caller: `command.search` appends `type: "setting"` results (category "Settings", subtitle = breadcrumb, route = deep link) and `command.findSettings` returns the visible pages, sections, deep links and `aiTools`, so an agent can answer "where do I change X" and then call the right tool.
+
+### Runtime keywords
+
+Some words a person searches for are only known at runtime, for example the name of a secret store a backend plugin registered ("vault"). Do not hard-code them on the descriptor; derive them with `settings.keywords`, a cheap synchronous function the registry reads on every lookup:
+
+```ts
+env.getExtensionPoint(searchProviderExtensionPoint).register({
+  settings: {
+    pages: [secretsSettingsPage],
+    // Every registered backend's id and label, e.g. "vault" and "HashiCorp Vault".
+    keywords: () => [
+      {
+        pageId: secretsSettingsPage.id,
+        sectionId: "storage",
+        keywords: backends.list().flatMap((b) => [b.id, b.label]),
+      },
+    ],
+  },
+});
+```
+
+A plugin may add keywords only to pages it owns or sections it contributes; other contributions are ignored. The palette and `command.findSettings` match them directly, and the Settings search box loads them with `command.getSettingsKeywords` (only for the pages and sections the caller can open) and merges them with `applySettingsKeywords` from `@checkstack/common`. Derive the words from state every pod builds the same way at boot (a plugin registry), never from a per-pod cache.
 
 A host-owned core feature without a backend plugin (api-docs, the plugin manager) cannot contribute through `searchProviderExtensionPoint`. `command-backend` registers those descriptors itself in `host-settings.ts`; add yours there only when the page truly has no backend.
 

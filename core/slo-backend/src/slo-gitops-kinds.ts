@@ -13,10 +13,13 @@ import {
 } from "@checkstack/slo-common";
 import type { SloService } from "./service";
 import { sloKindDocs } from "./slo-gitops-docs";
+import { assertHealthCheckOnSystem, type ListAssignedCheckIds } from "./check-assignment";
 
 interface SloGitOpsKindsDeps {
   /** Lazy accessor — populated during init(), invoked at reconcile time. */
   getService: () => SloService;
+  /** The checks assigned to a system, to reject an SLO on an unassigned check. */
+  listAssignedCheckIds: ListAssignedCheckIds;
 }
 
 // ─── SLO Spec Schema ───────────────────────────────────────────────────────
@@ -116,9 +119,13 @@ export function buildSloKind(
       }
 
       // Create applies the form defaults to whatever the spec left out.
-      const created = await service.createObjective({
-        input: sloObjectiveFormSchema.parse(value),
+      const input = sloObjectiveFormSchema.parse(value);
+      await assertHealthCheckOnSystem({
+        systemId: input.systemId,
+        healthCheckConfigurationId: input.healthCheckConfigurationId,
+        listAssignedCheckIds: deps.listAssignedCheckIds,
       });
+      const created = await service.createObjective({ input });
       context.logger.info(
         `GitOps: created SLO "${entity.metadata.name}" (id: ${created.id})`,
       );

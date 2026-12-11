@@ -37,6 +37,17 @@ export type CategoricalAnomalyDirection = "dominance";
 /**
  * Base metadata for all health check result schema fields.
  */
+/**
+ * The band multipliers of the anomaly sensitivity scale, from the most
+ * alerts (0.5: a narrow band) to the fewest (3: a wide band). A field's
+ * `x-anomaly-sensitivity` default is one of them, and every sensitivity
+ * level people pick maps to exactly one.
+ */
+export const ANOMALY_SENSITIVITY_MULTIPLIERS = [0.5, 0.7, 1, 1.5, 2, 2.5, 3] as const;
+
+/** One step of the anomaly sensitivity scale, as a band multiplier. */
+export type AnomalySensitivityMultiplier = (typeof ANOMALY_SENSITIVITY_MULTIPLIERS)[number];
+
 export interface BaseHealthResultMeta {
   /** Human-readable label for the chart (defaults to field name) */
   "x-chart-label"?: string;
@@ -54,8 +65,12 @@ export interface BaseHealthResultMeta {
    * Higher values = fewer alerts (wider threshold).
    * Lower values = more alerts (tighter threshold).
    * Applied as: threshold = μ ± (3σ × sensitivity)
+   *
+   * One of {@link ANOMALY_SENSITIVITY_MULTIPLIERS}: each is one level of the
+   * sensitivity scale people pick from, so the editor shows a plugin's
+   * default as the level it is.
    */
-  "x-anomaly-sensitivity"?: number;
+  "x-anomaly-sensitivity"?: AnomalySensitivityMultiplier;
   /**
    * Override the default confirmation window for this field.
    * Number of consecutive anomalous data points required before an alert is raised.

@@ -286,7 +286,16 @@
                           "type": "number"
                         },
                         "sensitivity": {
-                          "type": "number"
+                          "enum": [
+                            "very-high",
+                            "high",
+                            "normal",
+                            "reduced",
+                            "low",
+                            "very-low",
+                            "minimal"
+                          ],
+                          "type": "string"
                         }
                       },
                       "type": "object"
@@ -300,7 +309,16 @@
                     "type": "boolean"
                   },
                   "sensitivity": {
-                    "type": "number"
+                    "enum": [
+                      "very-high",
+                      "high",
+                      "normal",
+                      "reduced",
+                      "low",
+                      "very-low",
+                      "minimal"
+                    ],
+                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -491,7 +509,16 @@
                       "type": "number"
                     },
                     "sensitivity": {
-                      "type": "number"
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
                     }
                   },
                   "type": "object"
@@ -1102,7 +1129,16 @@
                       "type": "number"
                     },
                     "sensitivity": {
-                      "type": "number"
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
                     }
                   },
                   "type": "object"
@@ -1116,7 +1152,16 @@
                 "type": "boolean"
               },
               "sensitivity": {
-                "type": "number"
+                "enum": [
+                  "very-high",
+                  "high",
+                  "normal",
+                  "reduced",
+                  "low",
+                  "very-low",
+                  "minimal"
+                ],
+                "type": "string"
               }
             },
             "type": "object"
@@ -1200,7 +1245,16 @@
                       "type": "number"
                     },
                     "sensitivity": {
-                      "type": "number"
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
                     }
                   },
                   "type": "object"
@@ -1214,7 +1268,16 @@
                 "type": "boolean"
               },
               "sensitivity": {
-                "type": "number"
+                "enum": [
+                  "very-high",
+                  "high",
+                  "normal",
+                  "reduced",
+                  "low",
+                  "very-low",
+                  "minimal"
+                ],
+                "type": "string"
               }
             },
             "type": "object"
@@ -1281,7 +1344,16 @@
                       "type": "number"
                     },
                     "sensitivity": {
-                      "type": "number"
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
                     }
                   },
                   "type": "object"
@@ -1359,7 +1431,16 @@
                       "type": "number"
                     },
                     "sensitivity": {
-                      "type": "number"
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
                     }
                   },
                   "type": "object"

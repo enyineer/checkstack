@@ -1002,7 +1002,7 @@ export interface CheckstackClient {
      */
     updateSystemLink: InferClient<typeof CatalogApi>["updateSystemLink"];
   };
-  command: Omit<InferClient<typeof CommandApi>, "findSettings" | "getCommands" | "search"> & {
+  command: Omit<InferClient<typeof CommandApi>, "findSettings" | "getCommands" | "getSettingsKeywords" | "search"> & {
     /**
      * Find where a setting lives in Settings (profile, notifications, appearance, API tokens, teams and access, sign-in, secrets, integrations, GitOps, telemetry sources, queue and cache, script packages,….
      */
@@ -1011,6 +1011,10 @@ export interface CheckstackClient {
      * List the command palette's keyboard shortcuts and UI commands.
      */
     getCommands: InferClient<typeof CommandApi>["getCommands"];
+    /**
+     * List the runtime search keywords of the settings pages you can open.
+     */
+    getSettingsKeywords: InferClient<typeof CommandApi>["getSettingsKeywords"];
     /**
      * Search navigation entries and commands for the command palette.
      */

@@ -182,6 +182,13 @@ export interface FieldResourceHint {
   action: "read" | "manage";
   /** The value is an array of ids (multi-select). */
   multiple?: boolean;
+  /**
+   * Name of the sibling form field holding the parent id (or ids) to search
+   * within: only resources linked to that parent through the type's
+   * inheritance edge are offered (e.g. the health checks assigned to the
+   * picked system). Nothing is offered until the parent is picked.
+   */
+  within?: string;
 }
 
 /** One section of a form (see `defineForm`). */

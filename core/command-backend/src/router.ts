@@ -15,6 +15,8 @@ import {
   collectGateResourceTypes,
   findVisibleSettings,
   getResolvedSettingsPages,
+  getSettingsKeywordContributions,
+  visibleSettingsKeywords,
   settingsSearchResults,
 } from "./settings-registry";
 import type {
@@ -366,10 +368,23 @@ export const createCommandRouter = ({
     };
   });
 
+  /** Runtime settings keywords for the pages the caller can open. */
+  const getSettingsKeywords = os.getSettingsKeywords.handler(async ({ context }) => {
+    const principal = await resolveSettingsPrincipal({ context, logger, isTeamManager });
+    return {
+      keywords: visibleSettingsKeywords({
+        pages: getResolvedSettingsPages(),
+        principal,
+        contributions: getSettingsKeywordContributions(),
+      }),
+    };
+  });
+
   return os.router({
     search,
     getCommands,
     findSettings,
+    getSettingsKeywords,
   });
 };
 

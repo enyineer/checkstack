@@ -16,6 +16,11 @@ export interface PickResourcesSourceArgs {
   action: "read" | "manage";
   /** Ids the form rules out (the edited object itself, already linked ones). */
   excludeIds?: readonly string[];
+  /**
+   * Only offer resources linked to these parents (a `field.resource` with
+   * `within`); `[]` offers nothing. Omit to search the whole type.
+   */
+  withinParentIds?: readonly string[];
 }
 
 /**
@@ -25,10 +30,19 @@ export interface PickResourcesSourceArgs {
  * of an entity id (`field.resource`, incident/maintenance systems, dependency
  * targets, ...), so they cannot disagree about what is offered.
  */
+/** The `withinParentIds` input for a sorted, space-joined key (see below). */
+export function withinInput(
+  withinKey: string | undefined,
+): { withinParentIds?: string[] } {
+  if (withinKey === undefined) return {};
+  return { withinParentIds: withinKey === "" ? [] : withinKey.split(" ") };
+}
+
 export function usePickResourcesSource({
   resourceType,
   action,
   excludeIds,
+  withinParentIds,
 }: PickResourcesSourceArgs): {
   search: (args: { query: string; offset: number }) => Promise<ResourcePage>;
   resolveSelected: (ids: string[]) => Promise<SelectedResource[]>;
@@ -39,6 +53,9 @@ export function usePickResourcesSource({
   const clientRef = React.useRef(client);
   clientRef.current = client;
   const excludeKey = [...(excludeIds ?? [])].toSorted().join(" ");
+  // `undefined` (no parent filter) and `[]` (nothing picked yet) differ.
+  const withinKey =
+    withinParentIds === undefined ? undefined : [...withinParentIds].toSorted().join(" ");
 
   const search = React.useCallback(
     async ({ query, offset }: { query: string; offset: number }) => {
@@ -49,10 +66,11 @@ export function usePickResourcesSource({
         offset,
         limit: PICK_PAGE_SIZE,
         excludeIds: excludeKey === "" ? [] : excludeKey.split(" "),
+        ...withinInput(withinKey),
       });
       return { items: page.items, hasMore: page.hasMore };
     },
-    [resourceType, action, excludeKey],
+    [resourceType, action, excludeKey, withinKey],
   );
   const resolveSelected = React.useCallback(
     async (ids: string[]) => {
@@ -61,10 +79,11 @@ export function usePickResourcesSource({
         action,
         limit: 1,
         selectedIds: ids,
+        ...withinInput(withinKey),
       });
       return page.selected;
     },
-    [resourceType, action],
+    [resourceType, action, withinKey],
   );
   return { search, resolveSelected };
 }
@@ -103,8 +122,8 @@ export type ScopedResourcePickerProps =
  * accessible" (the `keepIds` behaviour), so editing never silently drops it.
  */
 export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props) => {
-  const { resourceType, action, excludeIds, noun, ...rest } = props;
-  const source = usePickResourcesSource({ resourceType, action, excludeIds });
+  const { resourceType, action, excludeIds, withinParentIds, noun, ...rest } = props;
+  const source = usePickResourcesSource({ resourceType, action, excludeIds, withinParentIds });
   const common = {
     id: rest.id,
     noun: noun ?? resourceNoun(resourceType),

@@ -111,6 +111,7 @@ import {
 import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
+import { assignedChecksFromHealthCheckApi } from "./check-assignment";
 import { createSloTriageSource } from "./triage-source";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { sloTourContribution } from "@checkstack/slo-common";
@@ -358,6 +359,7 @@ export default createBackendPlugin({
         registerSloGitOpsKinds({
           kindRegistry,
           getService: () => service,
+          listAssignedCheckIds: assignedChecksFromHealthCheckApi({ rpcClient }),
         });
 
 

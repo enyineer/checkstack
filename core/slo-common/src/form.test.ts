@@ -26,6 +26,8 @@ describe("sloObjectiveForm", () => {
     expect(property("healthCheckConfigurationId")["x-resource"]).toEqual({
       type: "healthcheck.healthcheck",
       action: "read",
+      // Only the checks assigned to the picked system are offered.
+      within: "systemId",
     });
     expect(property("excludedDependencyIds")["x-resource"]).toEqual({
       type: "catalog.system",

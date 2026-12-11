@@ -15,7 +15,10 @@ export const ANOMALY_TUNING_INSTRUCTION =
   "read its settings with {{tool:anomaly.getAnomalyConfig}} and send the " +
   "complete changed object back with {{tool:anomaly.updateAnomalyConfig}}; a " +
   "per-system exception goes through {{tool:anomaly.getAnomalyAssignmentConfig}} " +
-  "and {{tool:anomaly.updateAnomalyAssignmentConfig}}. Common mistakes: " +
+  "and {{tool:anomaly.updateAnomalyAssignmentConfig}}. A field's " +
+  "`sensitivity` is a level: very-high, high, normal, reduced, low, very-low " +
+  "or minimal (most to fewest alerts); to quiet a noisy field pick a lower " +
+  "level or raise its confirmationWindow. Common mistakes: " +
   "suppressing ({{tool:anomaly.suppressAnomaly}}) hides one confirmed anomaly " +
   "for everyone until the metric changes again, while muting " +
   "({{tool:anomaly.muteAnomalyNotification}}) only stops the caller's own " +

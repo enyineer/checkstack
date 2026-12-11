@@ -9,6 +9,10 @@ import {
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  assertHealthCheckOnSystem,
+  assignedChecksFromHealthCheckApi,
+} from "./check-assignment";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { SloCache } from "./cache";
@@ -140,6 +144,11 @@ export function createRouter({
         // returns, the write is durable and the create has SUCCEEDED - the
         // post-commit steps below are best-effort enrichment/notification and
         // must never turn a committed create into a client-visible error.
+        await assertHealthCheckOnSystem({
+          systemId: input.systemId,
+          healthCheckConfigurationId: input.healthCheckConfigurationId,
+          listAssignedCheckIds: assignedChecksFromHealthCheckApi({ rpcClient }),
+        });
         const objective = await service.createObjective({ input });
 
         // Mutation invariant: db.write → cache.invalidate (await) → signals.emit.

@@ -17,6 +17,7 @@ import { wantsAddForm } from "../system-hub.logic";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
 import {
+  createErrorForDraft,
   newDependencyErrors,
   scopeCellErrors,
 } from "./dependencyEditor.logic";
@@ -218,6 +219,11 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     ...upstreamDeps.map((d) => d.targetSystemId),
   ];
   const targetError = createAttempted ? createErrors.target : undefined;
+  const createError = createErrorForDraft({
+    error: createMutation.error,
+    submittedTargetId: createMutation.variables?.targetSystemId,
+    currentTargetId: selectedTargetId,
+  });
 
   return (
     <div className="space-y-3">
@@ -290,9 +296,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
             healthCheckRules={selectedHealthCheckRules}
             onHealthCheckRulesChange={setSelectedHealthCheckRules}
           />
-          {createMutation.error && (
-            <CycleErrorDisplay error={createMutation.error} />
-          )}
+          {createError && <CycleErrorDisplay error={createError} />}
           <div className="flex gap-2 justify-end">
             <Button
               type="button"

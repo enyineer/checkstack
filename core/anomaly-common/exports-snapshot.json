@@ -4,6 +4,13 @@
   "entryPoints": {
     ".": {
       "ANOMALY_BASELINE_UPDATED": "const",
+      "ANOMALY_DIRECTIONS": "const",
+      "ANOMALY_DIRECTION_LABELS": "const",
+      "ANOMALY_ENGINE_DEFAULTS": "const",
+      "ANOMALY_FIELD_SECTIONS": "const",
+      "ANOMALY_SENSITIVITY_LABELS": "const",
+      "ANOMALY_SENSITIVITY_LEVELS": "const",
+      "ANOMALY_SENSITIVITY_MULTIPLIER": "const",
       "ANOMALY_SIGNAL_SOURCE_ID": "const",
       "ANOMALY_STATE_CHANGED": "const",
       "ANOMALY_TREND_DETECTED": "const",
@@ -19,6 +26,7 @@
       "AnomalyDto": "type",
       "AnomalyDtoSchema": "const",
       "AnomalyFieldConfig": "type",
+      "AnomalyFieldConfigInput": "type",
       "AnomalyFieldConfigSchema": "const",
       "AnomalyKind": "type",
       "AnomalyKindSchema": "const",
@@ -30,6 +38,7 @@
       "AnomalyPageSchema": "const",
       "AnomalyRule": "type",
       "AnomalyRuleSchema": "const",
+      "AnomalySensitivity": "type",
       "AnomalySettings": "type",
       "AnomalySettingsSchema": "const",
       "AnomalySignalRow": "interface",
@@ -57,7 +66,10 @@
       "anomalyCapabilities": "const",
       "anomalyCollapseKey": "const",
       "anomalyContract": "const",
+      "anomalyFieldConfigForm": "const",
+      "anomalyRelativeChangeKind": "const",
       "anomalyRoutes": "const",
+      "anomalySensitivityField": "function",
       "anomalyStateToKind": "function",
       "anomalyTourContribution": "const",
       "appendRecentSample": "function",
@@ -75,7 +87,10 @@
       "isDriftFlatRelative": "function",
       "metricAnomalyProblem": "const",
       "pluginMetadata": "const",
-      "resolveEffectiveConfig": "function"
+      "resolveEffectiveConfig": "function",
+      "sensitivityFromMultiplier": "function",
+      "sensitivityLevelOf": "function",
+      "sensitivityMultiplier": "function"
     }
   },
   "patterns": []

@@ -711,6 +711,13 @@ export const authContract = {
           .describe(
             "Ids the form rules out (the edited object itself, resources it already links); never offered.",
           ),
+        withinParentIds: z
+          .array(ResourceIdSchema)
+          .max(100)
+          .optional()
+          .describe(
+            "Only offer resources linked to one of these parents through the type's inheritance edge (e.g. the health checks assigned to a system id). An empty list offers nothing; a type without such a parent link offers nothing.",
+          ),
       }),
     )
     .output(

@@ -41,7 +41,8 @@ Detection is debounced so a single odd sample does not page anyone:
 
 Anomaly detection is configured per health-check field, with template-level defaults you can override per system assignment. The main knobs:
 
-- **Sensitivity** widens or narrows the band. Higher sensitivity means a wider band and fewer alerts.
+- **Sensitivity** sets how far a reading may stray from normal before it counts, as a level from **Very high** (narrowest band, most alerts) through **Normal** to **Minimal** (widest band, fewest alerts). Pick a lower level to quiet a noisy field.
+- **Minimum absolute change** and **Minimum relative change** (advanced) ignore deviations smaller than a fixed amount in the field's unit or a percentage of the baseline.
 - **Confirmation window** sets how many consecutive deviating readings are required before alerting.
 - **Baseline window** sets how much history defines "normal".
 - **Drift** can be enabled or disabled, and its threshold tuned, independently of spikes.

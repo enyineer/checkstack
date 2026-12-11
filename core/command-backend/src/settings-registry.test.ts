@@ -7,6 +7,7 @@ import {
   getResolvedSettingsPages,
   registerSettings,
   settingsSearchResults,
+  visibleSettingsKeywords,
 } from "./settings-registry";
 
 const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
@@ -200,6 +201,95 @@ describe("findVisibleSettings", () => {
         principal: principal({ isAuthenticated: false }),
       }),
     ).toEqual([]);
+  });
+});
+
+describe("runtime settings keywords", () => {
+  const manager = principal({ accessRules: ["secrets.secret.manage"] });
+
+  it("finds a section by a keyword its plugin derives at runtime", () => {
+    const backends = [{ id: "local", label: "Local encrypted store" }];
+    registerSettings({
+      pluginId: "secrets",
+      pages: [secretsPage],
+      keywords: () => [
+        {
+          pageId: "secrets",
+          sectionId: "storage",
+          keywords: backends.flatMap((b) => [b.id, b.label]),
+        },
+      ],
+    });
+    const search = (query: string) =>
+      settingsSearchResults({ pages: getResolvedSettingsPages(), principal: manager, query });
+    expect(search("hashicorp")).toEqual([]);
+    // Read on every lookup: a backend registered later is found too.
+    backends.push({ id: "vault", label: "HashiCorp Vault" });
+    expect(search("hashicorp")[0]?.route).toBe("/settings/secrets/storage");
+    expect(search("encrypted store")[0]?.route).toBe("/settings/secrets/storage");
+    expect(
+      findVisibleSettings({ pages: getResolvedSettingsPages(), principal: manager, query: "hashicorp" }).map(
+        (p) => p.id,
+      ),
+    ).toEqual(["secrets"]);
+  });
+
+  it("ignores keywords a plugin adds to a page it does not own", () => {
+    registerSettings({ pluginId: "auth", pages: [tokensPage] });
+    registerSettings({
+      pluginId: "secrets",
+      pages: [secretsPage],
+      keywords: () => [
+        { pageId: "api-tokens", keywords: ["hijack"] },
+        { pageId: "secrets", sectionId: "storage", keywords: ["vault"] },
+      ],
+    });
+    const tokens = getResolvedSettingsPages().find((p) => p.id === "api-tokens");
+    expect(tokens?.keywords).toBeUndefined();
+    const storage = getResolvedSettingsPages()
+      .find((p) => p.id === "secrets")
+      ?.sections.find((s) => s.id === "storage");
+    expect(storage?.keywords).toEqual(["vault"]);
+  });
+
+  it("lets a plugin add keywords to the section it contributes", () => {
+    registerSettings({ pluginId: "secrets", pages: [secretsPage] });
+    registerSettings({
+      pluginId: "gitops",
+      sections: [
+        defineSettingsSection({
+          pageId: "secrets",
+          pluginId: "gitops",
+          section: { id: "gitops-usage", label: "Used by GitOps", gate: { signedIn: true } },
+        }),
+      ],
+      keywords: () => [
+        { pageId: "secrets", sectionId: "gitops-usage", keywords: ["repository"] },
+        { pageId: "secrets", sectionId: "storage", keywords: ["not mine"] },
+      ],
+    });
+    const page = getResolvedSettingsPages().find((p) => p.id === "secrets");
+    expect(page?.sections.find((s) => s.id === "gitops-usage")?.keywords).toEqual(["repository"]);
+    expect(page?.sections.find((s) => s.id === "storage")?.keywords).toBeUndefined();
+  });
+
+  it("serves the client only the keywords of pages and sections the caller may open", () => {
+    const contributions = [
+      { pageId: "secrets", sectionId: "storage", keywords: ["vault"] },
+      { pageId: "secrets", sectionId: "list", keywords: ["kv"] },
+      { pageId: "secrets", keywords: ["store"] },
+    ];
+    const pages = [{ ...secretsPage }];
+    expect(visibleSettingsKeywords({ pages, principal: manager, contributions })).toEqual(contributions);
+    // A team-scoped manager sees only the list section (storage is global-only).
+    expect(
+      visibleSettingsKeywords({
+        pages,
+        principal: principal({ manageableTypes: new Set([SECRET_TYPE]) }),
+        contributions,
+      }),
+    ).toEqual([contributions[1], contributions[2]]);
+    expect(visibleSettingsKeywords({ pages, principal: principal(), contributions })).toEqual([]);
   });
 });
 

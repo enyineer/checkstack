@@ -7,12 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
-import type {
-  AnomalyDirection,
-  AnomalyFieldConfig,
-} from "@checkstack/anomaly-common";
+import type { AnomalyFieldConfig } from "@checkstack/anomaly-common";
 import { AnomalyFieldOverridesEditor } from "./AnomalyFieldOverridesEditor";
 import type { AnomalyFieldMeta } from "./useAnomalyFields";
+import type { FieldOverrideErrors } from "./settingsValidation.logic";
 
 export interface AnomalySettingsFormValues {
   enabled: boolean;
@@ -31,6 +29,8 @@ export interface AnomalySettingsFormProps {
   isLocked?: boolean;
   /** Copy variant — template defaults vs assignment overrides. */
   variant: "template" | "assignment";
+  /** Per-field problems of the last save attempt. */
+  fieldErrors?: FieldOverrideErrors;
 }
 
 const COPY = {
@@ -72,32 +72,18 @@ export function AnomalySettingsForm({
   availableFields,
   isLocked,
   variant,
+  fieldErrors,
 }: AnomalySettingsFormProps) {
   const copy = COPY[variant];
   const { enabled, baselineWindow, notify, fieldOverrides } = values;
 
-  const handleFieldOverrideChange = (
+  const handleFieldChange = (
     field: string,
-    key: keyof AnomalyFieldConfig,
-    value: number | boolean | AnomalyDirection | undefined,
+    override: AnomalyFieldConfig | undefined,
   ) => {
     const next = { ...fieldOverrides };
-    next[field] = { ...next[field], [key]: value };
-    onChange("fieldOverrides", next);
-  };
-
-  const handleFieldPatch = (
-    field: string,
-    patch: Partial<AnomalyFieldConfig>,
-  ) => {
-    const next = { ...fieldOverrides };
-    next[field] = { ...next[field], ...patch };
-    onChange("fieldOverrides", next);
-  };
-
-  const handleFieldReset = (field: string) => {
-    const next = { ...fieldOverrides };
-    delete next[field];
+    if (override === undefined) delete next[field];
+    else next[field] = override;
     onChange("fieldOverrides", next);
   };
 
@@ -170,9 +156,8 @@ export function AnomalySettingsForm({
         description={copy.fieldOverridesDescription}
         availableFields={availableFields}
         fieldOverrides={fieldOverrides}
-        onChange={handleFieldOverrideChange}
-        onPatchField={handleFieldPatch}
-        onResetField={handleFieldReset}
+        onFieldChange={handleFieldChange}
+        fieldErrors={fieldErrors}
         parentEnabled={enabled}
         isLocked={isLocked}
       />

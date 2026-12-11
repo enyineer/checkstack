@@ -7,15 +7,18 @@ import {
   CardFooter,
   Button,
   useEditorForm,
+  FormError,
 } from "@checkstack/ui";
+import { useState } from "react";
 import { Activity, Save } from "lucide-react";
 import type { HealthCheckConfigIDEContext } from "@checkstack/healthcheck-frontend";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AnomalyApi,
-  type AnomalyFieldConfig,
+  AnomalySettingsSchema,
 } from "@checkstack/anomaly-common";
 import { useAnomalyFields } from "./useAnomalyFields";
+import { checkAnomalySettings } from "./settingsValidation.logic";
 import {
   AnomalySettingsForm,
   type AnomalySettingsFormValues,
@@ -43,9 +46,7 @@ export function AnomalyTemplatePanel({ context }: { context: HealthCheckConfigID
       enabled: record?.data?.enabled ?? true,
       baselineWindow: record?.data?.baselineWindow ?? "7d",
       notify: record?.data?.notify ?? true,
-      fieldOverrides:
-        (record?.data?.fieldOverrides as Record<string, AnomalyFieldConfig>) ??
-        {},
+      fieldOverrides: record?.data?.fieldOverrides ?? {},
     }),
     initial: DEFAULT_VALUES,
   });
@@ -68,10 +69,17 @@ export function AnomalyTemplatePanel({ context }: { context: HealthCheckConfigID
     editor.patch({ [key]: value } as Partial<AnomalySettingsFormValues>);
   };
 
+  // After the first save attempt, problems follow the edits live.
+  const [submitted, setSubmitted] = useState(false);
+  const check = checkAnomalySettings({ schema: AnomalySettingsSchema, values });
+  const problems = submitted && !check.ok ? check : undefined;
+
   const handleSave = () => {
+    setSubmitted(true);
+    if (!check.ok) return;
     updateMutation.mutate({
       configurationId: context.configurationId,
-      config: values,
+      config: check.value,
     });
   };
 
@@ -100,10 +108,13 @@ export function AnomalyTemplatePanel({ context }: { context: HealthCheckConfigID
           availableFields={availableFields}
           isLocked={context.isLocked}
           variant="template"
+          fieldErrors={problems?.fieldErrors}
         />
       </CardContent>
 
-      <CardFooter className="pt-4 border-t flex justify-end">
+      <CardFooter className="flex flex-col items-stretch gap-3 border-t pt-4">
+        <FormError>{problems?.formError}</FormError>
+        <div className="flex justify-end">
         <Button
           onClick={handleSave}
           disabled={updateMutation.isPending || context.isLocked}
@@ -115,6 +126,7 @@ export function AnomalyTemplatePanel({ context }: { context: HealthCheckConfigID
             </>
           )}
         </Button>
+        </div>
       </CardFooter>
     </Card>
   );

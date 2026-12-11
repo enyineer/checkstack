@@ -16,6 +16,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage} from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
+import { secretStorageKeywords } from "./storage-keywords";
 import {
   createSecretPolicyStore,
 } from "./policy-store";
@@ -250,8 +251,14 @@ export default createBackendPlugin({
 
         // Settings > Organization > Secrets: palette results + the
         // `command.findSettings` agent tool, gated by the descriptor's gates.
+        // The Storage section is found by the name of every secret store
+        // registered here ("vault", "HashiCorp Vault", ...), derived from the
+        // backend registry rather than hard-coded on the descriptor.
         env.getExtensionPoint(searchProviderExtensionPoint).register({
-          settings: { pages: [secretsSettingsPage] },
+          settings: {
+            pages: [secretsSettingsPage],
+            keywords: () => secretStorageKeywords({ backends: backends.list() }),
+          },
         });
 
         logger.debug("✅ Secrets Backend initialized.");

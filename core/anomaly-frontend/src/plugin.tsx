@@ -3,6 +3,8 @@ import { metricAnomalyEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
   IaLandingStatSlot,
+  FieldRendererSlot,
+  defineFieldRenderer,
   extensionScope,
 } from "@checkstack/frontend-api";
 import {
@@ -27,6 +29,7 @@ import {
   pluginMetadata,
   anomalyRoutes,
   anomalyAlertType,
+  anomalyRelativeChangeKind,
 } from "@checkstack/anomaly-common";
 import { SystemAnomalyBadge } from "./components/SystemAnomalyBadge";
 import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomalyDataFiller";
@@ -35,6 +38,7 @@ import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { IDETreeNode } from "@checkstack/ui";
 import { Activity } from "lucide-react";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
+import { RelativeChangeField } from "./components/RelativeChangeField";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
 const ext = extensionScope(pluginMetadata);
@@ -139,6 +143,12 @@ export const plugin = createFrontendPlugin({
           </Suspense>
         );
       },
+    }),
+    // A relative change floor (a fraction of the baseline) is edited as a
+    // percentage wherever the per-field anomaly form is rendered.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.relative-change",
+      ...defineFieldRenderer({ kind: anomalyRelativeChangeKind, component: RelativeChangeField }),
     }),
     // Per-metric mute list shown for the anomaly alert type inside a
     // system's Follow menu.
