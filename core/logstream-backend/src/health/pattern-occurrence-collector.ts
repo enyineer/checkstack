@@ -52,24 +52,13 @@ const MAX_WINDOW_SECONDS = 86_400;
 
 export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
 
-/**
- * Resolver name for the pattern picker. The pattern list is stream-scoped and
- * `streamId` lives in the STRATEGY config (a different form). The health-check
- * editor bridges that: it builds the collector-form resolvers with the strategy
- * config as context, so the frontend resolver reads the chosen `streamId` and
- * lists that stream's patterns. The shared name lives in `logstream-common` so
- * the frontend resolver cannot drift from this annotation; re-exported for
- * existing local references.
- */
-export const PATTERN_OPTIONS_RESOLVER = LOGSTREAM_PATTERN_OPTIONS_RESOLVER;
-
 // ============================================================================
 // CONFIG
 // ============================================================================
 
 const patternOccurrenceConfigSchema = z.object({
   patternId: configString({
-    "x-options-resolver": PATTERN_OPTIONS_RESOLVER.id,
+    "x-options-resolver": LOGSTREAM_PATTERN_OPTIONS_RESOLVER.id,
   })
     .min(1)
     .max(MAX_RESOURCE_ID_CHARS)
