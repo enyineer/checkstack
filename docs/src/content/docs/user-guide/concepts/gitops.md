@@ -46,12 +46,13 @@ The built-in kinds at the time of writing:
 
 | Kind | Owner plugin | What it declares |
 |------|---------------|------------------|
-| `System` | catalog | A catalog system, plus extended healthcheck and dependency fields. |
-| `Group` | catalog | A catalog group and its membership. |
+| `System` | catalog | A catalog system, its group and environment memberships, plus extended health check, dependency and anomaly fields. |
+| `Group` | catalog | A catalog group. Systems join it through `System.groups`. |
+| `Environment` | catalog | An environment (production, staging, ...) with its custom fields. |
 | `Healthcheck` | healthcheck | A health-check configuration. |
 | `SLO` | slo | A service-level objective. |
 | `Satellite` | satellite | A registered satellite agent. |
-| `View` | catalog | A saved catalog view configuration. |
+| `Automation` | automation | An automation: its triggers, conditions and actions. |
 
 Plugins can register additional kinds (or extend the built-in ones). For the full YAML schema of every kind, including extension fields and examples, see [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
 
@@ -68,7 +69,8 @@ The typical loop:
                                             v
                               +-----------------------------+
                               |  Checkstack provider polls  |
-                              |  (or webhook triggers sync) |
+                              |  (or "Trigger sync" in the  |
+                              |  provider list)             |
                               +-----------------------------+
                                             |
                                             v

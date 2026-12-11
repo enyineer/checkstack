@@ -142,6 +142,45 @@ function buildRegistry() {
   return kindRegistry;
 }
 
+const DOCS_ROOT = join(import.meta.dir, "../docs/src/content/docs/user-guide");
+
+/** The kinds named in the concept page's "Which kinds are supported" table. */
+function kindsInConceptTable(): string[] {
+  const page = readFileSync(join(DOCS_ROOT, "concepts/gitops.md"), "utf8");
+  const section = page.split("## Which kinds are supported")[1]?.split("\n## ")[0] ?? "";
+  return [...section.matchAll(/^\| `([A-Za-z]+)` \|/gm)].map((match) => match[1]);
+}
+
+/** The `### \`kind: X\`` and `### \`Kind.namespace\`` headings of the reference page. */
+function headingsInReference(): { kinds: string[]; extensions: string[] } {
+  const page = readFileSync(join(DOCS_ROOT, "reference/gitops-kinds.md"), "utf8");
+  return {
+    kinds: [...page.matchAll(/^### `kind: ([A-Za-z]+)`/gm)].map((match) => match[1]),
+    extensions: [...page.matchAll(/^### `([A-Za-z]+\.[A-Za-z]+)`/gm)].map(
+      (match) => match[1],
+    ),
+  };
+}
+
+describe("GitOps docs list exactly the registered kinds", () => {
+  const descriptions = buildRegistry().describeKinds();
+  const registered = descriptions.map((d) => d.kind).toSorted();
+
+  it("the concept page's kind table matches the registry", () => {
+    expect(kindsInConceptTable().toSorted()).toEqual(registered);
+  });
+
+  it("the reference page documents every kind and extension, and nothing else", () => {
+    const { kinds, extensions } = headingsInReference();
+    expect(kinds.toSorted()).toEqual(registered);
+    expect(extensions.toSorted()).toEqual(
+      descriptions
+        .flatMap((d) => d.extensions.map((e) => `${d.kind}.${e.namespace}`))
+        .toSorted(),
+    );
+  });
+});
+
 describe("GitOps kind documentation", () => {
   const kindRegistry = buildRegistry();
 
