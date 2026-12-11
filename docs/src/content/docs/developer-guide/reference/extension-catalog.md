@@ -156,6 +156,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `healthcheck.collector` (`@checkstack/backend-api`): Register a health-check collector, an extra metric probe that runs inside a check's transport.
 - `healthcheck.strategy` (`@checkstack/backend-api`): Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...) with its config schema and transport.
 - `notification.acknowledgeAction` (`@checkstack/backend-api`): Register an acknowledge action a notification can offer as a button, executed as the clicking user.
+- `notification.resourceAccess` (`@checkstack/backend-api`): Register a resolver that decides who may receive or follow notifications about a plugin's resource type.
 - `queue.backend` (`@checkstack/backend-api`): Register a queue backend (in-memory, BullMQ, ...) that the queue manager can select.
 
 ### [catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/)
@@ -182,7 +183,6 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 - `notification.audience` (`@checkstack/notification-backend`): Register an audience sink that receives the resolved audience of a notification.
 - `notification.follow` (`@checkstack/notification-backend`): Make a plugin's resources followable and its notifications reach their followers.
-- `notification.resourceAccess` (`@checkstack/notification-backend`): Register a resolver that decides who may receive or subscribe to notifications about a plugin's resource type.
 - `notification.strategy` (`@checkstack/notification-backend`): Register a notification delivery strategy (email, chat, push, ...).
 
 ### [problems](/checkstack/developer-guide/reference/extension-catalog/problems/)

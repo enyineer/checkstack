@@ -3,9 +3,13 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "DISCORD_CHANNEL_CONTACT_PREFIX": "const",
+      "DISCORD_CHANNEL_OPTIONS_MAX": "const",
       "DISCORD_LIMITS": "const",
       "DiscordConfig": "type",
       "DiscordEmbed": "interface",
+      "DiscordTarget": "type",
+      "DiscordTeamAddress": "type",
       "DiscordUserConfig": "type",
       "DiscordWebhookMessage": "interface",
       "buildDiscordDigestMessage": "function",
@@ -13,10 +17,13 @@
       "buildDiscordMessage": "function",
       "createDiscordStrategy": "function",
       "default": "const",
+      "discordChannelOptions": "function",
       "discordConfigSchemaV1": "const",
       "discordInteractionHandler": "const",
       "discordStrategy": "const",
-      "discordUserConfigSchema": "const"
+      "discordTargetOf": "function",
+      "discordUserConfigSchema": "const",
+      "listDiscordChannels": "function"
     },
     "./plugin-metadata": {
       "pluginMetadata": "const"

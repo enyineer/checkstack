@@ -55,6 +55,7 @@ const discordConfigSchemaV1 = z.object({
       "Bot token of your Discord application (Developer Portal > Bot). With the server ID, team managers pick a team channel from a list instead of pasting a webhook; the bot posts there (it needs View Channel and Send Messages).",
     ),
   guildId: configString({})
+    .max(20)
     .regex(/^\d{17,20}$/, "Must be the numeric server ID")
     .optional()
     .describe(

@@ -258,4 +258,4 @@ export type {
   ProblemSnapshot,
   ProblemsExtensionPoint,
 } from "./extension-point";
-export { deferProblemKind } from "./deferred";
+export { deferProblemKind, type DeferredProblemKindLimits } from "./deferred";

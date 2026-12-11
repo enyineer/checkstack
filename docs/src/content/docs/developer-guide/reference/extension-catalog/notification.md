@@ -119,30 +119,6 @@ import { notificationFollowExtensionPoint } from "@checkstack/notification-backe
 env.getExtensionPoint(notificationFollowExtensionPoint).registerTarget(/* target: AnyNotificationTarget */);
 ```
 
-### `notification.resourceAccess`
-
-Register a resolver that decides who may receive or subscribe to notifications about a plugin's resource type.
-
-- Export: `notificationResourceAccessExtensionPoint` from `@checkstack/notification-backend`
-- Defined in: `core/notification-backend/src/resource-access.ts`
-- Interface: `NotificationResourceAccessExtensionPoint`
-
-Interface (`NotificationResourceAccessExtensionPoint`):
-
-```ts
-register(resolver: NotificationResourceAccessResolver): void;
-```
-
-Usage:
-
-```ts
-import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(/* resolver: NotificationResourceAccessResolver */);
-```
-
 ### `notification.strategy`
 
 Register a notification delivery strategy (email, chat, push, ...).
