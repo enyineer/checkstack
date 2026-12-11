@@ -12,10 +12,14 @@ import { parseStoredConfig, type Versioned } from "./config-versioning";
 import type {
   ErasedNotificationStrategy,
   NotificationStrategy,
+  NotificationTeamDestination,
   StrategyOAuthConfig,
 } from "./notification-strategy";
 
-/** A stored strategy, layout or user config does not match the strategy's schema. */
+/** Which of a strategy's stored values failed to parse. */
+export type NotificationConfigKind = "strategy" | "user" | "layout" | "team";
+
+/** A stored strategy, layout, user config or team address does not match the strategy's schema. */
 export class NotificationConfigInvalidError extends Error {
   constructor({
     strategyId,
@@ -23,7 +27,7 @@ export class NotificationConfigInvalidError extends Error {
     issues,
   }: {
     strategyId: string;
-    kind: "strategy" | "user" | "layout";
+    kind: NotificationConfigKind;
     issues: string;
   }) {
     super(
@@ -48,7 +52,7 @@ export function parseNotificationConfig<T>({
   versioned: Versioned<T>;
   raw: unknown;
   strategyId: string;
-  kind: "strategy" | "user" | "layout";
+  kind: NotificationConfigKind;
 }): T {
   try {
     return parseStoredConfig({ schema: versioned.schema, data: raw });
@@ -73,14 +77,16 @@ export function defineNotificationStrategy<
   TConfig,
   TUserConfig = undefined,
   TLayoutConfig = undefined,
+  TTeamAddress = undefined,
 >(
-  strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
+  strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress>,
 ): ErasedNotificationStrategy {
   const {
     send,
     sendDigest,
     interactions,
     oauth,
+    team,
     config,
     userConfig,
     layoutConfig,
@@ -147,6 +153,10 @@ export function defineNotificationStrategy<
     };
   }
 
+  if (team) {
+    erased.team = eraseTeamDestination({ team, parseConfig, strategyId });
+  }
+
   if (oauth) {
     const erasedOAuth: StrategyOAuthConfig<unknown> = {
       ...oauth,
@@ -159,4 +169,35 @@ export function defineNotificationStrategy<
   }
 
   return erased;
+}
+
+/**
+ * The erased form of a strategy's team support: every function takes the
+ * stored address as `unknown` and parses it through the strategy's own
+ * versioned address schema first.
+ */
+function eraseTeamDestination<TConfig, TUserConfig, TTeamAddress>({
+  team,
+  parseConfig,
+  strategyId,
+}: {
+  team: NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>;
+  parseConfig: (raw: unknown) => TConfig;
+  strategyId: string;
+}): NotificationTeamDestination<unknown, unknown, unknown> {
+  const parseAddress = (raw: unknown): TTeamAddress =>
+    parseNotificationConfig({ versioned: team.address, raw, strategyId, kind: "team" });
+  const { list } = team;
+  return {
+    address: team.address,
+    instructions: team.instructions,
+    describe: ({ address }) => team.describe({ address: parseAddress(address) }),
+    toRecipient: ({ address }) => team.toRecipient({ address: parseAddress(address) }),
+    ...(list
+      ? {
+          list: async ({ strategyConfig, query, logger }) =>
+            list({ strategyConfig: parseConfig(strategyConfig), query, logger }),
+        }
+      : {}),
+  };
 }

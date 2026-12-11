@@ -2863,6 +2863,78 @@ export const authContract = {
     .input(z.object({ userId: ResourceIdSchema }))
     .output(z.object({ isTeamManager: z.boolean() })),
 
+  // Is the user a manager of THIS team? Backs handler-enforced checks of other
+  // plugins that let a team's managers configure something for the team (team
+  // notification channels).
+  isManagerOfTeam: proc({
+    docs: {
+      summary: "Ask whether a user manages one team (service only)",
+      description: "Backs handler-enforced checks in other plugins that let a team's managers configure something for their team, such as team notification channels.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userId: ResourceIdSchema,
+        teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+      }),
+    )
+    .output(z.object({ isManager: z.boolean(), teamExists: z.boolean() })),
+
+  // What may a TEAM (not a person) read? The team principal behind team
+  // notification channels: its own grants (direct, or inherited through the
+  // systems it holds a role on) plus objects a guest may read (the anonymous
+  // role holds `readRule` and the object is not team-private). Teams hold no
+  // global rules, so none apply. Fails closed for an unknown team.
+  filterTeamReadable: proc({
+    docs: {
+      summary: "Filter object ids to those a team may read (service only)",
+      description: "The team principal: ids the team holds a read-satisfying role on (directly or inherited through a system), plus public objects (the anonymous role holds `readRule` and the object is not team-private). Teams hold no global rules. Served from the shared cache, invalidated by grant and link changes.",
+      notes: ["At most 500 ids per call.", "An unknown team reads nothing."],
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z.array(ResourceIdSchema).max(500).describe("Ids of the resources."),
+        readRule: ResourceIdSchema.optional().describe(
+          "Qualified read rule of the type. When the anonymous role holds it, objects that are not team-private count as readable (public).",
+        ),
+      }),
+    )
+    .output(z.object({ readableIds: z.array(z.string()) })),
+
+  // Which teams have at least one CURRENT manager holding `accessRule`? A rule
+  // leaf (anomaly, satellite) reaches a team only while a manager of the team
+  // can see that kind of object ("a manager vouches"). Evaluated live, so a
+  // manager losing the rule or leaving the team stops delivery.
+  filterTeamsVouchedByManagers: proc({
+    docs: {
+      summary: "Filter teams to those with a manager holding an access rule (service only)",
+      description: "Rule-gated notifications (anomalies, satellites) reach a team channel only while at least one current manager of the team holds the rule. Team grants do not count; the manager's roles do.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        teamIds: z.array(ResourceIdSchema).max(500),
+        accessRule: ResourceIdSchema,
+      }),
+    )
+    .output(z.object({ teamIds: z.array(z.string()) })),
+
   // Decide whether a caller may CREATE an object of `objectType`, and which team
   // (if any) should own it. Resolves the create-authorization matrix:
   //  - global manage + no team        -> { ownerTeamId: null }   (global object)

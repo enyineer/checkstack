@@ -22,6 +22,16 @@ const USER_ROLES_PREFIX = "user-roles:";
 /** `role-rules:<roleId>` — the access-rule ids a (non-admin) role grants. */
 const ROLE_RULES_PREFIX = "role-rules:";
 
+/** `team-readable:<objectType>:<teamId>` - what one team may read of one type. */
+const TEAM_READABLE_PREFIX = "team-readable:";
+const teamReadableKey = ({
+  objectType,
+  teamId,
+}: {
+  objectType: string;
+  teamId: string;
+}): string => `${TEAM_READABLE_PREFIX}${objectType}:${teamId}`;
+
 const userRolesKey = (userId: string): string =>
   `${USER_ROLES_PREFIX}${userId}`;
 const roleRulesKey = (roleId: string): string =>
@@ -89,6 +99,25 @@ export interface AuthCache {
   invalidatePrivateObjectIds(objectType: string): Promise<void>;
 
   /**
+   * Every object id of `objectType` a TEAM may read through its own grants
+   * (direct or inherited through a system), served from cache and loaded via
+   * `loadIds` on a miss. Backs `filterTeamReadable` (team notification
+   * channels), so a stale entry would deliver to a team that lost access: every
+   * team grant write and every inheritance link change invalidates it.
+   */
+  resolveTeamReadableIds(args: {
+    objectType: string;
+    teamId: string;
+    loadIds: () => Promise<string[]>;
+  }): Promise<string[]>;
+
+  /**
+   * Drop cached team read sets: of one object type (its inheritance links
+   * changed), or (no argument) of every type and team (a grant changed).
+   */
+  invalidateTeamReadable(objectType?: string): Promise<void>;
+
+  /**
    * Mark browser sessions as revoked so a copy served from Better Auth's
    * signed cookie cache (which skips the database) is rejected on EVERY pod
    * until it would have expired anyway. The session rows themselves are
@@ -134,6 +163,8 @@ export function createNoopAuthCache(): AuthCache {
     invalidateAnonymousAccessRules: async () => {},
     resolvePrivateObjectIds: ({ loadIds }) => loadIds(),
     invalidatePrivateObjectIds: async () => {},
+    resolveTeamReadableIds: ({ loadIds }) => loadIds(),
+    invalidateTeamReadable: async () => {},
     markSessionsRevoked: async () => {},
     isSessionRevoked: async () => false,
   };
@@ -206,6 +237,15 @@ export function createAuthCache({
       scope.wrap(privateObjectIdsCacheKey(objectType), loadIds),
     invalidatePrivateObjectIds: (objectType) =>
       scope.invalidate(privateObjectIdsCacheKey(objectType)),
+    resolveTeamReadableIds: ({ objectType, teamId, loadIds }) =>
+      scope.wrap(teamReadableKey({ objectType, teamId }), loadIds),
+    invalidateTeamReadable: async (objectType) => {
+      await scope.invalidatePrefix(
+        objectType === undefined
+          ? TEAM_READABLE_PREFIX
+          : `${TEAM_READABLE_PREFIX}${objectType}:`,
+      );
+    },
     markSessionsRevoked: async (sessionIds) => {
       // Written straight to the shared provider (not `wrap`): it is a
       // write-once flag, never loaded from the database.

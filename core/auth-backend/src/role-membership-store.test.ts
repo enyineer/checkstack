@@ -34,6 +34,8 @@ function makeRecordingAuthCache() {
   const calls: { method: string; arg?: string }[] = [];
   const authCache: AuthCache = {
     resolveUserRoles: ({ loadRoles }) => loadRoles(),
+    resolveTeamReadableIds: ({ loadIds }) => loadIds(),
+    invalidateTeamReadable: async () => {},
     markSessionsRevoked: async () => {},
     isSessionRevoked: async () => false,
     resolveRoleAccessRules: ({ nonAdminRoleIds, loadMisses }) =>

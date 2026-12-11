@@ -191,3 +191,74 @@ describe("defineNotificationStrategy", () => {
     expect(defineNotificationStrategy(typed).id).toBe("typed");
   });
 });
+
+describe("defineNotificationStrategy: team destinations", () => {
+  const addressSchema = z.object({ room: z.string().min(1).max(100) });
+  type Address = z.infer<typeof addressSchema>;
+
+  function teamStrategy() {
+    const listed: Config[] = [];
+    const strategy: NotificationStrategy<Config, UserConfig, undefined, Address> = {
+      id: "rooms",
+      label: "Rooms",
+      contactResolution: { type: "user-config", field: "handle" },
+      config: new Versioned({ version: 1, schema: configSchema }),
+      userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
+      send: async () => ({ success: true }),
+      team: {
+        address: new Versioned({ version: 1, schema: addressSchema }),
+        describe: ({ address }) => `#${address.room}`,
+        toRecipient: ({ address }) => ({
+          contact: address.room,
+          userConfig: { handle: address.room },
+        }),
+        list: async ({ strategyConfig, query }) => {
+          listed.push(strategyConfig);
+          return [{ address: { room: query }, label: `#${query}` }];
+        },
+      },
+    };
+    return { strategy, listed };
+  }
+
+  it("parses the stored address before the typed functions run", () => {
+    const erased = defineNotificationStrategy(teamStrategy().strategy);
+    expect(erased.team?.describe({ address: { room: "ops" } })).toBe("#ops");
+    expect(erased.team?.toRecipient({ address: { room: "ops" } })).toEqual({
+      contact: "ops",
+      userConfig: { handle: "ops" },
+    });
+    expect(() => erased.team?.describe({ address: { room: 42 } })).toThrow(
+      NotificationConfigInvalidError,
+    );
+  });
+
+  it("parses the strategy config for the picker", async () => {
+    const { strategy, listed } = teamStrategy();
+    const erased = defineNotificationStrategy(strategy);
+    const options = await erased.team?.list?.({
+      strategyConfig: { token: "abc" },
+      query: "pay",
+      logger,
+    });
+    expect(options).toEqual([{ address: { room: "pay" }, label: "#pay" }]);
+    expect(listed).toEqual([{ token: "abc", channel: "#general" }]);
+  });
+
+  it("has no team support unless the strategy declares it", () => {
+    expect(defineNotificationStrategy(recordingStrategy().strategy).team).toBeUndefined();
+  });
+
+  it("rejects a team address typed against another shape (compile-time)", () => {
+    const strategy: NotificationStrategy<Config, UserConfig, undefined, Address> = {
+      ...teamStrategy().strategy,
+      team: {
+        address: new Versioned({ version: 1, schema: addressSchema }),
+        // @ts-expect-error the address has `room`, not `channelId`.
+        describe: ({ address }: { address: { channelId: string } }) => address.channelId,
+        toRecipient: ({ address }) => ({ contact: address.room, userConfig: undefined }),
+      },
+    };
+    expect(strategy.id).toBe("rooms");
+  });
+});
