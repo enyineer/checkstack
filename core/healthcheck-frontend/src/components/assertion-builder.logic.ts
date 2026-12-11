@@ -1,384 +1,251 @@
 /**
- * Pure logic for the assertion builder (DOM-free): metadata-aware field
- * extraction from a collector's result schema, sentence-style operator
- * options, seeding, validation, and duplicate detection.
- *
- * Persisted encodings are sacred: `AssertableField.path` (what gets stored in
- * `assertion.field`) uses exactly the historic dotted/`[*]`/`.$` scheme, and
- * operator VALUES are the canonical strings the backend engine switches on -
- * only the LABELS are new.
+ * Pure logic for the assertion builder (model v2, DOM-free): fields come from
+ * the collector's result contract (`collector.result.assertable`), operators
+ * from `operatorsForKind` worded by the shared `OPERATOR_LABELS`, and a draft
+ * rule is checked by the same `validateAssertionSet` the backend runs on
+ * save. Groups are kept as they are (shown read-only, never dropped). See
+ * `assertion-builder.logic.test.ts`.
  */
 
-import type {
-  JsonSchemaBase,
-  JsonSchemaPropertyBase,
+import {
+  AssertionRuleSchema,
+  LENGTH_OPERATORS,
+  OPERATOR_LABELS,
+  isValuelessOperator,
+  operatorsForKind,
+  validateAssertionSet,
+  type AssertableFieldDto,
+  type AssertionSetInputSchema,
+  type AssertionRuleInputSchema,
+  type AssertionGroupInputSchema,
+  type GroupMode,
+  type RuleOperator,
 } from "@checkstack/common";
-import {
-  computeAssertionKey,
-  type CollectorAssertion,
-} from "@checkstack/healthcheck-common";
-import { OPERATOR_SENTENCE_LABELS } from "./assertion-display.logic";
-import {
-  DEFAULT_CHART_PRIORITY,
-  formatFieldName,
-} from "../auto-charts/schema-parser";
+import { computeAssertionKey } from "@checkstack/healthcheck-common";
+import type { z } from "zod";
 
-type JsonSchema = JsonSchemaBase<JsonSchemaPropertyBase>;
-type JsonSchemaProperty = JsonSchemaPropertyBase;
+/** One authored item (rule or group) of a collector's assertion set. */
+export type AssertionItemInput = z.infer<typeof AssertionSetInputSchema>[number];
+export type RuleInput = z.infer<typeof AssertionRuleInputSchema>;
+export type GroupInput = z.infer<typeof AssertionGroupInputSchema>;
 
-export type AssertionFieldType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "enum"
-  | "array"
-  | "jsonpath";
-
-export interface AssertableField {
-  /** Persisted `assertion.field` path - encoding unchanged from day one. */
-  path: string;
-  /** Human label: `x-chart-label`, else humanized from the key. */
-  label: string;
-  type: AssertionFieldType;
-  enumValues?: unknown[];
-  /** For jsonpath fields, the original field path (e.g. "body"). */
-  sourceField?: string;
-  /** Unit suffix for numeric value inputs (`x-chart-unit`, e.g. "ms"). */
-  unit?: string;
-  /** Prose label for a boolean's `true` (e.g. "successful"). */
-  trueLabel?: string;
-  /** Prose label for a boolean's `false` (e.g. "failing"). */
-  falseLabel?: string;
-  /** Picker sort weight (`x-chart-priority`); lower lists earlier. */
-  priority: number;
-  /** JSONPath fields are the power-user tier; grouped under "Advanced". */
-  advanced: boolean;
+export function isGroupInput(item: AssertionItemInput): item is GroupInput {
+  return "kind" in item && item.kind === "group";
 }
-
-/** The synthetic suffix marking a JSONPath assertion's field path. */
-export const JSONPATH_FIELD_SUFFIX = ".$";
-
-/** Operators that don't need a value input. */
-export const VALUE_LESS_OPERATORS = new Set([
-  "isEmpty",
-  "isNotEmpty",
-  "isTrue",
-  "isFalse",
-  "exists",
-  "notExists",
-]);
 
 /**
- * Operators offered per field type. VALUES must match the backend engine's
- * switch cases exactly (see `core/backend-api/src/assertions.ts`).
+ * Stable React key of an item: its rule/group id. A legacy rule stored
+ * without an id (its id is derived on save) falls back to its position.
  */
-const OPERATORS: Record<AssertionFieldType, string[]> = {
-  string: [
-    "equals",
-    "notEquals",
-    "contains",
-    "startsWith",
-    "endsWith",
-    "matches",
-    "isEmpty",
-  ],
-  number: [
-    "equals",
-    "notEquals",
-    "lessThan",
-    "lessThanOrEqual",
-    "greaterThan",
-    "greaterThanOrEqual",
-  ],
-  boolean: ["isTrue", "isFalse"],
-  enum: ["equals"],
-  array: [
-    "includes",
-    "notIncludes",
-    "lengthEquals",
-    "lengthGreaterThan",
-    "lengthLessThan",
-    "isEmpty",
-    "isNotEmpty",
-    "exists",
-    "notExists",
-  ],
-  jsonpath: [
-    "exists",
-    "notExists",
-    // Empty = [] / {} / "". A missing path is also "empty": combine with an
-    // `exists` assertion on the same path to require "present but empty".
-    "isEmpty",
-    "isNotEmpty",
-    "equals",
-    "notEquals",
-    "contains",
-    "greaterThan",
-    "lessThan",
-  ],
-};
-
-/** Read a string annotation off a serialized schema property, validated. */
-function stringAnnotation(
-  prop: JsonSchemaProperty,
-  key: string,
-): string | undefined {
-  const value = (prop as Record<string, unknown>)[key];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+export function itemKey({ item, index }: { item: AssertionItemInput; index: number }): string {
+  return item.id ?? `position-${index}`;
 }
 
-function priorityAnnotation(prop: JsonSchemaProperty): number {
-  const value = (prop as Record<string, unknown>)["x-chart-priority"];
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : DEFAULT_CHART_PRIORITY;
-}
-
-function labelFor(prop: JsonSchemaProperty, key: string): string {
-  return stringAnnotation(prop, "x-chart-label") ?? formatFieldName(key);
-}
-
-const joinLabel = (prefix: string, label: string) =>
-  prefix ? `${prefix} › ${label}` : label;
-
-/**
- * Extract assertable fields from a collector result schema (JSON Schema with
- * chart annotations). Field PATHS are byte-for-byte what the pre-redesign
- * extraction produced (they persist in stored assertions); labels, units,
- * boolean prose, priorities, and the advanced flag are read from the chart
- * annotations that already drive the auto-charts.
- */
-export function extractAssertableFields({
-  schema,
-  pathPrefix = "",
-  labelPrefix = "",
-}: {
-  schema: JsonSchema;
-  pathPrefix?: string;
-  labelPrefix?: string;
-}): AssertableField[] {
-  const fields: AssertableField[] = [];
-  if (!schema.properties) return fields;
-
-  for (const [key, prop] of Object.entries(schema.properties)) {
-    const path = pathPrefix ? `${pathPrefix}.${key}` : key;
-    const label = joinLabel(labelPrefix, labelFor(prop, key));
-    const priority = priorityAnnotation(prop);
-    const base = { path, label, priority, advanced: false } as const;
-
-    // Enum before type: an annotated enum is still an enum.
-    if (prop.enum && prop.enum.length > 0) {
-      fields.push({ ...base, type: "enum", enumValues: prop.enum });
-      continue;
-    }
-
-    switch (prop.type) {
-      case "string": {
-        if ((prop as Record<string, unknown>)["x-jsonpath"] === true) {
-          fields.push({
-            ...base,
-            path: `${path}${JSONPATH_FIELD_SUFFIX}`,
-            label,
-            type: "jsonpath",
-            sourceField: path,
-            advanced: true,
-          });
-        }
-        fields.push({ ...base, type: "string" });
-        break;
-      }
-      case "number":
-      case "integer": {
-        fields.push({
-          ...base,
-          type: "number",
-          unit: stringAnnotation(prop, "x-chart-unit"),
-        });
-        break;
-      }
-      case "boolean": {
-        fields.push({
-          ...base,
-          type: "boolean",
-          trueLabel: stringAnnotation(prop, "x-chart-true-label"),
-          falseLabel: stringAnnotation(prop, "x-chart-false-label"),
-        });
-        break;
-      }
-      case "array": {
-        fields.push({ ...base, type: "array" });
-        if (
-          prop.items &&
-          typeof prop.items === "object" &&
-          "properties" in prop.items
-        ) {
-          const items = prop.items as JsonSchemaProperty;
-          if (items.properties) {
-            fields.push(
-              ...extractAssertableFields({
-                schema: { properties: items.properties },
-                pathPrefix: `${path}[*]`,
-                labelPrefix: `${label} item`,
-              }),
-            );
-          }
-        }
-        break;
-      }
-      case "object": {
-        if (prop.properties) {
-          fields.push(
-            ...extractAssertableFields({
-              schema: { properties: prop.properties },
-              pathPrefix: path,
-              labelPrefix: label,
-            }),
-          );
-        }
-        break;
-      }
-      default: {
-        // Unknown type - treat as string for flexibility.
-        if (prop.type) {
-          fields.push({ ...base, type: "string" });
-        }
-      }
-    }
+/** A fresh rule id not used by any item or group member. */
+export function nextRuleId({ items }: { items: ReadonlyArray<AssertionItemInput> }): string {
+  const used = new Set<string>();
+  for (const item of items) {
+    if (item.id) used.add(item.id);
+    if (isGroupInput(item)) for (const rule of item.rules) if (rule.id) used.add(rule.id);
   }
-
-  // Picker order: plain fields by priority (then label), advanced last.
-  return fields.toSorted((a, b) => {
-    if (a.advanced !== b.advanced) return a.advanced ? 1 : -1;
-    if (a.priority !== b.priority) return a.priority - b.priority;
-    return a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
-  });
+  let n = items.length + 1;
+  while (used.has(`rule-${n}`)) n += 1;
+  return `rule-${n}`;
 }
 
 export interface OperatorOption {
-  value: string;
+  value: RuleOperator;
   label: string;
 }
 
-/**
- * The operator options for one field, with sentence-infix labels ("must
- * <label>"). Boolean fields phrase their two operators with the collector's
- * own true/false prose ("be successful" / "be failing") - LABELS only, the
- * persisted operator strings stay `isTrue`/`isFalse`.
- */
-export function operatorOptionsForField({
+/** Operator options for a field, worded as a sentence ("is less than"). */
+export function operatorOptionsForField({ field }: { field: AssertableFieldDto }): OperatorOption[] {
+  return operatorsForKind(field.kind).map((value) => ({ value, label: OPERATOR_LABELS[value] }));
+}
+
+export function findField({
+  assertable,
   field,
 }: {
-  field: AssertableField;
-}): OperatorOption[] {
-  return OPERATORS[field.type].map((value) => {
-    if (field.type === "boolean") {
-      if (value === "isTrue" && field.trueLabel) {
-        return { value, label: `be ${field.trueLabel}` };
-      }
-      if (value === "isFalse" && field.falseLabel) {
-        return { value, label: `be ${field.falseLabel}` };
-      }
+  assertable: ReadonlyArray<AssertableFieldDto>;
+  field: string;
+}): AssertableFieldDto | undefined {
+  return assertable.find((candidate) => candidate.field === field);
+}
+
+/** What input the expected value needs. */
+export type ValueInputKind = "none" | "number" | "text" | "enum" | "boolean";
+
+export function valueInputKind({
+  field,
+  operator,
+}: {
+  field: AssertableFieldDto | undefined;
+  operator: RuleOperator;
+}): ValueInputKind {
+  if (isValuelessOperator(operator)) return "none";
+  if (LENGTH_OPERATORS.has(operator)) return "number";
+  switch (field?.kind) {
+    case "number":
+    case "duration":
+    case "bytes":
+    case "percent": {
+      return "number";
     }
-    return { value, label: OPERATOR_SENTENCE_LABELS[value] ?? value };
-  });
+    case "enum": {
+      return field.enumLabels ? "enum" : "text";
+    }
+    case "boolean": {
+      return "boolean";
+    }
+    default: {
+      return "text";
+    }
+  }
 }
 
-/** Look up a field by its persisted path. */
-export function findFieldByPath({
-  fields,
-  path,
+/** Whether a field reads into JSON (a JSONPath input is offered). */
+export function takesJsonPath(field: AssertableFieldDto | undefined): boolean {
+  return field?.kind === "json";
+}
+
+/** A new rule on the first assertable field. */
+export function seedRule({
+  assertable,
+  items,
 }: {
-  fields: AssertableField[];
-  path: string;
-}): AssertableField | undefined {
-  return fields.find((f) => f.path === path);
+  assertable: ReadonlyArray<AssertableFieldDto>;
+  items: ReadonlyArray<AssertionItemInput>;
+}): RuleInput | undefined {
+  const field = assertable[0];
+  if (!field) return undefined;
+  const [operator] = operatorsForKind(field.kind);
+  if (!operator) return undefined;
+  return { id: nextRuleId({ items }), field: field.field, operator, severity: "unhealthy", optional: false };
+}
+
+/** The rule after picking another field: the first operator that fits it. */
+export function changeRuleField({
+  rule,
+  field,
+}: {
+  rule: RuleInput;
+  field: AssertableFieldDto;
+}): RuleInput {
+  const operators = operatorsForKind(field.kind);
+  const operator = operators.includes(rule.operator) ? rule.operator : operators[0]!;
+  const { jsonPath: _jsonPath, value: _value, ...rest } = rule;
+  return { ...rest, field: field.field, operator };
+}
+
+/** The rule after picking another operator (a value-less one drops the value). */
+export function changeRuleOperator({
+  rule,
+  operator,
+}: {
+  rule: RuleInput;
+  operator: RuleOperator;
+}): RuleInput {
+  if (isValuelessOperator(operator)) {
+    const { value: _value, ...rest } = rule;
+    return { ...rest, operator };
+  }
+  return { ...rule, operator };
 }
 
 /**
- * Seed a new assertion from the most useful field: the highest-priority
- * non-advanced one (extraction order), never a JSONPath row.
+ * Why a draft rule cannot be saved, or `undefined` when it is complete. Uses
+ * the same `validateAssertionSet` the backend applies on save.
  */
-export function seedAssertion({
-  fields,
+export function validateRuleDraft({
+  rule,
+  assertable,
 }: {
-  fields: AssertableField[];
-}): CollectorAssertion | undefined {
-  const field = fields.find((f) => !f.advanced) ?? fields[0];
-  if (!field) return;
-  const [firstOperator] = OPERATORS[field.type];
-  return { field: field.path, operator: firstOperator, value: undefined };
-}
-
-/**
- * Validate one assertion against the known fields. Returns a human message
- * describing what's missing/wrong, or `undefined` when the assertion is
- * complete and savable.
- */
-export function validateAssertion({
-  assertion,
-  fields,
-}: {
-  assertion: CollectorAssertion;
-  fields: AssertableField[];
+  rule: RuleInput;
+  assertable: ReadonlyArray<AssertableFieldDto>;
 }): string | undefined {
-  const field = findFieldByPath({ fields, path: assertion.field });
+  const field = findField({ assertable, field: rule.field });
   if (!field) return "Pick a field to check";
-
-  if (!OPERATORS[field.type].includes(assertion.operator)) {
-    return "Pick a condition";
+  if (!operatorsForKind(field.kind).includes(rule.operator)) return "Pick a condition";
+  if (takesJsonPath(field) && !rule.jsonPath?.trim()) {
+    return "Enter a JSONPath expression, e.g. $.status";
   }
-
-  if (field.type === "jsonpath") {
-    const path = assertion.jsonPath?.trim();
-    if (!path) return "Enter a JSONPath expression, e.g. $.status";
-    if (!path.startsWith("$")) return "A JSONPath expression starts with $";
+  if (!isValuelessOperator(rule.operator) && (rule.value === undefined || rule.value === "")) {
+    return "Enter a value to compare against";
   }
-
-  if (VALUE_LESS_OPERATORS.has(assertion.operator)) return;
-
-  const value = assertion.value;
-  if (value === undefined || value === "") return "Enter a value to compare against";
-  if (field.type === "number" && !Number.isFinite(Number(value))) {
-    return "Enter a number";
-  }
-  if (assertion.operator === "matches") {
-    try {
-      new RegExp(String(value));
-    } catch {
-      return "Enter a valid regular expression";
-    }
-  }
-  return;
+  const parsed = AssertionRuleSchema.safeParse({ ...rule, id: rule.id ?? "draft" });
+  if (!parsed.success) return parsed.error.issues[0]?.message ?? "This condition is incomplete";
+  const [issue] = validateAssertionSet({ set: [parsed.data], assertable });
+  return issue?.message;
 }
 
-/**
- * Indexes of assertions that duplicate an EARLIER one (same canonical
- * identity key). The first occurrence is never flagged.
- */
-export function duplicateAssertionIndexes({
-  assertions,
+/** Indexes of top-level rules that duplicate an EARLIER rule's identity. */
+export function duplicateRuleIndexes({
+  items,
 }: {
-  assertions: CollectorAssertion[];
+  items: ReadonlyArray<AssertionItemInput>;
 }): Set<number> {
   const seen = new Set<string>();
   const duplicates = new Set<number>();
-  for (const [index, assertion] of assertions.entries()) {
-    const key = computeAssertionKey({ assertion });
+  for (const [index, item] of items.entries()) {
+    if (isGroupInput(item)) continue;
+    const key = computeAssertionKey({ assertion: item });
     if (seen.has(key)) duplicates.add(index);
     seen.add(key);
   }
   return duplicates;
 }
 
-/** Are ALL assertions complete? (An empty list is valid.) */
+/** Are all editable rules complete? Groups are kept as stored. */
 export function assertionsAreValid({
-  assertions,
-  fields,
+  items,
+  assertable,
 }: {
-  assertions: CollectorAssertion[];
-  fields: AssertableField[];
+  items: ReadonlyArray<AssertionItemInput>;
+  assertable: ReadonlyArray<AssertableFieldDto>;
 }): boolean {
-  return assertions.every(
-    (assertion) => validateAssertion({ assertion, fields }) === undefined,
+  return items.every(
+    (item) => isGroupInput(item) || validateRuleDraft({ rule: item, assertable }) === undefined,
   );
+}
+
+const GROUP_MODE_LABEL: Record<GroupMode, string> = {
+  all: "All of",
+  any: "Any of",
+  none: "None of",
+};
+
+function valueText(value: unknown): string {
+  return typeof value === "string" ? JSON.stringify(value) : String(value);
+}
+
+/** One rule as a sentence: "Status code is 200", "Body at $.ok is true". */
+export function ruleSentence({
+  rule,
+  assertable,
+}: {
+  rule: Pick<RuleInput, "field" | "jsonPath" | "operator" | "value">;
+  assertable: ReadonlyArray<AssertableFieldDto>;
+}): string {
+  const field = findField({ assertable, field: rule.field });
+  const subject = `${field?.label ?? rule.field}${rule.jsonPath ? ` at ${rule.jsonPath}` : ""}`;
+  const value =
+    rule.value === undefined || isValuelessOperator(rule.operator)
+      ? ""
+      : ` ${valueText(rule.value)}${field?.unit ? ` ${field.unit}` : ""}`;
+  return `${subject} ${OPERATOR_LABELS[rule.operator]}${value}`;
+}
+
+/** A read-only group as one line: "All of: A; B". */
+export function groupSummary({
+  group,
+  assertable,
+}: {
+  group: GroupInput;
+  assertable: ReadonlyArray<AssertableFieldDto>;
+}): { heading: string; rules: string[] } {
+  return {
+    heading: `${group.label ? `${group.label}: ` : ""}${GROUP_MODE_LABEL[group.mode]}`,
+    rules: group.rules.map((rule) => ruleSentence({ rule, assertable })),
+  };
 }

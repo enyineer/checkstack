@@ -545,7 +545,7 @@ export interface AssertionTileModel {
   key: string;
   /** Canonical assertion identity key. */
   assertionKey: string;
-  /** e.g. `statusCode equals 200`. */
+  /** e.g. `statusCode is 200`. */
   label: string;
   /** Window pass rate, e.g. `99.4%` — or `—` before any data. */
   latestText: string;

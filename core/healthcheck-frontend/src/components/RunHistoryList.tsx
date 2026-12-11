@@ -1,7 +1,8 @@
 import React from "react";
 import { Skeleton, VirtualList, cn } from "@checkstack/ui";
 import { format } from "date-fns";
-import { Archive } from "lucide-react";
+import { Archive, GitCompare } from "lucide-react";
+import type { ResultVerdict } from "@checkstack/common";
 import type { AggregatedBucket } from "@checkstack/healthcheck-common";
 import type { RunHistoryRow } from "./runHistoryRows.logic";
 import {
@@ -13,18 +14,31 @@ import {
 } from "./HealthCheckRunsTable";
 import { HealthStatusPill } from "./HealthStatusPill";
 import {
-  statusToLabel,
-  statusToKind,
   kindStyles,
   type HealthDisplayKind,
 } from "./healthcheckDisplay.logic";
+import { decidingRuleText, runVerdict } from "./run-viewer.logic";
+
+const VERDICT_DISPLAY: Record<ResultVerdict, { kind: HealthDisplayKind; label: string }> = {
+  passed: { kind: "up", label: "Passed" },
+  degraded: { kind: "degraded", label: "Degraded" },
+  failed: { kind: "down", label: "Failed" },
+  transportFailure: { kind: "down", label: "Transport failure" },
+  error: { kind: "down", label: "Rule error" },
+};
 
 export interface RunHistoryListProps {
   rows: RunHistoryRow<HealthCheckRunDetailed>[];
   selectedRunId?: string;
   onSelectRun: (props: { runId: string }) => void;
-  /** ArrowUp/ArrowDown from within the list (prev = newer, next = older). */
+  /** ArrowUp/ArrowDown or k/j from within the list (prev = newer, next = older). */
   onKeyNavigate: (props: { direction: "prev" | "next" }) => void;
+  /** The run marked for compare (`x`). */
+  markedRunId?: string;
+  /** `x` on a run: mark it for compare, or unmark it. */
+  onToggleMark?: (props: { runId: string }) => void;
+  /** `d`: toggle the diff in the detail pane. */
+  onToggleDiff?: () => void;
   loading: boolean;
   /** Dim rows while a refetch is in flight (stale-while-revalidate). */
   isStale: boolean;
@@ -52,7 +66,7 @@ function estimateRowSize({
 }): number {
   switch (item.kind) {
     case "run": {
-      return 68;
+      return 76;
     }
     case "retentionDivider": {
       return 40;
@@ -82,17 +96,22 @@ function rowKey({
 }
 
 /**
- * The master list of the run-history split view: a virtualized column of run
- * rows, ending (on the last page) with the retention divider and the
- * aggregate buckets that survive it. Run rows are keyboard-operable
- * (Enter/Space select, ArrowUp/ArrowDown walk runs); aggregate rows are
- * informational only — there is no per-run detail behind them.
+ * The master list of the run-history split view: a virtualized listbox of
+ * dense run rows (verdict, time, location, and the deciding rule of a
+ * non-passing run), ending (on the last page) with the retention divider and
+ * the aggregate buckets that survive it. Keyboard: Enter/Space select,
+ * ArrowUp/ArrowDown or k/j walk runs, x marks a run for compare, d toggles
+ * the diff. Aggregate rows are informational only: there is no per-run
+ * detail behind them.
  */
 export const RunHistoryList: React.FC<RunHistoryListProps> = ({
   rows,
   selectedRunId,
   onSelectRun,
   onKeyNavigate,
+  markedRunId,
+  onToggleMark,
+  onToggleDiff,
   loading,
   isStale,
   environmentLabels,
@@ -134,13 +153,23 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
   return (
     <div
       className={cn(isStale && "opacity-50", className)}
+      role="listbox"
+      aria-label="Runs"
+      aria-activedescendant={selectedRunId ? `run-option-${selectedRunId}` : undefined}
       onKeyDown={(event) => {
-        if (event.key === "ArrowUp") {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (event.key === "ArrowUp" || event.key === "k") {
           event.preventDefault();
           onKeyNavigate({ direction: "prev" });
-        } else if (event.key === "ArrowDown") {
+        } else if (event.key === "ArrowDown" || event.key === "j") {
           event.preventDefault();
           onKeyNavigate({ direction: "next" });
+        } else if (event.key === "x" && selectedRunId && onToggleMark) {
+          event.preventDefault();
+          onToggleMark({ runId: selectedRunId });
+        } else if (event.key === "d" && onToggleDiff) {
+          event.preventDefault();
+          onToggleDiff();
         }
       }}
     >
@@ -154,16 +183,19 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
           switch (item.kind) {
             case "run": {
               const run = item.run;
-              const kind = statusToKind({ status: run.status });
+              const verdict = VERDICT_DISPLAY[runVerdict(run)];
+              const deciding = decidingRuleText(run);
               const selected = run.id === selectedRunId;
+              const marked = run.id === markedRunId;
               // Roving tabindex: the selected run (or the first when none is
               // selected) is the list's single tab stop.
               const isTabStop = selected || (!selectedRunId && run.id === firstRunId);
               return (
                 <div
-                  role="button"
+                  id={`run-option-${run.id}`}
+                  role="option"
+                  aria-selected={selected}
                   tabIndex={isTabStop ? 0 : -1}
-                  aria-current={selected ? "true" : undefined}
                   onClick={() => onSelectRun({ runId: run.id })}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
@@ -180,21 +212,31 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                     <span
                       className={cn(
                         "absolute inset-y-0 left-0 w-1",
-                        kindStyles[kind].accent,
+                        kindStyles[verdict.kind].accent,
                       )}
                       aria-hidden
                     />
                   )}
                   <div className="flex items-center justify-between gap-2 pl-1">
-                    <HealthStatusPill
-                      status={kind}
-                      label={statusToLabel({ status: run.status })}
-                    />
+                    <span className="flex items-center gap-1.5">
+                      <HealthStatusPill status={verdict.kind} label={verdict.label} />
+                      {marked && (
+                        <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+                          <GitCompare className="h-3 w-3" aria-hidden />
+                          Marked
+                        </span>
+                      )}
+                    </span>
                     <span className="text-xs text-muted-foreground">
                       <RunTimestamp timestamp={run.timestamp} />
                     </span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1">
+                  {deciding && (
+                    <p className="mt-1 truncate pl-1 text-xs text-muted-foreground" title={deciding}>
+                      {deciding}
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-1">
                     <RunEnvironmentChip
                       environmentId={run.environmentId}
                       label={

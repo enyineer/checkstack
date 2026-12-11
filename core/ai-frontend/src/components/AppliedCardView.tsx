@@ -1,4 +1,4 @@
-import { cn, StatusPill } from "@checkstack/ui";
+import { cn, ResultValue, StatusPill } from "@checkstack/ui";
 import { CheckCircle2 } from "lucide-react";
 import type { AppliedCard } from "../lib/stream-parser";
 import { DiffView } from "./DiffView";
@@ -58,9 +58,7 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
             <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
               Result
             </p>
-            <pre className="max-h-48 overflow-auto p-2 pt-1 text-xs">
-              {JSON.stringify(card.result, null, 2)}
-            </pre>
+            <ResultValue value={card.result} label="Result" hideLabel className="m-2 mt-1" />
           </div>
         ) : null}
       </div>

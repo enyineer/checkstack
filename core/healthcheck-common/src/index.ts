@@ -10,6 +10,7 @@ export * from "./run-envelope";
 export * from "./result-viewers";
 export * from "./strategy-category";
 export * from "./slots";
+export * from "./result-viewers";
 export * from "./run-trace-ids";
 export * from "./run-queue";
 export * from "./health-window";

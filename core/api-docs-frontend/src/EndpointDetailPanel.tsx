@@ -13,19 +13,21 @@ import {
   MarkdownBlock,
   SchemaViewer,
   StatusBadge,
+  ResultValue,
+  ResultViewer,
   Textarea,
   Tabs,
   TableScroller,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
-import { extractErrorMessage, type JsonValue } from "@checkstack/common";
+import { extractErrorMessage, type JsonValue, type ResultEnvelope } from "@checkstack/common";
 import {
   buildRequestExamples,
   type Availability,
   type EndpointDetail,
 } from "@checkstack/api-docs-common";
 import { Play, TriangleAlert } from "lucide-react";
-import { formatResponseBody, parseInputText, planTryIt } from "./tryit.logic";
+import { parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./tryit.logic";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -154,9 +156,7 @@ function TryIt({
 }) {
   const confirm = useConfirm();
   const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<
-    { status: number; ms: number; body: string; truncated: boolean } | { error: string }
-  >();
+  const [result, setResult] = useState<ResultEnvelope>();
   const plan = planTryIt({ endpoint: detail, availability, inputText });
 
   const send = async () => {
@@ -167,14 +167,19 @@ function TryIt({
     try {
       const response = await fetch(plan.request.url, plan.request.init);
       const text = await response.text();
-      const formatted = formatResponseBody({ text });
-      setResult({
-        status: response.status,
-        ms: Math.round(performance.now() - started),
-        ...formatted,
-      });
+      const contentType = response.headers.get("content-type") ?? undefined;
+      setResult(
+        tryItEnvelope({
+          status: response.status,
+          statusText: response.statusText,
+          durationMs: Math.round(performance.now() - started),
+          ...(contentType ? { contentType } : {}),
+          text,
+          headers: [...response.headers.entries()],
+        }),
+      );
     } catch (error) {
-      setResult({ error: extractErrorMessage(error, "Request failed") });
+      setResult(tryItErrorEnvelope({ message: extractErrorMessage(error, "Request failed") }));
     } finally {
       setSending(false);
     }
@@ -219,23 +224,14 @@ function TryIt({
           {sending ? "Sending..." : detail.effect === "read" ? "Send request" : "Review and send"}
         </Button>
       )}
-      {result && "error" in result && (
-        <p role="alert" className="text-sm text-status-down-text">
-          {result.error}
-        </p>
-      )}
-      {result && "status" in result && (
-        <div className="space-y-1" aria-live="polite">
-          <div className="flex items-center gap-2 text-sm">
-            <StatusBadge
-              size="sm"
-              status={result.status < 400 ? "up" : "down"}
-              label={`HTTP ${result.status}`}
-            />
-            <span className="text-muted-foreground">{result.ms} ms</span>
-            {result.truncated && <Badge variant="outline">truncated</Badge>}
-          </div>
-          <CopyableValue value={result.body} label="Response" multiline />
+      {result && (
+        <div aria-live="polite">
+          <ResultViewer
+            result={result}
+            density="compact"
+            onRunAgain={() => void onClick()}
+            running={sending}
+          />
         </div>
       )}
     </Section>
@@ -380,10 +376,10 @@ export function EndpointDetailPanel({
           {detail.examples.map((example) => (
             <div key={example.title} className="space-y-1">
               <p className="text-sm font-medium">{example.title}</p>
-              <CopyableValue
-                value={JSON.stringify({ input: example.input, output: example.output }, null, 2)}
+              <ResultValue
+                value={{ input: example.input, output: example.output }}
                 label={example.title}
-                multiline
+                hideLabel
               />
             </div>
           ))}

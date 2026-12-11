@@ -30,6 +30,7 @@ import {
   type CollectorConfigEntry,
 } from "@checkstack/healthcheck-common";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { flattenAssertionSet, readAssertionSet } from "@checkstack/common";
 import type { ChartField } from "./schema-parser";
 import { extractChartFields } from "./schema-parser";
 import { useStrategySchemas } from "./useStrategySchemas";
@@ -222,8 +223,8 @@ function CollectorGroup({
     buckets: context.buckets,
     instanceKey: group.instanceKey,
     configuredKeys: configLoaded
-      ? (configEntry?.assertions ?? []).map((assertion) =>
-          computeAssertionKey({ assertion }),
+      ? flattenAssertionSet(readAssertionSet(configEntry?.assertions ?? [])).map(
+          ({ rule }) => computeAssertionKey({ assertion: rule }),
         )
       : undefined,
     labelForKey: labelForAssertionKey,

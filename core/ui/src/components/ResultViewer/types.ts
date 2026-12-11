@@ -21,6 +21,12 @@ export interface ResultCustomViewProps {
   onPick?: (pick: ResultPick) => void;
   /** Values to mark: failing / erroring (and passing) rule locations. */
   highlights: ReadonlyArray<ResultHighlight>;
+  /**
+   * The standard sections view. Render it next to a custom view that covers
+   * only part of the result (e.g. one collector of several), so nothing the
+   * standard view shows is lost.
+   */
+  standard: ReactNode;
 }
 
 /**

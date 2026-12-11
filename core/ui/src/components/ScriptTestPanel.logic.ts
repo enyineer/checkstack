@@ -1,4 +1,8 @@
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type ResultEnvelope,
+  type ResultSection,
+} from "@checkstack/common";
 
 /**
  * Pure logic for the script-test panel, extracted so it can be unit-tested
@@ -57,6 +61,37 @@ export function validateSampleContextJson(value: string): string | null {
   } catch (error) {
     return extractErrorMessage(error, "Invalid JSON");
   }
+}
+
+/**
+ * The script test as a `ResultEnvelope` for the shared `ResultViewer`:
+ * passed, or failed with the error (a timeout says so) as the summary, and
+ * the return value, stdout and stderr as sections.
+ */
+export function scriptTestEnvelope(result: ScriptTestPanelResult): ResultEnvelope {
+  const failed = isFailedResult(result);
+  const exit = result.exitCode === undefined ? "" : `, exit ${result.exitCode}`;
+  const summary = result.timedOut
+    ? `Script timed out after ${result.durationMs} ms`
+    : failed
+      ? (result.error ?? "Script failed")
+      : `Script ran in ${result.durationMs} ms${exit}`;
+  const sections: ResultSection[] = [];
+  if (result.result !== undefined) {
+    sections.push({ kind: "value", id: "return", label: "Return value", value: result.result });
+  }
+  if (result.stdout.length > 0) {
+    sections.push({ kind: "stream", id: "stdout", label: "stdout", stream: "stdout", text: result.stdout });
+  }
+  if (result.stderr.length > 0) {
+    sections.push({ kind: "stream", id: "stderr", label: "stderr", stream: "stderr", text: result.stderr });
+  }
+  return {
+    verdict: failed ? "failed" : "passed",
+    summary,
+    durationMs: result.durationMs,
+    sections,
+  };
 }
 
 /** Build the failure result the panel shows when `onRun` rejects. */

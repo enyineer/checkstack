@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState, type ReactNode } from "react";
 import type { ResultEnvelope } from "@checkstack/common";
-import { ResultViewer, ResultVerdictLine, type ResultPick } from "../src/components/ResultViewer";
+import { ResultValue, ResultViewer, ResultVerdictLine, type ResultPick } from "../src/components/ResultViewer";
 
 const meta: Meta<typeof ResultViewer> = {
   title: "Components/Data/ResultViewer",
@@ -375,6 +375,18 @@ export const VerdictLine: Story = {
     <div className="flex max-w-md flex-col gap-4">
       <ResultVerdictLine result={{ verdict: "passed", summary: "Connected", durationMs: 312 }} />
       <ResultVerdictLine result={transportFailure} />
+    </div>
+  ),
+};
+
+/** A structured value without a verdict (artifact data, log attributes, previews). */
+export const ValueOnly: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <ResultValue
+        label="Attributes"
+        value={{ service: "checkout", http: { status: 502, route: "/pay" }, retries: [1, 2], traceId: null }}
+      />
     </div>
   ),
 };

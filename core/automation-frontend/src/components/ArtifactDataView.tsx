@@ -6,6 +6,7 @@ import {
   type ArtifactDataEntry,
 } from "../pages/artifacts.logic";
 import { useEntityLinks } from "../pages/use-entity-links";
+import { ResultValue } from "@checkstack/ui";
 
 /** One field's value, with entity ids shown by name and linked when known. */
 const EntryValue: React.FC<{ entry: ArtifactDataEntry }> = ({ entry }) => {
@@ -42,7 +43,7 @@ const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
 
 /**
  * An artifact's data, readably: a label/value list (labels from the type's
- * schema titles or the field names), plus the raw JSON behind a disclosure for
+ * schema titles or the field names), plus the value tree behind a disclosure for
  * anyone who needs the exact shape (e.g. to write a template reference).
  * Carries its own opaque surface so it reads the same on any page.
  */
@@ -74,9 +75,7 @@ export const ArtifactDataView: React.FC<{
         <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
           Raw JSON
         </summary>
-        <pre className="mt-2 max-h-80 overflow-auto rounded border border-border bg-card p-2 text-xs">
-          {JSON.stringify(data, null, 2)}
-        </pre>
+        <ResultValue value={data} label="Raw JSON" hideLabel defaultRaw className="mt-2" />
       </details>
     </div>
   );

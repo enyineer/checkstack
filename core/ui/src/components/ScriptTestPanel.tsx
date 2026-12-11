@@ -1,12 +1,5 @@
 import React from "react";
-import {
-  Play,
-  ChevronDown,
-  ChevronRight,
-  CheckCircle2,
-  XCircle,
-  FlaskConical,
-} from "lucide-react";
+import { Play, ChevronDown, ChevronRight, FlaskConical } from "lucide-react";
 import { Button } from "./Button";
 import { Badge } from "./Badge";
 import { Input } from "./Input";
@@ -20,12 +13,12 @@ import {
   type ScriptTestPanelResult,
   buildSecretOverrides,
   distinctSecretNames,
-  formatReturnValue,
-  hasNoOutput,
   isFailedResult,
   rejectionResult,
+  scriptTestEnvelope,
   validateSampleContextJson,
 } from "./ScriptTestPanel.logic";
+import { ResultViewer } from "./ResultViewer";
 
 /**
  * Result of a single in-UI script test run. Plugin-agnostic shape mirroring
@@ -91,8 +84,8 @@ const DEFAULT_NOTE =
   "Runs on the central backend. Real satellite runs may differ.";
 
 /**
- * Inline script test panel: a Run button plus collapsible results
- * (return value / stdout / stderr / exit code / duration / error).
+ * Inline script test panel: a Run button plus the result in the shared
+ * `ResultViewer` (verdict, error, return value, stdout, stderr).
  *
  * Purely presentational - it owns no RPC. The owning page wires `onRun`
  * to the appropriate `testScript` mutation. Appears beneath any
@@ -113,7 +106,6 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
   // only a compact "Test script" affordance and the sample-context editor +
   // results mount on demand. A run forces it open.
   const [panelOpen, setPanelOpen] = React.useState(defaultOpen);
-  const [resultExpanded, setResultExpanded] = React.useState(true);
   const [result, setResult] = React.useState<ScriptTestPanelResult | null>(null);
   // Draft override values keyed by secret NAME. Kept client-side until an
   // explicit run; an empty draft means "use the placeholder".
@@ -136,10 +128,8 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
         }),
       });
       setResult(res);
-      setResultExpanded(true);
     } catch (error) {
       setResult(rejectionResult(error));
-      setResultExpanded(true);
     } finally {
       setRunning(false);
     }
@@ -246,94 +236,18 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
           )}
 
           {result !== null && (
-            <div className="rounded-md border border-border bg-card">
-              <button
-                type="button"
-                onClick={() => setResultExpanded((prev) => !prev)}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
-              >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  {failed ? (
-                    <XCircle className="h-4 w-4 text-destructive" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-success" />
-                  )}
-                  {failed ? "Failed" : "Success"}
-                  <Badge variant="secondary" className="font-normal">
-                    {result.durationMs}ms
-                  </Badge>
-                  {result.exitCode !== undefined && (
-                    <Badge variant="secondary" className="font-normal">
-                      exit {result.exitCode}
-                    </Badge>
-                  )}
-                </span>
-                {resultExpanded ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                )}
-              </button>
-
-              {resultExpanded && (
-                <div className="space-y-3 border-t border-border px-3 py-3">
-                  {result.error !== undefined && (
-                    <ResultBlock
-                      label="Error"
-                      tone="error"
-                      value={result.error}
-                    />
-                  )}
-                  {result.result !== undefined && (
-                    <ResultBlock
-                      label="Return value"
-                      value={formatReturnValue(result.result)}
-                    />
-                  )}
-                  {result.stdout.length > 0 && (
-                    <ResultBlock label="stdout" value={result.stdout} />
-                  )}
-                  {result.stderr.length > 0 && (
-                    <ResultBlock
-                      label="stderr"
-                      tone="error"
-                      value={result.stderr}
-                    />
-                  )}
-                  {hasNoOutput(result) && (
-                    <p className="text-xs italic text-muted-foreground">
-                      No output.
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+            <ResultViewer
+              result={scriptTestEnvelope(result)}
+              density="compact"
+              onRunAgain={() => void handleRun()}
+              running={running}
+            />
           )}
         </div>
       )}
     </div>
   );
 };
-
-const ResultBlock: React.FC<{
-  label: string;
-  value: string;
-  tone?: "error";
-}> = ({ label, value, tone }) => (
-  <div className="space-y-1">
-    <span className="text-xs font-medium text-muted-foreground">
-      {label}
-    </span>
-    <pre
-      className={cn(
-        "max-h-48 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap break-words",
-        tone === "error" && "text-destructive",
-      )}
-    >
-      {value}
-    </pre>
-  </div>
-);
 
 // ─── Context sample editor ──────────────────────────────────────────────────
 

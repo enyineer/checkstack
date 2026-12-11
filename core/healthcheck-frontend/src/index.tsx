@@ -33,6 +33,10 @@ import {
   healthcheckRoutes,
   pluginMetadata,
   HealthCheckConfigDetailsSlot,
+  ResultViewerSlot,
+  dnsRecordsViewer,
+  sqlResultGridViewer,
+  tlsCertificateChainViewer,
 } from "@checkstack/healthcheck-common";
 import {
   FIRST_STEPS_CHAPTER_ID,
@@ -179,6 +183,31 @@ export default createFrontendPlugin({
       id: "landing.failing-count",
       component: HealthCheckLandingStat,
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
+    }),
+    // Built-in custom result viewers (rank 0: a plugin may outrank them).
+    ext.slot(ResultViewerSlot, {
+      id: "result-viewer.tls-certificate-chain",
+      metadata: { viewerKind: tlsCertificateChainViewer.id, rank: 0 },
+      load: () =>
+        import("./components/result-viewers/CustomResultViewers").then((m) => ({
+          default: m.TlsCertificateChainViewer,
+        })),
+    }),
+    ext.slot(ResultViewerSlot, {
+      id: "result-viewer.dns-records",
+      metadata: { viewerKind: dnsRecordsViewer.id, rank: 0 },
+      load: () =>
+        import("./components/result-viewers/CustomResultViewers").then((m) => ({
+          default: m.DnsRecordsViewer,
+        })),
+    }),
+    ext.slot(ResultViewerSlot, {
+      id: "result-viewer.sql-result-grid",
+      metadata: { viewerKind: sqlResultGridViewer.id, rank: 0 },
+      load: () =>
+        import("./components/result-viewers/CustomResultViewers").then((m) => ({
+          default: m.SqlResultGridViewer,
+        })),
     }),
     // Status glyph before a starred / recent system in the sidebar.
     ext.slot(NavItemDecoratorSlot, {

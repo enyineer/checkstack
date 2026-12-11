@@ -13,6 +13,7 @@ import {
 import { formatDistanceToNow, format } from "date-fns";
 import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
 import { HealthStatusPill } from "./HealthStatusPill";
+import { decidingRuleText } from "./run-viewer.logic";
 import {
   statusToLabel,
   statusToKind,
@@ -268,6 +269,21 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
       },
     },
     ...idColumns,
+    // The rule (or transport error) that decided a non-passing run, when the
+    // list carries results (the manager Runs tab); blank for passing runs.
+    ...(runs.some((run) => run.result !== undefined)
+      ? [
+          {
+            id: "decidedBy",
+            header: "Decided by",
+            cellClassName: "max-w-[24rem] truncate text-xs text-muted-foreground",
+            cell: (run: HealthCheckRunDetailed) => {
+              const text = decidingRuleText(run);
+              return text ? <span title={text}>{text}</span> : undefined;
+            },
+          },
+        ]
+      : []),
     {
       id: "timestamp",
       header: "Timestamp",

@@ -4,6 +4,7 @@ import { act, fireEvent, render } from "@testing-library/react";
 import type { ResultEnvelope } from "@checkstack/common";
 import { ResultViewer } from "./ResultViewer";
 import { ResultVerdictLine } from "./Panels";
+import { ResultValue } from "./ResultValue";
 
 // happy-dom has no layout; give scroll containers a size so the virtualizer
 // mounts rows.
@@ -141,6 +142,32 @@ describe("ResultViewer", () => {
       <ResultViewer result={jsonResult} renderCustomView={({ highlights }) => <p>custom {highlights.length}</p>} />,
     );
     expect(getByText("custom 1")).toBeTruthy();
+  });
+
+  it("hands the custom view the standard sections to render beside it", () => {
+    const { getByText, getByRole } = render(
+      <ResultViewer
+        result={jsonResult}
+        renderCustomView={({ standard }) => (
+          <div>
+            <p>custom part</p>
+            {standard}
+          </div>
+        )}
+      />,
+    );
+    expect(getByText("custom part")).toBeTruthy();
+    expect(getByRole("tree", { name: "Body" })).toBeTruthy();
+  });
+
+  it("ResultValue shows a value tree without a verdict and toggles raw", () => {
+    const { getByRole, queryByRole, getByText } = render(
+      <ResultValue value={{ a: 1 }} label="Attributes" />,
+    );
+    expect(getByRole("tree", { name: "Attributes" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Raw" }));
+    expect(queryByRole("tree", { name: "Attributes" })).toBeNull();
+    expect(getByText(/"a": 1/)).toBeTruthy();
   });
 
   it("runs again with the r shortcut", () => {

@@ -131,7 +131,51 @@ Pass `compareTo` to show what changed: verdict, per-phase timing deltas, header 
 
 ## Custom views
 
-A host can supply a richer view for a known result kind (for example a collector's own viewer) through `renderCustomView`. It receives `{ mode, onPick, highlights }`. Return `undefined` to use the standard view. The call runs inside an error boundary, so a throw also falls back to the standard view. The Raw toggle always shows the standard sections.
+A host can supply a richer view for a known result kind (for example a collector's own viewer) through `renderCustomView`. It receives `{ mode, onPick, highlights, standard }`, where `standard` is the standard sections view, so a custom view can render its own part above the generic one instead of replacing it. Return `undefined` to use the standard view alone. The call runs inside an error boundary, so a throw also falls back to the standard view. The Raw toggle always shows the standard sections.
+
+```tsx
+<ResultViewer
+  result={result}
+  renderCustomView={({ standard }) => (
+    <>
+      <CertificateChain value={tlsResult} />
+      {standard}
+    </>
+  )}
+/>
+```
+
+### Collector viewers through `ResultViewerSlot`
+
+Health-check collectors name a viewer kind on their result contract (`defineCollectorResult({ viewer: tlsCertificateChainViewer })`). The kinds live in `@checkstack/healthcheck-common` (`tlsCertificateChainViewer`, `dnsRecordsViewer`, `sqlResultGridViewer`); each is typed with the result shape it reads, so a collector whose result lacks those fields cannot pick it.
+
+The frontend renders a kind through `ResultViewerSlot`. Any plugin can fill it; the filler with the highest `rank` for a `viewerKind` wins, and the first registered wins a tie. The built-in TLS, DNS and SQL viewers register at rank 0, so a plugin can replace one by registering at rank 1:
+
+```tsx
+import { ResultViewerSlot } from "@checkstack/healthcheck-common";
+
+ext.slot(ResultViewerSlot, {
+  id: "my-plugin.better-sql-grid",
+  metadata: { viewerKind: "sqlResultGrid", rank: 1 },
+  load: () => import("./BetterSqlGrid"),
+});
+```
+
+A filler receives `{ entryId, label, value, mode, onPick, failingPaths }`: `value` is the collector's result fields (the envelope's value section with the same id as the collector entry), `onPick` turns a value into a rule in pick mode, and `failingPaths` marks values a rule failed on. Parse `value` with zod: stored results are dynamic data. Captured detail such as the TLS `chain` or the SQL `rows` arrives as JSON text in an ephemeral field; read it leniently and drop entries that do not parse.
+
+In `@checkstack/healthcheck-frontend`, `useCollectorCustomView({ result, viewerKinds })` builds the `renderCustomView` for a run or a Test now result: it renders each collector's winning filler (lazy-loaded) above `standard`. The run detail and the editor's Test now both use it.
+
+## Structured values without a verdict
+
+`ResultValue` is the value tree of the viewer without a verdict: typed colors, filter, copy, keyboard navigation, virtualization and a Raw toggle. Use it for data that is not a test result, such as artifact data, log attributes, AI payloads, example responses or a usage report. It carries its own `bg-card` surface.
+
+```tsx
+import { ResultValue } from "@checkstack/ui";
+
+<ResultValue value={event.attributes} label="Attributes" hideLabel />;
+```
+
+Never hand-roll a `<pre>{JSON.stringify(...)}</pre>` block or a read-only `CodeEditor` for a result or a payload: use `ResultViewer`, `ResultVerdictLine` or `ResultValue`.
 
 ## Simple pass or fail tests
 

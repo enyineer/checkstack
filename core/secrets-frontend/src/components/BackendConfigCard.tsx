@@ -7,7 +7,7 @@ import {
   type VaultAuthMethod,
 } from "@checkstack/secrets-common";
 import {
-  StatusPill,
+  ResultVerdictLine,
   Button,
   Input,
   Label,
@@ -19,7 +19,7 @@ import {
   SelectItem,
   useEditorForm,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, simpleTestEnvelope } from "@checkstack/common";
 
 const AUTH_METHODS: { value: VaultAuthMethod; label: string }[] = [
   { value: "token", label: "Token" },
@@ -291,12 +291,13 @@ export const BackendConfigCard: React.FC<{
         >
           {test.isPending ? "Testing…" : "Test connection"}
         </Button>
-        {testResult && (
-          <StatusPill status={testResult.ok ? "up" : "down"}>
-            {testResult.message}
-          </StatusPill>
-        )}
       </div>
+      {testResult && (
+        <ResultVerdictLine
+          subject="Connection test"
+          result={simpleTestEnvelope({ success: testResult.ok, message: testResult.message })}
+        />
+      )}
 
       <p className="text-xs text-muted-foreground">
         {config?.writable === false ? (
