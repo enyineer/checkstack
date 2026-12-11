@@ -20,6 +20,19 @@ export const entityRefSchema = z.object({
 export type EntityRef = z.infer<typeof entityRefSchema>;
 
 /**
+ * A reference that must point at ONE kind: `kind` is a literal, so a manifest
+ * that writes `{ kind: Healthcheck, name: x }` where a System is expected is
+ * rejected by the schema instead of resolving to an id of the wrong kind.
+ * Use it for every reference field whose target kind is fixed.
+ */
+export function entityRefTo<K extends string>(kind: K) {
+  return z.object({
+    kind: z.literal(kind).describe(`Always ${kind}.`),
+    name: z.string().min(1).describe(`metadata.name of the ${kind}.`),
+  });
+}
+
+/**
  * Check if a value is a valid EntityRef shape (object with string `kind` and `name`).
  */
 function isEntityRef(value: unknown): value is EntityRef {

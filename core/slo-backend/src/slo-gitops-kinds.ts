@@ -10,6 +10,7 @@ import {
   BurnRateThresholdsSchema,
   sloObjectiveForm,
   sloObjectiveFormSchema,
+  sloAccess,
 } from "@checkstack/slo-common";
 import type { SloService } from "./service";
 import { sloKindDocs } from "./slo-gitops-docs";
@@ -88,6 +89,7 @@ export function buildSloKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "SLO",
     specSchema: sloSpec.specSchema,
+    readAccess: sloAccess.slo.read,
     docs: sloKindDocs,
 
     reconcile: async ({ entity, existingEntityId, context }) => {

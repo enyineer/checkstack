@@ -1245,7 +1245,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
 // ─── Tests: check-level assignment defaults ────────────────────────────────
 
 describe("GitOps: check-level assignment defaults", () => {
-  const ref = { kind: "Healthcheck", name: "db-check" };
+  const ref = { kind: "Healthcheck" as const, name: "db-check" };
 
   it("an omitted setting follows the check's defaults", () => {
     expect(gitOpsInheritedFields({ entry: { ref }, previouslyInherited: undefined })).toEqual([

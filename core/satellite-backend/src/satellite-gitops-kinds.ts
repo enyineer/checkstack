@@ -1,5 +1,8 @@
 import type { z } from "zod";
-import { CreateSatelliteSchema } from "@checkstack/satellite-common";
+import {
+  CreateSatelliteSchema,
+  satelliteAccess,
+} from "@checkstack/satellite-common";
 import {
   CHECKSTACK_API_VERSION,
   toGitOpsSpec,
@@ -47,6 +50,7 @@ export function buildSatelliteKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Satellite",
     specSchema: satelliteSpecSchema,
+    readAccess: satelliteAccess.satellite.read,
     docs: satelliteKindDocs,
 
     reconcile: async ({

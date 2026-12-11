@@ -7,7 +7,7 @@ import type {
 } from "@checkstack/gitops-common";
 import {
   CHECKSTACK_API_VERSION,
-  entityRefSchema,
+  entityRefTo,
   toGitOpsSpec,
   readLenient,
   readLenientArray,
@@ -22,6 +22,7 @@ import {
   CollectorAssertionsSchema,
   CollectorConfigEntrySchema,
   CreateHealthCheckConfigurationSchema,
+  healthCheckAccess,
   NotificationPolicySchema,
   RecoverySecondsSchema,
   type InheritableAssignmentField,
@@ -190,7 +191,7 @@ type HealthcheckSpec = z.input<typeof healthcheckSpecSchema>;
 const systemHealthcheckExtensionSchema = z
   .array(
     z.object({
-      ref: entityRefSchema.describe(
+      ref: entityRefTo("Healthcheck").describe(
         "The Healthcheck to assign: { kind: Healthcheck, name: <metadata.name> }.",
       ),
       degradedThreshold: z
@@ -294,6 +295,7 @@ export function buildHealthcheckKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Healthcheck",
     specSchema: healthcheckSpecSchema,
+    readAccess: healthCheckAccess.configuration.read,
     docs: healthcheckKindDocs,
 
     // The same deep check the editor and a sync run: the strategy and every

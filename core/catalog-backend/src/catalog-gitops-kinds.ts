@@ -3,11 +3,12 @@ import {
   CreateEnvironmentSchema,
   CreateGroupInputSchema,
   CreateSystemInputSchema,
+  catalogAccess,
 } from "@checkstack/catalog-common";
 import {
   CHECKSTACK_API_VERSION,
   toGitOpsSpec,
-  entityRefSchema,
+  entityRefTo,
   type EntityKindDefinition,
   type EntityKindExtensionDefinition,
   type KindDocs,
@@ -26,7 +27,7 @@ const FIELDS_DESCRIPTION =
 
 const entityRefsSchema = (target: string) =>
   z
-    .array(entityRefSchema)
+    .array(entityRefTo(target))
     .optional()
     .describe(
       `References to ${target} objects, each as { kind: ${target}, name: <metadata.name> }.`,
@@ -34,7 +35,7 @@ const entityRefsSchema = (target: string) =>
 
 type StaticKind<TSpec> = Pick<
   EntityKindDefinition<TSpec>,
-  "apiVersion" | "kind" | "specSchema" | "docs"
+  "apiVersion" | "kind" | "specSchema" | "docs" | "readAccess"
 >;
 
 type StaticExtension<TSpec> = Pick<
@@ -160,6 +161,7 @@ export const systemKindStatic: StaticKind<z.infer<typeof systemSpecSchema>> = {
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "System",
   specSchema: systemSpecSchema,
+  readAccess: catalogAccess.system.read,
   docs: systemDocs,
 };
 
@@ -243,6 +245,7 @@ const groupSpecSchema = groupSpec.specSchema;
 export const groupKindStatic: StaticKind<z.infer<typeof groupSpecSchema>> = {
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Group",
+  readAccess: catalogAccess.group.read,
   specSchema: groupSpecSchema,
   docs: {
     summary: "A group: a named collection of systems, such as a team or a product area.",
@@ -299,6 +302,7 @@ export const environmentKindStatic: StaticKind<
 > = {
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Environment",
+  readAccess: catalogAccess.environment.read,
   specSchema: environmentSpecSchema,
   docs: {
     summary:

@@ -7,6 +7,7 @@ export {
 } from "./entity-envelope";
 export {
   entityRefSchema,
+  entityRefTo,
   extractEntityRefs,
   extractEntityRefsWithPaths,
   type EntityRef,

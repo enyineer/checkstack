@@ -479,6 +479,7 @@ export default createBackendPlugin({
           apiVersion: CHECKSTACK_API_VERSION,
           kind: "Automation",
           specSchema: automationSpec.specSchema,
+          readAccess: automationAccess.read,
           docs: automationKindDocs,
           reconcile: async ({ entity, existingEntityId, context }) => {
             return reconcileAutomation(typedDb, {
