@@ -14,7 +14,28 @@
       "path": "../../core/common"
     },
     {
+      "path": "../../core/drizzle-helper"
+    },
+    {
+      "path": "../../core/integration-common"
+    },
+    {
+      "path": "../../core/notification-backend"
+    },
+    {
+      "path": "../../core/notification-common"
+    },
+    {
+      "path": "../../core/problems-backend"
+    },
+    {
+      "path": "../../core/problems-common"
+    },
+    {
       "path": "../../core/test-utils-backend"
+    },
+    {
+      "path": "../integration-webhook-common"
     }
   ]
 }

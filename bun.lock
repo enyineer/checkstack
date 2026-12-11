@@ -4038,13 +4038,59 @@
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/integration-common": "workspace:*",
+        "@checkstack/integration-webhook-common": "workspace:*",
+        "@checkstack/notification-backend": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
+        "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.0.0",
+      },
+    },
+    "plugins/integration-webhook-common": {
+      "name": "@checkstack/integration-webhook-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/integration-common": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
+    "plugins/integration-webhook-frontend": {
+      "name": "@checkstack/integration-webhook-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/automation-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/integration-webhook-common": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
+        "@checkstack/problems-frontend": "workspace:*",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
     },
@@ -4670,6 +4716,10 @@
     "@checkstack/integration-webex-backend": ["@checkstack/integration-webex-backend@workspace:plugins/integration-webex-backend"],
 
     "@checkstack/integration-webhook-backend": ["@checkstack/integration-webhook-backend@workspace:plugins/integration-webhook-backend"],
+
+    "@checkstack/integration-webhook-common": ["@checkstack/integration-webhook-common@workspace:plugins/integration-webhook-common"],
+
+    "@checkstack/integration-webhook-frontend": ["@checkstack/integration-webhook-frontend@workspace:plugins/integration-webhook-frontend"],
 
     "@checkstack/k8s-events-backend": ["@checkstack/k8s-events-backend@workspace:plugins/k8s-events-backend"],
 

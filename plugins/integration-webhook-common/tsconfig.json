@@ -1,0 +1,20 @@
+{
+  "extends": "@checkstack/tsconfig/common.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/integration-common"
+    },
+    {
+      "path": "../../core/notification-common"
+    },
+    {
+      "path": "../../core/problems-common"
+    }
+  ]
+}
