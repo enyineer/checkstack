@@ -10,6 +10,8 @@ import {
   isRoutePlacement,
   mountViolation,
   resolveText,
+  SETTINGS_GROUP_META,
+  SETTINGS_ROOT_PATH,
 } from "@checkstack/common";
 import type { FrontendPlugin } from "./plugin";
 import {
@@ -36,7 +38,8 @@ export type IaGapKind =
   | "invalid-mount"
   | "orphan-config-path"
   | "not-sentence-case"
-  | "empty-label";
+  | "empty-label"
+  | "settings-page-not-descriptor";
 
 export interface IaGap {
   kind: IaGapKind;
@@ -83,6 +86,16 @@ export function isSentenceCase({
     if (allowed.has(word)) return true;
     return word.length > 1 && word === word.toUpperCase();
   });
+}
+
+/** The IA nodes of the three settings sections (Personal, Organization, Platform). */
+const SETTINGS_NODES: ReadonlySet<string> = new Set(
+  Object.values(SETTINGS_GROUP_META).map((meta) => meta.iaNode),
+);
+
+/** Routes synthesized from a settings descriptor are mounted under `/settings`. */
+function isUnderSettingsRoot(path: string): boolean {
+  return path === SETTINGS_ROOT_PATH || path.startsWith(`${SETTINGS_ROOT_PATH}/`);
 }
 
 function firstSegment(path: string): string {
@@ -134,6 +147,18 @@ function auditRoutePlacement({
         message: `route "${route.id}" label "${label}" is not sentence case`,
       });
     }
+  }
+  if (
+    isNodePlacement(ia) &&
+    ia.listed !== false &&
+    SETTINGS_NODES.has(ia.parent) &&
+    !isUnderSettingsRoot(route.fullPath)
+  ) {
+    gaps.push({
+      ...base,
+      kind: "settings-page-not-descriptor",
+      message: `route "${route.id}" is listed under settings node "${ia.parent}" as a hand-written route; a settings page is declared once with defineSettingsPage (routes from settingsRouteMap), or the page belongs under a non-settings IA node`,
+    });
   }
   const violation = mountViolation({
     pluginId: route.pluginId,

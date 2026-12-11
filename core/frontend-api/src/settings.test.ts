@@ -46,6 +46,26 @@ describe("plugin registry settings", () => {
     expect(pluginRegistry.getSettings()).toBe(settings);
   });
 
+  it("picks up a settings page registered at runtime (a Plugin Manager install)", () => {
+    // The settings shell reads pages through `useRegisteredSettings`, a
+    // `useSyncExternalStore` over this subscribe/getSettings pair: a plugin
+    // registered after the app booted must notify and appear.
+    const before = pluginRegistry.getSettings();
+    let notified = 0;
+    const unsubscribe = pluginRegistry.subscribe(() => {
+      notified += 1;
+    });
+    pluginRegistry.register({
+      metadata: definePluginMetadata({ pluginId: "alpha" }),
+      settings: { pages: [{ descriptor: page, load, sectionLayout: "tabs" }] },
+    });
+    unsubscribe();
+    expect(notified).toBeGreaterThan(0);
+    const after = pluginRegistry.getSettings();
+    expect(after).not.toBe(before);
+    expect(after.pages.map((p) => p.descriptor.id)).toEqual(["alpha-page"]);
+  });
+
   it("rejects a page owned by another plugin", () => {
     expect(() =>
       pluginRegistry.register({

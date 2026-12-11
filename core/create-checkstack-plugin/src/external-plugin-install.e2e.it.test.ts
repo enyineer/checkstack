@@ -456,12 +456,13 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       });
       expect(apiOk, `plugin backend API never returned 200.\n${instanceLog}`).toBe(true);
 
-      // --- (frontend) the plugin's settings entry + route + page render ---
-      // The scaffold places its page under Settings > Platform, so the
-      // settings nav lists it after a runtime install, like a build-time one.
-      await page.goto("/settings");
-      const settingsNav = page.getByRole("navigation", { name: "Settings sections" });
-      const widgetEntry = settingsNav.getByRole("link", { name: "Widget", exact: true });
+      // --- (frontend) the plugin's landing card + route + page render ---
+      // The scaffold places its page under Explore, so the Explore landing
+      // shows its card after a runtime install, like a build-time plugin's.
+      await page.goto("/explore");
+      const widgetEntry = page
+        .getByRole("main")
+        .getByRole("link", { name: "Widget", exact: true });
       await expect(widgetEntry).toBeVisible({ timeout: 30_000 });
       await widgetEntry.click();
       await expect(page).toHaveURL(/\/widget/, { timeout: 15_000 });

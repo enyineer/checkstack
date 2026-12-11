@@ -39,7 +39,7 @@ import { createRoutes, IaNodes } from "@checkstack/common";
 export const myPluginRoutes = createRoutes("my-plugin", {
   home: {
     path: "/",
-    ia: { parent: IaNodes.settingsPlatform, label: "My plugin", icon: "Boxes" },
+    ia: { parent: IaNodes.explore, label: "My plugin", icon: "Boxes" },
   },
   detail: {
     path: "/item/:itemId",
@@ -48,7 +48,7 @@ export const myPluginRoutes = createRoutes("my-plugin", {
 });
 ```
 
-Pick the parent node by what the user does on the page (see [Information architecture](/checkstack/developer-guide/frontend/information-architecture/)). Most third-party plugins belong in `settingsPlatform` or `settingsOrganization`. Use `parentRoute` (a key of the same `createRoutes` call) for detail, create and edit pages, and `{ exempt: "public", reason: "..." }` only for anonymous pages.
+Pick the parent node by what the user does on the page (see [Information architecture](/checkstack/developer-guide/frontend/information-architecture/)). A feature page goes under a feature node (`explore`, `monitors`, ...). A configuration page is a settings page: declare it with `defineSettingsPage` (Personal when every signed-in user may open it, Organization or Platform when a manage rule gates it) and derive its routes with `settingsRouteMap`, never a listed route under a settings node (`bun run check:ia` rejects that). Use `parentRoute` (a key of the same `createRoutes` call) for detail, create and edit pages, and `{ exempt: "public", reason: "..." }` only for anonymous pages.
 
 Keep your plugin's default mount. Reserved nouns are for core plugins only, and `createRoutes` throws if you claim one.
 

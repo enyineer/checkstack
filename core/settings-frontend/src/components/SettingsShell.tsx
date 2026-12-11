@@ -173,11 +173,7 @@ export function SettingsShell({
         className="flex shrink-0 flex-col gap-4 md:w-56"
       >
         <SettingsSearch pages={model.visiblePages} />
-        <SettingsNav
-          pages={model.visiblePages}
-          links={model.visibleLinks}
-          activePageId={activePageId}
-        />
+        <SettingsNav pages={model.visiblePages} activePageId={activePageId} />
         <Link
           to={resolveRoute(aboutRoutes.routes.page)}
           className={cn(

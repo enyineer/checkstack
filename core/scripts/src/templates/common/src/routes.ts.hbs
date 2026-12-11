@@ -11,14 +11,21 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * `bun run check:ia` fails CI on a route without it. Routes mount at
  * `/{{pluginBaseName}}`; only core plugins may mount at a flat noun.
  *
+ * The sample page lists the plugin's own items (a feature page, not
+ * configuration), so it sits under a feature node of the sidebar: its card
+ * shows on that node's landing page (`/explore`). Pick the node by what the
+ * user does on the page.
+ *
  * A configuration page is NOT a route spec: declare a settings page
  * (`defineSettingsPage`) and derive its routes with `settingsRouteMap`.
+ * `bun run check:ia` (and `checkstack-scripts doctor`) reject a listed route under a
+ * settings node.
  */
 export const {{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", {
   home: {
     path: "/",
     ia: {
-      parent: IaNodes.settingsPlatform,
+      parent: IaNodes.explore,
       label: "{{pluginTitle}}",
       // A listed page names its sidebar icon (any Lucide icon name).
       icon: "Boxes",

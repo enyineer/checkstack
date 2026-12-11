@@ -3,7 +3,6 @@ import {
   defineSettingsPage,
   defineSettingsSection,
   filterVisibleSettings,
-  IaNodes,
   type GatePrincipal,
   type SettingsSearchEntry,
 } from "@checkstack/common";
@@ -18,7 +17,6 @@ import {
   parseSettingsPath,
   resolveRegisteredPages,
   resolveSettingsLocation,
-  settingsRouteLinks,
 } from "./settings-route.logic";
 
 const ADMIN_RULE = {
@@ -234,62 +232,6 @@ describe("groupSettingsPages / firstSettingsPath", () => {
 
   it("returns undefined when nothing is visible", () => {
     expect(firstSettingsPath({ pages: [] })).toBeUndefined();
-  });
-});
-
-describe("settingsRouteLinks", () => {
-  // A third-party plugin page placed under Settings > Platform by its route's
-  // `ia.parent` (what the plugin scaffold generates), not by a descriptor.
-  const widgetRoute = {
-    id: "widget.home",
-    path: "/widget",
-    nav: {
-      group: IaNodes.settingsPlatform,
-      label: "Widget",
-      order: 0,
-      icon: "Boxes" as const,
-      gate: { anyRule: [ADMIN_RULE] },
-    },
-  };
-  const descriptorRoute = {
-    id: "queue.page",
-    path: "/settings/queue-and-cache",
-    nav: { ...widgetRoute.nav, label: "Queue and cache" },
-  };
-  const explore = {
-    id: "logs.home",
-    path: "/logs",
-    nav: { ...widgetRoute.nav, group: IaNodes.explore, label: "Logs" },
-  };
-  const unlisted = { id: "widget.detail", path: "/widget/:id", nav: undefined };
-
-  it("lists a route under a settings section in that section, linking to its own path", () => {
-    // Regression: a runtime-installed plugin's page under Settings > Platform
-    // had no entry anywhere: the settings nav listed descriptors only.
-    const links = settingsRouteLinks({
-      routes: [widgetRoute, descriptorRoute, explore, unlisted],
-      principal: admin,
-    });
-    expect(links).toEqual([
-      {
-        id: "widget.home",
-        group: "platform",
-        label: "Widget",
-        icon: "Boxes",
-        order: 0,
-        path: "/widget",
-      },
-    ]);
-    const groups = groupSettingsPages({ pages: [], links });
-    expect(groups.map((g) => [g.group, g.links.map((l) => l.id)])).toEqual([
-      ["platform", ["widget.home"]],
-    ]);
-  });
-
-  it("drops a route the caller may not open", () => {
-    expect(
-      settingsRouteLinks({ routes: [widgetRoute], principal: member }),
-    ).toEqual([]);
   });
 });
 
