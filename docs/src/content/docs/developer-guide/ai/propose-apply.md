@@ -100,21 +100,22 @@ So an agent setting up several checks with custom thresholds needs one `healthch
   "assignToSystemId": "<system uuid>",
   "stateThresholds": {
     "mode": "consecutive",
-    "healthy": { "minSuccessCount": 1 },
     "degraded": { "minFailureCount": 2 },
     "unhealthy": { "minFailureCount": 3 }
   },
+  "recoverySeconds": 600,
   "notificationPolicy": { "suppressDeEscalations": true }
 }
 ```
 
 The `dryRun` validates these options together with the configuration and reports every issue at once, each with a path and a fix:
 
-- `stateThresholds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
+- `stateThresholds`, `recoverySeconds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
 - A malformed shape (unknown `mode`, a count below 1, a `windowSize` outside 3-100) is rejected with the field path.
+- A `recoverySeconds` outside 60 (1 minute) to 86400 (24 hours) is rejected. Omit it for Automatic (about two runs, between 2 and 30 minutes).
 - A threshold that can never be reached is rejected: `degraded.minFailureCount` above `unhealthy.minFailureCount`, or a `window` mode failure count above `windowSize`.
 
-The confirm card lists the target system, the thresholds and the notification policy (or `default` when omitted), and the summary describes them in plain words.
+The confirm card lists the target system, the thresholds, the recovery time and the notification policy (or `default` when omitted), and the summary describes them in plain words.
 
 ## Full CRUD: update and delete tools
 

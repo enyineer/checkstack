@@ -182,11 +182,27 @@ A single failed run does not immediately mark a system unhealthy. Checkstack use
 
 | State | Default rule |
 |-------|---------------|
-| healthy | Becomes healthy after 1 consecutive success. |
 | degraded | Becomes degraded after 2 consecutive failures. |
 | unhealthy | Becomes unhealthy after 5 consecutive failures. |
+| healthy | Becomes healthy again with the first passing run. |
 
 You can override thresholds per (system, check) pair if a specific assignment is more or less sensitive than the default. A "window-based" threshold mode is also available, for cases where you want to react to "X failures in the last N runs" rather than "X consecutive failures".
+
+### Problems and recovery time
+
+When a check becomes degraded or unhealthy on a system, Checkstack opens a [problem](/checkstack/user-guide/concepts/problems/): one per check, system and environment. A run without an environment (a system that has none, or an assignment that opted out of fan-out) gets its own problem; the system's worst-of rollup never opens one. Every notification about the failure links to the problem's page, which shows the failing run, each collector's error and failed assertions, then (when it opened) next to now.
+
+The **recovery time** decides when the problem is over. When the check passes again the problem is recovering; it closes, and followers get one "recovered" message, once the check stayed healthy for the recovery time. A failure inside that time continues the same problem and sends nothing, so a flaky check does not page you on every flip.
+
+| Recovery time | Value |
+|---------------|-------|
+| Automatic (default) | Twice the check interval, between 2 and 30 minutes. A check every minute closes 2 minutes after it passes again; a check every 5 minutes after 10. |
+| Custom | 1 minute to 24 hours. |
+
+Set it per assignment under **Thresholds > Recovery time** in the health check editor, with `recoverySeconds` in GitOps, or ask the assistant. A check that keeps failing and recovering within an hour is marked **Flapping**: you get one "flapping" message and then nothing until it stayed healthy (see [Problems](/checkstack/user-guide/concepts/problems/#how-a-problem-lives)).
+
+> [!NOTE]
+> Older releases had a "healthy after N successes" threshold that was never applied. Upgrading turns an assignment's N into a recovery time of N - 1 intervals (clamped to 1 minute .. 24 hours); the default N = 1 stays Automatic.
 
 > [!IMPORTANT]
 > Thresholds apply to state transitions, not to the underlying runs. Every run is still stored, so latency charts and detailed history are unaffected by debouncing.
@@ -354,13 +370,13 @@ A simplified view of one run:
                           [state evaluator] applies thresholds
                                        |
                                        v
-                       state transition? -> notify followers
+                    non-healthy? -> report the check's problem
                                        |
                                        v
                           [aggregation] rolls into hourly bucket
 ```
 
-The notification step honours [Incident](/checkstack/user-guide/concepts/incidents/) and [Maintenance](/checkstack/user-guide/concepts/maintenances/) silencing for affected systems, so an already-reported outage does not flood the chat.
+The [problems](/checkstack/user-guide/concepts/problems/) platform decides which messages are due (opened, escalated, flapping, recovered) and sends each once, linking to the problem page. Maintenance windows and incident suppression mute problems there, so a problem that opened while muted stays silent for its whole life, including its recovery.
 
 ## UI tour
 

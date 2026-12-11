@@ -40,6 +40,14 @@ Every notification about a problem links to its page, `/problems/<id>`. It shows
 - **Linked**: objects linked to it, such as an incident.
 - **Earlier occurrences**: earlier problems of the same thing.
 
+## On the system page
+
+A system's **Problems** tab lists what is failing on it right now (open, recovering and flapping problems of every kind you can read) and follows the environment picker. The tab shows only while something is open; its red badge counts the problems.
+
+## Health check problems
+
+A failing health check opens one problem per check, system and environment, after its failure thresholds are reached. Its page shows the failing run, each collector's error and failed assertions, when it opened next to now. The recovery time is set per assignment (Automatic is twice the check interval, between 2 and 30 minutes). See [health checks](/checkstack/user-guide/concepts/health-checks/#problems-and-recovery-time).
+
 ## Retention
 
 Closed problems are kept for 180 days by default. An admin changes this under **Settings > Platform > Problems**. Open, recovering and flapping problems are never deleted. Deleting a system deletes its problems.
