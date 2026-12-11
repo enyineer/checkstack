@@ -1455,6 +1455,23 @@ export const authContract = {
     )
     .output(z.array(z.string())),
 
+  listUsersWithAccessRule: proc({
+    docs: {
+      summary: "List the users whose roles grant an access rule (service only)",
+      description: "Service-to-service helper, for example to notify the holders of an admin rule about a platform problem without a follow. Team grants do not count; at most `limit` user ids.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        accessRule: ResourceIdSchema,
+        limit: z.number().int().min(1).max(1000).default(500),
+      }),
+    )
+    .output(z.array(z.string())),
+
   /**
    * Roles the 1.0 conversion replaced by another role (the uncustomized "users"
    * role became Viewer). Plugins that store role ids in their own tables (a

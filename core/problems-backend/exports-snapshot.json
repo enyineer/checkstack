@@ -1,0 +1,23 @@
+{
+  "package": "@checkstack/problems-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ProblemKindHandle": "interface",
+      "ProblemKindRegistration": "interface",
+      "ProblemLinkEvent": "interface",
+      "ProblemLinkHandle": "interface",
+      "ProblemLinkTypeRegistration": "interface",
+      "ProblemMuteHandle": "interface",
+      "ProblemMuteSource": "interface",
+      "ProblemNotifyContext": "interface",
+      "ProblemReportInput": "interface",
+      "ProblemReportResult": "interface",
+      "ProblemSnapshot": "interface",
+      "ProblemsExtensionPoint": "interface",
+      "default": "const",
+      "problemsExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

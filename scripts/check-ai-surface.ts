@@ -101,6 +101,8 @@ import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-
 import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
 import { pluginMetadata as triageMetadata } from "../core/triage-common/src/plugin-metadata.ts";
 import { buildTriageGuidance } from "../core/triage-backend/src/guidance.ts";
+import { pluginMetadata as problemsMetadata } from "../core/problems-common/src/plugin-metadata.ts";
+import { buildProblemsGuidance } from "../core/problems-backend/src/guidance.ts";
 import { pluginMetadata as notificationMetadata } from "../core/notification-common/src/plugin-metadata.ts";
 import { buildNotificationGuidance } from "../core/notification-backend/src/guidance.ts";
 import { pluginMetadata as navigationMetadata } from "../core/navigation-common/src/plugin-metadata.ts";
@@ -186,6 +188,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "dashboards-backend",
   "metricstream-backend",
   "triage-backend",
+  "problems-backend",
   "notification-backend",
   "navigation-backend",
   "anomaly-backend",
@@ -351,6 +354,7 @@ function registerHandAuthored({
     [buildMetricstreamGuidance(), metricstreamMetadata],
     [buildLogstreamGuidance(), logstreamMetadata],
     [buildTriageGuidance(), triageMetadata],
+    [buildProblemsGuidance(), problemsMetadata],
     [buildNotificationGuidance(), notificationMetadata],
     [buildNavigationGuidance(), navigationMetadata],
     [buildAuthGuidance(), authMetadata],

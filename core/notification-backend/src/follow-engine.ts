@@ -13,7 +13,9 @@ import {
   type FollowRef,
   type FollowSetting,
   type FollowState,
+  type FollowStateItem,
   type FollowSubject,
+  type FollowDecision,
 } from "@checkstack/notification-common";
 import * as schema from "./schema";
 import type {
@@ -150,6 +152,8 @@ export async function loadFollowSettings({
       mode: row.mode,
       alertTypeIds: row.alertTypeIds,
       minImportance: row.minImportance,
+      environmentIds: row.environmentIds,
+      includeUnscoped: row.includeUnscoped,
     });
     byUser.set(row.userId, map);
   }
@@ -166,13 +170,22 @@ export async function resolveFollowRecipients({
   alertTypeId,
   about,
   importance,
+  environmentId = null,
   excludeUserIds,
+  defaultUserIds,
 }: {
   db: Db;
   alertTypeId: string;
   about: readonly FollowSubject[];
   importance: FollowImportance;
+  /** The notification's environment; null (default) = not tied to one. */
+  environmentId?: string | null;
   excludeUserIds?: readonly string[];
+  /**
+   * Users reached even without a follow: delivered when NO setting of theirs
+   * covers the notification on any path (a mute or narrower floor still wins).
+   */
+  defaultUserIds?: readonly string[];
 }): Promise<Map<string, FollowSubject[]>> {
   const subjects: FollowSubject[] = about.length > 0 ? [...about] : [FOLLOW_EVERYTHING];
   const graph = await loadFollowGraph({ db, subjects });
@@ -180,18 +193,27 @@ export async function resolveFollowRecipients({
   const settings = await loadFollowSettings({ db, nodes });
   const excluded = new Set(excludeUserIds);
   const recipients = new Map<string, FollowSubject[]>();
-  for (const [userId, userSettings] of settings) {
+  const empty = new Map<string, FollowSetting>();
+  const users = new Set([...settings.keys(), ...(defaultUserIds ?? [])]);
+  const defaults = new Set(defaultUserIds);
+  for (const userId of users) {
     if (excluded.has(userId)) continue;
-    const via = subjects.filter(
-      (subject) =>
-        decideFollow({
-          subject,
-          graph,
-          settingOf: (ref) => userSettings.get(refKey(ref)),
-          alertTypeId,
-          importance,
-        }).result === "deliver",
-    );
+    const userSettings = settings.get(userId) ?? empty;
+    const decisions = subjects.map((subject) => ({
+      subject,
+      result: decideFollow({
+        subject,
+        graph,
+        settingOf: (ref) => userSettings.get(refKey(ref)),
+        alertTypeId,
+        importance,
+        environmentId,
+      }).result,
+    }));
+    let via = decisions.filter((d) => d.result === "deliver").map((d) => d.subject);
+    if (via.length === 0 && defaults.has(userId) && decisions.every((d) => d.result === "none")) {
+      via = [...subjects];
+    }
     if (via.length > 0) recipients.set(userId, via);
   }
   return recipients;
@@ -233,7 +255,7 @@ export async function computeFollowStates({
 }: {
   db: Db;
   userId: string;
-  items: readonly FollowSubject[];
+  items: readonly FollowStateItem[];
   alertTypes: readonly AlertTypeSummary[];
 }): Promise<FollowState[]> {
   if (items.length === 0) return [];
@@ -248,38 +270,77 @@ export async function computeFollowStates({
     const applicable = alertTypes.filter(
       (t) => isEverything(item) || t.followableOn.includes(item.targetTypeId),
     );
+    const own = refKey(item);
+    const statesFor = ({
+      settingOf,
+      environmentId,
+    }: {
+      settingOf: (ref: FollowRef) => FollowSetting | undefined;
+      environmentId?: string | null;
+    }) =>
+      applicable.map((type) =>
+        toAlertTypeState({
+          item,
+          alertTypeId: type.alertTypeId,
+          labels,
+          decision: decideFollow({
+            subject: item,
+            graph,
+            settingOf,
+            alertTypeId: type.alertTypeId,
+            ...(environmentId === undefined ? {} : { environmentId }),
+          }),
+        }),
+      );
+    const environmentIds = item.environmentIds;
     return {
       targetTypeId: item.targetTypeId,
       resourceKey: item.resourceKey,
-      direct: settings.get(refKey(item)) ?? null,
-      alertTypes: applicable.map((type) => {
-        const decision = decideFollow({
-          subject: item,
-          graph,
-          settingOf: (ref) => settings.get(refKey(ref)),
-          alertTypeId: type.alertTypeId,
-        });
-        if (decision.result === "none") {
-          return { alertTypeId: type.alertTypeId, state: "off" as const };
-        }
-        const state =
-          decision.result === "deliver" ? ("following" as const) : ("muted" as const);
-        const sameNode = refKey(decision.at) === refKey(item);
-        return {
-          alertTypeId: type.alertTypeId,
-          state,
-          ...(sameNode
-            ? {}
-            : {
-                via: {
-                  ...decision.at,
-                  label: labels.get(refKey(decision.at)) ?? decision.at.resourceKey,
-                },
+      direct: settings.get(own) ?? null,
+      alertTypes: statesFor({ settingOf: (ref) => settings.get(refKey(ref)) }),
+      ...(environmentIds && environmentIds.length > 0
+        ? {
+            // What reaches the user from BROADER follows, per environment
+            // (their own setting here ignored): "still reaches you through X".
+            inheritedByEnvironment: [...environmentIds, null].map((environmentId) => ({
+              environmentId,
+              alertTypes: statesFor({
+                settingOf: (ref) => (refKey(ref) === own ? undefined : settings.get(refKey(ref))),
+                environmentId,
               }),
-        };
-      }),
+            })),
+          }
+        : {}),
     };
   });
+}
+
+function toAlertTypeState({
+  item,
+  alertTypeId,
+  decision,
+  labels,
+}: {
+  item: FollowRef;
+  alertTypeId: string;
+  decision: FollowDecision;
+  labels: ReadonlyMap<string, string>;
+}): FollowState["alertTypes"][number] {
+  if (decision.result === "none") return { alertTypeId, state: "off" };
+  const state = decision.result === "deliver" ? "following" : "muted";
+  const sameNode = refKey(decision.at) === refKey(item);
+  return {
+    alertTypeId,
+    state,
+    ...(sameNode
+      ? {}
+      : {
+          via: {
+            ...decision.at,
+            label: labels.get(refKey(decision.at)) ?? decision.at.resourceKey,
+          },
+        }),
+  };
 }
 
 /**

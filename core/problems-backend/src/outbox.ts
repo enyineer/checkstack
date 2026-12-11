@@ -1,0 +1,248 @@
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  gateRules,
+  type ProblemEventType,
+  type ProblemMessage,
+} from "@checkstack/problems-common";
+import * as schema from "./schema";
+import type { ProblemsDb } from "./store";
+import { rowToSnapshot } from "./store";
+import { flapSummary } from "./lifecycle";
+import type { ProblemsRegistry } from "./registry";
+
+/** A claimed outbox row. */
+export interface ClaimedOutboxRow {
+  id: number;
+  problemId: string;
+  seq: number;
+  eventType: ProblemEventType;
+  message: ProblemMessage | null;
+  attempts: number;
+}
+
+/** After this many failed attempts a row is given up (stamped with its error). */
+export const MAX_OUTBOX_ATTEMPTS = 10;
+
+/** The idempotency key of one outbox row (stable across retries and pods). */
+export function outboxIdempotencyKey({ problemId, seq }: { problemId: string; seq: number }): string {
+  return `problem:${problemId}:${seq}`;
+}
+
+export function createOutboxStore({ db }: { db: ProblemsDb }) {
+  const o = schema.problemOutbox;
+  return {
+    /**
+     * Claim due rows with `FOR UPDATE SKIP LOCKED` and a lease: concurrent
+     * dispatchers (any pod) never take the same row, and a row whose holder
+     * crashed is taken again once its lease expired. Only the OLDEST pending
+     * row of each problem is claimable, so one problem's messages go out in
+     * order.
+     */
+    async claim({
+      now,
+      leaseMs,
+      limit,
+    }: {
+      now: Date;
+      leaseMs: number;
+      limit: number;
+    }): Promise<ClaimedOutboxRow[]> {
+      const earlier = sql`
+        NOT EXISTS (
+                SELECT 1 FROM ${o} AS prior
+                WHERE prior.problem_id = ${o.problemId}
+                  AND prior.dispatched_at IS NULL
+                  AND prior.seq < ${o.seq}
+              )
+      `;
+      const due = db
+        .select({ id: o.id })
+        .from(o)
+        .where(
+          and(
+            isNull(o.dispatchedAt),
+            or(isNull(o.claimedUntil), lt(o.claimedUntil, now)),
+            earlier,
+          ),
+        )
+        .orderBy(asc(o.id))
+        .limit(limit)
+        .for("update", { skipLocked: true });
+      const rows = await db
+        .update(o)
+        .set({
+          claimedUntil: new Date(now.getTime() + leaseMs),
+          attempts: sql`${o.attempts} + 1`,
+        })
+        .where(inArray(o.id, due))
+        .returning();
+      return rows
+        .map((row) => ({
+          id: row.id,
+          problemId: row.problemId,
+          seq: row.seq,
+          eventType: row.eventType,
+          message: row.message,
+          attempts: row.attempts,
+        }))
+        .toSorted((a, b) => a.id - b.id);
+    },
+
+    async markDispatched({ id, now }: { id: number; now: Date }): Promise<void> {
+      await db
+        .update(o)
+        .set({ dispatchedAt: now, claimedUntil: null, lastError: null })
+        .where(eq(o.id, id));
+    },
+
+    /** Release a failed row for a later retry (or give it up after too many attempts). */
+    async markFailed({
+      id,
+      attempts,
+      error,
+      now,
+    }: {
+      id: number;
+      attempts: number;
+      error: string;
+      now: Date;
+    }): Promise<void> {
+      const giveUp = attempts >= MAX_OUTBOX_ATTEMPTS;
+      const backoffMs = Math.min(15 * 60_000, 2 ** attempts * 1000);
+      await db
+        .update(o)
+        .set({
+          lastError: error.slice(0, 2000),
+          claimedUntil: giveUp ? null : new Date(now.getTime() + backoffMs),
+          ...(giveUp ? { dispatchedAt: now } : {}),
+        })
+        .where(eq(o.id, id));
+    },
+
+    async pendingCount(): Promise<number> {
+      const rows = await db.select({ id: o.id }).from(o).where(isNull(o.dispatchedAt));
+      return rows.length;
+    },
+  };
+}
+
+export type OutboxStore = ReturnType<typeof createOutboxStore>;
+
+/** Users holding a kind's gate rules (for `defaultFollowers`). */
+export type DefaultFollowerResolver = (args: { ruleIds: string[] }) => Promise<string[]>;
+
+/**
+ * Drain due outbox rows: run the kind's `notify` (only when the row carries a
+ * message) and the link hooks, THEN stamp the row. A crash between the two
+ * leaves the row claimed; it is retried after the lease with the SAME
+ * idempotency key, which `notifyFollowers` uses to skip what it already sent.
+ */
+export async function dispatchOutbox({
+  db,
+  outbox,
+  registry,
+  now = () => new Date(),
+  leaseMs = 60_000,
+  limit = 50,
+  defaultFollowers,
+  logger,
+}: {
+  db: ProblemsDb;
+  outbox: OutboxStore;
+  registry: ProblemsRegistry;
+  now?: () => Date;
+  leaseMs?: number;
+  limit?: number;
+  defaultFollowers: DefaultFollowerResolver;
+  logger: { warn(message: string): void };
+}): Promise<{ dispatched: number; failed: number }> {
+  let dispatched = 0;
+  let failed = 0;
+  // Several passes: a problem's next row becomes claimable once the earlier one is stamped.
+  for (let pass = 0; pass < 10; pass++) {
+    const claimed = await outbox.claim({ now: now(), leaseMs, limit });
+    if (claimed.length === 0) break;
+    for (const row of claimed) {
+      try {
+        await deliverRow({ db, row, registry, defaultFollowers });
+        await outbox.markDispatched({ id: row.id, now: now() });
+        dispatched++;
+      } catch (error) {
+        failed++;
+        const message = extractErrorMessage(error);
+        logger.warn(
+          `[problems] outbox row ${row.problemId}#${row.seq} (${row.eventType}) failed (attempt ${row.attempts}): ${message}`,
+        );
+        await outbox.markFailed({ id: row.id, attempts: row.attempts, error: message, now: now() });
+      }
+    }
+    if (claimed.length < limit) break;
+  }
+  return { dispatched, failed };
+}
+
+async function deliverRow({
+  db,
+  row,
+  registry,
+  defaultFollowers,
+}: {
+  db: ProblemsDb;
+  row: ClaimedOutboxRow;
+  registry: ProblemsRegistry;
+  defaultFollowers: DefaultFollowerResolver;
+}): Promise<void> {
+  const [problem] = await db
+    .select()
+    .from(schema.problems)
+    .where(eq(schema.problems.id, row.problemId));
+  if (!problem) return; // deleted meanwhile: nothing to send
+  const snapshot = rowToSnapshot(problem);
+  const idempotencyKey = outboxIdempotencyKey({ problemId: row.problemId, seq: row.seq });
+
+  if (row.message !== null) {
+    const registered = registry.kind(problem.kindId);
+    if (registered?.notify) {
+      const ruleIds =
+        registered.kind.defaultFollowers === "gate-rule-holders"
+          ? gateRules({ gate: registered.kind.gate }).map((rule) => rule.qualifiedId)
+          : [];
+      await registered.notify({
+        message: row.message,
+        problem: snapshot,
+        idempotencyKey,
+        flapSummary:
+          row.message === "recovered" || row.message === "flapping"
+            ? flapSummary({ record: problem, until: problem.closedAt ?? problem.lastBadAt })
+            : null,
+        defaultFollowerUserIds: ruleIds.length > 0 ? await defaultFollowers({ ruleIds }) : [],
+      });
+    }
+  }
+
+  const links = await db
+    .select()
+    .from(schema.problemLinks)
+    .where(eq(schema.problemLinks.problemId, row.problemId));
+  if (links.length === 0) return;
+  const [event] = await db
+    .select()
+    .from(schema.problemEvents)
+    .where(
+      and(eq(schema.problemEvents.problemId, row.problemId), eq(schema.problemEvents.seq, row.seq)),
+    );
+  for (const link of links) {
+    const hook = registry.linkType(link.linkTypeId)?.registration.onProblemEvent;
+    if (!hook) continue;
+    await hook({
+      problemId: row.problemId,
+      objectId: link.objectId,
+      eventType: row.eventType,
+      note: event?.note ?? null,
+      title: problem.title,
+      href: snapshot.href,
+      idempotencyKey: `${idempotencyKey}:${link.linkTypeId}:${link.objectId}`,
+    });
+  }
+}

@@ -8,6 +8,7 @@
       "FollowDetailsComponent": "type",
       "FollowDetailsMetadata": "interface",
       "FollowDetailsSlot": "const",
+      "FollowEnvironmentOption": "interface",
       "FollowStatesProvider": "function",
       "NotificationSubjects": "function",
       "SubjectKindMetadata": "interface",

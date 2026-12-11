@@ -345,14 +345,15 @@ function createTableDb({
           const rows = Array.isArray(values) ? values : [values];
           const recorded: RecordedInsert = { table, rows };
           capture.inserts.push(recorded);
+          // The notifications insert asks for `{ id, userId }` back.
+          const returning = mock(async () =>
+            rows.map((row, index) => ({
+              id: `notif-${index + 1}`,
+              userId: String(row.userId),
+            })),
+          );
           return {
-            // The notifications insert asks for `{ id, userId }` back.
-            returning: mock(async () =>
-              rows.map((row, index) => ({
-                id: `notif-${index + 1}`,
-                userId: String(row.userId),
-              })),
-            ),
+            returning,
             onConflictDoUpdate: mock(
               async (config: {
                 target: unknown;
@@ -361,7 +362,8 @@ function createTableDb({
                 recorded.onConflictDoUpdate = config;
               },
             ),
-            onConflictDoNothing: mock(async () => {}),
+            // Awaitable on its own, or chained with `.returning()`.
+            onConflictDoNothing: mock(() => Object.assign(Promise.resolve(), { returning })),
           };
         },
       ),

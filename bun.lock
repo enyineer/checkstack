@@ -703,6 +703,7 @@
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
@@ -2093,6 +2094,67 @@
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/problems-backend": {
+      "name": "@checkstack/problems-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
+        "@orpc/server": "1.15.0",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/node": "^26.2.0",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/problems-common": {
+      "name": "@checkstack/problems-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@orpc/contract": "^1.15.7",
+        "react": "19.2.7",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/problems-frontend": {
+      "name": "@checkstack/problems-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -4663,6 +4725,12 @@
     "@checkstack/pluginmanager-common": ["@checkstack/pluginmanager-common@workspace:core/pluginmanager-common"],
 
     "@checkstack/pluginmanager-frontend": ["@checkstack/pluginmanager-frontend@workspace:core/pluginmanager-frontend"],
+
+    "@checkstack/problems-backend": ["@checkstack/problems-backend@workspace:core/problems-backend"],
+
+    "@checkstack/problems-common": ["@checkstack/problems-common@workspace:core/problems-common"],
+
+    "@checkstack/problems-frontend": ["@checkstack/problems-frontend@workspace:core/problems-frontend"],
 
     "@checkstack/queue-api": ["@checkstack/queue-api@workspace:core/queue-api"],
 

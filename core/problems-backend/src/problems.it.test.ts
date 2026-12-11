@@ -1,0 +1,569 @@
+/**
+ * The problems engine against a REAL Postgres: the report transaction (lock,
+ * dedupe, row + timeline + outbox in one commit), the outbox dispatcher
+ * (SKIP LOCKED, lease, same idempotency key after a crash), the per-kind SQL
+ * read filter (the leak matrix, applied before pagination), deletion hooks,
+ * retention, and that the hot queries use their indexes.
+ *
+ * Gated on CHECKSTACK_IT (shared compose Postgres), like the other
+ * `*.it.test.ts` files.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { AuthUser } from "@checkstack/backend-api";
+import { EMPTY_READ_SCOPE, isRuleGranted } from "@checkstack/common";
+import {
+  fixtureAnomalyKind,
+  fixtureAnomalyRule,
+  fixtureHealthKind,
+  fixtureSatelliteKind,
+  fixtureSatelliteRule,
+  fixtureScopeOf,
+  fixtureSystemType,
+  LEAK_MATRIX_SYSTEM,
+  leakMatrixCallers,
+  type FixtureCaller,
+} from "@checkstack/problems-common/testing";
+import type {
+  ProblemEvidence,
+  ProblemKey,
+  ProblemKind,
+  ProblemMessage,
+} from "@checkstack/problems-common";
+import * as schema from "./schema";
+import { createProblemsRegistry } from "./registry";
+import { createProblemsService } from "./service";
+import { createProblemStore, type ProblemsDb } from "./store";
+import { createOutboxStore, dispatchOutbox, outboxIdempotencyKey } from "./outbox";
+
+const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
+const MIN = 60_000;
+
+let testDb: TestDb<typeof schema>;
+let db: ProblemsDb;
+let pool: TestDb<typeof schema>["pool"];
+
+interface Sent {
+  kindId: string;
+  message: ProblemMessage;
+  idempotencyKey: string;
+  problemId: string;
+  defaultFollowerUserIds: string[];
+}
+
+function callerToUser({ caller }: { caller: FixtureCaller }): AuthUser {
+  if (caller.isService) return { type: "service", pluginId: "test" };
+  return { type: "user", id: caller.name, accessRules: caller.rules.map((r) => r.qualifiedId) };
+}
+
+const callersByUserId = new Map(leakMatrixCallers.map(({ caller }) => [caller.name, caller]));
+const fakeAuth = {
+  resolveReadScope: async ({ userId, objectType }: { userId?: string; objectType: string }) => {
+    const caller = userId ? callersByUserId.get(userId) : undefined;
+    if (!caller || objectType !== fixtureSystemType) return EMPTY_READ_SCOPE;
+    return fixtureScopeOf({ caller });
+  },
+};
+
+function setup({ now }: { now: { value: Date } }) {
+  const registry = createProblemsRegistry();
+  const service = createProblemsService({ registry });
+  const sent: Sent[] = [];
+  const timers: Array<{ problemId: string; closeAt: Date }> = [];
+  const register = <TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
+    kind: ProblemKind<TKey, TEvidence>,
+  ) => {
+    registry.addKind({
+      kind,
+      pluginId: kind.ownerPluginId,
+      registration: {
+        notify: async ({ message, idempotencyKey, problem, defaultFollowerUserIds }) => {
+          sent.push({ kindId: kind.kindId, message, idempotencyKey, problemId: problem.id, defaultFollowerUserIds });
+        },
+      },
+    });
+    return service.kindHandle(kind, {});
+  };
+  const health = register(fixtureHealthKind);
+  const satellite = register(fixtureSatelliteKind);
+  registry.addKind({ kind: fixtureAnomalyKind, pluginId: fixtureAnomalyKind.ownerPluginId, registration: {} });
+  const anomaly = service.kindHandle(fixtureAnomalyKind, {});
+  // A maintenance-like mute source: systems in `mutedSystems` are muted by "mw-1".
+  const mutedSystems = new Set<string>();
+  const muteSource = {
+    id: "window",
+    mutedFor: async ({ systemId }: { systemId: string | null }) =>
+      systemId && mutedSystems.has(systemId) ? { id: "mw-1" } : null,
+  };
+  const mute = service.muteHandle({
+    muteKind: registry.addMuteSource({ source: muteSource, pluginId: "fakemaint" }),
+  });
+  const store = createProblemStore({ db });
+  const outbox = createOutboxStore({ db });
+  service.attachRuntime({
+    store,
+    auth: fakeAuth,
+    now: () => now.value,
+    logger: { warn: () => {}, debug: () => {} },
+    scheduleTimer: async (args) => {
+      timers.push(args);
+    },
+    scheduleDispatch: async () => {},
+  });
+  const drain = () =>
+    dispatchOutbox({
+      db,
+      outbox,
+      registry,
+      now: () => now.value,
+      defaultFollowers: async () => ["admin-1"],
+      logger: { warn: () => {} },
+    });
+  /** Advance the clock and fire every due timer (what the timer jobs do). */
+  const advance = async (ms: number) => {
+    now.value = new Date(now.value.getTime() + ms);
+    for (const id of await store.dueProblemIds({ now: now.value, limit: 100 })) {
+      await store.fireTimer({ problemId: id, now: now.value });
+    }
+    await drain();
+  };
+  return { service, store, outbox, sent, timers, health, satellite, anomaly, drain, advance, registry, mutedSystems, mute };
+}
+
+const systemKey = { systemId: "sys-1", environmentId: null };
+
+describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
+  beforeAll(async () => {
+    testDb = await withTestDb({ schema, migrationsFolder });
+    db = testDb.db;
+    pool = testDb.pool;
+  });
+  afterAll(async () => {
+    await testDb?.dispose();
+  });
+  beforeEach(async () => {
+    await pool.query("TRUNCATE problems, problem_source_events CASCADE");
+  });
+
+  it("opens, recovers and closes with the timeline and outbox written in the same commit", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const opened = await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "Checkout failing",
+      evidence: { failingChecks: ["http"] },
+      observedAt: now.value,
+    });
+    expect(opened.state).toBe("open");
+    expect(opened.href).toBe(`/problems/${opened.problemId}`);
+    const outboxRows = await pool.query("SELECT seq, event_type, message FROM problem_outbox");
+    expect(outboxRows.rows).toEqual([{ seq: 1, event_type: "opened", message: "opened" }]);
+
+    await env.drain();
+    expect(env.sent.map((s) => s.message)).toEqual(["opened"]);
+
+    now.value = new Date(now.value.getTime() + MIN);
+    const clear = await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      severity: "error",
+      title: "Checkout failing",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    expect(clear.state).toBe("recovering");
+    expect(env.timers.at(-1)?.problemId).toBe(opened.problemId ?? "");
+
+    await env.advance(2 * MIN);
+    expect(env.sent.map((s) => s.message)).toEqual(["opened", "recovered"]);
+    const detail = await env.service.getProblem({
+      user: { type: "service", pluginId: "t" },
+      auth: fakeAuth,
+      id: opened.problemId ?? "",
+    });
+    expect(detail.state).toBe("closed");
+    expect(detail.events.map((e) => e.type)).toEqual(["opened", "recovering", "closed"]);
+    expect(detail.evidenceAtOpen).toEqual({ failingChecks: ["http"] });
+    expect(detail.evidenceAtClose).toEqual({ failingChecks: [] });
+  });
+
+  it("GUARD: a flapping source sends opened, recovered, flapping while flapping and one final recovered", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const report = (condition: "bad" | "clear") =>
+      env.health.report({
+        key: systemKey,
+        condition,
+        severity: "error",
+        title: "Flappy",
+        evidence: { failingChecks: condition === "bad" ? ["http"] : [] },
+        observedAt: now.value,
+      });
+    // 12 cycles over 4 h: 10 min bad, then healthy long enough to close (R = 2 min).
+    for (let cycle = 0; cycle < 12; cycle++) {
+      await report("bad");
+      await env.drain();
+      await env.advance(10 * MIN);
+      await report("clear");
+      await env.advance(10 * MIN);
+    }
+    const whileFlapping = env.sent.map((s) => s.message);
+    expect(whileFlapping).toEqual(["opened", "recovered", "flapping"]);
+    // Stable for S: exactly one final "recovered".
+    await env.advance(60 * MIN);
+    expect(env.sent.map((s) => s.message)).toEqual(["opened", "recovered", "flapping", "recovered"]);
+    const rows = await pool.query("SELECT count(*)::int AS n FROM problems");
+    expect(rows.rows[0].n).toBe(1); // a reopen within W continues the same problem
+  });
+
+  it("applies a redelivered sourceEventId once", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const input = {
+      key: systemKey,
+      condition: "bad" as const,
+      severity: "error" as const,
+      title: "Down",
+      evidence: { failingChecks: ["http"] },
+      observedAt: now.value,
+      sourceEventId: "run-1",
+    };
+    const first = await env.health.report(input);
+    const again = await env.health.report({ ...input, severity: "critical" });
+    expect(again.problemId).toBe(first.problemId);
+    const events = await pool.query("SELECT type FROM problem_events ORDER BY seq");
+    expect(events.rows.map((r: { type: string }) => r.type)).toEqual(["opened"]);
+  });
+
+  it("serializes concurrent writers of one key into ONE problem (advisory lock)", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const second = testDb.openPool({ max: 5 });
+    const otherStore = createProblemStore({ db: second.db });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        (i % 2 === 0 ? env.store : otherStore).applyReport({
+          identity: {
+            kindId: fixtureHealthKind.kindId,
+            dedupeKey: fixtureHealthKind.dedupeKey(systemKey),
+            key: systemKey,
+            gateId: "sys-1",
+            systemId: "sys-1",
+            environmentId: null,
+          },
+          report: {
+            condition: "bad",
+            severity: "error",
+            title: "Down",
+            summary: null,
+            evidence: { failingChecks: ["http"] },
+            observedAt: new Date(now.value.getTime() + i),
+            recoveryMs: 2 * MIN,
+            flapLookbackMs: undefined,
+          },
+          kind: { clear: "edge", notifyOnDeescalate: false },
+          mutedNow: null,
+        }),
+      ),
+    );
+    expect(new Set(results.map((r) => r.problemId)).size).toBe(1);
+    const rows = await pool.query("SELECT count(*)::int AS n FROM problems");
+    expect(rows.rows[0].n).toBe(1);
+    const outbox = await pool.query("SELECT count(*)::int AS n FROM problem_outbox");
+    expect(outbox.rows[0].n).toBe(1);
+  });
+
+  it("GUARD: a crash between send and stamp retries with the SAME idempotency key", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const { problemId } = await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "Down",
+      evidence: { failingChecks: ["http"] },
+      observedAt: now.value,
+    });
+    // "Crash": the row is claimed (and the message sent) but never stamped.
+    const claimed = await env.outbox.claim({ now: now.value, leaseMs: 60_000, limit: 10 });
+    expect(claimed).toHaveLength(1);
+    // Inside the lease, nobody else takes it.
+    expect(await env.outbox.claim({ now: now.value, leaseMs: 60_000, limit: 10 })).toHaveLength(0);
+    // After the lease the dispatcher retries the same row with the same key.
+    now.value = new Date(now.value.getTime() + 61_000);
+    await env.drain();
+    expect(env.sent).toHaveLength(1);
+    expect(env.sent[0]?.idempotencyKey).toBe(outboxIdempotencyKey({ problemId: problemId ?? "", seq: 1 }));
+    expect(await env.outbox.pendingCount()).toBe(0);
+  });
+
+  it("concurrent dispatchers never claim the same row (SKIP LOCKED)", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    for (let i = 0; i < 20; i++) {
+      await env.health.report({
+        key: { systemId: `sys-${i}`, environmentId: null },
+        condition: "bad",
+        severity: "error",
+        title: "Down",
+        evidence: { failingChecks: ["http"] },
+        observedAt: now.value,
+      });
+    }
+    const second = createOutboxStore({ db: testDb.openPool({ max: 2 }).db });
+    const [a, b] = await Promise.all([
+      env.outbox.claim({ now: now.value, leaseMs: 60_000, limit: 15 }),
+      second.claim({ now: now.value, leaseMs: 60_000, limit: 15 }),
+    ]);
+    const ids = [...a, ...b].map((row) => row.id);
+    expect(ids).toHaveLength(20);
+    expect(new Set(ids).size).toBe(20);
+  });
+
+  it("passes the gate-rule holders as default followers for admin-only kinds", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await env.satellite.report({
+      key: { satelliteId: "sat-1" },
+      condition: "bad",
+      severity: "error",
+      title: "Satellite gone",
+      evidence: { lastSeenAt: "2026-06-01T00:00:00Z" },
+      observedAt: now.value,
+    });
+    await env.drain();
+    expect(env.sent[0]?.defaultFollowerUserIds).toEqual(["admin-1"]);
+  });
+
+  it("GUARD (leak matrix): lists apply each kind's gate in SQL before pagination", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const key = { systemId: LEAK_MATRIX_SYSTEM, environmentId: null };
+    await env.health.report({
+      key,
+      condition: "bad",
+      severity: "error",
+      title: "health",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    await env.anomaly.report({
+      key: { ...key, series: "latency" },
+      condition: "bad",
+      severity: "warning",
+      title: "anomaly",
+      evidence: { value: 3 },
+      observedAt: now.value,
+    });
+    // Noise the matrix callers must never see: another system, an admin-only kind.
+    await env.health.report({
+      key: { systemId: "other-system", environmentId: null },
+      condition: "bad",
+      severity: "error",
+      title: "other",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    await env.satellite.report({
+      key: { satelliteId: "sat-1" },
+      condition: "bad",
+      severity: "error",
+      title: "sat",
+      evidence: { lastSeenAt: "x" },
+      observedAt: now.value,
+    });
+    for (const { caller, expected } of leakMatrixCallers) {
+      const user = callerToUser({ caller });
+      const page = await env.service.listProblems({
+        user,
+        auth: fakeAuth,
+        input: { systemIds: [LEAK_MATRIX_SYSTEM], limit: 1, offset: 0 },
+      });
+      // total counts only readable rows, so pagination cannot leak.
+      expect({ caller: caller.name, total: page.total }).toEqual({
+        caller: caller.name,
+        total: expected.length,
+      });
+      const all = await env.service.listProblems({
+        user,
+        auth: fakeAuth,
+        input: { limit: 50, offset: 0 },
+      });
+      const kinds = new Set(all.problems.map((p) => p.kindId));
+      for (const kindId of [fixtureHealthKind.kindId, fixtureAnomalyKind.kindId]) {
+        expect({ caller: caller.name, kindId, seen: kinds.has(kindId) }).toEqual({
+          caller: caller.name,
+          kindId,
+          seen: expected.includes(kindId),
+        });
+      }
+      const granted = caller.rules.map((r) => r.qualifiedId);
+      expect({ caller: caller.name, sat: kinds.has(fixtureSatelliteKind.kindId) }).toEqual({
+        caller: caller.name,
+        sat: caller.isService === true || isRuleGranted({ granted, rule: fixtureSatelliteRule.qualifiedId }),
+      });
+      // The other system is visible only with the global system rule (or as a service).
+      const sawOther = all.problems.some((p) => p.systemId === "other-system");
+      expect({ caller: caller.name, sawOther }).toEqual({
+        caller: caller.name,
+        sawOther: caller.isService === true || caller.rules.some((r) => r.qualifiedId.endsWith("system.read")),
+      });
+    }
+    // A permalink the caller cannot read is NOT_FOUND, not FORBIDDEN.
+    const anomalyRow = await pool.query(
+      `SELECT id FROM problems WHERE kind_id = $1`,
+      [fixtureAnomalyKind.kindId],
+    );
+    const [readerWithoutAnomaly] = leakMatrixCallers;
+    expect(
+      env.service.getProblem({
+        user: callerToUser({ caller: readerWithoutAnomaly?.caller ?? { name: "x", rules: [] } }),
+        auth: fakeAuth,
+        id: anomalyRow.rows[0].id,
+      }),
+    ).rejects.toThrow("Problem not found");
+    void fixtureAnomalyRule;
+  });
+
+  it("deletes a subject's problems by key containment and a system's problems", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await env.satellite.report({
+      key: { satelliteId: "sat-1" },
+      condition: "bad",
+      severity: "error",
+      title: "sat",
+      evidence: { lastSeenAt: "x" },
+      observedAt: now.value,
+    });
+    await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "health",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    expect(await env.satellite.deleteForSubject({ satelliteId: "sat-1" })).toBe(1);
+    expect(await env.satellite.deleteForSubject({ satelliteId: "sat-2" })).toBe(0);
+    expect(await env.store.deleteForSystem({ systemId: "sys-1" })).toBe(1);
+    const rows = await pool.query("SELECT count(*)::int AS n FROM problems");
+    expect(rows.rows[0].n).toBe(0);
+    const orphans = await pool.query("SELECT count(*)::int AS n FROM problem_outbox");
+    expect(orphans.rows[0].n).toBe(0);
+  });
+
+  it("retention removes closed problems older than the window only", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "old",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    await env.health.report({
+      key: { systemId: "sys-2", environmentId: null },
+      condition: "bad",
+      severity: "error",
+      title: "open",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    await pool.query(
+      `UPDATE problems SET state = 'closed', closed_at = $1 WHERE system_id = 'sys-1'`,
+      [new Date("2025-01-01T00:00:00Z")],
+    );
+    const removed = await env.store.sweepRetention({ before: new Date("2025-12-01T00:00:00Z"), batch: 1 });
+    expect(removed).toBe(1);
+    const left = await pool.query("SELECT system_id FROM problems");
+    expect(left.rows.map((r) => r.system_id)).toEqual(["sys-2"]);
+  });
+
+  it("GUARD: opened while muted stays silent; the mute ending sends ONE still-open", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    env.mutedSystems.add("sys-1");
+    await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "During maintenance",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    await env.drain();
+    expect(env.sent).toHaveLength(0);
+    env.mutedSystems.delete("sys-1");
+    await env.mute.ended({ muteId: "mw-1" });
+    await env.mute.ended({ muteId: "mw-1" }); // repeated end: no second message
+    await env.drain();
+    expect(env.sent.map((s) => s.message)).toEqual(["still-open"]);
+  });
+
+  it("a mute ending for a problem that already closed sends nothing", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    env.mutedSystems.add("sys-1");
+    await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "Short blip",
+      evidence: { failingChecks: ["x"] },
+      observedAt: now.value,
+    });
+    now.value = new Date(now.value.getTime() + MIN);
+    await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      severity: "error",
+      title: "Short blip",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    await env.advance(5 * MIN);
+    env.mutedSystems.delete("sys-1");
+    await env.mute.ended({ muteId: "mw-1" });
+    await env.drain();
+    expect(env.sent).toHaveLength(0);
+  });
+
+  it("GUARD: the hot queries use their indexes", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("SET enable_seqscan = off");
+      const plan = async (query: string, params: unknown[]) => {
+        const res = await client.query(`EXPLAIN ${query}`, params);
+        return res.rows.map((r: Record<string, string>) => Object.values(r)[0]).join("\n");
+      };
+      expect(
+        await plan(
+          `SELECT id FROM problems WHERE kind_id = $1 AND dedupe_key = $2 AND closed_at IS NULL`,
+          ["k", "d"],
+        ),
+      ).toMatch(/problems_active_key_uq|problems_key_closed_idx/);
+      expect(
+        await plan(`SELECT id FROM problems WHERE closed_at IS NULL AND close_at <= $1 ORDER BY close_at LIMIT 500`, [new Date()]),
+      ).toContain("problems_close_at_idx");
+      expect(
+        await plan(`SELECT problem_id FROM problem_links WHERE link_type_id = $1 AND object_id = $2`, [
+          "t",
+          "o",
+        ]),
+      ).toContain("problem_links_object_idx");
+    } finally {
+      client.release();
+    }
+  });
+});

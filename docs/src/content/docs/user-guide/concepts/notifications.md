@@ -50,6 +50,12 @@ Guests do not see the button.
 - A **mute** on one thing blocks you from hearing about it through anything you follow. Follow a group for incidents and mute one noisy system in it, and you hear about every other system in the group.
 - You only hear about things you can read. You cannot follow something you cannot see.
 
+### Environments
+
+On a system or group page the Follow menu has an **Environments** part. **All** (the default) notifies you about every environment. **Only some** lets you tick the environments you want, for example only Production. **Also problems not tied to an environment** (on by default) keeps notifications that belong to no environment, such as a system-wide incident.
+
+Picking environments narrows only that one follow. It does not stop other environments that reach you through something broader you follow, such as **Everything**. The menu says so, for example "Staging still reaches you through: Everything". To stop an environment everywhere, mute it.
+
 > [!IMPORTANT]
 > Follows belong to **users**, not to roles or teams. Each user controls their own list under **Settings > Personal > Notifications > Following**.
 

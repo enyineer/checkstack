@@ -646,6 +646,11 @@ export const createNotificationRouter = ({
             ? null
             : [...new Set(input.setting.alertTypeIds)],
         minImportance: input.setting.minImportance,
+        environmentIds:
+          input.setting.environmentIds === null || input.setting.environmentIds === undefined
+            ? null
+            : [...new Set(input.setting.environmentIds)],
+        includeUnscoped: input.setting.includeUnscoped ?? true,
         label: input.label ?? null,
         updatedAt: new Date(),
       };
@@ -705,6 +710,8 @@ export const createNotificationRouter = ({
         mode: row.mode,
         alertTypeIds: row.alertTypeIds,
         minImportance: row.minImportance,
+        environmentIds: row.environmentIds,
+        includeUnscoped: row.includeUnscoped,
         label:
           labels.get(refKey(row)) ?? row.label ?? row.resourceKey,
         targetLabel:
@@ -1091,7 +1098,9 @@ export const createNotificationRouter = ({
           alertTypeId: input.alertTypeId,
           about: input.about,
           importance: input.importance ?? "info",
+          environmentId: input.originEnvironmentId ?? null,
           excludeUserIds: input.excludeUserIds,
+          defaultUserIds: input.defaultFollowerUserIds,
         });
         // Drop followers who cannot read what the notification is about.
         const graph = await loadFollowGraph({ db: database, subjects: input.about });
@@ -1125,17 +1134,26 @@ export const createNotificationRouter = ({
           importance: importance ?? "info",
           collapseKey,
           subjects,
+          idempotencyKey: input.idempotencyKey ?? null,
         }));
+        // With an idempotency key, a recipient who already has this
+        // notification (a retried send) gets no new row, and only NEWLY
+        // inserted rows go on to signals and external channels.
         const inserted = await database
           .insert(schema.notifications)
           .values(notificationValues)
+          .onConflictDoNothing()
           .returning({
             id: schema.notifications.id,
             userId: schema.notifications.userId,
           });
 
+        if (inserted.length === 0) {
+          return { notifiedCount: 0 };
+        }
+        const delivered = inserted.map((n) => n.userId);
         await Promise.all(
-          recipients.map((userId) => cache.invalidateForUser(userId)),
+          delivered.map((userId) => cache.invalidateForUser(userId)),
         );
 
         for (const notification of inserted) {
@@ -1180,7 +1198,7 @@ export const createNotificationRouter = ({
             qualifyNotificationUrls({ baseUrl, action, subjects });
 
           const fanOut = await delivery.prepareFanOut({
-            recipients,
+            recipients: delivered,
             notificationIds: notificationIdByUser,
             preparedConfigs,
             thread:
@@ -1190,7 +1208,7 @@ export const createNotificationRouter = ({
             acknowledge: input.acknowledge,
           });
 
-          for (const userId of recipients) {
+          for (const userId of delivered) {
             const notificationId = notificationIdByUser.get(userId);
             if (!notificationId) {
               // Insert returned nothing for this user - should not happen
@@ -1228,7 +1246,7 @@ export const createNotificationRouter = ({
               );
           }
         }
-        return { notifiedCount: recipients.length };
+        return { notifiedCount: delivered.length };
       },
     ),
 

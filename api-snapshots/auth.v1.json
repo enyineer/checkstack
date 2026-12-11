@@ -3779,6 +3779,33 @@
         "type": "object"
       }
     },
+    "listUsersWithAccessRule": {
+      "input": {
+        "properties": {
+          "accessRule": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accessRule"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
     "markEmailVerified": {
       "input": {
         "properties": {

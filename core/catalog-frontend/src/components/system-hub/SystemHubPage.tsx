@@ -149,6 +149,15 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     systemId: system.id,
     environmentId,
   });
+  // The follow menu can narrow a follow to some of the system's environments.
+  const followEnvironments = useMemo(
+    () =>
+      (situation?.environments ?? []).map((environment) => ({
+        id: environment.environmentId,
+        label: environment.name,
+      })),
+    [situation?.environments],
+  );
 
   // Systems > group > system: the first group by browse order (a system may
   // belong to several; the crumb names one stable choice).
@@ -275,6 +284,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
             target={catalogSystemTarget}
             resourceKey={system.id}
             label={system.name}
+            environments={followEnvironments}
           />
           <AskAssistantButton />
           <SystemActionsMenu

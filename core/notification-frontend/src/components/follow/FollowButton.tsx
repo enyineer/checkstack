@@ -26,6 +26,8 @@ import {
   type FollowSubject,
 } from "@checkstack/notification-common";
 import { useFollowState } from "./FollowStates";
+import { FollowEnvironmentsSection } from "./FollowEnvironmentsSection";
+import type { FollowEnvironmentOption } from "./followEnvironments.logic";
 import { useFollowDetails } from "./followDetails";
 import {
   alertTypeOn,
@@ -63,6 +65,12 @@ export type FollowButtonProps =
       label: string;
       /** What it belongs to, when that is not a stored edge (an incident's systems). */
       parents?: readonly FollowRef[];
+      /**
+       * The resource's environments. When given, the menu lets the user
+       * narrow their follow to some of them; omit for resources without
+       * environments (the picker is hidden).
+       */
+      environments?: readonly FollowEnvironmentOption[];
       /** Icon only, for table rows and headers. */
       compact?: boolean;
       className?: string;
@@ -71,6 +79,8 @@ export type FollowButtonProps =
       everything: true;
       /** Follow this alert type everywhere ("Follow incidents"). */
       alertType?: AlertType;
+      /** Every environment of the instance, to narrow "everything" to some. */
+      environments?: readonly FollowEnvironmentOption[];
       compact?: boolean;
       className?: string;
     };
@@ -275,6 +285,17 @@ function FollowButtonInner(props: FollowButtonProps) {
               })}
             </ul>
           </div>
+        )}
+
+        {direct && (props.environments?.length ?? 0) > 0 && (
+          <FollowEnvironmentsSection
+            subject={subject}
+            direct={direct}
+            environments={props.environments ?? []}
+            open={open}
+            disabled={pending}
+            onChange={store}
+          />
         )}
 
         {direct?.mode === "follow" && (

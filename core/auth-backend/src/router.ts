@@ -1353,6 +1353,30 @@ export const createAuthRouter = (
     },
   );
 
+  const listUsersWithAccessRule = os.listUsersWithAccessRule.handler(
+    async ({ input }) => {
+      const roles = await internalDb.select({ id: schema.role.id }).from(schema.role);
+      const rulesByRole = await loadEffectiveRoleRules({
+        runner: internalDb,
+        roleIds: roles.map((role) => role.id),
+        registry: getCapabilities(),
+      });
+      const grantingRoles = roles
+        .map((role) => role.id)
+        .filter((roleId) =>
+          isRuleGranted({ granted: rulesByRole.get(roleId) ?? [], rule: input.accessRule }),
+        );
+      if (grantingRoles.length === 0) return [];
+      const rows = await internalDb
+        .selectDistinct({ userId: schema.userRole.userId })
+        .from(schema.userRole)
+        .where(inArray(schema.userRole.roleId, grantingRoles))
+        .orderBy(schema.userRole.userId)
+        .limit(input.limit);
+      return rows.map((row) => row.userId);
+    },
+  );
+
   // ==========================================================================
   // SERVICE-TO-SERVICE ENDPOINTS (for external auth providers like LDAP)
   // ==========================================================================
@@ -3667,6 +3691,7 @@ export const createAuthRouter = (
     getAnonymousAccessRules,
     getUserById,
     filterUsersByAccessRule,
+    listUsersWithAccessRule,
     findUserByEmail,
     upsertExternalUser,
     listMySignInMethods,

@@ -1,0 +1,273 @@
+---
+title: Problems platform
+description: How a plugin defines a kind of problem, reports it, notifies about it, renders its evidence and links other objects to it.
+---
+
+The problems platform turns a stream of "this is bad" / "this is fine again" signals into problems with a lifecycle: open, recovering, closed and flapping. It owns the storage, the timing windows, the flap and mute rules and a transactional notification outbox. A domain plugin owns everything specific: the kind's key and evidence, who may read it and how its messages are worded. The platform imports no domain plugin; plugins contribute kinds, link types and mute sources through `problemsExtensionPoint`.
+
+## Packages
+
+| Package | Contents |
+| --- | --- |
+| `@checkstack/problems-common` | `defineProblemKind`, `defineProblemLinkType`, `defineProblemEvidenceRenderer`, the slots, the window math, routes, the RPC contract and the schemas. |
+| `@checkstack/problems-backend` | `problemsExtensionPoint`, the lifecycle engine, storage, queue jobs, the outbox dispatcher and the read API. |
+| `@checkstack/problems-frontend` | The problems list page (`/problems`), the permalink page (`/problems/:problemId`), Settings > Platform > Problems and the reusable `ProblemsList` component. |
+
+`problems` is a platform plugin (see [dependency direction](/checkstack/developer-guide/architecture/dependency-direction/)): a domain plugin depends on `problems-common` and `problems-backend`, never the other way round.
+
+## The lifecycle
+
+Every kind uses the same three rules, driven by one knob, the recovery time R:
+
+1. **Start.** The first `bad` report opens the problem and sends `opened`.
+2. **Recovery time R.** After a `clear` report (or, for `clear: "quiet"` kinds, after no `bad` report for R) the problem is `recovering`. It closes after it stayed healthy for R and sends `recovered`. Failing again inside R continues the same problem and sends nothing.
+3. **Flapping.** A `bad` report within W = max(1 h, 4 R) after it closed reopens the SAME problem as `flapping` and sends one `flapping` message. Nothing more is sent until it stayed healthy for S = max(30 min, 3 R); then it closes and sends one `recovered`.
+
+| Window | Default | Meaning |
+| --- | --- | --- |
+| R | the kind's `recovery.defaultMs`, or the source's `recoveryMs` | Healthy time before it closes. Clamped to 0 .. 24 h. |
+| W | max(1 h, 4 R) | Lookback in which a new failure counts as a flap. A kind or source may fix it with `flap.lookbackMs` / `flapLookbackMs`. |
+| S | max(30 min, 3 R) | Healthy time before a flapping problem closes. |
+
+A severity change sends `escalated` (and `deescalated` when the kind sets `notifyOnDeescalate`). Muting follows "you hear the end of what you heard the start of": a problem that opens while a mute source covers it is silent for its whole life, `recovered` is sent only when `opened` was, and a mute that ends while the problem is still open sends one `still-open`.
+
+All state is in Postgres. Reports for one key are serialized with a transaction-scoped advisory lock; timers are queue jobs with deterministic ids plus a sweep every 60 s, so a lost job only delays a close. A report with a `sourceEventId` already applied for the key is ignored, so a redelivered job never applies twice.
+
+## Define a kind
+
+Define the kind once in your plugin's `*-common`. The key, the evidence, `gateId`, the `notify` callback and the evidence renderer are all typed from this one definition.
+
+```ts
+// plugins/queue-watch-common/src/problems.ts
+import { z } from "zod";
+import { defineProblemKind } from "@checkstack/problems-common";
+import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const queueStuckProblem = defineProblemKind(pluginMetadata, {
+  localId: "queue-stuck",
+  label: "Queue stuck",
+  description: "A queue has not drained for longer than its limit.",
+  icon: "Hourglass",
+  // Every dimension of one problem thread: two keys that differ are two problems.
+  key: z.object({
+    queueId: z.string(),
+    systemId: z.string(),
+    environmentId: z.string().nullable(),
+  }),
+  // What the source knew; frozen at open and at close, kept as latest.
+  evidence: z.object({ depth: z.number(), oldestJobAgeSec: z.number() }),
+  // Who may read it: anyone who can read the system.
+  gate: {
+    by: "resource",
+    resourceType: catalogResourceTypes.system,
+    rule: catalogAccess.system.read,
+  },
+  gateId: (key) => key.systemId,
+  systemId: (key) => key.systemId,
+  // environmentId defaults to key.environmentId when the key has that field.
+  recovery: { defaultMs: 5 * 60_000 },
+});
+```
+
+| Field | Notes |
+| --- | --- |
+| `gate` | `{ by: "resource", resourceType, rule }` (read on the object `gateId(key)` names), `{ by: "rule", rule }` (a global rule; admin-only kinds) or `{ all: [...] }`. The backend applies it in SQL before limit and offset, so `total` counts only readable rows. |
+| `systemId` | Shows the problem on the system and deletes it with the system. Omit for kinds without a system. |
+| `recovery.clear` | `"edge"` (default) when the source reports `clear`; `"quiet"` when it only ever reports `bad` (spikes). |
+| `defaultFollowers` | `"gate-rule-holders"`: holders of the gate's rules get the notifications without a follow (a mute still wins). Use it for admin-only platform problems. |
+| `notifyOnDeescalate` | Send a message when the severity goes down. Default `false`. |
+
+## Register and report
+
+Register the kind in your backend's `register()` and keep the handle. `register` checks that the kind belongs to the registering plugin.
+
+```ts
+// plugins/queue-watch-backend/src/index.ts
+import { createBackendPlugin } from "@checkstack/backend-api";
+import type { InferClient } from "@checkstack/common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { queueStuckProblem } from "@checkstack/queue-watch-common";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    let notifications: InferClient<typeof NotificationApi> | undefined;
+
+    const queueStuck = env.getExtensionPoint(problemsExtensionPoint).register(queueStuckProblem, {
+      // Called by the outbox dispatcher, at least once, only for messages that
+      // are due under the flap and mute rules.
+      notify: async ({ message, problem, idempotencyKey, flapSummary, defaultFollowerUserIds }) => {
+        await notifications?.notifyFollowers({
+          alertTypeId: "queue-watch.queue",
+          about: [{ targetTypeId: "catalog.system", resourceKey: problem.key.systemId }],
+          ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
+          title: message === "recovered" ? `Recovered: ${problem.title}` : problem.title,
+          body: [problem.summary, flapSummary].filter(Boolean).join("\n\n"),
+          importance: problem.severity === "critical" ? "critical" : "warning",
+          action: { label: "Open problem", url: problem.href },
+          idempotencyKey,
+          defaultFollowerUserIds,
+        });
+      },
+    });
+
+    env.registerInit({
+      clients: { notification: NotificationApi },
+      deps: {},
+      init: async ({ clients }) => {
+        notifications = clients.notification;
+      },
+    });
+
+    env.registerJob({
+      id: "check-queues",
+      intervalSeconds: 60,
+      run: async () => {
+        for (const queue of await loadQueues()) {
+          const result = await queueStuck.report({
+            key: { queueId: queue.id, systemId: queue.systemId, environmentId: queue.environmentId },
+            condition: queue.oldestJobAgeSec > queue.limitSec ? "bad" : "clear",
+            severity: queue.oldestJobAgeSec > 4 * queue.limitSec ? "critical" : "warning",
+            title: `Queue ${queue.name} is stuck`,
+            evidence: { depth: queue.depth, oldestJobAgeSec: queue.oldestJobAgeSec },
+            observedAt: new Date(),
+            sourceEventId: `${queue.id}:${queue.sampledAt.toISOString()}`,
+          });
+          // result: { problemId, href, state } (all null for a clear with nothing open)
+        }
+      },
+    });
+  },
+});
+```
+
+`report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored. The rest of the handle:
+
+```ts
+interface ProblemKindHandle<TKey, TEvidence> {
+  report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>;
+  /** Delete every problem of this kind whose key contains `match`; returns the count. */
+  deleteForSubject(match: Partial<TKey>): Promise<number>;
+  /** The problem of `key` that is not closed, if any. */
+  findActive(key: TKey): Promise<ProblemSummary | null>;
+}
+```
+
+Call `deleteForSubject({ queueId })` when the subject is deleted. Problems of a deleted system are deleted for you: the catalog contributes its system deletions through `provideSystemDeletions`.
+
+> [!IMPORTANT]
+> Pass `idempotencyKey` to `notifyFollowers`. The dispatcher marks a message sent only after `notify` returns; if the process dies in between, the retry carries the same key and the notification backend sends nothing twice. External sinks of status pages are not deduplicated this way yet.
+
+## Render the evidence
+
+The permalink page shows the evidence at open next to the latest (or the close). Without a renderer it shows a key/value table. Contribute a renderer typed from the kind:
+
+```tsx
+// plugins/queue-watch-frontend/src/index.tsx
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
+import { queueStuckProblem } from "@checkstack/queue-watch-common";
+
+const queueStuckEvidence = defineProblemEvidenceRenderer(queueStuckProblem, ({ evidence, moment }) => (
+  <p className="text-sm">
+    {moment === "open" ? "Was" : "Is"} {evidence.depth} jobs deep, oldest {evidence.oldestJobAgeSec}s.
+  </p>
+));
+
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  extensions: [queueStuckEvidence],
+});
+```
+
+Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
+
+## Show problems in your pages
+
+`ProblemsList` from `@checkstack/problems-frontend` lists the problems the caller can read, each linking to its permalink:
+
+```tsx
+import { ProblemsList } from "@checkstack/problems-frontend";
+
+<ProblemsList systemIds={[system.id]} environmentId={environmentId} />;
+```
+
+| Prop | Default | Meaning |
+| --- | --- | --- |
+| `systemIds` | all | Only these systems. |
+| `environmentId` | all | An id shows that environment plus problems not tied to one (marked "All environments"); `null` shows only those not tied to one. |
+| `states` | open, recovering, flapping | Which states. |
+| `kindIds` | all | Only these kinds. |
+| `limit` | 50 | Rows (max 200). |
+
+## Link objects to problems
+
+A plugin whose objects relate to problems (an incident, a deploy) defines a link type with its own read gate. A link shows on a problem only to callers who can read the linked object, and problems linked to an object are listed only to callers who can read both sides.
+
+```ts
+// core/incident-common/src/problem-links.ts
+import { defineProblemLinkType } from "@checkstack/problems-common";
+import { resolveRoute } from "@checkstack/common";
+
+export const incidentProblemLink = defineProblemLinkType(pluginMetadata, {
+  localId: "incident",
+  label: "Incident",
+  gate: { by: "resource", resourceType: incidentResource.type, rule: incidentAccess.incident.read },
+  href: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
+});
+```
+
+```ts
+// core/incident-backend/src/index.ts (register)
+const links = env.getExtensionPoint(problemsExtensionPoint).registerLinkType(incidentProblemLink, {
+  // Called at least once per significant lifecycle event of a linked problem,
+  // even while notifications are muted.
+  onProblemEvent: async ({ objectId, eventType, note, title, href, idempotencyKey }) => {
+    await appendInternalUpdate({ incidentId: objectId, text: `${title}: ${note ?? eventType}`, href, idempotencyKey });
+  },
+});
+
+// In a handler, with the ACTING principal:
+await links.assertReadable({ problemIds, actor: context.user });
+for (const problemId of problemIds) await links.link({ problemId, objectId: incident.id });
+```
+
+`ProblemLinkHandle` also has `unlink`, `listLinked({ objectId, actor })` and `deleteForObject({ objectId })` for when the object is deleted.
+
+## Mute sources
+
+Maintenance windows and incident suppression silence problems without the platform importing them. The owner contributes a mute source and reports when a mute ends:
+
+```ts
+const mute = env.getExtensionPoint(problemsExtensionPoint).registerMuteSource({
+  id: "window",
+  mutedFor: async ({ systemId, environmentId }) => findActiveWindow({ systemId, environmentId }),
+});
+
+// When a window closes early or ends:
+await mute.ended({ muteId: window.id });
+```
+
+## Read API and AI
+
+The `problems` contract (`/api/problems/v1`) has `listProblems`, `getProblemCounts`, `getProblem`, `listProblemKinds`, `listLinkedProblems` and the retention settings. Every read applies each kind's gate before pagination; a problem the caller cannot read is `NOT_FOUND`. The procedures are exposed as AI tools, and the `problems` guidance section explains when to use them.
+
+## Storage and retention
+
+| Table | Contents |
+| --- | --- |
+| `problems` | One row per problem thread (current state, evidence, windows, flap count). A unique partial index allows one active problem per kind and key. |
+| `problem_events` | The timeline. |
+| `problem_outbox` | Messages waiting for the dispatcher, written in the same transaction as the state change. Claimed with `FOR UPDATE SKIP LOCKED`, one message per problem at a time, retried with backoff and given up after 10 attempts. |
+| `problem_links` | Links to other objects. |
+| `problem_source_events` | Applied `sourceEventId`s (dedupe), swept after 7 days. |
+
+Closed problems, their timelines and links are deleted after the retention set in **Settings > Platform > Problems** (default 180 days). Open, recovering and flapping problems are never deleted by retention.
+
+## Guards
+
+- At boot, every registered kind's gate rules must be registered access rules and its resource types registered resource kinds; otherwise the plugin fails loudly.
+- `problems.it.test.ts` pins the lifecycle, flapping (four messages, one row), `sourceEventId` dedupe, concurrent reports under the advisory lock, crash-safe dispatch with a stable idempotency key, `SKIP LOCKED` claims, the per-kind read leak matrix, deletes, retention, mutes and the index plans (`EXPLAIN`).

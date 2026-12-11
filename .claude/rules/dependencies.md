@@ -92,7 +92,7 @@ contributor — never reach back up into the platform.
 - `bun run check:dependency-direction` fails when a platform package
   (`auth`, `automation`, `ai`, `integration`, `command`, `status-page`,
   `triage`, `satellite`, `notification`, `gitops`, `secrets`,
-  `script-packages`, `telemetry`, in any of `-common` / `-backend` / `-frontend`) depends on
+  `script-packages`, `telemetry`, `usage-reporting`, `problems`, in any of `-common` / `-backend` / `-frontend`) depends on
   a domain package. The lists live in
   `scripts/check-dependency-direction.logic.ts`; there is no allowlist.
   Docs: `docs/src/content/docs/developer-guide/architecture/dependency-direction.md`.

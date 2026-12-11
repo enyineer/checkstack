@@ -44,6 +44,12 @@ export const ADDED_ROUTES: Readonly<Record<string, string>> = {
   "automation.settings": NEW_SETTINGS_PAGE,
   "automation.settingsSection": NEW_SETTINGS_PAGE,
   "pluginmanager.installedSection": SECTION_ROUTE,
+  // The problems platform: the list, the permalink every problem notification
+  // links to, and Settings > Platform > Problems (retention).
+  "problems.detail": "A new page: the problem permalink (/problems/:problemId).",
+  "problems.list": "A new page: every problem the caller can read (/problems).",
+  "problems.problems": NEW_SETTINGS_PAGE,
+  "problems.problemsSection": NEW_SETTINGS_PAGE,
   "satellite.listSection": SECTION_ROUTE,
   "triage.wallLinksSection": SECTION_ROUTE,
   "usage-reporting.settingsSection": SECTION_ROUTE,
