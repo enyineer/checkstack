@@ -4,11 +4,75 @@
  * parsing of stored (dynamic) results and every derived figure live here so
  * they are unit-tested (`result-viewers.logic.test.ts`).
  */
-import {
-  DnsRecordsViewSchema,
-  SqlResultGridViewSchema,
-  TlsCertificateViewSchema,
-} from "@checkstack/healthcheck-common";
+import { z } from "zod";
+
+/**
+ * Collectors capture structured detail (the TLS chain, SQL rows) as JSON text
+ * in an ephemeral string field; older or third-party results may carry the
+ * array itself. Accept both, and treat unparsable text as absent.
+ */
+function jsonOrValue(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Lenient: an entry that does not parse is dropped, not the whole chain. */
+function lenientArray<T extends z.ZodType>(item: T) {
+  return z.preprocess(
+    jsonOrValue,
+    z
+      .array(z.unknown())
+      .transform((entries) =>
+        entries.flatMap((entry) => {
+          const parsed = item.safeParse(entry);
+          return parsed.success ? [parsed.data as z.infer<T>] : [];
+        }),
+      )
+      .optional()
+      .catch(undefined),
+  );
+}
+
+const TlsChainEntrySchema = z.object({
+  subject: z.string().optional(),
+  issuer: z.string().optional(),
+  validFrom: z.string().optional(),
+  validTo: z.string().optional(),
+  fingerprint: z.string().optional(),
+  altNames: z.string().optional(),
+  selfSigned: z.boolean().optional(),
+});
+
+const TlsCertificateViewSchema = z.object({
+  subject: z.string().optional(),
+  issuer: z.string().optional(),
+  validFrom: z.string().optional(),
+  validTo: z.string().optional(),
+  daysRemaining: z.number().optional(),
+  valid: z.boolean().optional(),
+  isSelfSigned: z.boolean().optional(),
+  /** Leaf first, then intermediates, then the root (JSON text or an array). */
+  chain: lenientArray(TlsChainEntrySchema),
+});
+
+const DnsRecordsViewSchema = z.object({
+  recordType: z.string().optional(),
+  values: z.array(z.string()).optional(),
+  recordCount: z.number().optional(),
+  resolutionTimeMs: z.number().optional(),
+});
+
+const SqlResultGridViewSchema = z.object({
+  columns: z.array(z.string()).optional(),
+  /** The first rows (JSON text or an array of column -> value objects). */
+  rows: lenientArray(z.record(z.string(), z.unknown())),
+  rowCount: z.number().optional(),
+  executionTimeMs: z.number().optional(),
+});
 
 /** Expiry tone of a certificate: plenty of time, renew soon, or expired. */
 export type ExpiryTone = "ok" | "warning" | "expired" | "unknown";
@@ -27,6 +91,8 @@ export interface TlsChainEntry {
   validFrom?: string;
   validTo?: string;
   fingerprint?: string;
+  altNames?: string;
+  selfSigned?: boolean;
 }
 
 export interface TlsChainModel {
@@ -60,7 +126,11 @@ export function buildTlsChainModel(value: unknown): TlsChainModel | undefined {
     ...(data.daysRemaining === undefined ? {} : { daysRemaining: data.daysRemaining }),
     tone: expiryTone({ daysRemaining: data.daysRemaining }),
     ...(data.valid === undefined ? {} : { valid: data.valid }),
-    ...(data.isSelfSigned === undefined ? {} : { isSelfSigned: data.isSelfSigned }),
+    ...(data.isSelfSigned === undefined
+      ? entries[0]?.selfSigned === undefined
+        ? {}
+        : { isSelfSigned: entries[0].selfSigned }
+      : { isSelfSigned: data.isSelfSigned }),
   };
 }
 

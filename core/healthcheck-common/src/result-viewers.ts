@@ -1,62 +1,78 @@
 /**
- * Result viewer kinds for built-in collectors. A collector names one on its
- * result contract (`defineCollectorResult({ viewer })`); the frontend renders
- * it with the highest-ranked `ResultViewerSlot` filler registered for that
- * kind, falling back to the generic `ResultViewer`, then Raw.
- *
- * The shapes are deliberately minimal and all-optional: a viewer reads only
- * what it needs, and `defineCollectorResult` checks the collector's result is
- * assignable to it. The schemas below are what a viewer parses at runtime
- * (stored results are dynamic data).
+ * Built-in result viewer kinds. A collector picks one in its result contract
+ * (`defineCollectorResult({ viewer })`); the frontend's `ResultViewerSlot`
+ * renders a custom view for the kind and falls back to the generic viewer,
+ * then Raw. Each kind is typed with the result shape it reads, so a collector
+ * whose result lacks those fields cannot pick it (compile error).
  */
 import { defineResultViewerKind } from "@checkstack/common";
-import { z } from "zod";
 
-export const TlsCertificateViewSchema = z.object({
-  subject: z.string().optional(),
-  issuer: z.string().optional(),
-  validFrom: z.string().optional(),
-  validTo: z.string().optional(),
-  daysRemaining: z.number().optional(),
-  valid: z.boolean().optional(),
-  isSelfSigned: z.boolean().optional(),
-  /** Leaf first, then intermediates, then the root (when the collector reports it). */
-  chain: z
-    .array(
-      z.object({
-        subject: z.string().optional(),
-        issuer: z.string().optional(),
-        validFrom: z.string().optional(),
-        validTo: z.string().optional(),
-        fingerprint: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
-export type TlsCertificateView = z.infer<typeof TlsCertificateViewSchema>;
+/**
+ * TLS certificate chain. `chain` is the JSON text of
+ * {@link TlsChainEntry}[] (leaf first), captured with the run.
+ */
+export const tlsCertificateChainViewer = defineResultViewerKind<{
+  subject: string;
+  issuer: string;
+  validTo: string;
+  daysRemaining: number;
+  chain?: string;
+}>({ id: "tlsCertificateChain" });
 
-export const DnsRecordsViewSchema = z.object({
-  recordType: z.string().optional(),
-  values: z.array(z.string()).optional(),
-  recordCount: z.number().optional(),
-  resolutionTimeMs: z.number().optional(),
-});
-export type DnsRecordsView = z.infer<typeof DnsRecordsViewSchema>;
+/** One certificate of a TLS chain, as serialized into the `chain` field. */
+export interface TlsChainEntry {
+  subject: string;
+  issuer: string;
+  validFrom: string;
+  validTo: string;
+  /** SHA-256 fingerprint, colon separated. */
+  fingerprint?: string;
+  /** Subject alternative names, e.g. "DNS:example.com, DNS:www.example.com". */
+  altNames?: string;
+  selfSigned: boolean;
+}
 
-export const SqlResultGridViewSchema = z.object({
-  columns: z.array(z.string()).optional(),
-  rows: z.array(z.record(z.string(), z.unknown())).optional(),
-  rowCount: z.number().optional(),
-  executionTimeMs: z.number().optional(),
-});
-export type SqlResultGridView = z.infer<typeof SqlResultGridViewSchema>;
+/** DNS records: the resolved values of one lookup. */
+export const dnsRecordsViewer = defineResultViewerKind<{
+  values: string[];
+}>({ id: "dnsRecords" });
 
-export const tlsCertificateChainViewer = defineResultViewerKind<TlsCertificateView>({
-  id: "tlsCertificateChain",
-});
-export const dnsRecordsViewer = defineResultViewerKind<DnsRecordsView>({
-  id: "dnsRecords",
-});
-export const sqlResultGridViewer = defineResultViewerKind<SqlResultGridView>({
-  id: "sqlResultGrid",
-});
+/**
+ * SQL result grid. `rows` is the JSON text of the first rows the query
+ * returned (an array of column -> value objects), captured with the run.
+ */
+export const sqlResultGridViewer = defineResultViewerKind<{
+  rowCount: number;
+  rows?: string;
+}>({ id: "sqlResultGrid" });
+
+/** Every built-in viewer kind id, for the frontend registry and guards. */
+export const BUILT_IN_RESULT_VIEWER_IDS = [
+  tlsCertificateChainViewer.id,
+  dnsRecordsViewer.id,
+  sqlResultGridViewer.id,
+] as const;
+
+/** How many rows a SQL collector captures for the result grid. */
+export const SQL_RESULT_GRID_MAX_ROWS = 50;
+
+/**
+ * Serialize the first rows of a SQL result for the result grid. Keeps at most
+ * {@link SQL_RESULT_GRID_MAX_ROWS} rows and never throws: bigint values become
+ * strings, and anything JSON cannot encode is dropped by `JSON.stringify`.
+ */
+export function serializeSqlRows({
+  rows,
+  maxRows = SQL_RESULT_GRID_MAX_ROWS,
+}: {
+  rows: readonly unknown[];
+  maxRows?: number;
+}): string {
+  try {
+    return JSON.stringify(rows.slice(0, maxRows), (_key, value: unknown) =>
+      typeof value === "bigint" ? value.toString() : value,
+    );
+  } catch {
+    return "[]";
+  }
+}

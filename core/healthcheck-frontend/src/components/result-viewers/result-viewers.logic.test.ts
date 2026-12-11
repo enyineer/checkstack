@@ -77,3 +77,31 @@ describe("SQL grid model", () => {
     expect(sqlCellText("x")).toBe("x");
   });
 });
+
+describe("captured JSON fields", () => {
+  it("reads the TLS chain from its JSON text, dropping entries that do not parse", () => {
+    const model = buildTlsChainModel({
+      subject: "CN=a",
+      daysRemaining: 40,
+      chain: JSON.stringify([
+        { subject: "CN=a", issuer: "CN=ca", validFrom: "x", validTo: "y", selfSigned: false, altNames: "DNS:a" },
+        42,
+        { subject: "CN=ca", issuer: "CN=ca", validFrom: "x", validTo: "y", selfSigned: true },
+      ]),
+    });
+    expect(model?.entries.map((entry) => entry.role)).toEqual(["Leaf", "Root"]);
+    expect(model?.entries[0]?.altNames).toBe("DNS:a");
+    expect(model?.isSelfSigned).toBe(false);
+  });
+
+  it("falls back to the leaf when the chain text is not JSON", () => {
+    expect(buildTlsChainModel({ subject: "CN=a", chain: "{oops" })?.entries).toHaveLength(1);
+  });
+
+  it("reads SQL rows from their JSON text", () => {
+    const model = buildSqlGridModel({ value: { rowCount: 3, rows: '[{"id":1},{"id":2}]' } });
+    expect(model?.columns).toEqual(["id"]);
+    expect(model?.rows).toHaveLength(2);
+    expect(model?.hiddenRows).toBe(1);
+  });
+});

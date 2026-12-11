@@ -137,6 +137,12 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (con
                   <dd className="break-all font-mono">{entry.fingerprint}</dd>
                 </>
               )}
+              {entry.altNames !== undefined && (
+                <>
+                  <dt className="text-muted-foreground">Names</dt>
+                  <dd className="break-all">{entry.altNames}</dd>
+                </>
+              )}
             </dl>
           </li>
         ))}
