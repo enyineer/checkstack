@@ -1544,6 +1544,14 @@ export const OutcomeInfoSchema = z.object({
 
 export type OutcomeInfo = z.infer<typeof OutcomeInfoSchema>;
 
+/**
+ * The group a trigger is listed under in the editor's trigger picker:
+ * `outcomes` next to the purpose-specific outcomes, or `events` under the
+ * advanced, generic events.
+ */
+export const TriggerPickerGroupSchema = z.enum(["outcomes", "events"]);
+export type TriggerPickerGroup = z.infer<typeof TriggerPickerGroupSchema>;
+
 export const TriggerInfoSchema = z.object({
   qualifiedId: z.string(),
   displayName: z.string(),
@@ -1573,6 +1581,9 @@ export const TriggerInfoSchema = z.object({
     ),
   outcome: TriggerOutcomeInfoSchema.optional().describe(
     "Present when the trigger is an outcome (a purpose-specific trigger over a target of systems).",
+  ),
+  pickerGroup: TriggerPickerGroupSchema.optional().describe(
+    "Where the editor's trigger picker lists a trigger that is not an outcome: outcomes (a moment users care about, e.g. Problem opened) or events (the advanced, generic list). Absent means events. Outcome triggers are always listed with the outcomes.",
   ),
   providesSubject: TriggerSubjectProvisionSchema.optional(),
 });

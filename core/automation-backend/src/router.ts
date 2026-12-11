@@ -1029,6 +1029,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           configSchema: t.configJsonSchema,
           contextKeyLabel: t.contextKeyLabel,
           connectionProviderId: t.connectionProviderId,
+          pickerGroup: t.pickerGroup,
           providesSubject: t.subjectProvision,
           outcome: t.outcome
             ? {

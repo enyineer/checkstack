@@ -35,6 +35,25 @@ triggers.register(
 
 Use one zod schema for both the hook payload and `payloadSchema` where you can (`defineHook({ id, payload: payloadSchema })`), so the two cannot drift. A setup-backed trigger's stored per-automation config is parsed with its `config` schema before `setup` sees it; an invalid stored config is logged and that automation's subscription is skipped.
 
+### Where the editor lists a trigger (`pickerGroup`)
+
+The editor's trigger picker has two tabs: **Outcomes** (purpose-specific outcomes, worded as what happens) and **Advanced: events** (every other trigger). Outcome triggers are always on **Outcomes**. A plain trigger goes to **Advanced: events** unless it declares `pickerGroup: "outcomes"`: set that for a moment users care about in its own right, such as a problem opening or closing. It is listed on **Outcomes** under its `category`, as a trigger only (never a condition), and is hidden while a target is picked there, since a plain trigger takes no target. The value reaches the editor as `TriggerInfo.pickerGroup`; it has no runtime effect.
+
+```ts
+triggers.register(
+  defineTrigger({
+    id: "problem_opened",
+    label: "Problem opened",
+    category: "Problems",
+    pickerGroup: "outcomes",
+    payloadSchema: problemTriggerPayloadSchema,
+    hook: problemHooks.opened,
+    contextKey: (p) => p.problemId,
+  }),
+  pluginMetadata,
+);
+```
+
 ### Structured config gates (`evaluateConfig`)
 
 A hook-backed trigger can carry an optional `evaluateConfig(payload, config)` predicate. The fan-in calls it (with the incoming payload + the per-automation trigger `config`) before starting a run; a `false` result skips that firing. It runs before the operator's template `filter`. Use it for structured triggers whose firing depends on typed config rather than a hand-written expression - the built-in `numeric_state` trigger uses it for its `above` / `below` threshold. The predicate MUST be pure and synchronous.

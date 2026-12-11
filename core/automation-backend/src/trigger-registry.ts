@@ -57,6 +57,7 @@ export function createTriggerRegistry(): TriggerRegistry {
         label: definition.label,
         description: definition.description,
         category: definition.category ?? "Uncategorized",
+        pickerGroup: definition.pickerGroup,
         icon: definition.icon,
         payloadSchema: definition.payloadSchema,
         config: definition.config,

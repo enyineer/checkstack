@@ -275,36 +275,28 @@ export const ADD_ITEM_SOURCES: Record<
     }
     return triggers
       .flatMap((trigger) => {
+        if (trigger.outcome === undefined) {
+          // A plain trigger its plugin lists with the outcomes (e.g. Problem
+          // opened). It is a trigger only, never a condition.
+          return !asCondition && isListedWithOutcomes(trigger)
+            ? [eventItem({ trigger, tab: "outcomes" })]
+            : [];
+        }
         const offered = asCondition
           ? offersOutcomeCondition(trigger)
           : offersOutcomeTrigger(trigger);
-        return offered && trigger.outcome
+        return offered
           ? [outcomeItem({ trigger, outcome: trigger.outcome, asCondition })]
           : [];
       })
       .toSorted(byCategoryThenLabel);
   },
-  // Generic events: every registered trigger that is not an outcome.
+  // Generic events: every registered trigger that is neither an outcome nor
+  // listed with the outcomes by its plugin.
   triggers: ({ triggers }) =>
     triggers
-      .filter((trigger) => trigger.outcome === undefined)
-      .map((trigger): AddItem => ({
-        id: trigger.qualifiedId,
-        tab: "triggers",
-        label: trigger.displayName,
-        description: trigger.description,
-        category: trigger.category,
-        icon: "Zap",
-        keywords: [trigger.qualifiedId, trigger.ownerPluginId, trigger.category],
-        facts: [
-          { label: "Plugin", value: trigger.ownerPluginId },
-          ...(trigger.contextKeyLabel
-            ? [{ label: "Runs per", value: trigger.contextKeyLabel }]
-            : []),
-        ],
-        fields: schemaFields(trigger.configSchema),
-        payload: { type: "trigger", event: trigger.qualifiedId },
-      }))
+      .filter((trigger) => trigger.outcome === undefined && !isListedWithOutcomes(trigger))
+      .map((trigger) => eventItem({ trigger, tab: "triggers" }))
       .toSorted(byCategoryThenLabel),
   conditions: () =>
     [
@@ -370,6 +362,40 @@ export const ADD_ITEM_SOURCES: Record<
       }),
     ),
 };
+
+/**
+ * Whether a plain (non-outcome) trigger is listed in the Outcomes tab rather
+ * than under the advanced events: its plugin declares `pickerGroup: "outcomes"`
+ * on the trigger definition.
+ */
+export function isListedWithOutcomes(trigger: TriggerInfo): boolean {
+  return trigger.outcome === undefined && trigger.pickerGroup === "outcomes";
+}
+
+/**
+ * A plain trigger entry. In the Outcomes tab it carries no target dimensions,
+ * so it stays listed while no target is picked and is hidden by the
+ * target-first filter once one is (it fires for every system, it does not
+ * take a target).
+ */
+function eventItem({ trigger, tab }: { trigger: TriggerInfo; tab: AddTabId }): AddItem {
+  return {
+    id: trigger.qualifiedId,
+    tab,
+    label: trigger.displayName,
+    description: trigger.description,
+    category: trigger.category,
+    icon: tab === "outcomes" ? "Target" : "Zap",
+    keywords: [trigger.qualifiedId, trigger.ownerPluginId, trigger.category],
+    facts: [
+      { label: "Plugin", value: trigger.ownerPluginId },
+      ...(trigger.contextKeyLabel ? [{ label: "Runs per", value: trigger.contextKeyLabel }] : []),
+    ],
+    fields: schemaFields(trigger.configSchema),
+    payload: { type: "trigger", event: trigger.qualifiedId },
+    ...(tab === "outcomes" ? { targetDimensions: [] } : {}),
+  };
+}
 
 /** Narrows the list (e.g. the target-first filter). All must pass. */
 export type AddItemFilter = (item: AddItem) => boolean;

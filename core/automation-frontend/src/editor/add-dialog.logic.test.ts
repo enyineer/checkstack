@@ -321,6 +321,101 @@ describe("outcomes tab", () => {
   });
 });
 
+/** Plain triggers the problems plugin lists with the outcomes. */
+const problemTriggers: TriggerInfo[] = [
+  {
+    qualifiedId: "automation.problem_opened",
+    displayName: "Problem opened",
+    description: "Fires when a new problem opens.",
+    category: "Problems",
+    ownerPluginId: "automation",
+    payloadSchema: {},
+    contextKeyLabel: "problem",
+    pickerGroup: "outcomes",
+  },
+  {
+    qualifiedId: "automation.problem_closed",
+    displayName: "Problem closed",
+    category: "Problems",
+    ownerPluginId: "automation",
+    payloadSchema: {},
+    pickerGroup: "outcomes",
+  },
+] as TriggerInfo[];
+
+describe("triggers listed with the outcomes (problem triggers)", () => {
+  const withProblems = (addPoint: AddPoint) => ({
+    triggers: [...outcomeTriggers, ...problemTriggers],
+    actions,
+    addPoint,
+  });
+
+  it("lists them in Outcomes under their category, as plain triggers", () => {
+    const items = displayOrder(
+      visibleAddItems({ tab: "outcomes", context: withProblems("triggers"), query: "" }),
+    );
+    expect(groupAddItems(items).map((group) => group.category)).toEqual([
+      "Health",
+      "Incidents",
+      "Maintenance",
+      "Problems",
+    ]);
+    const problems = items.filter((item) => item.category === "Problems");
+    expect(problems.map((item) => item.label)).toEqual(["Problem closed", "Problem opened"]);
+    expect(problems.map((item) => item.payload)).toEqual([
+      { type: "trigger", event: "automation.problem_closed" },
+      { type: "trigger", event: "automation.problem_opened" },
+    ]);
+    expect(problems[1]!.facts).toContainEqual({ label: "Runs per", value: "problem" });
+  });
+
+  it("keeps them out of Advanced: events", () => {
+    const events = visibleAddItems({ tab: "triggers", context: withProblems("triggers"), query: "" });
+    expect(events.map((item) => item.id).toSorted()).toEqual([
+      "automation.cron",
+      "incident.created",
+    ]);
+  });
+
+  it("does not offer them as conditions", () => {
+    const items = visibleAddItems({ tab: "outcomes", context: withProblems("conditions"), query: "" });
+    expect(items.map((item) => item.id)).not.toContain("automation.problem_opened");
+  });
+
+  it("hides them once a target is picked, since they take no target", () => {
+    const ids = (target: Parameters<typeof outcomeTargetFilter>[0]) =>
+      visibleAddItems({
+        tab: "outcomes",
+        context: withProblems("triggers"),
+        query: "",
+        filters: [outcomeTargetFilter(target)],
+      }).map((item) => item.id);
+    expect(ids(undefined)).toContain("automation.problem_opened");
+    expect(ids({ systems: ["s1"] })).not.toContain("automation.problem_opened");
+  });
+
+  it("make the Outcomes tab the default even without registered outcomes", () => {
+    const context = { triggers: [...triggers, ...problemTriggers], actions };
+    expect(tabsForAddPoint({ addPoint: "triggers", context }).map((tab) => tab.id)).toEqual([
+      "outcomes",
+      "triggers",
+    ]);
+    expect(defaultTabFor({ addPoint: "triggers", context })).toBe("outcomes");
+    // No condition comes from them, so conditions still fall back.
+    expect(defaultTabFor({ addPoint: "conditions", context })).toBe("conditions");
+  });
+
+  it("ignores the hint on an outcome trigger, which is always an outcome", () => {
+    const outcome = { ...outcomeTriggers[2]!, pickerGroup: "events" } as TriggerInfo;
+    const items = visibleAddItems({
+      tab: "outcomes",
+      context: { triggers: [outcome], actions, addPoint: "triggers" },
+      query: "",
+    });
+    expect(items.map((item) => item.payload.type)).toEqual(["outcome-trigger"]);
+  });
+});
+
 describe("building blocks", () => {
   it("cover every action kind except provider actions, exactly once", () => {
     const listed = BUILDING_BLOCK_GROUPS.flatMap((group) => group.kinds);
