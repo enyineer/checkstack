@@ -100,7 +100,7 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE health_check_runs`);
+      await pool.query(`TRUNCATE health_check_runs CASCADE`);
     });
 
     it("returns per-system stats identical to getRunStats for the same window", async () => {
