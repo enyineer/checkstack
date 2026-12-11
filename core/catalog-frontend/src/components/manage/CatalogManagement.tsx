@@ -142,7 +142,7 @@ export const CatalogManagement = ({
   const {
     data: environmentsData,
     isLoading: environmentsLoading,
-  } = catalogClient.listEnvironments.useQuery({});
+  } = catalogClient.listEnvironments.useGatedQuery({});
 
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const groups = useMemo(() => groupsData ?? [], [groupsData]);

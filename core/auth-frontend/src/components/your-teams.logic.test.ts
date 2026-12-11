@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildYourTeams, yourTeamRoleLabel } from "./your-teams.logic";
+import { buildYourTeams, memberOnlyTeams, yourTeamRoleLabel } from "./your-teams.logic";
 
 describe("buildYourTeams", () => {
   it("lists plain memberships as Member", () => {
@@ -36,5 +36,18 @@ describe("buildYourTeams", () => {
   it("labels roles for the person", () => {
     expect(yourTeamRoleLabel({ role: "manager" })).toBe("Manager");
     expect(yourTeamRoleLabel({ role: "member" })).toBe("Member");
+  });
+});
+
+describe("memberOnlyTeams", () => {
+  it("lists the teams the person belongs to but does not manage", () => {
+    expect(
+      memberOnlyTeams({
+        teams: [
+          { id: "a", name: "Alpha", role: "manager" },
+          { id: "b", name: "Beta", role: "member" },
+        ],
+      }).map((team) => team.id),
+    ).toEqual(["b"]);
   });
 });

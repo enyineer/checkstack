@@ -18,6 +18,6 @@ export function useEnvironmentLabels(): {
 } {
   const catalogClient = usePluginClient(CatalogApi);
   const { data: environments = [], isLoading } =
-    catalogClient.listEnvironments.useQuery();
+    catalogClient.listEnvironments.useGatedQuery({});
   return { environmentLabels: environments, isLoading };
 }

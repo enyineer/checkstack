@@ -25,7 +25,7 @@ const NONE = "__none__";
  */
 export function OrganizationDefaultEnvironmentCard() {
   const client = usePluginClient(CatalogApi);
-  const { data: environments = [] } = client.listEnvironments.useQuery({});
+  const { data: environments = [] } = client.listEnvironments.useGatedQuery({});
   const sorted = useMemo(
     () => environments.toSorted((a, b) => a.name.localeCompare(b.name)),
     [environments],

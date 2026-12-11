@@ -40,3 +40,17 @@ export function yourTeamRoleLabel({
 }): string {
   return role === "manager" ? "Manager" : "Member";
 }
+
+/**
+ * PURE: the teams whose page sections (the team's channels and follows) are
+ * shown under "Your teams". A manager opens the team's page under Teams and
+ * access instead; a plain member cannot open that page, so this is the only
+ * place they see the team's channels and follows (read-only).
+ */
+export function memberOnlyTeams({
+  teams,
+}: {
+  teams: readonly YourTeam[];
+}): YourTeam[] {
+  return teams.filter((team) => team.role === "member");
+}

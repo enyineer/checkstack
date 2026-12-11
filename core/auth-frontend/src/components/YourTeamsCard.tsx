@@ -1,15 +1,17 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { Users2 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import { Badge, SettingsSection } from "@checkstack/ui";
 import {
   buildYourTeams,
+  memberOnlyTeams,
   yourTeamRoleLabel,
   type YourTeam,
 } from "./your-teams.logic";
+import { TeamDetailSectionsSlot } from "../slots";
 
 /**
  * Read-only list of the teams a person belongs to and their role in each.
@@ -86,6 +88,17 @@ export const YourTeamsCard: React.FC = () => {
         teams={teams}
         canManageTeams={teams.some((team) => team.role === "manager")}
       />
+      {/* A plain member cannot open the team's page, so the sections other
+          plugins add to it (the team's channels and follows) are shown here,
+          read-only; each gates itself and renders nothing it may not show. */}
+      {memberOnlyTeams({ teams }).map((team) => (
+        <div key={team.id} className="space-y-3" data-testid={`your-team-sections-${team.id}`}>
+          <ExtensionSlot
+            slot={TeamDetailSectionsSlot}
+            context={{ teamId: team.id, teamName: team.name, canManageThisTeam: false }}
+          />
+        </div>
+      ))}
     </SettingsSection>
   );
 };

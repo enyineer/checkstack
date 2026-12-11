@@ -57,7 +57,7 @@ const AnomaliesPageContent: React.FC = () => {
   // caller with no health-check access from firing a guaranteed 403.
   const rulesQuery = anomalyClient.listAnomalyRules.useGatedQuery({});
   const systemsQuery = catalogClient.listSystems.useQuery({});
-  const environmentsQuery = catalogClient.listEnvironments.useQuery({});
+  const environmentsQuery = catalogClient.listEnvironments.useGatedQuery({});
   const checksQuery = healthCheckClient.getConfigurations.useGatedQuery({});
 
   const systemNames = useMemo(
