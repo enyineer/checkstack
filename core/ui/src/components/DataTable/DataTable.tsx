@@ -303,7 +303,9 @@ export function DataTable<TData>({
             className={cn(
               renderMobileCard && "hidden sm:block",
               surface &&
-                "overflow-hidden rounded-lg border border-border bg-card",
+                // `overflow-clip`, not `overflow-hidden`: a clipping scroll
+                // container would stop the table's scrollbar from sticking.
+                "overflow-clip rounded-lg border border-border bg-card",
             )}
           >
             <Table

@@ -394,6 +394,8 @@
       "TableHead": "const",
       "TableHeader": "const",
       "TableRow": "const",
+      "TableScroller": "function",
+      "TableScrollerProps": "interface",
       "Tabs": "const",
       "TabsProps": "interface",
       "TemplateCompletionItem": "interface",

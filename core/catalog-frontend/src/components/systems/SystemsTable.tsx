@@ -56,7 +56,7 @@ export const SystemsTable: React.FC<{
   };
 
   return (
-    <div className="overflow-x-auto rounded-md border border-border bg-card">
+    <div className="overflow-clip rounded-md border border-border bg-card">
       <Table>
         <TableHeader>
           <TableRow>

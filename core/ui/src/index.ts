@@ -25,6 +25,7 @@ export * from "./hooks/useNow";
 export * from "./hooks/useDocumentStatusIcon";
 export * from "./components/StatusPill";
 export * from "./components/Table";
+export * from "./components/TableScroller";
 export * from "./components/DataTable";
 export * from "./components/RowActions";
 export * from "./utils";

@@ -1,3 +1,4 @@
+import { TableScroller } from "@checkstack/ui";
 import React from "react";
 import { CheckCircle2, Circle, XCircle } from "lucide-react";
 import type { OutcomeCheck } from "@checkstack/automation-common";
@@ -40,27 +41,29 @@ export const OutcomeCheckView: React.FC<{ check: OutcomeCheck }> = ({ check }) =
         })}
       </ol>
       {members.length > 0 && (
-        <table className="w-full text-left text-xs">
-          <caption className="sr-only">Targeted members</caption>
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="font-medium">Member</th>
-              <th scope="col" className="font-medium">Holds</th>
-              <th scope="col" className="font-medium">Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((member) => (
-              <tr key={member.instanceId} className="border-t border-border">
-                <td className="py-0.5 pr-2">{member.name ?? member.instanceId}</td>
-                <td className="py-0.5 pr-2">
-                  {member.holds === undefined ? "?" : member.holds ? "yes" : "no"}
-                </td>
-                <td className="py-0.5 text-muted-foreground">{member.reason}</td>
+        <TableScroller label="Targeted members">
+          <table className="w-full text-left text-xs">
+            <caption className="sr-only">Targeted members</caption>
+            <thead className="text-muted-foreground">
+              <tr>
+                <th scope="col" className="font-medium">Member</th>
+                <th scope="col" className="font-medium">Holds</th>
+                <th scope="col" className="font-medium">Why</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <tr key={member.instanceId} className="border-t border-border">
+                  <td className="py-0.5 pr-2">{member.name ?? member.instanceId}</td>
+                  <td className="py-0.5 pr-2">
+                    {member.holds === undefined ? "?" : member.holds ? "yes" : "no"}
+                  </td>
+                  <td className="py-0.5 text-muted-foreground">{member.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroller>
       )}
     </div>
   );

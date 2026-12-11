@@ -1,3 +1,4 @@
+import { TableScroller } from "./TableScroller";
 import type { ComponentProps } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
@@ -346,8 +347,10 @@ export function MarkdownBlock({
     // GFM tables (enabled via remark-gfm). Styled to the design tokens; the
     // wrapper scrolls horizontally so a wide table never overflows its bubble.
     table: ({ children }) => (
-      <div className="mb-4 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">{children}</table>
+      <div className="mb-4">
+        <TableScroller>
+          <table className="w-full border-collapse text-sm">{children}</table>
+        </TableScroller>
       </div>
     ),
     thead: ({ children }) => <thead className="bg-muted">{children}</thead>,

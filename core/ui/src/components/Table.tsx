@@ -1,17 +1,23 @@
 import * as React from "react";
 import { cn, focusRing } from "../utils";
+import { TableScroller } from "./TableScroller";
 
+/**
+ * A table. It scrolls sideways inside a {@link TableScroller} when it is wider
+ * than its column (sticky scrollbar, keyboard focus, edge shadows).
+ * `scrollLabel` names that scroll region, e.g. "Systems".
+ */
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto">
+  React.HTMLAttributes<HTMLTableElement> & { scrollLabel?: string }
+>(({ className, scrollLabel, ...props }, ref) => (
+  <TableScroller label={scrollLabel ?? props["aria-label"]}>
     <table
       ref={ref}
       className={cn("w-full caption-bottom text-sm", className)}
       {...props}
     />
-  </div>
+  </TableScroller>
 ));
 Table.displayName = "Table";
 

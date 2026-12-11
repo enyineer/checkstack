@@ -385,7 +385,7 @@ export function createTriageService({
       if (ids !== undefined) {
         return {
           scope: requested,
-          systemIds: new Set(ids ?? []),
+          systemIds: ids === null ? new Set<string>() : new Set(ids),
           availableScopes,
         };
       }

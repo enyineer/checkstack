@@ -15,6 +15,7 @@ import {
   StatusBadge,
   Textarea,
   Tabs,
+  TableScroller,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
 import { extractErrorMessage, type JsonValue } from "@checkstack/common";
@@ -117,25 +118,27 @@ function AccessSection({
 
 function ErrorsTable({ errors }: { errors: EndpointDetail["errors"] }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-border bg-card">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border text-left text-xs text-muted-foreground">
-            <th scope="col" className="px-3 py-1.5 font-medium">Code</th>
-            <th scope="col" className="px-3 py-1.5 font-medium">When</th>
-          </tr>
-        </thead>
-        <tbody>
-          {errors.map((error) => (
-            <tr key={error.code} className="border-b border-border last:border-0">
-              <td className="px-3 py-1.5 align-top font-mono text-xs">{error.code}</td>
-              <td className="px-3 py-1.5 text-muted-foreground">
-                <Markdown size="sm">{error.when}</Markdown>
-              </td>
+    <div className="overflow-clip rounded-md border border-border bg-card">
+      <TableScroller label="Errors">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-xs text-muted-foreground">
+              <th scope="col" className="px-3 py-1.5 font-medium">Code</th>
+              <th scope="col" className="px-3 py-1.5 font-medium">When</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {errors.map((error) => (
+              <tr key={error.code} className="border-b border-border last:border-0">
+                <td className="px-3 py-1.5 align-top font-mono text-xs">{error.code}</td>
+                <td className="px-3 py-1.5 text-muted-foreground">
+                  <Markdown size="sm">{error.when}</Markdown>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroller>
     </div>
   );
 }

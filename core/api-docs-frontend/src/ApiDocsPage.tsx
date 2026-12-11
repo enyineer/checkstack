@@ -24,6 +24,7 @@ import {
   cn,
   focusRing,
   usePerformance,
+  TableScroller,
 } from "@checkstack/ui";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
@@ -217,26 +218,28 @@ function OverviewView({
           <CardTitle>Error codes</CardTitle>
         </CardHeader>
         <CardContent>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th scope="col" className="py-1.5 pr-3 font-medium">Code</th>
-                <th scope="col" className="py-1.5 pr-3 font-medium">HTTP</th>
-                <th scope="col" className="py-1.5 font-medium">Meaning</th>
-              </tr>
-            </thead>
-            <tbody>
-              {overview.errorCodes.map((error) => (
-                <tr key={error.code} className="border-b border-border last:border-0">
-                  <td className="py-1.5 pr-3 font-mono text-xs">{error.code}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{error.status}</td>
-                  <td className="py-1.5 text-muted-foreground">
-                    <MarkdownBlock size="sm" prose={false}>{error.meaning}</MarkdownBlock>
-                  </td>
+          <TableScroller label="Error codes">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th scope="col" className="py-1.5 pr-3 font-medium">Code</th>
+                  <th scope="col" className="py-1.5 pr-3 font-medium">HTTP</th>
+                  <th scope="col" className="py-1.5 font-medium">Meaning</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {overview.errorCodes.map((error) => (
+                  <tr key={error.code} className="border-b border-border last:border-0">
+                    <td className="py-1.5 pr-3 font-mono text-xs">{error.code}</td>
+                    <td className="py-1.5 pr-3 tabular-nums">{error.status}</td>
+                    <td className="py-1.5 text-muted-foreground">
+                      <MarkdownBlock size="sm" prose={false}>{error.meaning}</MarkdownBlock>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroller>
         </CardContent>
       </Card>
 

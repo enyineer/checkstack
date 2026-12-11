@@ -195,7 +195,7 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
   const { isExpanded, toggle } = useExpandedRows({ groupCount });
   const minWidthStyle: React.CSSProperties = MIN_WIDTH ? { minWidth: MIN_WIDTH } : {};
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
+    <div className="overflow-clip rounded-lg border border-border bg-card">
       <Table className="table-fixed" style={minWidthStyle}>
         <TableHeader>
           <TableRow>
