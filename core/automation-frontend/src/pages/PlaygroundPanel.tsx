@@ -13,12 +13,10 @@ import {
   SelectTrigger,
   SelectValue,
   CodeEditor,
-  Alert,
-  AlertTitle,
-  AlertDescription,
-  Label,
+  ResultViewer,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
+import { playgroundEnvelope, type PlaygroundResult } from "./playground.logic";
 
 const DEFAULT_TEMPLATE = `Hello {{ trigger.payload.title }}!
 
@@ -39,14 +37,12 @@ const DEFAULT_CONTEXT = `{
  * Live template-engine playground. Two editors on top — template body
  * (with `{{ }}` syntax) and sample JSON context — and a button that
  * sends both to the `renderTemplate` RPC; the result drops into the
- * output card at the bottom.
+ * shared ResultViewer at the bottom.
  *
  * Switching the mode between `template` and `condition` swaps which
  * field on the response is rendered (`output` for templates,
  * `booleanResult` for conditions). Parse errors come back with a
- * `line` / `column` so the alert can point the operator at the right
- * spot — Monaco doesn't get inline markers yet (that's a Phase 12.x
- * polish), but the message text is precise.
+ * `line` / `column`, named in the verdict summary.
  */
 const TemplatePlaygroundContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
@@ -54,11 +50,7 @@ const TemplatePlaygroundContent: React.FC = () => {
   const [template, setTemplate] = React.useState(DEFAULT_TEMPLATE);
   const [contextText, setContextText] = React.useState(DEFAULT_CONTEXT);
   const [mode, setMode] = React.useState<"template" | "condition">("template");
-  const [result, setResult] = React.useState<
-    | { kind: "ok"; output?: string; booleanResult?: boolean }
-    | { kind: "err"; message: string; line?: number; column?: number }
-    | null
-  >(null);
+  const [result, setResult] = React.useState<PlaygroundResult | null>(null);
 
   // Stateless `type-scoped` render utility (no automation id in input): the gate
   // is "any automation grant", already enforced at the page surface, and there
@@ -70,6 +62,7 @@ const TemplatePlaygroundContent: React.FC = () => {
       if (data.success) {
         setResult({
           kind: "ok",
+          mode,
           output: data.output,
           booleanResult: data.booleanResult,
         });
@@ -167,44 +160,19 @@ const TemplatePlaygroundContent: React.FC = () => {
         </Button>
       </div>
 
-      <Card className="mt-4">
-        <CardHeader className="border-b">
-          <CardTitle className="text-base">Result</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!result && (
-            <p className="text-sm text-muted-foreground italic">
-              Click Render to evaluate.
-            </p>
-          )}
-          {result?.kind === "ok" && mode === "template" && (
-            <pre className="whitespace-pre-wrap font-mono text-sm">
-              {result.output ?? ""}
-            </pre>
-          )}
-          {result?.kind === "ok" && mode === "condition" && (
-            <Label className="text-sm">
-              Result:{" "}
-              <span className="font-mono">
-                {result.booleanResult === true ? "true" : "false"}
-              </span>
-            </Label>
-          )}
-          {result?.kind === "err" && (
-            <Alert variant="error">
-              <AlertTitle>Render failed</AlertTitle>
-              <AlertDescription>
-                {result.message}
-                {result.line !== undefined && (
-                  <span className="ml-2 text-xs font-mono opacity-70">
-                    (line {result.line}, column {result.column})
-                  </span>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
+      <div className="mt-4">
+        {result ? (
+          <ResultViewer
+            result={playgroundEnvelope(result)}
+            onRunAgain={handleRender}
+            running={renderMutation.isPending}
+          />
+        ) : (
+          <p className="rounded-lg border border-border bg-card p-4 text-sm italic text-muted-foreground">
+            Click Render to evaluate.
+          </p>
+        )}
+      </div>
     </>
   );
 };

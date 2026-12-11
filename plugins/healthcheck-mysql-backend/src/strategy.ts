@@ -197,6 +197,7 @@ type MysqlAggregatedResult = InferAggregatedResult<
 
 interface DbQueryResult {
   rowCount: number;
+  rows?: unknown[];
 }
 
 /** TLS options handed to the MySQL driver when SSL is enabled. */
@@ -265,7 +266,9 @@ const defaultDbClient: DbClient = {
           config.queryTimeout === undefined
             ? await connection.execute(sql)
             : await connection.execute({ sql, timeout: config.queryTimeout });
-        return { rowCount: Array.isArray(rows) ? rows.length : 0 };
+        return Array.isArray(rows)
+          ? { rowCount: rows.length, rows }
+          : { rowCount: 0 };
       },
       async end() {
         await connection.end();
@@ -428,7 +431,10 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
             0,
             Math.round(performance.now() - queryStart),
           );
-          return { rowCount: result.rowCount };
+          return {
+            rowCount: result.rowCount,
+            ...(result.rows ? { rows: result.rows } : {}),
+          };
         } catch (error) {
           return {
             rowCount: 0,

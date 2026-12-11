@@ -5,7 +5,7 @@ import {
   extractCollectorScriptSource,
 } from "./healthcheck-propose";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
-import type { CollectorAssertion } from "@checkstack/healthcheck-common";
+import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -247,7 +247,7 @@ describe("healthcheck.propose composite tool", () => {
     ).rejects.toThrow(/invalid/i);
   });
 
-  test("dryRun rejects an assertion field the collector does not declare, allowing JSONPath below a JSON root", async () => {
+  test("dryRun rejects a rule field the collector does not declare assertable, allowing JSONPath below a JSON field", async () => {
     const requestCollector = {
       id: "healthcheck-http.request",
       displayName: "HTTP request",
@@ -261,6 +261,13 @@ describe("healthcheck.propose composite tool", () => {
         },
       },
       allowMultiple: false,
+      result: {
+        assertable: [
+          { field: "statusCode", label: "Status code", kind: "number" },
+          { field: "body", label: "Response body", kind: "json" },
+        ],
+        defaults: [],
+      },
     };
     const rpcClient = fakeRpcClient({
       getStrategies: mock(() => Promise.resolve([httpStrategy])),
@@ -268,7 +275,7 @@ describe("healthcheck.propose composite tool", () => {
       createConfiguration: mock(),
     });
     const tool = createHealthcheckProposeTool();
-    const draft = (assertions: CollectorAssertion[]) => ({
+    const draft = (assertions: NonNullable<CollectorConfigEntry["assertions"]>) => ({
       input: {
         ...validInput,
         collectors: [
@@ -289,12 +296,12 @@ describe("healthcheck.propose composite tool", () => {
     ).resolves.toBeDefined();
     await expect(
       tool.dryRun!(draft([{ field: "status", operator: "equals", value: 200 }])),
-    ).rejects.toThrow(/collectors\.0\.assertions\.0\.field.*Assertable fields: statusCode, body/s);
+    ).rejects.toThrow(/collectors\.0\.assertions\.0\.field.*Use one of: statusCode, body/s);
     await expect(
       tool.dryRun!(
         draft([{ field: "statusCode.$", jsonPath: "$.x", operator: "exists" }]),
       ),
-    ).rejects.toThrow(/Query one of: body\.\$/);
+    ).rejects.toThrow(/collectors\.0\.assertions\.0\.jsonPath.*is not JSON/s);
   });
 
   test("execute (apply) creates the configuration via createConfiguration", async () => {

@@ -224,3 +224,16 @@ Beyond assignments and results, the core can push:
   packages from the core over the authenticated channel rather than a separate
   HTTP surface.
 - `shutdown` - sent on token revocation; the satellite disconnects cleanly.
+
+## Test runs
+
+"Test now" on a satellite location sends a `test_run` message: a one-off assignment with every secret already resolved on the core (`runSecrets`, keyed by collector entry id), correlated by `correlationId`. The satellite runs it once through `executeAssignment`, never fetches config secrets for it, and answers `test_result` with either the raw `result` or an `error`. Nothing is scheduled, buffered or reported as a run.
+
+The pod that serves the request usually does not hold the satellite's socket, so `satellite-backend` routes it through shared infrastructure (`createSatelliteTestRunRouter`):
+
+1. The requesting pod writes the message to the shared cache under `test-run:req:<id>` (TTL = the timeout) and emits the broadcast hook `satellite.testRunRequested` with only the correlation and satellite ids. No secret travels on the event bus.
+2. Every pod receives the hook; the one holding the satellite's socket takes the request out of the cache (so it is sent once) and sends it.
+3. That pod accepts a `test_result` only from the satellite it sent the test to, once, and writes it to `test-run:res:<id>`.
+4. The requesting pod polls the cache until the answer arrives or the timeout (the test timeout plus 15 seconds) passes, then deletes both keys. An offline satellite fails at once with a clear error; a timeout fails with `SatelliteTestRunTimeoutError`.
+
+The owning plugin reaches this through `SatelliteCheckBridgeRegistry.runTest`, so `healthcheck-backend` never imports the satellite transport.

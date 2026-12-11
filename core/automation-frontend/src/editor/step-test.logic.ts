@@ -1,3 +1,4 @@
+import type { ResultEnvelope, ResultSection } from "@checkstack/common";
 import {
   StepTestContextSchema,
   type ExampleScopeResult,
@@ -95,4 +96,34 @@ export function describeStepTestResult({
     };
   }
   return { tone: "ok", title: "The step ran for real and succeeded" };
+}
+
+/**
+ * A step test as a `ResultEnvelope` for the shared `ResultViewer`: the
+ * outcome as verdict and summary, then what would be sent (dry run), the
+ * exact inputs and the output as sections.
+ */
+export function stepTestEnvelope({ result }: { result: StepTestResult }): ResultEnvelope {
+  const outcome = describeStepTestResult({ result });
+  const sections: ResultSection[] = [];
+  if (result.dryRun?.payload !== undefined) {
+    sections.push({ kind: "value", id: "dryRun", label: "Would send", value: result.dryRun.payload });
+  }
+  if (result.renderedConfig) {
+    sections.push({ kind: "value", id: "inputs", label: "Inputs", value: result.renderedConfig });
+  }
+  if (result.artifact !== undefined) {
+    sections.push({
+      kind: "value",
+      id: "output",
+      label: result.artifactError ? "Output (rejected, not recorded)" : "Output",
+      value: result.artifact,
+    });
+  }
+  const detail = result.dryRun?.summary ?? outcome.detail;
+  return {
+    verdict: outcome.tone === "error" ? "failed" : "passed",
+    summary: detail ? `${outcome.title}. ${detail}` : outcome.title,
+    sections,
+  };
 }

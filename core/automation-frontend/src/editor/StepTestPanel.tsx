@@ -6,19 +6,12 @@ import {
   type ProviderAction,
   type StepTestResult,
 } from "@checkstack/automation-common";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  Button,
-  Label,
-  Textarea,
-} from "@checkstack/ui";
+import { Button, Label, ResultViewer, Textarea } from "@checkstack/ui";
 import { useAutomationRegistry, useExampleScope } from "./registry-context";
 import {
-  describeStepTestResult,
   initialStepTestContextText,
   parseStepTestContext,
+  stepTestEnvelope,
 } from "./step-test.logic";
 
 /**
@@ -72,7 +65,6 @@ export const StepTestPanel: React.FC<{
     });
   };
 
-  const outcome = result ? describeStepTestResult({ result }) : undefined;
   return (
     <div className="space-y-2 rounded border border-border bg-surface p-3" data-testid="step-test-panel">
       <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -127,43 +119,10 @@ export const StepTestPanel: React.FC<{
           Run for real...
         </Button>
       </div>
-      {outcome && result && (
-        <Alert variant={outcome.tone === "error" ? "error" : "info"}>
-          <AlertTitle>{outcome.title}</AlertTitle>
-          <AlertDescription className="space-y-2">
-            {outcome.detail && <p>{outcome.detail}</p>}
-            {result.dryRun && (
-              <div className="space-y-1">
-                <p className="font-medium">{result.dryRun.summary}</p>
-                {result.dryRun.payload !== undefined && (
-                  <pre className="max-h-64 overflow-auto rounded bg-surface-inset p-2 text-[11px]">
-                    {JSON.stringify(result.dryRun.payload, null, 2)}
-                  </pre>
-                )}
-              </div>
-            )}
-            {result.renderedConfig && (
-              <pre className="max-h-48 overflow-auto rounded bg-surface-inset p-2 text-[11px]">
-                {JSON.stringify(result.renderedConfig, null, 2)}
-              </pre>
-            )}
-            {result.artifact !== undefined && (
-              <div className="space-y-1">
-                <p className="font-medium">
-                  {result.artifactError
-                    ? "Output the artifact type rejected (not recorded)"
-                    : "Output"}
-                </p>
-                <pre
-                  className="max-h-32 overflow-auto rounded bg-surface-inset p-2 text-[11px]"
-                  data-testid="step-test-artifact"
-                >
-                  {JSON.stringify(result.artifact, null, 2)}
-                </pre>
-              </div>
-            )}
-          </AlertDescription>
-        </Alert>
+      {result && (
+        <div data-testid="step-test-result">
+          <ResultViewer result={stepTestEnvelope({ result })} density="compact" />
+        </div>
       )}
       {confirming && result?.needsConfirmation && (
         <div className="flex items-center gap-2">

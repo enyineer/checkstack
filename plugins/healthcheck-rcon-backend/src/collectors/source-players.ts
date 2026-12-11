@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -80,6 +81,14 @@ export type SourcePlayersAggregatedResult = InferAggregatedResult<
 // SOURCE PLAYERS COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const sourcePlayersResultContract = defineCollectorResult({
+  schema: sourcePlayersResultSchema,
+  assertable: {
+    playerCount: { label: "Player count", kind: "number" },
+  },
+});
+
 /**
  * Source engine player list collector.
  * Runs the "status" command and extracts player names from the player table.
@@ -104,6 +113,7 @@ export class SourcePlayersCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: sourcePlayersConfigSchema });
   result = new Versioned({ version: 1, schema: sourcePlayersResultSchema });
+  resultContract = sourcePlayersResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: sourcePlayersAggregatedFields,

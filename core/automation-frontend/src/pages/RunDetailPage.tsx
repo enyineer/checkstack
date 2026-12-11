@@ -30,8 +30,8 @@ import {
   CardTitle,
   Badge,
   Button,
-  CodeEditor,
   LoadingSpinner,
+  ResultValue,
   EmptyState,
   Alert,
   AlertTitle,
@@ -44,10 +44,6 @@ import { RunStatusPill } from "./run-status-pill";
 import { formatDuration } from "./run-duration";
 import { RunExplanationCard } from "../components/RunExplanationCard";
 import { debugInEditorHref } from "../editor/example-data.logic";
-
-const noop = (): void => {
-  return;
-};
 
 /**
  * Poll interval for a live (`running`/`waiting`) run. Polling stops the moment
@@ -97,8 +93,8 @@ const STEP_STATUS_ACCENT: Record<StepStatus, string> = {
  *   - Step timeline — one row per `AutomationRunStep` with status icon,
  *     action kind, attempts, and the action's `errorMessage` inline when
  *     it failed. The result payload (typically the artifact data) is shown
- *     as collapsible JSON beneath the row when present.
- *   - Trigger payload as a read-only JSON `CodeEditor`.
+ *     as a collapsible value tree beneath the row when present.
+ *   - Trigger payload as a value tree (`ResultValue`).
  *   - Artifacts panel listing every `AutomationArtifact` the run produced,
  *     keyed by `artifactType`.
  */
@@ -263,14 +259,8 @@ const RunDetailContent: React.FC = () => {
               <CardHeader className="border-b">
                 <CardTitle className="text-base">Trigger payload</CardTitle>
               </CardHeader>
-              <CardContent className="p-0">
-                <CodeEditor
-                  value={JSON.stringify(data.run.triggerPayload, null, 2)}
-                  onChange={noop}
-                  language="json"
-                  readOnly
-                  minHeight="240px"
-                />
+              <CardContent className="p-3">
+                <ResultValue value={data.run.triggerPayload} label="Trigger payload" hideLabel />
               </CardContent>
             </Card>
             <Card>
@@ -300,9 +290,12 @@ const RunDetailContent: React.FC = () => {
                           </code>
                         )}
                       </summary>
-                      <pre className="overflow-x-auto p-2 text-xs">
-                        {JSON.stringify(artifact.data, null, 2)}
-                      </pre>
+                      <ResultValue
+                        value={artifact.data}
+                        label={artifact.artifactType}
+                        hideLabel
+                        className="m-2"
+                      />
                     </details>
                   ))
                 )}
@@ -408,9 +401,7 @@ const StepRow: React.FC<{
           <summary className="cursor-pointer px-2 py-1 pl-4 text-[10px] text-muted-foreground">
             Result payload
           </summary>
-          <pre className="overflow-x-auto p-2 pl-4 text-xs">
-            {JSON.stringify(step.resultPayload, null, 2)}
-          </pre>
+          <ResultValue value={step.resultPayload} label="Result payload" hideLabel className="m-2" />
         </details>
       )}
     </div>

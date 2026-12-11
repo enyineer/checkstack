@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -113,6 +114,16 @@ export type BannerAggregatedResult = InferAggregatedResult<
 // BANNER COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const bannerResultContract = defineCollectorResult({
+  schema: bannerResultSchema,
+  assertable: {
+    banner: { label: "Banner", kind: "string" },
+    hasBanner: { label: "Has banner", kind: "boolean" },
+    readTimeMs: { label: "Read time", kind: "duration", unit: "ms" },
+  },
+});
+
 /**
  * Built-in TCP banner collector.
  * Reads the initial banner/greeting from a TCP server.
@@ -133,6 +144,7 @@ export class BannerCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: bannerConfigSchema });
   result = new Versioned({ version: 1, schema: bannerResultSchema });
+  resultContract = bannerResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: bannerAggregatedFields,

@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -139,6 +140,21 @@ export type CpuAggregatedResult = InferAggregatedResult<
 // CPU COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", kind: "percent", unit: "%" },
+    loadAvg1m: { label: "Load (1m)", kind: "number" },
+    loadAvg5m: { label: "Load (5m)", kind: "number" },
+    loadAvg15m: { label: "Load (15m)", kind: "number" },
+    coreCount: { label: "CPU cores", kind: "number" },
+  },
+  defaults: [
+    { field: "usagePercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class CpuCollector implements CollectorStrategy<
   SshTransportClient,
   CpuConfig,
@@ -153,6 +169,7 @@ export class CpuCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });
+  resultContract = cpuResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: cpuAggregatedFields,

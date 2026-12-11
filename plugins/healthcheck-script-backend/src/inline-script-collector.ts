@@ -29,7 +29,7 @@ import {
   scriptTransportPlugin,
   type ScriptTransportClient,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, defineCollectorResult } from "@checkstack/common";
 import {
   secretEnvMappingSchema,
   maskScriptRunOutput,
@@ -271,6 +271,18 @@ function normaliseScriptReturn(raw: unknown): NormalisedScriptResult {
 // INLINE SCRIPT COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const inlineScriptResultContract = defineCollectorResult({
+  schema: inlineScriptResultSchema,
+  assertable: {
+    success: { label: "Success", kind: "boolean" },
+    message: { label: "Message", kind: "string" },
+    value: { label: "Value", kind: "number" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    timedOut: { label: "Timed out", kind: "boolean" },
+  },
+});
+
 /**
  * Inline Script collector for health checks.
  *
@@ -321,6 +333,7 @@ export class InlineScriptCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: inlineScriptConfigSchema });
   result = new Versioned({ version: 1, schema: inlineScriptResultSchema });
+  resultContract = inlineScriptResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: inlineScriptAggregatedFields,

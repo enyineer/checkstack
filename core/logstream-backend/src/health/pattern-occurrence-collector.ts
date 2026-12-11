@@ -1,4 +1,8 @@
-import { MAX_RESOURCE_ID_CHARS, field } from "@checkstack/common";
+import {
+  MAX_RESOURCE_ID_CHARS,
+  field,
+  defineCollectorResult,
+} from "@checkstack/common";
 /**
  * `pattern-occurrence` collector: assert on a single Drain pattern's activity
  * within a window - e.g. `occurrenceCount >= 3` for a known error template, or
@@ -153,6 +157,15 @@ export type PatternOccurrenceAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const patternOccurrenceResultContract = defineCollectorResult({
+  schema: patternOccurrenceResultSchema,
+  assertable: {
+    occurrenceCount: { label: "Occurrences", kind: "number" },
+    minutesSinceLastSeen: { label: "Time since last seen", kind: "duration", unit: "min" },
+  },
+});
+
 export class PatternOccurrenceCollector
   implements
     CollectorStrategy<
@@ -173,6 +186,7 @@ export class PatternOccurrenceCollector
 
   config = new Versioned({ version: 1, schema: patternOccurrenceConfigSchema });
   result = new Versioned({ version: 1, schema: patternOccurrenceResultSchema });
+  resultContract = patternOccurrenceResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: patternOccurrenceAggregatedFields,

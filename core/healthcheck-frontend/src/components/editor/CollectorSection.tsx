@@ -236,16 +236,17 @@ export const CollectorSection: React.FC<CollectorSectionProps> = ({
       )}
 
       {/* Assertions */}
-      {collectorDef?.resultSchema && (
+      {collectorDef && (
         <div className="space-y-3 pt-2 border-t">
           <div>
             <Label className="text-sm font-semibold">Assertions</Label>
             <p className="text-xs text-muted-foreground">
-              All conditions must pass for this check item to be healthy.
+              Every rule must pass for this check item to be healthy. A rule
+              set to Degraded only marks the run degraded.
             </p>
           </div>
           <AssertionBuilder
-            resultSchema={collectorDef.resultSchema}
+            assertable={collectorDef.result.assertable}
             assertions={entry.assertions ?? []}
             onChange={onAssertionsChange}
             onValidChange={setAssertionsValid}

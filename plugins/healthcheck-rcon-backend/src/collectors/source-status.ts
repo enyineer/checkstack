@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -102,6 +103,19 @@ export type SourceStatusAggregatedResult = InferAggregatedResult<
 // SOURCE STATUS COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const sourceStatusResultContract = defineCollectorResult({
+  schema: sourceStatusResultSchema,
+  assertable: {
+    hostname: { label: "Hostname", kind: "string" },
+    version: { label: "Version", kind: "string" },
+    map: { label: "Map", kind: "string" },
+    humanPlayers: { label: "Human players", kind: "number" },
+    botPlayers: { label: "Bot players", kind: "number" },
+    maxPlayers: { label: "Max players", kind: "number" },
+  },
+});
+
 /**
  * Source engine (CS:GO/CS2) status collector.
  * Runs the "status" command and parses the response.
@@ -128,6 +142,7 @@ export class SourceStatusCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: sourceStatusConfigSchema });
   result = new Versioned({ version: 1, schema: sourceStatusResultSchema });
+  resultContract = sourceStatusResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: sourceStatusAggregatedFields,

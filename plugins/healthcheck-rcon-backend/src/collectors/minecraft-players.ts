@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -90,6 +91,15 @@ export type MinecraftPlayersAggregatedResult = InferAggregatedResult<
 // MINECRAFT PLAYERS COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const minecraftPlayersResultContract = defineCollectorResult({
+  schema: minecraftPlayersResultSchema,
+  assertable: {
+    onlinePlayers: { label: "Online players", kind: "number" },
+    maxPlayers: { label: "Max players", kind: "number" },
+  },
+});
+
 /**
  * Minecraft player list collector.
  * Runs the "list" command and parses the response.
@@ -113,6 +123,7 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: minecraftPlayersConfigSchema });
   result = new Versioned({ version: 1, schema: minecraftPlayersResultSchema });
+  resultContract = minecraftPlayersResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: minecraftPlayersAggregatedFields,

@@ -864,6 +864,7 @@
       "version": "0.25.0",
       "dependencies": {
         "@orpc/contract": "^1.15.7",
+        "jsonpath-plus": "^10.4.0",
         "lucide-react": "^1.17.0",
         "zod": "^4.0.0",
       },

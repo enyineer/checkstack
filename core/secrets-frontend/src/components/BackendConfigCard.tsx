@@ -12,13 +12,14 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  StatusPill,
+  ResultVerdictLine,
   configSaveErrors,
   listSecretFieldKeys,
   prepareConfigSubmit,
   type FieldErrorMap,
 } from "@checkstack/ui";
 import { backendEditorSeed, shouldSendConfig } from "./backendConfigCard.logic";
+import { simpleTestEnvelope } from "@checkstack/common";
 
 /**
  * Secrets storage settings: choose the active backend and, for a backend with
@@ -195,10 +196,13 @@ export const BackendConfigCard: React.FC<{
         >
           {test.isPending ? "Testing…" : "Test connection"}
         </Button>
-        {testResult && (
-          <StatusPill status={testResult.ok ? "up" : "down"}>{testResult.message}</StatusPill>
-        )}
       </div>
+      {testResult && (
+        <ResultVerdictLine
+          subject="Connection test"
+          result={simpleTestEnvelope({ success: testResult.ok, message: testResult.message })}
+        />
+      )}
 
       <p className="text-xs text-muted-foreground">
         {backend?.writable === false ? (

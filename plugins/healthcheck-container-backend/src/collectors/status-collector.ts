@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -114,6 +115,23 @@ export type ContainerStatusAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const statusResultContract = defineCollectorResult({
+  schema: statusResultSchema,
+  assertable: {
+    exists: { label: "Exists", kind: "boolean" },
+    running: { label: "Running", kind: "boolean" },
+    state: { label: "State", kind: "enum", enumLabels: {"running": "Running", "exited": "Exited", "paused": "Paused", "restarting": "Restarting", "created": "Created", "dead": "Dead", "removing": "Removing"} },
+    health: { label: "Health", kind: "enum", enumLabels: {"healthy": "Healthy", "unhealthy": "Unhealthy", "starting": "Starting", "none": "No health check"} },
+    exitCode: { label: "Exit code", kind: "number" },
+    restartCount: { label: "Restart count", kind: "number" },
+    oomKilled: { label: "OOM killed", kind: "boolean" },
+  },
+  defaults: [
+    { field: "running", operator: "isTrue" },
+  ],
+});
+
 export class ContainerStatusCollector
   implements
     CollectorStrategy<
@@ -134,6 +152,7 @@ export class ContainerStatusCollector
 
   config = new Versioned({ version: 1, schema: statusConfigSchema });
   result = new Versioned({ version: 1, schema: statusResultSchema });
+  resultContract = statusResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: statusAggregatedFields,

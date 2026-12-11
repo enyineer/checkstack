@@ -194,6 +194,20 @@ Record these in `result` and let assertions decide health:
 A metric merely looking "abnormal" must NEVER fail a collector either -
 abnormality is handled by assertions and, separately, by the anomaly engine.
 
+### The transport stage
+
+When the transport fails, the run records WHERE it stopped as
+`metadata.transport = { stage, message }`, with `stage` one of `dns`,
+`connect`, `tls`, `request`, `response` (`describeTransportFailure` in
+`@checkstack/backend-api` classifies the thrown error). The result viewer turns
+it into a step list (`transportStageSteps` in `@checkstack/common`): the stages
+before the failure are `ok`, the failed one is `failed`, the rest
+`notReached`, with the raw error kept. Such a run's verdict is
+`transportFailure`, never `failed`, so a user can tell "the server answered
+badly" from "the probe never got an answer". Throw (or set `error`) with the
+original error so the stage can be classified; do not wrap it in a generic
+message.
+
 ### Example: the HTTP request collector
 
 ```typescript
@@ -377,30 +391,57 @@ result fields (for example raw HTTP bodies) are stripped after evaluation.
 > is current at ingest time, not at execution time - a config change during a
 > satellite's offline window applies to the buffered runs it later flushes.
 
-### Assertable paths
+### Assertable fields (the result contract)
 
-An assertion's `field` must be one of the collector's assertable paths, derived
-from its result schema by `assertablePathsOf` (`@checkstack/healthcheck-common`):
-
-- a top-level result field by name (`statusCode`, `exitCode`);
-- a JSON root, a string field declared with `healthResultJSONPath` (for example
-  the HTTP `body`), as `<field>.$` with any JSONPath below it in `jsonPath`.
-
-`validateConfiguration` rejects any other field with its path and the fix (the
-assertable fields, or the JSON roots for a JSONPath). The editor, the
-`healthcheck.propose` dry run and the GitOps `Healthcheck` kind all run that
-check. There is nothing to declare: add the metric to the result schema and it is
-assertable. Keep assertable metrics top-level, because the run executor reads
-`result[field]`; `scripts/collector-assertable-paths.test.ts` fails when a
-registered collector's result schema offers a nested path.
+A collector declares the fields a rule may read EXPLICITLY, in its result
+contract (`resultContract`, built with `defineCollectorResult` from
+`@checkstack/common`). A result field that is not declared is not a rule
+target. Each entry names a top-level result field, a sentence-case label, a
+kind (`number`, `duration`, `bytes`, `percent`, `string`, `enum`, `boolean`,
+`json`, `list`) and an optional unit:
 
 ```ts
-// Valid assertions for the HTTP request collector
+export const requestResultContract = defineCollectorResult({
+  schema: requestResultSchema,
+  assertable: {
+    statusCode: { label: "Status code", kind: "number" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    body: { label: "Response body", kind: "json" },
+  },
+  defaults: [{ field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" }],
+});
+```
+
+The declaration is typed from the result schema: a key that is not a result
+field, a kind that does not fit the field's type, or a default rule on a field
+that is not declared assertable does not compile. Where a rule's field is
+known statically (tests, seeded checks), author it with `contract.rule({ ... })`
+so an undeclared field is a compile error too; `AssertableFieldOf<typeof contract>`
+is the union of the declared fields.
+
+At run time, one validator (`validateAssertionSet`, wrapped by
+`validateCollectorAssertions` in healthcheck-backend) checks every rule against
+the contract: the field must be declared, the operator must fit the field's kind
+(`operatorsForKind`), a JSONPath is only allowed on a `json` or `list` field,
+and patterns and values must be valid. `validateConfiguration`, and so the
+editor, the `healthcheck.propose` dry run, the GitOps `Healthcheck` kind and the
+create and update paths, all run it and report every issue with its path and
+the fix.
+
+```ts
+// Valid rules for the HTTP request collector
 [
   { field: "statusCode", operator: "equals", value: 200 },
-  { field: "body.$", jsonPath: "$.status", operator: "equals", value: "ok" },
+  { field: "body", jsonPath: "$.status", operator: "equals", value: "ok" },
 ]
 ```
+
+Keep assertable fields top-level, because the run executor reads
+`result[field]`. `scripts/collector-assertable-paths.test.ts` (part of
+`bun run check:forms`) fails when a registered collector declares no assertable
+field, declares a field missing from its served result schema, declares a kind
+that does not fit the field's type, or ships default rules the validator
+rejects.
 
 ## Transport Clients
 

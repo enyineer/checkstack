@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `window-metrics` collector: the primary way to assert on a log stream. It
  * reads pre-aggregated severity + pattern counts over a complete-minute window
@@ -239,6 +240,23 @@ function resolveWindowSeconds({
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const windowMetricsResultContract = defineCollectorResult({
+  schema: windowMetricsResultSchema,
+  assertable: {
+    totalCount: { label: "Total lines", kind: "number" },
+    fatalCount: { label: "Fatal lines", kind: "number" },
+    errorCount: { label: "Error lines", kind: "number" },
+    warnCount: { label: "Warning lines", kind: "number" },
+    infoCount: { label: "Info lines", kind: "number" },
+    debugCount: { label: "Debug lines", kind: "number" },
+    errorRatePerMinute: { label: "Error rate", kind: "number", unit: "/min" },
+    secondsSinceLastLog: { label: "Time since last log line", kind: "duration", unit: "s" },
+    newPatternCount: { label: "New patterns", kind: "number" },
+    distinctPatternCount: { label: "Distinct patterns", kind: "number" },
+  },
+});
+
 export class WindowMetricsCollector
   implements
     CollectorStrategy<
@@ -257,6 +275,7 @@ export class WindowMetricsCollector
 
   config = new Versioned({ version: 1, schema: windowMetricsConfigSchema });
   result = new Versioned({ version: 1, schema: windowMetricsResultSchema });
+  resultContract = windowMetricsResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: windowMetricsAggregatedFields,

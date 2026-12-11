@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sandboxPolicySchema } from "@checkstack/common";
+import { sandboxPolicySchema, TransportStageIdSchema } from "@checkstack/common";
 
 // =============================================================================
 // RESULT WIRE SHAPES (Satellite → Core)
@@ -38,6 +38,18 @@ export const SatelliteRunResultSchema = z.object({
     timings: SatelliteRunTimingsSchema.optional(),
     collectors: z.record(z.string(), z.unknown()).optional(),
     error: z.string().optional(),
+    /**
+     * Where a transport failure happened (DNS > Connect > TLS > Request >
+     * Response) and whether it timed out. Present only on a transport
+     * failure.
+     */
+    transport: z
+      .object({
+        stage: TransportStageIdSchema,
+        timedOut: z.boolean(),
+        message: z.string(),
+      })
+      .optional(),
   }),
 });
 
@@ -54,16 +66,12 @@ const SatelliteCollectorConfigSchema = z.object({
   id: z.string(),
   collectorId: z.string(),
   config: z.record(z.string(), z.unknown()),
-  assertions: z
-    .array(
-      z.object({
-        field: z.string(),
-        jsonPath: z.string().optional(),
-        operator: z.string(),
-        value: z.unknown().optional(),
-      }),
-    )
-    .optional(),
+  /**
+   * The collector's rule set. The satellite does not evaluate it (the core
+   * grades results on ingest); it is carried for diagnostics only, so it is
+   * typed loosely to accept every stored version.
+   */
+  assertions: z.array(z.unknown()).optional(),
 });
 
 /**
@@ -328,6 +336,20 @@ const RequestConfigSecretsMessageSchema = z.object({
 });
 
 /**
+ * The outcome of an ad-hoc `test_run` ("Test now" on a satellite location),
+ * correlated by `correlationId`. Carries the RAW result (the core grades it
+ * against the draft's rules) or an `error` when the run could not start.
+ * Never persisted as a run.
+ */
+export const TestResultMessageSchema = z.object({
+  type: z.literal("test_result"),
+  correlationId: z.string().min(1).max(100),
+  result: ResultMessageSchema.optional(),
+  error: z.string().max(10_000).optional(),
+});
+export type TestResultMessage = z.infer<typeof TestResultMessageSchema>;
+
+/**
  * Discriminated union of all messages that a satellite can send to the core.
  */
 export const SatelliteToCoreMessageSchema = z.discriminatedUnion("type", [
@@ -343,6 +365,7 @@ export const SatelliteToCoreMessageSchema = z.discriminatedUnion("type", [
   TelemetryBatchMessageSchema,
   CapabilityStatusMessageSchema,
   CapabilitySecretRequestMessageSchema,
+  TestResultMessageSchema,
 ]);
 
 export type SatelliteToCoreMessage = z.infer<
@@ -562,6 +585,25 @@ const CapabilitySecretResponseMessageSchema = z.object({
 });
 
 /**
+ * Run one assignment ONCE, now, without scheduling or reporting it as a run
+ * ("Test now" on a satellite location). The assignment's config secrets are
+ * already resolved (the core resolved them for this test), and `runSecrets`
+ * carries the resolved `secretEnv` per collector entry id, so the satellite
+ * needs no JIT round-trip. Reply with `test_result` and the same
+ * `correlationId`.
+ */
+export const TestRunMessageSchema = z.object({
+  type: z.literal("test_run"),
+  correlationId: z.string().min(1).max(100),
+  assignment: SatelliteAssignmentSchema,
+  environment: SatelliteEnvironmentSchema.nullable(),
+  runSecrets: z
+    .record(z.string(), z.record(z.string(), z.string()))
+    .optional(),
+});
+export type TestRunMessage = z.infer<typeof TestRunMessageSchema>;
+
+/**
  * Discriminated union of all messages that the core can send to a satellite.
  */
 export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
@@ -578,6 +620,7 @@ export const CoreToSatelliteMessageSchema = z.discriminatedUnion("type", [
   TelemetryAckMessageSchema,
   CapabilityConfigMessageSchema,
   CapabilitySecretResponseMessageSchema,
+  TestRunMessageSchema,
 ]);
 
 export type CoreToSatelliteMessage = z.infer<

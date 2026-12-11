@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -121,6 +122,19 @@ export type HealthAggregatedResult = InferAggregatedResult<
 // HEALTH COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const grpcHealthResultContract = defineCollectorResult({
+  schema: grpcHealthResultSchema,
+  assertable: {
+    status: { label: "Status", kind: "enum", enumLabels: {"SERVING": "Serving", "NOT_SERVING": "Not serving", "UNKNOWN": "Unknown", "SERVICE_UNKNOWN": "Service unknown"} },
+    serving: { label: "Serving", kind: "boolean" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "status", operator: "equals", value: "SERVING", expectedType: "string" },
+  ],
+});
+
 /**
  * Built-in gRPC health collector.
  * Checks gRPC health status using the standard Health Checking Protocol.
@@ -141,6 +155,7 @@ export class HealthCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: healthConfigSchema });
   result = new Versioned({ version: 1, schema: grpcHealthResultSchema });
+  resultContract = grpcHealthResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: healthAggregatedFields,

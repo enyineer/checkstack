@@ -8,6 +8,7 @@ import {
   rejectionResult,
   validateSampleContextJson,
   type ScriptTestPanelResult,
+  scriptTestEnvelope,
 } from "./ScriptTestPanel.logic";
 
 const base: ScriptTestPanelResult = {
@@ -16,6 +17,31 @@ const base: ScriptTestPanelResult = {
   durationMs: 10,
   timedOut: false,
 };
+
+describe("scriptTestEnvelope", () => {
+  test("a clean run passes with return value and streams as sections", () => {
+    const envelope = scriptTestEnvelope({
+      result: { ok: true },
+      stdout: "hi",
+      stderr: "",
+      exitCode: 0,
+      durationMs: 12,
+      timedOut: false,
+    });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.summary).toBe("Script ran in 12 ms, exit 0");
+    expect(envelope.sections.map((section) => section.id)).toEqual(["return", "stdout"]);
+  });
+
+  test("an error or a timeout fails with a plain summary", () => {
+    expect(
+      scriptTestEnvelope({ stdout: "", stderr: "boom", durationMs: 3, timedOut: false, error: "ReferenceError: x" }),
+    ).toMatchObject({ verdict: "failed", summary: "ReferenceError: x" });
+    expect(
+      scriptTestEnvelope({ stdout: "", stderr: "", durationMs: 5000, timedOut: true }).summary,
+    ).toBe("Script timed out after 5000 ms");
+  });
+});
 
 describe("isFailedResult", () => {
   test("a clean result is not a failure", () => {

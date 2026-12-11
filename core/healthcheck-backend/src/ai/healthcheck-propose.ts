@@ -184,18 +184,16 @@ export async function validateHealthcheckDraft({
     if (collector) resolvedCollectors.push(collector);
   }
 
-  // Assertion field/operator are free-form strings that `validateConfiguration`
-  // does not check, so an assertion with a bogus field/operator would save and
-  // then render as empty dropdowns in the editor. Validate them against each
-  // collector's RESULT schema + the canonical operator vocabulary so the model
-  // gets a precise, self-correcting error instead.
-  const resultSchemasById = new Map<string, Record<string, unknown>>();
+  // Validate the rules against each collector's RESULT CONTRACT (the same
+  // `validateCollectorAssertions` the save path and GitOps run) so the model
+  // gets a precise, self-correcting error before the confirm card.
+  const contractsById = new Map<string, CollectorDto["result"]>();
   for (const collector of availableCollectors) {
-    resultSchemasById.set(collector.id, collector.resultSchema);
+    contractsById.set(collector.id, collector.result);
   }
   const assertionIssues = validateCollectorAssertions({
     collectors: input.collectors,
-    resultSchemasById,
+    contractsById,
   });
   if (assertionIssues.length > 0) {
     throw new HealthcheckProposeValidationError(

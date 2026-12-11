@@ -14,6 +14,12 @@ import {
   healthcheckDeferredCounter,
 } from "@checkstack/backend-api";
 import { healthCheckExecutorWorker } from "./jobs";
+import { liftRunCaptures, storeRunCaptures } from "./run-capture-store";
+import {
+  abortedRunResult,
+  buildCoreCollectionHooks,
+  completedRunResult,
+} from "./core-collection-hooks";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import { QueueManager } from "@checkstack/queue-api";
 import {
@@ -33,7 +39,6 @@ import {
   ENVIRONMENT_RESOLUTION_FAILED,
   type HealthCheckStatus,
   type SystemHealthStatus,
-  stripEphemeralFields,
   HEALTH_CHECK_QUEUE,
   HealthCheckJobPayloadSchema,
   type HealthCheckJobPayload,
@@ -54,7 +59,6 @@ import { type InferClient, extractErrorMessage } from "@checkstack/common";
 import {
   maskSecrets,
   maskSecretsDeep,
-  secretEnvMappingSchema,
 } from "@checkstack/secrets-common";
 import type {
   SecretResolverService,
@@ -73,8 +77,6 @@ import type { RecentRun } from "./slow-check-classifier";
 import { evaluateSlowCheckAdmission } from "./slow-check-admission";
 import { checkStatusIn, reportHealthCheckProblem } from "./problem-reporter";
 import { recordStateTransition } from "./state-transitions";
-import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
-import type { AssertionOutcome } from "@checkstack/healthcheck-common";
 import {
   writeHealthEntity,
   createHealthEntitySerializer,
@@ -507,12 +509,15 @@ export async function persistRunAndReact(params: {
     environmentName,
     status,
     latencyMs,
-    result,
     sourceId,
     sourceLabel,
     runTimestamp,
     suppressSubscriberNotification = false,
   } = params;
+  // The raw responses captured before ephemeral stripping travel inside the
+  // result; lift them out FIRST so neither the run row, the aggregate, the
+  // signals nor the hooks ever see a raw body.
+  const { result, captures } = liftRunCaptures(params.result);
 
   const envEntityId = encodeHealthEntityId({ systemId, environmentId });
   const serializeEnvWrite = createHealthEntitySerializer({ advisoryLock })(
@@ -541,16 +546,31 @@ export async function persistRunAndReact(params: {
       // Batch the run INSERT + aggregate SELECT/UPSERT under ONE scoped
       // transaction so they commit atomically.
       await withScopedTransaction(db, async (tx) => {
-        await tx.insert(healthCheckRuns).values({
-          configurationId: configId,
-          systemId,
-          environmentId,
-          status,
-          latencyMs,
-          result,
-          sourceId,
-          sourceLabel,
-        });
+        const [inserted] = await tx
+          .insert(healthCheckRuns)
+          .values({
+            configurationId: configId,
+            systemId,
+            environmentId,
+            status,
+            latencyMs,
+            result,
+            sourceId,
+            sourceLabel,
+          })
+          .returning({ id: healthCheckRuns.id });
+        if (captures && inserted) {
+          await storeRunCaptures({
+            db: tx,
+            runId: inserted.id,
+            configurationId: configId,
+            systemId,
+            environmentId,
+            sourceId,
+            status,
+            captures,
+          });
+        }
         await incrementHourlyAggregate({
           db: tx,
           systemId,
@@ -1187,125 +1207,14 @@ async function executeHealthCheckJob(props: {
           pluginId: configRow.strategyId,
           logger,
           timeoutMs: effectiveTimeout,
-          hooks: {
-            getCollector: (entry) =>
-              collectorRegistry.getCollector(entry.collectorId),
-            storageKeyOf: (entry) => entry.id,
-            resolveSecretEnv: async (entry) => {
-              const declared = secretEnvMappingSchema.safeParse(
-                (entry.config as { secretEnv?: unknown }).secretEnv,
-              );
-              if (
-                secretResolver &&
-                declared.success &&
-                Object.keys(declared.data).length > 0
-              ) {
-                const resolved = await secretResolver.resolveForRun({
-                  secretEnv: declared.data,
-                });
-                for (const value of Object.values(resolved.env)) {
-                  runSecretValues.add(value);
-                }
-                return resolved.env;
-              }
-              return;
-            },
-            prepareCollectorConfig: async (entry, registered) => {
-              // Inflate secret markers (memory-only) then migrate-on-read, so the
-              // engine templates + executes the migrated, secret-resolved shape.
-              let rawCollectorConfig = entry.config;
-              if (internalSecrets && secretResolver) {
-                const inflated = await inflateConfigSecrets({
-                  configurationId: configId,
-                  scope: { kind: "collector", entryId: entry.id },
-                  schema: registered.collector.config.schema,
-                  config: entry.config,
-                  deps: { internalSecrets, secretResolver },
-                });
-                rawCollectorConfig = inflated.config;
-                for (const value of inflated.values) {
-                  runSecretValues.add(value);
-                }
-              }
-              // Deliberate erase AFTER a parse: the registry holds collectors
-              // with their config generic erased (`unknown`), and
-              // `parseStoredAssumingV1` just validated `rawCollectorConfig`
-              // against this collector's own versioned schema, which is
-              // an object schema for every collector (a config is a set of
-              // named fields the editor renders). The cast
-              // only restores the record shape the engine templates; it does
-              // not skip validation.
-              const parsed =
-                await registered.collector.config.parseStoredAssumingV1({
-                  rawData: rawCollectorConfig,
-                  onBoundViolation: ({ paths }) =>
-                    logger.warn(
-                      `Health check collector "${entry.collectorId}" config exceeds the 1.0 limit at: ${paths.join(", ")}. Run with stored values; save the check to fix.`,
-                    ),
-                });
-              return parsed as Record<string, unknown>;
-            },
-            mapResult: ({ entry, registered, collectorResult }) => {
-              const collectorError = collectorResult.error;
-              let assertionFailed: string | undefined;
-              let assertionOutcomes: AssertionOutcome[] = [];
-              // The two `collectorResult.result as Record<string, unknown>`
-              // casts below are the same deliberate erase: the registry erases
-              // each collector's TResult generic, and a collector's result is
-              // its `result.schema` object (built with `healthResultSchema`),
-              // never a primitive. Assertions and ephemeral-field stripping
-              // read it field by field against that schema.
-              if (collectorResult.result) {
-                const evaluation = evaluateCollectorAssertionOutcomes({
-                  assertions: entry.assertions,
-                  result: collectorResult.result as Record<string, unknown>,
-                });
-                assertionFailed = evaluation.firstFailureMessage;
-                assertionOutcomes = evaluation.outcomes;
-                if (assertionFailed) {
-                  logger.debug(
-                    `Collector ${entry.id} assertion failed: ${assertionFailed}`,
-                  );
-                }
-              }
-              const strippedResult = stripEphemeralFields(
-                collectorResult.result as Record<string, unknown>,
-                registered.collector.result.schema,
-              );
-              return {
-                storageKey: entry.id,
-                success: !collectorError && !assertionFailed,
-                error:
-                  collectorError ??
-                  (assertionFailed
-                    ? `Assertion failed: ${assertionFailed}`
-                    : undefined),
-                storedResult: {
-                  _collectorId: entry.collectorId,
-                  _assertionFailed: assertionFailed,
-                  _collectorError: collectorError,
-                  ...(assertionOutcomes.length > 0
-                    ? { _assertions: assertionOutcomes }
-                    : {}),
-                  ...strippedResult,
-                },
-              };
-            },
-            mapError: ({ entry, error }) => {
-              const errorStr = extractErrorMessage(error);
-              logger.debug(`Collector ${entry.id} failed: ${errorStr}`);
-              return {
-                storageKey: entry.id,
-                success: false,
-                error: errorStr,
-                storedResult: {
-                  _collectorId: entry.collectorId,
-                  _assertionFailed: undefined,
-                  _collectorError: errorStr,
-                },
-              };
-            },
-          },
+          hooks: buildCoreCollectionHooks({
+            configurationId: configId,
+            collectorRegistry,
+            logger,
+            secretResolver,
+            internalSecrets,
+            secretValues: runSecretValues,
+          }),
         });
 
         if (outcome.aborted) {
@@ -1315,20 +1224,7 @@ async function executeHealthCheckJob(props: {
           // result shape and (deliberately, matching prior behaviour) skips the
           // checkCompleted hook + SYSTEM_STATUS_CHANGED signal the success path
           // emits.
-          const finalError =
-            outcome.errorMessage === undefined
-              ? undefined
-              : maskRunText(outcome.errorMessage);
-
-          const result = {
-            status: "unhealthy" as const,
-            latencyMs: outcome.latencyMs,
-            message: finalError,
-            metadata: {
-              connected: outcome.connected,
-              error: finalError,
-            },
-          };
+          const result = abortedRunResult({ outcome, maskText: maskRunText });
           // Persist the run + aggregate THROUGH the reactive `health` entity:
           // `apply` does the durable write and returns the freshly-computed view.
           // The framework snapshots `prev` via `read` BEFORE this insert, so a real
@@ -1393,7 +1289,7 @@ async function executeHealthCheckJob(props: {
           });
 
           logger.debug(
-            `Health check ${configId} for system ${systemId} failed: ${finalError}`,
+            `Health check ${configId} for system ${systemId} failed: ${result.message}`,
           );
 
           // Reconcile this environment's cached status: evict + broadcast to the
@@ -1470,7 +1366,9 @@ async function executeHealthCheckJob(props: {
         // A COMPLETED run: the client built and the collectors ran. Its status is
         // decided by the collectors - a collector error or failed assertion
         // downgrades it - exactly as before.
-        const status = outcome.hasCollectorError ? "unhealthy" : "healthy";
+        // Worst collector verdict: a run whose only failures are `degraded`
+        // rules is degraded, never unhealthy.
+        const status = outcome.verdict;
         const totalLatencyMs = outcome.latencyMs;
 
         // Transport sub-phase timings measured AT THE PROBE and already filtered by
@@ -1495,19 +1393,7 @@ async function executeHealthCheckJob(props: {
 
         // Masked: a collector error / result may echo an inflated config
         // secret (e.g. a URL with an inline token in an error message).
-        const result = maskRunValue({
-          status: status as "healthy" | "unhealthy",
-          latencyMs: totalLatencyMs,
-          message: outcome.hasCollectorError
-            ? `Check failed: ${outcome.errorMessage}`
-            : `Completed in ${totalLatencyMs}ms`,
-          metadata: {
-            connected: true,
-            connectionTimeMs: outcome.connectionTimeMs,
-            ...(timings ? { timings } : {}),
-            collectors: outcome.collectorResults,
-          },
-        });
+        const result = maskRunValue(completedRunResult({ outcome }));
 
         // Persist this run and drive everything that reacts to it - the reactive
         // entity write, cache reconcile, realtime signal, automation hooks,

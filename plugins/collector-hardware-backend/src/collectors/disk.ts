@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -129,6 +130,22 @@ export type DiskAggregatedResult = InferAggregatedResult<
 // DISK COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const diskResultContract = defineCollectorResult({
+  schema: diskResultSchema,
+  assertable: {
+    filesystem: { label: "Filesystem", kind: "string" },
+    totalGb: { label: "Total disk space", kind: "number", unit: "GB" },
+    usedGb: { label: "Used disk space", kind: "number", unit: "GB" },
+    availableGb: { label: "Available disk space", kind: "number", unit: "GB" },
+    usedPercent: { label: "Disk usage", kind: "percent", unit: "%" },
+    mountPoint: { label: "Mount point", kind: "string" },
+  },
+  defaults: [
+    { field: "usedPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class DiskCollector implements CollectorStrategy<
   SshTransportClient,
   DiskConfig,
@@ -143,6 +160,7 @@ export class DiskCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: diskConfigSchema });
   result = new Versioned({ version: 1, schema: diskResultSchema });
+  resultContract = diskResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: diskAggregatedFields,

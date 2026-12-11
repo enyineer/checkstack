@@ -1,4 +1,4 @@
-import { field } from "@checkstack/common";
+import { field, defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -130,6 +130,16 @@ export type CommandAggregatedResult = InferAggregatedResult<
 // COMMAND COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const commandResultContract = defineCollectorResult({
+  schema: commandResultSchema,
+  assertable: {
+    response: { label: "Response", kind: "string" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    success: { label: "Success", kind: "boolean" },
+  },
+});
+
 /**
  * Built-in Redis command collector.
  * Executes Redis commands and checks results.
@@ -150,6 +160,7 @@ export class CommandCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });
+  resultContract = commandResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: commandAggregatedFields,

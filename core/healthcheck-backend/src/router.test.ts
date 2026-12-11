@@ -4,6 +4,7 @@ import { Versioned } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
 const passthroughCache = createStubHealthCheckCache();
@@ -154,6 +155,10 @@ describe("HealthCheck Router", () => {
         config: { version: 1, schema: z.object({}) },
         result: { version: 1, schema: z.object({}) },
         aggregatedResult: { version: 1, schema: z.object({}) },
+        resultContract: defineCollectorResult({
+          schema: z.object({ usage: z.number() }),
+          assertable: { usage: { label: "CPU usage", kind: "percent", unit: "%" } },
+        }),
       },
       ownerPlugin: { pluginId: "collector-hardware" },
     };

@@ -249,6 +249,11 @@
     "plugin.healthcheck.config-details": [
       "healthcheck.config-access-meta"
     ],
+    "plugin.healthcheck.result-viewer": [
+      "healthcheck.result-viewer.dns-records",
+      "healthcheck.result-viewer.sql-result-grid",
+      "healthcheck.result-viewer.tls-certificate-chain"
+    ],
     "problems.evidence": [
       "problems.evidence.healthcheck.check-failing"
     ],

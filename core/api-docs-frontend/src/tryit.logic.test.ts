@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatResponseBody, parseInputText, planTryIt } from "./tryit.logic";
+import { formatResponseBody, parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./tryit.logic";
 
 const read = {
   id: "catalog.listSystems",
@@ -72,5 +72,31 @@ describe("formatResponseBody", () => {
     const long = formatResponseBody({ text: "x".repeat(50), max: 10 });
     expect(long.truncated).toBe(true);
     expect(long.body.length).toBeLessThan(20);
+  });
+});
+
+describe("tryItEnvelope", () => {
+  it("passes a 2xx with the body and headers as sections", () => {
+    const envelope = tryItEnvelope({
+      status: 200,
+      statusText: "OK",
+      durationMs: 12,
+      contentType: "application/json",
+      text: '{"a":1}',
+      headers: [["content-type", "application/json"]],
+    });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.summary).toBe("HTTP 200 OK");
+    expect(envelope.sections[0]).toMatchObject({ kind: "body", contentType: "application/json", byteLength: 7 });
+    expect(envelope.sections[1]).toMatchObject({ kind: "headers", entries: [["content-type", "application/json"]] });
+  });
+
+  it("fails a 4xx and reports a request that never completed as a transport failure", () => {
+    expect(tryItEnvelope({ status: 403, durationMs: 1, text: "", headers: [] }).verdict).toBe("failed");
+    expect(tryItErrorEnvelope({ message: "Failed to fetch" })).toEqual({
+      verdict: "transportFailure",
+      summary: "Failed to fetch",
+      sections: [],
+    });
   });
 });

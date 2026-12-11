@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -15,8 +16,7 @@ import {
   healthResultNumber,
   healthResultString,
   healthResultBoolean,
-  healthResultSchema,
-} from "@checkstack/healthcheck-common";
+  healthResultSchema, tlsCertificateChainViewer } from "@checkstack/healthcheck-common";
 import {
   tlsTransportPlugin,
   type TlsTransportClient,
@@ -85,6 +85,14 @@ const certificateResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-anomaly-confirmation-window": 3,
   }),
+  /**
+   * The certificate chain (JSON of `TlsChainEntry[]`, leaf first). Ephemeral:
+   * captured with the run for the chain viewer, never stored as a metric.
+   */
+  chain: healthResultString({
+    "x-chart-label": "Certificate chain",
+    "x-ephemeral": true,
+  }).optional(),
 });
 
 export type CertificateResult = z.infer<typeof certificateResultSchema>;
@@ -126,6 +134,25 @@ export type CertificateAggregatedResult = InferAggregatedResult<
 // CERTIFICATE COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const certificateResultContract = defineCollectorResult({
+  schema: certificateResultSchema,
+  assertable: {
+    subject: { label: "Subject", kind: "string" },
+    issuer: { label: "Issuer", kind: "string" },
+    validFrom: { label: "Valid from", kind: "string" },
+    validTo: { label: "Valid to", kind: "string" },
+    daysRemaining: { label: "Days remaining", kind: "number", unit: "days" },
+    valid: { label: "Valid", kind: "boolean" },
+    chain: { label: "Certificate chain", kind: "json" },
+  },
+  viewer: tlsCertificateChainViewer,
+  defaults: [
+    { field: "valid", operator: "isTrue" },
+    { field: "daysRemaining", operator: "greaterThan", value: 14, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Built-in TLS certificate collector.
  * Returns certificate information from the TLS connection.
@@ -146,6 +173,7 @@ export class CertificateCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: certificateConfigSchema });
   result = new Versioned({ version: 1, schema: certificateResultSchema });
+  resultContract = certificateResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: certificateAggregatedFields,
@@ -182,6 +210,7 @@ export class CertificateCollector implements CollectorStrategy<
         validTo: response.validTo ?? "",
         daysRemaining: response.daysRemaining ?? 0,
         valid: (response.daysRemaining ?? 0) > 0,
+        ...(response.chain ? { chain: response.chain } : {}),
       },
     };
   }

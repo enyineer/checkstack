@@ -416,7 +416,7 @@ describe("buildAssertionTileModels", () => {
       configuredKeys: [KEY],
       labelForKey,
     });
-    expect(tile.label).toBe("statusCode equals 200");
+    expect(tile.label).toBe("statusCode is 200");
     // 118 of 120 => 98.3%.
     expect(tile.latestText).toBe("98.3% pass");
     expect(tile.sparkValues).toEqual([96.7, 100]);

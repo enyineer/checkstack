@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 import { Versioned } from "./config-versioning";
 import { aggregatedCounter, VersionedAggregated } from "./aggregated-result";
 import { mergeCounter } from "./incremental-aggregation";
@@ -98,6 +99,10 @@ describe("type level: collectors are checked against their strategy and fields",
       aggregatedResult: new VersionedAggregated({
         version: 1,
         fields: aggregatedFields,
+      }),
+      resultContract: defineCollectorResult({
+        schema: z.object({ alive: z.boolean() }),
+        assertable: { alive: { label: "Alive", kind: "boolean" } },
       }),
       execute: async () => ({ result: { alive: true } }),
     };

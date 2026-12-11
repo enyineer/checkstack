@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorResultContractDto } from "@checkstack/common";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
@@ -81,6 +82,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
     config: { schema: z.ZodType };
     result: { schema: z.ZodType };
     aggregatedResult: { schema: z.ZodType };
+    resultContract: { toDto(): CollectorResultContractDto };
   }
 
   const collectors: CollectorDtoParts[] = [
@@ -107,6 +109,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
           collector.aggregatedResult.schema,
         ) as Record<string, unknown>,
         allowMultiple: Boolean(collector.allowMultiple),
+        result: collector.resultContract.toDto(),
       };
       expect(() => CollectorDtoSchema.parse(dto)).not.toThrow();
     });

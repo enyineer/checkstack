@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -174,6 +175,25 @@ export type JobStatusAggregatedResult = InferAggregatedResult<
 // JOB STATUS COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const jobStatusResultContract = defineCollectorResult({
+  schema: jobStatusResultSchema,
+  assertable: {
+    jobName: { label: "Job name", kind: "string" },
+    buildable: { label: "Buildable", kind: "boolean" },
+    lastBuildNumber: { label: "Last build number", kind: "number" },
+    lastBuildResult: { label: "Last build result", kind: "enum", enumLabels: {"SUCCESS": "Success", "FAILURE": "Failure", "UNSTABLE": "Unstable", "ABORTED": "Aborted", "NOT_BUILT": "Not built"} },
+    lastBuildDurationMs: { label: "Build duration", kind: "duration", unit: "ms" },
+    lastBuildTimestamp: { label: "Last build time", kind: "number" },
+    timeSinceLastBuildMs: { label: "Time since last build", kind: "duration", unit: "ms" },
+    inQueue: { label: "In queue", kind: "boolean" },
+    color: { label: "Status color", kind: "string" },
+  },
+  defaults: [
+    { field: "lastBuildResult", operator: "equals", value: "SUCCESS", expectedType: "string" },
+  ],
+});
+
 /**
  * Collector for Jenkins job status.
  * Monitors individual job health and last build information.
@@ -193,6 +213,7 @@ export class JobStatusCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: jobStatusConfigSchema });
   result = new Versioned({ version: 1, schema: jobStatusResultSchema });
+  resultContract = jobStatusResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: jobStatusAggregatedFields,

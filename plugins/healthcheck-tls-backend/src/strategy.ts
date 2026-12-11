@@ -1,3 +1,4 @@
+import type { TlsChainEntry } from "@checkstack/healthcheck-common";
 import * as tls from "node:tls";
 import {
   HealthCheckStrategyBase,
@@ -212,6 +213,46 @@ export interface CertificateInfo {
   issuer: { CN?: string; O?: string };
   valid_from: string;
   valid_to: string;
+  /** SHA-256 fingerprint (detailed peer certificate only). */
+  fingerprint256?: string;
+  /** Subject alternative names, e.g. "DNS:example.com, DNS:www.example.com". */
+  subjectaltname?: string;
+  /** The issuer's certificate; a self-signed root points at itself. */
+  issuerCertificate?: CertificateInfo;
+}
+
+/** Longest chain walked; real chains are 2-4 certificates. */
+const MAX_CHAIN_LENGTH = 10;
+
+/**
+ * Flatten a detailed peer certificate into its chain, leaf first. Stops at a
+ * self-signed root (whose issuer certificate is itself) or after
+ * {@link MAX_CHAIN_LENGTH} entries.
+ */
+export function buildCertificateChain(leaf: CertificateInfo): TlsChainEntry[] {
+  const chain: TlsChainEntry[] = [];
+  const seen = new Set<CertificateInfo>();
+  let current: CertificateInfo | undefined = leaf;
+  while (current && !seen.has(current) && chain.length < MAX_CHAIN_LENGTH) {
+    seen.add(current);
+    const subject = current.subject?.CN || "Unknown";
+    const issuer = current.issuer?.O || current.issuer?.CN || "Unknown";
+    const next: CertificateInfo | undefined = current.issuerCertificate;
+    const selfSigned =
+      next === current ||
+      (next === undefined && current.issuer?.CN === current.subject?.CN);
+    chain.push({
+      subject,
+      issuer,
+      validFrom: current.valid_from,
+      validTo: current.valid_to,
+      ...(current.fingerprint256 ? { fingerprint: current.fingerprint256 } : {}),
+      ...(current.subjectaltname ? { altNames: current.subjectaltname } : {}),
+      selfSigned,
+    });
+    current = next;
+  }
+  return chain;
 }
 
 /** @internal */
@@ -265,7 +306,7 @@ const defaultTlsClient: TlsClient = {
             connection: {
               authorized: socket.authorized,
               getPeerCertificate: () =>
-                socket.getPeerCertificate() as unknown as CertificateInfo,
+                socket.getPeerCertificate(true) as unknown as CertificateInfo,
               getProtocol: () => socket.getProtocol(),
               getCipher: () => socket.getCipher(),
               end: () => socket.end(),
@@ -418,6 +459,7 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       daysRemaining: daysUntilExpiry,
       protocol: connection.getProtocol() ?? undefined,
       cipher: connection.getCipher()?.name,
+      chain: JSON.stringify(buildCertificateChain(cert)),
     };
 
     const client: TlsTransportClient = {

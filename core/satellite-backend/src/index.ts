@@ -63,7 +63,12 @@ import {
   SatelliteCapabilityRegistryImpl,
   satelliteCapabilityExtensionPoint,
 } from "./capability-registry";
-import { satelliteCapabilityConfigChangedHook } from "./hooks";
+import {
+  satelliteCapabilityConfigChangedHook,
+  satelliteTestRunRequestedHook,
+} from "./hooks";
+import { createScopedCache } from "@checkstack/cache-api";
+import { createSatelliteTestRunRouter } from "./test-run-router";
 import { heartbeatCheckJob } from "./jobs";
 
 export default createBackendPlugin({
@@ -243,6 +248,7 @@ export default createBackendPlugin({
         signalService,
         wsRegistry,
         secrets,
+        cacheManager,
         onHook,
         emitHook,
       }) => {
@@ -263,6 +269,16 @@ export default createBackendPlugin({
         // on recovery. The closure only runs after a connection, so ordering is
         // not a correctness issue - but reading a `const` declared 150 lines
         // below the closure that captures it is needlessly hard to verify.
+
+        // "Test now" on a satellite location: routed across pods through the
+        // SHARED cache + a broadcast hook (see test-run-router.ts).
+        const testRunRouter = createSatelliteTestRunRouter({
+          cache: createScopedCache({
+            pluginId: pluginMetadata.pluginId,
+            provider: cacheManager.getProvider(),
+          }),
+          emitRequest: (input) => emitHook(satelliteTestRunRequestedHook, input),
+        });
 
         const wsHandler = new SatelliteWsHandler(
           service,
@@ -386,6 +402,7 @@ export default createBackendPlugin({
           // register phase. Routes telemetry_batch / capability_status by kind
           // and builds capability_config; entirely off the health-result path.
           capabilityRegistry,
+          testRunRouter,
         );
 
         // Register satellite WebSocket endpoint via the scoped WS registry
@@ -492,6 +509,22 @@ export default createBackendPlugin({
         // assignments change; satellite does not know where they come from).
         checkBridge.bindAssignmentPusher(() =>
           wsHandler.pushConfigUpdateToAll(),
+        );
+
+        // Deliver a test run when THIS pod holds the satellite's socket; every
+        // pod receives the hook (broadcast), the others ignore it.
+        checkBridge.bindTestRunner((input) => testRunRouter.request(input));
+        onHook(
+          satelliteTestRunRequestedHook,
+          async ({ correlationId, satelliteId }) => {
+            await testRunRouter.deliver({
+              correlationId,
+              satelliteId,
+              isConnectedHere: (id) => wsHandler.isConnectedHere(id),
+              send: (id, message) => wsHandler.sendTestRun(id, message),
+            });
+          },
+          { mode: "broadcast" },
         );
 
         // Fan the script-packages.changed broadcast out to THIS instance's

@@ -54,13 +54,21 @@ import { type HealthCheckRunDetailed } from "../components/HealthCheckRunsTable"
 import { RunHistoryList } from "../components/RunHistoryList";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { RunDetailPanel } from "../components/RunDetailPanel";
+import { LocationTimeStrip } from "../components/LocationTimeStrip";
 import {
+  RUN_FACET_ID,
   runFacetIds,
+  runServerFilterInput,
+  runRuleControl,
   runSourceControl,
   runSourceFilterInput,
-  runStatusControl,
   runStatusFilterInput,
+  runVerdictControl,
 } from "../components/runFilters.logic";
+import {
+  buildLocationStrip,
+  ruleFilterOptions,
+} from "../components/run-viewer.logic";
 import {
   buildRunHistoryRows,
   isLastRawPage,
@@ -100,6 +108,14 @@ const HealthCheckHistoryDetailPageContent = () => {
   const filters = useDataTableFilters({ facetIds: runFacetIds });
   const sourceFilter = runSourceFilterInput({ filters: filters.state });
   const statusFilter = runStatusFilterInput({ filters: filters.state });
+  // Transport-vs-rule and the failing rule are applied by the server too, so
+  // the total and every page reflect them.
+  const { verdictFilter, failingRuleKey } = runServerFilterInput({
+    filters: filters.state,
+  });
+  // `x` marks a run to compare against; `d` toggles the diff.
+  const [markedRunId, setMarkedRunId] = useState<string>();
+  const [compareEnabled, setCompareEnabled] = useState(true);
 
   // Pagination state
   const pagination = usePagination({ defaultLimit: 25 });
@@ -145,6 +161,8 @@ const HealthCheckHistoryDetailPageContent = () => {
     endDate: dateRange.endDate,
     sourceFilter,
     statusFilter,
+    verdictFilter,
+    failingRuleKey,
     limit: pagination.limit,
     offset: pagination.offset,
     sortOrder: "desc",
@@ -153,13 +171,15 @@ const HealthCheckHistoryDetailPageContent = () => {
   // Sync total from response
   usePaginationSync(pagination, data?.total);
 
-  const rawRuns = useMemo(
+  const pageRuns = useMemo(
     () => (data?.runs ?? []) as HealthCheckRunDetailed[],
     [data],
   );
+  const ruleOptions = useMemo(() => ruleFilterOptions(pageRuns), [pageRuns]);
+  const strip = useMemo(() => buildLocationStrip({ runs: pageRuns }), [pageRuns]);
   // Keep the previous page rendered (dimmed) while a refetch is in flight.
   const { data: displayRuns, isStale } = useKeptPrevious({
-    data: rawRuns,
+    data: pageRuns,
     isFetching: isLoading,
   });
 
@@ -233,15 +253,15 @@ const HealthCheckHistoryDetailPageContent = () => {
   // Prev/next: adjacent run on this page, or flip the page and select that
   // page's first/last run once it arrives.
   const pendingSelectRef = useRef<"first" | "last" | undefined>(undefined);
-  const runIds = rawRuns.map((run) => run.id);
+  const runIds = pageRuns.map((run) => run.id);
 
   useEffect(() => {
     const pending = pendingSelectRef.current;
-    if (pending === undefined || isLoading || rawRuns.length === 0) return;
+    if (pending === undefined || isLoading || pageRuns.length === 0) return;
     pendingSelectRef.current = undefined;
-    const target = pending === "first" ? rawRuns[0] : rawRuns.at(-1);
+    const target = pending === "first" ? pageRuns[0] : pageRuns.at(-1);
     if (target !== undefined) selectRun(target.id);
-  }, [rawRuns, isLoading, selectRun]);
+  }, [pageRuns, isLoading, selectRun]);
 
   const adjacentFor = (direction: "prev" | "next") =>
     runId === undefined
@@ -293,6 +313,10 @@ const HealthCheckHistoryDetailPageContent = () => {
       runId={runId}
       strategyId={configuration?.strategyId}
       onDismiss={dismissHighlightedRun}
+      loadedRuns={pageRuns}
+      {...(markedRunId && markedRunId !== runId ? { compareRunId: markedRunId } : {})}
+      compareEnabled={compareEnabled}
+      onCompareEnabledChange={setCompareEnabled}
       prevNext={{
         onPrev: canPrev ? () => handleAdjacent("prev") : undefined,
         onNext: canNext ? () => handleAdjacent("next") : undefined,
@@ -352,7 +376,16 @@ const HealthCheckHistoryDetailPageContent = () => {
         <DataTableFilterBar
           filters={filters.state}
           onFiltersChange={applyFilters}
-          facets={[runStatusControl, runSourceControl({ satellites })]}
+          facets={[
+            runVerdictControl,
+            runSourceControl({ satellites }),
+            runRuleControl({
+              rules: ruleOptions,
+              ...(filters.state.facets[RUN_FACET_ID.rule]
+                ? { selected: filters.state.facets[RUN_FACET_ID.rule] }
+                : {}),
+            }),
+          ]}
           // Runs are identified by time and outcome, not by a name worth
           // typing, so the two facets are the whole control.
           searchable={false}
@@ -372,11 +405,22 @@ const HealthCheckHistoryDetailPageContent = () => {
       <SplitPane
         master={
           <div className="flex h-full flex-col gap-3">
+            <LocationTimeStrip
+              rows={strip.rows}
+              failingLocations={strip.failingLocations}
+              selectedRunId={runId}
+              onSelectRun={({ runId: nextRunId }) => selectRun(nextRunId)}
+            />
             <RunHistoryList
               rows={rows}
               selectedRunId={runId}
               onSelectRun={({ runId: nextRunId }) => selectRun(nextRunId)}
               onKeyNavigate={({ direction }) => handleAdjacent(direction)}
+              markedRunId={markedRunId}
+              onToggleMark={({ runId: toggled }) =>
+                setMarkedRunId((current) => (current === toggled ? undefined : toggled))
+              }
+              onToggleDiff={() => setCompareEnabled((value) => !value)}
               loading={isLoading || environmentLabelsLoading}
               isStale={isStale}
               environmentLabels={environmentLabels}
@@ -402,7 +446,7 @@ const HealthCheckHistoryDetailPageContent = () => {
             <EmptyState
               icon={<MousePointerClick className="h-10 w-10" />}
               title="Select a run"
-              description="Pick a run on the left to inspect its result, timing breakdown, and raw payload."
+              description="Pick a run on the left to see its verdict, the rule that decided it, the response and its timing. Keys: j/k walk runs, x marks one to compare, d toggles the diff."
             />
           ) : (
             <div
@@ -437,6 +481,10 @@ const HealthCheckHistoryDetailPageContent = () => {
                 <RunDetailPanel
                   runId={runId}
                   strategyId={configuration?.strategyId}
+                  loadedRuns={pageRuns}
+                  {...(markedRunId && markedRunId !== runId ? { compareRunId: markedRunId } : {})}
+                  compareEnabled={compareEnabled}
+                  onCompareEnabledChange={setCompareEnabled}
                   prevNext={{
                     onPrev: canPrev ? () => handleAdjacent("prev") : undefined,
                     onNext: canNext ? () => handleAdjacent("next") : undefined,

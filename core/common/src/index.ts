@@ -58,3 +58,5 @@ export * from "./schema-utils";
 export * from "./registry-definition";
 export * from "./text";
 export * from "./dev-personas";
+export * from "./assertions";
+export * from "./result-envelope";

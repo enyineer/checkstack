@@ -23,6 +23,8 @@ export interface TlsCertificateInfo {
   daysRemaining: number; // Alias for daysUntilExpiry
   protocol?: string;
   cipher?: string;
+  /** JSON text of the certificate chain (`TlsChainEntry[]`, leaf first). */
+  chain?: string;
   error?: string;
 }
 

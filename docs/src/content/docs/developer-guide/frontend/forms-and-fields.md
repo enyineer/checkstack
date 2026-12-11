@@ -329,4 +329,4 @@ export const sloSpec = toGitOpsSpec({
 | `scripts/builtin-id-branches.test.ts` | a frontend switches or compares over a registry's `BUILTIN_*_IDS` |
 | `scripts/validation-toasts.test.ts` | a `toast.error` / `toast.warning` carries validation wording |
 | `scripts/automation-config-enums.test.ts` | an automation action or trigger accepts an out-of-enum config value in the dry run |
-| `scripts/collector-assertable-paths.test.ts` | a collector's assertable paths are not top-level result fields, or a JSON root is missing |
+| `scripts/collector-assertable-paths.test.ts` | a collector's result contract declares no assertable field, a field missing from its result schema, a kind that does not fit the field, or default rules the validator rejects |

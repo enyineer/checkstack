@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   Send,
-  AlertCircle,
 } from "lucide-react";
 import {
   Card,
@@ -16,17 +15,14 @@ import {
   DynamicIcon,
   MarkdownBlock,
   Spinner,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
   CopyableValue,
+  ResultVerdictLine,
   StatusBadge,
   type LucideIconName,
   formatDate,
 } from "@checkstack/ui";
 import type { MyChannelIdentity } from "@checkstack/notification-common";
+import { simpleTestEnvelope } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,
@@ -316,35 +312,26 @@ export function UserChannelCard({
       {/* Test-notification failure: full, copyable error so operators can
           diagnose a misconfigured channel without opening the network console. */}
       {testError && (
-        <div className="border-t p-4">
-          <Alert variant="error">
-            <AlertIcon>
-              <AlertCircle className="h-4 w-4" />
-            </AlertIcon>
-            <AlertContent>
-              <div className="flex items-start justify-between gap-2">
-                <AlertTitle>Test notification failed</AlertTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setTestError(null)}
-                  aria-label="Dismiss error"
-                  className="-mr-1 -mt-1 h-6 w-6 shrink-0 p-0"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <AlertDescription>
-                The channel could not deliver the test notification. Copy the
-                error below when reporting the problem.
-              </AlertDescription>
-              <CopyableValue
-                value={testError}
-                label="Error message"
-                className="pt-1"
-              />
-            </AlertContent>
-          </Alert>
+        <div className="space-y-2 border-t bg-card p-4">
+          <div className="flex items-start justify-between gap-2">
+            <ResultVerdictLine
+              subject="Test notification"
+              result={simpleTestEnvelope({
+                success: false,
+                message: "the channel could not deliver it",
+              })}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setTestError(null)}
+              aria-label="Dismiss error"
+              className="-mr-1 -mt-1 h-6 w-6 shrink-0 p-0"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <CopyableValue value={testError} label="Error message" />
         </div>
       )}
 

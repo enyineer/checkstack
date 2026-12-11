@@ -1,5 +1,10 @@
 import type { StatusRunFilter } from "./status-run-access";
 import {
+  failingRuleSql,
+  runVerdictFilterSql,
+  type RunVerdictFilter,
+} from "./run-verdict-filters";
+import {
   HealthCheckConfiguration,
   CreateHealthCheckConfiguration,
   UpdateHealthCheckConfiguration,
@@ -15,13 +20,21 @@ import {
   type CollectorConfigEntry,
   type HealthcheckSignalStatuses,
   type RunStats,
-  stripEphemeralFields,
   selectEffectiveRunSlices,
   isSourceSliceEffective,
   runSliceKeyOf,
   type RunSliceKey,
 } from "@checkstack/healthcheck-common";
-import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
+import {
+  assertValidAssertionSets,
+  normalizedEntries,
+} from "./assertion-sets";
+import { gradeSatelliteResult } from "./satellite-grading";
+import {
+  liftRunCaptures,
+  readRunCaptures,
+  storeRunCaptures,
+} from "./run-capture-store";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import type { SettingsService } from "@checkstack/backend-api";
@@ -208,8 +221,18 @@ export class HealthCheckService {
   }
 
   async createConfiguration(
-    data: CreateHealthCheckConfiguration,
+    input: CreateHealthCheckConfiguration,
   ): Promise<HealthCheckConfiguration> {
+    // Rules are validated against each collector's result contract (invalid
+    // regex / path / field rejected at save) and stored with stable ids.
+    assertValidAssertionSets({
+      collectors: input.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
+    const data = {
+      ...input,
+      collectors: normalizedEntries(input.collectors),
+    };
     // Generate the id up front: secret extraction keys internal secrets by
     // configuration id, and the raw values must never reach the row insert.
     const id = crypto.randomUUID();
@@ -383,7 +406,7 @@ export class HealthCheckService {
 
   async updateConfiguration(
     id: string,
-    data: UpdateHealthCheckConfiguration,
+    input: UpdateHealthCheckConfiguration,
     options?: {
       /**
        * Whether a blank/absent `x-secret` field means "keep the stored value"
@@ -396,6 +419,13 @@ export class HealthCheckService {
     },
   ): Promise<HealthCheckConfiguration | undefined> {
     const mergeSecrets = options?.mergeSecrets ?? true;
+    assertValidAssertionSets({
+      collectors: input.collectors,
+      collectorRegistry: this.collectorRegistry,
+    });
+    const data: UpdateHealthCheckConfiguration = input.collectors
+      ? { ...input, collectors: normalizedEntries(input.collectors) }
+      : input;
 
     const applyUpdate = async (): Promise<
       HealthCheckConfiguration | undefined
@@ -2422,6 +2452,14 @@ export class HealthCheckService {
     endDate?: Date;
     sourceFilter?: string;
     statusFilter?: HealthCheckStatus[];
+    /**
+     * Verdict split of failing runs, applied in SQL (see
+     * `run-verdict-filters.ts`): `transport` = the probe could not complete,
+     * `failed` = unhealthy because a rule failed.
+     */
+    verdictFilter?: RunVerdictFilter;
+    /** Only runs where the rule with this semantic key failed or errored. */
+    failingRuleKey?: string;
     environmentId?: string | null;
     limit?: number;
     offset?: number;
@@ -2435,6 +2473,8 @@ export class HealthCheckService {
       endDate,
       sourceFilter,
       statusFilter,
+      verdictFilter,
+      failingRuleKey,
       environmentId,
       limit = 10,
       offset = 0,
@@ -2482,6 +2522,11 @@ export class HealthCheckService {
       conditions.push(inArray(healthCheckRuns.status, statusFilter));
     }
 
+    // Verdict + failing-rule filters run in SQL so `total` and the pages
+    // agree with the filter (the viewer used to narrow only the loaded page).
+    if (verdictFilter) conditions.push(runVerdictFilterSql({ verdict: verdictFilter }));
+    if (failingRuleKey) conditions.push(failingRuleSql({ ruleKey: failingRuleKey }));
+
     // Server-side env filter; same semantics as `getHistory`.
     if (environmentId === null) {
       conditions.push(isNull(healthCheckRuns.environmentId));
@@ -2524,6 +2569,11 @@ export class HealthCheckService {
   /**
    * Get a single health check run by its ID.
    */
+  /** The raw responses captured for a run (no authorization; see router). */
+  async getRunCaptures(props: { runId: string }) {
+    return readRunCaptures({ db: this.db, runId: props.runId });
+  }
+
   async getRunById(props: { runId: string }) {
     const run = await this.db
       .select()
@@ -3235,12 +3285,6 @@ export class HealthCheckService {
   }> {
     const { configId, result } = props;
 
-    const resultRecord = result
-      ? ({ ...result } as Record<string, unknown>)
-      : {};
-
-    let status = props.status;
-
     // Resolve the config once: its NAME (for the notification the shared
     // post-run path sends) and its collector entries (for assertion eval).
     const [configRow] = await this.db
@@ -3252,65 +3296,12 @@ export class HealthCheckService {
       .where(eq(healthCheckConfigurations.id, configId));
     const configName = configRow?.name;
 
-    const metadata = resultRecord.metadata as
-      | Record<string, unknown>
-      | undefined;
-    const collectorsMeta = metadata?.collectors as
-      | Record<string, Record<string, unknown>>
-      | undefined;
-    if (collectorsMeta && Object.keys(collectorsMeta).length > 0) {
-      const entries: CollectorConfigEntry[] = configRow?.collectors ?? [];
-
-      let firstFailure: string | undefined;
-      const nextCollectorsMeta: Record<string, Record<string, unknown>> = {
-        ...collectorsMeta,
-      };
-      for (const entry of entries) {
-        const entryResult = nextCollectorsMeta[entry.id];
-        if (!entryResult || typeof entryResult !== "object") continue;
-
-        let evaluated: Record<string, unknown> = { ...entryResult };
-        if (entry.assertions?.length) {
-          const evaluation = evaluateCollectorAssertionOutcomes({
-            assertions: entry.assertions,
-            result: evaluated,
-          });
-          evaluated._assertions = evaluation.outcomes;
-          evaluated._assertionFailed = evaluation.firstFailureMessage;
-          if (
-            evaluation.firstFailureMessage !== undefined &&
-            firstFailure === undefined
-          ) {
-            firstFailure = evaluation.firstFailureMessage;
-          }
-        }
-
-        // Parity with the local executor: satellites send raw results, so
-        // ephemeral fields (assertable but never persisted) get stripped
-        // here, AFTER assertions ran against them.
-        const registered = this.collectorRegistry.getCollector(
-          entry.collectorId,
-        );
-        if (registered) {
-          evaluated = stripEphemeralFields(
-            evaluated,
-            registered.collector.result.schema,
-          );
-        }
-        nextCollectorsMeta[entry.id] = evaluated;
-      }
-
-      resultRecord.metadata = { ...metadata, collectors: nextCollectorsMeta };
-
-      // Mirror the local executor: a failed assertion downgrades a run the
-      // satellite reported healthy.
-      if (firstFailure !== undefined && status === "healthy") {
-        status = "unhealthy";
-        resultRecord.status = status;
-        resultRecord.message = `Check failed: Assertion failed: ${firstFailure}`;
-      }
-    }
-
+    const { status, resultRecord } = gradeSatelliteResult({
+      status: props.status,
+      result,
+      entries: configRow?.collectors ?? [],
+      collectorRegistry: this.collectorRegistry,
+    });
     return { status, resultRecord, configName };
   }
 
@@ -3339,22 +3330,39 @@ export class HealthCheckService {
       environmentId,
       status,
       latencyMs,
-      result,
       sourceId,
       sourceLabel,
       executedAt,
     } = props;
+    // Same lift as the shared post-run path: the run row never carries a raw
+    // response; captures go to health_check_run_captures.
+    const { result, captures } = liftRunCaptures(props.result);
     await this.db.transaction(async (tx) => {
-      await tx.insert(healthCheckRuns).values({
-        configurationId: configId,
-        systemId,
-        status,
-        latencyMs,
-        result,
-        sourceId,
-        sourceLabel,
-        environmentId,
-      });
+      const [inserted] = await tx
+        .insert(healthCheckRuns)
+        .values({
+          configurationId: configId,
+          systemId,
+          status,
+          latencyMs,
+          result,
+          sourceId,
+          sourceLabel,
+          environmentId,
+        })
+        .returning({ id: healthCheckRuns.id });
+      if (captures && inserted) {
+        await storeRunCaptures({
+          db: tx,
+          runId: inserted.id,
+          configurationId: configId,
+          systemId,
+          environmentId,
+          sourceId,
+          status,
+          captures,
+        });
+      }
       await incrementHourlyAggregate({
         db: tx,
         systemId,

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import type { ProblemKindHandle } from "@checkstack/problems-backend";
 import {
+  CollectorVerdictRecordSchema,
   HEALTH_PROBLEM_TEXT_MAX,
   healthCheckRecoveryMs,
   healthProblemSeverity,
@@ -99,16 +100,38 @@ export function collectorEvidence({
   for (const [id, entry] of Object.entries(collectors)) {
     if (!isRecord(entry) || out.length >= 50) continue;
     const outcomes = Array.isArray(entry._assertions) ? entry._assertions : [];
+    // Model v2: the collector's verdict names the rules/groups that decided
+    // it. Only those failures are evidence: a failing member of a passing
+    // "Any of" group, or a skipped optional rule, did not make the check bad.
+    const verdict = CollectorVerdictRecordSchema.safeParse(entry._verdict);
+    const decidedBy = verdict.success ? new Set(verdict.data.decidedBy) : undefined;
     const failedAssertions = outcomes
-      .filter((outcome): outcome is Record<string, unknown> => isRecord(outcome) && outcome.passed === false)
+      .filter((outcome): outcome is Record<string, unknown> => isRecord(outcome))
+      .filter((outcome) => {
+        if (!decidedBy) return outcome.passed === false;
+        const state = outcome.state ?? (outcome.passed ? "pass" : "fail");
+        if (state !== "fail" && state !== "error") return false;
+        return (
+          (typeof outcome.ruleId === "string" && decidedBy.has(outcome.ruleId)) ||
+          (typeof outcome.groupId === "string" && decidedBy.has(outcome.groupId))
+        );
+      })
       .map((outcome) => {
+        const severity = outcome.severity === "degraded" ? " (degraded)" : "";
+        if (typeof outcome.message === "string" && outcome.message.length > 0) {
+          return oneLine(`${outcome.message}${severity}`);
+        }
         const parts = [outcome.field, outcome.jsonPath, outcome.operator, outcome.value]
           .filter((part): part is string => typeof part === "string" && part.length > 0)
           .join(" ");
         const actual = typeof outcome.actual === "string" ? `, got ${outcome.actual}` : "";
-        return oneLine(`${parts}${actual}`);
+        return oneLine(`${parts}${actual}${severity}`);
       })
       .slice(0, 20);
+    if (failedAssertions.length === 0 && verdict.success && verdict.data.verdict !== "healthy") {
+      const summary = nonEmpty(verdict.data.summary);
+      if (summary) failedAssertions.push(oneLine(summary));
+    }
     const legacy = nonEmpty(entry._assertionFailed);
     if (failedAssertions.length === 0 && legacy) failedAssertions.push(legacy);
     const error = nonEmpty(entry._collectorError);

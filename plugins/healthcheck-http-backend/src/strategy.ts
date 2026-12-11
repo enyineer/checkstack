@@ -23,7 +23,11 @@ import {
   MAX_CREDENTIAL_CHARS,
   MAX_URL_CHARS,
   migrationChain,
+  TransportStageError,
+  classifyTransportStage,
 } from "@checkstack/backend-api";
+import { extractErrorMessage, type TransportStageId } from "@checkstack/common";
+import { readBodyCapped } from "./body-reader";
 import { lookup as dnsLookup } from "node:dns/promises";
 import {
   healthResultString,
@@ -537,6 +541,9 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
         const controller = new AbortController();
         const timeoutMs = request.timeout ?? validatedConfig.timeout;
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        // Where the request is, so a transport failure names its stage
+        // (DNS > Connect/TLS > Request > Response) in the runs viewer.
+        let phase: "dns" | "request" | "response" = "dns";
 
         try {
           // SSRF guard: resolve the host and reject any denied range (cloud
@@ -576,6 +583,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             lookupFn: runLookup,
           });
           const dnsMs = Math.max(0, performance.now() - dnsStart);
+          phase = "request";
           const isHttps = requestUrl.protocol === "https:";
           const port =
             requestUrl.port === ""
@@ -668,10 +676,13 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             ...proxyOption,
           });
           const ttfbMs = Math.max(0, performance.now() - fetchStart);
+          phase = "response";
 
           // Read body BEFORE clearing the timeout - body streaming can also hang.
+          // Memory-capped: at most 5 MiB is held, the exact size is counted.
           const transferStart = performance.now();
-          const body = await response.text();
+          const capped = await readBodyCapped({ response });
+          const body = capped.text;
           const transferMs = Math.max(0, performance.now() - transferStart);
 
           clearTimeout(timeoutId);
@@ -720,11 +731,13 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             statusText: response.statusText,
             headers,
             body,
+            bodyBytes: capped.byteLength,
+            bodyTruncated: capped.truncated,
             contentType: headers["content-type"],
           };
         } catch (error) {
           clearTimeout(timeoutId);
-          throw error;
+          throw toStageError({ error, phase, aborted: controller.signal.aborted });
         }
       },
     };
@@ -737,4 +750,33 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
       },
     };
   }
+}
+
+/**
+ * Name the stage a transport failure happened in. Before the request is sent
+ * it is DNS (resolution / SSRF pre-flight); while waiting for headers the
+ * error itself tells connect vs TLS vs request; after the headers it is the
+ * response (body transfer). A timeout keeps the stage it happened in.
+ */
+export function toStageError({
+  error,
+  phase,
+  aborted,
+}: {
+  error: unknown;
+  phase: "dns" | "request" | "response";
+  aborted: boolean;
+}): TransportStageError {
+  if (error instanceof TransportStageError) return error;
+  let stage: TransportStageId;
+  if (phase === "request" && !aborted) {
+    const classified = classifyTransportStage(error);
+    stage = classified === "response" ? "request" : classified;
+  } else {
+    stage = phase;
+  }
+  const message = aborted
+    ? `Request timed out during ${stage}`
+    : extractErrorMessage(error);
+  return new TransportStageError({ stage, message, cause: error });
 }

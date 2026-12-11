@@ -1,4 +1,4 @@
-import { StatusBadge, CopyableValue, Button, cn, formatDateTime } from "@checkstack/ui";
+import { StatusBadge, CopyableValue, Button, ResultValue, cn, formatDateTime } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
@@ -151,9 +151,7 @@ export function LogEventRow({
               <span className="text-xs font-medium text-muted-foreground">
                 Attributes
               </span>
-              <pre className="max-h-64 overflow-auto rounded-md bg-surface-inset p-2 font-mono text-xs text-foreground">
-                {JSON.stringify(event.attributes, null, 2)}
-              </pre>
+              <ResultValue value={event.attributes} label="Attributes" hideLabel />
             </div>
           )}
 

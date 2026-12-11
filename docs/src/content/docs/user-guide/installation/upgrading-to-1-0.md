@@ -171,6 +171,16 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 - **API** Removed procedures `getAssignmentsForSatellite` and `ingestSatelliteResult` (the satellite bridge replaces them).
 - **API** AI tools renamed: `healthcheck.notifySystemSubscribers` is `healthcheck.notifySystemFollowers`, and `healthcheck.notifySystemGroupSubscribers` is `healthcheck.notifySystemGroupFollowers`. The group variant reaches people who follow the group itself or everything, not people who follow only one system of the group.
 - **Ops** Strategy, collector and chart metric names are sentence case. The log, metric and trace stream strategies are named "Log stream", "Metric stream" and "Trace stream".
+- **Behaviour** Rules (assertions) use model v2. Stored rule lists migrate automatically on upgrade: each rule gets a stable id, `severity: unhealthy`, `optional: false` and an explicit `expectedType`, and the list becomes the top-level "All of" group. Results of existing checks change in these cases:
+  - A rule whose field or JSONPath is **missing** now fails with "<field> not found", for every operator except `notExists`. Before, negative rules (`notEquals`, `notContains`, `notIncludes`) on a missing field passed. Mark such a rule `optional` to skip it when the field is absent.
+  - `exists` and `isNull` are separate: a field that is present with the value `null` exists.
+  - No silent numeric coercion: a number rule compares numbers only. Migrated rules on text values and every migrated JSONPath rule use `expectedType: any`, which still accepts numeric text such as `"200"` for `200`, but never coerces `""`, `null`, `true` or a list.
+  - A migrated JSONPath that can match several values (a wildcard, filter, slice or recursive descent) gets `match: every`: every matched value must satisfy the rule, and the failing item is reported. Before, the operator was applied to the list of matches.
+  - An invalid regular expression or JSONPath, or a pattern with nested repetition or a backreference, is rejected on save. Patterns are limited to 500 characters and are tested against at most 64 KiB of text.
+  - A rule that cannot be evaluated (invalid path, source is not JSON) is an **error**, a third state next to pass and fail, and fails closed with its severity.
+- **Behaviour** A rule or group can have severity `degraded`. A run whose only failing rules are degraded is **degraded** (amber), not unhealthy, and degraded runs count toward the degraded threshold only, never toward unhealthy. System health, status pages and the problems list show it as degraded (warning).
+- **Behaviour** A transport failure (DNS, connect, TLS, request, response, timeout) is recorded with the stage it happened in, separate from a failed rule.
+- **Behaviour** The HTTP collector reads at most 5 MiB of a response body (the byte count stays exact; `bodyTruncated` is set). The run viewer keeps the first 64 KiB of the body and the response headers (sensitive headers masked) for failing runs and for the last healthy run of each check, system, environment and location.
 
 ### incident
 

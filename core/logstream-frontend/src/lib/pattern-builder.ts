@@ -1,3 +1,4 @@
+import type { ResultEnvelope } from "@checkstack/common";
 /**
  * Pure state model for the custom-pattern builder. A candidate pattern is
  * authored in the MASKED-token space: the chips ARE the tokens the Drain tree
@@ -77,4 +78,40 @@ export function literalTokenCount(chips: PatternChip[]): number {
  */
 export function canSavePattern(chips: PatternChip[]): boolean {
   return chips.length > 0 && literalTokenCount(chips) >= 1;
+}
+
+/**
+ * The pattern's live preview as a `ResultEnvelope`: passed when recent lines
+ * match, degraded (a warning, still savable) when none do, with the matching
+ * samples as a log stream.
+ */
+export function patternPreviewEnvelope({
+  matchCount,
+  sampleLimit,
+  samples,
+}: {
+  matchCount: number;
+  sampleLimit: number;
+  samples: ReadonlyArray<{ body: string }>;
+}): ResultEnvelope {
+  const summary =
+    matchCount === 0
+      ? `Matches none of the last ${sampleLimit} lines. A new pattern starts classifying lines as they arrive`
+      : `Matches ${matchCount} of the last ${sampleLimit} lines`;
+  return {
+    verdict: matchCount === 0 ? "degraded" : "passed",
+    summary,
+    sections:
+      samples.length === 0
+        ? []
+        : [
+            {
+              kind: "stream",
+              id: "samples",
+              label: "Matching lines",
+              stream: "log",
+              text: samples.map((sample) => sample.body).join("\n"),
+            },
+          ],
+  };
 }

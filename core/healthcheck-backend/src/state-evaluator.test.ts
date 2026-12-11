@@ -51,7 +51,7 @@ describe("evaluateHealthStatus", () => {
       const runs = createRuns([
         "unhealthy",
         "unhealthy",
-        "degraded",
+        "unhealthy",
         "unhealthy",
         "healthy",
       ]);
@@ -108,7 +108,7 @@ describe("evaluateHealthStatus", () => {
     test("returns unhealthy when failures at unhealthy threshold", () => {
       const runs = createRuns([
         "unhealthy",
-        "degraded",
+        "unhealthy",
         "unhealthy",
         "unhealthy",
         "healthy",
@@ -323,5 +323,36 @@ describe("evaluateHealthStatus", () => {
       ).toBe("unhealthy");
       // Worst-wins across the two slices then carries the check to unhealthy.
     });
+  });
+});
+
+describe("degraded runs (assertion severity)", () => {
+  const consecutive: ConsecutiveThresholds = {
+    mode: "consecutive",
+    degraded: { minFailureCount: 2 },
+    unhealthy: { minFailureCount: 3 },
+  };
+  const windowed: WindowThresholds = {
+    mode: "window",
+    windowSize: 10,
+    degraded: { minFailureCount: 2 },
+    unhealthy: { minFailureCount: 3 },
+  };
+
+  test("consecutive: degraded runs never escalate to unhealthy", () => {
+    const runs = createRuns(Array.from({ length: 8 }, () => "degraded" as const));
+    expect(evaluateHealthStatus({ runs, thresholds: consecutive })).toBe("degraded");
+  });
+
+  test("consecutive: a degraded run breaks an unhealthy streak but counts toward degraded", () => {
+    const runs = createRuns(["unhealthy", "unhealthy", "degraded", "unhealthy"]);
+    expect(evaluateHealthStatus({ runs, thresholds: consecutive })).toBe("degraded");
+  });
+
+  test("window: only unhealthy runs count toward unhealthy", () => {
+    const runs = createRuns(["degraded", "degraded", "unhealthy", "degraded", "unhealthy"]);
+    expect(evaluateHealthStatus({ runs, thresholds: windowed })).toBe("degraded");
+    const worse = createRuns(["unhealthy", "degraded", "unhealthy", "unhealthy"]);
+    expect(evaluateHealthStatus({ runs: worse, thresholds: windowed })).toBe("unhealthy");
   });
 });

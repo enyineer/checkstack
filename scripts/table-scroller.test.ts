@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   "core/dashboards-frontend/src/visualizations/TableViz.tsx",
   // A chart legend: two narrow columns that wrap, never wider than the chart.
   "core/ui/src/components/charts/SeriesLegend.tsx",
+  // ResultViewer timing and diff tables: three or four short numeric columns.
+  "core/ui/src/components/ResultViewer/Panels.tsx",
 ]);
 
 export function rawTableWithoutScroller({ source }: { source: string }): boolean {

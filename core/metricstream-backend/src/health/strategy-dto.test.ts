@@ -79,6 +79,7 @@ describe("metricstream collector DTO conformance (getCollectors shape)", () => {
         collector.aggregatedResult.schema,
       ) as Record<string, unknown>,
       allowMultiple: Boolean(collector.allowMultiple),
+      result: collector.resultContract.toDto(),
     };
     expect(() => CollectorDtoSchema.parse(dto)).not.toThrow();
   });

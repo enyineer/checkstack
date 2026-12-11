@@ -18,6 +18,8 @@ import {
   type TelemetryBatchMessage,
   type CapabilityStatusMessage,
   type CapabilitySecretRequestMessage,
+  type TestResultMessage,
+  type TestRunMessage,
 } from "@checkstack/satellite-common";
 import type { SandboxPolicy } from "@checkstack/common";
 import type {
@@ -99,6 +101,14 @@ export interface SatelliteScriptPackageSink {
  * assignment (the satellite does not choose which secrets), resolves ONLY
  * those refs, and returns the env map. Resolved values are never persisted.
  */
+/** Receives `test_result` messages (see `test-run-router.ts`). */
+export interface SatelliteTestRunSink {
+  complete(input: {
+    satelliteId: string;
+    message: TestResultMessage;
+  }): Promise<boolean>;
+}
+
 export interface SatelliteSecretSink {
   resolveRunSecrets(input: {
     satelliteId: string;
@@ -266,7 +276,25 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
      * updates are dropped - the health-result path is unaffected either way.
      */
     private capabilityRouter?: SatelliteCapabilityRouter,
+    /**
+     * Optional. Receives a satellite's `test_result` ("Test now" on a
+     * satellite location) and hands it to the waiting pod. When unset, test
+     * results are dropped.
+     */
+    private testRunSink?: SatelliteTestRunSink,
   ) {}
+
+  /** Whether THIS pod holds the satellite's socket. */
+  isConnectedHere(satelliteId: string): boolean {
+    return this.connections.has(satelliteId);
+  }
+
+  /** Send an ad-hoc `test_run` to a satellite connected to THIS pod. */
+  sendTestRun(satelliteId: string, message: TestRunMessage): void {
+    const conn = this.connections.get(satelliteId);
+    if (!conn) return;
+    this.sendMessage(conn.ws, message);
+  }
 
   /**
    * Handle a new WebSocket connection (pre-authentication).
@@ -510,6 +538,19 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
             sourceLabel: `${authenticatedSatellite.name} (${authenticatedSatellite.region})`,
             result: parsed,
           });
+          break;
+        }
+        case "test_result": {
+          const accepted =
+            (await this.testRunSink?.complete({
+              satelliteId: authenticatedSatellite.id,
+              message: parsed,
+            })) ?? false;
+          if (!accepted) {
+            this.logger.warn(
+              `Satellite ${authenticatedSatellite.name} sent a test result for an unknown run; dropping`,
+            );
+          }
           break;
         }
         case "strategy_error": {

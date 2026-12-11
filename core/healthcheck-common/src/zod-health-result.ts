@@ -165,6 +165,23 @@ export function healthResultArray(
 }
 
 /**
+ * Create an EPHEMERAL header map field (`name -> value`): used for rules and
+ * captured (sensitive values masked) by the core before stripping, never
+ * stored on the run itself.
+ */
+export function healthResultHeaders(
+  meta: { "x-chart-label"?: string },
+): HealthResultField<z.ZodRecord<z.ZodString, z.ZodString>> {
+  const schema = z.record(z.string(), z.string());
+  schema.register(healthResultRegistry, {
+    ...meta,
+    "x-ephemeral": true,
+    "x-anomaly-enabled": false as const,
+  } as HealthResultMeta);
+  return schema as HealthResultField<z.ZodRecord<z.ZodString, z.ZodString>>;
+}
+
+/**
  * Create a health result string field with JSONPath assertion support.
  * The UI will show a JSONPath input field for this result.
  *

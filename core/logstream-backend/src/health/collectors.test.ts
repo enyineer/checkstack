@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { evaluateAssertion, toJsonSchema } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { StreamSeverityTotals } from "@checkstack/logstream-common";
 import type { CollectorRunContext } from "@checkstack/backend-api";
 import type { LogStreamHealthClient } from "./strategy";
@@ -8,6 +8,25 @@ import { WindowMetricsCollector } from "./window-metrics-collector";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
 import { PatternMetricCollector } from "./pattern-metric-collector";
 import type { PatternVariableWindow } from "@checkstack/logstream-common";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** Evaluate one rule with the v2 engine; `passed` mirrors the old helper. */
+function ruleOutcome({
+  rule,
+  result,
+}: {
+  rule: unknown;
+  result: object;
+}): { passed: boolean; actual: unknown } {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet([rule]),
+    result: { ...result },
+  });
+  return {
+    passed: evaluation.verdict === "healthy",
+    actual: evaluation.rules[0]?.actual,
+  };
+}
+
 
 const STREAM_CREATED = new Date("2026-01-01T00:00:00.000Z");
 const NOW = new Date("2026-01-01T12:03:00.000Z");
@@ -165,20 +184,14 @@ describe("window-metrics assertions (end-to-end via backend-api evaluator)", () 
 
   it("fails `errorCount >= 5` on a 7-error window", async () => {
     const result = await errorCountResult(7);
-    const evaluated = evaluateAssertion(
-      { field: "errorCount", operator: "greaterThanOrEqual", value: 5 },
-      result,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "errorCount", operator: "greaterThanOrEqual", value: 5 }, result: result });
     expect(evaluated.passed).toBe(true);
     expect(evaluated.actual).toBe(7);
   });
 
   it("passes (does not trip) `errorCount >= 5` on a 3-error window", async () => {
     const result = await errorCountResult(3);
-    const evaluated = evaluateAssertion(
-      { field: "errorCount", operator: "greaterThanOrEqual", value: 5 },
-      result,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "errorCount", operator: "greaterThanOrEqual", value: 5 }, result: result });
     expect(evaluated.passed).toBe(false);
     expect(evaluated.actual).toBe(3);
   });
@@ -194,10 +207,7 @@ describe("window-metrics assertions (end-to-end via backend-api evaluator)", () 
       runContext: runContext(60),
     });
     // 13 minutes of silence = 780s; assert "no logs for 10 min" => fails.
-    const evaluated = evaluateAssertion(
-      { field: "secondsSinceLastLog", operator: "lessThan", value: 600 },
-      result as unknown as Record<string, unknown>,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "secondsSinceLastLog", operator: "lessThan", value: 600 }, result: result });
     expect(result.secondsSinceLastLog).toBe(780);
     expect(evaluated.passed).toBe(false);
   });
@@ -243,10 +253,7 @@ describe("PatternOccurrenceCollector", () => {
       value: 0,
     } as const;
     expect(
-      evaluateAssertion(
-        alertWhenSeen,
-        outcome.result as unknown as Record<string, unknown>,
-      ).passed,
+      ruleOutcome({ rule: alertWhenSeen, result: outcome.result }).passed,
     ).toBe(true);
 
     // ...and unhealthy on the first matching line.
@@ -258,10 +265,7 @@ describe("PatternOccurrenceCollector", () => {
     });
     expect(fired.error).toBeUndefined();
     expect(
-      evaluateAssertion(
-        alertWhenSeen,
-        fired.result as unknown as Record<string, unknown>,
-      ).passed,
+      ruleOutcome({ rule: alertWhenSeen, result: fired.result }).passed,
     ).toBe(false);
   });
 
@@ -350,10 +354,7 @@ describe("PatternMetricCollector", () => {
     });
     // maxValue is 0 on an empty window, so `maxValue < 50` would falsely pass;
     // pairing it with `sampleCount > 0` distinguishes "no data" from a real low.
-    const hasSamples = evaluateAssertion(
-      { field: "sampleCount", operator: "greaterThan", value: 0 },
-      result as unknown as Record<string, unknown>,
-    );
+    const hasSamples = ruleOutcome({ rule: { field: "sampleCount", operator: "greaterThan", value: 0 }, result: result });
     expect(hasSamples.passed).toBe(false);
   });
 });

@@ -16,6 +16,12 @@ export interface VirtualListProps<T> {
   scrollToIndex?: number;
   /** The scroll container. Must carry a bounded height via `className`. */
   className?: string;
+  /**
+   * Whether the scroll container is itself a tab stop (default true, so
+   * keyboard users can scroll it). Set false when the rows manage focus
+   * themselves (e.g. an ARIA tree with roving tabindex), to keep one tab stop.
+   */
+  focusable?: boolean;
 }
 
 /**
@@ -32,6 +38,7 @@ export function VirtualList<T>({
   overscan = 8,
   scrollToIndex,
   className,
+  focusable = true,
 }: VirtualListProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -60,8 +67,8 @@ export function VirtualList<T>({
     // scrollable-region-focusable).
     <div
       ref={scrollRef}
-      tabIndex={0}
-      className={cn("overflow-y-auto", focusRing, className)}
+      tabIndex={focusable ? 0 : undefined}
+      className={cn("overflow-y-auto", focusable && focusRing, className)}
     >
       <div
         className="relative w-full"

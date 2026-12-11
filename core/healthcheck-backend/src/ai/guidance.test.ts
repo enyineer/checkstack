@@ -35,6 +35,7 @@ function buildRegistry() {
     "catalog.createEnvironment",
     "catalog.setSystemEnvironments",
     "healthcheck.associateSystem",
+    "healthcheck.testNow",
   ]) {
     registry.register(stub(name));
   }
@@ -86,6 +87,7 @@ describe("healthcheck guidance", () => {
     expect(ONBOARDING_INSTRUCTION).toContain("assignToSystemId");
     expect(ONBOARDING_INSTRUCTION).toContain("stateThresholds");
     expect(ONBOARDING_INSTRUCTION).toContain("instead of cloning the system");
+    expect(ONBOARDING_INSTRUCTION).toContain("{{tool:healthcheck.testNow}}");
     expect(shoutedWords(ONBOARDING_INSTRUCTION)).toEqual([]);
   });
 });

@@ -1,5 +1,11 @@
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+  ResultEnvelopeSchema,
+} from "@checkstack/common";
+import { RunCapturesSchema } from "./run-envelope";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { projectRunHistoryForModel } from "./ai-projections";
@@ -26,6 +32,7 @@ import {
   RunStatsSchema,
   NotificationPolicySchema,
   RecoverySecondsSchema,
+  TestNowInputSchema,
 } from "./schemas";
 import {
   GetBulkSystemHeartbeatInputSchema,
@@ -280,6 +287,56 @@ export const healthCheckContract = {
   })
     .input(CollectorScriptTestInputSchema)
     .output(CollectorScriptTestResultSchema),
+
+  /**
+   * "Test now": run a DRAFT check once, as it would run for real, without
+   * saving or storing anything. Works for every check type. Runs for one
+   * environment (its catalog fields reach templates) on one location: the
+   * core, or a satellite. Stored secrets of an existing check are merged
+   * server-side (the editor holds redacted config). The target passes the
+   * same SSRF guard a real run does; the call is rate limited per user.
+   * Returns the shared `ResultEnvelope` the `ResultViewer` renders.
+   */
+  testNow: proc({
+    docs: {
+      summary: "Run a draft health check once and return its result without saving",
+      sideEffects: [
+        "Probes the target once from the chosen location; nothing is stored.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Test a drafted health check now: run it once against its target and return the verdict, which rules passed or failed and the raw response. Nothing is saved. Use it to check a draft from {{tool:healthcheck.propose}} before proposing, or to debug a failing check.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [healthCheckAccess.configuration.manage],
+    // Editor utility with no saved instance to scope on (a draft): MANAGE on
+    // any check or the create capability lets a team-scoped manager test.
+    instanceAccess: { by: "type", action: "manage" },
+  })
+    .input(TestNowInputSchema)
+    .output(ResultEnvelopeSchema),
+
+  /**
+   * The raw response captured for a run (HTTP body capped at 64 KiB, masked
+   * headers), keyed by collector entry id. Captures exist only for failing
+   * runs and the last healthy run per check, system, environment and
+   * location. Authorized like {@link getRunById}.
+   */
+  getRunCaptures: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the raw response captured for one health-check run (response body, headers). Only failing runs and the last healthy run keep one. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
+    },
+    userType: "authenticated",
+    access: [],
+  })
+    .input(z.object({ runId: ResourceIdSchema }))
+    .output(RunCapturesSchema.optional()),
 
   // ==========================================================================
   // CONFIGURATION MANAGEMENT (userType: "authenticated")
@@ -1165,7 +1222,7 @@ export const healthCheckContract = {
     ai: {
       effect: "read",
       description:
-        "Page through the global run history with full run results, filtered by system, check, window, source, environment or status. Use it to inspect why specific runs failed; keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
+        "Page through the global run history with full run results, filtered by system, check, window, source, environment, status, verdict (failed or transport failure) or failing rule. Use it to inspect why specific runs failed; keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
     },
     userType: "authenticated",
     access: [],
@@ -1188,6 +1245,27 @@ export const healthCheckContract = {
         sourceFilter: z.string().max(200).optional(),
         /** Restrict runs to the listed statuses. Omitted/empty = no filter. */
         statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
+        /**
+         * Split failing runs by verdict, on the server (so `total` and the
+         * pages agree): `transport` = the probe could not complete
+         * (connection, timeout, collector error), `failed` = unhealthy
+         * because a rule failed.
+         */
+        verdictFilter: z
+          .enum(["failed", "transport"])
+          .optional()
+          .describe(
+            "Only failing runs of one verdict: transport (the probe could not complete) or failed (a rule failed).",
+          ),
+        /** Only runs where the rule with this key failed (an outcome `key`). */
+        failingRuleKey: z
+          .string()
+          .min(1)
+          .max(2000)
+          .optional()
+          .describe(
+            "Only runs where this rule failed: the `key` of an assertion outcome in a run result.",
+          ),
         /**
          * Restrict to runs of a single environment (server-side DB filter).
          * `null` → env-less slice; omitted → no env filter (all runs of

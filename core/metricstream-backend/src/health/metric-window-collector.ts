@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `metric-window` collector: the way to assert on a metric stream. It resolves
  * the series matching a `(metricName, labelFilters)` selection, reads their
@@ -654,6 +655,29 @@ function readStreamId(
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+/** What this result means to a user: assertable fields, default rules. */
+export const metricWindowResultContract = defineCollectorResult({
+  schema: metricWindowResultSchema,
+  assertable: {
+    lastValue: { label: "Last value", kind: "number" },
+    avgValue: { label: "Average value", kind: "number" },
+    minValue: { label: "Minimum value", kind: "number" },
+    maxValue: { label: "Maximum value", kind: "number" },
+    sampleCount: { label: "Sample count", kind: "number" },
+    seriesCount: { label: "Series count", kind: "number" },
+    ratePerSecond: { label: "Rate", kind: "number", unit: "/s" },
+    increase: { label: "Increase", kind: "number" },
+    secondsSinceLastSample: { label: "Time since last sample", kind: "duration", unit: "s" },
+    ratio: { label: "Ratio", kind: "number" },
+    ratioEvaluated: { label: "Ratio evaluated", kind: "boolean" },
+    denominatorValue: { label: "Denominator", kind: "number" },
+    worstGroup: { label: "Worst group", kind: "string" },
+    worstGroupRatio: { label: "Worst group ratio", kind: "number" },
+    groupsEvaluated: { label: "Groups evaluated", kind: "number" },
+    denominatorSampleCount: { label: "Denominator samples", kind: "number" },
+  },
+});
+
 export class MetricWindowCollector
   implements
     CollectorStrategy<
@@ -675,6 +699,7 @@ export class MetricWindowCollector
 
   config = new Versioned({ version: 1, schema: metricWindowConfigSchema });
   result = new Versioned({ version: 1, schema: metricWindowResultSchema });
+  resultContract = metricWindowResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: metricWindowAggregatedFields,

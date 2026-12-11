@@ -58,6 +58,16 @@ import {
 } from "./status-run-access";
 import { runCollectorScriptTest } from "./collector-script-test";
 import { healthCheckHooks } from "./hooks";
+import {
+  rateLimitKeyOf,
+  runTestNow,
+  TestNowRequestError,
+  type TestNowDeps,
+  type TestNowRateLimiter,
+} from "./test-now";
+import { resolveTestNowAccess } from "./test-now-access";
+import { readAuthorizedRun } from "./run-read-access";
+import { resolveEffectiveEnvironments } from "./effective-environments";
 import * as schema from "./schema";
 import { toJsonSchemaWithChartMeta } from "./schema-utils";
 import {
@@ -130,6 +140,15 @@ export const createHealthCheckRouter = (opts: {
    * Optional so tests / no-incident deployments simply skip the fold.
    */
   incidentHealthOverrideReader?: SystemHealthOverrideReader;
+  /**
+   * "Test now": the run dependencies (satellite routing, secrets) and the
+   * per-user rate limiter on the shared cache. Optional for tests; without it
+   * `testNow` answers that testing is unavailable.
+   */
+  testNow?: {
+    deps: Omit<TestNowDeps, "registry" | "collectorRegistry" | "logger">;
+    rateLimiter: TestNowRateLimiter;
+  };
 }) => {
   const {
     database,
@@ -434,6 +453,7 @@ export const createHealthCheckRouter = (opts: {
           ? toJsonSchemaWithChartMeta(collector.aggregatedResult.schema)
           : undefined,
         allowMultiple: collector.allowMultiple ?? false,
+        result: collector.resultContract.toDto(),
       }));
     }),
 
@@ -1068,21 +1088,180 @@ export const createHealthCheckRouter = (opts: {
       },
     ),
 
-    getRunById: os.getRunById.handler(async ({ input, context }) => {
-      // Authorized against the FETCHED run's own configuration/system (the
-      // anchor cannot be spoofed via input). An unauthorized caller gets the
-      // same `undefined` as a missing run, so run ids don't leak existence.
-      const run = await service.getRunById({ runId: input.runId });
-      if (!run) return;
-      const allowed = await canReadRunScope({
+    getRunById: os.getRunById.handler(async ({ input, context }) =>
+      // Authorized against the FETCHED run's own configuration/system; an
+      // unauthorized caller gets the same `undefined` as a missing run.
+      readAuthorizedRun({
+        runId: input.runId,
+        getRun: (runId) => service.getRunById({ runId }),
+        canRead: (scope) =>
+          canReadRunScope({ auth: context.auth, user: context.user, ...scope }),
+        read: (run) => run,
+      }),
+    ),
+
+    testNow: os.testNow.handler(async ({ input, context }) => {
+      if (!opts.testNow) {
+        throw new ORPCError("SERVICE_UNAVAILABLE", {
+          message: "Testing a check is not available on this instance.",
+        });
+      }
+      // Handler-enforced beyond the type gate: an edit's stored secrets and a
+      // system's metadata both reach the run (see test-now-access.ts).
+      const access = await resolveTestNowAccess({
         auth: context.auth,
         user: context.user,
-        configurationId: run.configurationId,
-        systemId: run.systemId,
+        existingConfigurationId: input.existingConfigurationId,
+        systemId: input.systemId,
       });
-      if (!allowed) return;
-      return run;
+      if (!access.allowed) {
+        throw new ORPCError("FORBIDDEN", { message: access.message });
+      }
+
+      // A test runs a real probe: limit it per caller across every pod.
+      const rate = await opts.testNow.rateLimiter.take({
+        key: rateLimitKeyOf(context.user),
+        now: Date.now(),
+      });
+      if (!rate.allowed) {
+        const seconds = Math.ceil(rate.retryAfterMs / 1000);
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: `Too many test runs. Try again in ${seconds}s.`,
+          data: { retryAfterMs: rate.retryAfterMs },
+        });
+      }
+
+      const stored = input.existingConfigurationId
+        ? await service.getConfiguration(input.existingConfigurationId)
+        : undefined;
+      if (input.existingConfigurationId && !stored) {
+        throw notFound("Configuration");
+      }
+      // The same secret guards as saving: a NEW `${{ secrets.* }}` reference
+      // needs secret access, and a kept stored secret may not travel to a
+      // changed destination.
+      assertConfigSecretReferencesAllowed({
+        user: context.user,
+        previous: stored,
+        next: { config: input.config, collectors: input.collectors },
+      });
+      if (stored) {
+        assertDestinationSecretsAllowed({
+          user: context.user,
+          strategySchema: registry.getStrategy(input.strategyId)?.config.schema,
+          storedConfig: stored.config,
+          incomingConfig: input.config,
+          storedCollectors: stored.collectors,
+          incomingCollectors: input.collectors,
+          getCollectorSchema: (collectorId) =>
+            collectorRegistry.getCollector(collectorId)?.collector.config
+              .schema,
+        });
+      }
+      const merged = input.existingConfigurationId
+        ? await service.restoreSecretsForValidation({
+            existingConfigurationId: input.existingConfigurationId,
+            strategyId: input.strategyId,
+            config: input.config,
+            collectors: input.collectors,
+          })
+        : { config: input.config, collectors: input.collectors };
+
+      // Validate the WHOLE draft like a save would, and report every issue.
+      const issues = await collectConfigurationIssues({
+        input: {
+          name: stored?.name ?? "Draft check",
+          strategyId: input.strategyId,
+          intervalSeconds: stored?.intervalSeconds ?? 60,
+          config: merged.config,
+          collectors: merged.collectors,
+        },
+        registry: context.healthCheckRegistry,
+        collectorRegistry: context.collectorRegistry,
+      });
+      if (issues.length > 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `The draft is not valid: ${issues
+            .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+            .join("; ")}`,
+          data: { issues },
+        });
+      }
+
+      // Run context: the system's name + metadata and the environment's
+      // fields, exactly what a scheduled run of this system would see.
+      if (input.environmentId && !input.systemId) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Pick a system to test an environment.",
+        });
+      }
+      let system:
+        | { id: string; name: string; metadata: Record<string, unknown> }
+        | undefined;
+      if (input.systemId) {
+        const found = await catalogClient.getSystem({
+          systemId: input.systemId,
+        });
+        if (!found) throw notFound("System");
+        system = {
+          id: found.id,
+          name: found.name,
+          metadata: found.metadata ?? {},
+        };
+      }
+      let environment;
+      if (input.systemId && input.environmentId) {
+        const membership = await catalogClient.resolveSystemEnvironments({
+          systemId: input.systemId,
+        });
+        [environment] = resolveEffectiveEnvironments({
+          environmentIds: [input.environmentId],
+          membership,
+        });
+        if (!environment) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "That environment is not one of the system's environments.",
+          });
+        }
+      }
+
+      try {
+        return await runTestNow({
+          draft: {
+            strategyId: input.strategyId,
+            config: merged.config,
+            collectors: merged.collectors ?? [],
+            existingConfigurationId: input.existingConfigurationId,
+            configurationName: stored?.name,
+            system,
+            environment,
+            satelliteId: input.satelliteId,
+          },
+          deps: {
+            ...opts.testNow.deps,
+            registry: context.healthCheckRegistry,
+            collectorRegistry: context.collectorRegistry,
+            logger,
+          },
+        });
+      } catch (error) {
+        if (error instanceof TestNowRequestError) {
+          throw new ORPCError("BAD_REQUEST", { message: error.message });
+        }
+        throw error;
+      }
     }),
+
+    getRunCaptures: os.getRunCaptures.handler(async ({ input, context }) =>
+      // Same handler-enforced rule as getRunById (run-read-access.ts).
+      readAuthorizedRun({
+        runId: input.runId,
+        getRun: (runId) => service.getRunById({ runId }),
+        canRead: (scope) =>
+          canReadRunScope({ auth: context.auth, user: context.user, ...scope }),
+        read: (run) => service.getRunCaptures({ runId: run.id }),
+      }),
+    ),
 
     getAggregatedHistory: os.getAggregatedHistory.handler(async ({ input }) => {
       return service.getAggregatedHistory(input, {

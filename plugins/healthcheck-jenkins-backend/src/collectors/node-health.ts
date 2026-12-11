@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -166,6 +167,26 @@ export type NodeHealthAggregatedResult = InferAggregatedResult<
 // NODE HEALTH COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const nodeHealthResultContract = defineCollectorResult({
+  schema: nodeHealthResultSchema,
+  assertable: {
+    totalNodes: { label: "Total nodes", kind: "number" },
+    onlineNodes: { label: "Online nodes", kind: "number" },
+    offlineNodes: { label: "Offline nodes", kind: "number" },
+    busyExecutors: { label: "Busy executors", kind: "number" },
+    idleExecutors: { label: "Idle executors", kind: "number" },
+    totalExecutors: { label: "Total executors", kind: "number" },
+    executorUtilization: { label: "Executor utilization", kind: "percent", unit: "%" },
+    nodeDisplayName: { label: "Node name", kind: "string" },
+    nodeOffline: { label: "Node offline", kind: "boolean" },
+    nodeOfflineReason: { label: "Offline reason", kind: "string" },
+  },
+  defaults: [
+    { field: "offlineNodes", operator: "equals", value: 0, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Collector for Jenkins node/agent health.
  * Monitors node availability and executor utilization.
@@ -185,6 +206,7 @@ export class NodeHealthCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: nodeHealthConfigSchema });
   result = new Versioned({ version: 1, schema: nodeHealthResultSchema });
+  resultContract = nodeHealthResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: nodeHealthAggregatedFields,

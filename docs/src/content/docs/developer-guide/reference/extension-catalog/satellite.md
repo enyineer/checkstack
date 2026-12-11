@@ -47,6 +47,8 @@ Interface (`SatelliteCheckBridgeRegistry`):
 register(bridge: SatelliteCheckBridge): void;
 /** Ask the core to push the fresh assignment list to every satellite connected to THIS pod. Call it whenever the set of assignments changed. */
 notifyAssignmentsChanged(): Promise<void>;
+/** Run one assignment ONCE on a satellite and return its RAW result, without persisting anything. Works from any pod: the request is routed to the pod holding the satellite's socket. Throws when the satellite does not answer within `timeoutMs` or answers with an error. */
+runTest(input: SatelliteTestRunInput): Promise<ResultMessage>;
 ```
 
 Usage:

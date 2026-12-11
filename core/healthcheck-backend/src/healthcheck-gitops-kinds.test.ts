@@ -12,6 +12,7 @@ import type {
   UpdateHealthCheckConfiguration,
 } from "@checkstack/healthcheck-common";
 import { z } from "zod";
+import { defineCollectorResult, type CollectorResultContract } from "@checkstack/common";
 import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 /**
@@ -217,12 +218,24 @@ function createMockHealthCheckRegistry() {
   };
 }
 
+const cpuResultSchema = z.object({ usagePercent: z.number() });
+const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", kind: "percent", unit: "%" },
+  },
+});
+
 function createMockCollectorRegistry() {
   const collectors = new Map<
     string,
     {
       qualifiedId: string;
-      collector: { config: Versioned<unknown>; result: Versioned<unknown> };
+      collector: {
+        config: Versioned<unknown>;
+        result: Versioned<unknown>;
+        resultContract: CollectorResultContract<unknown, string>;
+      };
     }
   >();
 
@@ -233,10 +246,8 @@ function createMockCollectorRegistry() {
         version: 1,
         schema: cpuCollectorConfigSchema,
       }),
-      result: new Versioned({
-        version: 1,
-        schema: z.object({ usagePercent: z.number() }),
-      }),
+      result: new Versioned({ version: 1, schema: cpuResultSchema }),
+      resultContract: cpuResultContract,
     },
   });
 
@@ -672,7 +683,76 @@ describe("Healthcheck GitOps Kind: assertion fields", () => {
     expect(issues).toEqual([
       {
         path: "collectors[0].assertions[1].field",
-        message: expect.stringContaining("Assertable fields: usagePercent"),
+        message: expect.stringContaining("Use one of: usagePercent"),
+      },
+    ]);
+  });
+
+  it("validate grades v2 groups against the collector's result contract", async () => {
+    const kind = buildHealthcheckKind({
+      createService: () => createMockService() as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => createMockCollectorRegistry() as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => emptyReconcileDbStub(),
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    const validate = (assertions: unknown[]) =>
+      kind.validate?.({
+        entity: {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "Healthcheck",
+          metadata: { name: "cpu" },
+          spec: {
+            strategy: "postgres",
+            intervalSeconds: 30,
+            config: { host: "db.local", database: "test", user: "root", password: "pass" },
+            collectors: [
+              {
+                collectorId: "collector-hardware.cpu",
+                config: { warningThreshold: 90 },
+                assertions,
+              },
+            ],
+          },
+        },
+      });
+    // A valid v2 set: a degraded group with an optional member.
+    expect(
+      await validate([
+        {
+          kind: "group",
+          mode: "any",
+          severity: "degraded",
+          rules: [
+            { field: "usagePercent", operator: "lessThan", value: 80 },
+            { field: "usagePercent", operator: "exists", optional: true },
+          ],
+        },
+      ]),
+    ).toEqual([]);
+    // A group member on an undeclared field, and an operator that does not
+    // fit a percent field.
+    expect(
+      await validate([
+        {
+          kind: "group",
+          mode: "all",
+          rules: [
+            { field: "load", operator: "lessThan", value: 2 },
+            { field: "usagePercent", operator: "contains", value: "9" },
+          ],
+        },
+      ]),
+    ).toEqual([
+      {
+        path: "collectors[0].assertions[0].rules[0].field",
+        message: expect.stringContaining("Use one of: usagePercent"),
+      },
+      {
+        path: "collectors[0].assertions[0].rules[1].operator",
+        message: expect.stringContaining("does not fit CPU usage"),
       },
     ]);
   });

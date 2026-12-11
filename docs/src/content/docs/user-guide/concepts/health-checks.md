@@ -188,6 +188,20 @@ A single failed run does not immediately mark a system unhealthy. Checkstack use
 
 You can override thresholds per (system, check) pair if a specific assignment is more or less sensitive than the default. A "window-based" threshold mode is also available, for cases where you want to react to "X failures in the last N runs" rather than "X consecutive failures".
 
+### Degraded is a warning, never an outage
+
+Each assertion rule has a severity. When the only rules that fail are `degraded` rules, the run is **degraded**, not unhealthy, and it stays degraded however often it repeats: only unhealthy runs count toward the unhealthy threshold. Everywhere a status travels it keeps that meaning:
+
+| Surface | degraded | unhealthy |
+|---------|----------|-----------|
+| System health | degraded (worst status wins) | unhealthy |
+| Problem severity | warning | critical |
+| Notification importance | warning | critical |
+| Status page | Degraded | Major outage |
+| Triage | warn | error |
+
+A **transport failure** (the probe could not complete: timeout, connection refused, DNS, TLS) is always unhealthy, because no rule could be checked.
+
 ### Problems and recovery time
 
 When a check becomes degraded or unhealthy on a system, Checkstack opens a [problem](/checkstack/user-guide/concepts/problems/): one per check, system and environment. A run without an environment (a system that has none, or an assignment that opted out of fan-out) gets its own problem; the system's worst-of rollup never opens one. Every notification about the failure links to the problem's page, which shows the failing run, each collector's error and failed assertions, then (when it opened) next to now.
@@ -221,10 +235,10 @@ Anomalies generate their own notifications and show up on the system page's **An
 Assertions do not just pass or fail a single run; Checkstack tracks each
 assertion over time so you can see how a specific check has been behaving.
 
-- On any run in the history, the **Assertions** tab lists every assertion the
+- On any run in the history, the result's **Rules** panel lists every rule the
   run evaluated, each with a pass or fail marker and the expected value next to
-  the actual value the probe saw. Failing assertions are called out so you can
-  tell at a glance why a run went unhealthy.
+  the actual value the probe saw. The failing value is highlighted in the
+  captured response, so you can tell at a glance why a run went unhealthy.
 - In a check's drawer, each collector leads with a **pass-rate tile** per
   assertion. The tile shows the recent pass rate and a small trend, and expands
   to a timeline of passes and failures per time bucket, so a flaky assertion is
@@ -240,6 +254,33 @@ assertion over time so you can see how a specific check has been behaving.
 > against the check's assertions, so a satellite run that fails an assertion is
 > marked unhealthy just like a locally executed one.
 
+## Test a draft before saving
+
+**Test now** in the health check editor runs the draft once, against the system and environment you pick, from the location you pick (the core or an online satellite), and shows the result in the result viewer. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
+
+- The draft is validated first, with every issue listed at once.
+- Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
+- The result shows the verdict (passed, degraded, failed, transport failure) and the transport stage it stopped at.
+- You need permission to change the check you edit and to read the system you test against.
+- Each user can test 10 times per minute. Past that the editor tells you how long to wait.
+
+The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it.
+
+## Run history and run detail
+
+A check's run history (open a check on a system, or the **Runs** tab) lists every run newest first. Each row shows its verdict (Passed, Degraded, Failed, Transport failure or Rule error) and, for a run that did not pass, the rule that decided it.
+
+- **Filter** by verdict, by location (the core or a satellite) and by rule. Transport failure means the probe could not complete (connection refused, timeout, TLS handshake); Failed means the probe completed and a rule failed. Every filter, including the split between Failed and Transport failure and the rule filter, runs on the server, so the run count and every page show only matching runs. The rule filter offers the rules that failed in the loaded runs; a rule picked from a link stays selected even when it is not among them.
+- When a check runs from more than one location, a **location x time strip** shows one row per location and one cell per run, so "only the Frankfurt satellite fails" is visible at a glance. A hollow cell is a transport failure. Click a cell to open that run.
+- **Keyboard**: `j` / `k` (or the arrow keys) move through runs, `x` marks a run to compare against, `d` toggles the diff.
+
+Opening a run shows its full result in the shared result viewer: the verdict and the rule that decided it first, then the stage the probe reached, the rules with expected and actual values, timings, and the captured response (body, headers, the TLS certificate chain, DNS records or the first SQL rows, depending on the check). Degraded results are amber everywhere.
+
+- **Compare** shows what changed against the last healthy run from the same location and environment (or the run you marked with `x`): changed values, headers, timings and rules that flipped.
+- **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.
+
+In the health check editor, **Test now** runs the draft once, without saving, and shows the result in the same viewer. Turn on **Pick values to add rules** and click a value to add a rule for it to its check item.
+
 ## Data retention
 
 Raw check results add up quickly. Checkstack aggregates them on a tiered schedule so old data still fuels long-term charts without ballooning the database:
@@ -249,6 +290,8 @@ Raw check results add up quickly. Checkstack aggregates them on a tiered schedul
 | Raw runs | 7 days |
 | Hourly aggregates | 30 days |
 | Daily aggregates | 365 days |
+
+Response captures (the response body and headers a collector received, shown in the runs viewer) are kept with the runs they belong to: every failing run keeps its capture until the run itself is deleted, and for passing runs only the latest capture per check, system, environment and location is kept. Sensitive headers (authorization, cookies, tokens) are masked before they are stored, and bodies are capped at 64 KiB.
 
 Configuration changes are kept separately: every create, edit, pause, resume, delete, assign and unassign of a health check is recorded with who made it (a user, an API application or `GitOps`) and, for edits, which fields changed. Secret values are never recorded. These entries appear in a system's recent changes and are kept for 90 days.
 
@@ -385,7 +428,7 @@ Health checks live under **Monitors > Health checks** (`/health-checks`). The pa
 | Tab | What you see and do there |
 |-----|---------------------------|
 | **Checks** | Every check with its current status, schedule and the number of systems it runs on. The status is the worst result across those systems, in the environment picked in the top bar. Click a check's name to open its editor; pause, resume and delete from the row. Anyone who may read health checks sees this list; the create and row actions appear only when you may manage. |
-| **Runs** | Every run across checks, newest first. Click a run for its full result. Shown to users who manage health checks or systems (`/health-checks/runs`). |
+| **Runs** | Every run across checks, newest first, with the rule that decided each failing run. Click a run for its full result. Shown to users who manage health checks or systems (`/health-checks/runs`). |
 | **Configure** | The platform notification defaults that every assignment inherits unless it sets its own. Shown only to users with the global health check manage permission (`/health-checks?tab=configure`). |
 
 The **Monitors** landing page shows how many checks are failing (down on at least one system).

@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -132,6 +133,20 @@ export type CommandAggregatedResult = InferAggregatedResult<
 // COMMAND COLLECTOR (PSEUDO-COLLECTOR)
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const commandResultContract = defineCollectorResult({
+  schema: commandResultSchema,
+  assertable: {
+    exitCode: { label: "Exit code", kind: "number" },
+    stdout: { label: "Standard output", kind: "string" },
+    stderr: { label: "Standard error", kind: "string" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },
+  ],
+});
+
 /**
  * Built-in command collector for SSH strategy.
  * Allows users to run arbitrary shell commands as check items.
@@ -159,6 +174,7 @@ export class CommandCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });
+  resultContract = commandResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: commandAggregatedFields,

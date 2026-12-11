@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `trace-window` collector: the primary way to assert on a trace stream. It
  * reads pre-aggregated span (op-bucket minute tier) + trace (summary index)
@@ -210,6 +211,19 @@ function resolveWindowSeconds({
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const traceWindowResultContract = defineCollectorResult({
+  schema: traceWindowResultSchema,
+  assertable: {
+    spanCount: { label: "Spans", kind: "number" },
+    traceCount: { label: "Traces", kind: "number" },
+    errorSpanCount: { label: "Error spans", kind: "number" },
+    errorTraceCount: { label: "Error traces", kind: "number" },
+    errorRatePerMinute: { label: "Error rate", kind: "number", unit: "/min" },
+    secondsSinceLastSpan: { label: "Time since last span", kind: "duration", unit: "s" },
+  },
+});
+
 export class TraceWindowCollector
   implements
     CollectorStrategy<
@@ -228,6 +242,7 @@ export class TraceWindowCollector
 
   config = new Versioned({ version: 1, schema: traceWindowConfigSchema });
   result = new Versioned({ version: 1, schema: traceWindowResultSchema });
+  resultContract = traceWindowResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: traceWindowAggregatedFields,

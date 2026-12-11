@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -97,6 +98,20 @@ export type ContainerStatsAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const statsResultContract = defineCollectorResult({
+  schema: statsResultSchema,
+  assertable: {
+    cpuPercent: { label: "CPU", kind: "percent", unit: "%" },
+    memoryPercent: { label: "Memory", kind: "percent", unit: "%" },
+    memoryUsageBytes: { label: "Memory usage", kind: "bytes", unit: "bytes" },
+    memoryLimitBytes: { label: "Memory limit", kind: "bytes", unit: "bytes" },
+  },
+  defaults: [
+    { field: "memoryPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class ContainerStatsCollector
   implements
     CollectorStrategy<
@@ -116,6 +131,7 @@ export class ContainerStatsCollector
 
   config = new Versioned({ version: 1, schema: statsConfigSchema });
   result = new Versioned({ version: 1, schema: statsResultSchema });
+  resultContract = statsResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: statsAggregatedFields,

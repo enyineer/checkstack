@@ -1,4 +1,4 @@
-import { field } from "@checkstack/common";
+import { field, defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -17,8 +17,7 @@ import {
 import {
   healthResultNumber,
   healthResultArray,
-  healthResultSchema,
-} from "@checkstack/healthcheck-common";
+  healthResultSchema, dnsRecordsViewer } from "@checkstack/healthcheck-common";
 import {
   dnsTransportPlugin,
   type DnsTransportClient,
@@ -154,6 +153,20 @@ export type LookupAggregatedResult = InferAggregatedResult<
 // LOOKUP COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const lookupResultContract = defineCollectorResult({
+  schema: lookupResultSchema,
+  assertable: {
+    values: { label: "Resolved values", kind: "list" },
+    recordCount: { label: "Record count", kind: "number" },
+    resolutionTimeMs: { label: "Resolution time", kind: "duration", unit: "ms" },
+  },
+  viewer: dnsRecordsViewer,
+  defaults: [
+    { field: "recordCount", operator: "greaterThan", value: 0, expectedType: "number" },
+  ],
+});
+
 /**
  * Built-in DNS lookup collector.
  * Resolves DNS records and checks results.
@@ -174,6 +187,7 @@ export class LookupCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: lookupConfigSchema });
   result = new Versioned({ version: 1, schema: lookupResultSchema });
+  resultContract = lookupResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: lookupAggregatedFields,
