@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import type { CacheProvider } from "@checkstack/cache-api";
 import {
   VERIFICATION_CODE_LENGTH,
   VERIFICATION_DEFAULT_MAX_ATTEMPTS,
@@ -67,75 +66,61 @@ export interface VerificationStore {
   deleteExpiredChallenges(args: { now: Date }): Promise<number>;
   appendEvent(event: VerificationEvent): Promise<void>;
   deleteEventsBefore(args: { cutoff: Date }): Promise<number>;
+  /**
+   * Count one issue against EVERY limit, or against none when any is
+   * exhausted, as one atomic step: concurrent issues on any number of pods
+   * never push a counter past its `max`. A window that started `windowMs` or
+   * longer before `now` restarts at `now`.
+   */
+  takeIssueQuota(args: {
+    limits: IssueLimit[];
+    now: Date;
+    windowMs: number;
+  }): Promise<IssueQuotaResult>;
+  /** Delete rate windows that started before `before` (already over). */
+  deleteRateWindowsBefore(args: { before: Date }): Promise<number>;
 }
 
-interface RateWindow {
+/** One fixed-window issue limit: at most `max` issues per window for `key`. */
+export interface IssueLimit {
+  key: string;
+  max: number;
+}
+
+export type IssueQuotaResult =
+  | { allowed: true }
+  | { allowed: false; retryAfterMs: number };
+
+/** A counted rate window, as the store read it while taking the quota. */
+export interface CountedWindow {
+  limit: IssueLimit;
+  /** The count INCLUDING the issue being taken. */
   count: number;
-  windowStart: number;
+  windowStart: Date;
 }
 
 /**
- * Fixed-window counters on the SHARED platform cache, so a limit holds across
- * every pod (a Redis backend makes it cluster-wide). The cache has no atomic
- * increment, so concurrent issues can overshoot by the number of requests in
- * flight; that is acceptable for anti-spam limits. The security-relevant limit
- * (wrong guesses per challenge) is enforced atomically in Postgres instead.
+ * The verdict over the windows counted for one issue: refused when any
+ * counter went past its max, with the wait until the LAST exhausted window
+ * ends (at least a second). The store discards the counts of a refused issue.
  */
-export function createIssueRateLimiter({
-  getCache,
-  windowMs = VERIFICATION_RATE_WINDOW_MS,
+export function issueQuotaVerdict({
+  counted,
+  now,
+  windowMs,
 }: {
-  getCache: () => CacheProvider;
-  windowMs?: number;
-}) {
-  const read = async ({ key, now }: { key: string; now: number }) => {
-    const stored = await getCache().get<RateWindow>(key);
-    if (!stored || now - stored.windowStart >= windowMs) {
-      return { count: 0, windowStart: now };
-    }
-    return stored;
-  };
-
-  return {
-    /**
-     * Count one issue against every limit, or none when any is exhausted.
-     * Returns how long to wait when refused.
-     */
-    async take({
-      limits,
-      now,
-    }: {
-      limits: Array<{ key: string; max: number }>;
-      now: Date;
-    }): Promise<{ allowed: true } | { allowed: false; retryAfterMs: number }> {
-      const nowMs = now.getTime();
-      const windows = await Promise.all(
-        limits.map(async (limit) => ({
-          limit,
-          window: await read({ key: limit.key, now: nowMs }),
-        })),
-      );
-      const exhausted = windows.filter(
-        ({ limit, window }) => window.count >= limit.max,
-      );
-      if (exhausted.length > 0) {
-        const retryAfterMs = Math.max(
-          ...exhausted.map(({ window }) => window.windowStart + windowMs - nowMs),
-        );
-        return { allowed: false, retryAfterMs: Math.max(1000, retryAfterMs) };
-      }
-      await Promise.all(
-        windows.map(({ limit, window }) =>
-          getCache().set<RateWindow>(
-            limit.key,
-            { count: window.count + 1, windowStart: window.windowStart },
-            Math.max(1000, window.windowStart + windowMs - nowMs),
-          ),
-        ),
-      );
-      return { allowed: true };
-    },
-  };
+  counted: CountedWindow[];
+  now: Date;
+  windowMs: number;
+}): IssueQuotaResult {
+  const exhausted = counted.filter(({ limit, count }) => count > limit.max);
+  if (exhausted.length === 0) return { allowed: true };
+  const retryAfterMs = Math.max(
+    ...exhausted.map(
+      ({ windowStart }) => windowStart.getTime() + windowMs - now.getTime(),
+    ),
+  );
+  return { allowed: false, retryAfterMs: Math.max(1000, retryAfterMs) };
 }
 
 /** HMAC-SHA256 of the code under the server pepper, bound to the challenge id. */
@@ -190,12 +175,11 @@ function hashesEqual({ a, b }: { a: string; b: string }): boolean {
 
 export interface VerificationServiceImpl extends VerificationService {
   /** Delete expired challenges and old audit events (the sweep job). */
-  sweep(): Promise<{ challenges: number; events: number }>;
+  sweep(): Promise<{ challenges: number; events: number; rateWindows: number }>;
 }
 
 export function createVerificationService({
   store,
-  getCache,
   pepper,
   logger,
   now = () => new Date(),
@@ -203,16 +187,12 @@ export function createVerificationService({
   generateId = () => crypto.randomUUID(),
 }: {
   store: VerificationStore;
-  /** The shared platform cache, scoped to this service. */
-  getCache: () => CacheProvider;
   pepper: Buffer;
   logger: Logger;
   now?: () => Date;
   generateCode?: () => string;
   generateId?: () => string;
 }): VerificationServiceImpl {
-  const limiter = createIssueRateLimiter({ getCache });
-
   const audit = async (event: Omit<VerificationEvent, "at">): Promise<void> => {
     logger.info(
       `[verification] ${event.event} purpose=${event.purpose} user=${event.userId}${event.challengeId ? ` challenge=${event.challengeId}` : ""}`,
@@ -224,8 +204,11 @@ export function createVerificationService({
     async issue(rawInput): Promise<VerificationIssueResult> {
       const input = VerificationIssueInputSchema.parse(rawInput);
       const issuedAt = now();
-      const rate = await limiter.take({
+      // Both limits are counted in ONE atomic store step (a Postgres
+      // transaction in production), so they hold exactly across pods.
+      const rate = await store.takeIssueQuota({
         now: issuedAt,
+        windowMs: VERIFICATION_RATE_WINDOW_MS,
         limits: [
           {
             key: `issue:user:${input.userId}`,
@@ -367,7 +350,10 @@ export function createVerificationService({
       const events = await store.deleteEventsBefore({
         cutoff: new Date(at.getTime() - VERIFICATION_EVENT_RETENTION_MS),
       });
-      return { challenges, events };
+      const rateWindows = await store.deleteRateWindowsBefore({
+        before: new Date(at.getTime() - VERIFICATION_RATE_WINDOW_MS),
+      });
+      return { challenges, events, rateWindows };
     },
   };
 }
@@ -376,12 +362,43 @@ export function createVerificationService({
 export function createMemoryVerificationStore(): VerificationStore & {
   challenges: Map<string, StoredChallenge>;
   events: VerificationEvent[];
+  rateWindows: Map<string, { count: number; windowStart: Date }>;
 } {
   const challenges = new Map<string, StoredChallenge>();
   const events: VerificationEvent[] = [];
+  const rateWindows = new Map<string, { count: number; windowStart: Date }>();
   return {
     challenges,
     events,
+    rateWindows,
+    // Synchronous between reads and writes, so atomic within the process.
+    async takeIssueQuota({ limits, now, windowMs }) {
+      const counted: CountedWindow[] = limits.map((limit) => {
+        const stored = rateWindows.get(limit.key);
+        const fresh =
+          !stored || now.getTime() - stored.windowStart.getTime() >= windowMs;
+        return fresh
+          ? { limit, count: 1, windowStart: now }
+          : { limit, count: stored.count + 1, windowStart: stored.windowStart };
+      });
+      const verdict = issueQuotaVerdict({ counted, now, windowMs });
+      if (verdict.allowed) {
+        for (const { limit, count, windowStart } of counted) {
+          rateWindows.set(limit.key, { count, windowStart });
+        }
+      }
+      return verdict;
+    },
+    async deleteRateWindowsBefore({ before }) {
+      let removed = 0;
+      for (const [key, window] of rateWindows) {
+        if (window.windowStart.getTime() < before.getTime()) {
+          rateWindows.delete(key);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
     async upsertChallenge(challenge) {
       for (const [id, existing] of challenges) {
         if (

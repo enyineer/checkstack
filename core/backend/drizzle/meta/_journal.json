@@ -36,6 +36,13 @@
       "when": 1796965644196,
       "tag": "0004_massive_the_hunter",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796970876005,
+      "tag": "0005_bent_gateway",
+      "breakpoints": true
     }
   ]
 }

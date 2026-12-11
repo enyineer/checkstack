@@ -733,20 +733,16 @@ export function registerCoreServices({
     createScopedReadinessRegistry(globalReadinessRegistry),
   );
 
-  // 12. Verification codes (Global Singleton): Postgres storage in the core
-  // schema, rate limits on the shared platform cache. Built lazily because the
-  // cache manager is itself a service.
+  // 12. Verification codes (Global Singleton): challenges, audit trail and the
+  // atomic issue rate limits in the core Postgres schema. Built lazily on
+  // first use.
   let verificationService: Promise<VerificationServiceImpl> | undefined;
   const getVerificationService = (): Promise<VerificationServiceImpl> => {
-    verificationService ??= (async () => {
-      const cacheManager = await registry.get(coreServices.cacheManager, {
-        pluginId: "core",
-      });
-      return createCoreVerificationService({
-        cacheManager,
+    verificationService ??= Promise.resolve().then(() =>
+      createCoreVerificationService({
         logger: rootLogger.child({ plugin: "core.verification" }),
-      });
-    })();
+      }),
+    );
     return verificationService;
   };
   registry.registerFactory(coreServices.verification, () =>
