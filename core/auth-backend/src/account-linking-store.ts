@@ -1,8 +1,10 @@
-import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { timingSafeEqual } from "node:crypto";
+import { and, desc, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   isPlaceholderEmail,
   type AccountLinkRequest,
+  type BoundLinkIntent,
   type IdentityAuditAction,
   type IdentityAuditEvent,
   type LinkRequestStatus,
@@ -162,46 +164,163 @@ export async function createLinkIntent({
   return { token, expiresAt };
 }
 
+/** Constant-time equality of two hex digests. */
+function digestsEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a, "hex");
+  const right = Buffer.from(b, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/** The stored facts of a link intent that decide whether it may be used. */
+export interface LinkIntentRowFacts {
+  providerId: string;
+  expiresAt: Date;
+  sessionId: string | null;
+  bindingHash: string | null;
+}
+
 /**
- * Consume an intent exactly once (delete-returning, so two pods racing on the
- * same token cannot both use it). Valid only for the provider it was minted
- * for, before its expiry, while the minting session is still alive.
+ * Whether a browser request may BIND this intent (`bindLinkIntent`): the
+ * request must carry the live session that minted it, for the provider it was
+ * minted for, before expiry, and it must not be bound yet. Pure, so every
+ * branch is pinned by `link-intent-binding.test.ts`.
  */
-export async function consumeLinkIntent({
+export function mayBindLinkIntent({
+  row,
+  providerId,
+  requestSessionId,
+  now,
+}: {
+  row: LinkIntentRowFacts | undefined;
+  providerId: string;
+  /** Session of the browser request, verified against the database. */
+  requestSessionId: string | undefined;
+  now: Date;
+}): boolean {
+  if (!row) return false;
+  if (row.providerId !== providerId) return false;
+  if (row.expiresAt.getTime() <= now.getTime()) return false;
+  if (row.bindingHash !== null) return false;
+  if (!row.sessionId || !requestSessionId) return false;
+  return row.sessionId === requestSessionId;
+}
+
+/**
+ * Whether a consumed intent row may complete a Connect: right provider, not
+ * expired, and the presented binding matches the one stored when the minting
+ * browser bound it. An intent that was never bound, or a missing or wrong
+ * binding, is invalid: the token alone proves nothing (it travels in URLs and
+ * the SAML RelayState). Pure (session liveness is checked by the caller).
+ */
+export function isLinkIntentUsable({
+  row,
+  providerId,
+  presentedBindingHash,
+  now,
+}: {
+  row: LinkIntentRowFacts | undefined;
+  providerId: string;
+  presentedBindingHash: string | undefined;
+  now: Date;
+}): boolean {
+  if (!row) return false;
+  if (row.providerId !== providerId) return false;
+  if (row.expiresAt.getTime() <= now.getTime()) return false;
+  if (!row.bindingHash || !presentedBindingHash) return false;
+  return digestsEqual(row.bindingHash, presentedBindingHash);
+}
+
+/**
+ * Bind an intent to the browser that carries it: allowed once, only for a
+ * request whose (database-verified) session is the one that minted the
+ * intent. Returns the binding secret the strategy keeps for the identity
+ * provider's answer (in the same request, or an HttpOnly cookie). Only its
+ * SHA-256 is stored. The conditional update makes a concurrent second bind
+ * on another pod lose.
+ */
+export async function bindLinkIntent({
   runner,
   token,
   providerId,
+  requestSessionId,
   now = new Date(),
 }: {
   runner: Runner;
   token: string;
   providerId: string;
+  requestSessionId: string | undefined;
   now?: Date;
-}): Promise<LinkIntentFact> {
+}): Promise<{ kind: "bound"; binding: string } | { kind: "refused" }> {
+  const tokenHash = await hashLinkIntentToken(token);
+  const [row] = await runner
+    .select()
+    .from(schema.accountLinkIntent)
+    .where(eq(schema.accountLinkIntent.tokenHash, tokenHash))
+    .limit(1);
+  if (!mayBindLinkIntent({ row, providerId, requestSessionId, now })) {
+    return { kind: "refused" };
+  }
+  const binding = randomToken();
+  const [updated] = await runner
+    .update(schema.accountLinkIntent)
+    .set({ bindingHash: await hashLinkIntentToken(binding) })
+    .where(
+      and(
+        eq(schema.accountLinkIntent.tokenHash, tokenHash),
+        isNull(schema.accountLinkIntent.bindingHash),
+      ),
+    )
+    .returning({ tokenHash: schema.accountLinkIntent.tokenHash });
+  if (!updated) return { kind: "refused" };
+  return { kind: "bound", binding };
+}
+
+/**
+ * Consume an intent exactly once (delete-returning, so two pods racing on the
+ * same token cannot both use it). Valid only for the provider it was minted
+ * for, before its expiry, with the browser binding of the minting session,
+ * while that session is still alive. A failed attempt still consumes it.
+ */
+export async function consumeLinkIntent({
+  runner,
+  token,
+  binding,
+  providerId,
+  now = new Date(),
+}: {
+  runner: Runner;
+  token: string;
+  /** Binding from `bindLinkIntent`; undefined is always invalid. */
+  binding: string | undefined;
+  providerId: string;
+  now?: Date;
+}): Promise<{ fact: LinkIntentFact; sessionId: string | undefined }> {
   const [row] = await runner
     .delete(schema.accountLinkIntent)
     .where(
       eq(schema.accountLinkIntent.tokenHash, await hashLinkIntentToken(token)),
     )
     .returning();
-  if (!row) return { kind: "invalid" };
-  if (row.providerId !== providerId) return { kind: "invalid" };
-  if (row.expiresAt.getTime() <= now.getTime()) return { kind: "invalid" };
-  if (row.sessionId) {
-    const [session] = await runner
-      .select({ id: schema.session.id })
-      .from(schema.session)
-      .where(
-        and(
-          eq(schema.session.id, row.sessionId),
-          eq(schema.session.userId, row.userId),
-          gt(schema.session.expiresAt, now),
-        ),
-      )
-      .limit(1);
-    if (!session) return { kind: "invalid" };
+  const presentedBindingHash = binding
+    ? await hashLinkIntentToken(binding)
+    : undefined;
+  if (!row || !isLinkIntentUsable({ row, providerId, presentedBindingHash, now })) {
+    return { fact: { kind: "invalid" }, sessionId: undefined };
   }
-  return { kind: "valid", userId: row.userId };
+  if (!row.sessionId) return { fact: { kind: "invalid" }, sessionId: undefined };
+  const [session] = await runner
+    .select({ id: schema.session.id })
+    .from(schema.session)
+    .where(
+      and(
+        eq(schema.session.id, row.sessionId),
+        eq(schema.session.userId, row.userId),
+        gt(schema.session.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  if (!session) return { fact: { kind: "invalid" }, sessionId: undefined };
+  return { fact: { kind: "valid", userId: row.userId }, sessionId: row.sessionId };
 }
 
 // ---------------------------------------------------------------------------
@@ -376,7 +495,9 @@ export type LinkRequestDecisionOutcome =
   | "not-found"
   | "not-pending"
   | "expired"
-  | "identity-owned-by-other-user";
+  | "identity-owned-by-other-user"
+  /** The caller may not approve a link onto this (more privileged) user. */
+  | "forbidden";
 
 /**
  * Approve or deny link requests. Approval writes the account row, so the
@@ -388,12 +509,20 @@ export async function decideLinkRequests({
   ids,
   decision,
   actorId,
+  mayApproveForTarget = async () => true,
   now = new Date(),
 }: {
   db: Db;
   ids: readonly string[];
   decision: "approve" | "deny";
   actorId: string;
+  /**
+   * Delegation guard: whether the actor may link an identity onto this target
+   * user (see `targetsBeyondCaller` in delegation.ts). Approval of a request
+   * whose target fails it is reported as `forbidden`; denying is always
+   * allowed. Defaults to allowed for the break-glass CLI.
+   */
+  mayApproveForTarget?: (targetUserId: string) => Promise<boolean>;
   now?: Date;
 }): Promise<Array<{ id: string; outcome: LinkRequestDecisionOutcome }>> {
   const results: Array<{ id: string; outcome: LinkRequestDecisionOutcome }> =
@@ -410,6 +539,12 @@ export async function decideLinkRequests({
       if (request.status !== "pending") return "not-pending" as const;
       if (request.expiresAt.getTime() <= now.getTime()) {
         return "expired" as const;
+      }
+      if (
+        decision === "approve" &&
+        !(await mayApproveForTarget(request.targetUserId))
+      ) {
+        return "forbidden" as const;
       }
       if (decision === "approve") {
         const [owner] = await tx
@@ -476,18 +611,23 @@ export type MarkEmailVerifiedOutcome =
   | "verified"
   | "already-verified"
   | "placeholder"
-  | "not-found";
+  | "not-found"
+  /** The caller may not vouch for this (more privileged) user's address. */
+  | "forbidden";
 
 /** Admin "Mark email verified" (single and bulk), audited per user. */
 export async function markEmailsVerified({
   db,
   userIds,
   actorId,
+  forbiddenUserIds = new Set(),
   now = new Date(),
 }: {
   db: Db;
   userIds: readonly string[];
   actorId: string;
+  /** Delegation guard: users the actor may not act on (reported `forbidden`). */
+  forbiddenUserIds?: ReadonlySet<string>;
   now?: Date;
 }): Promise<Array<{ userId: string; outcome: MarkEmailVerifiedOutcome }>> {
   const unique = [...new Set(userIds)];
@@ -508,7 +648,9 @@ export async function markEmailsVerified({
     for (const userId of unique) {
       const row = byId.get(userId);
       if (!row) results.push({ userId, outcome: "not-found" });
-      else if (isPlaceholderEmail({ email: row.email })) {
+      else if (forbiddenUserIds.has(userId)) {
+        results.push({ userId, outcome: "forbidden" });
+      } else if (isPlaceholderEmail({ email: row.email })) {
         results.push({ userId, outcome: "placeholder" });
       } else if (row.emailVerified) {
         results.push({ userId, outcome: "already-verified" });
@@ -554,11 +696,145 @@ export async function clearInvitedPending({
 }
 
 // ---------------------------------------------------------------------------
+// Administrator-set passwords
+// ---------------------------------------------------------------------------
+
+/** Fingerprint of a stored password hash (`user.admin_password_fingerprint`). */
+export async function passwordHashFingerprint(
+  passwordHash: string,
+): Promise<string> {
+  return hashLinkIntentToken(passwordHash);
+}
+
+/**
+ * Whether the credential password is still the one an administrator chose:
+ * a fingerprint was recorded and the stored hash still matches it. A password
+ * the user changed or reset has a fresh salted hash, so it never matches.
+ * Pure; pinned by `admin-set-password.test.ts`.
+ */
+export function isAdminSetPasswordInPlace({
+  recordedFingerprint,
+  currentFingerprint,
+}: {
+  recordedFingerprint: string | null;
+  /** Fingerprint of the current credential account's hash; undefined if none. */
+  currentFingerprint: string | undefined;
+}): boolean {
+  if (!recordedFingerprint || !currentFingerprint) return false;
+  return digestsEqual(recordedFingerprint, currentFingerprint);
+}
+
+/** Why an administrator-set password is being removed (audited). */
+export type AdminSetPasswordRemovalReason =
+  | "external-identity-linked"
+  | "directory-roles-added";
+
+/**
+ * Policy: a password an administrator chose for a user is a bootstrap
+ * credential someone else knows. It must not survive the moment the account
+ * becomes the real person's (an external identity is linked) or gains
+ * authority from the directory (role sync adds roles). Then the credential
+ * account is deleted and the fingerprint cleared, in the caller's transaction,
+ * and the removal is audited. A password the user has since changed or reset
+ * is kept. Returns whether a password was removed; the caller then ends the
+ * user's other sessions (`deleteOtherSessions`), since whoever knew the
+ * password may hold one.
+ */
+export async function removeAdminSetPassword({
+  runner,
+  userId,
+  reason,
+  now = new Date(),
+}: {
+  runner: Runner;
+  userId: string;
+  reason: AdminSetPasswordRemovalReason;
+  now?: Date;
+}): Promise<boolean> {
+  const [row] = await runner
+    .select({ fingerprint: schema.user.adminPasswordFingerprint })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .limit(1);
+  if (!row?.fingerprint) return false;
+  const [credential] = await runner
+    .select({ id: schema.account.id, password: schema.account.password })
+    .from(schema.account)
+    .where(
+      and(
+        eq(schema.account.userId, userId),
+        eq(schema.account.providerId, "credential"),
+      ),
+    )
+    .limit(1);
+  const inPlace = isAdminSetPasswordInPlace({
+    recordedFingerprint: row.fingerprint,
+    currentFingerprint: credential?.password
+      ? await passwordHashFingerprint(credential.password)
+      : undefined,
+  });
+  await runner
+    .update(schema.user)
+    .set({ adminPasswordFingerprint: null })
+    .where(eq(schema.user.id, userId));
+  if (!inPlace || !credential) return false;
+  await runner
+    .delete(schema.account)
+    .where(eq(schema.account.id, credential.id));
+  await recordIdentityAudit({
+    runner,
+    actorId: "system",
+    action: "admin-set-password-removed",
+    targetUserId: userId,
+    details: { reason },
+    now,
+  });
+  return true;
+}
+
+/**
+ * Delete the browser sessions of `userId` except `exceptSessionId` and return
+ * the revoked ids (the caller marks them revoked in the shared auth cache).
+ */
+export async function deleteOtherSessions({
+  runner,
+  userId,
+  exceptSessionId,
+}: {
+  runner: Runner;
+  userId: string;
+  exceptSessionId: string | undefined;
+}): Promise<string[]> {
+  const rows = await runner
+    .delete(schema.session)
+    .where(
+      exceptSessionId
+        ? and(
+            eq(schema.session.userId, userId),
+            ne(schema.session.id, exceptSessionId),
+          )
+        : eq(schema.session.userId, userId),
+    )
+    .returning({ id: schema.session.id });
+  return rows.map((r) => r.id);
+}
+
+// ---------------------------------------------------------------------------
 // External sign-in (LDAP, SAML, custom strategies)
 // ---------------------------------------------------------------------------
 
 export type ExternalLoginOutcome =
-  | { kind: "signed-in"; userId: string; created: boolean; linked: boolean }
+  | {
+      kind: "signed-in";
+      userId: string;
+      created: boolean;
+      linked: boolean;
+      /**
+       * Browser sessions ended because an administrator-set password was
+       * removed (the caller marks them revoked in the shared cache).
+       */
+      revokedSessionIds: string[];
+    }
   | {
       kind: "link-request";
       requestId: string;
@@ -585,7 +861,7 @@ export async function applyExternalLogin({
   name,
   password,
   issuer,
-  linkIntentToken,
+  linkIntent: presentedIntent,
   emailIsPlaceholder,
   isRegistrationAllowed,
   now = new Date(),
@@ -597,14 +873,22 @@ export async function applyExternalLogin({
   name: string;
   password: string | undefined;
   issuer: string | undefined;
-  linkIntentToken: string | undefined;
+  /** A Connect: the token plus its browser binding (`bindLinkIntent`). */
+  linkIntent: BoundLinkIntent | undefined;
   emailIsPlaceholder: boolean;
   isRegistrationAllowed: () => Promise<boolean>;
   now?: Date;
 }): Promise<ExternalLoginOutcome> {
-  const linkIntent: LinkIntentFact = linkIntentToken
-    ? await consumeLinkIntent({ runner: db, token: linkIntentToken, providerId, now })
-    : { kind: "none" };
+  const consumed = presentedIntent
+    ? await consumeLinkIntent({
+        runner: db,
+        token: presentedIntent.token,
+        binding: presentedIntent.binding,
+        providerId,
+        now,
+      })
+    : undefined;
+  const linkIntent: LinkIntentFact = consumed?.fact ?? { kind: "none" };
 
   const [accountRow] = await db
     .select({ userId: schema.account.userId })
@@ -644,6 +928,7 @@ export async function applyExternalLogin({
     name,
     password,
     issuer,
+    connectSessionId: consumed?.sessionId,
     isRegistrationAllowed,
     now,
   });
@@ -668,6 +953,7 @@ async function executeDecision({
   name,
   password,
   issuer,
+  connectSessionId,
   isRegistrationAllowed,
   now,
 }: {
@@ -679,6 +965,8 @@ async function executeDecision({
   name: string;
   password: string | undefined;
   issuer: string | undefined;
+  /** The browser session that started the Connect (kept when others end). */
+  connectSessionId: string | undefined;
   isRegistrationAllowed: () => Promise<boolean>;
   now: Date;
 }): Promise<ExternalLoginOutcome> {
@@ -689,6 +977,7 @@ async function executeDecision({
         userId: decision.userId,
         created: false,
         linked: false,
+        revokedSessionIds: [],
       };
     }
     case "refuse": {
@@ -717,7 +1006,7 @@ async function executeDecision({
     }
     case "link": {
       const userId = decision.userId;
-      await db.transaction(async (tx) => {
+      const revokedSessionIds = await db.transaction(async (tx) => {
         await tx.insert(schema.account).values({
           id: crypto.randomUUID(),
           issuer: issuer ?? null,
@@ -744,8 +1033,30 @@ async function executeDecision({
           details: { providerId, accountId, assertedEmail: email },
           now,
         });
+        // The account is now the real person's: a password an administrator
+        // chose for it must not outlive that.
+        const removed = await removeAdminSetPassword({
+          runner: tx,
+          userId,
+          reason: "external-identity-linked",
+          now,
+        });
+        return removed
+          ? deleteOtherSessions({
+              runner: tx,
+              userId,
+              exceptSessionId:
+                decision.reason === "intent" ? connectSessionId : undefined,
+            })
+          : [];
       });
-      return { kind: "signed-in", userId, created: false, linked: true };
+      return {
+        kind: "signed-in",
+        userId,
+        created: false,
+        linked: true,
+        revokedSessionIds,
+      };
     }
     case "create": {
       if (!(await isRegistrationAllowed())) {
@@ -773,7 +1084,13 @@ async function executeDecision({
           updatedAt: now,
         });
       });
-      return { kind: "signed-in", userId, created: true, linked: false };
+      return {
+        kind: "signed-in",
+        userId,
+        created: true,
+        linked: false,
+        revokedSessionIds: [],
+      };
     }
   }
 }

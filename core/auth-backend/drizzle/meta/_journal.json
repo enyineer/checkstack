@@ -141,6 +141,13 @@
       "when": 1796968733490,
       "tag": "0019_tiresome_makkari",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796995536455,
+      "tag": "0020_skinny_vermin",
+      "breakpoints": true
     }
   ]
 }

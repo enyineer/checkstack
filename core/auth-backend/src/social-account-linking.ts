@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { APIError, getOAuthState } from "better-auth/api";
+import { APIError, getOAuthState, getSessionFromCtx } from "better-auth/api";
 import type { SafeDatabase, Logger } from "@checkstack/backend-api";
 import {
   LINK_REQUEST_PENDING_CODE,
@@ -10,7 +10,9 @@ import { decideSocialAccountCreate } from "./external-login";
 import {
   clearInvitedPending,
   createLinkFlow,
+  deleteOtherSessions,
   recordIdentityAudit,
+  removeAdminSetPassword,
   upsertLinkRequest,
 } from "./account-linking-store";
 import {
@@ -77,6 +79,8 @@ export function createSocialLinkingHooks({
   logger,
   baseUrl,
   readLinkUserId = readOAuthLinkUserId,
+  readCurrentSessionId = readContextSessionId,
+  onSessionsRevoked = async () => {},
 }: {
   db: Db;
   logger: Logger;
@@ -84,6 +88,12 @@ export function createSocialLinkingHooks({
   baseUrl: string | undefined;
   /** Reads `link.userId` from the current callback's OAuth state (injectable for tests). */
   readLinkUserId?: () => Promise<string | undefined>;
+  /** The browser session of the current request, if any (injectable for tests). */
+  readCurrentSessionId?: (
+    context: object | null | undefined,
+  ) => Promise<string | undefined>;
+  /** Marks ended sessions revoked in the shared auth cache. */
+  onSessionsRevoked?: (sessionIds: readonly string[]) => Promise<void>;
 }): SocialLinkingHooks {
   // Users created by better-auth, per request (keyed by the endpoint context
   // object, which is the same object for every hook of one request). A WeakMap
@@ -136,6 +146,24 @@ export function createSocialLinkingHooks({
             },
           });
         }
+        // An external identity now belongs to this user: a password an
+        // administrator chose for them must not outlive that. The browser
+        // that connected keeps its session.
+        if (target && account.providerId !== "credential") {
+          const removed = await removeAdminSetPassword({
+            runner: db,
+            userId: account.userId,
+            reason: "external-identity-linked",
+          });
+          if (removed) {
+            const revoked = await deleteOtherSessions({
+              runner: db,
+              userId: account.userId,
+              exceptSessionId: await readCurrentSessionId(context),
+            });
+            await onSessionsRevoked(revoked);
+          }
+        }
         return;
       }
       if (!target) {
@@ -187,6 +215,26 @@ export function linkPendingRedirect({
     linkFlowCookieHeader({ token, secure: isSecureBaseUrl({ baseUrl }) }),
   );
   return new APIError("FOUND", undefined, headers);
+}
+
+/** Whether a hook context is a better-auth endpoint context. */
+function isEndpointContext(
+  context: object | null | undefined,
+): context is Parameters<typeof getSessionFromCtx>[0] {
+  return !!context && "context" in context;
+}
+
+/** The browser session the current better-auth request carries, if any. */
+async function readContextSessionId(
+  context: object | null | undefined,
+): Promise<string | undefined> {
+  if (!isEndpointContext(context)) return undefined;
+  try {
+    const current = await getSessionFromCtx(context);
+    return current?.session.id;
+  } catch {
+    return undefined;
+  }
 }
 
 /** `link.userId` of the OAuth state of the current callback, if any. */

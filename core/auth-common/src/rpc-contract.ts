@@ -18,6 +18,7 @@ import { registrationSettings } from "./registration-settings";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   AccountLinkRequestSchema,
+  BoundLinkIntentSchema,
   ConfirmLinkCodeResultSchema,
   IdentityAuditEventSchema,
   LinkedSignInMethodSchema,
@@ -157,12 +158,13 @@ const UpsertExternalUserInputSchema = z.object({
   /** All role IDs that are managed by directory mappings (used to remove roles when user leaves groups) */
   managedRoleIds: z.array(ResourceIdSchema).max(500).optional(),
   /**
-   * Link intent token from a "Connect" the signed-in user started (carried
-   * through SAML RelayState or the LDAP connect form). When present the
-   * identity is linked to that user, or the call fails; it never falls back to
-   * an ordinary sign-in.
+   * Link intent of a "Connect" the signed-in user started: the token (carried
+   * through SAML RelayState or the LDAP connect form) plus the browser binding
+   * from `bindLinkIntent`. When present the identity is linked to that user, or
+   * the call fails; it never falls back to an ordinary sign-in. A Connect never
+   * applies directory role sync or profile updates.
    */
-  linkIntent: z.string().min(1).max(200).optional(),
+  linkIntent: BoundLinkIntentSchema.optional(),
   /**
    * The strategy synthesized the email (e.g. LDAP without a mail attribute).
    * A placeholder is never marked verified.
@@ -1159,6 +1161,7 @@ export const authContract = {
               "already-verified",
               "placeholder",
               "not-found",
+              "forbidden",
             ]),
           }),
         ),
@@ -1205,6 +1208,7 @@ export const authContract = {
       notes: [
         "Per-id results: an expired, already decided or missing request is reported, not fatal.",
         "An administrator may approve a request that targets their own account.",
+        "A caller without full administrator access cannot approve a request whose target user holds access rules the caller does not hold (outcome `forbidden`): approving would let whoever controls the external identity sign in as a more privileged user.",
       ],
       idempotent: false,
     },
@@ -1241,6 +1245,7 @@ export const authContract = {
               "not-pending",
               "expired",
               "identity-owned-by-other-user",
+              "forbidden",
             ]),
           }),
         ),
@@ -1599,6 +1604,36 @@ export const authContract = {
   })
     .input(UpsertExternalUserInputSchema)
     .output(UpsertExternalUserOutputSchema),
+
+  bindLinkIntent: proc({
+    docs: {
+      summary: "Bind a Connect to the browser that started it (auth strategies only)",
+      description:
+        "Called by a sign-in strategy when the browser first hands it a link intent (SAML `/saml/login`, the LDAP connect form). Verifies that the request carries the live browser session that minted the intent and returns a one-time binding secret; `upsertExternalUser` refuses a link intent without it. The strategy keeps the binding in the same request (LDAP) or in an HttpOnly cookie for the identity provider's answer (SAML ACS). A link intent read from a URL, a log or a forwarded link is therefore useless in any other browser.",
+      sideEffects: [
+        "Stores the SHA-256 of the binding on the intent. An intent can be bound once.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(
+      z.object({
+        token: z.string().min(1).max(200),
+        providerId: ResourceIdSchema,
+        /** The `Cookie` header of the browser request that carried the intent. */
+        cookieHeader: z.string().max(16_384),
+      }),
+    )
+    .output(
+      z.discriminatedUnion("outcome", [
+        z.object({ outcome: z.literal("bound"), binding: z.string() }),
+        z.object({ outcome: z.literal("refused") }),
+      ]),
+    ),
 
   createSession: proc({
     docs: {

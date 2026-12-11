@@ -28,15 +28,18 @@ import {
 import {
   LINK_FLOW_COOKIE,
   LINK_REQUEST_PENDING_CODE,
+  type BoundLinkIntent,
 } from "@checkstack/auth-common";
 import * as schema from "./schema";
 import {
   applyExternalLogin,
+  bindLinkIntent,
   createLinkIntent,
   decideLinkRequests,
   listIdentityAuditEvents,
   listLinkRequests,
   markEmailsVerified,
+  passwordHashFingerprint,
 } from "./account-linking-store";
 import { createSocialLinkingHooks } from "./social-account-linking";
 import { enablePasswordLogin, runBreakGlass } from "./cli/break-glass";
@@ -133,14 +136,14 @@ const login = ({
   email,
   accountId,
   providerId = "saml",
-  linkIntentToken,
+  linkIntent,
   emailIsPlaceholder = false,
 }: {
   db: Db;
   email: string;
   accountId: string;
   providerId?: string;
-  linkIntentToken?: string;
+  linkIntent?: BoundLinkIntent;
   emailIsPlaceholder?: boolean;
 }) =>
   applyExternalLogin({
@@ -151,10 +154,36 @@ const login = ({
     name: "Directory name",
     password: undefined,
     issuer: undefined,
-    linkIntentToken,
+    linkIntent,
     emailIsPlaceholder,
     isRegistrationAllowed: async () => true,
   });
+
+/**
+ * Start a Connect the way the browser does: mint the intent with a session,
+ * then bind it from a request carrying that same session.
+ */
+async function startConnect({
+  db,
+  userId,
+  sessionId,
+  providerId,
+}: {
+  db: Db;
+  userId: string;
+  sessionId: string;
+  providerId: string;
+}): Promise<BoundLinkIntent> {
+  const { token } = await createLinkIntent({ db, userId, sessionId, providerId });
+  const bound = await bindLinkIntent({
+    runner: db,
+    token,
+    providerId,
+    requestSessionId: sessionId,
+  });
+  if (bound.kind !== "bound") throw new Error("binding refused");
+  return { token, binding: bound.binding };
+}
 
 /**
  * A better-auth instance with OUR hooks and a test-only endpoint that runs
@@ -356,6 +385,7 @@ describe.skipIf(!isIntegrationEnabled())(
           userId: user,
           created: false,
           linked: false,
+          revokedSessionIds: [],
         });
 
         const events = await listIdentityAuditEvents({ db, limit: 10 });
@@ -405,7 +435,7 @@ describe.skipIf(!isIntegrationEnabled())(
       it("Connect: a session-bound intent links the identity to its minter, exactly once", async () => {
         const me = await insertUser({ db, email: "me@example.com" });
         const sessionId = await insertSession({ db, userId: me });
-        const { token } = await createLinkIntent({
+        const intent = await startConnect({
           db,
           userId: me,
           sessionId,
@@ -417,7 +447,7 @@ describe.skipIf(!isIntegrationEnabled())(
           db,
           email: "me.corp@example.org",
           accountId: "me-nameid",
-          linkIntentToken: token,
+          linkIntent: intent,
         });
         expect(outcome).toMatchObject({ kind: "signed-in", userId: me, linked: true });
         expect(await accountsOf({ db, userId: me })).toEqual(["credential", "saml"]);
@@ -426,15 +456,101 @@ describe.skipIf(!isIntegrationEnabled())(
           db,
           email: "me.corp@example.org",
           accountId: "someone-else",
-          linkIntentToken: token,
+          linkIntent: intent,
         });
         expect(replay).toEqual({ kind: "refused", reason: "intent-invalid" });
+      });
+
+      it("H1: a Connect needs the browser binding of the minting session", async () => {
+        const attacker = await insertUser({ db, email: "attacker@example.com" });
+        const attackerSession = await insertSession({ db, userId: attacker });
+        const victim = await insertUser({ db, email: "victim@example.com" });
+        const victimSession = await insertSession({ db, userId: victim });
+
+        // The token alone (no binding: e.g. a forwarded /saml/login link or a
+        // RelayState read from a log) never links.
+        const unbound = await createLinkIntent({
+          db,
+          userId: attacker,
+          sessionId: attackerSession,
+          providerId: "saml",
+        });
+        expect(
+          await login({
+            db,
+            email: "victim@example.com",
+            accountId: "victim-nameid",
+            linkIntent: { token: unbound.token, binding: "not-the-binding-000000" },
+          }),
+        ).toEqual({ kind: "refused", reason: "intent-invalid" });
+        expect(await accountsOf({ db, userId: attacker })).toEqual(["credential"]);
+
+        // The victim's browser (another session) cannot bind the attacker's
+        // intent, nor can a request without any session.
+        const forwarded = await createLinkIntent({
+          db,
+          userId: attacker,
+          sessionId: attackerSession,
+          providerId: "saml",
+        });
+        expect(
+          await bindLinkIntent({
+            runner: db,
+            token: forwarded.token,
+            providerId: "saml",
+            requestSessionId: victimSession,
+          }),
+        ).toEqual({ kind: "refused" });
+        expect(
+          await bindLinkIntent({
+            runner: db,
+            token: forwarded.token,
+            providerId: "saml",
+            requestSessionId: undefined,
+          }),
+        ).toEqual({ kind: "refused" });
+
+        // The minting browser binds once; a second bind (e.g. a replayed
+        // /saml/login) is refused, and a wrong binding burns the intent.
+        const first = await bindLinkIntent({
+          runner: db,
+          token: forwarded.token,
+          providerId: "saml",
+          requestSessionId: attackerSession,
+        });
+        expect(first.kind).toBe("bound");
+        expect(
+          await bindLinkIntent({
+            runner: db,
+            token: forwarded.token,
+            providerId: "saml",
+            requestSessionId: attackerSession,
+          }),
+        ).toEqual({ kind: "refused" });
+        expect(
+          await login({
+            db,
+            email: "victim@example.com",
+            accountId: "victim-nameid",
+            linkIntent: { token: forwarded.token, binding: "wrong-binding-0000000000" },
+          }),
+        ).toEqual({ kind: "refused", reason: "intent-invalid" });
+        if (first.kind !== "bound") throw new Error("unreachable");
+        expect(
+          await login({
+            db,
+            email: "victim@example.com",
+            accountId: "victim-nameid",
+            linkIntent: { token: forwarded.token, binding: first.binding },
+          }),
+        ).toEqual({ kind: "refused", reason: "intent-invalid" });
+        expect(await accountsOf({ db, userId: attacker })).toEqual(["credential"]);
       });
 
       it("Connect fails when the minting session is gone or the provider differs", async () => {
         const me = await insertUser({ db, email: "me@example.com" });
         const sessionId = await insertSession({ db, userId: me });
-        const wrongProvider = await createLinkIntent({
+        const wrongProvider = await startConnect({
           db,
           userId: me,
           sessionId,
@@ -445,11 +561,11 @@ describe.skipIf(!isIntegrationEnabled())(
             db,
             email: "me@example.com",
             accountId: "x",
-            linkIntentToken: wrongProvider.token,
+            linkIntent: wrongProvider,
           }),
         ).toEqual({ kind: "refused", reason: "intent-invalid" });
 
-        const { token } = await createLinkIntent({
+        const intent = await startConnect({
           db,
           userId: me,
           sessionId,
@@ -457,7 +573,7 @@ describe.skipIf(!isIntegrationEnabled())(
         });
         await db.delete(schema.session).where(eq(schema.session.id, sessionId));
         expect(
-          await login({ db, email: "me@example.com", accountId: "x", linkIntentToken: token }),
+          await login({ db, email: "me@example.com", accountId: "x", linkIntent: intent }),
         ).toEqual({ kind: "refused", reason: "intent-invalid" });
       });
 
@@ -470,16 +586,137 @@ describe.skipIf(!isIntegrationEnabled())(
 
         const me = await insertUser({ db, email: "me@example.com" });
         const sessionId = await insertSession({ db, userId: me });
-        const { token } = await createLinkIntent({ db, userId: me, sessionId, providerId: "ldap" });
+        const intent = await startConnect({ db, userId: me, sessionId, providerId: "ldap" });
         expect(
           await login({
             db,
             email: "me@example.com",
             accountId: "shared",
             providerId: "ldap",
-            linkIntentToken: token,
+            linkIntent: intent,
           }),
         ).toEqual({ kind: "refused", reason: "identity-owned-by-other-user" });
+      });
+
+      it("M4: an invite's administrator-set password is removed when the invitee's SSO links", async () => {
+        const invited = await insertUser({
+          db,
+          email: "cto@example.com",
+          invitedPending: true,
+        });
+        await db
+          .update(schema.user)
+          .set({ adminPasswordFingerprint: await passwordHashFingerprint("x") })
+          .where(eq(schema.user.id, invited));
+
+        const outcome = await login({ db, email: "cto@example.com", accountId: "cto" });
+        expect(outcome).toMatchObject({ kind: "signed-in", userId: invited, linked: true });
+        // The password the administrator chose is gone; SSO is the way in.
+        expect(await accountsOf({ db, userId: invited })).toEqual(["saml"]);
+        const [row] = await db
+          .select({ fp: schema.user.adminPasswordFingerprint })
+          .from(schema.user)
+          .where(eq(schema.user.id, invited));
+        expect(row.fp).toBeNull();
+        const audit = await listIdentityAuditEvents({ db, limit: 10 });
+        expect(audit.map((e) => e.action)).toContain("admin-set-password-removed");
+      });
+
+      it("M4: a password the user changed survives a link", async () => {
+        const invited = await insertUser({
+          db,
+          email: "owner@example.com",
+          invitedPending: true,
+        });
+        // Recorded for the admin's hash, but the stored hash ("x") differs:
+        // the user reset it.
+        await db
+          .update(schema.user)
+          .set({
+            adminPasswordFingerprint: await passwordHashFingerprint("admin-chosen"),
+          })
+          .where(eq(schema.user.id, invited));
+        await login({ db, email: "owner@example.com", accountId: "owner" });
+        expect(await accountsOf({ db, userId: invited })).toEqual([
+          "credential",
+          "saml",
+        ]);
+      });
+
+      it("M4: a Connect removes an administrator-set password and ends every other session", async () => {
+        const me = await insertUser({ db, email: "me@example.com" });
+        await db
+          .update(schema.user)
+          .set({ adminPasswordFingerprint: await passwordHashFingerprint("x") })
+          .where(eq(schema.user.id, me));
+        const connecting = await insertSession({ db, userId: me });
+        const stranger = await insertSession({ db, userId: me });
+        const intent = await startConnect({
+          db,
+          userId: me,
+          sessionId: connecting,
+          providerId: "saml",
+        });
+        const outcome = await login({
+          db,
+          email: "me@example.com",
+          accountId: "me-nameid",
+          linkIntent: intent,
+        });
+        expect(outcome).toMatchObject({
+          kind: "signed-in",
+          linked: true,
+          revokedSessionIds: [stranger],
+        });
+        expect(await accountsOf({ db, userId: me })).toEqual(["saml"]);
+        const sessions = await db
+          .select({ id: schema.session.id })
+          .from(schema.session)
+          .where(eq(schema.session.userId, me));
+        expect(sessions.map((s) => s.id)).toEqual([connecting]);
+      });
+
+      it("M3: a link request onto a user the actor may not act as is forbidden, not approved", async () => {
+        const admin = await insertUser({ db, email: "admin@example.com" });
+        await login({ db, email: "admin@example.com", accountId: "evil", providerId: "ldap" });
+        const [request] = await listLinkRequests({ db, status: "pending", limit: 10 });
+        const results = await decideLinkRequests({
+          db,
+          ids: [request.id],
+          decision: "approve",
+          actorId: "delegated-manager",
+          mayApproveForTarget: async (targetUserId) => targetUserId !== admin,
+        });
+        expect(results).toEqual([{ id: request.id, outcome: "forbidden" }]);
+        expect(await accountsOf({ db, userId: admin })).toEqual(["credential"]);
+        // Still pending for someone who may decide it; denying is allowed.
+        const denied = await decideLinkRequests({
+          db,
+          ids: [request.id],
+          decision: "deny",
+          actorId: "delegated-manager",
+          mayApproveForTarget: async () => false,
+        });
+        expect(denied).toEqual([{ id: request.id, outcome: "denied" }]);
+
+        const verify = await markEmailsVerified({
+          db,
+          userIds: [admin],
+          actorId: "delegated-manager",
+          forbiddenUserIds: new Set([admin]),
+        });
+        expect(verify).toEqual([{ userId: admin, outcome: "forbidden" }]);
+      });
+
+      it("L5: email is unique regardless of case", async () => {
+        await insertUser({ db, email: "Jane@Example.com" });
+        let failed = false;
+        try {
+          await insertUser({ db, email: "jane@example.com", withPassword: false });
+        } catch {
+          failed = true;
+        }
+        expect(failed).toBe(true);
       });
 
       it("marks the email verified when the IdP asserts exactly the stored address", async () => {

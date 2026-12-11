@@ -32,6 +32,83 @@ export const linkIntentFromRelayState = ({
 };
 
 /**
+ * Cookie that binds a Connect to the browser that started it. `/saml/login`
+ * sets it only after `bindLinkIntent` confirmed the request carries the
+ * session that minted the intent; the ACS requires it and clears it. The
+ * identity provider answers with a cross-site POST, so the cookie must be
+ * `SameSite=None` (which browsers only accept with `Secure`; a localhost
+ * origin counts as secure). HttpOnly: page scripts never see it.
+ */
+export const SAML_LINK_BINDING_COOKIE = "checkstack_saml_link";
+
+/** Path both `/saml/login` and `/saml/acs` share. */
+const SAML_COOKIE_PATH = "/api/auth-saml/saml";
+
+/** How long the binding lives (the link intent's own lifetime). */
+const SAML_LINK_BINDING_MAX_AGE_SECONDS = 10 * 60;
+
+/** `Set-Cookie` value carrying the Connect binding to the ACS. */
+export const samlLinkBindingCookieHeader = ({
+  binding,
+  maxAgeSeconds = SAML_LINK_BINDING_MAX_AGE_SECONDS,
+}: {
+  binding: string;
+  maxAgeSeconds?: number;
+}): string =>
+  [
+    `${SAML_LINK_BINDING_COOKIE}=${binding}`,
+    `Path=${SAML_COOKIE_PATH}`,
+    "HttpOnly",
+    "Secure",
+    "SameSite=None",
+    `Max-Age=${maxAgeSeconds}`,
+  ].join("; ");
+
+/** `Set-Cookie` value that removes the binding (it is single-use). */
+export const clearSamlLinkBindingCookieHeader = (): string =>
+  samlLinkBindingCookieHeader({ binding: "", maxAgeSeconds: 0 });
+
+/** The Connect binding from a `Cookie` request header, if present. */
+export const readSamlLinkBinding = ({
+  cookieHeader,
+}: {
+  cookieHeader: string | null | undefined;
+}): string | undefined => {
+  if (!cookieHeader) return undefined;
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() !== SAML_LINK_BINDING_COOKIE) continue;
+    const value = part.slice(eq + 1).trim();
+    // Bindings are base64url; anything else is not ours.
+    if (/^[\w-]{20,200}$/.test(value)) return value;
+  }
+  return undefined;
+};
+
+/**
+ * What the ACS does with the link part of an assertion: an ordinary sign-in
+ * (no Connect), a Connect with its browser binding, or a refusal because the
+ * RelayState names a Connect but this browser does not hold the binding (the
+ * assertion was delivered to a browser that did not start the Connect, e.g. a
+ * forwarded `/saml/login?linkIntent=` link or IdP-initiated SSO). Pure.
+ */
+export const resolveAcsLinkIntent = ({
+  relayStateToken,
+  binding,
+}: {
+  relayStateToken: string | undefined;
+  binding: string | undefined;
+}):
+  | { kind: "sign-in" }
+  | { kind: "connect"; token: string; binding: string }
+  | { kind: "refuse" } => {
+  if (!relayStateToken) return { kind: "sign-in" };
+  if (!binding) return { kind: "refuse" };
+  return { kind: "connect", token: relayStateToken, binding };
+};
+
+/**
  * Helper to extract attribute value from SAML assertion
  * Handles both single values and arrays (takes first element)
  */

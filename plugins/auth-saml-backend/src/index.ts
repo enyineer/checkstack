@@ -18,7 +18,9 @@ import {
 import {
   AuthApi,
   authRoutes,
+  LINK_INTENT_BROWSER_MISMATCH_MESSAGE,
   LINK_INTENT_PARAM,
+  type BoundLinkIntent,
 } from "@checkstack/auth-common";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
@@ -28,8 +30,12 @@ import {
   extractAttribute,
   extractGroups,
   fetchIdpMetadata,
+  clearSamlLinkBindingCookieHeader,
   linkIntentFromRelayState,
   linkIntentRelayState,
+  readSamlLinkBinding,
+  resolveAcsLinkIntent,
+  samlLinkBindingCookieHeader,
 } from "./helpers";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 
@@ -495,7 +501,7 @@ export default createBackendPlugin({
           samlConfig: SamlConfig;
           nameId: string;
           attributes: Record<string, unknown>;
-          linkIntent: string | undefined;
+          linkIntent: BoundLinkIntent | undefined;
         }): Promise<
           | { outcome: "signed-in"; userId: string; email: string; name: string }
           | { outcome: "link-pending"; linkFlowToken: string }
@@ -610,10 +616,34 @@ export default createBackendPlugin({
             // A Connect from Settings > Profile carries its link intent
             // through the IdP as RelayState (request-scoped, echoed back to
             // the ACS).
-            const relayState = linkIntentRelayState({
-              linkIntent:
-                new URL(req.url).searchParams.get(LINK_INTENT_PARAM) ?? undefined,
-            });
+            const linkIntent =
+              new URL(req.url).searchParams.get(LINK_INTENT_PARAM) ?? undefined;
+            const relayState = linkIntentRelayState({ linkIntent });
+
+            // The intent travels in this URL, so it proves nothing by itself:
+            // bind it to THIS browser, which must carry the session that
+            // minted it, and hand the binding to the ACS in an HttpOnly
+            // cookie. A forwarded link opened in someone else's browser is
+            // refused here.
+            let bindingCookie: string | undefined;
+            if (linkIntent) {
+              const bound = relayState
+                ? await authClient.bindLinkIntent({
+                    token: linkIntent,
+                    providerId: "saml",
+                    cookieHeader: req.headers.get("cookie") ?? "",
+                  })
+                : { outcome: "refused" as const };
+              if (bound.outcome !== "bound") {
+                logger.warn(
+                  "Refused a SAML Connect from a browser without the session that started it.",
+                );
+                return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
+              }
+              bindingCookie = samlLinkBindingCookieHeader({
+                binding: bound.binding,
+              });
+            }
 
             // Create login request
             const { context } = sp.createLoginRequest(
@@ -623,12 +653,9 @@ export default createBackendPlugin({
             );
 
             // Redirect to IdP
-            return new Response(undefined, {
-              status: 302,
-              headers: {
-                Location: context,
-              },
-            });
+            const headers = new Headers({ Location: context });
+            if (bindingCookie) headers.append("Set-Cookie", bindingCookie);
+            return new Response(undefined, { status: 302, headers });
           } catch (error) {
             logger.error("SAML login initiation failed:", error);
             return redirectToAuthError(
@@ -637,8 +664,18 @@ export default createBackendPlugin({
           }
         }, "saml/login");
 
+        // The Connect binding is single-use: every ACS answer clears it.
+        const clearingBinding = (response: Response): Response => {
+          const headers = new Headers(response.headers);
+          headers.append("Set-Cookie", clearSamlLinkBindingCookieHeader());
+          return new Response(response.body, {
+            status: response.status,
+            headers,
+          });
+        };
+
         // Assertion Consumer Service: /saml/acs
-        rpc.registerHttpHandler(async (req: Request) => {
+        const handleAcs = async (req: Request): Promise<Response> => {
           try {
             const { sp, idp, samlConfig, enabled } = await getSamlInstances();
             // A disabled strategy must never mint a session, even for an
@@ -695,12 +732,33 @@ export default createBackendPlugin({
             }
 
             // RelayState starting with the link prefix is a Connect;
-            // anything else (an IdP-initiated target URL) is ignored.
+            // anything else (an IdP-initiated target URL) is ignored. A
+            // Connect completes only in the browser that started it: the one
+            // holding the binding cookie `/saml/login` set after checking its
+            // session. Without it the assertion links nothing and signs no
+            // one in.
             const relayStateValue = formData.get("RelayState");
-            const linkIntent = linkIntentFromRelayState({
-              relayState:
-                typeof relayStateValue === "string" ? relayStateValue : undefined,
+            const acsLink = resolveAcsLinkIntent({
+              relayStateToken: linkIntentFromRelayState({
+                relayState:
+                  typeof relayStateValue === "string"
+                    ? relayStateValue
+                    : undefined,
+              }),
+              binding: readSamlLinkBinding({
+                cookieHeader: req.headers.get("cookie"),
+              }),
             });
+            if (acsLink.kind === "refuse") {
+              logger.warn(
+                `Refused a SAML Connect for NameID ${nameID}: the browser that posted the assertion did not start it.`,
+              );
+              return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
+            }
+            const linkIntent: BoundLinkIntent | undefined =
+              acsLink.kind === "connect"
+                ? { token: acsLink.token, binding: acsLink.binding }
+                : undefined;
 
             // Sync user to database
             const synced = await syncUser({
@@ -770,7 +828,11 @@ export default createBackendPlugin({
             );
             return redirectToAuthError(message);
           }
-        }, "saml/acs");
+        };
+        rpc.registerHttpHandler(
+          async (req: Request) => clearingBinding(await handleAcs(req)),
+          "saml/acs",
+        );
 
         // SP Metadata endpoint: /saml/metadata
         rpc.registerHttpHandler(async () => {
