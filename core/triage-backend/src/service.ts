@@ -17,6 +17,7 @@ import {
   type SearchWallLinkSystemsOutput,
   WALL_LINK_SYSTEM_PAGE_SIZE,
   type HomeWallLinkScope,
+  type SignedInWallSnapshot,
   type WallSnapshot,
 } from "@checkstack/triage-common";
 import {
@@ -106,7 +107,7 @@ export interface TriageService {
   /** Delete a user's personal state (user deleted). */
   forgetUser(args: { userId: string }): Promise<void>;
   /** The signed-in wall screen: the caller's scope, gated like `getIssues`. */
-  getWall(args: { principal: AuthUser; input: GetWallInput }): Promise<WallSnapshot>;
+  getWall(args: { principal: AuthUser; input: GetWallInput }): Promise<SignedInWallSnapshot>;
   /**
    * The TRUSTED wall reader behind a wall link: the frozen scope read with
    * service access, reduced to the public-safe snapshot (opaque tile keys).
@@ -750,13 +751,30 @@ export function createTriageService({
           ...computeSystemIssues({ sources: collected.gatedSources }).keys(),
         ];
       }
-      return assembleWall({
+      // Same gate as getIssues: a caller without the global issues rule sees
+      // only the systems a team grant lets it read.
+      const issueScope = await issueScopeSystemIds({
+        principal,
+        readable,
+        candidateIds: systemIds,
+        resolver,
+      });
+      const visible = issueScope.systemIds;
+      if (visible) systemIds = systemIds.filter((id) => visible.has(id));
+      const snapshot = await assembleWall({
         principal,
         trusted: false,
         systemIds,
         title: WALL_SCOPE_TITLES[scoped.scope],
         environmentId: input.environmentId ?? null,
       });
+      // A signed-in wall's tile keys are system ids (`revealIds`).
+      return {
+        ...snapshot,
+        systemStatuses: Object.fromEntries(
+          snapshot.tiles.map((tile) => [tile.key, tile.status]),
+        ),
+      };
     },
 
     async getTrustedWall({ title, scope, environmentId, restrictSystemIds }) {
@@ -886,8 +904,6 @@ export function createTriageService({
 
     async getMyTasks({ principal, scope, environmentId }) {
       const resolved = await resolveScope({ principal, requested: scope });
-      // Tasks naming a system the caller cannot read (team-private) are dropped.
-      const readable = await readableSystemIds({ principal });
       let systemIds = resolved.systemIds;
       // The top-bar environment: keep the systems that exist in it (systems
       // assigned to no environment apply everywhere).
@@ -916,6 +932,42 @@ export function createTriageService({
           }),
         ),
       );
+      // The user's own follow-ups (systems they acknowledged or snoozed).
+      const followUpState =
+        principal.type === "user"
+          ? await Promise.all([
+              store.listAcks(),
+              store.listSnoozes({ userId: principal.id }),
+            ]).then(
+              ([acks, snoozes]) => ({ ok: true as const, acks, snoozes }),
+              (error: unknown) => ({ ok: false as const, error }),
+            )
+          : undefined;
+      // Tasks naming a system are kept only for the systems the caller may see
+      // issues for: readable, and (without the global issues rule) covered by
+      // a team grant. The same gate as getIssues (`issueScopeSystemIds`).
+      const candidateIds = new Set<string>();
+      for (const result of settled) {
+        if (result.status !== "fulfilled" || !result.value.accessible) continue;
+        for (const draft of result.value.tasks) {
+          if (draft.systemId !== undefined) candidateIds.add(draft.systemId);
+        }
+      }
+      if (followUpState?.ok && principal.type === "user") {
+        for (const [systemId, ack] of followUpState.acks) {
+          if (ack.byUserId === principal.id) candidateIds.add(systemId);
+        }
+        for (const systemId of followUpState.snoozes.keys()) {
+          candidateIds.add(systemId);
+        }
+      }
+      const taskScope = await issueScopeSystemIds({
+        principal,
+        readable: await readableSystemIds({ principal }),
+        candidateIds,
+        resolver,
+      });
+      const visible = taskScope.systemIds;
       const tasks: TriageTask[] = [];
       const checkedSources: string[] = [];
       const inaccessibleSources: string[] = [];
@@ -945,29 +997,20 @@ export function createTriageService({
           if (draft.dueAt !== undefined) task.dueAt = draft.dueAt;
           if (draft.href !== undefined) task.href = draft.href;
           if (draft.systemId !== undefined) task.systemId = draft.systemId;
-          if (task.systemId && readable && !readable.has(task.systemId)) continue;
+          if (task.systemId && visible && !visible.has(task.systemId)) continue;
           tasks.push(task);
         }
       }
-      // The user's own follow-ups (systems they acknowledged or snoozed).
-      if (principal.type === "user") {
+      if (followUpState?.ok && principal.type === "user") {
+        const { acks, snoozes } = followUpState;
         try {
-          const [acks, snoozes] = await Promise.all([
-            store.listAcks(),
-            store.listSnoozes({ userId: principal.id }),
-          ]);
-          const candidateIds = new Set<string>();
-          for (const [systemId, ack] of acks) {
-            if (ack.byUserId === principal.id) candidateIds.add(systemId);
-          }
-          for (const systemId of snoozes.keys()) candidateIds.add(systemId);
-          const described = await describe(
-            [...candidateIds].filter(
-              (id) =>
-                (!systemIds || systemIds.has(id)) &&
-                (!readable || readable.has(id)),
-            ),
+          const ownIds = [...candidateIds].filter(
+            (id) =>
+              (acks.get(id)?.byUserId === principal.id || snoozes.has(id)) &&
+              (!systemIds || systemIds.has(id)) &&
+              (!visible || visible.has(id)),
           );
+          const described = await describe(ownIds);
           tasks.push(
             ...deriveFollowUpTasks({
               userId: principal.id,
@@ -975,7 +1018,7 @@ export function createTriageService({
               snoozes,
               systemIds,
               describe: (id) =>
-                readable && !readable.has(id) ? undefined : described.get(id),
+                visible && !visible.has(id) ? undefined : described.get(id),
               now: now(),
             }),
           );
@@ -986,13 +1029,25 @@ export function createTriageService({
             `[triage] follow-ups failed: ${extractErrorMessage(error)}`,
           );
         }
+      } else if (followUpState && !followUpState.ok) {
+        failedSources.push(FOLLOW_UP_SOURCE_ID);
+        logger.warn(
+          `[triage] follow-ups failed: ${extractErrorMessage(followUpState.error)}`,
+        );
       }
       // Soonest due first; undated after.
       tasks.sort((a, b) =>
         (a.dueAt ?? "￿").localeCompare(b.dueAt ?? "￿"),
       );
+      const systemTaskCounts: Record<string, number> = {};
+      for (const task of tasks) {
+        if (task.systemId === undefined) continue;
+        systemTaskCounts[task.systemId] =
+          (systemTaskCounts[task.systemId] ?? 0) + 1;
+      }
       return {
         tasks,
+        systemTaskCounts,
         checkedSources,
         inaccessibleSources,
         failedSources,

@@ -967,3 +967,105 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
     expect(count.scope).toBe("all");
   });
 });
+
+/**
+ * Behavioural drift guard of the handler-enforced half of `triage.getMyTasks`
+ * and `triage.getWall` (`.claude/rules/rlac.md`): the same per-principal
+ * system gate as `getIssues` (`issueScopeSystemIds`). The contract's
+ * `parentRecord` on `catalog.system` enforces it on the keyed record.
+ */
+describe("getMyTasks and getWall: team-scoped personal triage", () => {
+  const taskSource = {
+    sourceId: "maintenance",
+    readForPrincipal: async () => ({
+      accessible: true,
+      tasks: [
+        { localId: "m1", kind: "maintenance_soon" as const, title: "on s1", systemId: "s1" },
+        { localId: "m2", kind: "maintenance_soon" as const, title: "on s2", systemId: "s2" },
+        { localId: "m3", kind: "maintenance_soon" as const, title: "no system" },
+      ],
+    }),
+  };
+
+  async function seedFollowUps({
+    store,
+    userId,
+  }: {
+    store: ReturnType<typeof memoryStore>;
+    userId: string;
+  }) {
+    for (const systemId of ["s1", "s2"]) {
+      await store.upsertSnooze({
+        userId,
+        systemId,
+        until: new Date("2026-12-07T14:00:00Z"),
+        fingerprint: "f",
+      });
+    }
+  }
+
+  it("a global issues-rule holder gets every task and follow-up", async () => {
+    const { service, registry, store } = setup();
+    registry.addTaskSource(taskSource, meta);
+    await seedFollowUps({ store, userId: "admin" });
+    const out = await service.getMyTasks({ principal: admin });
+    expect(out.tasks.map((t) => t.id).toSorted()).toEqual([
+      "maintenance:m1",
+      "maintenance:m2",
+      "maintenance:m3",
+      "triage:follow-up:s1",
+      "triage:follow-up:s2",
+    ]);
+    expect(out.systemTaskCounts).toEqual({ s1: 2, s2: 2 });
+  });
+
+  it("a team-grant holder without the rule gets only the tasks and follow-ups of granted systems", async () => {
+    const { service, registry, store } = setup({ grants: ["s2"] });
+    registry.addTaskSource(taskSource, meta);
+    await seedFollowUps({ store, userId: "member" });
+    const out = await service.getMyTasks({ principal: teamUser });
+    expect(out.tasks.map((t) => t.id).toSorted()).toEqual([
+      "maintenance:m2",
+      "maintenance:m3",
+      "triage:follow-up:s2",
+    ]);
+    expect(out.systemTaskCounts).toEqual({ s2: 2 });
+    expect(out.checkedSources).toContain("triage");
+  });
+
+  it("a caller with neither the rule nor a grant gets no system task (the contract refuses it first)", async () => {
+    const { service, registry, store } = setup();
+    registry.addTaskSource(taskSource, meta);
+    await seedFollowUps({ store, userId: "member" });
+    const out = await service.getMyTasks({ principal: teamUser });
+    expect(out.tasks.map((t) => t.id)).toEqual(["maintenance:m3"]);
+    expect(out.systemTaskCounts).toEqual({});
+  });
+
+  it("a service principal reads every system task and has no follow-ups", async () => {
+    const { service, registry } = setup();
+    registry.addTaskSource(taskSource, meta);
+    const out = await service.getMyTasks({
+      principal: { type: "service", pluginId: "x" } as AuthUser,
+    });
+    expect(out.tasks.map((t) => t.id).toSorted()).toEqual([
+      "maintenance:m1",
+      "maintenance:m2",
+      "maintenance:m3",
+    ]);
+  });
+
+  it("the signed-in wall shows a team-grant holder only its granted systems, keyed for the contract", async () => {
+    const { service } = setup({
+      grants: ["s1"],
+      directoryExtras: { listReadableSystemIds: async () => ["s1", "s2"] },
+    });
+    const wall = await service.getWall({ principal: teamUser, input: {} });
+    expect(wall.tiles.map((tile) => tile.key)).toEqual(["s1"]);
+    expect(wall.systemStatuses).toEqual({ s1: "down" });
+
+    const global = await service.getWall({ principal: admin, input: {} });
+    expect(global.tiles.map((tile) => tile.key).toSorted()).toEqual(["s1", "s2"]);
+    expect(Object.keys(global.systemStatuses).toSorted()).toEqual(["s1", "s2"]);
+  });
+});

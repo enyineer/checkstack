@@ -30,9 +30,9 @@ import {
   RevokeWallLinkInputSchema,
   RevokeWallLinkOutputSchema,
   SearchWallLinkSystemsInputSchema,
+  SignedInWallSnapshotSchema,
   SearchWallLinkSystemsOutputSchema,
   WallLinkSchema,
-  WallSnapshotSchema,
 } from "./wall";
 
 /**
@@ -184,7 +184,11 @@ export const triageContract = {
 
   snoozeSystem: proc({
     userType: "user",
+    // Personal, so on the issues READ rule, decided per system like
+    // acknowledge: the rule held globally or through a team grant on the
+    // system, plus read access to the system (`parent`).
     access: [triageAccess.issues],
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
       effect: "mutate",
       description:
@@ -197,6 +201,7 @@ export const triageContract = {
   unsnoozeSystem: proc({
     userType: "user",
     access: [triageAccess.issues],
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
       effect: "mutate",
       description:
@@ -231,9 +236,21 @@ export const triageContract = {
   getMyTasks: proc({
     userType: "user",
     access: [triageAccess.issues],
+    // The issues rule globally, or a team grant on a system (the same gate as
+    // `getIssues`): the middleware strips `systemTaskCounts` keys of systems the
+    // caller cannot read and refuses a caller with neither; the handler narrows
+    // the tasks the same way (`issueScopeSystemIds`, pinned by
+    // `service.test.ts` and `router-access.test.ts`).
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemTaskCounts",
+    },
     accessNote: {
       summary:
-        "Each task source is gated separately on its own global rule and the caller's team grants; a source the caller cannot read is listed in inaccessibleSources.",
+        ISSUES_TEAM_NOTE +
+        "Each task source is gated separately on its own global rule and the caller's team grants; a source the caller cannot read is listed in inaccessibleSources. A task naming a system is kept only when the caller may see issues for that system.",
     },
     ai: {
       effect: "read",
@@ -254,8 +271,19 @@ export const triageContract = {
     operationType: "query",
     userType: "authenticated",
     access: [triageAccess.issues],
+    // Same gate as `getIssues`: the middleware strips `systemStatuses` keys of
+    // systems the caller cannot read and refuses a caller with neither the
+    // issues rule nor a team grant on a system; the handler narrows the tiles
+    // the same way (`issueScopeSystemIds`).
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemStatuses",
+    },
     accessNote: {
       summary:
+        ISSUES_TEAM_NOTE +
         ISSUES_ACCESS_NOTE +
         " Tiles list the systems in scope the caller can read; each heartbeat source is gated the same way.",
     },
@@ -265,7 +293,7 @@ export const triageContract = {
     },
   })
     .input(GetWallInputSchema)
-    .output(WallSnapshotSchema),
+    .output(SignedInWallSnapshotSchema),
 
   // ─── Wall links (04 K3) ───────────────────────────────────────────────────
 

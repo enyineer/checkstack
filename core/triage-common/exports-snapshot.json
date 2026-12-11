@@ -45,6 +45,8 @@
       "SearchWallLinkSystemsOutputSchema": "const",
       "SetHomePreferencesInput": "type",
       "SetHomePreferencesInputSchema": "const",
+      "SignedInWallSnapshot": "type",
+      "SignedInWallSnapshotSchema": "const",
       "SnoozeSystemInputSchema": "const",
       "SnoozeSystemOutputSchema": "const",
       "SystemIdInputSchema": "const",

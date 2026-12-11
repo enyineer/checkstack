@@ -971,6 +971,17 @@
             },
             "type": "object"
           },
+          "systemTaskCounts": {
+            "additionalProperties": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "tasks": {
             "items": {
               "additionalProperties": false,
@@ -1010,6 +1021,7 @@
         },
         "required": [
           "tasks",
+          "systemTaskCounts",
           "checkedSources",
           "inaccessibleSources",
           "failedSources"
@@ -1088,6 +1100,23 @@
               "up",
               "nodata"
             ],
+            "type": "object"
+          },
+          "systemStatuses": {
+            "additionalProperties": {
+              "enum": [
+                "up",
+                "degraded",
+                "down",
+                "maintenance",
+                "nodata",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
             "type": "object"
           },
           "tiles": {
@@ -1210,7 +1239,8 @@
           "kpis",
           "tiles",
           "truncated",
-          "incomplete"
+          "incomplete",
+          "systemStatuses"
         ],
         "type": "object"
       }

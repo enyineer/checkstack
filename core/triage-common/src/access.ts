@@ -12,7 +12,11 @@ import { pluginMetadata } from "./plugin-metadata";
  * the same per-source gate with no team grants and no private systems.
  */
 export const triageAccess = {
-  /** See the Home triage queue, issue counts and your own tasks; snooze for yourself. */
+  /**
+   * See the Home triage queue, issue counts and your own tasks; snooze for
+   * yourself. Held globally, or satisfied per system by a team grant (see the
+   * contract's `parentRecord` / `parent` modes).
+   */
   issues: defineAccessRule(pluginMetadata, { resource: "issues", level: "read", description: "View triage issues and your tasks" }),
   /**
    * Acknowledge a system's current problems (shared, UI-only). An OPERATE rule:
@@ -22,7 +26,7 @@ export const triageAccess = {
    * they can see. Not granted by default: it belongs to the Responder level.
    *
    * Snooze and unsnooze are PERSONAL (they only change the caller's own Home),
-   * so they stay on `issues.read`.
+   * so they stay on `issues.read`, decided per system like acknowledge.
    */
   acknowledge: defineAccessRule(pluginMetadata, { resource: "issues", level: "operate", description: "Acknowledge system problems on Home" }),
   /**
