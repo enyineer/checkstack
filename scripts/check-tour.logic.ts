@@ -55,6 +55,8 @@ export const TOUR_EXEMPTIONS: Readonly<Record<string, string>> = {
     "A platform-admin tuning page for search and the command palette; the page explains each option.",
   "pluginmanager.installed":
     "A platform-admin page with its own tip about installing plugins; the Settings overview shows where it lives.",
+  "problems.problems":
+    "A platform-admin page with one setting (how long closed problems are kept) that the page explains itself; the Settings overview shows where it lives.",
   "queue.settings":
     "A platform-admin infrastructure page; the Settings overview shows where it lives and the page documents each option.",
   "satellite.list":

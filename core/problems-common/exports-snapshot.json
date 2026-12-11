@@ -82,6 +82,7 @@
       "problemStateLabel": "function",
       "problemStateStatus": "function",
       "problemsAccess": "const",
+      "problemsCapabilities": "const",
       "problemsContract": "const",
       "problemsRoutes": "const",
       "problemsSettingsAccess": "const",

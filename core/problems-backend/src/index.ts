@@ -2,7 +2,7 @@ import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstac
 import { extractErrorMessage } from "@checkstack/common";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { AuthApi } from "@checkstack/auth-common";
-import {
+import { problemsCapabilities,
   pluginMetadata,
   problemRetentionSettings,
   problemsContract,
@@ -56,6 +56,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    env.registerCapabilities(Object.values(problemsCapabilities));
     const registry = createProblemsRegistry();
     const service = createProblemsService({ registry });
     const systemDeletionSubscribers: Array<
