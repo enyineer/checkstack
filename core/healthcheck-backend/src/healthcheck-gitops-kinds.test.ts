@@ -189,6 +189,24 @@ function createMockService() {
         })
         .filter(Boolean);
     }),
+    // The shared write path reads the assignment before/after a GitOps write
+    // (to skip unchanged re-applies) and the assigned systems before a delete.
+    getSystemAssociations: mock(async (systemId: string) =>
+      associations
+        .filter((a) => a.systemId === systemId)
+        .map((a) => ({
+          configurationId: a.configurationId,
+          enabled: a.enabled,
+          notificationPolicy: a.notificationPolicy,
+          inheritedFields: a.inherit,
+          recoverySeconds: a.recoverySeconds,
+        })),
+    ),
+    getAssignedSystemIds: mock(async (configurationId: string) =>
+      associations
+        .filter((a) => a.configurationId === configurationId)
+        .map((a) => a.systemId),
+    ),
     getConfiguration: mock(async (id: string) => {
       const config = configs.find((c) => c.id === id);
       // A snapshot, like a real DB read (the update mutates in place).
@@ -884,6 +902,17 @@ describe("Healthcheck GitOps Kind: collector duplicate guard", () => {
     const { kind, service, checkDuplicate } = buildGuardedKind({
       duplicate: true,
     });
+    // The guard re-checks an EXISTING check (a missing one writes nothing).
+    service.configs.push({
+      id: "hc-existing",
+      name: "alert-c",
+      strategyId: "postgres",
+      config: {},
+      intervalSeconds: 30,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     await expect(
       kind.reconcile({
         entity: entity("alert-c") as never,
@@ -918,6 +947,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
           getInheritedFields: mockService.getInheritedFields,
           disassociateSystem: mockService.disassociateSystem,
           getSystemConfigurations: mockService.getSystemConfigurations,
+          getSystemAssociations: mockService.getSystemAssociations,
           getConfiguration: mockService.getConfiguration,
         }) as never,
       getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
@@ -1291,6 +1321,7 @@ describe("GitOps: check-level assignment defaults", () => {
           getInheritedFields: service.getInheritedFields,
           disassociateSystem: service.disassociateSystem,
           getSystemConfigurations: service.getSystemConfigurations,
+          getSystemAssociations: service.getSystemAssociations,
           getConfiguration: service.getConfiguration,
         }) as never,
       getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
