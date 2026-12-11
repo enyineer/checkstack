@@ -1,5 +1,5 @@
 ---
-"@checkstack/dashboards-common": minor
+"@checkstack/dashboards-common": major
 "@checkstack/dashboards-backend": patch
 "@checkstack/healthcheck-common": patch
 "@checkstack/slo-common": patch

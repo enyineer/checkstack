@@ -69,6 +69,16 @@ export const WallSnapshotSchema = z.object({
 });
 export type WallSnapshot = z.infer<typeof WallSnapshotSchema>;
 
+/**
+ * The signed-in wall (`triage.getWall`): the snapshot plus each tile's status
+ * keyed by system id, so the contract can strip systems the caller cannot
+ * read. Never part of a wall-link snapshot, which must not reveal system ids.
+ */
+export const SignedInWallSnapshotSchema = WallSnapshotSchema.extend({
+  systemStatuses: z.record(z.string(), statusKindSchema),
+});
+export type SignedInWallSnapshot = z.infer<typeof SignedInWallSnapshotSchema>;
+
 export const GetWallInputSchema = z.object({
   scope: TriageScopeSchema.optional(),
   environmentId: z.string().max(200).nullish(),

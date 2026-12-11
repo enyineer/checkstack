@@ -1,8 +1,8 @@
 ---
-"@checkstack/auth-common": minor
+"@checkstack/auth-common": major
 "@checkstack/auth-backend": minor
 "@checkstack/auth-frontend": minor
-"@checkstack/ai-common": minor
+"@checkstack/ai-common": major
 "@checkstack/ai-backend": minor
 "@checkstack/ai-frontend": patch
 "@checkstack/common": minor
@@ -14,10 +14,10 @@
 "@checkstack/api-docs-common": minor
 "@checkstack/usage-reporting-common": minor
 "@checkstack/usage-reporting-backend": patch
-"@checkstack/cache-memory-common": minor
-"@checkstack/cache-redis-common": minor
-"@checkstack/queue-bullmq-common": minor
-"@checkstack/queue-memory-common": minor
+"@checkstack/cache-memory-common": major
+"@checkstack/cache-redis-common": major
+"@checkstack/queue-bullmq-common": major
+"@checkstack/queue-memory-common": major
 ---
 
 Capabilities for the platform plugins (access redesign, wave 2).

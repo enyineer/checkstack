@@ -1,6 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -70,6 +70,16 @@ function renderSection() {
   );
 }
 
+/** Pick a dashboard in the dialog's ResourcePicker by its name. */
+async function pickDashboard(name: string) {
+  const input = within(document.body).getByRole("combobox", { name: "Dashboards to pin" });
+  act(() => {
+    fireEvent.focus(input);
+  });
+  const option = await waitFor(() => within(document.body).getByRole("option", { name }));
+  fireEvent.click(option);
+}
+
 const pinCalls = () =>
   harness.calls.filter((c) => c.procedure.endsWith("HomePins")).map((c) => [c.procedure, c.input]);
 
@@ -91,13 +101,12 @@ describe("PinnedDashboardsSection", () => {
       "dashboards.getHomePins": { source: "none", dashboards: [], globalDashboards: [] },
       "dashboards.listDashboards": { dashboards: [api, db] },
     });
-    const { getByText, getByLabelText, getByRole } = renderSection();
+    const { getByText, getByRole } = renderSection();
     expect(getByText("Your dashboards")).toBeTruthy();
     expect(getByText("Add a dashboard to your home")).toBeTruthy();
     fireEvent.click(getByRole("button", { name: "Add dashboard" }));
-    await waitFor(() => getByLabelText("Database"));
-    fireEvent.click(getByLabelText("Database"));
-    fireEvent.click(getByLabelText("API"));
+    await pickDashboard("Database");
+    await pickDashboard("API");
     fireEvent.click(getByRole("button", { name: "Pin 2 dashboards" }));
     await waitFor(() =>
       expect(pinCalls()).toEqual([["setMyHomePins", { dashboardIds: ["b", "a"] }]]),
@@ -172,13 +181,12 @@ describe("PinnedDashboardsSection", () => {
       "dashboards.getHomePins": { source: "global", dashboards: [api], globalDashboards: [api] },
       "dashboards.listDashboards": { dashboards: [api, db] },
     });
-    const { getByRole, getByLabelText } = renderSection();
+    const { getByRole } = renderSection();
     fireEvent.click(getByRole("button", { name: "Pin for everyone…" }));
     await waitFor(() => getByRole("button", { name: "Add dashboards" }));
     fireEvent.click(getByRole("button", { name: "Remove" }));
     fireEvent.click(getByRole("button", { name: "Add dashboards" }));
-    await waitFor(() => getByLabelText("Database"));
-    fireEvent.click(getByLabelText("Database"));
+    await pickDashboard("Database");
     fireEvent.click(getByRole("button", { name: "Pin dashboard" }));
     await waitFor(() => getByRole("button", { name: "Save" }));
     fireEvent.click(getByRole("button", { name: "Save" }));

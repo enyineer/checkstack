@@ -44,7 +44,7 @@ const ext = extensionScope(pluginMetadata);
  * NOTE: the Settings tab now embeds the telemetry `StreamSourcesSection`
  * (signal "traces"), so telemetry sources can bind a trace stream. The
  * healthcheck strategy picker is wired below via the
- * `HealthCheckConfigOptionsResolverSlot` fill (stream / service / operation
+ * `OptionsResolverSlot` (`@checkstack/frontend-api`) contributions (stream / service / operation
  * dropdown resolvers for the `tracestream` strategy's config + collector forms).
  */
 export default createFrontendPlugin({

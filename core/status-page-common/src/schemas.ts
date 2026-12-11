@@ -97,7 +97,7 @@ export const StatusPageLayoutInputSchema = z
   .max(100)
   .superRefine(rejectDuplicateBlockIds);
 
-/** Slug: lowercase, url-safe; the public page lives at /status/<slug>. */
+/** Slug: lowercase, url-safe; the public page lives at /statuspage/view/<slug>. */
 export const StatusPageSlugSchema = z
   .string()
   .trim()
@@ -193,7 +193,7 @@ export const StatusPageSchema = z.object({
   publishedLayout: StatusPageLayoutSchema.nullable(),
   published: z.boolean(),
   publishedAt: z.string().nullable(),
-  /** Custom domain config, or null when the page is served only at /status/<slug>. */
+  /** Custom domain config, or null when the page is served only at /statuspage/view/<slug>. */
   customDomain: CustomDomainInfoSchema.nullable(),
   /** Per-page opt-in for anonymous email subscriptions (default off). */
   emailSubscriptionsEnabled: z.boolean(),

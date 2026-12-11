@@ -125,17 +125,40 @@ export const AssignmentSettingsSectionSlot =
 // =============================================================================
 
 /**
+ * Whether a diagram extension of `pluginId` (optionally narrowed to one of its
+ * strategies) applies to a check whose strategy is `ctxStrategyId`.
+ *
+ * A check's `strategyId` is QUALIFIED by the owning plugin
+ * (`<pluginId>.<strategy id>`, e.g. `healthcheck-http.http`), so comparing it
+ * with the bare plugin id never matches.
+ */
+export function diagramMatchesStrategy({
+  ctxStrategyId,
+  pluginId,
+  strategyId,
+}: {
+  ctxStrategyId: string;
+  pluginId: string;
+  strategyId?: string;
+}): boolean {
+  if (strategyId !== undefined) return ctxStrategyId === `${pluginId}.${strategyId}`;
+  return ctxStrategyId.startsWith(`${pluginId}.`);
+}
+
+/**
  * Factory that creates a pre-typed diagram extension helper for a strategy.
- * Strategies call this once in their common package to get a typed helper.
+ * Strategies call this once in their FRONTEND package to get a typed helper.
+ * The diagram renders only for checks of the plugin's strategies; pass
+ * `strategyId` (the strategy's unqualified id) when the plugin owns several
+ * strategies and the diagram fits only one.
  *
  * @example
  * ```tsx
- * // In @checkstack/healthcheck-http-common
- * export const createHttpDiagramExtension = createDiagramExtensionFactory<
- *   HttpAggregatedResult
- * >(httpCheckMetadata);
- *
  * // In @checkstack/healthcheck-http-frontend
+ * const createHttpDiagramExtension = createDiagramExtensionFactory<
+ *   HttpAggregatedResult
+ * >(pluginMetadata, "http");
+ *
  * createHttpDiagramExtension({
  *   id: "http-check.response-chart",
  *   component: HttpAggregatedChart,
@@ -144,6 +167,7 @@ export const AssignmentSettingsSectionSlot =
  */
 export function createDiagramExtensionFactory<TAggregatedResult = unknown>(
   strategyMetadata: PluginMetadata,
+  strategyId?: string,
 ) {
   return function createDiagramExtension(options: {
     id: string;
@@ -155,8 +179,13 @@ export function createDiagramExtensionFactory<TAggregatedResult = unknown>(
     return createSlotExtension(HealthCheckDiagramSlot, {
       id: options.id,
       component: (ctx: HealthCheckDiagramSlotContext) => {
-        // Only render for matching strategy
-        if (ctx.strategyId !== strategyMetadata.pluginId) {
+        if (
+          !diagramMatchesStrategy({
+            ctxStrategyId: ctx.strategyId,
+            pluginId: strategyMetadata.pluginId,
+            strategyId,
+          })
+        ) {
           return;
         }
 

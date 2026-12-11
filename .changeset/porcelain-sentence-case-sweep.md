@@ -37,7 +37,7 @@
 "@checkstack/theme-frontend": minor
 "@checkstack/tracestream-backend": minor
 "@checkstack/tracestream-frontend": minor
-"@checkstack/ui": minor
+"@checkstack/ui": major
 "@checkstack/ai-backend": patch
 ---
 

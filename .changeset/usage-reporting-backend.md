@@ -10,8 +10,8 @@
 "@checkstack/backend-api": minor
 "@checkstack/backend": minor
 "@checkstack/common": patch
-"@checkstack/usage-reporting-backend": major
-"@checkstack/usage-reporting-common": major
+"@checkstack/usage-reporting-backend": minor
+"@checkstack/usage-reporting-common": minor
 ---
 
 Contribute opt-in usage reporting metrics (bucketed sizes, health checks by strategy, incidents opened, automation runs, AI tool calls by tool name) through `usageMetricsExtensionPoint`. `backend-api` gains `coreServices.platformInfo` and an unhandled-error listener the backend notifies on genuine 500s; the backend registers the platform info service. Everything is inert unless a platform admin opts in.

@@ -1,13 +1,13 @@
 ---
 "@checkstack/telemetry-common": minor
 "@checkstack/telemetry-frontend": minor
-"@checkstack/logstream-common": minor
+"@checkstack/logstream-common": major
 "@checkstack/logstream-backend": minor
 "@checkstack/logstream-frontend": minor
-"@checkstack/metricstream-common": minor
+"@checkstack/metricstream-common": major
 "@checkstack/metricstream-backend": minor
 "@checkstack/metricstream-frontend": minor
-"@checkstack/tracestream-common": minor
+"@checkstack/tracestream-common": major
 "@checkstack/tracestream-backend": minor
 "@checkstack/tracestream-frontend": minor
 "@checkstack/catalog-frontend": minor

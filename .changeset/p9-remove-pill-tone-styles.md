@@ -1,5 +1,5 @@
 ---
-"@checkstack/ui": minor
+"@checkstack/ui": major
 "@checkstack/ai-frontend": patch
 "@checkstack/anomaly-frontend": patch
 "@checkstack/automation-frontend": patch

@@ -77,6 +77,9 @@ function TypeChip({
   );
 }
 
+/** DOM id of the quick start's system picker (its label points at it). */
+const QUICK_START_SYSTEM_ID = "quick-start-system";
+
 export interface QuickStartBodyProps {
   choices: ReadonlyArray<QuickStartChoice>;
   loading: boolean;
@@ -90,8 +93,12 @@ export interface QuickStartBodyProps {
   itemValues: Record<string, unknown>;
   onStrategyValuesChange: (values: Record<string, unknown>) => void;
   onItemValuesChange: (values: Record<string, unknown>) => void;
-  /** The system picker (a caller-scoped resource picker in the app). */
-  systemPicker: ReactNode;
+  /**
+   * Renders the system picker (a caller-scoped resource picker in the app).
+   * It must give its control the `id` it receives: the "System" label points
+   * at it.
+   */
+  systemPicker: (props: { id: string }) => ReactNode;
   /** Problems to show (after a "Create and start" attempt). */
   problems: ReadonlyArray<QuickStartProblem>;
 }
@@ -170,8 +177,8 @@ export function QuickStartBody({
 
       {choice && (
         <div className="space-y-2">
-          <Label htmlFor="quick-start-system">System (optional)</Label>
-          {systemPicker}
+          <Label htmlFor={QUICK_START_SYSTEM_ID}>System (optional)</Label>
+          {systemPicker({ id: QUICK_START_SYSTEM_ID })}
           <p className="text-sm text-muted-foreground">
             The check runs on the systems it is assigned to. You can add more
             in the editor.
@@ -180,14 +187,18 @@ export function QuickStartBody({
       )}
 
       {problems.length > 0 && (
-        <ul className="space-y-1 text-sm text-destructive" role="alert">
-          {problems.map((problem) => (
-            <li key={`${problem.part}:${problem.path}`}>
-              {problem.path ? `${problem.path}: ` : ""}
-              {problem.message}
-            </li>
-          ))}
-        </ul>
+        // The alert wraps the list: `role` on the <ul> itself would replace its
+        // list role and orphan the <li> items.
+        <div role="alert">
+          <ul className="space-y-1 text-sm text-destructive">
+            {problems.map((problem) => (
+              <li key={`${problem.part}:${problem.path}`}>
+                {problem.path ? `${problem.path}: ` : ""}
+                {problem.message}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
@@ -321,16 +332,16 @@ export function FirstCheckWizard({ open, onOpenChange }: FirstCheckWizardProps) 
           itemValues={itemValues}
           onStrategyValuesChange={setStrategyValues}
           onItemValuesChange={setItemValues}
-          systemPicker={
+          systemPicker={({ id }) => (
             <ScopedResourcePicker
-              id="quick-start-system"
+              id={id}
               resourceType={catalogResourceTypes.system}
               action="manage"
               noun="system"
               value={systemId}
               onChange={setSystemId}
             />
-          }
+          )}
           problems={attempted ? problems : []}
         />
 

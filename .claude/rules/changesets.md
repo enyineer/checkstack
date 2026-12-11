@@ -41,3 +41,10 @@ working. Deprecating a procedure is a minor bump.
 
 Other bumps: bug fixes and performance work are patch; new features and
 additive API changes are minor.
+
+## Checks
+
+- `bun run check:changesets` (`scripts/check-changesets.logic.ts`): a
+  `BREAKING CHANGES:` heading requires a major bump of that package and a major
+  bump requires the heading; the heading spelling is enforced; a changeset may
+  never name `@checkstack/sdk`.

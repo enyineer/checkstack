@@ -1,26 +1,26 @@
 ---
-"@checkstack/auth-github-backend": minor
-"@checkstack/auth-ldap-backend": minor
-"@checkstack/auth-saml-backend": minor
-"@checkstack/integration-jira-backend": minor
-"@checkstack/integration-script-backend": minor
-"@checkstack/integration-teams-backend": minor
-"@checkstack/integration-webex-backend": minor
-"@checkstack/integration-webhook-backend": minor
-"@checkstack/notification-backstage-backend": minor
-"@checkstack/notification-discord-backend": minor
-"@checkstack/notification-gotify-backend": minor
-"@checkstack/notification-pushover-backend": minor
-"@checkstack/notification-slack-backend": minor
-"@checkstack/notification-smtp-backend": minor
-"@checkstack/notification-teams-backend": minor
-"@checkstack/notification-telegram-backend": minor
-"@checkstack/notification-webex-backend": minor
-"@checkstack/notification-webhook-backend": minor
-"@checkstack/queue-bullmq-backend": minor
-"@checkstack/queue-memory-backend": minor
-"@checkstack/cache-memory-backend": minor
-"@checkstack/cache-redis-backend": minor
+"@checkstack/auth-github-backend": major
+"@checkstack/auth-ldap-backend": major
+"@checkstack/auth-saml-backend": major
+"@checkstack/integration-jira-backend": major
+"@checkstack/integration-script-backend": major
+"@checkstack/integration-teams-backend": major
+"@checkstack/integration-webex-backend": major
+"@checkstack/integration-webhook-backend": major
+"@checkstack/notification-backstage-backend": major
+"@checkstack/notification-discord-backend": major
+"@checkstack/notification-gotify-backend": major
+"@checkstack/notification-pushover-backend": major
+"@checkstack/notification-slack-backend": major
+"@checkstack/notification-smtp-backend": major
+"@checkstack/notification-teams-backend": major
+"@checkstack/notification-telegram-backend": major
+"@checkstack/notification-webex-backend": major
+"@checkstack/notification-webhook-backend": major
+"@checkstack/queue-bullmq-backend": major
+"@checkstack/queue-memory-backend": major
+"@checkstack/cache-memory-backend": major
+"@checkstack/cache-redis-backend": major
 ---
 
 1.0 API sweep for the provider and strategy plugins (auth, integration, notification, queue, cache): every config schema now has bounded strings, arrays and numbers (`.max`, `.int()`, port and timeout ranges), so API callers, GitOps and AI agents get a validated, documented contract. Secret fields keep working (the registry metadata survives the bounds). Limits are deliberately loose so real stored configs stay valid.

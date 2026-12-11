@@ -392,7 +392,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         )}
         {showDropdown && (
           <Select value={selectedType} onValueChange={handleTypeChange}>
-            <SelectTrigger className="w-[130px] h-8 text-xs">
+            <SelectTrigger className="w-[130px] h-8 text-xs" aria-label={`${label} format`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -1,6 +1,6 @@
 ---
-"@checkstack/auth-frontend": minor
-"@checkstack/ai-frontend": minor
+"@checkstack/auth-frontend": major
+"@checkstack/ai-frontend": major
 "@checkstack/automation-frontend": minor
 "@checkstack/automation-common": minor
 "@checkstack/status-page-frontend": minor
@@ -16,4 +16,7 @@ Platform frontends no longer depend on `@checkstack/catalog-common`. Following t
 - `catalog-frontend` now fills its own `CatalogSystemActionsSlot`, `CatalogSystemBulkActionsSlot` and `SystemMetaSlot` with auth's `ScopeToTeamAction`, `BulkScopeToTeamAction` and `ResourceManagedBy`.
 
 BREAKING CHANGES:
-- `auth-frontend` and `ai-frontend` no longer contribute to the catalog's system slots (the slot extension ids changed from `auth.catalog.*` / `ai.system-meta.memories` to `catalog.*`), and the status-page builder and the automation `state` condition picker show no catalog data unless a plugin contributes it through the new slot / resolver name. Installs that load `catalog-frontend` need no change.
+- `@checkstack/auth-frontend` and `@checkstack/ai-frontend` no longer contribute to the catalog's system slots: the slot extension ids changed from `auth.catalog.*` / `ai.system-meta.memories` to `catalog.*`. Look the extensions up by the new ids; installs that load `catalog-frontend` need no change.
+- `@checkstack/ai-frontend`: the "Assistant Memories" button takes `systemId` / `systemName` instead of a catalog `System`. Pass the two fields.
+
+The status-page builder and the automation `state` condition picker show no catalog data unless a plugin contributes it through the new slot / resolver name (`catalog-frontend` does).

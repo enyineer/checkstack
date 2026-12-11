@@ -14,5 +14,5 @@ Porcelain app mark and live worst-status favicon.
 - `@checkstack/status-page-frontend`: public status pages without a custom logo show the overall status in the favicon.
 - `@checkstack/about-frontend`: the About hero uses `AppMark`.
 
-BREAKING CHANGES:
+Upgrade notes (not a breaking change to any package API):
 - the favicon and document title now change while the app is open when a system is degraded, down or in maintenance.

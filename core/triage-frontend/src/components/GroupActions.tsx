@@ -75,9 +75,11 @@ export const SnoozeMenu: React.FC<{
   const [open, setOpen] = useState(false);
   const snooze = client.snoozeSystem.useGatedMutation({
     toast: { fail: "Could not snooze" },
+    gateInput: { systemId },
   });
   const unsnooze = client.unsnoozeSystem.useGatedMutation({
     toast: { fail: "Could not end the snooze" },
+    gateInput: { systemId },
   });
 
   if (!isAuthenticated) return null;

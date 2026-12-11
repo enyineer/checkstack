@@ -32,6 +32,7 @@ import type { TriggerRegistry } from "./trigger-registry";
 import { collectOutcomeConditionIssues } from "./outcomes/outcome-condition-validation";
 import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
 import { collectOutcomeTriggerIssues } from "./outcomes/outcome-trigger-validation";
+import { collectTriggerEventIdAliasIssues } from "./migration/trigger-event-id-alias";
 
 export interface DefinitionIssue {
   path: Array<string | number>;
@@ -94,7 +95,9 @@ export async function collectDefinitionIssues(
     }));
   }
 
-  const issues: DefinitionIssue[] = [];
+  // The removed `trigger.eventId` scope alias (GitOps rewrites it on import;
+  // an interactive / API / AI author is told to write `trigger.event`).
+  const issues: DefinitionIssue[] = collectTriggerEventIdAliasIssues(parsed.data);
   await validateTriggers(parsed.data, deps, issues);
   // Outcome conditions: outcome id, target dimensions, `for`, params
   // (outcome-condition-validation.ts).

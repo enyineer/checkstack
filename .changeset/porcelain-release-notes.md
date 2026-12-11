@@ -1,5 +1,5 @@
 ---
-"@checkstack/frontend": minor
+"@checkstack/frontend": major
 ---
 
 Porcelain redesign: Checkstack has a new look and a new navigation.

@@ -330,6 +330,11 @@ export const GetMyTasksInputSchema = z
 
 export const GetMyTasksOutputSchema = z.object({
   tasks: z.array(TriageTaskSchema),
+  /**
+   * Number of tasks per system id (tasks without a system are not counted).
+   * Keyed by system so the contract can strip systems the caller cannot read.
+   */
+  systemTaskCounts: z.record(z.string(), z.number().int().min(0)),
   checkedSources: z.array(z.string()),
   inaccessibleSources: z.array(z.string()),
   failedSources: z.array(z.string()),

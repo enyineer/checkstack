@@ -1,19 +1,19 @@
 ---
-"@checkstack/catalog-common": minor
+"@checkstack/catalog-common": major
 "@checkstack/catalog-backend": minor
 "@checkstack/catalog-frontend": minor
-"@checkstack/dependency-common": minor
+"@checkstack/dependency-common": major
 "@checkstack/dependency-backend": minor
 "@checkstack/dependency-frontend": minor
-"@checkstack/triage-common": minor
-"@checkstack/triage-backend": minor
-"@checkstack/dashboards-common": minor
+"@checkstack/triage-common": major
+"@checkstack/triage-backend": major
+"@checkstack/dashboards-common": major
 "@checkstack/dashboards-backend": minor
 "@checkstack/dashboards-frontend": minor
 "@checkstack/navigation-common": minor
-"@checkstack/command-common": minor
+"@checkstack/command-common": major
 "@checkstack/command-backend": minor
-"@checkstack/tips-common": minor
+"@checkstack/tips-common": major
 "@checkstack/theme-common": minor
 "@checkstack/anomaly-frontend": patch
 "@checkstack/healthcheck-backend": patch

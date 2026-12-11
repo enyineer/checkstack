@@ -1,5 +1,5 @@
 ---
-"@checkstack/gitops-common": minor
+"@checkstack/gitops-common": major
 "@checkstack/gitops-backend": minor
 "@checkstack/gitops-frontend": minor
 "@checkstack/api-docs-common": minor

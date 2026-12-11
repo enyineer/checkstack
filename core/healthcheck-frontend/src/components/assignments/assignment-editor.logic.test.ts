@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import {
   clampRecoverySeconds,
   describeAutomaticRecovery,
+  pickedIds,
   runCountError,
+  satellitePickerName,
   thresholdCountsValid,
 } from "./assignment-editor.logic";
 
@@ -49,5 +51,25 @@ describe("recovery time helpers", () => {
     expect(describeAutomaticRecovery({ intervalSeconds: 30 }).seconds).toBe(120);
     expect(describeAutomaticRecovery({ intervalSeconds: 300 }).seconds).toBe(600);
     expect(describeAutomaticRecovery({ intervalSeconds: 3600 }).seconds).toBe(1800);
+  });
+});
+
+describe("pickedIds", () => {
+  it("turns a picker value into an id list", () => {
+    expect(pickedIds(undefined)).toEqual([]);
+    expect(pickedIds("a")).toEqual(["a"]);
+    expect(pickedIds(["a", "b"])).toEqual(["a", "b"]);
+  });
+});
+
+describe("satellitePickerName", () => {
+  it("shows the region and an offline marker", () => {
+    expect(satellitePickerName({ name: "eu-1" })).toBe("eu-1");
+    expect(satellitePickerName({ name: "eu-1", region: "Frankfurt", status: "online" })).toBe(
+      "eu-1 (Frankfurt)",
+    );
+    expect(satellitePickerName({ name: "eu-1", region: "Frankfurt", status: "offline" })).toBe(
+      "eu-1 (Frankfurt, offline)",
+    );
   });
 });

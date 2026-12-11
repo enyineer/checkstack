@@ -65,7 +65,7 @@ const CHECKS = [
     label: "Storybook",
     jobs: ["storybook"],
     artifact: "storybook-output",
-    fix: "Reproduce with `bun run playwright:install`, then in `core/ui`: `bun run storybook:build && bun run storybook:test` (`-- --filter=<story-id-part>` narrows it). A render error means the story throws; an accessibility violation names the axe rule. When a baselined story became clean, remove it from `core/ui/.storybook/a11y-baseline.json`.",
+    fix: "Reproduce with `bun run playwright:install`, then in `core/ui`: `bun run storybook:build && bun run storybook:test` (`-- --filter=<story-id-part>` narrows it). A render error means the story throws; an accessibility violation names the axe rule.",
   },
   {
     label: "Integration",

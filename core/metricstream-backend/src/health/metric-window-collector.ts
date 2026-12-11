@@ -83,7 +83,7 @@ import { combineWindowAggregates } from "../storage/buckets";
 import { METRIC_WINDOW_COLLECTOR_ID } from "./constants";
 
 // ============================================================================
-// CONFIG (annotated equivalent of the frozen MetricWindowCollectorConfigSchema)
+// CONFIG (annotated equivalent of MetricWindowCollectorConfigSchema)
 // ============================================================================
 
 /**

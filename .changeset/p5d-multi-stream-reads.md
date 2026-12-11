@@ -18,5 +18,5 @@ Authorization is handler-enforced: `authorizeStreamScope` / `decideStreamReadSco
 
 State and scale: the reads are stateless queries over the plugins' existing Postgres tables; nothing is cached or held per pod, so every pod returns the same answer. Log search uses the existing `log_events_stream_ts_idx` index (no migration).
 
-BREAKING CHANGES:
+Upgrade notes (not a breaking change to any package API):
 - `LogstreamService`, `MetricstreamService` and `TracestreamService` gain the multi-stream methods, and the tracestream storage port gains `searchSummariesInStreams`; custom implementations or test doubles of these interfaces must add them.

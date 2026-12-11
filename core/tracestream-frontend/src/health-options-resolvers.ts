@@ -77,7 +77,7 @@ export function readCollectorServiceName(
 /**
  * Build the trace-stream editor dropdown resolvers from the health-check
  * editor's generic context. Contributed to
- * `HealthCheckConfigOptionsResolverSlot`; see `tracestream-common`'s
+ * `OptionsResolverSlot`; see `tracestream-common`'s
  * resolver-name constants for the annotation contract.
  *
  * - `tracestreamStreamId` lists every stream the caller can pick (the

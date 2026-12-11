@@ -1,12 +1,12 @@
 ---
-"@checkstack/telemetry-common": minor
-"@checkstack/telemetry-backend": minor
-"@checkstack/logstream-common": minor
-"@checkstack/metricstream-common": minor
+"@checkstack/telemetry-common": major
+"@checkstack/telemetry-backend": major
+"@checkstack/logstream-common": major
+"@checkstack/metricstream-common": major
 "@checkstack/metricstream-backend": minor
-"@checkstack/tracestream-common": minor
+"@checkstack/tracestream-common": major
 "@checkstack/tracestream-backend": minor
-"@checkstack/ingest-utils": minor
+"@checkstack/ingest-utils": major
 "@checkstack/otlp-wire": minor
 "@checkstack/k8s-events-common": minor
 "@checkstack/satellite": patch

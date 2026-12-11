@@ -574,7 +574,7 @@ export type ListStreamSummariesResult = z.infer<
 >;
 
 // =============================================================================
-// HEALTH-CHECK CONFIG SCHEMAS (FROZEN shapes for C2/C3)
+// HEALTH-CHECK CONFIG SCHEMAS
 // =============================================================================
 
 /**
@@ -776,8 +776,8 @@ export function collectRatioTypeIssues({
 }
 
 /**
- * The PARSED shape of the single `metric-window` COLLECTOR config - FROZEN for
- * the C-phase agents. The backend builds the ANNOTATED equivalent:
+ * The PARSED shape of the single `metric-window` COLLECTOR config. The backend
+ * builds the ANNOTATED equivalent:
  *
  * - `metricName`: a searchable dropdown (`x-options-resolver:
  *   metricstreamMetricName`, `x-searchable: true`).

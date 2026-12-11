@@ -1,5 +1,5 @@
 ---
-"@checkstack/queue-common": minor
+"@checkstack/queue-common": major
 ---
 
 Breaking-change audit for `@checkstack/queue-common` routes.

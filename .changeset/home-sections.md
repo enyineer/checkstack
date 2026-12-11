@@ -1,5 +1,5 @@
 ---
-"@checkstack/frontend-api": minor
+"@checkstack/frontend-api": major
 "@checkstack/frontend": minor
 "@checkstack/announcement-frontend": patch
 "@checkstack/announcement-common": patch

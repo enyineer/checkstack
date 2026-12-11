@@ -1,5 +1,5 @@
 ---
-"@checkstack/incident-common": minor
+"@checkstack/incident-common": major
 "@checkstack/incident-backend": minor
 "@checkstack/incident-frontend": minor
 "@checkstack/healthcheck-frontend": minor

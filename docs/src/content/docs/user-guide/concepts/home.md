@@ -5,7 +5,7 @@ description: Home lists what needs attention right now in one table, a row per s
 
 Home (`/`, titled **Needs attention**) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first. Systems that are fine fold into a single line at the bottom.
 
-You see the list when your role has **View issues**, or when one of your teams has a role on at least one system. In the second case the list (and the system page header, the Systems list and the Home badge) covers only the systems your teams have a role on. The strip of your tasks needs **View issues**.
+You see the list when your role has **View issues**, or when one of your teams has a role on at least one system. In the second case the list (and the system page header, the Systems list and the Home badge) covers only the systems your teams have a role on. The same applies to the strip of your tasks, the wall screen and snooze: with only a team role they cover the systems your teams have a role on.
 
 ## Reading the list
 

@@ -1,9 +1,9 @@
 ---
 "@checkstack/healthcheck-frontend": minor
 "@checkstack/slo-frontend": minor
-"@checkstack/incident-common": minor
+"@checkstack/incident-common": major
 "@checkstack/incident-frontend": minor
-"@checkstack/maintenance-common": minor
+"@checkstack/maintenance-common": major
 "@checkstack/maintenance-frontend": minor
 "@checkstack/anomaly-frontend": minor
 "@checkstack/dependency-frontend": minor

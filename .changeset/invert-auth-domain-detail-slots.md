@@ -1,5 +1,5 @@
 ---
-"@checkstack/auth-frontend": minor
+"@checkstack/auth-frontend": major
 "@checkstack/incident-frontend": minor
 "@checkstack/maintenance-frontend": minor
 "@checkstack/healthcheck-frontend": minor

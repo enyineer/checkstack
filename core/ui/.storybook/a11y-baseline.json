@@ -1,4 +1,0 @@
-{
-  "$comment": "Stories (key = story id, ':dark' suffix for the dark theme) with axe violations that predate the Storybook a11y guard, and the rule ids they may still violate. Only remove entries; regenerate with `bun run storybook:test -- --update-baseline`.",
-  "stories": {}
-}

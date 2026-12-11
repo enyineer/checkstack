@@ -157,6 +157,35 @@ describe("collectDefinitionIssues", () => {
     expect(issues).toEqual([]);
   });
 
+  it("rejects the removed trigger.eventId alias with its path and the fix", async () => {
+    const def = baseDefinition({
+      conditions: ['trigger.eventId == "test.fired"'],
+      actions: [
+        {
+          action: "test.log",
+          config: { message: "{{ trigger['eventId'] }}", level: "info" },
+          enabled: true,
+          continue_on_error: false,
+        },
+      ],
+    });
+    const issues = await collectDefinitionIssues(def, makeDeps());
+    const aliasIssues = issues.filter((i) => i.message.includes("trigger.eventId"));
+    expect(aliasIssues.map((i) => i.path.join("."))).toEqual([
+      "conditions.0",
+      "actions.0.config.message",
+    ]);
+    expect(aliasIssues[0]?.message).toContain('Use "trigger.event"');
+  });
+
+  it("accepts trigger.event and look-alike keys", async () => {
+    const def = baseDefinition({
+      conditions: ['trigger.event == "test.fired" && mytrigger.eventId != trigger.eventIds'],
+    });
+    const issues = await collectDefinitionIssues(def, makeDeps());
+    expect(issues.filter((i) => i.message.includes("trigger.eventId"))).toEqual([]);
+  });
+
   it("flags an invalid enum value in a provider action config", async () => {
     const def = baseDefinition({
       actions: [

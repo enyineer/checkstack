@@ -1,5 +1,5 @@
 ---
-"@checkstack/common": minor
+"@checkstack/common": major
 "@checkstack/backend-api": minor
 ---
 
@@ -7,5 +7,5 @@ Team roles gain Responder (read and operate) between Viewer and Editor, and Owne
 
 `@checkstack/backend-api` adds the inheritance extension point `resourceResolverRegistry.inheritance` (`ResourceInheritanceRegistry`, `ResourceInheritanceEdge`): a domain plugin registers `{ childType, parentType, kind, parentsOf, childrenOf }` so its type follows a team's role on its systems, and calls `linksChanged` after link changes. `AuthService.check`, `listAccessibleObjectIds` and `hasAnyTypeGrant` accept `operate`.
 
-BREAKING CHANGES (type level only):
-- `TeamAccessAction` gains `operate`. Code that switched exhaustively over `"read" | "manage"` must handle it.
+BREAKING CHANGES:
+- Type level only: `TeamAccessAction` gains `operate`. Code that switched exhaustively over `"read" | "manage"` must handle it.

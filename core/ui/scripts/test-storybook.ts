@@ -5,19 +5,15 @@
  *
  * Serves `storybook-static/` on a free local port, opens each story's iframe in
  * Chromium (Playwright), waits for Storybook's render event (a story that throws
- * fails), then runs axe-core (WCAG 2.x A/AA) on `#storybook-root`. Results are
- * compared with `.storybook/a11y-baseline.json` (see storybook-a11y.logic.ts).
- *
- * Per-story switches (the same parameter the a11y addon panel reads):
- *   parameters: { a11y: { test: "off" } }   // skip the axe check
- *   parameters: { a11y: { test: "todo" } }  // report, never fail
+ * fails), then runs axe-core (WCAG 2.x A/AA) on `#storybook-root`. Any
+ * violation fails; there is no baseline and no per-story opt-out (see
+ * storybook-a11y.logic.ts).
  *
  * Usage (from core/ui; build first with `bun run storybook:build`, Chromium from
  * `bun run playwright:install` at the repo root):
  *   bun run storybook:test
  *   bun run storybook:test -- --themes=light          # one theme only
  *   bun run storybook:test -- --filter=components-     # story ids containing a string
- *   bun run storybook:test -- --update-baseline       # rewrite the baseline (reviewed!)
  */
 
 import { existsSync } from "node:fs";
@@ -27,22 +23,18 @@ import { chromium, type BrowserContext } from "@playwright/test";
 import {
   A11Y_THEMES,
   AXE_WCAG_TAGS,
-  a11yBaselineSchema,
-  baselineKey,
-  buildBaseline,
   evaluateStory,
   formatSummary,
   isFailure,
   selectStories,
   storybookIndexSchema,
-  type A11yMode,
+  storyKey,
   type A11yTheme,
   type StoryOutcome,
 } from "./storybook-a11y.logic.ts";
 
 const uiRoot = path.resolve(import.meta.dirname, "..");
 const staticDir = path.join(uiRoot, "storybook-static");
-const baselinePath = path.join(uiRoot, ".storybook", "a11y-baseline.json");
 const RENDER_TIMEOUT_MS = 20_000;
 
 function argValue(name: string): string | undefined {
@@ -140,18 +132,16 @@ async function checkStory({
   baseUrl,
   storyId,
   theme,
-  baseline,
   settleMs,
 }: {
   context: BrowserContext;
   baseUrl: string;
   storyId: string;
   theme: A11yTheme;
-  baseline: ReturnType<typeof a11yBaselineSchema.parse>;
   /** Extra wait before axe runs; raised on the retry of a failing story. */
   settleMs: number;
 }): Promise<StoryResult> {
-  const key = baselineKey({ storyId, theme });
+  const key = storyKey({ storyId, theme });
   const page = await context.newPage();
   try {
     const url = `${baseUrl}/iframe.html?id=${encodeURIComponent(storyId)}&viewMode=story&globals=theme:${theme}`;
@@ -171,35 +161,9 @@ async function checkStory({
       return {
         key,
         outcome: evaluateStory({
-          key,
-          mode: "error",
           violationIds: [],
-          baseline,
           renderError: render.error ?? "unknown render error",
         }),
-        violations: [],
-      };
-    }
-
-    const mode = await page.evaluate(async (id): Promise<string | undefined> => {
-      type Preview = {
-        storyStoreValue?: {
-          loadStory: (input: { storyId: string }) => Promise<{
-            parameters?: { a11y?: { test?: string } };
-          }>;
-        };
-      };
-      const preview = (globalThis as typeof globalThis & { __STORYBOOK_PREVIEW__?: Preview })
-        .__STORYBOOK_PREVIEW__;
-      const story = await preview?.storyStoreValue?.loadStory({ storyId: id });
-      return story?.parameters?.a11y?.test;
-    }, storyId);
-    const a11yMode: A11yMode =
-      mode === "off" || mode === "todo" ? mode : "error";
-    if (a11yMode === "off") {
-      return {
-        key,
-        outcome: evaluateStory({ key, mode: "off", violationIds: [], baseline }),
         violations: [],
       };
     }
@@ -230,10 +194,7 @@ async function checkStory({
     return {
       key,
       outcome: evaluateStory({
-        key,
-        mode: a11yMode,
         violationIds: violations.map((violation) => violation.id),
-        baseline,
       }),
       violations,
     };
@@ -243,10 +204,7 @@ async function checkStory({
     return {
       key,
       outcome: evaluateStory({
-        key,
-        mode: "error",
         violationIds: [],
-        baseline,
         renderError: String(error),
       }),
       violations: [],
@@ -266,24 +224,9 @@ async function main(): Promise<void> {
   const themes = parseThemes();
   const filter = argValue("filter");
   const workers = Number(argValue("workers") ?? "4");
-  const updateBaseline = process.argv.includes("--update-baseline");
-  if (
-    updateBaseline &&
-    (filter !== undefined || themes.length !== A11Y_THEMES.length)
-  ) {
-    console.error(
-      "--update-baseline rewrites the whole baseline; run it without --filter / --themes.",
-    );
-    process.exit(1);
-  }
 
   const index = storybookIndexSchema.parse(
     await Bun.file(path.join(staticDir, "index.json")).json(),
-  );
-  const baseline = a11yBaselineSchema.parse(
-    (await Bun.file(baselinePath).exists())
-      ? await Bun.file(baselinePath).json()
-      : { stories: {} },
   );
   const storyIds = selectStories({ index }).filter(
     (id) => filter === undefined || id.includes(filter),
@@ -307,7 +250,6 @@ async function main(): Promise<void> {
       let result = await checkStory({
         context,
         baseUrl,
-        baseline,
         settleMs: 150,
         ...job,
       });
@@ -320,7 +262,6 @@ async function main(): Promise<void> {
         result = await checkStory({
           context,
           baseUrl,
-          baseline,
           settleMs: 1500,
           ...job,
         });
@@ -345,24 +286,6 @@ async function main(): Promise<void> {
   }
 
   results.sort((a, b) => a.key.localeCompare(b.key));
-
-  if (updateBaseline) {
-    const document = buildBaseline({
-      results: results.map((result) => ({
-        key: result.key,
-        ruleIds: result.violations.map((violation) => violation.id),
-      })),
-    });
-    await Bun.write(baselinePath, `${JSON.stringify(document, undefined, 2)}\n`);
-    console.log(
-      `Wrote ${path.relative(uiRoot, baselinePath)} (${Object.keys(document.stories).length} entries).`,
-    );
-    const renderErrors = results.filter(
-      (result) => result.outcome.status === "render-error",
-    );
-    if (renderErrors.length > 0) process.exit(1);
-    return;
-  }
 
   const summary = formatSummary({ outcomes: results });
   const failed = results.some((result) => isFailure(result.outcome));

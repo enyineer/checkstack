@@ -2,15 +2,15 @@
 "@checkstack/satellite-backend": minor
 "@checkstack/satellite-common": minor
 "@checkstack/healthcheck-backend": minor
-"@checkstack/automation-backend": minor
-"@checkstack/automation-frontend": minor
+"@checkstack/automation-backend": major
+"@checkstack/automation-frontend": major
 "@checkstack/ai-backend": minor
 "@checkstack/triage-common": minor
 "@checkstack/catalog-common": minor
 "@checkstack/catalog-backend": minor
 "@checkstack/catalog-frontend": minor
-"@checkstack/notification-frontend": minor
-"@checkstack/healthcheck-common": minor
+"@checkstack/notification-frontend": major
+"@checkstack/healthcheck-common": major
 ---
 
 Remove every platform -> domain package dependency and add `bun run check:dependency-direction` (wired into PR checks) so it cannot regress.

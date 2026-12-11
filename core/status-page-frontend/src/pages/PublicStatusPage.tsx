@@ -496,7 +496,7 @@ export const PublicStatusPageView: React.FC<{
 };
 
 /**
- * Route wrapper: the in-app standalone route at `/status/:slug`. Reads the slug
+ * Route wrapper: the in-app standalone route at `/statuspage/view/:slug`. Reads the slug
  * from the URL and renders the shared view.
  */
 export const PublicStatusPage: React.FC = () => {

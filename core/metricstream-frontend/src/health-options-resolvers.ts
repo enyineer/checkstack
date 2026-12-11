@@ -107,7 +107,7 @@ export function readRowLabelKey(
 
 /**
  * Build the metric-stream editor dropdown resolvers from the health-check
- * editor's generic context. Contributed to `HealthCheckConfigOptionsResolverSlot`;
+ * editor's generic context. Contributed to `OptionsResolverSlot`;
  * see `metricstream-common`'s resolver-name constants for the annotation contract.
  *
  * - `metricstreamStreamId` lists every stream the caller can pick

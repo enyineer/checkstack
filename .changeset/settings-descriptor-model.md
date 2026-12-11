@@ -1,6 +1,6 @@
 ---
 "@checkstack/common": minor
-"@checkstack/command-common": minor
+"@checkstack/command-common": major
 "@checkstack/command-backend": minor
 "@checkstack/ai-backend": minor
 ---

@@ -1,13 +1,13 @@
 ---
-"@checkstack/common": minor
-"@checkstack/backend-api": minor
-"@checkstack/frontend-api": minor
-"@checkstack/ui": minor
-"@checkstack/cache-api": minor
-"@checkstack/cache-utils": minor
-"@checkstack/test-utils-backend": minor
+"@checkstack/common": major
+"@checkstack/backend-api": major
+"@checkstack/frontend-api": major
+"@checkstack/ui": major
+"@checkstack/cache-api": major
+"@checkstack/cache-utils": major
+"@checkstack/test-utils-backend": major
 "@checkstack/scripts": minor
-"@checkstack/integration-script-backend": minor
+"@checkstack/integration-script-backend": major
 "create-checkstack-plugin": minor
 "@checkstack/about-frontend": patch
 "@checkstack/ai-frontend": patch
@@ -82,6 +82,7 @@ BREAKING CHANGES:
 - @checkstack/backend-api: `createMockRpcContext` is no longer exported from the package root (which pulled `bun:test` into the production entry point); import it from `@checkstack/test-utils-backend`.
 - @checkstack/backend-api, @checkstack/cache-api, @checkstack/cache-utils, @checkstack/test-utils-backend: `package.json` now has an `exports` map (`.` and `./package.json`, plus `./test-utils` on backend-api); deep imports of internal files are no longer resolvable.
 - @checkstack/common: removed `ChartMetaAnomalyEnabled` (narrow against `ChartMetaAnomalyNumeric | ChartMetaAnomalyCategorical`), `ExtractOperationType`, `InferProcedureMetadata`, `isMentionHref` (use `parseMentionHref`), `assertValidPluginId` and `isStatusKind`.
-- create-checkstack-plugin / @checkstack/scripts: the scaffolded contract renames `getItems` to `listItems` (paginated: `limit` default 50 max 200, `offset`), declares `meta.ai` on every procedure and throws `NOT_FOUND` as an `ORPCError`; the scaffolded frontend drops `title` and the `PageLayout` `icon`. The scaffolded standalone root now pins `@checkstack/eslint-plugin` at `^1.0.0` (was `^0.1.0`).
+
+Scaffold changes (`create-checkstack-plugin` / `@checkstack/scripts`, not breaking for existing plugins): the scaffolded contract renames `getItems` to `listItems` (paginated: `limit` default 50 max 200, `offset`), declares `meta.ai` on every procedure and throws `NOT_FOUND` as an `ORPCError`; the scaffolded frontend drops `title` and the `PageLayout` `icon`. The scaffolded standalone root now pins `@checkstack/eslint-plugin` at `^1.0.0` (was `^0.1.0`).
 
 Also: every exported `@checkstack/ui` component now has a Storybook story (new stories for `CardHeaderRow`, `TableFooter`, `SearchShortcutHint`, `ReferencedItems`, `SystemMultiSelect` and `TemplateInput`) and every story file carries the `autodocs` tag; the backend services guide gains a complete `coreServices` reference.
