@@ -36,6 +36,7 @@ import {
   SheetHeader,
   SheetTitle,
   cn,
+  HoverFlyout,
   focusRing,
   usePerformance,
 } from "@checkstack/ui";
@@ -375,51 +376,45 @@ function RailNavList(): React.ReactElement {
       {roots.map((root) => {
         const active = root.id === activeRoot;
         return (
-          <div key={root.id} className="group relative">
-            <NavLink
-              to={root.landing}
-              end={root.landing === "/"}
-              data-tour={`nav:node:${root.id}`}
-              aria-current={active ? "page" : undefined}
-              aria-haspopup={root.children.length > 0 ? "true" : undefined}
-              className={railItemClass(active)}
-            >
-              <IaNodeIcon node={root.id} />
-              <span className="text-[11px] leading-[14px]">{root.label}</span>
-              <span className="absolute right-3 top-1.5">
-                <NodeBadge node={root.id} mode="rail" />
-              </span>
-            </NavLink>
-            {root.children.length > 0 && (
-              // Flyout: opens on hover or keyboard focus within the item.
-              <div
-                role="menu"
-                aria-label={root.label}
-                className="absolute left-full top-0 z-50 ml-1 hidden min-w-[200px] flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5 shadow-float group-focus-within:flex group-hover:flex"
+          <HoverFlyout
+            key={root.id}
+            label={root.label}
+            heading={root.label}
+            trigger={
+              <NavLink
+                to={root.landing}
+                end={root.landing === "/"}
+                data-tour={`nav:node:${root.id}`}
+                aria-current={active ? "page" : undefined}
+                aria-haspopup={root.children.length > 0 ? "true" : undefined}
+                className={railItemClass(active)}
               >
-                <div className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">
-                  {root.label}
-                </div>
-                {root.children.map((child) => (
-                  <NavLink
-                    key={child.id}
-                    to={child.path}
-                    role="menuitem"
-                    aria-current={child.id === activeChildId ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-[30px] items-center rounded px-2 text-sm",
-                      focusRing,
-                      child.id === activeChildId
-                        ? "bg-selection font-bold"
-                        : "hover:bg-hover",
-                    )}
-                  >
-                    {t(child.nav.label)}
-                  </NavLink>
-                ))}
-              </div>
-            )}
-          </div>
+                <IaNodeIcon node={root.id} />
+                <span className="text-[11px] leading-[14px]">{root.label}</span>
+                <span className="absolute right-3 top-1.5">
+                  <NodeBadge node={root.id} mode="rail" />
+                </span>
+              </NavLink>
+            }
+          >
+            {root.children.map((child) => (
+              <NavLink
+                key={child.id}
+                to={child.path}
+                role="menuitem"
+                aria-current={child.id === activeChildId ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[30px] items-center rounded px-2 text-sm",
+                  focusRing,
+                  child.id === activeChildId
+                    ? "bg-selection font-bold"
+                    : "hover:bg-hover",
+                )}
+              >
+                {t(child.nav.label)}
+              </NavLink>
+            ))}
+          </HoverFlyout>
         );
       })}
     </nav>

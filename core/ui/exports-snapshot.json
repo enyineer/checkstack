@@ -168,6 +168,8 @@
       "HeartbeatStrip": "const",
       "HeartbeatStripProps": "interface",
       "HotLink": "interface",
+      "HoverFlyout": "function",
+      "HoverFlyoutProps": "interface",
       "IDELayout": "const",
       "IDEStatusBar": "const",
       "IDETreeNode": "const",

@@ -36,6 +36,7 @@ export * from "./components/Tooltip";
 export * from "./components/FieldHelp";
 export * from "./components/FieldHelp.logic";
 export * from "./components/Toggle";
+export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
 export * from "./components/InstanceScopeBanner";

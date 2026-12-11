@@ -25,7 +25,13 @@ import {
   type SidebarTopBandContext,
 } from "@checkstack/frontend-api";
 import { NavigationApi, type NavItem } from "@checkstack/navigation-common";
-import { cn, focusRing, usePerformance, useToast } from "@checkstack/ui";
+import {
+  cn,
+  focusRing,
+  HoverFlyout,
+  usePerformance,
+  useToast,
+} from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { useRecent, useRoutes, useStarred } from "../hooks";
 import { hrefForTarget } from "../nav-target.logic";
@@ -317,53 +323,52 @@ export function StarredRecentBand({
 
   if (mode === "rail") {
     return (
-      <div className="group relative">
-        <button
-          type="button"
-          aria-haspopup="true"
-          className={cn(
-            "flex w-[76px] min-h-[52px] flex-col items-center justify-center gap-1 rounded text-foreground hover:bg-hover",
-            focusRing,
-          )}
-        >
-          <Star className="h-4 w-4" aria-hidden />
-          <span className="text-[11px] leading-[14px]">Starred</span>
-        </button>
-        <div
-          role="menu"
-          aria-label="Starred and recent"
-          className="absolute left-full top-0 z-50 ml-1 hidden max-h-[70vh] min-w-[220px] flex-col gap-0.5 overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-float group-focus-within:flex group-hover:flex"
-        >
-          {starredEntries.length > 0 && (
-            <div className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">
-              Starred
-            </div>
-          )}
-          {starredEntries.map(({ item, href }) => (
-            <ItemLink
-              key={item.key}
-              item={item}
-              href={href}
-              compact
-              siblingIds={siblingIds}
-            />
-          ))}
-          {recentEntries.length > 0 && (
-            <div className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
-              Recent
-            </div>
-          )}
-          {recentEntries.slice(0, DOCKED_RECENT * 2).map(({ item, href }) => (
-            <ItemLink
-              key={item.key}
-              item={item}
-              href={href}
-              compact
-              siblingIds={siblingIds}
-            />
-          ))}
-        </div>
-      </div>
+      <HoverFlyout
+        label="Starred and recent"
+        menuClassName="max-h-[70vh] min-w-[220px] overflow-y-auto"
+        trigger={
+          <button
+            type="button"
+            aria-haspopup="true"
+            className={cn(
+              "flex w-[76px] min-h-[52px] flex-col items-center justify-center gap-1 rounded text-foreground hover:bg-hover",
+              focusRing,
+            )}
+          >
+            <Star className="h-4 w-4" aria-hidden />
+            <span className="text-[11px] leading-[14px]">Starred</span>
+          </button>
+        }
+      >
+        {starredEntries.length > 0 && (
+          <div className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">
+            Starred
+          </div>
+        )}
+        {starredEntries.map(({ item, href }) => (
+          <ItemLink
+            key={item.key}
+            item={item}
+            href={href}
+            compact
+            siblingIds={siblingIds}
+          />
+        ))}
+        {recentEntries.length > 0 && (
+          <div className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
+            Recent
+          </div>
+        )}
+        {recentEntries.slice(0, DOCKED_RECENT * 2).map(({ item, href }) => (
+          <ItemLink
+            key={item.key}
+            item={item}
+            href={href}
+            compact
+            siblingIds={siblingIds}
+          />
+        ))}
+      </HoverFlyout>
     );
   }
 
