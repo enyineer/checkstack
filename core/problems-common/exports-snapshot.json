@@ -83,6 +83,7 @@
       "evaluateProblemGate": "function",
       "gateResourceTypes": "function",
       "gateRules": "function",
+      "plainProblemSummary": "function",
       "pluginMetadata": "const",
       "problemHooks": "const",
       "problemRetentionSettings": "const",

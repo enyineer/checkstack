@@ -600,6 +600,7 @@
       "requireDurationLiteral": "function",
       "resolveAiToolPlaceholders": "function",
       "resolveApiVersion": "function",
+      "resolveCallGate": "function",
       "resolveCapabilityClosure": "function",
       "resolveOperationType": "function",
       "resolveOptionalText": "function",
