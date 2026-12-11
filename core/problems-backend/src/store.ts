@@ -16,7 +16,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, type IconName } from "@checkstack/common";
 import {
   ACTIVE_PROBLEM_STATES,
   deriveProblemWindows,
@@ -203,7 +203,7 @@ async function lockKey({ tx, kindId, dedupeKey }: { tx: Tx; kindId: string; dedu
 }
 
 export interface SummaryLabels {
-  labelOf(kindId: string): { label: string; icon: string } | undefined;
+  labelOf(kindId: string): { label: string; icon: IconName } | undefined;
 }
 
 export function rowToSummary({ row, labels }: { row: ProblemRow; labels: SummaryLabels }): ProblemSummary {

@@ -251,6 +251,7 @@ export const RESERVED_MOUNTS = {
     "navigation",
     "notification",
     "pluginmanager",
+    "problems",
     "queue",
     "satellite",
     "script-packages",

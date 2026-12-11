@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AccessRule, PluginMetadata, ResourceType } from "@checkstack/common";
+import type { AccessRule, IconName, PluginMetadata, ResourceType } from "@checkstack/common";
 
 /**
  * Who may read a problem of a kind, declared by the kind (never by the
@@ -55,7 +55,7 @@ export interface ProblemKindInput<TKey extends ProblemKey, TEvidence extends Pro
   /** One sentence: what this kind of problem means. */
   description: string;
   /** Lucide icon name. */
-  icon: string;
+  icon: IconName;
   /** Identity of one problem thread. Must include every dimension (system, environment, ...). */
   key: z.ZodType<TKey>;
   /** What the source knew when the problem opened / closed. */
@@ -99,7 +99,7 @@ export interface ProblemKind<TKey extends ProblemKey, TEvidence extends ProblemE
   readonly localId: string;
   readonly label: string;
   readonly description: string;
-  readonly icon: string;
+  readonly icon: IconName;
   readonly key: z.ZodType<TKey>;
   readonly evidence: z.ZodType<TEvidence>;
   readonly gate: ProblemGate;
@@ -202,7 +202,7 @@ export interface ErasedProblemKind {
   readonly ownerPluginId: string;
   readonly label: string;
   readonly description: string;
-  readonly icon: string;
+  readonly icon: IconName;
   readonly gate: ProblemGate;
   readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear };
   readonly flap: { readonly lookbackMs?: number };

@@ -74,6 +74,7 @@
     "notification.notification.operate",
     "pluginmanager.plugin.manage",
     "pluginmanager.plugin.read",
+    "problems.settings.manage",
     "queue.queue.manage",
     "queue.queue.read",
     "satellite.satellite.manage",

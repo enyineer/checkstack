@@ -9,6 +9,12 @@ import {
 import { HEALTH_CHECK_QUEUE } from "../core/healthcheck-common/src/index";
 import { findabilitySweepJob } from "../core/navigation-backend/src/jobs";
 import { stateSweepJob } from "../core/triage-backend/src/jobs";
+import {
+  dispatchWorker as problemsDispatchWorker,
+  housekeepingJob as problemsHousekeepingJob,
+  sweepJob as problemsSweepJob,
+  timerWorker as problemsTimerWorker,
+} from "../core/problems-backend/src/jobs";
 import { digestFlushJob, retentionPurgeJob } from "../core/notification-backend/src/jobs";
 import { statusTransitionJob } from "../core/maintenance-backend/src/jobs";
 import { dailyReportJob } from "../core/usage-reporting-backend/src/jobs";
@@ -74,6 +80,40 @@ interface ExpectedJob {
 }
 
 const EXPECTED_JOBS: ExpectedJob[] = [
+  {
+    pluginId: "problems",
+    spec: problemsSweepJob,
+    queue: "problems-sweep",
+    group: "problems-sweep-worker",
+    jobId: "problems-sweep",
+    schedule: "every:60",
+    retries: 0,
+  },
+  {
+    pluginId: "problems",
+    spec: problemsHousekeepingJob,
+    queue: "problems-housekeeping",
+    group: "problems-housekeeping-worker",
+    jobId: "problems-housekeeping",
+    schedule: "cron:23 3 * * *",
+    retries: 0,
+  },
+  {
+    pluginId: "problems",
+    spec: problemsTimerWorker,
+    queue: "problems-timer",
+    group: "problems-timer-worker",
+    jobId: "problems-timer",
+    retries: 3,
+  },
+  {
+    pluginId: "problems",
+    spec: problemsDispatchWorker,
+    queue: "problems-dispatch",
+    group: "problems-dispatch-worker",
+    jobId: "problems-dispatch",
+    retries: 3,
+  },
   {
     pluginId: "navigation",
     spec: findabilitySweepJob,

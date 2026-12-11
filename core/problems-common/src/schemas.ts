@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import { lucideIconSchema, ResourceIdSchema } from "@checkstack/common";
 import { JsonObjectSchema } from "./kind";
 
 /**
@@ -90,7 +90,7 @@ export const ProblemSummarySchema = z.object({
   id: z.string(),
   kindId: z.string(),
   kindLabel: z.string(),
-  icon: z.string(),
+  icon: lucideIconSchema,
   title: z.string(),
   summary: z.string().nullable(),
   severity: ProblemSeveritySchema,
@@ -149,7 +149,7 @@ export const ProblemKindInfoSchema = z.object({
   ownerPluginId: z.string(),
   label: z.string(),
   description: z.string(),
-  icon: z.string(),
+  icon: lucideIconSchema,
   recoveryDefaultMs: z.number().int(),
   clear: z.enum(["edge", "quiet"]),
 });
@@ -168,7 +168,7 @@ export const ListProblemsInputSchema = z.object({
     .array(ResourceIdSchema)
     .max(100)
     .optional()
-    .describe("Only these kinds (ids from problems.listProblemKinds)."),
+    .describe("Only these kinds (ids from the problem kinds list tool)."),
   systemIds: z
     .array(ResourceIdSchema)
     .max(MAX_LIST_FILTER_IDS)

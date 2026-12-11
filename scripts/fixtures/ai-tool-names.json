@@ -1161,6 +1161,27 @@
     "pluginmanager_uninstall": {
       "effect": "destructive"
     },
+    "problems_getProblem": {
+      "effect": "read"
+    },
+    "problems_getProblemCounts": {
+      "effect": "read"
+    },
+    "problems_getRetentionSettings": {
+      "effect": "read"
+    },
+    "problems_listLinkedProblems": {
+      "effect": "read"
+    },
+    "problems_listProblemKinds": {
+      "effect": "read"
+    },
+    "problems_listProblems": {
+      "effect": "read"
+    },
+    "problems_setRetentionSettings": {
+      "effect": "mutate"
+    },
     "queue_getConfiguration": {
       "effect": "read"
     },
@@ -1929,6 +1950,13 @@
     "pluginmanager.previewInstall": "pluginmanager_previewInstall",
     "pluginmanager.previewUninstall": "pluginmanager_previewUninstall",
     "pluginmanager.uninstall": "pluginmanager_uninstall",
+    "problems.getProblem": "problems_getProblem",
+    "problems.getProblemCounts": "problems_getProblemCounts",
+    "problems.getRetentionSettings": "problems_getRetentionSettings",
+    "problems.listLinkedProblems": "problems_listLinkedProblems",
+    "problems.listProblemKinds": "problems_listProblemKinds",
+    "problems.listProblems": "problems_listProblems",
+    "problems.setRetentionSettings": "problems_setRetentionSettings",
     "queue.getConfiguration": "queue_getConfiguration",
     "queue.getLagStatus": "queue_getLagStatus",
     "queue.getPlugins": "queue_getPlugins",
