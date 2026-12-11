@@ -45,7 +45,8 @@ import type {
  *   address the new sign-in asserted never receives anything.
  * - A correct code links the identity, marks the request approved by `owner`,
  *   audits it and signs the browser in. The owner can instead answer
- *   "This wasn't me", which denies the request and records the report.
+ *   "This wasn't me", which denies the request and records the report. The
+ *   waiting browser polls `getPending` and then reads `denied: true`.
  *
  * All state is in shared Postgres (flows, requests, audit) or the platform
  * verification service, so every pod gives the same answer.
@@ -248,8 +249,34 @@ interface LoadedFlow {
   request: typeof schema.accountLinkRequest.$inferSelect;
 }
 
-/** A live flow of a still-pending, unexpired request, or `undefined`. */
-async function loadLiveFlow({
+/**
+ * What the browser holding a link flow is told about its request:
+ * - `live`: the flow and its request are still open (codes can be sent).
+ * - `denied`: the request was denied ("This wasn't me" or an administrator)
+ *   while this browser's flow was still valid, so the waiting page stops
+ *   waiting and says so.
+ * - `none`: no flow, an expired flow or request, or an approved request.
+ */
+export function linkFlowState({
+  flowExpiresAt,
+  requestStatus,
+  requestExpiresAt,
+  now,
+}: {
+  flowExpiresAt: Date;
+  requestStatus: string;
+  requestExpiresAt: Date;
+  now: Date;
+}): "live" | "denied" | "none" {
+  if (flowExpiresAt.getTime() <= now.getTime()) return "none";
+  if (requestStatus === "denied") return "denied";
+  if (requestStatus !== "pending") return "none";
+  if (requestExpiresAt.getTime() <= now.getTime()) return "none";
+  return "live";
+}
+
+/** The flow of this browser with its state, or `undefined` without one. */
+async function loadFlow({
   db,
   token,
   now,
@@ -257,7 +284,9 @@ async function loadLiveFlow({
   db: Db;
   token: string | undefined;
   now: Date;
-}): Promise<LoadedFlow | undefined> {
+}): Promise<
+  { state: "live" | "denied" | "none"; flow: LoadedFlow } | undefined
+> {
   if (!token) return undefined;
   const [row] = await db
     .select({
@@ -272,15 +301,34 @@ async function loadLiveFlow({
     .where(eq(schema.accountLinkFlow.tokenHash, await hashLinkIntentToken(token)))
     .limit(1);
   if (!row) return undefined;
-  if (row.flow.expiresAt.getTime() <= now.getTime()) return undefined;
-  if (row.request.status !== "pending") return undefined;
-  if (row.request.expiresAt.getTime() <= now.getTime()) return undefined;
   return {
-    tokenHash: row.flow.tokenHash,
-    challengeId: row.flow.challengeId,
-    channelId: row.flow.channelId,
-    request: row.request,
+    state: linkFlowState({
+      flowExpiresAt: row.flow.expiresAt,
+      requestStatus: row.request.status,
+      requestExpiresAt: row.request.expiresAt,
+      now,
+    }),
+    flow: {
+      tokenHash: row.flow.tokenHash,
+      challengeId: row.flow.challengeId,
+      channelId: row.flow.channelId,
+      request: row.request,
+    },
   };
+}
+
+/** A live flow of a still-pending, unexpired request, or `undefined`. */
+async function loadLiveFlow({
+  db,
+  token,
+  now,
+}: {
+  db: Db;
+  token: string | undefined;
+  now: Date;
+}): Promise<LoadedFlow | undefined> {
+  const loaded = await loadFlow({ db, token, now });
+  return loaded?.state === "live" ? loaded.flow : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -347,8 +395,10 @@ export function createLinkByCodeService({
   return {
     async getPending({ token }) {
       const at = now();
-      const flow = await loadLiveFlow({ db, token, now: at });
-      if (!flow) return { status: "none" };
+      const loaded = await loadFlow({ db, token, now: at });
+      if (loaded?.state === "denied") return { status: "none", denied: true };
+      if (loaded?.state !== "live") return { status: "none" };
+      const flow = loaded.flow;
       const target = await targetOf(flow.request.targetUserId);
       if (!target) return { status: "none" };
       const offered = await channels.listChannels({
@@ -570,8 +620,12 @@ export function createLinkByCodeService({
           .update(schema.accountLinkRequest)
           .set({ status: "denied", decidedAt: at, decidedBy: userId, updatedAt: at })
           .where(eq(schema.accountLinkRequest.id, row.id));
+        // Keep the browser flows (they expire on their own) so the waiting
+        // page of the browser that made the sign-in learns the request was
+        // denied; drop their open code so nothing can be confirmed with it.
         await tx
-          .delete(schema.accountLinkFlow)
+          .update(schema.accountLinkFlow)
+          .set({ challengeId: null, channelId: null })
           .where(eq(schema.accountLinkFlow.requestId, row.id));
         await recordIdentityAudit({
           runner: tx,

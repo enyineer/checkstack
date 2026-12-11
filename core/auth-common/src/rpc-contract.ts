@@ -1284,7 +1284,7 @@ export const authContract = {
     docs: {
       summary: "Show the pending sign-in of this browser (waiting page)",
       description:
-        "Reads the link-flow cookie the external sign-in set and returns the sign-in method, the identity it asserted and the confirmed channels of the existing account a code can be sent to (masked). Returns `none` without the cookie or once the request is decided or expired.",
+        "Reads the link-flow cookie the external sign-in set and returns the sign-in method, the identity it asserted and the confirmed channels of the existing account a code can be sent to (masked). Returns `none` without the cookie or once the request is decided or expired; `none` with `denied: true` when the request was denied (\"This wasn't me\" or an administrator) while this browser was waiting. The waiting page polls it.",
       idempotent: true,
     },
     operationType: "query",

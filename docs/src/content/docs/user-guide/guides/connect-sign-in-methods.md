@@ -50,6 +50,8 @@ If the existing account has no confirmed channel, the page says so and the reque
 
 Every code message has a **This wasn't me** link. It opens a page where you sign in with the method you already use and click **Block this sign-in**. The request is denied, any code that was sent stops working, and the report (`link-request-reported-not-me`) appears in the identity audit log for your administrators. The page only shows requests for the account you are signed in as.
 
+The browser that started the blocked sign-in stops waiting within a few seconds: its waiting page switches to "This request was declined" and offers **Try again**, which starts over from the sign-in page. The same happens when an administrator denies the request while that page is open.
+
 ## Approve or deny link requests
 
 Administrators with the right to manage users review requests under **Settings > Organization > Teams and access > Link requests** (`/settings/access/link-requests`).

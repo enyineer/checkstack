@@ -2,10 +2,14 @@ import { describe, expect, it } from "bun:test";
 import {
   confirmLinkCodeErrorText,
   linkCodePanelView,
+  linkWaitingPage,
   normalizeTypedCode,
+  PENDING_LINK_POLL_MS,
+  pendingLinkPollInterval,
   notMeOutcomeText,
   sendLinkCodeErrorText,
 } from "./link-by-code.logic";
+import { authErrorChrome, describeAuthError } from "./sign-in-methods.logic";
 
 describe("notMeOutcomeText", () => {
   it("words each outcome", () => {
@@ -95,5 +99,71 @@ describe("normalizeTypedCode", () => {
     expect(normalizeTypedCode({ value: "482 913" })).toBe("482913");
     expect(normalizeTypedCode({ value: "48-29-13-99" })).toBe("482913");
     expect(normalizeTypedCode({ value: "abc" })).toBe("");
+  });
+});
+
+const waitingPending = {
+  status: "pending" as const,
+  providerName: "SAML SSO",
+  assertedIdentity: '"jdoe"',
+  channels: [],
+  codeSent: null,
+};
+
+describe("pendingLinkPollInterval", () => {
+  it("polls only while the sign-in is still waiting", () => {
+    expect(pendingLinkPollInterval({ pending: waitingPending })).toBe(
+      PENDING_LINK_POLL_MS,
+    );
+    expect(pendingLinkPollInterval({ pending: undefined })).toBe(false);
+    expect(pendingLinkPollInterval({ pending: { status: "none" } })).toBe(false);
+    expect(
+      pendingLinkPollInterval({ pending: { status: "none", denied: true } }),
+    ).toBe(false);
+  });
+});
+
+describe("linkWaitingPage", () => {
+  const waitingView = describeAuthError({ error: "link_request_pending" });
+  const waitingChrome = authErrorChrome({ view: waitingView });
+
+  it("replaces the waiting state once the request was denied", () => {
+    const { view, chrome } = linkWaitingPage({
+      view: waitingView,
+      chrome: waitingChrome,
+      pending: { status: "none", denied: true },
+    });
+    expect(view.title).toBe("This request was declined");
+    expect(view.message).toContain("start again from the sign-in page");
+    // No code panel, no "connect" hint: the only way on is to start over.
+    expect(view.linkPending).toBe(false);
+    expect(view.suggestConnect).toBe(false);
+    expect(chrome.heading).toBe("Sign-in declined");
+    expect(chrome.alertVariant).toBe("error");
+  });
+
+  it("keeps waiting while pending, loading or without a denial", () => {
+    for (const pending of [
+      waitingPending,
+      undefined,
+      { status: "none" as const },
+      { status: "none" as const, denied: false },
+    ]) {
+      expect(
+        linkWaitingPage({ view: waitingView, chrome: waitingChrome, pending }),
+      ).toEqual({ view: waitingView, chrome: waitingChrome });
+    }
+  });
+
+  it("leaves other auth errors alone", () => {
+    const other = describeAuthError({ error: "access_denied" });
+    const otherChrome = authErrorChrome({ view: other });
+    expect(
+      linkWaitingPage({
+        view: other,
+        chrome: otherChrome,
+        pending: { status: "none", denied: true },
+      }),
+    ).toEqual({ view: other, chrome: otherChrome });
   });
 });

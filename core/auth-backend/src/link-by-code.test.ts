@@ -9,6 +9,7 @@ import {
   decideOwnerApproval,
   isSecureBaseUrl,
   linkFlowCookieHeader,
+  linkFlowState,
   linkPendingLocation,
   linkPendingResponse,
   mapLinkCodeConfirm,
@@ -252,5 +253,44 @@ describe("confirmed channels", () => {
     });
     expect(await registry.listChannels({ userId: "u", verifiedEmail: "a@b.c" })).toEqual([]);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe("linkFlowState (what the waiting browser is told)", () => {
+  const now = new Date("2026-01-01T12:00:00Z");
+  const later = new Date("2026-01-01T12:10:00Z");
+  const earlier = new Date("2026-01-01T11:50:00Z");
+
+  it("a pending, unexpired request with a valid flow is live", () => {
+    expect(
+      linkFlowState({ flowExpiresAt: later, requestStatus: "pending", requestExpiresAt: later, now }),
+    ).toBe("live");
+  });
+
+  it("a request denied via This wasn't me (or an admin) reports denied while the flow is valid", () => {
+    expect(
+      linkFlowState({ flowExpiresAt: later, requestStatus: "denied", requestExpiresAt: later, now }),
+    ).toBe("denied");
+    // Even when the request itself has passed its expiry: it was decided.
+    expect(
+      linkFlowState({ flowExpiresAt: later, requestStatus: "denied", requestExpiresAt: earlier, now }),
+    ).toBe("denied");
+  });
+
+  it("an expired flow says nothing, whatever the request status", () => {
+    for (const requestStatus of ["pending", "denied", "approved"]) {
+      expect(
+        linkFlowState({ flowExpiresAt: earlier, requestStatus, requestExpiresAt: later, now }),
+      ).toBe("none");
+    }
+  });
+
+  it("approved or expired requests are no longer pending", () => {
+    expect(
+      linkFlowState({ flowExpiresAt: later, requestStatus: "approved", requestExpiresAt: later, now }),
+    ).toBe("none");
+    expect(
+      linkFlowState({ flowExpiresAt: later, requestStatus: "pending", requestExpiresAt: earlier, now }),
+    ).toBe("none");
   });
 });

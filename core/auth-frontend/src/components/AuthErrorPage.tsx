@@ -1,7 +1,8 @@
 import { Link, useSearchParams } from "react-router";
 import { AlertCircle, Home, Info, LogIn } from "lucide-react";
-import { authRoutes } from "@checkstack/auth-common";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   Card,
@@ -22,13 +23,32 @@ import {
   describeAuthError,
 } from "./sign-in-methods.logic";
 import { LinkByCodePanel } from "./LinkByCodePanel";
+import {
+  linkWaitingPage,
+  pendingLinkPollInterval,
+} from "./link-by-code.logic";
 
 export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
   const errorParam = searchParams.get("error");
 
-  const view = describeAuthError({ error: errorParam ?? undefined });
-  const chrome = authErrorChrome({ view });
+  const errorView = describeAuthError({ error: errorParam ?? undefined });
+
+  // The pending sign-in of this browser (link-flow cookie). Polled while it
+  // waits, so a denial ("This wasn't me") replaces the waiting state.
+  const authClient = usePluginClient(AuthApi);
+  const { data: pending, isLoading: pendingLoading } =
+    authClient.getPendingLinkByCode.useQuery(undefined, {
+      enabled: errorView.linkPending,
+      gcTime: 0,
+      refetchInterval: (query) =>
+        pendingLinkPollInterval({ pending: query.state.data }),
+    });
+  const { view, chrome } = linkWaitingPage({
+    view: errorView,
+    chrome: authErrorChrome({ view: errorView }),
+    pending,
+  });
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center">
@@ -51,7 +71,9 @@ export const AuthErrorPage = () => {
               <AlertDescription>{view.message}</AlertDescription>
             </AlertContent>
           </Alert>
-          {view.linkPending && <LinkByCodePanel />}
+          {view.linkPending && !pendingLoading && (
+            <LinkByCodePanel pending={pending} />
+          )}
           {view.suggestConnect && (
             <p className="mt-4 text-sm text-muted-foreground">
               {CONNECT_HINT_TEXT}

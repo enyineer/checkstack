@@ -355,6 +355,13 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(await service.reportNotMe({ userId: owner, requestId })).toBe("denied");
       expect(await service.reportNotMe({ userId: owner, requestId })).toBe("already-denied");
 
+      // The waiting browser learns about the denial from its status read.
+      expect(await service.getPending({ token })).toEqual({ status: "none", denied: true });
+      expect(await service.sendCode({ token, channelId: "email:smtp" })).toEqual({
+        ok: false,
+        reason: "no-pending-link",
+      });
+
       expect(await service.confirm({ token, code })).toEqual({
         ok: false,
         reason: "no-pending-link",
