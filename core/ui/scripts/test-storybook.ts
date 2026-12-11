@@ -19,7 +19,14 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type BrowserContext } from "@playwright/test";
+import {
+  chromium,
+  errors,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
+import { z } from "zod";
 import {
   A11Y_THEMES,
   AXE_WCAG_TAGS,
@@ -76,49 +83,109 @@ function serveStatic(): ReturnType<typeof Bun.serve> {
 }
 
 /**
- * Installed before Storybook's own scripts run: resolves `window.__csRender`
- * with the outcome of the first render, from the preview channel's events.
+ * Installed before Storybook's own scripts run: records the outcome of the
+ * first render on `window.__csRenderResult` (a plain value; the first event
+ * wins), from the preview channel's events. The runner POLLS for it instead of
+ * awaiting an in-page promise: a long-pending `page.evaluate` promise has
+ * failed on loaded CI runners with "Resulting promise was garbage collected",
+ * on whichever story happened to be in flight (a plain DynamicIcon story once,
+ * the ScriptTestPanel editor story another time).
  */
 function installRenderProbe(): void {
   type Channel = {
     on: (event: string, listener: (payload: unknown) => void) => void;
   };
   type ProbeWindow = typeof globalThis & {
-    __csRender?: Promise<{ ok: boolean; error?: string }>;
+    __csRenderResult?: { ok: boolean; error?: string };
     __STORYBOOK_ADDONS_CHANNEL__?: Channel;
   };
   const probeWindow = globalThis as ProbeWindow;
-  probeWindow.__csRender = new Promise((resolve) => {
-    // eslint-disable-next-line unicorn/consistent-function-scoping -- this function is serialised into the page by addInitScript, so it cannot reference module scope
-    const describe = (payload: unknown): string => {
-      if (payload && typeof payload === "object") {
-        const record = payload as Record<string, unknown>;
-        for (const key of ["message", "description", "title"]) {
-          if (typeof record[key] === "string") return record[key] as string;
-        }
+  // eslint-disable-next-line unicorn/consistent-function-scoping -- this function is serialised into the page by addInitScript, so it cannot reference module scope
+  const describe = (payload: unknown): string => {
+    if (payload && typeof payload === "object") {
+      const record = payload as Record<string, unknown>;
+      for (const key of ["message", "description", "title"]) {
+        if (typeof record[key] === "string") return record[key] as string;
       }
-      return String(payload);
-    };
-    const attach = () => {
-      const channel = probeWindow.__STORYBOOK_ADDONS_CHANNEL__;
-      if (!channel) {
-        setTimeout(attach, 5);
-        return;
-      }
-      channel.on("storyRendered", () => resolve({ ok: true }));
-      for (const event of [
-        "storyErrored",
-        "storyThrewException",
-        "playFunctionThrewException",
-        "storyMissing",
-      ]) {
-        channel.on(event, (payload) =>
-          resolve({ ok: false, error: `${event}: ${describe(payload)}` }),
-        );
-      }
-    };
-    attach();
-  });
+    }
+    return String(payload);
+  };
+  const recordOutcome = (outcome: { ok: boolean; error?: string }) => {
+    probeWindow.__csRenderResult ??= outcome;
+  };
+  const attach = () => {
+    const channel = probeWindow.__STORYBOOK_ADDONS_CHANNEL__;
+    if (!channel) {
+      setTimeout(attach, 5);
+      return;
+    }
+    channel.on("storyRendered", () => recordOutcome({ ok: true }));
+    for (const event of [
+      "storyErrored",
+      "storyThrewException",
+      "playFunctionThrewException",
+      "storyMissing",
+    ]) {
+      channel.on(event, (payload) =>
+        recordOutcome({ ok: false, error: `${event}: ${describe(payload)}` }),
+      );
+    }
+  };
+  attach();
+}
+
+const renderOutcomeSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().optional(),
+});
+type RenderOutcome = z.infer<typeof renderOutcomeSchema>;
+
+/**
+ * Wait for the probe's render outcome by polling short evaluations, so no
+ * in-page promise has to stay pending for the whole render.
+ */
+async function waitForRender({ page }: { page: Page }): Promise<RenderOutcome> {
+  try {
+    const handle = await page.waitForFunction(
+      () =>
+        (globalThis as typeof globalThis & { __csRenderResult?: unknown })
+          .__csRenderResult ?? false,
+      undefined,
+      { timeout: RENDER_TIMEOUT_MS, polling: 50 },
+    );
+    const value: unknown = await handle.jsonValue();
+    await handle.dispose();
+    return renderOutcomeSchema.parse(value);
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) {
+      return { ok: false, error: "timed out waiting for storyRendered" };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Let finite entry animations and transitions finish (axe would read their
+ * blended mid-animation colours), bounded at 3s. Polled for the same reason as
+ * {@link waitForRender}; an infinite animation never blocks it.
+ */
+async function waitForAnimations({ page }: { page: Page }): Promise<void> {
+  try {
+    await page.waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (animation) =>
+              animation.playState !== "running" ||
+              animation.effect?.getTiming().iterations === Infinity,
+          ),
+      undefined,
+      { timeout: 3000, polling: 50 },
+    );
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+  }
 }
 
 interface StoryResult {
@@ -143,20 +210,16 @@ async function checkStory({
 }): Promise<StoryResult> {
   const key = storyKey({ storyId, theme });
   const page = await context.newPage();
+  // Name a renderer crash in the failure instead of only the evaluate error it
+  // causes, so a CI flake says what actually happened.
+  let crashed = false;
+  page.on("crash", () => {
+    crashed = true;
+  });
   try {
     const url = `${baseUrl}/iframe.html?id=${encodeURIComponent(storyId)}&viewMode=story&globals=theme:${theme}`;
     await page.goto(url, { waitUntil: "load" });
-    const render = await page.evaluate(
-      (timeout) =>
-        Promise.race([
-          (globalThis as typeof globalThis & { __csRender?: Promise<{ ok: boolean; error?: string }> })
-            .__csRender ?? Promise.resolve({ ok: false, error: "render probe missing" }),
-          new Promise<{ ok: boolean; error?: string }>((resolve) =>
-            setTimeout(() => resolve({ ok: false, error: "timed out waiting for storyRendered" }), timeout),
-          ),
-        ]),
-      RENDER_TIMEOUT_MS,
-    );
+    const render = await waitForRender({ page });
     if (!render.ok) {
       return {
         key,
@@ -175,12 +238,7 @@ async function checkStory({
     // Entry transitions (fades, gauge sweeps, counters) change colours while
     // they run, and axe would read the blended mid-animation value. Wait for
     // every running animation and transition to finish first.
-    await page.evaluate(async () => {
-      const finished = Promise.all(
-        document.getAnimations().map((animation) => animation.finished.catch(() => {})),
-      );
-      await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 3000))]);
-    });
+    await waitForAnimations({ page });
     const axe = await new AxeBuilder({ page })
       .include("#storybook-root")
       .withTags(AXE_WCAG_TAGS)
@@ -205,13 +263,20 @@ async function checkStory({
       key,
       outcome: evaluateStory({
         violationIds: [],
-        renderError: String(error),
+        renderError: crashed ? `renderer crashed (${String(error)})` : String(error),
       }),
       violations: [],
     };
   } finally {
     await page.close();
   }
+}
+
+/** A browser context with the render probe installed. */
+async function newAuditContext({ browser }: { browser: Browser }): Promise<BrowserContext> {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  await context.addInitScript(installRenderProbe);
+  return context;
 }
 
 async function main(): Promise<void> {
@@ -238,8 +303,7 @@ async function main(): Promise<void> {
   const server = serveStatic();
   const baseUrl = `http://127.0.0.1:${server.port}`;
   const browser = await chromium.launch();
-  const context = await browser.newContext({ reducedMotion: "reduce" });
-  await context.addInitScript(installRenderProbe);
+  const context = await newAuditContext({ browser });
 
   const results: StoryResult[] = [];
   let next = 0;
@@ -256,15 +320,21 @@ async function main(): Promise<void> {
       // axe results on async content (Monaco, virtualised lists) can differ
       // between runs, and Playwright itself can fail transiently under load
       // ("Resulting promise was garbage collected"): re-check a failing story
-      // once, slower, before failing. A story that really cannot render fails
-      // the retry too.
+      // once, slower and in a FRESH browser context (so a renderer the shared
+      // context lost cannot fail the retry too), before failing. A story that
+      // really cannot render fails the retry as well.
       if (isFailure(result.outcome)) {
-        result = await checkStory({
-          context,
-          baseUrl,
-          settleMs: 1500,
-          ...job,
-        });
+        const retryContext = await newAuditContext({ browser });
+        try {
+          result = await checkStory({
+            context: retryContext,
+            baseUrl,
+            settleMs: 1500,
+            ...job,
+          });
+        } finally {
+          await retryContext.close();
+        }
       }
       results.push(result);
       if (isFailure(result.outcome)) {

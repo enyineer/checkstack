@@ -56,6 +56,24 @@ function supervisorCanFork(): boolean {
   );
 }
 
+/** A sleep length no other process on the host uses, to find bomb children. */
+const BOMB_SLEEP_SECONDS = 4127;
+
+/**
+ * True once no `sleep <BOMB_SLEEP_SECONDS>` process is left. The PID namespace
+ * teardown is asynchronous, so poll briefly before declaring a leak.
+ */
+async function noBombChildLeft(): Promise<boolean> {
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    const r = Bun.spawnSync(["pgrep", "-f", `sleep ${BOMB_SLEEP_SECONDS}`]);
+    // pgrep exits 1 when nothing matches.
+    if (r.exitCode === 1) return true;
+    await Bun.sleep(100);
+  }
+  return false;
+}
+
 describe.skipIf(!sandboxLane)("per-run fork-bomb containment (real bwrap)", () => {
   // The cap is per-run-isolated only when the bwrap user namespace can actually
   // be created and rlimits are enforceable; mirror exactly the in-container
@@ -106,7 +124,9 @@ describe.skipIf(!sandboxLane)("per-run fork-bomb containment (real bwrap)", () =
     ).toBe(false);
     // The load-bearing assertion: the supervisor survived the bomb.
     expect(supervisorCanFork()).toBe(true);
-  });
+    // Bound above the run's own 8s timeout, so a slow host reports the run's
+    // verdict instead of the test runner's.
+  }, 20_000);
 
   it("caps an ESM spawn-loop bomb and keeps the supervisor alive", async () => {
     requireContainmentHost();
@@ -116,25 +136,67 @@ describe.skipIf(!sandboxLane)("per-run fork-bomb containment (real bwrap)", () =
     });
     registerSandboxPolicyProvider(async () => policy);
 
+    // Spawn long-lived children until the kernel refuses one. Each spawn is
+    // awaited, so the loop stops at the FIRST refusal (sync throw or async
+    // `error` event) instead of hammering thousands of failed spawns; the
+    // children are then killed so the script can return instead of keeping
+    // the event loop alive until the run timeout. (The previous fire-and-forget
+    // loop ended only when Bun happened to abort, so its duration depended on
+    // the host: past the 5s test timeout on the CI runner.)
     const script = [
       'const { spawn } = await import("node:child_process");',
-      "let n = 0;",
-      "try {",
-      "  while (n < 100000) { spawn('sleep', ['30']); n++; }",
-      "} catch {}",
-      "export default { spawned: n };",
+      "const children = [];",
+      "let failure = null;",
+      "while (children.length < 100000 && failure === null) {",
+      "  let child;",
+      "  try {",
+      `    child = spawn("sleep", ["${BOMB_SLEEP_SECONDS}"], { stdio: "ignore" });`,
+      "  } catch (e) {",
+      "    failure = String((e && e.code) || e);",
+      "    break;",
+      "  }",
+      "  failure = await new Promise((resolve) => {",
+      '    child.once("spawn", () => resolve(null));',
+      '    child.once("error", (e) => resolve(String(e.code || e.message)));',
+      "  });",
+      "  if (failure === null) children.push(child);",
+      "}",
+      'for (const c of children) c.kill("SIGKILL");',
+      "export default { spawned: children.length, failure };",
     ].join("\n");
 
+    const start = Date.now();
     const res = await defaultEsmScriptRunner.run({
       script,
       context: {},
       timeoutMs: 8000,
     });
+    const elapsed = Date.now() - start;
+
+    // Contained WITHOUT the run timeout having to step in.
     expect(res.timedOut).toBe(false);
+    expect(elapsed).toBeLessThan(8000);
     expect(res.sandbox?.enforced.resources).toBe(true);
     expect(res.sandbox?.enforced.privilege).toBe(true);
+    expect(res.sandbox?.downgrades ?? []).toHaveLength(0);
+    // The cap bit. Either the script saw the kernel refuse a spawn below the
+    // cap (EAGAIN) and reported it, or the cap also starved the Bun runtime's
+    // own threads and the interpreter aborted: both end the bomb, and both are
+    // the per-run RLIMIT_NPROC at work. What must never happen is the bomb
+    // spawning freely.
+    const result = res.result as { spawned?: number; failure?: string | null } | undefined;
+    if (result === undefined) {
+      expect(res.error ?? res.stderr).toMatch(/abort|EAGAIN|Resource temporarily unavailable/i);
+    } else {
+      expect(result.failure).toBe("EAGAIN");
+      expect(result.spawned ?? Number.POSITIVE_INFINITY).toBeLessThan(64);
+    }
+    // The per-run PID namespace reaped the whole tree: no bomb child outlives
+    // the run (whichever way it ended).
+    expect(await noBombChildLeft()).toBe(true);
+    // The load-bearing assertion: the supervisor survived the bomb.
     expect(supervisorCanFork()).toBe(true);
-  });
+  }, 20_000);
 
   it("still runs a benign script to success under the same fail-closed default", async () => {
     registerSandboxPolicyProvider(async () => DEFAULT_SANDBOX_PROFILE);

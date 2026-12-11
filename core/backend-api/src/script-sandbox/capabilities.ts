@@ -117,9 +117,9 @@ export interface SandboxCapabilities {
    *
    * Gated on ALL of: Linux + unprivileged user namespaces usable + a userns
    * netns can actually be created (`clone(CLONE_NEWUSER | CLONE_NEWNET)` works,
-   * probed once) + `slirp4netns` present on PATH + a wrapper that can deliver
-   * the namespace AND expose the child PID to the parent so `slirp4netns` can
-   * attach race-free (only `bwrap`, via `--info-fd`, is used for this here).
+   * probed once with the same `unshare` the launcher runs) + `slirp4netns` and
+   * `nft` present on PATH + `bwrap` to confine the command inside that
+   * namespace (see `rootless-egress.ts`).
    *
    * The nftables allowlist + always-on metadata block are filtered INSIDE this
    * namespace exactly as on the macvlan path. The filter is loaded fail-closed
@@ -325,10 +325,10 @@ function computeCapabilities(): SandboxCapabilities {
   const netEgressAddressing =
     netEgressIface === null ? null : detectMacvlanAddressing();
   // Rootless egress (slirp4netns) is the fallback when the privileged macvlan
-  // path is unavailable. It needs: a wrapper that exposes the child PID for a
-  // race-free slirp4netns attach (only `bwrap --info-fd` is used here), an
-  // actually-creatable unprivileged user+net namespace, and `slirp4netns` on
-  // PATH. No CAP_NET_ADMIN, no host uplink, no operator addressing — the
+  // path is unavailable. It needs: `bwrap` (it confines the command inside the
+  // launcher's namespace), an actually-creatable unprivileged user+net
+  // namespace (the same `unshare` the launcher runs), and `slirp4netns` + `nft`
+  // on PATH. No CAP_NET_ADMIN, no host uplink, no operator addressing — the
   // userspace stack supplies deterministic addressing. We still gate on
   // `userNamespaces` (the static toggle) AND the live clone probe so we never
   // claim it where the namespace can't be made.
@@ -336,7 +336,10 @@ function computeCapabilities(): SandboxCapabilities {
     platform === "linux" &&
     wrapper === "bwrap" &&
     userNsCreatable &&
-    hasBinaryOnPath("slirp4netns");
+    hasBinaryOnPath("slirp4netns") &&
+    // The launcher loads the fail-closed filter with `nft` before tap0 exists;
+    // without it every allowlisted run would fail rather than degrade.
+    hasBinaryOnPath("nft");
   return {
     platform,
     euidIsRoot,

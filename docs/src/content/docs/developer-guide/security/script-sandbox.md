@@ -278,6 +278,16 @@ the default-drop egress ruleset is installed inside the namespace BEFORE the
 there is no window in which traffic flows past an un-loaded filter; if
 `slirp4netns` or `nft` fails, the run fails closed (no unfiltered egress).
 
+The launcher, not `bwrap`, creates the user + network namespace
+(`unshare --user --map-root-user --net`). Loading nftables needs
+CAP_NET_ADMIN in the user namespace that owns the network namespace, and the
+process `bwrap` runs sits in a nested user namespace without it, so `nft` would
+fail there. As that namespace's mapped root the launcher loads the filter, then
+execs `bwrap --share-net`, which drops every capability and maps the script back
+to the supervisor's uid. The script therefore cannot flush or rewrite the
+filter. The host needs `unshare` (util-linux), `nft`, `slirp4netns` and
+`/dev/net/tun`; without `nft` the rootless path is not offered.
+
 When NEITHER path is available (no root + no `slirp4netns`/userns, or no
 wrapper, or non-Linux), engaging a routeless namespace would blackhole all
 traffic, so the platform keeps the host network and reports the gap per run.
