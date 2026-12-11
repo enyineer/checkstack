@@ -9,7 +9,7 @@ import {
   useGlobalScopeOptional,
 } from "@checkstack/frontend-api";
 import { triageContract } from "@checkstack/triage-common";
-import { problemsRoutes } from "@checkstack/problems-common";
+import { problemsContract, problemsRoutes } from "@checkstack/problems-common";
 import { ProblemsList } from "@checkstack/problems-frontend";
 import { PageLayout } from "@checkstack/ui";
 
@@ -65,12 +65,16 @@ export const HomeOpenProblems: React.FC<{
 export const HomeOpenProblemsSection: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const { allowed, loading } = accessApi.useProcedureAccess(triageContract.getIssues);
+  // Problems are signed-in only: a guest's read would be refused, and an empty
+  // list there reads as a false all-clear ("No open problems"). Show the list
+  // only to a caller the list procedure admits.
+  const problemsAccess = accessApi.useProcedureAccess(problemsContract.listProblems);
   const environmentId = useGlobalScopeOptional()?.environmentId;
   if (loading || allowed) return null;
   return (
     <PageLayout title="Home" maxWidth="5xl">
       <ExtensionSlot slot={HomeTopSlot} />
-      <HomeOpenProblems environmentId={environmentId} />
+      {problemsAccess.allowed && <HomeOpenProblems environmentId={environmentId} />}
     </PageLayout>
   );
 };

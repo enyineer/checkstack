@@ -64,7 +64,7 @@ export function ProblemsList({
   emptyVariant = "state",
 }: ProblemsListProps) {
   const client = usePluginClient(ProblemsApi);
-  const { data, isLoading } = client.listProblems.useQuery({
+  const { data, isLoading, isError } = client.listProblems.useQuery({
     limit,
     offset: 0,
     ...(systemIds ? { systemIds } : {}),
@@ -74,6 +74,14 @@ export function ProblemsList({
   });
 
   if (isLoading) return <LoadingSpinner />;
+  // A failed read is not "nothing is wrong": never render the empty state for it.
+  if (isError) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        Problems could not be loaded.
+      </p>
+    );
+  }
   const problems = data?.problems ?? [];
   if (problems.length === 0) {
     if (emptyVariant === "line") {

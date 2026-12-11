@@ -1,6 +1,12 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
+import {
+  cleanup,
+  guestPersona,
+  mockApi,
+  renderPlugin,
+  userPersona,
+} from "@checkstack/test-utils-frontend";
 
 afterEach(() => cleanup());
 import { ProblemsApi, type ProblemPage } from "@checkstack/problems-common";
@@ -121,6 +127,47 @@ describe("Home open problems section (no triage rule)", () => {
     } finally {
       pluginRegistry.reset();
     }
+  });
+
+  // A guest cannot read problems at all (listProblems is signed-in only): the
+  // list showed "No open problems" to them, a false all-clear.
+  it("shows a guest the Home title but no problems list", async () => {
+    let calls = 0;
+    const view = await renderPlugin({
+      ui: <HomeOpenProblemsSection />,
+      as: guestPersona(),
+      apis: [
+        mockApi(ProblemsApi, {
+          listProblems: async () => {
+            calls++;
+            return page;
+          },
+        }),
+      ],
+    });
+    expect((await view.findAllByRole("heading", { level: 1 })).map((h) => h.textContent)).toEqual([
+      "Home",
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(view.queryByRole("heading", { name: "Open problems" })).toBeNull();
+    expect(view.queryByText(/No open problems/)).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("never shows a failed read as an all-clear", async () => {
+    const view = await renderPlugin({
+      ui: <HomeOpenProblems environmentId={undefined} />,
+      as: userPersona({ rules: [] }),
+      apis: [
+        mockApi(ProblemsApi, {
+          listProblems: async () => {
+            throw new Error("boom");
+          },
+        }),
+      ],
+    });
+    expect(await view.findByText("Problems could not be loaded.")).toBeTruthy();
+    expect(view.queryByText(/No open problems/)).toBeNull();
   });
 
   it("renders nothing for a triage rule holder (the queue already lists them)", async () => {
