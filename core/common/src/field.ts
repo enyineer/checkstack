@@ -634,3 +634,49 @@ export function defineForm<S extends z.ZodObject>(
     toJsonSchema: () => toJsonSchema(schema),
   };
 }
+
+// ----------------------------------------------------------------------------
+// Built-in kinds as typed references (for renderer overrides)
+// ----------------------------------------------------------------------------
+
+/**
+ * The built-in kinds a form renders, as typed {@link FieldKind}s. A plugin may
+ * contribute a renderer for one of them with a higher rank through
+ * `FieldRendererSlot` (the JSON Forms "tester rank" idea). `resource` has no
+ * renderer in `@checkstack/ui` (it needs the auth plugin's caller-scoped
+ * search); `auth-frontend` contributes it.
+ */
+export const BUILTIN_FIELD_KINDS = {
+  resource: defineFieldKind({
+    id: "resource",
+    valueSchema: z.union([z.string(), z.array(z.string())]),
+    fallback: "text",
+  }),
+  duration: defineFieldKind({
+    id: "duration",
+    valueSchema: z.union([z.number(), DurationObjectSchema]),
+    fallback: "json",
+  }),
+  secret: defineFieldKind({ id: "secret", valueSchema: z.string(), fallback: "text" }),
+  keyValue: defineFieldKind({
+    id: "key-value",
+    valueSchema: z.record(z.string(), z.string()),
+    fallback: "json",
+  }),
+} as const;
+
+/**
+ * The kind id a JSON Schema field node renders as: its `x-field-kind`, else the
+ * built-in kind its hints select, else `undefined` (a plain JSON Schema type).
+ */
+export function fieldKindOf(node: Readonly<Record<string, unknown>>): string | undefined {
+  const custom = node["x-field-kind"];
+  if (typeof custom === "string") return custom;
+  if (node["x-resource"] !== undefined) return BUILTIN_FIELD_KINDS.resource.id;
+  if (node["x-duration"] !== undefined && node["x-duration"] !== false) {
+    return BUILTIN_FIELD_KINDS.duration.id;
+  }
+  if (node["x-key-value"] !== undefined) return BUILTIN_FIELD_KINDS.keyValue.id;
+  if (node["x-secret"] === true) return BUILTIN_FIELD_KINDS.secret.id;
+  return undefined;
+}
