@@ -6,6 +6,13 @@ import type {
   CollectorStrategy,
   TransportClient,
   BackendPluginRegistry,
+  ExtensionPoint,
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
+import {
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
 import { readdir } from "node:fs/promises";
@@ -81,6 +88,37 @@ class SatelliteCollectorRegistry implements CollectorRegistry {
   getCollectors(): RegisteredCollector[] {
     return [...this.collectors.values()];
   }
+}
+
+/**
+ * Resolve the extension points a strategy/collector plugin asks for in its
+ * `init` to the satellite's in-memory registries. Any other extension point is
+ * a plugin the satellite cannot host, so it fails that plugin's load loudly.
+ */
+function satelliteExtensionPoint<T>({
+  ref,
+  healthCheckRegistry,
+  collectorRegistry,
+}: {
+  ref: ExtensionPoint<T>;
+  healthCheckRegistry: SatelliteHealthCheckRegistry;
+  collectorRegistry: SatelliteCollectorRegistry;
+}): T {
+  if (ref.id === healthCheckStrategyExtensionPoint.id) {
+    const point: HealthCheckStrategyExtensionPoint = {
+      register: (strategy) => healthCheckRegistry.register(strategy),
+    };
+    return point as T;
+  }
+  if (ref.id === healthCheckCollectorExtensionPoint.id) {
+    const point: HealthCheckCollectorExtensionPoint = {
+      register: (collector) => collectorRegistry.register(collector),
+    };
+    return point as T;
+  }
+  throw new Error(
+    `extension point "${ref.id}" is not available on a satellite`,
+  );
 }
 
 /**
@@ -176,6 +214,10 @@ async function loadPluginsFromDir(opts: {
         registerAccessRules: () => {
           // No-op in satellite
         },
+        // Strategy and collector plugins contribute through these two
+        // extension points; the satellite routes both into its own registries.
+        getExtensionPoint: <T>(ref: ExtensionPoint<T>): T =>
+          satelliteExtensionPoint({ ref, healthCheckRegistry, collectorRegistry }),
       };
 
       plugin.register(mockEnv);

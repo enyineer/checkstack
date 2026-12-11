@@ -70,6 +70,9 @@ const visible = entries.filter((entry) => evaluateGate({ gate: entry.gate, princ
 
 `useGateAccess` shares one principal query (rules plus manageable types), so calling it with different gates costs no extra requests.
 
+> [!IMPORTANT]
+> The shell renders before the auth plugin registers, so the access API starts as a hook-free stub and is then replaced by the real one, which calls hooks. A shell component in `core/frontend` that calls an access API hook must remount on that swap: key it on `useAccessApiKey()` (see `RouteGuard` and `HomeRoute`). Otherwise its hook order changes and the whole shell crashes. `core/frontend/src/shell/access-api-swap.guard.test.ts` fails on a file that calls an access API hook without the key.
+
 ## Prefer gate-fused hooks: the gate IS the call
 
 The strongest pattern welds authorization to the call, so the two can never

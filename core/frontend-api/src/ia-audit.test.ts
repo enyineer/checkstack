@@ -167,7 +167,7 @@ describe("auditIaPlacement", () => {
       config: {
         path: "/config",
         ia: {
-          parent: IaNodes.settingsPlatform,
+          parent: IaNodes.explore,
           label: "Config",
           icon: "Settings",
         },
@@ -236,6 +236,38 @@ describe("auditIaPlacement", () => {
     });
     // The page route and its synthesized `:section` route share the label.
     expect(kinds(gaps)).toEqual(["not-sentence-case", "not-sentence-case"]);
+  });
+
+  it("rejects a hand-written listed route under a settings node", () => {
+    // Regression: the plugin scaffold placed its page under Settings >
+    // Platform by route; the settings area lists descriptors only, so the
+    // page had no entry anywhere.
+    const handWritten = createRoutes("widget", {
+      home: {
+        path: "/",
+        ia: { parent: IaNodes.settingsPlatform, label: "Widget", icon: "Boxes" },
+      },
+      inbox: {
+        path: "/inbox",
+        // Unlisted: a page reached from elsewhere, not a settings entry.
+        ia: { parent: IaNodes.settingsPersonal, label: "Widget inbox", listed: false },
+      },
+    });
+    const gaps = auditIaPlacement({
+      plugins: [
+        plugin({
+          pluginId: "widget",
+          routes: [
+            { route: handWritten.routes.home },
+            { route: handWritten.routes.inbox },
+          ],
+        }),
+      ],
+    });
+    expect(gaps.map((gap) => [gap.routeId, gap.kind])).toEqual([
+      ["widget.home", "settings-page-not-descriptor"],
+    ]);
+    expect(gaps[0]!.message).toContain("defineSettingsPage");
   });
 });
 

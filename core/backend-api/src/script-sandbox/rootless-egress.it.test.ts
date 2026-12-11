@@ -7,10 +7,11 @@
  * the filter is genuinely enforced (the allowed dest is reachable, a blocked
  * dest is not), so `enforced.network = true` is truthful.
  *
- * Gated behind `CHECKSTACK_IT=1` AND auto-skipped when the host lacks the
- * primitives (the detected capability says no rootless path), so the default
- * `bun test` and non-Linux/non-rootless CI never run it. It needs a host where
- * `unshare --user --net` works, `slirp4netns` + `bwrap` + `nft` are on PATH.
+ * Gated behind `CHECKSTACK_IT=1` AND `CHECKSTACK_IT_SANDBOX=1` (the sandbox
+ * lane). It needs a host where `unshare --user --net` works and `slirp4netns` +
+ * `bwrap` + `nft` are on PATH; the CI integration job installs them and sets
+ * both. When the lane is on, a host without the rootless path FAILS the suite
+ * instead of skipping it.
  */
 import { describe, expect, it } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -23,9 +24,26 @@ import { pickSafeEnv } from "./env-guard";
 import { sandboxPolicySchema } from "./policy";
 
 const caps = detectSandboxCapabilities();
-const enabled = Boolean(process.env.CHECKSTACK_IT) && caps.netEgressRootless;
+const sandboxLane =
+  Boolean(process.env.CHECKSTACK_IT) && Boolean(process.env.CHECKSTACK_IT_SANDBOX);
 
-describe.skipIf(!enabled)("rootless egress (real slirp4netns)", () => {
+describe.skipIf(!sandboxLane)("rootless egress (real slirp4netns)", () => {
+  it("runs on a host with the rootless egress path", () => {
+    // A failure diff names the missing primitive: Linux, a bwrap wrapper, a
+    // creatable user namespace, and slirp4netns + nft (netEgressRootless).
+    expect({
+      platform: caps.platform,
+      wrapper: caps.wrapper,
+      userNsCreatable: caps.userNsCreatable,
+      netEgressRootless: caps.netEgressRootless,
+    }).toEqual({
+      platform: "linux",
+      wrapper: "bwrap",
+      userNsCreatable: true,
+      netEgressRootless: true,
+    });
+  });
+
   it("delivers filtered egress: blocks a non-allowlisted destination", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "checkstack-rl-it-"));
     try {

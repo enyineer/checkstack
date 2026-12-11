@@ -88,7 +88,7 @@ import { createRoutes, IaNodes } from "@checkstack/common";
 export const myFeatureRoutes = createRoutes("my-feature", {
   home: {
     path: "/",
-    ia: { parent: IaNodes.settingsPlatform, label: "Items" },
+    ia: { parent: IaNodes.explore, label: "Items" },
   },
 });
 ```

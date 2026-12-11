@@ -4,7 +4,8 @@
  * no `ia` placement, an unknown parent (a plugin cannot add a level-1 node), a
  * parent cycle, two routes on one path, a legacy path that shadows a live
  * page or is claimed twice, a mount outside `RESERVED_MOUNTS`, a `/config`
- * page, a label that is not sentence case, or a nav icon on an unlisted route.
+ * page, a label that is not sentence case, a nav icon on an unlisted route, or
+ * a hand-written listed route under a settings node (use defineSettingsPage).
  * See `.claude/rules/ia-placement.md`.
  *
  * Exit 0 = clean, 1 = gaps found (or a plugin could not be imported).

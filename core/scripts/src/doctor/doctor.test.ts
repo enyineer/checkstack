@@ -375,7 +375,7 @@ const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixtu
 const routes = createRoutes("fixture", {
   home: {
     path: "/",
-    ia: { parent: IaNodes.settingsPlatform, label: "Bad Label Here", icon: "Boxes" },
+    ia: { parent: IaNodes.explore, label: "Bad Label Here", icon: "Boxes" },
   },
 });
 export default createFrontendPlugin({

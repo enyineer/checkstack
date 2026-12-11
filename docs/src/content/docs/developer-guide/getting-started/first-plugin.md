@@ -75,7 +75,7 @@ The root script runs `checkstack-dev` in the plugin package. It boots the real C
 - With no `DATABASE_URL` or `--db-url`, the dev server starts an embedded Postgres 16 and keeps its data in `./.checkstack/dev-db`. Delete that folder to start fresh.
 - You are the `admin` persona by default. Restart with `--as editor`, `--as viewer` or `--as guest` (from `packages/widget`, `bun run dev -- --as viewer`) to see the plugin as a user with fewer rights. A **Dev persona** badge in the bottom-left corner of the app switches the persona without a restart.
 
-Open `http://localhost:5173`. The scaffold's page is under **Settings > Platform**. Edits to files under `src/` reload the page or restart the backend as you save.
+Open `http://localhost:5173`. The scaffold's page is under **Explore** in the sidebar. Edits to files under `src/` reload the page or restart the backend as you save.
 
 The personas are real seeded users, authorized by the same code as in production, so a procedure that works for the `editor` persona works for a team-scoped user on a real instance. See [Developing plugins in isolation](/checkstack/developer-guide/getting-started/plugin-development/#test-as-another-user-personas) for what each persona holds.
 
@@ -117,7 +117,7 @@ export const widgetRoutes = createRoutes("widget", {
   home: {
     path: "/",
     ia: {
-      parent: IaNodes.settingsPlatform,
+      parent: IaNodes.explore,
       label: widgetMessages.widgets,
       icon: "Boxes",
     },

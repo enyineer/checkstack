@@ -103,7 +103,7 @@ export const widgetRoutes = createRoutes("widget", {
   home: {
     path: "/",
     ia: {
-      parent: IaNodes.settingsPlatform,
+      parent: IaNodes.explore,
       label: messages.widgets,
       icon: "Boxes",
     },

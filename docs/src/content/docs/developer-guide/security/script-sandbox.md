@@ -540,8 +540,9 @@ profile + `systempaths=unconfined`:
 - An aggressive fork bomb through both runners (shell `:(){ :|:& };:` and an ESM
   spawn loop) is CAPPED by the per-run RLIMIT_NPROC inside the bwrap user
   namespace and the supervisor stays alive and able to fork. This is pinned by
-  the `forkbomb.it.test.ts` integration test (gated behind `CHECKSTACK_IT=1`,
-  auto-skipped where the host lacks the primitives).
+  the `forkbomb.it.test.ts` integration test (gated behind `CHECKSTACK_IT=1`
+  and `CHECKSTACK_IT_SANDBOX=1`; the CI integration job installs the
+  primitives and runs it, and a host without them fails the suite).
 - The seccomp profile is validated against a real syscall trace: no needed
   syscall is denied, and a dangerous syscall (`delete_module`) is blocked.
 - The live user-namespace probe reports `false` under the default Docker seccomp
