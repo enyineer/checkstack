@@ -31,6 +31,8 @@ import {
   alertTypeOn,
   type AlertTypeEntry,
   followButtonLabel,
+  followMenuAction,
+  followStatusLine,
   followEverythingSetting,
   muteSetting,
   toggleAlertType,
@@ -171,16 +173,16 @@ function FollowButtonInner(props: FollowButtonProps) {
     setOpen(true);
   };
 
-  const statusLine =
-    status.kind === "inherited"
-      ? direct?.mode === "mute"
-        ? `Covered by ${status.via.label}, with some alerts muted here.`
-        : `Covered by ${status.via.label}, which you follow.`
-      : status.kind === "muted"
-        ? "Muted. Nothing about this reaches you, even through what you follow."
-        : status.kind === "following"
-          ? "You follow this."
-          : "You do not follow this.";
+  const statusLine = followStatusLine({ status, direct });
+  const action = followMenuAction({ status, direct, isEverything });
+  const runAction = () =>
+    store(
+      action.kind === "follow"
+        ? followEverythingSetting()
+        : action.kind === "mute"
+          ? muteSetting()
+          : null,
+    );
 
   const menu = (
     <PopoverContent
@@ -198,34 +200,27 @@ function FollowButtonInner(props: FollowButtonProps) {
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-border px-4 py-2.5">
-        {direct?.mode === "follow" ? (
-          <Button size="sm" variant="secondary" className="flex-1" disabled={pending} onClick={() => store(null)}>
-            Unfollow
-          </Button>
-        ) : (
-          <Button size="sm" className="flex-1" disabled={pending} onClick={() => store(followEverythingSetting())}>
+      <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
+        <Button
+          size="sm"
+          variant={action.kind === "follow" ? "primary" : "secondary"}
+          disabled={pending}
+          onClick={runAction}
+        >
+          {action.kind === "follow" ? (
             <BellRing className="size-3.5" aria-hidden />
-            {status.kind === "inherited" ? "Follow here too" : "Follow"}
-          </Button>
-        )}
-        {!isEverything &&
-          (direct?.mode === "mute" ? (
-            <Button size="sm" variant="secondary" className="flex-1" disabled={pending} onClick={() => store(null)}>
-              Unmute
-            </Button>
-          ) : (
-            <Button size="sm" variant="secondary" className="flex-1" disabled={pending} onClick={() => store(muteSetting())}>
-              <BellOff className="size-3.5" aria-hidden />
-              Mute
-            </Button>
-          ))}
+          ) : action.kind === "mute" ? (
+            <BellOff className="size-3.5" aria-hidden />
+          ) : null}
+          {action.label}
+        </Button>
+        {action.hint && <p className="text-xs text-muted-foreground">{action.hint}</p>}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {(state?.alertTypes.length ?? 0) > 0 && (
           <div className="px-4 py-3">
-            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Alerts</p>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notify me about</p>
             <ul className="-mx-2">
               {state?.alertTypes.map((t) => {
                 const Details = details.get(t.alertTypeId);
@@ -284,7 +279,7 @@ function FollowButtonInner(props: FollowButtonProps) {
 
         {direct?.mode === "follow" && (
           <div className="border-t border-border px-4 py-3">
-            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Minimum importance</p>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Only when at least</p>
             <SegmentedControl
               value={direct.minImportance}
               options={IMPORTANCE_OPTIONS}

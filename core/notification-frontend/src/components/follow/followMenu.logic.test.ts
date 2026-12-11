@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import type { FollowSetting } from "@checkstack/notification-common";
 import {
   followButtonLabel,
+  followMenuAction,
+  followStatusLine,
   toggleAlertType,
   withImportance,
   type AlertTypeEntry,
@@ -107,5 +109,31 @@ describe("followButtonLabel", () => {
   it("names the alert type on list pages and the parent when inherited", () => {
     expect(followButtonLabel({ kind: "off", alertTypeTitle: "Incidents" })).toBe("Follow incidents");
     expect(followButtonLabel({ kind: "inherited", viaLabel: "Production" })).toBe("Following via Production");
+  });
+});
+
+describe("followMenuAction and followStatusLine", () => {
+  const via = { kind: "inherited" as const, via: { label: "Production" } };
+  it("offers exactly one action for each state", () => {
+    const action = (status: Parameters<typeof followMenuAction>[0]["status"], direct: FollowSetting | null) =>
+      followMenuAction({ status, direct, isEverything: false }).kind;
+    expect(action({ kind: "off" }, null)).toBe("follow");
+    expect(action({ kind: "following" }, follow(null))).toBe("unfollow");
+    expect(action(via, null)).toBe("mute");
+    expect(action(via, mute([INC]))).toBe("unmute");
+    expect(action({ kind: "muted" }, mute(null))).toBe("unmute");
+    expect(followMenuAction({ status: via, direct: null, isEverything: true }).kind).toBe("follow");
+  });
+
+  it("says why alerts arrive", () => {
+    expect(followStatusLine({ status: via, direct: null })).toBe(
+      "You get these alerts because you follow Production.",
+    );
+    expect(followStatusLine({ status: via, direct: mute([INC]) })).toBe(
+      "You get the checked alerts because you follow Production.",
+    );
+    expect(followStatusLine({ status: { kind: "off" }, direct: null })).toBe(
+      "You get no alerts about this.",
+    );
   });
 });

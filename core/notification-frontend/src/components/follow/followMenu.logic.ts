@@ -181,3 +181,60 @@ export function followButtonLabel({
     }
   }
 }
+
+export type FollowMenuStatus =
+  | { kind: "following" | "muted" | "off" }
+  | { kind: "inherited"; via: { label: string } };
+
+/** One plain sentence on whether alerts about this reach you, and why. */
+export function followStatusLine({
+  status,
+  direct,
+}: {
+  status: FollowMenuStatus;
+  direct: FollowSetting | null;
+}): string {
+  switch (status.kind) {
+    case "following": {
+      return "You follow this.";
+    }
+    case "inherited": {
+      return direct?.mode === "mute"
+        ? `You get the checked alerts because you follow ${status.via.label}.`
+        : `You get these alerts because you follow ${status.via.label}.`;
+    }
+    case "muted": {
+      return "Muted. You get no alerts about this.";
+    }
+    case "off": {
+      return "You get no alerts about this.";
+    }
+  }
+}
+
+/**
+ * The menu's one action. Your own setting on an item is either a follow or
+ * a mute, so there is always exactly one sensible thing to offer:
+ * start following, stop following, mute what reaches you through a parent,
+ * or undo your mute.
+ */
+export function followMenuAction({
+  status,
+  direct,
+  isEverything,
+}: {
+  status: FollowMenuStatus;
+  direct: FollowSetting | null;
+  isEverything: boolean;
+}): { kind: "follow" | "unfollow" | "mute" | "unmute"; label: string; hint?: string } {
+  if (direct?.mode === "follow") return { kind: "unfollow", label: "Unfollow" };
+  if (direct?.mode === "mute") {
+    return status.kind === "inherited"
+      ? { kind: "unmute", label: "Unmute", hint: "Turns the unchecked alerts back on." }
+      : { kind: "unmute", label: "Unmute" };
+  }
+  if (status.kind === "inherited" && !isEverything) {
+    return { kind: "mute", label: "Mute", hint: "Stops every alert about this one." };
+  }
+  return { kind: "follow", label: "Follow" };
+}
