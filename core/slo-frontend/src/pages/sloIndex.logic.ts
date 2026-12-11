@@ -69,16 +69,3 @@ export function countBreaching({
   return objectives.filter((item) => item.status.isBreaching).length;
 }
 
-/**
- * The system an index link narrows to. `?system=` is the canonical param;
- * `?systemId=` is accepted too.
- */
-export function systemFilterFromSearch({
-  searchParams,
-}: {
-  searchParams: URLSearchParams;
-}): string | undefined {
-  return (
-    searchParams.get("system") ?? searchParams.get("systemId") ?? undefined
-  );
-}

@@ -12,7 +12,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { PUBLIC_GATE, resolveRoute } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -400,9 +400,9 @@ const ContributedTab: React.FC<{
     systemId: context.system.id,
     systemName: context.system.name,
   });
-  const linkAccess = accessApi.useAccess(
-    link?.accessRule ?? catalogAccess.system.read,
-  );
+  // The link reuses its target route's gate (team-aware); an ungated link
+  // is open to everyone who can see this page.
+  const linkAccess = accessApi.useGateAccess(link?.gate ?? PUBLIC_GATE);
   // A manager opening an empty configurable tab gets the shared
   // "add the first X" state instead of a blank body.
   const emptyState = owner?.metadata?.emptyState;

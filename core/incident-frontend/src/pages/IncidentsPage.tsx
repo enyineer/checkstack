@@ -28,7 +28,13 @@ import {
 } from "@checkstack/notification-frontend";
 import { Tip, TipBanner } from "@checkstack/tips-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
+import {
+  APP_DOC_SLUGS,
+  docsPath,
+  readSystemFilter,
+  withoutSystemFilter,
+  resolveRoute,
+} from "@checkstack/common";
 import {
   Button,
   LoadingSpinner,
@@ -73,7 +79,6 @@ import {
 import {
   filterBySystem,
   incidentDisplayId,
-  systemFilterFromSearch,
 } from "./incidentsIndex.logic";
 import { incidentContract } from "@checkstack/incident-common";
 
@@ -177,7 +182,7 @@ const IncidentsPageContent: React.FC = () => {
   // NOT a facet: a facet NARROWS, and this WIDENS the list to include resolved
   // incidents.
   const [showResolved, setShowResolved] = useState(false);
-  const systemFilter = systemFilterFromSearch({ searchParams });
+  const systemFilter = readSystemFilter({ searchParams });
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingIncident, setEditingIncident] = useState<
@@ -278,14 +283,12 @@ const IncidentsPageContent: React.FC = () => {
   // carrying ?system= (or the legacy ?systemId=) to pre-select that system.
   useEffect(() => {
     if (searchParams.get("action") === "create" && canCreate) {
-      const systemId = systemFilterFromSearch({ searchParams });
+      const systemId = readSystemFilter({ searchParams });
       setPresetSystemIds(systemId ? [systemId] : []);
       setEditingIncident(undefined);
       setEditorOpen(true);
-      const next = new URLSearchParams(searchParams);
+      const next = withoutSystemFilter({ searchParams });
       next.delete("action");
-      next.delete("systemId");
-      next.delete("system");
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, canCreate, setSearchParams]);
@@ -616,10 +619,9 @@ const IncidentsPageContent: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete("system");
-              next.delete("systemId");
-              setSearchParams(next, { replace: true });
+              setSearchParams(withoutSystemFilter({ searchParams }), {
+                replace: true,
+              });
             }}
           >
             Show all systems

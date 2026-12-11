@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ResourceIdSchema, trimCharsEnd } from "@checkstack/common";
+import {
+  ResourceIdSchema,
+  SYSTEM_FILTER_PARAM,
+  readSystemFilter,
+  resolveRoute,
+  trimCharsEnd,
+} from "@checkstack/common";
+import { dashboardsRoutes } from "./routes";
 
 /**
  * The ad-hoc query page (`/dashboards/explore`): one dashboard data-source
@@ -12,9 +19,6 @@ import { ResourceIdSchema, trimCharsEnd } from "@checkstack/common";
  * query is untrusted input: the page validates it against the data source's
  * own query schema before using it.
  */
-
-/** Path of the ad-hoc query page. */
-export const EXPLORE_QUERY_PATH = "/dashboards/explore";
 
 /** Max encoded query length accepted from a URL (keeps links sane). */
 export const MAX_EXPLORE_QUERY_PARAM_LENGTH = 8000;
@@ -50,8 +54,8 @@ export function buildExploreQueryHref(seed: ExploreQuerySeed): string {
   const params = new URLSearchParams();
   params.set("ds", parsed.dataSourceId);
   params.set("q", toBase64Url({ text: JSON.stringify(parsed.query) }));
-  if (parsed.systemId) params.set("system", parsed.systemId);
-  return `${EXPLORE_QUERY_PATH}?${params.toString()}`;
+  if (parsed.systemId) params.set(SYSTEM_FILTER_PARAM, parsed.systemId);
+  return `${resolveRoute(dashboardsRoutes.routes.explore)}?${params.toString()}`;
 }
 
 /**
@@ -66,7 +70,7 @@ export function readExploreQueryParams({
 }): ExploreQuerySeed | undefined {
   const dataSourceId = params.get("ds")?.trim();
   if (!dataSourceId) return undefined;
-  const systemId = params.get("system")?.trim() || undefined;
+  const systemId = readSystemFilter({ searchParams: params })?.trim();
   let query: Record<string, unknown> = {};
   const raw = params.get("q");
   if (raw && raw.length <= MAX_EXPLORE_QUERY_PARAM_LENGTH) {

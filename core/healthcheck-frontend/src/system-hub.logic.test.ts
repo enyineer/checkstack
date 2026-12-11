@@ -65,7 +65,7 @@ describe("overviewCheckRows", () => {
 describe("addHealthCheckHref", () => {
   it("pre-assigns the new check to the system", () => {
     expect(addHealthCheckHref({ systemId: "s1" })).toBe(
-      "/health-checks/new?systemId=s1",
+      "/health-checks/new?system=s1",
     );
   });
 });

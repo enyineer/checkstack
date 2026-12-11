@@ -4,7 +4,7 @@ import {
   useSlotExtensions,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
-import { resolveRoute, type AccessRule } from "@checkstack/common";
+import { resolveRoute, type Gate } from "@checkstack/common";
 import {
   catalogRoutes,
   SystemOverviewCardsSlot,
@@ -19,13 +19,13 @@ const CARD_GRACE_MS = 8000;
 
 type CardExtension = SlotExtensionEntry<typeof SystemOverviewCardsSlot>;
 
-/** A card behind its read rule; without it the card reports settled and hides. */
+/** A card behind its read gate; failing it the card reports settled and hides. */
 const GatedCard: React.FC<{
-  rule: AccessRule;
+  gate: Gate;
   extension: CardExtension;
   context: SystemOverviewCardContext;
-}> = ({ rule, extension, context }) => {
-  const { allowed, loading } = useHubReadAccess({ rule, systemId: context.system.id });
+}> = ({ gate, extension, context }) => {
+  const { allowed, loading } = useHubReadAccess({ gate, systemId: context.system.id });
   const { onLoadingChange } = context;
   useEffect(() => {
     if (!loading && !allowed) onLoadingChange(extension.id, false);
@@ -114,9 +114,9 @@ export const SystemOverviewTab: React.FC<{
                   extension.metadata?.width === "full" && "md:col-span-2",
                 )}
               >
-                {extension.metadata?.readAccess ? (
+                {extension.metadata?.readGate ? (
                   <GatedCard
-                    rule={extension.metadata.readAccess}
+                    gate={extension.metadata.readGate}
                     extension={extension}
                     context={context}
                   />

@@ -1,5 +1,5 @@
 import React, { memo, useEffect } from "react";
-import type { AccessRule } from "@checkstack/common";
+import type { Gate } from "@checkstack/common";
 import type {
   System,
   SystemActionState,
@@ -42,13 +42,13 @@ const StateProbe = memo(function StateProbe({
  * is hidden.
  */
 const AccessGatedProbe: React.FC<{
-  rule: AccessRule;
+  gate: Gate;
   reportKey: string;
   useState: (input: SystemTabStateInput) => SystemTabState;
   input: SystemTabStateInput;
   onReport: ReportState;
-}> = ({ rule, ...probe }) => {
-  const { allowed, loading } = useHubReadAccess({ rule, systemId: probe.input.systemId });
+}> = ({ gate, ...probe }) => {
+  const { allowed, loading } = useHubReadAccess({ gate, systemId: probe.input.systemId });
   const { onReport, reportKey } = probe;
   useEffect(() => {
     if (!loading && !allowed) {
@@ -59,16 +59,16 @@ const AccessGatedProbe: React.FC<{
   return <StateProbe {...probe} />;
 };
 
-/** Probe one tab or section state hook, optionally behind its read rule. */
+/** Probe one tab or section state hook, optionally behind its read gate. */
 export const HubStateProbe: React.FC<{
-  readAccess?: AccessRule;
+  readGate?: Gate;
   reportKey: string;
   useState: (input: SystemTabStateInput) => SystemTabState;
   input: SystemTabStateInput;
   onReport: ReportState;
-}> = ({ readAccess, ...probe }) =>
-  readAccess ? (
-    <AccessGatedProbe rule={readAccess} {...probe} />
+}> = ({ readGate, ...probe }) =>
+  readGate ? (
+    <AccessGatedProbe gate={readGate} {...probe} />
   ) : (
     <StateProbe {...probe} />
   );

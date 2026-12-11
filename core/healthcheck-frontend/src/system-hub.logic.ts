@@ -1,4 +1,4 @@
-import { resolveRoute, type StatusKind } from "@checkstack/common";
+import { systemFilterHref, type StatusKind } from "@checkstack/common";
 import type { SystemTabState } from "@checkstack/catalog-common";
 import {
   healthcheckRoutes,
@@ -71,5 +71,5 @@ export function overviewCheckRows({
 
 /** Href of the new-check flow, pre-assigned to one system. */
 export function addHealthCheckHref({ systemId }: { systemId: string }): string {
-  return `${resolveRoute(healthcheckRoutes.routes.create)}?systemId=${encodeURIComponent(systemId)}`;
+  return systemFilterHref({ route: healthcheckRoutes.routes.create, systemId });
 }

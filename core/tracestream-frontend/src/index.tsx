@@ -16,7 +16,6 @@ import {
   tracestreamContract,
   pluginMetadata,
   tracestreamAccess,
-  tracestreamResourceTypes,
   tracestreamSettingsSection,
   traceSamplingPolicyKind,
 } from "@checkstack/tracestream-common";
@@ -78,10 +77,7 @@ export default createFrontendPlugin({
         order: 20,
         supportedFilters: TRACES_SIGNALS_FILTERS,
         useTabCount: useTracesTabCount,
-        access: {
-          accessRule: tracestreamAccess.read,
-          objectType: tracestreamResourceTypes.stream,
-        },
+        gate: { procedure: tracestreamContract.searchTracesAcrossStreams },
       },
       load: () =>
         import("./components/signals/TracesSignalsTab").then((m) => ({

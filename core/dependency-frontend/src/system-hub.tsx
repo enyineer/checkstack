@@ -15,11 +15,11 @@ import {
 } from "@checkstack/catalog-common";
 import {
   DependencyApi,
-  dependencyAccess,
   dependencyRoutes,
   pluginMetadata,
 } from "@checkstack/dependency-common";
 import { addDependencyHref } from "./system-hub.logic";
+import { dependencyMapGate } from "./gates";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -85,7 +85,7 @@ export const dependencySystemHubExtensions = [
     globalLink: () => ({
       href: resolveRoute(dependencyRoutes.routes.map),
       label: "Dependency map",
-      accessRule: dependencyAccess.dependency.read,
+      gate: dependencyMapGate,
     }),
   }),
   addDependencyAction,

@@ -5,7 +5,6 @@ import {
 import {
   pluginMetadata,
   dependencyRoutes,
-  dependencyAccess,
 } from "@checkstack/dependency-common";
 import { SYSTEM_STATUS_CHANGED } from "@checkstack/healthcheck-common";
 import {
@@ -14,6 +13,7 @@ import {
 } from "@checkstack/catalog-common";
 import { DependencyBadge } from "./components/DependencyBadge";
 import { dependencySystemHubExtensions } from "./system-hub";
+import { dependencyMapGate } from "./gates";
 import { CatalogBrowseDependencyDataFiller } from "./components/CatalogBrowseDependencyDataFiller";
 import { dependencyTourContribution } from "@checkstack/dependency-common";
 
@@ -33,7 +33,7 @@ export default createFrontendPlugin({
         import("./components/DependencyMapPage").then((m) => ({
           default: m.DependencyMapPage,
         })),
-      gate: { anyRule: [dependencyAccess.dependency.read] },
+      gate: dependencyMapGate,
     },
   ],
   tour: { contribution: dependencyTourContribution },

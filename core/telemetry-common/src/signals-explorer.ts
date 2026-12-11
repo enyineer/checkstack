@@ -2,11 +2,13 @@ import { z } from "zod";
 import { createSlot } from "@checkstack/frontend-api";
 import {
   defineAccessRule,
+  resolveRoute,
   type AccessRule,
   type Gate,
   type ResourceType,
 } from "@checkstack/common";
 import type { StreamScopeInput } from "./multi-stream";
+import { telemetryRoutes } from "./routes";
 
 /**
  * The Signals explorer (`/signals/:kind`): one page under Explore that reads
@@ -22,8 +24,8 @@ import type { StreamScopeInput } from "./multi-stream";
  * by the codec below.
  */
 
-/** URL base of the explorer. */
-export const SIGNALS_EXPLORER_BASE_PATH = "/signals";
+/** URL base of the explorer (derived from the route, never hand-written). */
+export const SIGNALS_EXPLORER_BASE_PATH = resolveRoute(telemetryRoutes.routes.signals);
 
 /** A tab kind is a lower-case slug (`logs`, `metrics`, `traces`, ...). */
 export const SignalKindSchema = z
@@ -305,11 +307,12 @@ export interface SignalsExplorerTabMetadata {
   /** Filter keys this tab honours; the chip row offers only these. */
   supportedFilters: readonly SignalsFilterKey[];
   /**
-   * Read gate of the tab. The tab shows when the user holds `accessRule`
-   * globally OR any team grant on `objectType` (the multi-stream reads are
-   * `listFilter` scoped, so a team grant on one stream is enough).
+   * Read gate of the tab: `{ procedure }` of the tab's main multi-stream read.
+   * The tab shows when the user holds its rule globally OR any team grant on
+   * the stream type (the multi-stream reads are `listFilter` scoped, so a
+   * team grant on one stream is enough).
    */
-  access: { accessRule: AccessRule; objectType: ResourceType };
+  gate: Gate;
   /**
    * Optional hook returning the count shown on the tab: what the tab shows in
    * the selected time range (`total`, plus `problems` for the red "1/4" look).

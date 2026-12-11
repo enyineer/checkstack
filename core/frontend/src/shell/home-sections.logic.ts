@@ -1,4 +1,8 @@
-import { isAccessRuleSatisfied, type AccessRule } from "@checkstack/common";
+import {
+  evaluateGate,
+  type Gate,
+  type GatePrincipal,
+} from "@checkstack/common";
 
 /**
  * Pure section selection for Home (`/`). Sections come from
@@ -11,29 +15,29 @@ export interface HomeSectionEntry {
   order: number;
   /** The slot extension id that renders it. */
   extensionId: string;
-  /** The rule needed to see the section; none means everyone may. */
-  accessRule?: AccessRule;
+  /** The gate a visitor must pass to see the section; none means everyone may. */
+  gate?: Gate;
 }
 
 const compareIds = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0;
 
 /**
- * The sections Home renders, top to bottom: those the visitor may see
- * (no `accessRule`, or one of `grantedRules` satisfies it), ordered by
+ * The sections Home renders, top to bottom: those the visitor may see (no
+ * `gate`, or `principal` passes it through `evaluateGate`), ordered by
  * ascending `order`, then id. A duplicate id keeps the first registered.
  */
 export function homeSections({
   sections,
-  grantedRules,
+  principal,
 }: {
   sections: ReadonlyArray<{
     extensionId: string;
     id: string;
     order?: number;
-    accessRule?: AccessRule;
+    gate?: Gate;
   }>;
-  grantedRules: readonly string[];
+  principal: GatePrincipal;
 }): HomeSectionEntry[] {
   const seen = new Set<string>();
   const entries: HomeSectionEntry[] = [];
@@ -41,8 +45,8 @@ export function homeSections({
     if (section.id.length === 0 || seen.has(section.id)) continue;
     seen.add(section.id);
     if (
-      section.accessRule !== undefined &&
-      !isAccessRuleSatisfied([...grantedRules], section.accessRule)
+      section.gate !== undefined &&
+      !evaluateGate({ gate: section.gate, principal })
     ) {
       continue;
     }
@@ -50,7 +54,7 @@ export function homeSections({
       id: section.id,
       order: section.order ?? 0,
       extensionId: section.extensionId,
-      accessRule: section.accessRule,
+      gate: section.gate,
     });
   }
   return entries.toSorted((a, b) =>

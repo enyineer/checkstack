@@ -2,33 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   filterBySystem,
   formatWindowRange,
-  systemFilterFromSearch,
 } from "./maintenancesIndex.logic";
-
-describe("systemFilterFromSearch", () => {
-  it("reads ?system= and the legacy ?systemId=", () => {
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("system=a") }),
-    ).toBe("a");
-    expect(
-      systemFilterFromSearch({
-        searchParams: new URLSearchParams("systemId=b"),
-      }),
-    ).toBe("b");
-  });
-  it("prefers ?system=", () => {
-    expect(
-      systemFilterFromSearch({
-        searchParams: new URLSearchParams("system=a&systemId=b"),
-      }),
-    ).toBe("a");
-  });
-  it("is undefined without either", () => {
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams() }),
-    ).toBeUndefined();
-  });
-});
 
 describe("filterBySystem", () => {
   const items = [

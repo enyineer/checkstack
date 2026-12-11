@@ -1,7 +1,8 @@
+import { resolveRoute } from "@checkstack/common";
+import { dashboardsRoutes } from "./routes";
 import { describe, expect, it } from "bun:test";
 import {
   buildExploreQueryHref,
-  EXPLORE_QUERY_PATH,
   readExploreQueryParams,
 } from "./explore-query";
 
@@ -17,7 +18,7 @@ describe("explore query href", () => {
       systemId: "sys-1",
     };
     const href = buildExploreQueryHref(seed);
-    expect(href.startsWith(`${EXPLORE_QUERY_PATH}?`)).toBe(true);
+    expect(href.startsWith(`${resolveRoute(dashboardsRoutes.routes.explore)}?`)).toBe(true);
     expect(href).not.toContain("+");
     expect(readExploreQueryParams({ params: paramsOf(href) })).toEqual(seed);
   });

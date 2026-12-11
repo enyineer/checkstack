@@ -1,3 +1,4 @@
+import { readSystemFilter } from "@checkstack/common";
 import { z } from "zod";
 import type { QuickStartDraft } from "../components/editor/quick-start-draft";
 
@@ -32,7 +33,7 @@ const QuickStartStateSchema = z.object({ quickStartDraft: QuickStartDraftSchema 
 export interface CreatePrefill {
   /** A check type picked elsewhere (`?strategy=`, kept for old links). */
   strategyId?: string;
-  /** A system to assign the new check to (`?systemId=`). */
+  /** A system to assign the new check to (`?system=`, or the legacy `?systemId=`). */
   systemId?: string;
   /** The quick start's draft (router state `{ quickStartDraft }`). */
   quickStart?: QuickStartDraft;
@@ -40,7 +41,7 @@ export interface CreatePrefill {
 
 /**
  * Read the create route's prefill: router state from the quick start wins,
- * then the query (`?strategy=`, `?systemId=`). Router state is untyped
+ * then the query (`?strategy=`, `?system=`). Router state is untyped
  * history data, so it is parsed, never trusted.
  */
 export function resolveCreatePrefill({
@@ -53,7 +54,7 @@ export function resolveCreatePrefill({
   const parsed = QuickStartStateSchema.safeParse(state);
   const quickStart = parsed.success ? parsed.data.quickStartDraft : undefined;
   const strategyId = quickStart?.strategyId ?? (search.get("strategy") || undefined);
-  const systemId = quickStart?.systemId ?? (search.get("systemId") || undefined);
+  const systemId = quickStart?.systemId ?? readSystemFilter({ searchParams: search });
   return {
     ...(strategyId ? { strategyId } : {}),
     ...(systemId ? { systemId } : {}),

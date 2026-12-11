@@ -59,14 +59,13 @@ export function accessApiKeyFor({ accessApi }: { accessApi: object }): number {
 }
 
 /**
- * Whether the user may use a panel: it declares no `accessRule`, or the user
- * holds it (resolved through the AccessApi; false while that is loading).
+ * Whether the user may use a panel: it declares no `gate`, or the user passes
+ * it (resolved through the AccessApi; false while that is loading).
  */
 export function usePanelAllowed({ panel }: { panel: PanelEntry }): boolean {
   const accessApi = useApi(accessApiRef);
-  const rule = panel.metadata?.accessRule;
   const { allowed, loading } = accessApi.useGateAccess(
-    rule === undefined ? PUBLIC_GATE : { anyRule: [rule] },
+    panel.metadata?.gate ?? PUBLIC_GATE,
   );
   return allowed && !loading;
 }

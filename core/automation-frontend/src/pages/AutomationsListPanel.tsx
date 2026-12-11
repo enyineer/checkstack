@@ -44,12 +44,14 @@ import {
   Button,
   QueryBoundary,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import {
+  readSystemFilter,
+  readSystemFilterName,
+  resolveRoute,
+  withoutSystemFilter,
+} from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import {
-  systemFilterFromSearch,
-  systemFilterLabelFromSearch,
-  withoutSystemFilter,
 } from "./automations-index.logic";
 import {
   filterAutomationsByQuery,
@@ -125,11 +127,11 @@ const AutomationListContent: React.FC = () => {
   // `?system=` (alias `?systemId=`) narrows the list to the automations that
   // ran for that system; the system page's "View all" link sends it.
   const [searchParams, setSearchParams] = useSearchParams();
-  const systemFilter = systemFilterFromSearch({ searchParams });
+  const systemFilter = readSystemFilter({ searchParams });
   const systemFilterLabel =
     systemFilter === undefined
       ? undefined
-      : systemFilterLabelFromSearch({ searchParams, systemId: systemFilter });
+      : readSystemFilterName({ searchParams, systemId: systemFilter });
   const confirm = useConfirm();
 
   // The loader input depends on the status filter, so the cache key changes

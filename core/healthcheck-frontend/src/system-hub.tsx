@@ -3,7 +3,7 @@ import {
   extensionScope,
   useApi,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import {
   SystemActionsSlot,
   SystemOverviewCardsSlot,
@@ -15,10 +15,11 @@ import {
 } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
-  healthCheckAccess,
+  healthCheckContract,
   healthcheckRoutes,
   pluginMetadata,
 } from "@checkstack/healthcheck-common";
+import { healthChecksIndexGate } from "./gates";
 import { addHealthCheckHref, checksTabState } from "./system-hub.logic";
 
 const ext = extensionScope(pluginMetadata);
@@ -81,9 +82,9 @@ export const healthCheckSystemHubExtensions = [
         default: m.HealthCheckSystemOverview,
       })),
     globalLink: ({ systemId }) => ({
-      href: `${resolveRoute(healthcheckRoutes.routes.config)}?system=${encodeURIComponent(systemId)}`,
+      href: systemFilterHref({ route: healthcheckRoutes.routes.config, systemId }),
       label: "All health checks",
-      accessRule: healthCheckAccess.configuration.read,
+      gate: healthChecksIndexGate,
     }),
   }),
   ext.slot(SystemOverviewCardsSlot, {
@@ -96,7 +97,7 @@ export const healthCheckSystemHubExtensions = [
       tabId: SystemTabIds.checks,
       order: 10,
       width: "full",
-      readAccess: healthCheckAccess.status,
+      readGate: { procedure: healthCheckContract.getSystemHealthOverview },
     },
   }),
   addCheckAction,

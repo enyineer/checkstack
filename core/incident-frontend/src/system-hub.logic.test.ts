@@ -122,7 +122,7 @@ describe("shouldOfferDeclare", () => {
 describe("hrefs and inputs", () => {
   it("builds the scoped create link and the shared query input", () => {
     expect(declareIncidentHref({ systemId: "s 1" })).toBe(
-      "/incidents?action=create&system=s%201",
+      "/incidents?action=create&system=s+1",
     );
     expect(systemIncidentsQueryInput({ systemId: "s1" })).toEqual({
       systemId: "s1",

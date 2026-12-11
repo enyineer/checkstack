@@ -1,13 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { defineAccessRule } from "@checkstack/common";
-import { hubReadVerdict, readRuleObjectType } from "./hubReadGate";
-
-describe("readRuleObjectType", () => {
-  it("keys team grants on pluginId.resource, matching the backend", () => {
-    const rule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
-    expect(String(readRuleObjectType({ rule }))).toBe("incident.incident");
-  });
-});
+import { hubReadVerdict } from "./hubReadGate";
 
 describe("hubReadVerdict", () => {
   const denied = { allowed: false, loading: false };

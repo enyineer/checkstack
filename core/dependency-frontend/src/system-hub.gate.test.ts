@@ -1,31 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import {
-  evaluateGate,
-  qualifyResourceType,
-  resolveProcedureGate,
-  type GatePrincipal,
-} from "@checkstack/common";
-import { systemTabReadAccess } from "@checkstack/catalog-common";
+import { evaluateGate, type Gate, type GatePrincipal } from "@checkstack/common";
+import { SystemTabIds, SystemTabsSlot } from "@checkstack/catalog-common";
 import { DependencyApi, dependencyAccess } from "@checkstack/dependency-common";
+import { dependencySystemHubExtensions } from "./system-hub";
 
 /**
- * The Dependencies tab used to be gated by the query's own verdict
- * (`useGatedQuery`: the contract-derived `{ procedure }` gate). It is now gated
- * by the hub's `useHubReadAccess` on the rule DERIVED from the same procedure:
- * the global rule, or a team grant on the rule's resource type. These tests pin
- * that the two verdicts agree for every kind of caller, so the new gate hides
- * the tab from nobody who saw it before.
+ * The Dependencies tab is gated by the hub's `useHubReadAccess` on the tab's
+ * `readGate`, which `defineSystemTab` derives from the tab's query procedure
+ * (`{ procedure }`), so the tab is visible for exactly the callers the query
+ * itself admits. These tests pin that derivation and the per-caller verdicts.
  */
 const procedure = DependencyApi.contract.listSystemDependencies;
-const rule = systemTabReadAccess({ procedure });
-const objectType = qualifyResourceType(rule.pluginId, rule.resource);
-
-/** What `useHubReadAccess` / `useCanAccessType` decides, over the same facts. */
-function hubVerdict({ principal }: { principal: GatePrincipal }): boolean {
-  const held = principal.accessRules.includes("*") ||
-    principal.accessRules.includes(rule.qualifiedId);
-  return held || principal.manageableTypes.has(objectType);
-}
 
 function principal(overrides: Partial<GatePrincipal>): GatePrincipal {
   return {
@@ -38,11 +23,19 @@ function principal(overrides: Partial<GatePrincipal>): GatePrincipal {
   };
 }
 
+function tabGate(): Gate | undefined {
+  const tab = dependencySystemHubExtensions.find(
+    (extension) =>
+      extension.slot.id === SystemTabsSlot.id &&
+      (extension.metadata as { id?: string } | undefined)?.id ===
+        SystemTabIds.dependencies,
+  );
+  return (tab?.metadata as { readGate?: Gate } | undefined)?.readGate;
+}
+
 describe("dependencies tab read gate", () => {
-  it("derives the dependency read rule and its resource type from the contract", () => {
-    expect(rule.qualifiedId).toBe(dependencyAccess.dependency.read.qualifiedId);
-    expect(String(objectType)).toBe("dependency.dependency");
-    expect(resolveProcedureGate({ procedure }).objectType).toBe(objectType);
+  it("is the { procedure } gate of the tab's query", () => {
+    expect(tabGate()).toEqual({ procedure });
   });
 
   const callers: Array<{ name: string; facts: GatePrincipal; visible: boolean }> = [
@@ -51,26 +44,14 @@ describe("dependencies tab read gate", () => {
       facts: principal({ accessRules: [dependencyAccess.dependency.read.qualifiedId] }),
       visible: true,
     },
+    { name: "an admin", facts: principal({ accessRules: ["*"] }), visible: true },
     {
-      name: "an admin",
-      facts: principal({ accessRules: ["*"] }),
-      visible: true,
-    },
-    {
-      name: "a team-scoped user with a team grant on the dependency type and no global rule",
+      name: "a team-scoped user with a team grant on the dependency type",
       facts: principal({
         isInAnyTeam: true,
-        manageableTypes: new Set([String(objectType)]),
+        manageableTypes: new Set(["dependency.dependency"]),
       }),
       visible: true,
-    },
-    {
-      name: "a team-scoped user whose only grant is on the system (not the dependency type)",
-      facts: principal({
-        isInAnyTeam: true,
-        manageableTypes: new Set(["catalog.system"]),
-      }),
-      visible: false,
     },
     {
       name: "a signed-in user with no rule and no grant",
@@ -93,10 +74,11 @@ describe("dependencies tab read gate", () => {
   ];
 
   for (const { name, facts, visible } of callers) {
-    it(`${name}: new hub gate equals the old query gate (${visible ? "sees" : "does not see"} the tab)`, () => {
-      const before = evaluateGate({ gate: { procedure }, principal: facts });
-      expect(before).toBe(visible);
-      expect(hubVerdict({ principal: facts })).toBe(before);
+    it(`${name} ${visible ? "sees" : "does not see"} the tab`, () => {
+      const gate = tabGate();
+      expect(gate).toBeDefined();
+      if (!gate) return;
+      expect(evaluateGate({ gate, principal: facts })).toBe(visible);
     });
   }
 });

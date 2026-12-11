@@ -126,13 +126,13 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
   }
 
-  it("derives readAccess from the source procedure, not a hand-typed rule", () => {
+  it("derives readGate from the source procedure, not a hand-typed rule", () => {
     const ext = tab();
-    expect(ext.metadata?.readAccess?.id).toBe(widgetAccess.read.id);
+    expect(ext.metadata?.readGate).toEqual({ procedure: listWidgets });
     expect(ext.metadata?.label).toBe("Widgets");
   });
 
-  it("section keeps tabId/order/title and derives readAccess", () => {
+  it("section keeps tabId/order/title and derives readGate", () => {
     const ext = defineSystemTabSection({
       scope,
       extensionId: "system-tab-section.widgets",
@@ -144,7 +144,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
     expect(ext.metadata?.tabId).toBe("signals");
     expect(ext.metadata?.title).toBe("Widgets");
-    expect(ext.metadata?.readAccess?.id).toBe(widgetAccess.read.id);
+    expect(ext.metadata?.readGate).toEqual({ procedure: listWidgets });
   });
 
   it("generated state hook maps data, defaults visible to count > 0, and forwards loading", () => {

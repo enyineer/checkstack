@@ -3,7 +3,6 @@ import {
   compareSloRows,
   countBreaching,
   sloRowView,
-  systemFilterFromSearch,
   type SloRowStatus,
 } from "./sloIndex.logic";
 
@@ -82,13 +81,3 @@ describe("countBreaching", () => {
   });
 });
 
-describe("systemFilterFromSearch", () => {
-  it("reads ?system= and ?systemId=, preferring ?system=", () => {
-    const read = (query: string) =>
-      systemFilterFromSearch({ searchParams: new URLSearchParams(query) });
-    expect(read("system=a")).toBe("a");
-    expect(read("systemId=b")).toBe("b");
-    expect(read("system=a&systemId=b")).toBe("a");
-    expect(read("")).toBeUndefined();
-  });
-});

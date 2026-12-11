@@ -44,7 +44,14 @@ import {
   type QueryBoundaryQuery,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Sparkles } from "lucide-react";
-import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import {
+  APP_DOC_SLUGS,
+  SYSTEM_FILTER_ALIAS_PARAM,
+  docsPath,
+  readSystemFilter,
+  resolveRoute,
+  writeSystemFilter,
+} from "@checkstack/common";
 import {
   countFailingChecks,
   healthCheckTabFromSearch,
@@ -286,12 +293,14 @@ const HealthChecksPageContent = ({
   // `?systemId=<id>` is an alias of the canonical `?system=<id>` facet: move it
   // onto the facet so the filter chip shows and can be removed.
   useEffect(() => {
-    const alias = searchParams.get("systemId");
-    if (alias === null) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete("systemId");
-    if (!next.has("system")) next.set("system", alias);
-    setSearchParams(next, { replace: true });
+    if (!searchParams.has(SYSTEM_FILTER_ALIAS_PARAM)) return;
+    setSearchParams(
+      writeSystemFilter({
+        searchParams,
+        systemId: readSystemFilter({ searchParams }),
+      }),
+      { replace: true },
+    );
   }, [searchParams, setSearchParams]);
 
   // Handle ?action=create URL parameter (from command palette)

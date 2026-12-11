@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import { maintenanceRoutes } from "@checkstack/maintenance-common";
 import type {
   SystemSituation,
@@ -39,7 +39,11 @@ export function scheduleMaintenanceHref({
 }: {
   systemId: string;
 }): string {
-  return `${resolveRoute(maintenanceRoutes.routes.overview)}?action=create&system=${encodeURIComponent(systemId)}`;
+  return systemFilterHref({
+    route: maintenanceRoutes.routes.overview,
+    systemId,
+    query: { action: "create" },
+  });
 }
 
 /** The running maintenance window the banner's primary action opens. */

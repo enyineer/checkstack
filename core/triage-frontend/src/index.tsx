@@ -61,9 +61,9 @@ export const triagePlugin = createFrontendPlugin({
       metadata: {
         id: "triage",
         order: 0,
-        // No `accessRule`: the queue gates itself on `triage.getIssues`
-        // (the issues rule OR a team grant on a system), which a global-rule
-        // check here could not express.
+        // No `gate`: the queue gates itself on `triage.getIssues` (the issues
+        // rule OR a team grant on a system) and shows the open problems to a
+        // caller it is hidden from.
       },
       load: () =>
         import("./pages/HomeTriagePage").then((m) => ({

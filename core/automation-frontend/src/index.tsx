@@ -16,7 +16,6 @@ import {
 // catalog system hub's Automations tab), so they never re-implement them.
 export { RunStatusPill } from "./pages/run-status-pill";
 export { formatDuration } from "./pages/run-duration";
-export { automationsForSystemHref } from "./pages/automations-index.logic";
 // Artifact presentation the catalog system hub's "Automation records" reuses.
 export { ArtifactDataView } from "./components/ArtifactDataView";
 export {

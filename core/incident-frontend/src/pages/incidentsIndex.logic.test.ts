@@ -3,7 +3,6 @@ import {
   filterBySystem,
   incidentDisplayId,
   openIncidentBadgeLabel,
-  systemFilterFromSearch,
 } from "./incidentsIndex.logic";
 
 describe("openIncidentBadgeLabel", () => {
@@ -23,33 +22,6 @@ describe("incidentDisplayId", () => {
     expect(incidentDisplayId({ incident: { id: "i" } })).toBeUndefined();
     expect(incidentDisplayId({ incident: { id: "i", number: null } })).toBeUndefined();
     expect(incidentDisplayId({ incident: { id: "i", number: 0 } })).toBeUndefined();
-  });
-});
-
-describe("systemFilterFromSearch", () => {
-  it("reads ?system=", () => {
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("system=s1") }),
-    ).toBe("s1");
-  });
-  it("accepts the legacy ?systemId=", () => {
-    expect(
-      systemFilterFromSearch({
-        searchParams: new URLSearchParams("systemId=s2"),
-      }),
-    ).toBe("s2");
-  });
-  it("prefers ?system= over ?systemId=", () => {
-    expect(
-      systemFilterFromSearch({
-        searchParams: new URLSearchParams("system=a&systemId=b"),
-      }),
-    ).toBe("a");
-  });
-  it("is undefined when neither is set", () => {
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("") }),
-    ).toBeUndefined();
   });
 });
 
