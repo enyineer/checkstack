@@ -38,6 +38,20 @@ import { invalidateProvenanceForSecret } from "./secret-invalidation";
 import * as schema from "./schema";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { gitopsTourContribution } from "@checkstack/gitops-common";
+import {
+  gitopsProviderTarget,
+  gitopsSyncFailingProblem,
+  gitopsSyncHealthAlertType,
+} from "@checkstack/gitops-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  alertTypeToRecord,
+  NotificationApi,
+  targetToRegistration,
+} from "@checkstack/notification-common";
+import { eq } from "drizzle-orm";
+import type { InferClient } from "@checkstack/common";
+import { buildGitopsSyncProblemDispatch, createGitopsSyncProblemReporter } from "./problems";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Extension Points
@@ -97,8 +111,29 @@ export default createBackendPlugin({
       },
     }));
 
+    // ─── Problems: "GitOps sync failing" ───────────────────────────────────
+    // Every sync run reports its outcome; the problems platform owns the
+    // lifecycle and calls `notify` from its outbox (provider readers hear
+    // about it without a follow). gitops cannot import notification-backend
+    // (it depends on gitops), so the follow target and alert type are
+    // registered over RPC.
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const syncProblems = env
+      .getExtensionPoint(problemsExtensionPoint)
+      .register(gitopsSyncFailingProblem, {
+        notify: async (context) => {
+          if (!problemNotifications) {
+            throw new Error("Notification client not ready yet; the outbox retries");
+          }
+          await problemNotifications.notifyFollowers(
+            buildGitopsSyncProblemDispatch({ context }),
+          );
+        },
+      });
+
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi },
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
@@ -145,6 +180,9 @@ export default createBackendPlugin({
           queueManager,
           kindRegistry,
           secretResolver,
+          onProviderDeleted: async ({ providerId }) => {
+            await syncProblems.deleteForSubject({ providerId });
+          },
         });
         rpc.registerRouter(router, gitopsContract);
         // JSON Schemas of the kinds at a stable URL, for editor validation
@@ -184,6 +222,7 @@ export default createBackendPlugin({
         logger.debug("✅ GitOps Backend initialized.");
       },
       afterPluginsReady: async ({
+        clients: { notification },
         logger,
         database,
         queueManager,
@@ -225,9 +264,40 @@ export default createBackendPlugin({
             secretResolver.resolveSecret({ name }),
         };
 
+        problemNotifications = notification;
+        try {
+          await notification.registerNotificationTarget(
+            targetToRegistration(gitopsProviderTarget),
+          );
+          await notification.registerAlertType(alertTypeToRecord(gitopsSyncHealthAlertType));
+        } catch (error) {
+          logger.warn(`GitOps: registering the sync-health alert type failed: ${String(error)}`);
+        }
+
         // Bootstrap sync worker
         env.registerWorker(
-          createSyncWorker({ db, logger, kindRegistry, secretStore }),
+          createSyncWorker({
+            db,
+            logger,
+            kindRegistry,
+            secretStore,
+            onSyncOutcome: createGitopsSyncProblemReporter({
+              handle: syncProblems,
+              loadProvider: async (providerId) => {
+                const [row] = await db
+                  .select({
+                    id: schema.providers.id,
+                    type: schema.providers.type,
+                    target: schema.providers.target,
+                    syncInterval: schema.providers.syncInterval,
+                  })
+                  .from(schema.providers)
+                  .where(eq(schema.providers.id, providerId))
+                  .limit(1);
+                return row ?? null;
+              },
+            }),
+          }),
         );
         await scheduleExistingProviders({ db, logger, queueManager });
       },
