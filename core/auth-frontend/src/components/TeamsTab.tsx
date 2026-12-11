@@ -12,7 +12,7 @@ import {
   RowActions,
   RowAction,
   useConfirm,
-  useToast,
+  FormError,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -27,6 +27,7 @@ import {
 import { Plus, Edit, Trash2, Users2, Crown } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { extractErrorMessage } from "@checkstack/common";
 import { TeamDetailView } from "./TeamDetailView";
 
 interface Team {
@@ -51,7 +52,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   onDataChange,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
+  // Inline errors of the team dialog (never toast-only).
+  const [saveAttempted, setSaveAttempted] = useState(false);
 
   const confirm = useConfirm();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -73,7 +75,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
-    toast: { ok: "Team created successfully", fail: "Failed to create team" },
+    toast: { ok: "Team created successfully" },
     onSuccess: () => {
       setEditDialogOpen(false);
       void onDataChange();
@@ -81,7 +83,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   });
 
   const updateTeamMutation = authClient.updateTeam.useMutation({
-    toast: { ok: "Team updated successfully", fail: "Failed to update team" },
+    toast: { ok: "Team updated successfully" },
     onSuccess: () => {
       setEditDialogOpen(false);
       void onDataChange();
@@ -101,8 +103,19 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       setEditingTeam(undefined);
       setFormName("");
       setFormDescription("");
+      setSaveAttempted(false);
+      createTeamMutation.reset();
+      updateTeamMutation.reset();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset on close only
   }, [editDialogOpen]);
+
+  const nameError =
+    saveAttempted && !formName.trim() ? "Enter a team name." : undefined;
+  const failedSave = createTeamMutation.error ?? updateTeamMutation.error;
+  const saveError = failedSave
+    ? extractErrorMessage(failedSave, "Could not save the team.")
+    : undefined;
 
   const handleCreateTeam = () => {
     setEditingTeam(undefined);
@@ -119,10 +132,8 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   };
 
   const handleSaveTeam = () => {
-    if (!formName.trim()) {
-      toast.error("Team name is required");
-      return;
-    }
+    setSaveAttempted(true);
+    if (!formName.trim()) return;
 
     if (editingTeam) {
       updateTeamMutation.mutate({
@@ -360,13 +371,18 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="name">Name</Label>
+              <Label htmlFor="name" required>
+                Name
+              </Label>
               <Input
                 id="name"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder="Team name"
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "team-name-error" : undefined}
               />
+              <FormError id="team-name-error">{nameError}</FormError>
             </div>
             <div>
               <Label htmlFor="description">Description</Label>
@@ -378,6 +394,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                 rows={3}
               />
             </div>
+            <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>
             <Button

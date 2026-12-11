@@ -17,9 +17,10 @@ import {
   SelectContent,
   SelectItem,
   DateTimePicker,
-  useToast,
+  FormError,
   Spinner,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import { presentMaintenanceStatus } from "../utils/badges";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
@@ -48,7 +49,8 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   editing,
 }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const toast = useToast();
+  // Inline errors (never toast-only): revealed by the first submit.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   // `#` opens a picker over every mentionable record type - incidents,
   // maintenances, anything a plugin registers. The reference is stored as WHAT
   // it points at, so it resolves correctly in the app, on a status page, and in
@@ -74,27 +76,33 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = maintenanceClient.addUpdate.useMutation({
-    toast: { ok: "Update posted", fail: "Failed to post update" },
+    toast: { ok: "Update posted" },
     onSuccess: () => {
       setMessage("");
       setStatusChange("");
       setVisibility("public");
+      setSubmitAttempted(false);
       onSuccess();
     },
   });
 
   const editUpdateMutation = maintenanceClient.editUpdate.useMutation({
-    toast: { ok: "Update saved", fail: "Failed to save update" },
+    toast: { ok: "Update saved" },
     onSuccess: () => {
       onSuccess();
     },
   });
 
+  const messageError =
+    submitAttempted && !message.trim() ? "Write the update message." : undefined;
+  const failed = addUpdateMutation.error ?? editUpdateMutation.error;
+  const saveError = failed
+    ? extractErrorMessage(failed, "Could not save the update.")
+    : undefined;
+
   const handleSubmit = () => {
-    if (!message.trim()) {
-      toast.error("Update message is required");
-      return;
-    }
+    setSubmitAttempted(true);
+    if (!message.trim()) return;
 
     if (editing) {
       editUpdateMutation.mutate({
@@ -123,7 +131,9 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   return (
     <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
       <div className="grid gap-2">
-        <Label htmlFor="updateMessage">Update message</Label>
+        <Label htmlFor="updateMessage" required>
+          Update message
+        </Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
@@ -132,6 +142,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           placeholder="Describe the status update..."
           rows={3}
         />
+        <FormError id="updateMessage-error">{messageError}</FormError>
         <p className="text-xs text-muted-foreground">
           Markdown supported, and <code>#</code> links another incident or
           maintenance. Switch to Preview to check how it will render.
@@ -196,6 +207,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           </p>
         </div>
       )}
+      <FormError>{saveError}</FormError>
       <div className="flex gap-2 justify-end">
         {onCancel && (
           <Button variant="outline" size="sm" onClick={onCancel}>
@@ -205,7 +217,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
         <Button
           size="sm"
           onClick={handleSubmit}
-          disabled={pending || !message.trim()}
+          disabled={pending}
         >
           {pending ? (
             <>
