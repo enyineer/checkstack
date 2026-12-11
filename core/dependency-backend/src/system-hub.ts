@@ -112,7 +112,8 @@ export function createDependencyHubContributor({
 }): SystemHubContributor {
   return {
     sourceId: DEPENDENCY_HUB_SOURCE_ID,
-    access: { kind: "rule", rule: dependencyAccess.dependency.read },
+    // The per-system dependency endpoints are `parent` on catalog.system.
+    access: { kind: "system", rule: dependencyAccess.dependency.read },
     readSituation: async ({ systemId, environmentId, user, auth }) => {
       const depthById = await walkDownstream({
         systemId,

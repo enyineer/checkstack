@@ -58,6 +58,7 @@ export function createSatelliteCheckBridge({
         cache,
         catalogClient,
         reactToSatelliteRun,
+        secretDeps,
       }),
     resolveConfigSecrets: ({ satelliteId, configId }) =>
       resolveSatelliteConfigSecrets({

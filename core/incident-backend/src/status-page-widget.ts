@@ -1,12 +1,14 @@
 import type { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { collectAllPages } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   IncidentApi,
   INCIDENT_MENTION_TYPE,
   incidentSeverityLabel,
   IncidentsConfigSchema,
+  incidentResourceTypes,
 } from "@checkstack/incident-common";
 import {
   pluginMetadata as statusPagePluginMetadata,
@@ -87,6 +89,21 @@ async function effectiveScope(
   const visible = await envVisibleSystems(ctx);
   if (!visible) return scope;
   return new Set([...scope].filter((id) => visible.has(id)));
+}
+
+/**
+ * Team-private incident ids, once per page resolve. The widget reads as a
+ * trusted service (every incident), but a public page must never show an
+ * incident a team marked private: the auth service's privacy set (cached on
+ * the shared platform cache) is subtracted from every list it publishes.
+ */
+async function privateIncidentIds(ctx: WidgetResolveContext): Promise<Set<string>> {
+  const ids = await ctx.cache("incident.privateIds", () =>
+    ctx.rpcClient
+      .forPlugin(AuthApi)
+      .listPrivateObjectIds({ objectType: incidentResourceTypes.incident }),
+  );
+  return new Set(ids);
 }
 
 function iso(value: string | Date): string {
@@ -189,7 +206,10 @@ const incidents = defineWidgetType({
       fetchPage: ({ limit, offset }) =>
         inc.listIncidents({ includeResolved: c.includePast, limit, offset }),
     });
-    const inScope = all.filter((i) => i.systemIds.some((s) => bound.has(s)));
+    const hidden = await privateIncidentIds(ctx);
+    const inScope = all.filter(
+      (i) => !hidden.has(i.id) && i.systemIds.some((s) => bound.has(s)),
+    );
     // Active first, then recently-resolved within the configured max age.
     const { active, past } = selectEvents({
       items: inScope,
@@ -256,7 +276,7 @@ const incidents = defineWidgetType({
     const found = all.find(
       (i) => i.id === id && i.systemIds.some((s) => bound.has(s)),
     );
-    if (!found) return null;
+    if (!found || (await privateIncidentIds(ctx)).has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? names.get(sid) ?? sid) : undefined;

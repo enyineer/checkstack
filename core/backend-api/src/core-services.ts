@@ -21,6 +21,7 @@ import type { InstanceRuntime } from "./instance-runtime";
 import type { ContractRegistry } from "./contract-registry";
 import type { PlatformInfo } from "./platform-info";
 import type { VerificationService } from "./verification";
+import type { RateLimiterService } from "./rate-limiter";
 
 export * from "./types";
 export * from "./resource-resolver";
@@ -145,4 +146,10 @@ export const coreServices = {
    * trail. The caller delivers the code. See {@link VerificationService}.
    */
   verification: createServiceRef<VerificationService>("core.verification"),
+  /**
+   * Cluster-wide fixed-window rate limits, counted atomically in Postgres
+   * (the verification issue limits' primitive), keys namespaced per plugin.
+   * See {@link RateLimiterService}.
+   */
+  rateLimiter: createServiceRef<RateLimiterService>("core.rateLimiter"),
 };

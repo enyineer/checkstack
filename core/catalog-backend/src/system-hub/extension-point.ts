@@ -30,24 +30,23 @@ import type {
  * How the hub decides whether the caller may read a source for one system.
  *
  * - `system`: the source is a system-attached child (health, incidents,
- *   maintenance, SLOs, anomalies): the caller must be able to read the system
- *   (the hub procedure already enforces `catalog.system` read) AND hold the
- *   feature's read `rule` globally, OR hold a team grant on the system itself
- *   (the `parent` semantics of the domain's per-system endpoint). A
- *   contributor therefore NAMES its rule: a role with system read but without
- *   the feature rule no longer sees the feature's data through the hub.
+ *   maintenance, SLOs, anomalies, dependencies): the caller must be able to
+ *   read the system (the hub procedure already enforces `catalog.system` read)
+ *   AND hold the feature's read `rule` globally, OR hold a team grant on the
+ *   system itself (the `parent` semantics of the domain's per-system
+ *   endpoint). A contributor therefore NAMES its rule: a role with system read
+ *   but without the feature rule no longer sees the feature's data through the
+ *   hub.
  * - `delegated`: the contributor reads nothing through the hub itself (only a
  *   change feed), so there is nothing to gate here.
- * - `rule`: the caller must hold `rule` for this system: globally, or via a
- *   team grant on the rule's resource type keyed by the system id (the
- *   `instanceAccess.idParam: "systemId"` semantics of e.g.
- *   `dependency.listSystemDependencies`). Anonymous callers need the rule in the
- *   anonymous role and a non-private system.
+ *
+ * A per-system read is always keyed by a SYSTEM id, so there is no mode that
+ * checks that id against the feature's own resource type (the old `rule`
+ * mode did, which 403'd team members and ignored system privacy).
  */
 export type SystemHubSourceAccess =
   | { kind: "system"; rule: AccessRule }
-  | { kind: "delegated" }
-  | { kind: "rule"; rule: AccessRule };
+  | { kind: "delegated" };
 
 /** What every contributor read receives. */
 export interface SystemHubReadContext {

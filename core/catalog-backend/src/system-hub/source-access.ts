@@ -1,8 +1,4 @@
-import {
-  isRuleGranted,
-  qualifyResourceType,
-  type AccessRule,
-} from "@checkstack/common";
+import { isRuleGranted, type AccessRule } from "@checkstack/common";
 import type {
   CatalogAccessAuth,
   CatalogAccessCaller,
@@ -27,13 +23,10 @@ import type { SystemHubSourceAccess } from "./extension-point";
  *   - service: trusted;
  *   - anonymous: the anonymous role holds the rule (or `*`);
  *   - user / application: global rule, or a team grant on the system.
- * - `{ kind: "rule", rule }` (the domain endpoint is `idParam: "systemId"` on
- *   its own rule):
- *   - service: trusted, readable;
- *   - anonymous: the anonymous role holds the rule (or `*`) AND the system is
- *     not team-private for that type;
- *   - user / application: the auth service's verdict for the rule's resource
- *     type and the system id (global rule OR a team grant on the system).
+ *
+ * There is deliberately no mode that checks a system id against the feature's
+ * OWN resource type: no grant is ever keyed by a system id on another type, so
+ * such a gate 403s team members and ignores system privacy (see rlac.md).
  *
  * Fails CLOSED: an auth-service error means "not readable".
  */
@@ -51,47 +44,12 @@ export async function resolveSourceAccess({
   if (access.kind === "delegated") return true;
   if (user?.type === "service") return true;
 
-  if (access.kind === "system") {
-    return resolveSystemScopedAccess({
-      rule: access.rule,
-      user,
-      auth,
-      systemId,
-    });
-  }
-
-  const { rule } = access;
-  const qualifiedRuleId = rule.qualifiedId;
-  const objectType = qualifyResourceType(rule.pluginId, rule.resource);
-
-  try {
-    if (!user) {
-      const anonymousRules = await auth.getAnonymousAccessRules();
-      const hasGlobal = isRuleGranted({
-        granted: anonymousRules,
-        rule: qualifiedRuleId,
-      });
-      if (!hasGlobal) return false;
-      const visible = await auth.filterPublicObjectIds({
-        objectType,
-        objectIds: [systemId],
-      });
-      return visible.includes(systemId);
-    }
-    const rules = user.accessRules ?? [];
-    const accessible = await auth.listAccessibleObjectIds({
-      userId: user.id,
-      userType: user.type,
-      objectType,
-      objectIds: [systemId],
-      action: rule.level === "manage" ? "manage" : "read",
-      hasGlobalAccess: isRuleGranted({ granted: rules, rule: qualifiedRuleId }),
-    });
-    return accessible.includes(systemId);
-  } catch {
-    // SECURITY: fail closed.
-    return false;
-  }
+  return resolveSystemScopedAccess({
+    rule: access.rule,
+    user,
+    auth,
+    systemId,
+  });
 }
 
 /**

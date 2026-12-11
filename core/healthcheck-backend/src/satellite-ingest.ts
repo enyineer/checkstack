@@ -7,6 +7,7 @@ import type {
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import type { HealthRunReaction } from "./queue-executor";
+import type { HealthCheckSecretsDeps } from "./config-secrets";
 
 /** One result a satellite executed, as the core ingests it. */
 export interface SatelliteResultInput {
@@ -37,18 +38,22 @@ export async function ingestSatelliteResult({
   cache,
   catalogClient,
   reactToSatelliteRun,
+  secretDeps,
 }: {
   input: SatelliteResultInput;
   service: HealthCheckService;
   cache: HealthCheckCache;
   catalogClient: InferClient<typeof CatalogApi>;
   reactToSatelliteRun?: (run: HealthRunReaction) => Promise<void>;
+  /** Resolves the check's secret values so the result is stored masked. */
+  secretDeps: HealthCheckSecretsDeps | undefined;
 }): Promise<void> {
   const { status, resultRecord, configName } =
     await service.processSatelliteResult({
       configId: input.configId,
       status: input.status,
       result: input.result,
+      secretDeps,
     });
 
   if (reactToSatelliteRun) {

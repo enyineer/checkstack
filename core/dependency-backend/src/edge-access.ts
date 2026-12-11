@@ -69,6 +69,28 @@ export async function readableEndpointIds({
   });
 }
 
+/**
+ * The edges a caller may derive dependency WARNINGS from: both endpoints
+ * readable. Warnings are evaluated over this subset only, so an upstream the
+ * caller cannot read never shows up in `affectedUpstreams` (its name would
+ * leak) and never drives the derived state (its health would leak). One
+ * batched readability check over every endpoint.
+ */
+export async function edgesVisibleToCaller<
+  T extends { sourceSystemId: string; targetSystemId: string },
+>({
+  user,
+  auth,
+  edges,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  edges: T[];
+}): Promise<T[]> {
+  const readable = await readableEndpointIds({ user, auth, edges });
+  return filterEdgesToReadable({ edges, readable });
+}
+
 /** Whether the caller may READ the target system of a new edge. */
 export async function canReadTargetSystem({
   user,

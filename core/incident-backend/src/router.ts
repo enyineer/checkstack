@@ -1,4 +1,8 @@
 import { canReadIncidentById } from "./reference-access";
+import {
+  keepReadableIncidents,
+  keepReadableIncidentsBySystem,
+} from "./system-read-filter";
 import { ORPCError } from "@orpc/server";
 import {
   incidentAccess,
@@ -351,15 +355,22 @@ export function createRouter({
     }),
 
     getIncidentsForSystem: os.getIncidentsForSystem.handler(
-      async ({ input }) => {
-        return cache.wrapSystem(input.systemId, () =>
+      async ({ input, context }) => {
+        const incidents = await cache.wrapSystem(input.systemId, () =>
           service.getIncidentsForSystem(input.systemId),
         );
+        // The parent gate authorized the SYSTEM; a team-private incident on
+        // it is still hidden from callers who cannot read that incident.
+        return keepReadableIncidents({
+          user: context.user,
+          auth: context.auth,
+          incidents,
+        });
       },
     ),
 
     getBulkIncidentsForSystems: os.getBulkIncidentsForSystems.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: each system's incidents are cached individually
         // so dashboards with overlapping (but non-identical) system sets share
         // cache entries. See ./cache.ts for the key/TTL/invalidation contract.
@@ -374,7 +385,16 @@ export function createRouter({
             );
           }),
         );
-        return { incidents };
+        // The parentRecord gate drops unreadable SYSTEMS after the handler;
+        // team-private incidents on readable systems are dropped here, with
+        // ONE batched readability check over every listed incident.
+        return {
+          incidents: await keepReadableIncidentsBySystem({
+            user: context.user,
+            auth: context.auth,
+            incidentsBySystem: incidents,
+          }),
+        };
       },
     ),
 

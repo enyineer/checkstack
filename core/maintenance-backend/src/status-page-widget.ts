@@ -1,11 +1,13 @@
 import type { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { collectAllPages } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   MaintenanceApi,
   MAINTENANCE_MENTION_TYPE,
   MaintenanceConfigSchema,
+  maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 import {
   pluginMetadata as statusPagePluginMetadata,
@@ -125,6 +127,23 @@ async function effectiveScope(
   return new Set([...scope].filter((id) => visible.has(id)));
 }
 
+/**
+ * Team-private maintenance ids, once per page resolve. The widget reads as a
+ * trusted service (every maintenance), but a public page must never show a
+ * maintenance a team marked private: the auth service's privacy set (cached
+ * on the shared platform cache) is subtracted from every list it publishes.
+ */
+async function privateMaintenanceIds(
+  ctx: WidgetResolveContext,
+): Promise<Set<string>> {
+  const ids = await ctx.cache("maintenance.privateIds", () =>
+    ctx.rpcClient.forPlugin(AuthApi).listPrivateObjectIds({
+      objectType: maintenanceResourceTypes.maintenance,
+    }),
+  );
+  return new Set(ids);
+}
+
 function iso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
@@ -188,7 +207,10 @@ const maintenance = defineWidgetType({
           offset,
         }),
     });
-    const inScope = all.filter((m) => m.systemIds.some((s) => bound.has(s)));
+    const hidden = await privateMaintenanceIds(ctx);
+    const inScope = all.filter(
+      (m) => !hidden.has(m.id) && m.systemIds.some((s) => bound.has(s)),
+    );
     // Active (scheduled/in-progress) shown SOONEST-first (by start); recently
     // completed shown most-recent-first and age-filtered by window end. (Done
     // inline rather than via selectEvents because active and past sort on
@@ -252,7 +274,7 @@ const maintenance = defineWidgetType({
     const found = all.find(
       (m) => m.id === id && m.systemIds.some((s) => bound.has(s)),
     );
-    if (!found) return null;
+    if (!found || (await privateMaintenanceIds(ctx)).has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? names.get(sid) ?? sid) : undefined;

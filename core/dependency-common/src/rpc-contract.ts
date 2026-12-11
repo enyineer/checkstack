@@ -28,7 +28,11 @@ export const dependencyContract = {
     },
     userType: "public",
     access: [dependencyAccess.dependency.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    // Keyed by a SYSTEM id, so it is authorized on `catalog.system` (read),
+    // never on the dependency type: no grant is ever keyed by a system id on
+    // `dependency.dependency`, so `{ by: "id" }` here 403'd a team member of
+    // the system and let a global reader see a team-private system's edges.
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
     accessNote: {
       summary:
         "edges whose other endpoint is a catalog system the caller cannot read are omitted.",
@@ -83,6 +87,10 @@ export const dependencyContract = {
     userType: "public",
     access: [dependencyAccess.dependency.read],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "warnings" },
+    accessNote: {
+      summary:
+        "each warning is derived only from dependency edges whose systems the caller can read, so an upstream system the caller cannot read never appears in `affectedUpstreams` (nor drives the derived state).",
+    },
   })
     .route({ method: "POST" })
     .input(
@@ -108,7 +116,12 @@ export const dependencyContract = {
     },
     userType: "public",
     access: [dependencyAccess.dependency.read],
-    instanceAccess: { by: "id", param: "systemId" },
+    // Keyed by a SYSTEM id: authorized on `catalog.system` (see above).
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
+    accessNote: {
+      summary:
+        "the warning is derived only from dependency edges whose systems the caller can read, so an upstream system the caller cannot read never appears in `affectedUpstreams` (nor drives the derived state).",
+    },
   })
     .input(z.object({ systemId: ResourceIdSchema.describe("Id of the system.") }))
     .output(DependencyWarningSchema.nullable()),

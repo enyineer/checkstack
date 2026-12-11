@@ -8,12 +8,44 @@ import { z } from "zod";
 /** Stored body cap: the runs viewer shows at most this much of a body. */
 export const CAPTURE_BODY_LIMIT_BYTES = 64 * 1024;
 
-/** Header names whose values are never stored. */
-const SENSITIVE_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token|x-csrf-token|x-xsrf-token)$|token|secret|password|session/i;
+/**
+ * Header-name fragments whose values are never stored. Matched ANYWHERE in the
+ * lower-cased name with `-`, `_`, `.` and spaces removed, so every vendor
+ * spelling of a credential header is caught by one rule instead of a list of
+ * exact names: `x-goog-api-key`, `apikey`, `x_api_key`, `x-functions-key`,
+ * `ocp-apim-subscription-key`, `x-amz-security-token`, `x-hub-signature-256`,
+ * `cookie2`, `set-cookie`, `proxy-authorization`, `x-auth-token`, ...
+ * Erring on the side of masking is deliberate: a masked harmless header costs
+ * nothing, a stored credential is a leak.
+ */
+const SENSITIVE_HEADER_FRAGMENTS = [
+  "auth", // authorization, proxy-authorization, x-auth-token, www-authenticate
+  "apikey", // api-key, x-api-key, x-goog-api-key, apikey, x_api_key
+  "accesskey",
+  "functionskey", // x-functions-key (Azure Functions)
+  "subscriptionkey", // ocp-apim-subscription-key
+  "token", // x-access-token, x-csrf-token, x-amz-security-token
+  "secret", // x-client-secret, x-webhook-secret
+  "password",
+  "passwd",
+  "credential",
+  "signature", // x-hub-signature-256, x-slack-signature
+  "cookie", // cookie, cookie2, set-cookie
+  "session", // x-session-id
+  "csrf",
+  "xsrf",
+  "privatekey",
+] as const;
+
+/** Whether a header's value must be masked in a stored capture. */
+export function isSensitiveHeaderName(name: string): boolean {
+  const normalized = name.toLowerCase().replaceAll(/[-_.\s]/g, "");
+  return SENSITIVE_HEADER_FRAGMENTS.some((fragment) =>
+    normalized.includes(fragment),
+  );
+}
 
 export const MASKED_HEADER_VALUE = "••••••";
-
-
 
 /** Cut a string to at most `limit` UTF-8 bytes without splitting a code point. */
 export function capUtf8({
@@ -43,7 +75,7 @@ export function maskHeaders(
   const masked: string[] = [];
   for (const [name, raw] of Object.entries(headers)) {
     const value = Array.isArray(raw) ? raw.join(", ") : String(raw);
-    if (SENSITIVE_HEADER.test(name)) {
+    if (isSensitiveHeaderName(name)) {
       entries.push([name, MASKED_HEADER_VALUE]);
       masked.push(name.toLowerCase());
     } else {

@@ -122,7 +122,7 @@ const healthcheck: SystemHubContributor = {
 const gatedDependency: SystemHubContributor = {
   sourceId: "dependency",
   access: {
-    kind: "rule",
+    kind: "system",
     rule: defineAccessRule({ pluginId: "dependency" }, { resource: "dependency", level: "read", description: "Read" }),
   },
   readSituation: async () => ({

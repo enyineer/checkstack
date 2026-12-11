@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import type { CacheProvider } from "@checkstack/cache-api";
 import type {
   ResultMessage,
@@ -6,6 +6,7 @@ import type {
 } from "@checkstack/satellite-common";
 import {
   createSatelliteTestRunRouter,
+  platformSealer,
   SatelliteTestRunError,
   SatelliteTestRunTimeoutError,
 } from "./test-run-router";
@@ -99,7 +100,65 @@ function twoPods({ answer }: { answer?: (message: TestRunMessage) => unknown }) 
   return { podA, podB, cache, sent, hookPayloads };
 }
 
+const TEST_KEY = "ab".repeat(32);
+let originalKey: string | undefined;
+beforeAll(() => {
+  originalKey = process.env.ENCRYPTION_MASTER_KEY;
+  process.env.ENCRYPTION_MASTER_KEY = TEST_KEY;
+});
+afterAll(() => {
+  if (originalKey === undefined) delete process.env.ENCRYPTION_MASTER_KEY;
+  else process.env.ENCRYPTION_MASTER_KEY = originalKey;
+});
+
 describe("satellite test-run routing", () => {
+  it("never puts a resolved secret in clear in the shared cache (request or echoed result)", async () => {
+    const written: unknown[] = [];
+    const { podA, cache } = twoPods({
+      answer: (message) => ({
+        type: "test_result",
+        correlationId: message.correlationId,
+        // The target echoed the secret back; the core masks it only later.
+        result: { ...raw, message: "echo resolved-secret" },
+      }),
+    });
+    const originalSet = cache.set.bind(cache);
+    cache.set = async (key, value, ttl) => {
+      written.push(value);
+      return originalSet(key, value, ttl);
+    };
+    await podA.request({
+      satelliteId: "sat-1",
+      message: {
+        assignment,
+        environment: null,
+        runSecrets: { e1: { API_TOKEN: "resolved-secret" } },
+      },
+      timeoutMs: 5000,
+    });
+    expect(written.length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(written)).not.toContain("resolved-secret");
+  });
+
+  it("refuses a cached request that is not sealed with the platform key", async () => {
+    const cache = sharedCache();
+    const router = createSatelliteTestRunRouter({ cache, emitRequest: async () => {} });
+    await cache.set("test-run:req:c-1", {
+      satelliteId: "sat-1",
+      sealed: "not-ciphertext",
+    });
+    const send = mock(() => {});
+    expect(
+      await router.deliver({
+        correlationId: "c-1",
+        satelliteId: "sat-1",
+        isConnectedHere: () => true,
+        send,
+      }),
+    ).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("routes the test to the pod holding the socket and returns the satellite's answer", async () => {
     const { podA, sent, hookPayloads, cache } = twoPods({
       answer: (message) => ({
@@ -166,7 +225,7 @@ describe("satellite test-run routing", () => {
     const router = createSatelliteTestRunRouter({ cache, emitRequest: async () => {} });
     await cache.set("test-run:req:c-1", {
       satelliteId: "sat-1",
-      message: { type: "test_run", correlationId: "c-1", assignment, environment: null },
+      sealed: platformSealer.seal({ type: "test_run", correlationId: "c-1", assignment, environment: null }),
     });
     const send = mock(() => {});
     expect(
@@ -194,7 +253,7 @@ describe("satellite test-run routing", () => {
     const router = createSatelliteTestRunRouter({ cache, emitRequest: mock(async () => {}) });
     await cache.set("test-run:req:c-1", {
       satelliteId: "sat-1",
-      message: { type: "test_run", correlationId: "c-1", assignment, environment: null },
+      sealed: platformSealer.seal({ type: "test_run", correlationId: "c-1", assignment, environment: null }),
     });
     const send = mock(() => {});
     expect(

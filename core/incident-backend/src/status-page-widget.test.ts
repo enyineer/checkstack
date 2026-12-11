@@ -85,6 +85,8 @@ function makeCtx(args: {
   /** environmentId -> member system ids (the catalog env->systems mapping). */
   envSystems?: Record<string, string[]>;
   systems?: Array<{ id: string; name: string }>;
+  /** Team-private incident ids (auth `listPrivateObjectIds`). */
+  privateIds?: string[];
 }): WidgetResolveContext {
   const {
     publishedEnvironmentIds,
@@ -92,6 +94,7 @@ function makeCtx(args: {
     updatesById = {},
     envSystems = {},
     systems = [],
+    privateIds = [],
   } = args;
   const memo = new Map<string, Promise<unknown>>();
   const api = {
@@ -110,6 +113,7 @@ function makeCtx(args: {
         updatedAt: new Date(),
       })),
     listGroups: async () => [],
+    listPrivateObjectIds: async () => privateIds,
     listSystems: async () => ({ systems }),
     listIncidents: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
       items: incidents.slice(offset, offset + limit),
@@ -286,6 +290,29 @@ describe("incidents widget — resolveDetail (full detail page)", () => {
       { message: "u6 public", statusChange: "monitoring", createdAt: "2026-07-01T05:00:00Z", visibility: "public" },
     ],
   };
+
+  test("a team-private incident never reaches the public page (list or detail)", async () => {
+    const widget = capture();
+    const ctx = () =>
+      makeCtx({
+        incidents: [incident, { ...incident, id: "inc-2", title: "Public one" }],
+        updatesById,
+        systems,
+        privateIds: ["inc-1"],
+      });
+    const list = (await widget.resolvePublic({
+      config: { systemIds: ["s1"], showUpdates: false },
+      ctx: ctx(),
+    })) as { incidents: Array<{ id: string }> };
+    expect(list.incidents.map((i) => i.id)).toEqual(["inc-2"]);
+    expect(
+      await widget.resolveDetail!({
+        id: "inc-1",
+        config: { systemIds: ["s1"] },
+        ctx: ctx(),
+      }),
+    ).toBeNull();
+  });
 
   test("finds an incident that sits beyond the first list page (no silent truncation)", async () => {
     const filler: IncidentFixture[] = Array.from({ length: 130 }, (_, i) => ({

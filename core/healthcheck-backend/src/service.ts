@@ -44,6 +44,7 @@ import {
   normalizedEntries,
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
+import { resolveCheckSecretValues } from "./check-secret-values";
 import {
   liftRunCaptures,
   readRunCaptures,
@@ -3520,11 +3521,21 @@ export class HealthCheckService {
    * configuration CURRENT at ingest time. Ephemeral result fields (e.g. raw
    * HTTP bodies) are needed for JSONPath assertions and are stripped right
    * after evaluation, matching what the local executor stores.
+   *
+   * Secrets: the satellite does not mask. Every secret value the core delivers
+   * for this check is resolved again here (memory-only) and masked out of the
+   * result and its captures by the SAME post-processing a local run uses, so a
+   * target echoing a credential back never stores it in clear.
    */
   async processSatelliteResult(props: {
     configId: string;
     status: HealthCheckStatus;
     result?: HealthCheckRunResult;
+    /**
+     * Secret resolution for the masking above. Required (`undefined` only for
+     * a harness with no secret services) so a caller cannot skip it silently.
+     */
+    secretDeps: HealthCheckSecretsDeps | undefined;
   }): Promise<{
     status: HealthCheckStatus;
     resultRecord: Record<string, unknown>;
@@ -3534,21 +3545,37 @@ export class HealthCheckService {
     const { configId, result } = props;
 
     // Resolve the config once: its NAME (for the notification the shared
-    // post-run path sends) and its collector entries (for assertion eval).
+    // post-run path sends), its collector entries (for assertion eval) and
+    // its strategy config (for the secret values to mask).
     const [configRow] = await this.db
       .select({
         name: healthCheckConfigurations.name,
+        strategyId: healthCheckConfigurations.strategyId,
+        config: healthCheckConfigurations.config,
         collectors: healthCheckConfigurations.collectors,
       })
       .from(healthCheckConfigurations)
       .where(eq(healthCheckConfigurations.id, configId));
     const configName = configRow?.name;
 
+    const secretValues = configRow
+      ? await resolveCheckSecretValues({
+          configurationId: configId,
+          strategyId: configRow.strategyId,
+          config: configRow.config,
+          collectors: configRow.collectors ?? [],
+          registry: this.registry,
+          collectorRegistry: this.collectorRegistry,
+          deps: props.secretDeps,
+        })
+      : new Set<string>();
+
     const { status, resultRecord } = gradeSatelliteResult({
       status: props.status,
       result,
       entries: configRow?.collectors ?? [],
       collectorRegistry: this.collectorRegistry,
+      secretValues,
     });
     return { status, resultRecord, configName };
   }

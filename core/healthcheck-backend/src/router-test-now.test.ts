@@ -2,7 +2,6 @@ import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
 import { secret, Versioned } from "@checkstack/backend-api";
-import type { CacheProvider } from "@checkstack/cache-api";
 import { defineCollectorResult } from "@checkstack/common";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import { internalSecretName } from "@checkstack/secrets-common";
@@ -10,7 +9,10 @@ import type {
   InternalSecretsService,
   SecretResolverService,
 } from "@checkstack/secrets-backend";
-import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import {
+  createFakeRateLimiter,
+  createMockRpcContext,
+} from "@checkstack/test-utils-backend";
 import { createHealthCheckRouter } from "./router";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 import {
@@ -38,21 +40,6 @@ const strategySchema = z.object({
 const resultSchema = z.object({
   statusCode: healthResultNumber({ "x-chart-type": "counter", "x-anomaly-enabled": false }),
 });
-
-function memoryCache(): CacheProvider {
-  const store = new Map<string, unknown>();
-  return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
-      store.set(key, value);
-    },
-    delete: async (key: string) => {
-      store.delete(key);
-    },
-    deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
-  } as CacheProvider;
-}
 
 function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
   const secretsStore = new Map<string, string>();
@@ -103,7 +90,7 @@ function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
   };
 
   const rows = storedRow ? [storedRow] : [];
-  const rateCache = memoryCache();
+  const rateLimiter = createFakeRateLimiter();
   const database = {
     select: () => ({
       from: () => ({ where: () => Promise.resolve(rows) }),
@@ -136,7 +123,7 @@ function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
     } as never,
     configSecrets: { internalSecrets, secretResolver },
     testNow: {
-      rateLimiter: createTestNowRateLimiter({ getCache: () => rateCache }),
+      rateLimiter: createTestNowRateLimiter({ rateLimiter }),
       deps: { secrets: { internalSecrets, secretResolver } },
     },
   });

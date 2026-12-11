@@ -1,5 +1,8 @@
 import { and, desc, eq, inArray, isNotNull, lt, max } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import {
+  filterReadableObjectIds,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import { resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   systemHubChangeHook,
@@ -13,12 +16,14 @@ import type {
 import {
   formatIncidentReference,
   incidentAccess,
+  incidentResourceTypes,
   incidentRoutes,
   type IncidentHealthOverride,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
 import * as schema from "./schema";
 import { incidentHooks } from "./hooks";
+import { keepReadableIncidents } from "./system-read-filter";
 
 export const INCIDENT_HUB_SOURCE_ID = "incident";
 
@@ -142,8 +147,13 @@ export function createIncidentHubContributor({
   return {
     sourceId: INCIDENT_HUB_SOURCE_ID,
     access: { kind: "system", rule: incidentAccess.incident.read },
-    readSituation: async ({ systemId }) => {
-      const open = await getIncidentsForSystem(systemId);
+    readSituation: async ({ systemId, user, auth }) => {
+      // Private incidents stay hidden from callers who cannot read them.
+      const open = await keepReadableIncidents({
+        user,
+        auth,
+        incidents: await getIncidentsForSystem(systemId),
+      });
       const lastUpdateAt = new Map<string, Date>();
       if (open.length > 0) {
         const rows = await db
@@ -168,8 +178,8 @@ export function createIncidentHubContributor({
         value: buildIncidentSituation({ incidents: open, lastUpdateAt }),
       };
     },
-    readActivity: async ({ systemId, before, limit }) => {
-      const [opened, statusChanges] = await Promise.all([
+    readActivity: async ({ systemId, before, limit, user, auth }) => {
+      const [openedRows, statusChangeRows] = await Promise.all([
         db
           .select({
             id: schema.incidents.id,
@@ -218,6 +228,22 @@ export function createIncidentHubContributor({
           .orderBy(desc(schema.incidentUpdates.createdAt))
           .limit(limit),
       ]);
+      // Titles of private incidents stay hidden too: one batched check over
+      // every incident the page names.
+      const readable = await filterReadableObjectIds({
+        user,
+        auth,
+        objectType: incidentResourceTypes.incident,
+        rule: incidentAccess.incident.read,
+        ids: [
+          ...openedRows.map((row) => row.id),
+          ...statusChangeRows.map((row) => row.incidentId),
+        ],
+      });
+      const opened = openedRows.filter((row) => readable.has(row.id));
+      const statusChanges = statusChangeRows.filter((row) =>
+        readable.has(row.incidentId),
+      );
       return {
         accessible: true,
         value: buildIncidentActivity({
