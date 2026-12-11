@@ -28,7 +28,7 @@ Plugins do not start themselves. A backend plugin is a `createBackendPlugin({ me
 
 ### Secure service-to-service communication
 
-Calls between plugins go through the platform's RPC layer, authenticated as a service. Service tokens are signed JWTs (RS256, keys from the platform key store) and are verified by the receiving side, so the same model holds when plugins run in separate pods. See [Backend service-to-service communication](/checkstack/developer-guide/backend/services/).
+Calls between plugins go through the platform's RPC layer, authenticated as a service. Service tokens are signed JWTs (RS256, keys from the platform key store) and are verified by the receiving side, so the same model holds when plugins run in separate pods. Internal tokens carry the `checkstack:internal` issuer and never an audience: the verifier rejects any token that names an audience or a foreign issuer, so a token minted for something else (an OAuth access token, an ID token) can never act as a service or user principal. See [Backend service-to-service communication](/checkstack/developer-guide/backend/services/).
 
 ### Modular structure
 

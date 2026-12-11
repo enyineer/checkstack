@@ -20,6 +20,7 @@ import type { ResourceResolverRegistry } from "./resource-resolver";
 import type { InstanceRuntime } from "./instance-runtime";
 import type { ContractRegistry } from "./contract-registry";
 import type { PlatformInfo } from "./platform-info";
+import type { VerificationService } from "./verification";
 
 export * from "./types";
 export * from "./resource-resolver";
@@ -138,4 +139,10 @@ export const coreServices = {
    * plugins that cannot import `@checkstack/backend`. See {@link PlatformInfo}.
    */
   platformInfo: createServiceRef<PlatformInfo>("core.platformInfo"),
+  /**
+   * Generic 6-digit verification codes bound to a signed-in user: issue,
+   * hashed storage, expiry, attempt limits, shared rate limits and an audit
+   * trail. The caller delivers the code. See {@link VerificationService}.
+   */
+  verification: createServiceRef<VerificationService>("core.verification"),
 };

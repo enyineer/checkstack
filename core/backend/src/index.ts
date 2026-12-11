@@ -64,6 +64,8 @@ import { CacheManagerImpl } from "./services/cache-manager";
 import { PostgresPluginArtifactStore } from "./services/plugin-artifact-store";
 import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/installer-registry";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
+import { createPluginJobs } from "./plugin-manager/plugin-jobs";
+import { verificationSweepJob } from "./services/verification";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
   pluginmanagerCapabilities,
@@ -1274,6 +1276,19 @@ const init = async () => {
   // 8. Load Cache Configuration AFTER plugins (cache plugins register first)
   rootLogger.info("📦 Loading cache configuration...");
   await cacheManager.loadConfiguration();
+
+  // 8b. Core-owned scheduled jobs (once per cluster per tick).
+  const coreJobs = createPluginJobs({
+    pluginId: "core",
+    queueManager,
+    getLogger: async () => rootLogger.child({ plugin: "core" }),
+  });
+  coreJobs.registerJob(
+    verificationSweepJob({
+      getService: pluginManager.getVerificationService,
+    }),
+  );
+  await coreJobs.activate();
 
   // 9. Setup plugin lifecycle signal broadcasting to frontend
   // Only packages that are a runtime frontend remote (`frontend` or

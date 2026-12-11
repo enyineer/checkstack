@@ -1,3 +1,4 @@
+import type { VerificationServiceImpl } from "./services/verification-service";
 import type { Hono } from "hono";
 import { matchWellKnownHandler } from "./plugin-manager/well-known";
 import path from "node:path";
@@ -290,6 +291,8 @@ export class PluginManager {
   // loadPlugins() runs.
   private resolveRoutesReady!: () => void;
   readonly routesReadyPromise: Promise<void>;
+  /** The platform verification service including its sweep (core jobs). */
+  readonly getVerificationService: () => Promise<VerificationServiceImpl>;
 
   constructor() {
     this.routesReadyPromise = new Promise<void>((resolve) => {
@@ -308,6 +311,7 @@ export class PluginManager {
     });
     this.collectorRegistry = registries.collectorRegistry;
     this.healthCheckRegistry = registries.healthCheckRegistry;
+    this.getVerificationService = registries.getVerificationService;
 
     // The platform owns the health-check registries; strategy and collector
     // plugins contribute through these extension points.

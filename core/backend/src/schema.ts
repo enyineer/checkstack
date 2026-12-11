@@ -142,3 +142,66 @@ export const pluginInstallEvents = pgTable(
     ),
   }),
 );
+
+// --- Verification codes (`coreServices.verification`) ---
+// One open challenge per (purpose, subject, user); issuing again replaces it.
+// Only an HMAC of the code is stored, never the code.
+export const verificationChallenges = pgTable(
+  "verification_challenges",
+  {
+    id: uuid("id").primaryKey(),
+    /** `<pluginId>.<what>`, e.g. `notification.chat-link`. */
+    purpose: text("purpose").notNull(),
+    /** What is being proven, e.g. `slack:U123`. */
+    subject: text("subject").notNull(),
+    /** The only user who may confirm. */
+    userId: text("user_id").notNull(),
+    codeHash: text("code_hash").notNull(),
+    /** Non-secret display data for the confirm screen. */
+    context: jsonb("context")
+      .$type<Record<string, string>>()
+      .default({})
+      .notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    maxAttempts: integer("max_attempts").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    activeIdx: uniqueIndex("verification_challenges_active_idx").on(
+      table.purpose,
+      table.subject,
+      table.userId,
+    ),
+    expiresIdx: index("verification_challenges_expires_idx").on(
+      table.expiresAt,
+    ),
+  }),
+);
+
+// Audit trail of verification codes: who asked for, confirmed, mistyped or
+// exhausted a code, for which purpose and subject. The code is never recorded.
+export const verificationEvents = pgTable(
+  "verification_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    challengeId: uuid("challenge_id"),
+    purpose: text("purpose").notNull(),
+    subject: text("subject").notNull(),
+    userId: text("user_id").notNull(),
+    /** issued | confirmed | wrong-code | locked | expired | not-yours | rate-limited */
+    event: text("event").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    userCreatedIdx: index("verification_events_user_created_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    createdIdx: index("verification_events_created_idx").on(table.createdAt),
+  }),
+);
