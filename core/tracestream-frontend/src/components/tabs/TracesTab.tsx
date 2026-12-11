@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
+  DurationInput,
   Input,
+  Label,
   Button,
   Select,
   SelectTrigger,
@@ -32,7 +34,6 @@ import {
   hasActiveTraceFilters,
   maxTraceDuration,
   mergeOlderTraces,
-  parseDurationInput,
   toTraceSearchInput,
   type TraceSearchFilters,
 } from "../../lib/trace-search";
@@ -292,34 +293,30 @@ export function TracesTab({
             })}
           </div>
 
-          <Input
-            type="number"
-            min={0}
-            placeholder="Min ms"
-            className="w-24"
-            aria-label="Minimum duration in ms"
-            value={filters.minDurationMs ?? ""}
-            onChange={(e) =>
-              setFilters((f) => ({
-                ...f,
-                minDurationMs: parseDurationInput(e.target.value),
-              }))
-            }
-          />
-          <Input
-            type="number"
-            min={0}
-            placeholder="Max ms"
-            className="w-24"
-            aria-label="Maximum duration in ms"
-            value={filters.maxDurationMs ?? ""}
-            onChange={(e) =>
-              setFilters((f) => ({
-                ...f,
-                maxDurationMs: parseDurationInput(e.target.value),
-              }))
-            }
-          />
+          <div className="flex items-center gap-2">
+            <Label htmlFor="traces-min-duration" className="text-xs text-muted-foreground">
+              Slower than
+            </Label>
+            <DurationInput
+              id="traces-min-duration"
+              storedAs="ms"
+              unitAriaLabel="Minimum duration unit"
+              value={filters.minDurationMs ?? undefined}
+              onChange={(next) => setFilters((f) => ({ ...f, minDurationMs: next ?? null }))}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="traces-max-duration" className="text-xs text-muted-foreground">
+              Faster than
+            </Label>
+            <DurationInput
+              id="traces-max-duration"
+              storedAs="ms"
+              unitAriaLabel="Maximum duration unit"
+              value={filters.maxDurationMs ?? undefined}
+              onChange={(next) => setFilters((f) => ({ ...f, maxDurationMs: next ?? null }))}
+            />
+          </div>
 
           {(hasActiveTraceFilters(filters) || timeFiltered) && (
             <Button

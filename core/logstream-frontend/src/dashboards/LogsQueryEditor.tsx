@@ -3,6 +3,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Input,
   Label,
+  NumberInput,
   Select,
   SelectContent,
   SelectItem,
@@ -21,11 +22,6 @@ import {
   type LogsQuery,
 } from "./logs-data-source.logic";
 
-function clampLimit(raw: string, fallback: number): number {
-  const n = Math.round(Number(raw));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(LOGS_MAX_LIMIT, Math.max(1, n));
-}
 
 /**
  * Query editor of the `logstream.logs` data source: a stream picker scoped to
@@ -52,17 +48,10 @@ export function LogsQueryEditor({
   }, [query, onlyStreamId, onChange]);
 
   const [text, setText] = useState(query.text);
-  const [limit, setLimit] = useState(String(query.limit));
   useEffect(() => setText(query.text), [query.text]);
-  useEffect(() => setLimit(String(query.limit)), [query.limit]);
 
   const commitText = () => {
     if (text !== query.text) onChange({ ...query, text });
-  };
-  const commitLimit = () => {
-    const next = clampLimit(limit, query.limit);
-    setLimit(String(next));
-    if (next !== query.limit) onChange({ ...query, limit: next });
   };
 
   return (
@@ -154,17 +143,16 @@ export function LogsQueryEditor({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="logs-query-limit">Max lines</Label>
-            <Input
+            <NumberInput
               id="logs-query-limit"
-              type="number"
+              value={query.limit}
+              onChange={(next) => {
+                if (next !== undefined && next !== query.limit) onChange({ ...query, limit: next });
+              }}
               min={1}
               max={LOGS_MAX_LIMIT}
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              onBlur={commitLimit}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitLimit();
-              }}
+              integer
+              unit="lines"
             />
           </div>
         </>
