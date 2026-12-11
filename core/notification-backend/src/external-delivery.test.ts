@@ -19,6 +19,7 @@ import {
 } from "./delivery-schedule";
 import {
   createExternalDelivery,
+  type IdentityContactResolver,
   type PreparedStrategyConfig,
 } from "./external-delivery";
 import {
@@ -56,12 +57,14 @@ function harness({
   interactive = true,
   contactResolution = { type: "auth-email" },
   userPreference,
+  identityContacts,
 }: {
   sendResult?: (callIndex: number) => NotificationDeliveryResult;
   withSendDigest?: boolean;
   interactive?: boolean;
   contactResolution?: NotificationContactResolution;
   userPreference?: { enabled: boolean; userConfig?: Record<string, unknown> };
+  identityContacts?: IdentityContactResolver;
 } = {}): Harness {
   let now = NOON;
   const sends: Harness["sends"] = [];
@@ -140,6 +143,7 @@ function harness({
     acknowledgeActions,
     getDispatchHookSink: () => undefined,
     getBaseUrl: () => "https://cs.example.com",
+    ...(identityContacts ? { identityContacts } : {}),
     now: () => now,
   });
   const prepared = new Map<string, PreparedStrategyConfig>([
@@ -256,6 +260,63 @@ describe("contact resolution", () => {
     });
     await sendOne({ h });
     expect(h.sends).toHaveLength(0);
+  });
+});
+
+describe("personal (identity) channels", () => {
+  it("loads every recipient's proven address in ONE batch and sends to it", async () => {
+    const calls: string[][] = [];
+    const h = harness({
+      contactResolution: { type: "identity" },
+      identityContacts: async ({ userIds }) => {
+        calls.push(userIds);
+        return new Map([["u1", "user:default/ann"]]);
+      },
+    });
+    const fanOut = await h.delivery.prepareFanOut({
+      recipients: ["u1", "u2"],
+      notificationIds: new Map([
+        ["u1", "n1"],
+        ["u2", "n2"],
+      ]),
+      preparedConfigs: h.prepared,
+    });
+    for (const userId of ["u1", "u2"]) {
+      await h.delivery.sendToUserChannels({
+        userId,
+        notificationId: `n-${userId}`,
+        notification: { title: "Down", body: "b", importance: "critical", alertType: "health.down" },
+        preparedConfigs: h.prepared,
+        qualifiedAction: undefined,
+        qualifiedSubjects: undefined,
+        fanOut,
+      });
+    }
+    expect(calls).toEqual([["u1", "u2"]]);
+    // u2 has no proven address: never guessed from the email.
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]?.contact).toBe("user:default/ann");
+    expect(h.sends[0]?.notification.alertType).toBe("health.down");
+  });
+
+  it("reaches nobody without the identity resolver (never falls back to email)", async () => {
+    const h = harness({ contactResolution: { type: "identity" } });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("falls back to a per-user lookup when the batch load failed", async () => {
+    let call = 0;
+    const h = harness({
+      contactResolution: { type: "identity" },
+      identityContacts: async ({ userIds }) => {
+        call += 1;
+        if (call === 1) throw new Error("db down");
+        return new Map(userIds.map((id) => [id, `user:default/${id}`]));
+      },
+    });
+    await sendOne({ h });
+    expect(h.sends[0]?.contact).toBe("user:default/u1");
   });
 });
 
@@ -472,12 +533,13 @@ describe("threads", () => {
   it("stores the root a first send established and replies to it afterwards", async () => {
     const h = harness();
     await sendOne({ h, thread: { key: THREAD, event: "start" } });
-    expect(h.sends[0]?.notification.thread).toEqual({ event: "start" });
+    expect(h.sends[0]?.notification.thread).toEqual({ event: "start", key: THREAD });
     expect(h.threads.roots.get(`${THREAD}|${QID}|u1`)).toEqual({ externalId: "ts-1" });
 
     await sendOne({ h, thread: { key: THREAD, event: "update" } });
     expect(h.sends[1]?.notification.thread).toEqual({
       event: "update",
+      key: THREAD,
       root: { externalId: "ts-1" },
     });
   });
@@ -485,7 +547,7 @@ describe("threads", () => {
   it("an update with no stored root (original lost) becomes a fresh root", async () => {
     const h = harness();
     await sendOne({ h, thread: { key: THREAD, event: "update" } });
-    expect(h.sends[0]?.notification.thread).toEqual({ event: "start" });
+    expect(h.sends[0]?.notification.thread).toEqual({ event: "start", key: THREAD });
     expect(h.threads.roots.has(`${THREAD}|${QID}|u1`)).toBe(true);
   });
 
@@ -495,6 +557,7 @@ describe("threads", () => {
     await sendOne({ h, thread: { key: THREAD, event: "resolve" } });
     expect(h.sends[0]?.notification.thread).toEqual({
       event: "resolve",
+      key: THREAD,
       root: { externalId: "ts-9" },
     });
     expect(h.threads.touched).toContain(`${THREAD}|${QID}|u1`);

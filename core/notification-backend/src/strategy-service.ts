@@ -221,6 +221,11 @@ export interface StrategyService {
   /** Delete all preferences for a user (for cleanup on user deletion) */
   deleteUserPreferences(userId: string): Promise<void>;
 
+  /** Every user's stored preference for one strategy (identity import). */
+  listUserPreferencesForStrategy(strategyId: string): Promise<
+    Array<{ userId: string; preference: UserPreferenceConfig }>
+  >;
+
   // ─────────────────────────────────────────────────────────────────────────
   // OAuth Token Storage
   // ─────────────────────────────────────────────────────────────────────────
@@ -529,6 +534,21 @@ export function createStrategyService(
       await configService.delete({ id: strategyMetaId(strategyId) });
       // Delete strategy config
       await configService.delete({ id: strategyConfigId(strategyId) });
+    },
+
+    async listUserPreferencesForStrategy(strategyId: string) {
+      const allIds = await configService.list();
+      const prefix = "user-pref.";
+      const suffix = `.${strategyId}`;
+      const results: Array<{ userId: string; preference: UserPreferenceConfig }> = [];
+      for (const id of allIds) {
+        if (!id.startsWith(prefix) || !id.endsWith(suffix)) continue;
+        const userId = id.slice(prefix.length, id.length - suffix.length);
+        if (userId.length === 0 || userId.includes(".")) continue;
+        const preference = await configService.get({ id, config: userPreferenceConfig });
+        if (preference) results.push({ userId, preference });
+      }
+      return results;
     },
 
     async deleteAllUserPreferencesForStrategy(

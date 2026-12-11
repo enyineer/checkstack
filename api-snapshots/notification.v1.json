@@ -1,6 +1,91 @@
 {
   "pluginId": "notification",
   "procedures": {
+    "confirmChannelIdentityCode": {
+      "input": {
+        "properties": {
+          "challengeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 20,
+            "minLength": 6,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "challengeId",
+          "code"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "status": {
+                "const": "connected",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "address"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "type": "number"
+              },
+              "status": {
+                "const": "wrong-code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "attemptsLeft"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "expired",
+                  "locked",
+                  "not-found",
+                  "other-user",
+                  "taken"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
     "confirmChatLink": {
       "input": {
         "properties": {
@@ -110,6 +195,254 @@
       },
       "operationType": "mutation",
       "output": {}
+    },
+    "disconnectChannelIdentity": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "getChannelIdentityAdmin": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "additionalProperties": false,
+            "properties": {
+              "active": {
+                "type": "number"
+              },
+              "conflicts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "users": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "address",
+                    "users"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "lastSync": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {},
+                  "error": {
+                    "type": "string"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "at",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              "notFound": {
+                "type": "number"
+              },
+              "paused": {
+                "type": "number"
+              },
+              "suggested": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "active",
+              "suggested",
+              "paused",
+              "notFound",
+              "conflicts"
+            ],
+            "type": "object"
+          },
+          "customField": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "placeholder": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prefix",
+              "label"
+            ],
+            "type": "object"
+          },
+          "directoryFields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "discovery": {
+            "additionalProperties": false,
+            "properties": {
+              "directoryField": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "off",
+                  "email",
+                  "account"
+                ],
+                "type": "string"
+              },
+              "providerId": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "vouch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "vouch"
+            ],
+            "type": "object"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "emailField": {
+            "type": "string"
+          },
+          "hasDirectory": {
+            "type": "boolean"
+          },
+          "hasLogin": {
+            "type": "boolean"
+          },
+          "login": {
+            "additionalProperties": false,
+            "properties": {
+              "checkedAt": {},
+              "probe": {
+                "enum": [
+                  "unknown",
+                  "oauth-server",
+                  "no-oauth-server",
+                  "unreachable"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "redirectUri": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "untested",
+                  "available",
+                  "unavailable",
+                  "not-configured"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "probe",
+              "redirectUri"
+            ],
+            "type": "object"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "displayName",
+          "discovery",
+          "directoryFields",
+          "hasDirectory",
+          "hasLogin",
+          "login",
+          "coverage"
+        ],
+        "type": "object"
+      }
     },
     "getChatLinkRequest": {
       "input": {
@@ -406,6 +739,7 @@
                     "auth-provider",
                     "user-config",
                     "oauth-link",
+                    "identity",
                     "custom"
                   ],
                   "type": "string"
@@ -747,6 +1081,96 @@
             "resourceKey",
             "direct",
             "alertTypes"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getMyChannelIdentities": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "type": "string"
+            },
+            "canSignIn": {
+              "type": "boolean"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "emailIsPlaceholder": {
+              "type": "boolean"
+            },
+            "emailVerified": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "inputHint": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "snoozedUntil": {},
+            "source": {
+              "enum": [
+                "login",
+                "code",
+                "vouched",
+                "legacy",
+                "legacy-guess"
+              ],
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "none",
+                "active",
+                "suggested",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "strategyId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "suggestion": {
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "vouched": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "address",
+                "vouched"
+              ],
+              "type": "object"
+            },
+            "verifiedAt": {}
+          },
+          "required": [
+            "strategyId",
+            "displayName",
+            "status",
+            "canSignIn",
+            "emailVerified",
+            "emailIsPlaceholder"
           ],
           "type": "object"
         },
@@ -1327,7 +1751,8 @@
                     "auth-email",
                     "auth-provider",
                     "user-config",
-                    "oauth-link"
+                    "oauth-link",
+                    "identity"
                   ],
                   "type": "string"
                 }
@@ -1383,6 +1808,34 @@
           "type": "object"
         },
         "type": "array"
+      }
+    },
+    "inviteToChannel": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "invited": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "invited"
+        ],
+        "type": "object"
       }
     },
     "listAlertTypes": {
@@ -2068,6 +2521,50 @@
         "type": "object"
       }
     },
+    "respondToChannelIdentitySuggestion": {
+      "input": {
+        "properties": {
+          "response": {
+            "enum": [
+              "turn-on",
+              "not-me",
+              "later"
+            ],
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "response"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "connected",
+              "dismissed",
+              "snoozed",
+              "needs-code",
+              "no-suggestion"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
+    },
     "sendRawEmail": {
       "input": {
         "properties": {
@@ -2648,6 +3145,233 @@
       "operationType": "mutation",
       "output": {}
     },
+    "startChannelIdentityCode": {
+      "input": {
+        "properties": {
+          "input": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "challengeId": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "expiresAt": {},
+              "sentTo": {
+                "type": "string"
+              },
+              "status": {
+                "const": "sent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "challengeId",
+              "sentTo",
+              "expiresAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "retryAfterMs": {
+                "type": "number"
+              },
+              "status": {
+                "const": "rate-limited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "retryAfterMs"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "not-found",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "invalid-input",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "taken",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "send-failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "startChannelIdentitySignIn": {
+      "input": {
+        "properties": {
+          "returnUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "type": "object"
+      }
+    },
+    "startChannelIdentitySignInTest": {
+      "input": {
+        "properties": {
+          "returnUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "type": "object"
+      }
+    },
+    "syncChannelDirectory": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      }
+    },
     "unfollow": {
       "input": {
         "properties": {
@@ -2705,6 +3429,53 @@
         "required": [
           "strategyId",
           "externalUserId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateChannelIdentitySettings": {
+      "input": {
+        "properties": {
+          "discovery": {
+            "properties": {
+              "directoryField": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "off",
+                  "email",
+                  "account"
+                ],
+                "type": "string"
+              },
+              "providerId": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "vouch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "discovery"
         ],
         "type": "object"
       },

@@ -525,3 +525,83 @@ export const notificationInteractionReplays = pgTable(
     ),
   }),
 );
+
+/**
+ * A person's proven address on a channel that reaches people by a personal
+ * address (`NotificationStrategy.personal`, e.g. a Backstage user ref). One row
+ * per (user, channel). Only `active` rows are delivered to.
+ *
+ * - `active`: proven by sign-in, a code, an admin-vouched mapping, or kept from
+ *   an older release (`source` says which).
+ * - `suggested`: a directory match the person has not answered yet.
+ * - `paused`: was active; the directory no longer confirms it (`reason`).
+ * - `declined`: the person said "Not me" to the suggestion `address_key`.
+ */
+export const notificationPersonalIdentities = pgTable(
+  "notification_personal_identities",
+  {
+    userId: text("user_id").notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    status: text("status")
+      .$type<"active" | "suggested" | "paused" | "declined">()
+      .notNull(),
+    /** The address, shaped by the strategy's `personal.address` schema. */
+    address: jsonb("address").$type<unknown>().notNull(),
+    /** Conflict key: two people never share an active address. */
+    addressKey: text("address_key").notNull(),
+    source: text("source")
+      .$type<
+        "login" | "code" | "vouched" | "legacy" | "legacy-guess" | "discovery"
+      >()
+      .notNull(),
+    /** The match rule that produced it (`email:<field>` / `account:<provider>:<field>`), if any. */
+    matchedBy: text("matched_by"),
+    /** The directory's display name for the address. */
+    displayName: text("display_name"),
+    reason: text("reason"),
+    /** The suggestion was vouched for by an admin mapping (turn on without a code). */
+    vouched: boolean("vouched").notNull().default(false),
+    snoozedUntil: timestamp("snoozed_until"),
+    /** When the person was told about the suggestion / pause in-app. */
+    promptedAt: timestamp("prompted_at"),
+    verifiedAt: timestamp("verified_at"),
+    checkedAt: timestamp("checked_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.strategyQualifiedId] }),
+    strategyKeyIdx: index("notification_personal_identities_key_idx").on(
+      t.strategyQualifiedId,
+      t.addressKey,
+    ),
+    strategyStatusIdx: index("notification_personal_identities_status_idx").on(
+      t.strategyQualifiedId,
+      t.status,
+    ),
+  }),
+);
+
+/**
+ * In-flight sign-ins to an outside system (OpenID Connect with PKCE) that prove
+ * a personal address, or an admin's Test sign-in. Single use: the callback
+ * deletes the row it consumes. The verifier never leaves the server.
+ */
+export const notificationIdentitySignIns = pgTable(
+  "notification_identity_sign_ins",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    mode: text("mode").$type<"connect" | "test">().notNull(),
+    codeVerifier: text("code_verifier").notNull(),
+    nonce: text("nonce").notNull(),
+    returnUrl: text("return_url").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresIdx: index("notification_identity_sign_ins_expires_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);

@@ -30,6 +30,7 @@
     "@checkstack/tips-backend": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
+    "jose": "^6.2.3",
     "zod": "^4.2.1"
   },
   "devDependencies": {

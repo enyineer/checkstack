@@ -32,6 +32,7 @@ import {
   FollowSubjectSchema,
   MyFollowSchema,
 } from "./follows";
+import { identityProcedures } from "./identity";
 
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
@@ -820,6 +821,7 @@ export const notificationContract = {
             "auth-provider",
             "user-config",
             "oauth-link",
+            "identity",
             "custom",
           ]),
           provider: z.string().optional(),
@@ -892,6 +894,7 @@ export const notificationContract = {
             "auth-provider",
             "user-config",
             "oauth-link",
+            "identity",
           ]),
         }),
         enabled: z.boolean(),
@@ -1081,6 +1084,9 @@ export const notificationContract = {
       }),
     )
     .output(ConfirmChatLinkResultSchema),
+
+  // Personal channel identities (Backstage user and other proven addresses).
+  ...identityProcedures,
 
   // Send a test notification to the current user via a specific strategy
   sendTestNotification: proc({

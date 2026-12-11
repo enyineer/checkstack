@@ -2004,6 +2004,7 @@
         "@checkstack/tips-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
+        "jose": "^6.2.3",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2036,6 +2037,7 @@
       "name": "@checkstack/notification-frontend",
       "version": "0.10.8",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",

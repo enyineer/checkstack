@@ -25,5 +25,24 @@ export function buildNotificationGuidance(): AiGuidanceSection[] {
         "notification.unlinkMyChatAccount",
       ],
     },
+    {
+      id: "personal-channels",
+      title: "Notifications: connecting a personal channel (Backstage, ...)",
+      body: [
+        "Some channels reach a person at their own address in another system (their Backstage user, for example). Nothing is sent there until the person connected it. Read the state with {{tool:notification.getMyChannelIdentities}}: per channel `status` is `none`, `active` (connected, `address`), `suggested` (a directory match waiting for an answer, in `suggestion`) or `paused` (the directory no longer confirms it; `reason` says why).",
+        "Answering a suggestion (Turn on, Not me, Later) is the person's own decision and happens in the browser under Settings > Notifications > Your channels; point them there. Unless an admin vouched for the mapping, the person confirms with a code sent to that inbox, which they type there. An agent cannot type the code or sign in for them.",
+        "`emailVerified: false` or `emailIsPlaceholder: true` explains why no suggestion appears: suggestions by email use verified emails only. Tell the person to sign in once with their company login, ask an admin, or enter their address in the UI.",
+        "{{tool:notification.disconnectChannelIdentity}} stops delivery to the address (destructive: confirm first).",
+        "Admins: {{tool:notification.getChannelIdentityAdmin}} shows how people connect (sign-in status, redirect URI), the matching rule, coverage and conflicts. Change matching with {{tool:notification.updateChannelIdentitySettings}} (`mode` email, account or off; an `account` match may be vouched for, an email match never). {{tool:notification.syncChannelDirectory}} re-reads the directory now; {{tool:notification.inviteToChannel}} sends an in-app invitation to everyone not connected yet (it messages many people: confirm first). Test sign-in needs a browser round trip and is done in the UI.",
+      ].join("\n\n"),
+      tools: [
+        "notification.getMyChannelIdentities",
+        "notification.disconnectChannelIdentity",
+        "notification.getChannelIdentityAdmin",
+        "notification.updateChannelIdentitySettings",
+        "notification.syncChannelDirectory",
+        "notification.inviteToChannel",
+      ],
+    },
   ];
 }

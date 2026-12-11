@@ -45,9 +45,11 @@ export const HeldNotificationPayloadSchema = z.object({
   timestamp: z.string().optional(),
   imageUrl: z.string().optional(),
   type: z.string(),
+  alertType: z.string().optional(),
   thread: z
     .object({
       event: z.enum(["start", "update", "resolve"]),
+      key: z.string().optional(),
       root: z
         .object({
           externalId: z.string(),

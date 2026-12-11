@@ -13,8 +13,29 @@ import {
   notificationContract,
   retentionSettings,
   notificationRoutingSettingsPage,
-  notificationsSettingsPage } from "@checkstack/notification-common";
-import { resolveRoute, type AccessRule } from "@checkstack/common";
+  notificationsSettingsPage,
+  NOTIFICATION_RECEIVED,
+} from "@checkstack/notification-common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  type AccessRule,
+} from "@checkstack/common";
+import { createScopedCache } from "@checkstack/cache-api";
+import { createIdentityService } from "./identity-service";
+import { createIdentityStore } from "./identity-store";
+import { createIdentitySettingsStore } from "./identity-settings";
+import {
+  clientMetadataPath,
+  createIdentityCallbackHandler,
+} from "./identity-router";
+import { createWebhookFetch } from "./egress";
+import {
+  IdentitySyncPayloadSchema,
+  identitySyncJob,
+  identitySyncJobId,
+  identitySyncWorker,
+} from "./jobs";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -76,8 +97,8 @@ export interface NotificationStrategyExtensionPoint {
    * Register a notification strategy.
    * The strategy will be namespaced by the plugin's ID automatically.
    */
-  register<TConfig, TUserConfig, TLayoutConfig>(
-    strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
+  register<TConfig, TUserConfig, TLayoutConfig, TAddress = unknown>(
+    strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TAddress>,
   ): void;
 }
 
@@ -276,6 +297,93 @@ export default createBackendPlugin({
         const digestStore = createDigestStore({ db });
         const threadStore = createThreadStore({ db });
         const interactionStore = createInteractionStore({ db });
+        // Personal channel identities (proven addresses, directory sync,
+        // sign-in, the upgrade import). All state is in Postgres.
+        const identity = createIdentityService({
+          store: createIdentityStore({ db }),
+          settings: createIdentitySettingsStore({ configService: config }),
+          strategyRegistry,
+          strategyService,
+          verification,
+          auth: {
+            listUserIdentityFacts: (input) =>
+              rpcClient.forPlugin(AuthApi).listUserIdentityFacts(input),
+          },
+          notifyInApp: async ({ userId, title, body, actionUrl, collapseKey }) => {
+            const [row] = await db
+              .insert(schema.notifications)
+              .values({
+                userId,
+                title,
+                body,
+                importance: "info",
+                action: { label: "Open your channels", url: actionUrl },
+                collapseKey,
+              })
+              .returning({ id: schema.notifications.id });
+            await cache.invalidateForUser(userId);
+            if (row) {
+              void signalService.sendToUser(NOTIFICATION_RECEIVED, userId, {
+                id: row.id,
+                title,
+                body,
+                importance: "info",
+              });
+            }
+          },
+          jwksCache: createScopedCache({
+            pluginId: "notification-identity",
+            provider: cacheManager.getProvider(),
+          }),
+          logger,
+          callbackUrl: `${baseUrl.replace(/\/$/, "")}/api/notification/identity/callback`,
+          clientMetadataUrl: (strategyId) =>
+            `${baseUrl.replace(/\/$/, "")}${clientMetadataPath({ strategyId })}`,
+          channelsPath: resolveRoute(notificationRoutes.routes.settingsSection, {
+            section: "channels",
+          }),
+          adminChannelsPath: resolveRoute(notificationRoutes.routes.routingSection, {
+            section: "channels",
+          }),
+          createFetch: () => createWebhookFetch({ logger }),
+        });
+        const identitySync = env.registerWorker({
+          ...identitySyncWorker,
+          payload: IdentitySyncPayloadSchema,
+          handler: async ({ strategyId }) => {
+            const result = await identity.syncDirectory({ strategyId });
+            logger.debug(
+              `[identity] Synced ${strategyId}: ${result.skipped ?? `${result.suggested} suggested, ${result.paused} paused, ${result.resumed} resumed`}`,
+            );
+          },
+        });
+        const enqueueIdentitySync = async ({ strategyId }: { strategyId: string }) => {
+          await identitySync.enqueue(
+            { strategyId },
+            { jobId: identitySyncJobId({ strategyId, at: new Date() }) },
+          );
+        };
+        env.registerJob({
+          ...identitySyncJob,
+          run: async () => {
+            await identity.pruneSignIns();
+            for (const strategy of identity.strategiesWithDirectory()) {
+              await enqueueIdentitySync({ strategyId: strategy.qualifiedId });
+            }
+          },
+        });
+        rpc.registerHttpHandler(
+          createIdentityCallbackHandler({
+            identity,
+            frontendBaseUrl: () => getBaseUrl() ?? baseUrl,
+            getRequestUserId: async (req) => {
+              const principal = await auth.authenticate(req);
+              return principal && "id" in principal ? principal.id : undefined;
+            },
+          }),
+          "/identity",
+        );
+
         const externalDelivery = createExternalDelivery({
           database: db,
           logger,
@@ -289,6 +397,7 @@ export default createBackendPlugin({
           acknowledgeActions,
           getDispatchHookSink: () => dispatchHookSinkRef.current,
           getBaseUrl,
+          identityContacts: identity.contactsFor,
         });
 
         // Create and register the notification router with strategy registry
@@ -311,6 +420,8 @@ export default createBackendPlugin({
           acknowledgeActions,
           externalDelivery,
           verification,
+          identity,
+          enqueueIdentitySync,
         });
         // The retention get / update procedures are served by the platform.
         env.registerSettings(retentionSettings);
@@ -422,14 +533,14 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Notification Backend initialized.");
-        return { strategyService, dispatchHookSinkRef };
+        return { strategyService, dispatchHookSinkRef, identity, enqueueIdentitySync };
       },
       afterPluginsReady: async ({
         database,
         logger,
         onHook,
         emitHook,
-        initResult: { strategyService, dispatchHookSinkRef },
+        initResult: { strategyService, dispatchHookSinkRef, identity, enqueueIdentitySync },
       }) => {
         const db = database;
 
@@ -520,6 +631,8 @@ export default createBackendPlugin({
             await createInteractionStore({ db }).deleteIdentitiesOfUser({
               userId,
             });
+            // Personal channel identities and in-flight sign-ins.
+            await identity.removeUser({ userId });
             logger.debug(`Cleaned up notifications for user: ${userId}`);
           },
         );
@@ -546,6 +659,23 @@ export default createBackendPlugin({
           },
           { mode: "instance-local" },
         );
+
+        // Upgrade: keep the addresses people saved in the old per-user
+        // settings (no outside calls), then queue the one-time check against
+        // each channel's directory. Both are idempotent, so N pods booting is
+        // harmless; the sync job dedupes per channel and minute.
+        for (const strategy of identity.personalStrategies()) {
+          try {
+            await identity.ensureLegacyImported(strategy);
+            if (strategy.personal.directory) {
+              await enqueueIdentitySync({ strategyId: strategy.qualifiedId });
+            }
+          } catch (error) {
+            logger.error(
+              `[identity] Upgrade of ${strategy.qualifiedId} failed (retried on the next boot or sync): ${extractErrorMessage(error)}`,
+            );
+          }
+        }
 
         logger.debug("✅ Notification Backend afterPluginsReady complete.");
       },

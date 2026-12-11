@@ -149,7 +149,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -456,6 +456,10 @@ export interface CheckstackClient {
      * List the resource types a team may create.
      */
     listTeamCreateGrants: InferClient<typeof AuthApi>["listTeamCreateGrants"];
+    /**
+     * List users with their email trust and sign-in account ids (notification only).
+     */
+    listUserIdentityFacts: InferClient<typeof AuthApi>["listUserIdentityFacts"];
     /**
      * List another user's sessions and OAuth clients (admin).
      */
@@ -1501,7 +1505,12 @@ export interface CheckstackClient {
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getUnreadCount" | "getUserDeliveryChannels" | "listAlertTypes" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "unfollow" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "confirmChannelIdentityCode" | "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "unfollow" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
+    /**
+     * Confirm an outside address with the code it received.
+     * Side effects: Connects the address; alerts start going there.
+     */
+    confirmChannelIdentityCode: InferClient<typeof NotificationApi>["confirmChannelIdentityCode"];
     /**
      * Bind a chat account to the signed-in user with the code from the chat reply.
      * Side effects: Links the chat identity to the caller so their button clicks act as them.
@@ -1517,6 +1526,15 @@ export interface CheckstackClient {
      * Side effects: Removes or irreversibly changes stored data.
      */
     deleteNotificationThread: InferClient<typeof NotificationApi>["deleteNotificationThread"];
+    /**
+     * Disconnect the current user's address on a personal channel (for example their Backstage user); alerts stop going there until they connect it again.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    disconnectChannelIdentity: InferClient<typeof NotificationApi>["disconnectChannelIdentity"];
+    /**
+     * For a channel that reaches people by a personal address (for example Backstage): how suggestions are found (by verified email, by a sign-in account id, or off), whether Sign in is available, and….
+     */
+    getChannelIdentityAdmin: InferClient<typeof NotificationApi>["getChannelIdentityAdmin"];
     /**
      * Look up a pending chat-account link from its link URL.
      */
@@ -1538,6 +1556,10 @@ export interface CheckstackClient {
      * Check what the current user hears about each of a list of resources (systems, groups, incidents, satellites, or everything): their own follow or mute, and per alert type whether it is followed,….
      */
     getFollowStates: InferClient<typeof NotificationApi>["getFollowStates"];
+    /**
+     * List the current user's addresses on channels that reach people by a personal address (for example their Backstage user): whether each is connected, waiting for them to confirm a suggestion, or….
+     */
+    getMyChannelIdentities: InferClient<typeof NotificationApi>["getMyChannelIdentities"];
     /**
      * Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held….
      */
@@ -1562,6 +1584,11 @@ export interface CheckstackClient {
      * List the delivery channels available to the current user with whether each is enabled and configured.
      */
     getUserDeliveryChannels: InferClient<typeof NotificationApi>["getUserDeliveryChannels"];
+    /**
+     * Invite everyone who has not connected a personal channel (for example Backstage) yet: each gets one in-app message that names their suggested address, if any, and links to their channel settings.
+     * Side effects: Writes data.
+     */
+    inviteToChannel: InferClient<typeof NotificationApi>["inviteToChannel"];
     /**
      * List the kinds of notifications (alert types) users can follow, such as incidents, maintenance or health status, and the resource types each can be followed on.
      */
@@ -1608,6 +1635,11 @@ export interface CheckstackClient {
      */
     removeNotificationResource: InferClient<typeof NotificationApi>["removeNotificationResource"];
     /**
+     * Answer a suggested outside address: turn it on, not me, or later.
+     * Side effects: Writes data.
+     */
+    respondToChannelIdentitySuggestion: InferClient<typeof NotificationApi>["respondToChannelIdentitySuggestion"];
+    /**
      * Send an email to a raw address with no account (service only).
      * Side effects: Sends the message through each enabled email delivery channel.
      */
@@ -1648,6 +1680,26 @@ export interface CheckstackClient {
      */
     setUserDeliveryPreference: InferClient<typeof NotificationApi>["setUserDeliveryPreference"];
     /**
+     * Send a confirmation code to an address on an outside channel.
+     * Side effects: Delivers a 6-digit code through the channel to the address (the suggestion, or what the caller typed).
+     */
+    startChannelIdentityCode: InferClient<typeof NotificationApi>["startChannelIdentityCode"];
+    /**
+     * Start signing in to an outside system to connect its address.
+     * Side effects: Writes data.
+     */
+    startChannelIdentitySignIn: InferClient<typeof NotificationApi>["startChannelIdentitySignIn"];
+    /**
+     * Run the mandatory Test sign-in for a channel's sign-in client.
+     * Side effects: Writes data.
+     */
+    startChannelIdentitySignInTest: InferClient<typeof NotificationApi>["startChannelIdentitySignInTest"];
+    /**
+     * Re-read a personal channel's directory now: refreshes suggestions, pauses addresses that no longer match, and updates coverage.
+     * Side effects: Writes data.
+     */
+    syncChannelDirectory: InferClient<typeof NotificationApi>["syncChannelDirectory"];
+    /**
      * Remove the caller's follow or mute on a resource.
      * Side effects: Deletes the setting; coverage from parents applies again.
      */
@@ -1662,6 +1714,11 @@ export interface CheckstackClient {
      * Side effects: Removes or irreversibly changes stored data.
      */
     unlinkMyChatAccount: InferClient<typeof NotificationApi>["unlinkMyChatAccount"];
+    /**
+     * Change how a personal channel finds people: `off` turns suggestions off instance-wide; `email` matches a person's verified email to a directory field; `account` matches a sign-in account id….
+     * Side effects: Writes data.
+     */
+    updateChannelIdentitySettings: InferClient<typeof NotificationApi>["updateChannelIdentitySettings"];
     /**
      * Enable or disable a delivery strategy and update its configuration.
      * Side effects: Writes data.
