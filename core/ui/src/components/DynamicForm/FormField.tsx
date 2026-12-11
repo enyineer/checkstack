@@ -3,8 +3,10 @@ import { Braces, Plus, Trash2 } from "lucide-react";
 import { renderTemplatePreview } from "@checkstack/template-engine";
 import {
   SECRET_CLEAR_SENTINEL,
+  fieldKindOf,
   isSecretClearSentinel,
   isStoredSecretMarker,
+  type DurationStorageUnit,
 } from "@checkstack/common";
 
 import {
@@ -25,6 +27,7 @@ import {
   ConfirmationModal,
   LabelWithHelp,
   parseFieldHelp,
+  SegmentedControl,
   type FieldHelpContent,
 } from "../../index";
 
@@ -45,6 +48,21 @@ import { PickOrTemplateField } from "./PickOrTemplateField";
 import { JsonField } from "./JsonField";
 import { MultiTypeEditorField } from "./MultiTypeEditorField";
 import { SecretEnvEditor } from "./SecretEnvEditor";
+import { KeyValueEditor } from "./KeyValueEditor";
+import {
+  FieldFallbackNotice,
+  FieldRendererBoundary,
+  useFieldRenderer,
+} from "./ContributedField";
+import { useFormHost } from "./FormHost";
+import {
+  enumOptionLabel,
+  fieldPlaceholder,
+  recordToPairs,
+  pairsToRecord,
+  secretReferenceName,
+  secretReference,
+} from "./fieldHints.logic";
 
 /**
  * Recursive field renderer that handles all supported JSON Schema types.
@@ -77,9 +95,13 @@ export const FormField: React.FC<FormFieldProps> = ({
   clearableSecret,
   invalid,
   errorId,
+  onBlur,
   onChange,
 }) => {
   const description = propSchema.description || "";
+  const host = useFormHost();
+  const kind = fieldKindOf(propSchema as Record<string, unknown>);
+  const ContributedRenderer = useFieldRenderer(kind);
   // Optional rich help (`x-help`) shown behind an "i" button next to the label.
   const fieldHelp = parseFieldHelp(propSchema["x-help"]);
   const describedBy = invalid && errorId ? errorId : undefined;
@@ -91,6 +113,119 @@ export const FormField: React.FC<FormFieldProps> = ({
       onChange(propSchema.const);
     }
   }, [isConstField, value, propSchema.const, onChange]);
+
+  // A renderer a plugin contributed for this field's kind (custom kinds, the
+  // resource picker, or an override of a built-in kind) draws the control;
+  // the form keeps the label, help and error layout.
+  if (ContributedRenderer && !isConstField) {
+    const cleanDesc = getCleanDescription(description);
+    const fallback = (
+      <Input
+        id={id}
+        value={typeof value === "string" ? value : ""}
+        onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
+      />
+    );
+    return (
+      <div className="space-y-2">
+        <div>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
+          {cleanDesc && (
+            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+          )}
+        </div>
+        <FieldRendererBoundary fallback={fallback}>
+          <ContributedRenderer
+            id={id}
+            label={label}
+            description={cleanDesc || undefined}
+            value={value}
+            onChange={(next) => onChange(next)}
+            required={isRequired ?? false}
+            invalid={invalid ?? false}
+            errorId={errorId}
+            schema={propSchema as Record<string, unknown>}
+            options={propSchema["x-field-options"] ?? {}}
+            formValues={formValues}
+            hostValues={host.hostValues ?? {}}
+            templating={
+              templateCompletionProvider &&
+              (!templatableFieldsOnly || propSchema["x-templatable"] === true)
+                ? {
+                    renderTemplateInput: ({ value: text, onChange: setText }) => (
+                      <TemplateValueInput
+                        id={`${id}-template`}
+                        value={text}
+                        onChange={setText}
+                        placeholder="{{ trigger.payload.… }} or an id"
+                        completionProvider={templateCompletionProvider}
+                      />
+                    ),
+                  }
+                : undefined
+            }
+          />
+        </FieldRendererBoundary>
+      </div>
+    );
+  }
+
+  // A resource field or a plugin kind whose renderer is not loaded (yet):
+  // keep the form usable with the kind's plain input and say why.
+  if (
+    !isConstField &&
+    (propSchema["x-resource"] !== undefined || propSchema["x-field-kind"] !== undefined)
+  ) {
+    const cleanDesc = getCleanDescription(description);
+    const multiple = propSchema["x-resource"]?.multiple === true;
+    return (
+      <div className="space-y-2">
+        <div>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
+          {cleanDesc && (
+            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+          )}
+        </div>
+        {propSchema["x-resource"] === undefined && propSchema.type !== "string" ? (
+          <JsonField
+            id={id}
+            value={value as Record<string, unknown>}
+            propSchema={propSchema}
+            onChange={(val) => onChange(val)}
+          />
+        ) : (
+          <Input
+            id={id}
+            value={
+              multiple
+                ? (Array.isArray(value) ? value.join(", ") : "")
+                : typeof value === "string"
+                  ? value
+                  : ""
+            }
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (multiple) {
+                const ids = raw.split(",").map((part) => part.trim()).filter(Boolean);
+                onChange(ids.length === 0 ? undefined : ids);
+              } else {
+                onChange(raw === "" ? undefined : raw);
+              }
+            }}
+            onBlur={onBlur}
+            invalid={invalid}
+            aria-describedby={describedBy}
+            placeholder={multiple ? "Ids, separated by commas" : "Id"}
+          />
+        )}
+        <FieldFallbackNotice>
+          {propSchema["x-resource"]
+            ? "The picker is not available here; enter the id."
+            : "This field's editor is not available here; enter the value directly."}
+        </FieldFallbackNotice>
+      </div>
+    );
+  }
 
   // Dynamic options via resolver
   const resolverName = propSchema["x-options-resolver"];
@@ -158,10 +293,13 @@ export const FormField: React.FC<FormFieldProps> = ({
   // branch is intentionally additive and sits before the generic union /
   // object handlers so a `for:` / threshold-window config renders the
   // widget rather than the raw oneOf discriminator picker.
+  const durationHint = propSchema["x-duration"];
   const isDuration =
-    propSchema["x-duration"] === true || propSchema.format === "duration";
+    (durationHint !== undefined && durationHint !== false) ||
+    propSchema.format === "duration";
   if (isDuration) {
     const cleanDesc = getCleanDescription(description);
+    const hint = typeof durationHint === "object" ? durationHint : undefined;
     return (
       <div className="space-y-2">
         <div>
@@ -170,11 +308,32 @@ export const FormField: React.FC<FormFieldProps> = ({
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
         </div>
-        <DurationInput
-          id={id}
-          value={value as DurationValue | undefined}
-          onChange={(next) => onChange(next)}
-        />
+        {hint && hint.storedAs !== "object" ? (
+          <DurationInput
+            id={id}
+            storedAs={hint.storedAs as DurationStorageUnit}
+            presets={hint.presets}
+            min={hint.min}
+            max={hint.max}
+            value={typeof value === "number" ? value : undefined}
+            onChange={(next: number | undefined) => onChange(next)}
+            invalid={invalid}
+            aria-describedby={describedBy}
+            onBlur={onBlur}
+          />
+        ) : (
+          <DurationInput
+            id={id}
+            presets={hint?.presets}
+            min={hint?.min}
+            max={hint?.max}
+            value={value as DurationValue | undefined}
+            onChange={(next) => onChange(next)}
+            invalid={invalid}
+            aria-describedby={describedBy}
+            onBlur={onBlur}
+          />
+        )}
       </div>
     );
   }
@@ -182,6 +341,67 @@ export const FormField: React.FC<FormFieldProps> = ({
   // Enum handling
   if (propSchema.enum) {
     const cleanDesc = getCleanDescription(description);
+    const enumValues = propSchema.enum;
+    const labels = propSchema["x-enum-labels"];
+    const style = propSchema["x-enum-style"] ?? "select";
+    const current =
+      (value as string) || (propSchema.default as string | undefined) || "";
+    if (style === "segmented" && enumValues.length <= 5) {
+      return (
+        <div className="space-y-2">
+          <div>
+            <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
+            {cleanDesc && (
+              <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+            )}
+          </div>
+          <SegmentedControl
+            ariaLabel={label}
+            value={current}
+            onValueChange={(next) => onChange(next)}
+            options={enumValues.map((opt) => ({
+              value: opt,
+              label: enumOptionLabel({ value: opt, labels }),
+              title: labels?.[opt]?.description,
+            }))}
+          />
+        </div>
+      );
+    }
+    if (style === "cards") {
+      return (
+        <fieldset className="space-y-2">
+          <legend className="contents">
+            <LabelWithHelp required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
+          </legend>
+          {cleanDesc && (
+            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={label}>
+            {enumValues.map((opt) => {
+              const selected = current === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => onChange(opt)}
+                  className={`rounded-md border bg-card p-3 text-left text-sm ${selected ? "border-primary" : "border-border hover:bg-hover"}`}
+                >
+                  <span className="font-medium">{enumOptionLabel({ value: opt, labels })}</span>
+                  {labels?.[opt]?.description && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {labels[opt].description}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      );
+    }
     return (
       <div className="space-y-2">
         <div>
@@ -209,9 +429,9 @@ export const FormField: React.FC<FormFieldProps> = ({
                   None
                 </SelectItem>
               )}
-              {propSchema.enum.map((opt: string) => (
+              {enumValues.map((opt: string) => (
                 <SelectItem key={opt} value={opt}>
-                  {opt}
+                  {enumOptionLabel({ value: opt, labels })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -268,6 +488,7 @@ export const FormField: React.FC<FormFieldProps> = ({
 
     const isTextarea =
       propSchema.format === "textarea" ||
+      propSchema["x-multiline"] === true ||
       propSchema.description?.includes("[textarea]");
     const isSecret = (
       propSchema as JsonSchemaProperty & { "x-secret"?: boolean }
@@ -306,9 +527,8 @@ export const FormField: React.FC<FormFieldProps> = ({
             id={id}
             value={(value as string) || ""}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={
-              propSchema.default ? `Default: ${String(propSchema.default)}` : ""
-            }
+            placeholder={fieldPlaceholder({ propSchema })}
+            onBlur={onBlur}
             rows={5}
           />
         </div>
@@ -327,6 +547,8 @@ export const FormField: React.FC<FormFieldProps> = ({
           isRequired={isRequired}
           storedSecret={storedSecret}
           clearableSecret={clearableSecret}
+          allowReference={propSchema["x-secret-reference"] === true}
+          secretNames={secretNames ?? host.secretNames}
           onChange={onChange}
         />
       );
@@ -374,9 +596,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     const useTemplateInput =
       Boolean(templateCompletionProvider) &&
       (!templatableFieldsOnly || isTemplatable);
-    const placeholder = propSchema.default
-      ? `Default: ${String(propSchema.default)}`
-      : "";
+    const placeholder = fieldPlaceholder({ propSchema });
     return (
       <div className="space-y-2">
         <div>
@@ -401,6 +621,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             id={id}
             value={(value as string) || ""}
             onChange={(e) => onChange(e.target.value)}
+            onBlur={onBlur}
             placeholder={placeholder}
             invalid={invalid}
             aria-describedby={describedBy}
@@ -427,25 +648,35 @@ export const FormField: React.FC<FormFieldProps> = ({
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
         </div>
-        <Input
-          id={id}
-          type="number"
-          value={
-            value === undefined
-              ? (propSchema.default as number | string) || ""
-              : (value as number | string)
-          }
-          onChange={(e) =>
-            onChange(
-              coerceNumberInput({
-                raw: e.target.value,
-                isInteger: propSchema.type === "integer",
-              }),
-            )
-          }
-          invalid={invalid}
-          aria-describedby={describedBy}
-        />
+        <div className="flex items-center gap-2">
+          <Input
+            id={id}
+            type="number"
+            min={propSchema.minimum}
+            max={propSchema.maximum}
+            value={
+              value === undefined
+                ? (propSchema.default as number | string) || ""
+                : (value as number | string)
+            }
+            onChange={(e) =>
+              onChange(
+                coerceNumberInput({
+                  raw: e.target.value,
+                  isInteger: propSchema.type === "integer",
+                }),
+              )
+            }
+            onBlur={onBlur}
+            placeholder={propSchema["x-placeholder"]}
+            invalid={invalid}
+            aria-describedby={describedBy}
+            className={propSchema["x-unit"] ? "w-40" : undefined}
+          />
+          {propSchema["x-unit"] && (
+            <span className="text-sm text-muted-foreground">{propSchema["x-unit"]}</span>
+          )}
+        </div>
       </div>
     );
   }
@@ -469,6 +700,29 @@ export const FormField: React.FC<FormFieldProps> = ({
               : (value as boolean)
           }
           onCheckedChange={(checked) => onChange(checked)}
+        />
+      </div>
+    );
+  }
+
+  // Key-value record (headers, labels) declared with `field.keyValue`.
+  if (propSchema.type === "object" && propSchema["x-key-value"]) {
+    const cleanDesc = getCleanDescription(description);
+    const labels = propSchema["x-key-value"];
+    return (
+      <div className="space-y-2">
+        <div>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
+          {cleanDesc && (
+            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
+          )}
+        </div>
+        <KeyValueEditor
+          id={id}
+          value={recordToPairs(value)}
+          onChange={(pairs) => onChange(pairsToRecord(pairs))}
+          keyPlaceholder={labels.keyLabel ?? "Key"}
+          valuePlaceholder={labels.valueLabel ?? "Value"}
         />
       </div>
     );
@@ -1074,7 +1328,11 @@ const SecretField: React.FC<{
   isRequired?: boolean;
   storedSecret?: boolean;
   clearableSecret?: boolean;
-  onChange: (val: unknown) => void;
+  /** Offer "use a stored secret" (`${{ secrets.NAME }}`). */
+  allowReference?: boolean;
+  /** Stored secret names to pick from. */
+  secretNames?: readonly string[];
+  onChange: (val?: unknown) => void;
 }> = ({
   id,
   label,
@@ -1084,10 +1342,33 @@ const SecretField: React.FC<{
   isRequired,
   storedSecret,
   clearableSecret,
+  allowReference,
+  secretNames,
   onChange,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const marker = useStoredSecretMarker({ value, onChange });
+  const referenced = allowReference ? secretReferenceName(value) : undefined;
+  if (allowReference && referenced !== undefined) {
+    return (
+      <div className="space-y-2">
+        <div>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={help} subject={label}>{label}</LabelWithHelp>
+          {description && (
+            <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded-md border border-input bg-surface-inset px-3 py-1.5">
+          <span id={id} className="text-sm">
+            Uses the stored secret <span className="font-mono">{referenced}</span>
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange()}>
+            Change
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const isCleared = isSecretClearSentinel(value);
   // While flagged for clearing, the sentinel is the field value - never show
   // it in the input. A stored-secret marker is never shown either.
@@ -1129,6 +1410,23 @@ const SecretField: React.FC<{
             visible={showPassword}
             onToggle={() => setShowPassword(!showPassword)}
           />
+        </div>
+      )}
+      {allowReference && !marker.showStored && (secretNames?.length ?? 0) > 0 && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>Or use a stored secret:</span>
+          <Select onValueChange={(name) => onChange(secretReference(name))}>
+            <SelectTrigger className="h-7 w-56" aria-label={`Stored secret for ${label}`}>
+              <SelectValue placeholder="Pick a stored secret" />
+            </SelectTrigger>
+            <SelectContent>
+              {(secretNames ?? []).map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
       {!marker.showStored && (

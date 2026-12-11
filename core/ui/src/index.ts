@@ -126,6 +126,7 @@ export * from "./hooks/useDebouncedValue";
 export * from "./hooks/useDataTableFilters";
 export * from "./components/charts";
 export * from "./components/SystemMultiSelect";
+export * from "./components/ResourcePicker";
 export {
   porcelainTokens,
   porcelainCssVariables,

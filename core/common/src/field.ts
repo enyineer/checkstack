@@ -4,6 +4,7 @@ import type { ResourceType } from "./access-utils";
 import {
   DurationObjectSchema,
   DURATION_UNIT_MS,
+  formatDuration,
   requireDurationLiteral,
   type DurationLiteral,
   type DurationObject,
@@ -303,8 +304,8 @@ function durationSchema<S extends DurationStorageUnit | "object">(
   const minMs = ui.min === undefined ? undefined : requireDurationLiteral(ui.min);
   const maxMs = ui.max === undefined ? undefined : requireDurationLiteral(ui.max);
   for (const preset of ui.presets ?? []) requireDurationLiteral(preset);
-  const tooSmall = `Must be at least ${ui.min ?? ""}.`;
-  const tooLarge = `Must be at most ${ui.max ?? ""}.`;
+  const tooSmall = `Must be at least ${minMs === undefined ? "" : formatDuration({ ms: minMs })}.`;
+  const tooLarge = `Must be at most ${maxMs === undefined ? "" : formatDuration({ ms: maxMs })}.`;
   let schema: z.ZodTypeAny;
   if (ui.storedAs === "object") {
     schema = DurationObjectSchema.superRefine((value, ctx) => {

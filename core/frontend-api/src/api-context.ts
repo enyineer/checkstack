@@ -38,6 +38,17 @@ export const ApiProvider = ({
   );
 };
 
+/**
+ * Like {@link useApi}, but `undefined` outside an `ApiProvider` or when the
+ * API is not registered. For shared components (a form in `@checkstack/ui`)
+ * that use an API when the app provides one and degrade without it (stories,
+ * isolated tests).
+ */
+export function useOptionalApi<T>(ref: ApiRef<T>): T | undefined {
+  const registry = useContext(ApiContext);
+  return registry?.get(ref.id) as T | undefined;
+}
+
 export function useApi<T>(ref: ApiRef<T>): T {
   const registry = useContext(ApiContext);
   if (!registry) {

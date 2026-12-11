@@ -52,6 +52,32 @@ export const SecondsDefault: Story = {
   render: () => <Demo defaultUnit="seconds" />,
 };
 
+const NumberDemo = () => {
+  const [value, setValue] = useState<number | undefined>(30_000);
+  return (
+    <div className="max-w-sm space-y-2">
+      <Label htmlFor="timeout">Timeout</Label>
+      <DurationInput
+        id="timeout"
+        storedAs="ms"
+        presets={["5s", "30s", "1m", "5m"]}
+        min="1s"
+        max="10m"
+        value={value}
+        onChange={setValue}
+      />
+      <pre className="text-xs text-muted-foreground">
+        {JSON.stringify(value ?? null)} (stored in milliseconds)
+      </pre>
+    </div>
+  );
+};
+
+/** A number stored in milliseconds, with presets and bounds. */
+export const StoredAsMillisecondsWithPresets: Story = {
+  render: () => <NumberDemo />,
+};
+
 export const Disabled: Story = {
   render: () => (
     <DurationInput value={{ minutes: 10 }} onChange={() => {}} disabled />
