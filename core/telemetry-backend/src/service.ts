@@ -250,6 +250,7 @@ export function createTelemetryService({
   assertSatelliteBindable,
   satellitePush,
   rpcClient,
+  onSourceDeleted,
   logger,
   now = () => new Date(),
   lookupFn,
@@ -280,6 +281,8 @@ export function createTelemetryService({
    * it; when absent, grant cleanup is skipped with a warning.
    */
   rpcClient?: RpcClient;
+  /** Called once a source is purged (its problems go with it). Must not throw. */
+  onSourceDeleted?: (args: { sourceId: string }) => Promise<void>;
   logger: Logger;
   now?: () => Date;
   /** DNS resolver seam for guarded fetch in the config test (tests inject). */
@@ -420,6 +423,7 @@ export function createTelemetryService({
       });
     }
     notifySatellites([existing.satelliteId]);
+    await onSourceDeleted?.({ sourceId: existing.id });
   }
 
   /**

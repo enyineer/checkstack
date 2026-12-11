@@ -6,6 +6,7 @@ import {
   gitopsSettingsPage,
 } from "@checkstack/gitops-common";
 import { gitopsTourContribution } from "@checkstack/gitops-common";
+import { gitopsSyncFailingEvidence } from "./problem-evidence";
 
 const loadGitOpsPage = () =>
   import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
@@ -36,6 +37,7 @@ export const gitopsPlugin = createFrontendPlugin({
     ],
   },
   tour: { contribution: gitopsTourContribution },
+  extensions: [gitopsSyncFailingEvidence],
 });
 
 // Public API for other frontend plugins

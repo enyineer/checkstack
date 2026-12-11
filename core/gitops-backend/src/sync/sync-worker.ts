@@ -14,6 +14,7 @@ import { githubScraper } from "../scrapers/github-scraper";
 import { gitlabScraper } from "../scrapers/gitlab-scraper";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import type { GitopsSyncOutcomeReporter } from "../problems";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -26,6 +27,11 @@ interface SyncWorkerDeps {
   logger: Logger;
   kindRegistry: InternalEntityKindRegistry;
   secretStore: SecretStore;
+  /**
+   * The outcome of every sync run (the "GitOps sync failing" problem).
+   * Best-effort: a failed report is logged, never fails the sync.
+   */
+  onSyncOutcome?: GitopsSyncOutcomeReporter;
 }
 
 /**
@@ -35,7 +41,17 @@ interface SyncWorkerDeps {
 export function createSyncWorker(
   deps: SyncWorkerDeps,
 ): WorkerDefinition<SyncJobPayload> {
-  const { db, logger, kindRegistry, secretStore } = deps;
+  const { db, logger, kindRegistry, secretStore, onSyncOutcome } = deps;
+  const reportOutcome = async (outcome: { providerId: string; error: string | null }) => {
+    if (!onSyncOutcome) return;
+    try {
+      await onSyncOutcome(outcome);
+    } catch (error) {
+      logger.warn(
+        `GitOps sync: reporting the sync outcome of provider ${outcome.providerId} failed: ${String(error)}`,
+      );
+    }
+  };
   return {
     ...syncWorker,
     payload: SyncJobPayloadSchema,
@@ -56,10 +72,12 @@ export function createSyncWorker(
             `created=${result.created} updated=${result.updated} unchanged=${result.unchanged} ` +
             `orphaned=${result.orphaned} deleted=${result.deleted} errors=${result.errors}`,
         );
+        await reportOutcome({ providerId, error: null });
       } catch (error) {
         logger.error(
           `GitOps sync: failed for provider ${providerId}: ${error}`,
         );
+        await reportOutcome({ providerId, error: String(error) });
       }
     },
   };

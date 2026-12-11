@@ -1,35 +1,37 @@
-import {
-  AUDIT_NOTIFY_THRESHOLD,
-  scriptPackagesRoutes,
-  type AuditAdvisory,
-  type AuditRunSummary,
+import type {
+  AuditAdvisory,
+  AuditRunSummary,
 } from "@checkstack/script-packages-common";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import type { InstallerLock } from "./install-state-store";
 import type { AuditStore } from "./stores";
 import { countBySeverity } from "./audit-parse";
-import { advisoryKey, computeAuditDelta } from "./audit-delta";
+import type { VulnerabilityReportSummary } from "./problems";
 
 /**
  * Build an `auditNow()` callable that wires the pure audit pieces (scanner,
- * delta logic, store) to the real stores + notification path, shared by the
- * admin `auditNow` RPC and the scheduled recurring job (so the safety + delta
- * logic lives in exactly one place). Mirrors {@link createBlobGcTrigger}.
+ * store, problem reports) together, shared by the admin `auditNow` RPC and the
+ * scheduled recurring job (so the safety logic lives in exactly one place).
+ * Mirrors {@link createBlobGcTrigger}.
  *
  * Election + mutual exclusion: takes the installer-election advisory lock for
  * the whole pass, so a concurrent install / migration / blob-GC (which
  * contend for the same lock) cannot run while the audit does, and vice versa.
  * If the lock is held, the audit refuses cleanly and retries on the next tick.
  *
- * Notify suppression: only NEWLY-APPEARED or severity-ESCALATED advisories at
- * or above the threshold notify; the durable per-advisory `notified` flag in
- * the store carries across runs so a stable set never re-notifies (even
- * across a redeploy). RECORD all severities regardless of the notify gate.
+ * Notifications: every pass reports its findings as "Script package
+ * vulnerability" problems (`reportFindings`): advisories at or above
+ * `AUDIT_NOTIFY_THRESHOLD` report `bad`, previously stored ones that are gone
+ * report `clear`. The problems platform de-dups, so a stable set notifies
+ * nobody. All severities are RECORDED regardless.
  */
 
 export interface AuditRunnerDeps {
   installerLock: InstallerLock;
-  auditStore: AuditStore;
+  auditStore: Pick<
+    AuditStore,
+    "allAdvisories" | "replaceForHash" | "pruneHashesNotIn" | "recordRun" | "recordError"
+  >;
   /** Current desired install state (the tree to audit). */
   loadCurrent(): Promise<{
     lockfileHash: string | null;
@@ -41,45 +43,22 @@ export interface AuditRunnerDeps {
     packages: { name: string; version: string; enabled: boolean }[];
     ignoreScripts: boolean;
   }): Promise<{ advisories: AuditAdvisory[] }>;
-  /** Enumerate candidate user ids (auth.getUsers ids). */
-  getUserIds(): Promise<string[]>;
-  /** Narrow to holders of `script-packages.manage`. */
-  filterManagers(userIds: string[]): Promise<string[]>;
-  /** Deliver one transactional notification to one user. */
-  notifyUser(input: {
-    userId: string;
-    title: string;
-    body: string;
-    importance: "info" | "warning" | "critical";
-    action?: { label: string; url: string };
-  }): Promise<void>;
+  /**
+   * Report this pass's findings as problems: `previous` is every advisory the
+   * store held before the pass, `current` this pass's. Throws when a report
+   * failed (the previous findings are then kept so the next pass retries).
+   */
+  reportFindings(input: {
+    previous: AuditAdvisory[];
+    current: AuditAdvisory[];
+    installedVersions: ReadonlyMap<string, string>;
+  }): Promise<VulnerabilityReportSummary>;
   /** Broadcast the audit-completed signal so settings pages refresh. */
   emitCompleted(input: {
     lockfileHash: string | null;
     total: number;
   }): Promise<void>;
   logger?: { debug(msg: string): void; error(msg: string): void };
-}
-
-/** Importance for a notification batch, driven by its most-severe advisory. */
-function importanceFor(
-  advisories: AuditAdvisory[],
-): "info" | "warning" | "critical" {
-  if (advisories.some((a) => a.severity === "critical")) return "critical";
-  if (advisories.some((a) => a.severity === "high")) return "warning";
-  return "info";
-}
-
-function buildBody(advisories: AuditAdvisory[]): string {
-  const lines = advisories.map((a) => {
-    const link = a.url ? `[${a.title || a.advisoryId}](${a.url})` : a.title || a.advisoryId;
-    return `- **${a.packageName}** (${a.severity}): ${link}`;
-  });
-  return [
-    `${advisories.length} new vulnerability advisor${advisories.length === 1 ? "y" : "ies"} found in the installed script packages:`,
-    "",
-    ...lines,
-  ].join("\n");
 }
 
 export function createAuditRunner(
@@ -97,111 +76,52 @@ export function createAuditRunner(
     try {
       const current = await deps.loadCurrent();
       const lockfileHash = current.lockfileHash;
+      const installedVersions = new Map(current.packages.map((p) => [p.name, p.version]));
+      // Every finding the last passes stored, of any hash: what to clear.
+      const previous = await deps.auditStore.allAdvisories();
 
-      // Nothing installed → record an empty, error-free result.
-      if (!lockfileHash) {
-        await deps.auditStore.recordRun({
-          lockfileHash: null,
-          total: 0,
-          counts: { low: 0, moderate: 0, high: 0, critical: 0 },
+      // Nothing installed -> an empty, error-free result (and every previous
+      // finding clears).
+      let advisories: AuditAdvisory[] = [];
+      if (lockfileHash) {
+        const scanned = await deps.scan({
+          packages: current.packages,
+          ignoreScripts: current.ignoreScripts,
         });
-        await deps.emitCompleted({ lockfileHash: null, total: 0 });
-        return { ran: true, lockfileHash: null, total: 0, notified: 0 };
+        advisories = scanned.advisories;
+        // Persist findings first, so the read path is correct even if a
+        // report fails.
+        await deps.auditStore.replaceForHash({ lockfileHash, advisories });
       }
-
-      const previous = await deps.auditStore.advisoriesForHash(lockfileHash);
-      const alreadyNotified =
-        await deps.auditStore.notifiedSeverities(lockfileHash);
-
-      const { advisories } = await deps.scan({
-        packages: current.packages,
-        ignoreScripts: current.ignoreScripts,
-      });
-
-      const delta = computeAuditDelta({
-        previous,
-        current: advisories,
-        threshold: AUDIT_NOTIFY_THRESHOLD,
-      });
-
-      // Drop advisories we've already notified at (at least) their current
-      // severity, so a redeploy with the same set never re-spams.
-      const toNotify = delta.toNotify.filter((a) => {
-        const prev = alreadyNotified.get(advisoryKey(a));
-        // Re-notify only if not yet notified, or it escalated beyond what we
-        // last told them about (handled by the delta's escalation check).
-        return prev === undefined || prev !== a.severity;
-      });
-
-      // Persist findings first (so the read path is correct even if notify
-      // fails). Carry `notified` forward for advisories that stay unchanged.
-      const notifiedKeys = new Set(alreadyNotified.keys());
-      await deps.auditStore.replaceForHash({
-        lockfileHash,
-        advisories,
-        notifiedKeys,
-      });
-
-      // Drop advisory rows for superseded lockfile hashes so they don't
-      // accumulate forever as the installed tree changes. Only the current
-      // hash is queryable (getAuditState reads the current hash), so anything
-      // else is dead data. Best-effort: a prune failure must not fail the run.
-      await deps.auditStore
-        .pruneHashesNotIn([lockfileHash])
-        .catch((error) => {
-          deps.logger?.error(
-            `Audit: pruning superseded advisory hashes failed: ${extractErrorMessage(error)}`,
-          );
-        });
-
-      const counts = countBySeverity(advisories);
       await deps.auditStore.recordRun({
         lockfileHash,
         total: advisories.length,
-        counts,
+        counts: countBySeverity(advisories),
       });
 
-      // Notify holders about the new/escalated advisories (best-effort).
-      if (toNotify.length > 0) {
-        try {
-          const userIds = await deps.getUserIds();
-          const managers =
-            userIds.length > 0 ? await deps.filterManagers(userIds) : [];
-          if (managers.length > 0) {
-            const body = buildBody(toNotify);
-            const importance = importanceFor(toNotify);
-            for (const userId of managers) {
-              await deps
-                .notifyUser({
-                  userId,
-                  title: `Script packages: ${toNotify.length} new vulnerability advisor${toNotify.length === 1 ? "y" : "ies"}`,
-                  body,
-                  importance,
-                  action: {
-                    label: "Review advisories",
-                    url: resolveRoute(scriptPackagesRoutes.routes.settings),
-                  },
-                })
-                .catch((error) => {
-                  deps.logger?.error(
-                    `Audit notify to ${userId} failed: ${extractErrorMessage(error)}`,
-                  );
-                });
-            }
-          }
-          // Mark the notified advisories so the next pass doesn't re-notify.
-          await deps.auditStore.markNotified({
-            lockfileHash,
-            keys: toNotify.map((a) => ({
-              packageName: a.packageName,
-              advisoryId: a.advisoryId,
-            })),
+      let reported = 0;
+      try {
+        const summary = await deps.reportFindings({
+          previous,
+          current: advisories,
+          installedVersions,
+        });
+        reported = summary.reported;
+        // Drop advisory rows of superseded lockfile hashes, only once every
+        // clear landed (they are the record of what to clear). Only the
+        // current hash is queryable. Best-effort: a prune failure must not
+        // fail the run.
+        await deps.auditStore
+          .pruneHashesNotIn(lockfileHash ? [lockfileHash] : [])
+          .catch((error) => {
+            deps.logger?.error(
+              `Audit: pruning superseded advisory hashes failed: ${extractErrorMessage(error)}`,
+            );
           });
-        } catch (error) {
-          deps.logger?.error(
-            `Audit notification step failed: ${extractErrorMessage(error)}`,
-          );
-        }
+      } catch (error) {
+        deps.logger?.error(
+          `Audit: reporting vulnerability problems failed (retried next pass): ${extractErrorMessage(error)}`,
+        );
       }
 
       await deps.emitCompleted({ lockfileHash, total: advisories.length });
@@ -210,7 +130,7 @@ export function createAuditRunner(
         ran: true,
         lockfileHash,
         total: advisories.length,
-        notified: toNotify.length,
+        notified: reported,
       };
     } catch (error) {
       const message = extractErrorMessage(error);

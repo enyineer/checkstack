@@ -19,8 +19,20 @@ import {
   telemetrySourceResource,
   telemetryCapabilities,
   pluginMetadata,
-  telemetrySettingsPage } from "@checkstack/telemetry-common";
-import { ilike, inArray } from "drizzle-orm";
+  telemetrySettingsPage,
+  telemetrySourceFailingProblem,
+  telemetrySourceHealthAlertType,
+  telemetrySourceTarget,
+} from "@checkstack/telemetry-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import type { InferClient } from "@checkstack/common";
+import {
+  buildTelemetrySourceProblemDispatch,
+  createTelemetrySourceProblemReporter,
+} from "./problems";
+import { eq, ilike, inArray } from "drizzle-orm";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
@@ -155,8 +167,27 @@ export default createBackendPlugin({
       },
     });
 
+    // ─── Problems: "Telemetry source failing" ─────────────────────────────
+    // Every run path reports its health edges (see setup.ts `reportHealth`);
+    // the problems platform owns the lifecycle and calls `notify` from its
+    // outbox for the messages that are due (global source readers by default).
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const sourceProblems = env
+      .getExtensionPoint(problemsExtensionPoint)
+      .register(telemetrySourceFailingProblem, {
+        notify: async (context) => {
+          if (!problemNotifications) {
+            throw new Error("Notification client not ready yet; the outbox retries");
+          }
+          await problemNotifications.notifyFollowers(
+            buildTelemetrySourceProblemDispatch({ context }),
+          );
+        },
+      });
+
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi },
       deps: {
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
@@ -170,6 +201,7 @@ export default createBackendPlugin({
         secrets: coreServices.secrets,
       },
       init: async ({
+        clients: { notification },
         database,
         rpc,
         rpcClient,
@@ -231,7 +263,31 @@ export default createBackendPlugin({
           createTelemetrySecretReferenceContributor({ db }),
         );
 
+        problemNotifications = notification;
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(telemetrySourceTarget);
+        follows.registerAlertType(telemetrySourceHealthAlertType);
+
         const telemetry = registerTelemetry({
+          onSourceHealth: createTelemetrySourceProblemReporter({
+            handle: sourceProblems,
+            loadSource: async (sourceId) => {
+              const [row] = await db
+                .select({
+                  id: schema.telemetrySources.id,
+                  name: schema.telemetrySources.name,
+                  sourceTypeId: schema.telemetrySources.sourceTypeId,
+                  intervalSeconds: schema.telemetrySources.intervalSeconds,
+                })
+                .from(schema.telemetrySources)
+                .where(eq(schema.telemetrySources.id, sourceId))
+                .limit(1);
+              return row ?? null;
+            },
+          }),
+          onSourceDeleted: async ({ sourceId }) => {
+            await sourceProblems.deleteForSubject({ sourceId });
+          },
           rpc,
           rpcClient,
           db,

@@ -1,3 +1,4 @@
+import { telemetrySourceFailingEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -81,6 +82,7 @@ export default createFrontendPlugin({
   // real input-stream picker instead of the schema-driven DynamicForm.
   tour: { contribution: telemetryTourContribution },
   extensions: [
+    telemetrySourceFailingEvidence,
     ext.slot(SourceConfigSlot, {
       id: "log-to-metric-config",
       metadata: { sourceTypeId: LOG_TO_METRIC_SOURCE_TYPE_ID },

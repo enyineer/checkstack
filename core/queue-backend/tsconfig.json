@@ -14,10 +14,25 @@
       "path": "../common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../queue-api"
     },
     {
       "path": "../queue-common"
+    },
+    {
+      "path": "../signal-common"
     },
     {
       "path": "../test-utils-backend"
