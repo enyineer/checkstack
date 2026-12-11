@@ -333,6 +333,15 @@
     "createIncident": {
       "input": {
         "properties": {
+          "fromProblemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "healthOverride": {
             "anyOf": [
               {
@@ -1344,6 +1353,47 @@
         "type": "object"
       }
     },
+    "linkProblems": {
+      "input": {
+        "properties": {
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "problemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "incidentId",
+          "problemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "linked": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "linked"
+        ],
+        "type": "object"
+      }
+    },
     "listIncidents": {
       "input": {
         "properties": {
@@ -1655,6 +1705,40 @@
         },
         "required": [
           "incidents"
+        ],
+        "type": "object"
+      }
+    },
+    "unlinkProblem": {
+      "input": {
+        "properties": {
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "problemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "incidentId",
+          "problemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
         ],
         "type": "object"
       }

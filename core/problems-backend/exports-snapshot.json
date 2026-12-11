@@ -1,6 +1,6 @@
 {
   "package": "@checkstack/problems-backend",
-  "hasExportsMap": false,
+  "hasExportsMap": true,
   "entryPoints": {
     ".": {
       "ProblemKindHandle": "interface",
@@ -17,6 +17,12 @@
       "ProblemsExtensionPoint": "interface",
       "default": "const",
       "problemsExtensionPoint": "const"
+    },
+    "./testing": {
+      "ProblemsTestExtensionPoint": "type",
+      "createProblemsTestEnv": "function",
+      "problemsMigrationsFolder": "const",
+      "problemsSchema": "namespace"
     }
   },
   "patterns": []

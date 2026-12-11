@@ -611,7 +611,7 @@ export const incidentContract = {
     ai: {
       effect: "mutate",
       description:
-        "Link one or more problems (things going wrong, e.g. a failing health check) to an existing incident, so the incident lists them and their recovery shows on its timeline. Find problem ids with the problems read tools and the incident id with {{tool:incident.list}}. To open a NEW incident for a problem use incident.create with fromProblemIds instead.",
+        "Link one or more problems (things going wrong, e.g. a failing health check) to an existing incident, so the incident lists them and their recovery shows on its timeline. Find problem ids with {{tool:problems.listProblems}} and the incident id with {{tool:incident.list}}. To open a NEW incident for a problem use {{tool:incident.create}} with fromProblemIds instead.",
       preview: {
         summary: "Link {input.problemIds.length} problem(s) to incident {input.incidentId}.",
       },
@@ -645,7 +645,7 @@ export const incidentContract = {
     ai: {
       effect: "mutate",
       description:
-        "Unlink a problem from an incident (the incident stops listing it). Find the linked problems with the problems tool that lists problems linked to an object.",
+        "Unlink a problem from an incident (the incident stops listing it). Find the linked problems with {{tool:problems.listLinkedProblems}} (linkTypeId incident.incident).",
       preview: {
         summary: "Unlink problem {input.problemId} from incident {input.incidentId}.",
       },
