@@ -20,6 +20,7 @@ import {
   healthStatusDataSource,
 } from "./dashboards/extensions";
 import { healthCheckSystemHubExtensions } from "./system-hub";
+import { healthCheckProblemEvidence } from "./problems/HealthCheckProblemEvidence";
 
 import {
   CatalogSystemActionsSlot,
@@ -172,6 +173,8 @@ export default createFrontendPlugin({
         },
   },
   extensions: [
+    // The problem page renders health-check problem evidence (then vs now).
+    healthCheckProblemEvidence,
     ext.slot(IaLandingStatSlot, {
       id: "landing.failing-count",
       component: HealthCheckLandingStat,

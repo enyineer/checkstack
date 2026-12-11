@@ -38,6 +38,7 @@ const ASSIGNMENT_ROWS = [
     environmentIds: null,
     includeLocal: true,
     notificationPolicy: null,
+    recoverySeconds: null,
   },
   {
     systemId: "sys-2",
@@ -47,6 +48,7 @@ const ASSIGNMENT_ROWS = [
     environmentIds: [],
     includeLocal: false,
     notificationPolicy: null,
+    recoverySeconds: null,
   },
 ];
 

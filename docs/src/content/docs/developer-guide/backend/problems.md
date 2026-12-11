@@ -78,14 +78,16 @@ export const queueStuckProblem = defineProblemKind(pluginMetadata, {
 | `defaultFollowers` | `"gate-rule-holders"`: holders of the gate's rules get the notifications without a follow (a mute still wins). Use it for admin-only platform problems. |
 | `notifyOnDeescalate` | Send a message when the severity goes down. Default `false`. |
 
+> [!TIP]
+> The health check kind is the reference implementation: `healthCheckProblem` in `core/healthcheck-common/src/problems.ts` (key per check x system x environment, a per-assignment recovery time), the reporter in `core/healthcheck-backend/src/problem-reporter.ts` and the evidence renderer in `core/healthcheck-frontend/src/problems/`.
+
 ## Register and report
 
-Register the kind in your backend's `register()` and keep the handle. `register` checks that the kind belongs to the registering plugin.
+Register the kind in your backend's `init()` and keep the handle. `register` checks that the kind belongs to the registering plugin. Calling `env.getExtensionPoint` from `register()` fails at boot; contributions made in `init()` are buffered until the problems platform is up, and its gate check runs after every plugin is ready.
 
 ```ts
 // plugins/queue-watch-backend/src/index.ts
 import { createBackendPlugin } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
 import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { NotificationApi } from "@checkstack/notification-common";
 import { queueStuckProblem } from "@checkstack/queue-watch-common";
@@ -94,38 +96,29 @@ import { pluginMetadata } from "./plugin-metadata";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    let notifications: InferClient<typeof NotificationApi> | undefined;
-
-    const queueStuck = env.getExtensionPoint(problemsExtensionPoint).register(queueStuckProblem, {
-      // Called by the outbox dispatcher, at least once, only for messages that
-      // are due under the flap and mute rules.
-      notify: async ({ message, problem, idempotencyKey, flapSummary, defaultFollowerUserIds }) => {
-        await notifications?.notifyFollowers({
-          alertTypeId: "queue-watch.queue",
-          about: [{ targetTypeId: "catalog.system", resourceKey: problem.key.systemId }],
-          ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
-          title: message === "recovered" ? `Recovered: ${problem.title}` : problem.title,
-          body: [problem.summary, flapSummary].filter(Boolean).join("\n\n"),
-          importance: problem.severity === "critical" ? "critical" : "warning",
-          action: { label: "Open problem", url: problem.href },
-          idempotencyKey,
-          defaultFollowerUserIds,
-        });
-      },
-    });
-
     env.registerInit({
       clients: { notification: NotificationApi },
       deps: {},
       init: async ({ clients }) => {
-        notifications = clients.notification;
-      },
-    });
+        const queueStuck = env.getExtensionPoint(problemsExtensionPoint).register(queueStuckProblem, {
+          // Called by the outbox dispatcher, at least once, only for messages
+          // that are due under the flap and mute rules.
+          notify: async ({ message, problem, idempotencyKey, flapSummary, defaultFollowerUserIds }) => {
+            await clients.notification.notifyFollowers({
+              alertTypeId: "queue-watch.queue",
+              about: [{ targetTypeId: "catalog.system", resourceKey: problem.key.systemId }],
+              ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
+              title: message === "recovered" ? `Recovered: ${problem.title}` : problem.title,
+              body: [problem.summary, flapSummary].filter(Boolean).join("\n\n"),
+              importance: problem.severity === "critical" ? "critical" : "warning",
+              action: { label: "Open problem", url: problem.href },
+              idempotencyKey,
+              defaultFollowerUserIds,
+            });
+          },
+        });
 
-    env.registerJob({
-      id: "check-queues",
-      intervalSeconds: 60,
-      run: async () => {
+        // Wherever your plugin observes the subject (a job, a queue consumer):
         for (const queue of await loadQueues()) {
           const result = await queueStuck.report({
             key: { queueId: queue.id, systemId: queue.systemId, environmentId: queue.environmentId },

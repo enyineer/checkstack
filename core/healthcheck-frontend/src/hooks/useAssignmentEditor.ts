@@ -105,6 +105,9 @@ export function useAssignmentEditor({
   const [localThresholds, setLocalThresholds] = useState<
     Record<string, StateThresholds>
   >({});
+  const [localRecovery, setLocalRecovery] = useState<
+    Record<string, number | null>
+  >({});
   const [localNotificationPolicy, setLocalNotificationPolicy] = useState<
     Record<string, NotificationPolicy>
   >({});
@@ -227,15 +230,37 @@ export function useAssignmentEditor({
     if (!assignment) return;
     const thresholds =
       localThresholds[systemId] ?? assignment.stateThresholds;
-    patchAssignment(systemId, { stateThresholds: thresholds }, () => {
-      toastSuccess(toast, "Thresholds saved");
-      setLocalThresholds((prev) => {
-        const next = { ...prev };
-        delete next[systemId];
-        return next;
-      });
-    });
+    const recoverySeconds =
+      systemId in localRecovery
+        ? (localRecovery[systemId] ?? null)
+        : (assignment.recoverySeconds ?? null);
+    patchAssignment(
+      systemId,
+      { stateThresholds: thresholds, recoverySeconds },
+      () => {
+        toastSuccess(toast, "Thresholds and recovery time saved");
+        setLocalThresholds((prev) => {
+          const next = { ...prev };
+          delete next[systemId];
+          return next;
+        });
+        setLocalRecovery((prev) => {
+          const next = { ...prev };
+          delete next[systemId];
+          return next;
+        });
+      },
+    );
   };
+
+  const changeRecovery = (systemId: string, recoverySeconds: number | null) => {
+    setLocalRecovery((prev) => ({ ...prev, [systemId]: recoverySeconds }));
+  };
+
+  const recoveryFor = (systemId: string): number | null =>
+    systemId in localRecovery
+      ? (localRecovery[systemId] ?? null)
+      : (findAssignment(systemId)?.recoverySeconds ?? null);
 
   const thresholdsFor = (systemId: string): StateThresholds =>
     localThresholds[systemId] ??
@@ -445,6 +470,8 @@ export function useAssignmentEditor({
     thresholdsFor,
     changeThresholds,
     saveThresholds,
+    recoveryFor,
+    changeRecovery,
     notificationViewFor,
     changeNotificationPolicy,
     saveNotificationPolicy,

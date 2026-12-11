@@ -20,6 +20,16 @@ export const systemHealthCollapseKey = createCollapseKeyBuilder(
 );
 
 /**
+ * Collapse key of one health-check PROBLEM: every message of one problem
+ * (opened, escalated, flapping, recovered) merges into one card and one
+ * external-channel thread.
+ */
+export const healthProblemCollapseKey = createCollapseKeyBuilder(
+  pluginMetadata,
+  "check-problem",
+);
+
+/**
  * Builder for the `healthcheck.healthcheck` notification subject kind. Used to
  * name the failing check(s) that drove a system-health transition alongside
  * the `catalog.system` subject, so subscribers see WHICH check triggered the

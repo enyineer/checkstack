@@ -5,6 +5,9 @@ import {
 } from "@checkstack/healthcheck-common";
 import {
   buildAssociationBody,
+  describeAutomaticRecovery,
+  recoveryMinutesFromSeconds,
+  recoverySecondsFromMinutes,
   resolveNotificationPolicyView,
   seedRetentionData,
   seedSpecificEnvironmentIds,
@@ -21,6 +24,7 @@ const baseAssignment: AssignmentDetails = {
   environmentIds: null,
   includeLocal: true,
   notificationPolicy: { suppressDeEscalations: true },
+  recoverySeconds: 600,
 };
 
 describe("buildAssociationBody", () => {
@@ -37,7 +41,22 @@ describe("buildAssociationBody", () => {
       environmentIds: null,
       includeLocal: true,
       notificationPolicy: { suppressDeEscalations: true },
+      recoverySeconds: 600,
     });
+  });
+
+  test("saving another panel never resets the recovery time to Automatic", () => {
+    const body = buildAssociationBody({
+      configurationId: CONFIG_ID,
+      assignment: baseAssignment,
+      patch: { enabled: false },
+    });
+    expect(body.recoverySeconds).toBe(600);
+    const automatic = buildAssociationBody({
+      configurationId: CONFIG_ID,
+      assignment: { ...baseAssignment, recoverySeconds: undefined },
+    });
+    expect(automatic.recoverySeconds).toBeNull();
   });
 
   test("applies a patch without touching other fields", () => {
@@ -187,5 +206,20 @@ describe("seedSpecificEnvironmentIds", () => {
         seedSpecificEnvironmentIds({ environmentIds, systemEnvironmentIds }),
       ).toEqual(systemEnvironmentIds);
     }
+  });
+});
+
+describe("recovery time helpers", () => {
+  test("minutes are clamped to 1 minute .. 24 hours", () => {
+    expect(recoverySecondsFromMinutes({ minutes: 0 })).toBe(60);
+    expect(recoverySecondsFromMinutes({ minutes: 15 })).toBe(900);
+    expect(recoverySecondsFromMinutes({ minutes: 5000 })).toBe(86_400);
+    expect(recoveryMinutesFromSeconds({ seconds: 900 })).toBe(15);
+  });
+
+  test("Automatic is about two runs, between 2 and 30 minutes", () => {
+    expect(describeAutomaticRecovery({ intervalSeconds: 30 }).seconds).toBe(120);
+    expect(describeAutomaticRecovery({ intervalSeconds: 300 }).seconds).toBe(600);
+    expect(describeAutomaticRecovery({ intervalSeconds: 3600 }).seconds).toBe(1800);
   });
 });

@@ -860,6 +860,7 @@ const HealthCheckIDEPageContent = () => {
               editor={assignmentEditor}
               onSelectNode={setSelectedNode}
               canManageSystem={canManageSystem}
+              intervalSeconds={formState.intervalSeconds}
             />
           ) : (
           <>

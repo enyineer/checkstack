@@ -113,7 +113,8 @@
     ],
     "plugin.catalog.system-tabs": [
       "automation.system-tab.automations",
-      "catalog.system-tab.signals"
+      "catalog.system-tab.signals",
+      "problems.system-tab.problems"
     ],
     "statuspage.builder.scope-source": [
       "catalog.status-page-scope-source"
@@ -240,6 +241,9 @@
     ],
     "plugin.healthcheck.config-details": [
       "healthcheck.config-access-meta"
+    ],
+    "problems.evidence": [
+      "problems.evidence.healthcheck.check-failing"
     ],
     "tips.tour.chapters": [
       "healthcheck.tour"

@@ -308,10 +308,6 @@ export type HealthCheckRunResult = z.infer<typeof HealthCheckRunResultSchema>;
  */
 export const ConsecutiveThresholdsSchema = z.object({
   mode: z.literal("consecutive"),
-  /** Minimum consecutive successes to transition to healthy */
-  healthy: z.object({
-    minSuccessCount: z.number().int().min(1).default(1),
-  }),
   /** Minimum consecutive failures to transition to degraded */
   degraded: z.object({
     minFailureCount: z.number().int().min(1).default(2),
@@ -359,10 +355,33 @@ export type StateThresholds = z.infer<typeof StateThresholdsSchema>;
  */
 export const DEFAULT_STATE_THRESHOLDS: StateThresholds = {
   mode: "consecutive",
-  healthy: { minSuccessCount: 1 },
   degraded: { minFailureCount: 2 },
   unhealthy: { minFailureCount: 5 },
 };
+
+// --- Recovery time ---
+
+/** Lowest custom recovery time: 1 minute. */
+export const MIN_RECOVERY_SECONDS = 60;
+/** Highest custom recovery time: 24 hours. */
+export const MAX_RECOVERY_SECONDS = 24 * 60 * 60;
+
+/**
+ * Per-assignment recovery time of a health-check problem, in seconds.
+ * `null` (or omitted) = Automatic: about two runs, between 2 and 30 minutes.
+ * A number is a custom time between 1 minute and 24 hours: how long the check
+ * must stay healthy before its problem closes. Failing again inside that time
+ * continues the same problem and notifies nobody.
+ */
+export const RecoverySecondsSchema = z
+  .number()
+  .int()
+  .min(MIN_RECOVERY_SECONDS)
+  .max(MAX_RECOVERY_SECONDS)
+  .nullable()
+  .describe(
+    "Recovery time in seconds: how long the check must stay healthy before its problem closes (60 to 86400). null = Automatic (about two runs, between 2 and 30 minutes).",
+  );
 
 // --- Notification Policy ---
 
@@ -400,6 +419,8 @@ export const AssociateHealthCheckSchema = z.object({
   configurationId: z.string().uuid(),
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
+  /** Recovery time in seconds; null/omitted = Automatic. */
+  recoverySeconds: RecoverySecondsSchema.optional(),
   /** IDs of satellites assigned to execute this health check */
   satelliteIds: z.array(ResourceIdSchema).max(100).optional(),
   /**
@@ -450,6 +471,8 @@ export const CreateAndAssignHealthCheckSchema = z.object({
   /** Whether the assignment is enabled (and scheduled) immediately. */
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
+  /** Recovery time in seconds; null/omitted = Automatic. */
+  recoverySeconds: RecoverySecondsSchema.optional(),
   /** IDs of satellites assigned to execute this health check. */
   satelliteIds: z.array(ResourceIdSchema).max(100).optional(),
   /**

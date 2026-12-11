@@ -1,5 +1,9 @@
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { setLinksChangedHook } from "./links-changed";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { healthCheckProblem } from "@checkstack/healthcheck-common";
+import { setHealthProblemHandle } from "./problem-reporter";
+import { dispatchHealthProblemMessage } from "./health-problem-notification";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
@@ -495,19 +499,23 @@ export default createBackendPlugin({
           }),
         );
 
-        // Create catalog client for notification delegation
-
-        // Create maintenance client for notification suppression checks
-
-        // Create incident client for notification suppression checks
-
-        // Notification client for spec-bound dispatch
-
-        // Create gitops client for provenance lock checks
-
         // Setup queue-based health check worker
+        // Health-check failures are problems: one per check x system x
+        // environment. The problems platform owns the lifecycle and sends
+        // each message through its outbox; this plugin only reports runs.
+        setHealthProblemHandle(
+          env.getExtensionPoint(problemsExtensionPoint).register(healthCheckProblem, {
+            notify: async (context) => {
+              await dispatchHealthProblemMessage({
+                context,
+                notifyFollowers: (input) => notificationClient.notifyFollowers(input),
+                getPolicy: (args) => service.getAssignmentNotificationPolicy(args),
+              });
+            },
+          }),
+        );
+
         await setupHealthCheckWorker({
-          notificationClient,
           db: database,
           advisoryLock,
           registry: healthCheckRegistry,
@@ -516,8 +524,6 @@ export default createBackendPlugin({
           registerWorker: env.registerWorker,
           signalService,
           catalogClient,
-          maintenanceClient,
-          incidentClient,
           getEmitHook: () => storedEmitHook,
           getHealthEntity: () => healthEntity,
           cache,
@@ -554,10 +560,6 @@ export default createBackendPlugin({
             service,
             cache,
             signalService,
-            notificationClient,
-            catalogClient,
-            maintenanceClient,
-            incidentClient,
             getHealthEntity: () => healthEntity,
             getEmitHook: () => storedEmitHook,
             collectorRegistry,

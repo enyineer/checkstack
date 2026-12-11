@@ -28,17 +28,16 @@ describe("evaluateHealthStatus", () => {
   describe("consecutive mode", () => {
     const thresholds: ConsecutiveThresholds = {
       mode: "consecutive",
-      healthy: { minSuccessCount: 2 },
       degraded: { minFailureCount: 2 },
       unhealthy: { minFailureCount: 4 },
     };
 
-    test("returns healthy after minSuccessCount consecutive successes", () => {
+    test("returns healthy after a passing run ends the failure streak", () => {
       const runs = createRuns(["healthy", "healthy", "unhealthy"]);
       expect(evaluateHealthStatus({ runs, thresholds })).toBe("healthy");
     });
 
-    test("returns healthy with exactly minSuccessCount successes", () => {
+    test("returns healthy when every run passed", () => {
       const runs = createRuns(["healthy", "healthy"]);
       expect(evaluateHealthStatus({ runs, thresholds })).toBe("healthy");
     });
@@ -198,7 +197,6 @@ describe("evaluateHealthStatus", () => {
     test("single leading failure below degraded threshold stays healthy", () => {
       const thresholds: ConsecutiveThresholds = {
         mode: "consecutive",
-        healthy: { minSuccessCount: 1 },
         degraded: { minFailureCount: 2 },
         unhealthy: { minFailureCount: 3 },
       };
@@ -231,7 +229,6 @@ describe("evaluateHealthStatus", () => {
 
       const consecutiveThresholds: ConsecutiveThresholds = {
         mode: "consecutive",
-        healthy: { minSuccessCount: 1 },
         degraded: { minFailureCount: 2 },
         unhealthy: { minFailureCount: 3 },
       };
@@ -289,7 +286,6 @@ describe("evaluateHealthStatus", () => {
     // if anyone re-collapses that slicing.
     const thresholds: ConsecutiveThresholds = {
       mode: "consecutive",
-      healthy: { minSuccessCount: 2 },
       degraded: { minFailureCount: 2 },
       unhealthy: { minFailureCount: 3 },
     };

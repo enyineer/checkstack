@@ -28,9 +28,11 @@ import { healthCheckConfigurations, systemHealthChecks, healthCheckRuns } from "
 import * as schema from "./schema";
 import { resolveEffectiveEnvironments } from "./effective-environments";
 import { computeScheduleJitterSeconds } from "./schedule-jitter";
+import { deleteHealthCheckProblems } from "./problem-reporter";
 import {
   scheduleHealthCheck,
   encodeHealthCheckJobId,
+  decodeHealthCheckJobId,
   HEALTH_CHECK_QUEUE,
   HEALTH_CHECK_JOB_PREFIX,
   type HealthCheckJobPayload,
@@ -286,6 +288,20 @@ export async function reconcileHealthCheckJobs(props: {
     for (const jobId of plan.toCancel) {
       await queue.cancelRecurring(jobId);
       logger.debug(`Reconcile: cancelled orphaned job ${jobId}`);
+      // A slice that no longer runs (assignment removed, environment left the
+      // system or the assignment) never reports again, so its problem would
+      // stay open forever.
+      const slice = decodeHealthCheckJobId(jobId);
+      if (slice) {
+        await deleteHealthCheckProblems({
+          match: {
+            configurationId: slice.configId,
+            systemId: slice.systemId,
+            environmentId: slice.environmentId,
+          },
+          logger,
+        });
+      }
     }
 
     logger.debug(

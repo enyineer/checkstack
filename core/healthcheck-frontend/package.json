@@ -30,6 +30,7 @@
     "@checkstack/maintenance-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
     "@checkstack/script-packages-frontend": "workspace:*",
     "@checkstack/secrets-frontend": "workspace:*",

@@ -28,6 +28,7 @@ import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { loadCatalogStatusPageScope } from "./status-page-scope-source";
 import { OrganizationDefaultEnvironmentReporter } from "./components/OrganizationDefaultEnvironmentReporter";
 import { automationSystemHubExtensions } from "./automation-hub/system-hub";
+import { problemsSystemHubExtensions } from "./problems-hub/system-hub";
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
@@ -100,6 +101,8 @@ export const catalogPlugin = createFrontendPlugin({
     stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
   },
   extensions: [
+    // System hub: the Problems tab (open problems of every kind on the system).
+    ...problemsSystemHubExtensions,
     // System hub: the Automations tab (recent automation runs for the system).
     // Automation is a platform plugin, so catalog fills its own slot with it.
     ...automationSystemHubExtensions,

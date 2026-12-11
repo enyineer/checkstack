@@ -19,6 +19,7 @@ import type {
 import {
   CollectorAssertionSchema,
   NotificationPolicySchema,
+  RecoverySecondsSchema,
 } from "@checkstack/healthcheck-common";
 import { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
@@ -190,6 +191,9 @@ const systemHealthcheckExtensionSchema = z
         .min(1)
         .optional()
         .describe("Consecutive failures that make the system unhealthy (default 5 when a threshold is set)."),
+      recoverySeconds: RecoverySecondsSchema.optional().describe(
+        "How long the check must stay healthy before its problem closes, in seconds (60 to 86400). Omit or null for Automatic (about two runs, between 2 and 30 minutes).",
+      ),
       satelliteIds: z
         .array(z.string())
         .optional()
@@ -608,7 +612,6 @@ export function buildSystemHealthcheckExtension(
           entry.degradedThreshold || entry.unhealthyThreshold
             ? {
                 mode: "consecutive" as const,
-                healthy: { minSuccessCount: 1 },
                 degraded: {
                   minFailureCount: entry.degradedThreshold ?? 2,
                 },
@@ -635,6 +638,8 @@ export function buildSystemHealthcheckExtension(
           satelliteIds: entry.satelliteIds,
           includeLocal: entry.includeLocal,
           notificationPolicy,
+          // Desired state: an omitted recovery time is Automatic.
+          recoverySeconds: entry.recoverySeconds ?? null,
         });
         if (!previouslyAssigned.has(configId)) {
           await logGitOpsChange({

@@ -31,6 +31,8 @@ interface AssignmentPanelsProps {
   onSelectNode: (nodeId: string) => void;
   /** Per-system write verdict (assignment writes are system-plane). */
   canManageSystem: (systemId: string) => boolean;
+  /** The check's run interval (explains the Automatic recovery time). */
+  intervalSeconds: number;
 }
 
 /**
@@ -45,6 +47,7 @@ export const AssignmentPanels: React.FC<AssignmentPanelsProps> = ({
   editor,
   onSelectNode,
   canManageSystem,
+  intervalSeconds,
 }) => {
   const accessApi = useApi(accessApiRef);
   const [platformDefaultsOpen, setPlatformDefaultsOpen] = useState(false);
@@ -152,6 +155,9 @@ export const AssignmentPanels: React.FC<AssignmentPanelsProps> = ({
           <ThresholdsPanel
             thresholds={editor.thresholdsFor(systemId)}
             onChange={(t) => editor.changeThresholds(systemId, t)}
+            recoverySeconds={editor.recoveryFor(systemId)}
+            onRecoveryChange={(r) => editor.changeRecovery(systemId, r)}
+            intervalSeconds={intervalSeconds}
             onSave={() => editor.saveThresholds(systemId)}
             saving={editor.saving}
             isLocked={readOnly}

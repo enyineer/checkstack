@@ -1,6 +1,9 @@
 import {
   DEFAULT_NOTIFICATION_POLICY,
   DEFAULT_RETENTION_CONFIG,
+  MAX_RECOVERY_SECONDS,
+  MIN_RECOVERY_SECONDS,
+  healthCheckRecoveryMs,
 } from "@checkstack/healthcheck-common";
 import type {
   AssociateHealthCheck,
@@ -29,6 +32,30 @@ export interface AssignmentDetails {
   environmentIds?: string[] | null;
   includeLocal: boolean;
   notificationPolicy?: NotificationPolicy;
+  /** Recovery time in seconds; null = Automatic. */
+  recoverySeconds?: number | null;
+}
+
+/** Whole minutes of a stored recovery time, for the editor's minutes field. */
+export function recoveryMinutesFromSeconds({ seconds }: { seconds: number }): number {
+  return Math.round(seconds / 60);
+}
+
+/** A typed number of minutes as a stored recovery time, clamped to 1 min .. 24 h. */
+export function recoverySecondsFromMinutes({ minutes }: { minutes: number }): number {
+  const seconds = Math.round(minutes) * 60;
+  return Math.min(MAX_RECOVERY_SECONDS, Math.max(MIN_RECOVERY_SECONDS, seconds));
+}
+
+/** What Automatic resolves to for a check running every `intervalSeconds`. */
+export function describeAutomaticRecovery({
+  intervalSeconds,
+}: {
+  intervalSeconds: number;
+}): { seconds: number; label: string } {
+  const seconds = healthCheckRecoveryMs({ recoverySeconds: null, intervalSeconds }) / 1000;
+  const minutes = Math.round((seconds / 60) * 10) / 10;
+  return { seconds, label: `${minutes} min for this check` };
 }
 
 /**
@@ -56,6 +83,8 @@ export function buildAssociationBody({
     environmentIds: assignment.environmentIds,
     includeLocal: assignment.includeLocal,
     notificationPolicy: assignment.notificationPolicy,
+    // Carried over so saving another panel never resets it to Automatic.
+    recoverySeconds: assignment.recoverySeconds ?? null,
   };
   for (const [key, value] of Object.entries(patch)) {
     // Patches assign explicitly-provided keys even when the value is

@@ -168,6 +168,7 @@ function createDb({ assigned }: { assigned: string[] }) {
     environmentIds: null,
     includeLocal: true,
     notificationPolicy: null,
+    recoverySeconds: null,
   }));
   return {
     select: (projection?: Record<string, unknown>) => ({

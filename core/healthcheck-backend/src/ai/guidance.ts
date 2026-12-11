@@ -28,10 +28,13 @@ export const ONBOARDING_INSTRUCTION =
   "{{tool:healthcheck.propose}} so the check is created, assigned and started " +
   "in one approval. When the operator wants custom alerting sensitivity " +
   "(for example unhealthy after 3 failures instead of 5), pass " +
-  "stateThresholds (and notificationPolicy if needed) in the same " +
+  "stateThresholds (and recoverySeconds or notificationPolicy if needed) in the same " +
   "{{tool:healthcheck.propose}} call instead of a separate " +
   "{{tool:healthcheck.associateSystem}} call per check; they only apply " +
-  "together with assignToSystemId. Most systems have exactly one check. " +
+  "together with assignToSystemId. A failing check opens a problem that " +
+  "notifies followers once; recoverySeconds is how long the check must stay " +
+  "healthy before that problem closes (Automatic, about two runs, fits most " +
+  "checks; raise it for a check that flaps). Most systems have exactly one check. " +
   "Model prod, staging and dev as environments of one system, not as one " +
   "system each. A system belongs to many environments and a single " +
   "assignment runs the check once per environment, so use " +

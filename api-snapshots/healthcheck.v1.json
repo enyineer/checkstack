@@ -41,6 +41,18 @@
                 },
                 "type": "object"
               },
+              "recoverySeconds": {
+                "anyOf": [
+                  {
+                    "maximum": 86400,
+                    "minimum": 60,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "satelliteEnvironmentIds": {
                 "additionalProperties": {
                   "anyOf": [
@@ -88,16 +100,6 @@
                         },
                         "type": "object"
                       },
-                      "healthy": {
-                        "properties": {
-                          "minSuccessCount": {
-                            "maximum": 9007199254740991,
-                            "minimum": 1,
-                            "type": "integer"
-                          }
-                        },
-                        "type": "object"
-                      },
                       "mode": {
                         "const": "consecutive",
                         "type": "string"
@@ -115,7 +117,6 @@
                     },
                     "required": [
                       "mode",
-                      "healthy",
                       "degraded",
                       "unhealthy"
                     ],
@@ -304,6 +305,18 @@
             },
             "type": "object"
           },
+          "recoverySeconds": {
+            "anyOf": [
+              {
+                "maximum": 86400,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "satelliteEnvironmentIds": {
             "additionalProperties": {
               "anyOf": [
@@ -351,16 +364,6 @@
                     },
                     "type": "object"
                   },
-                  "healthy": {
-                    "properties": {
-                      "minSuccessCount": {
-                        "maximum": 9007199254740991,
-                        "minimum": 1,
-                        "type": "integer"
-                      }
-                    },
-                    "type": "object"
-                  },
                   "mode": {
                     "const": "consecutive",
                     "type": "string"
@@ -378,7 +381,6 @@
                 },
                 "required": [
                   "mode",
-                  "healthy",
                   "degraded",
                   "unhealthy"
                 ],
@@ -2003,6 +2005,18 @@
               ],
               "type": "object"
             },
+            "recoverySeconds": {
+              "anyOf": [
+                {
+                  "maximum": 86400,
+                  "minimum": 60,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "satelliteEnvironmentIds": {
               "additionalProperties": {
                 "anyOf": [
@@ -2047,20 +2061,6 @@
                       ],
                       "type": "object"
                     },
-                    "healthy": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "minSuccessCount": {
-                          "maximum": 9007199254740991,
-                          "minimum": 1,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "minSuccessCount"
-                      ],
-                      "type": "object"
-                    },
                     "mode": {
                       "const": "consecutive",
                       "type": "string"
@@ -2082,7 +2082,6 @@
                   },
                   "required": [
                     "mode",
-                    "healthy",
                     "degraded",
                     "unhealthy"
                   ],
@@ -2150,6 +2149,7 @@
             "systemId",
             "systemName",
             "enabled",
+            "recoverySeconds",
             "includeLocal"
           ],
           "type": "object"
@@ -3285,6 +3285,18 @@
               ],
               "type": "object"
             },
+            "recoverySeconds": {
+              "anyOf": [
+                {
+                  "maximum": 86400,
+                  "minimum": 60,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "satelliteEnvironmentIds": {
               "additionalProperties": {
                 "anyOf": [
@@ -3329,20 +3341,6 @@
                       ],
                       "type": "object"
                     },
-                    "healthy": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "minSuccessCount": {
-                          "maximum": 9007199254740991,
-                          "minimum": 1,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "minSuccessCount"
-                      ],
-                      "type": "object"
-                    },
                     "mode": {
                       "const": "consecutive",
                       "type": "string"
@@ -3364,7 +3362,6 @@
                   },
                   "required": [
                     "mode",
-                    "healthy",
                     "degraded",
                     "unhealthy"
                   ],
@@ -3426,6 +3423,7 @@
             "configurationId",
             "configurationName",
             "enabled",
+            "recoverySeconds",
             "includeLocal"
           ],
           "type": "object"
@@ -3915,20 +3913,6 @@
                           ],
                           "type": "object"
                         },
-                        "healthy": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "minSuccessCount": {
-                              "maximum": 9007199254740991,
-                              "minimum": 1,
-                              "type": "integer"
-                            }
-                          },
-                          "required": [
-                            "minSuccessCount"
-                          ],
-                          "type": "object"
-                        },
                         "mode": {
                           "const": "consecutive",
                           "type": "string"
@@ -3950,7 +3934,6 @@
                       },
                       "required": [
                         "mode",
-                        "healthy",
                         "degraded",
                         "unhealthy"
                       ],

@@ -273,16 +273,23 @@ spec:
     - ref: { kind: Healthcheck, name: payment-db-check }
       degradedThreshold: 2
       unhealthyThreshold: 5
+      recoverySeconds: 600
       notificationPolicy:
         suppressDeEscalations: true
 ```
+
+`recoverySeconds` is how long the check must stay healthy before its problem
+closes and the recovered notification is sent: 60 (1 minute) to 86400 (24
+hours). Omit it for Automatic: twice the check interval, between 2 and 30
+minutes. A failure inside the recovery time continues the same problem and
+sends nothing.
 
 The `notificationPolicy` block is per assignment - different checks on the
 same system are fully independent. Any field omitted falls back to the
 platform default.
 
-`suppressDeEscalations` skips notifications for transitions to a better
-(but still non-healthy) state.
+`suppressDeEscalations` skips the notification when a problem gets less
+severe (unhealthy to degraded) but is still open.
 
 > [!NOTE]
 > Flapping thresholds are no longer part of `notificationPolicy`. Flapping is

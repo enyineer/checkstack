@@ -14,6 +14,7 @@ export * from "./health-window";
 export * from "./environment-slices";
 export * from "./run-slices";
 export * from "./heartbeat";
+export * from "./problems";
 
 // --- DTOs for API Responses ---
 //
