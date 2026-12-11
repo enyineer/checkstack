@@ -1589,8 +1589,14 @@ export const createNotificationRouter = ({
                 break;
               }
               case "user-config": {
-                // Need user to provide config
-                isConfigured = !!pref?.userConfig;
+                // Need user to provide config, unless the strategy reaches
+                // them through their account email without it.
+                const resolution = strategy.contactResolution;
+                isConfigured =
+                  !!pref?.userConfig ||
+                  (resolution.type === "user-config" &&
+                    resolution.fallbackToEmail === true &&
+                    !!(context.user as RealUser).email);
                 break;
               }
               default: {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type {
   Logger,
+  NotificationContactResolution,
   NotificationDeliveryResult,
   NotificationDigestSendContext,
   NotificationPayload,
@@ -53,10 +54,14 @@ function harness({
   }),
   withSendDigest = false,
   interactive = true,
+  contactResolution = { type: "auth-email" },
+  userPreference,
 }: {
   sendResult?: (callIndex: number) => NotificationDeliveryResult;
   withSendDigest?: boolean;
   interactive?: boolean;
+  contactResolution?: NotificationContactResolution;
+  userPreference?: { enabled: boolean; userConfig?: Record<string, unknown> };
 } = {}): Harness {
   let now = NOON;
   const sends: Harness["sends"] = [];
@@ -64,7 +69,7 @@ function harness({
   const strategy = {
     qualifiedId: QID,
     label: "Fake",
-    contactResolution: { type: "auth-email" },
+    contactResolution,
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);
       return sendResult(sends.length);
@@ -88,7 +93,7 @@ function harness({
     getStrategies: () => [strategy],
   } as unknown as NotificationStrategyRegistry;
   const strategyService = {
-    getUserPreference: async () => undefined,
+    getUserPreference: async () => userPreference,
     getStrategyMeta: async () => ({ enabled: true }),
     getStrategyConfig: async () => ({ any: "config" }),
     getLayoutConfig: async () => ({}),
@@ -200,6 +205,59 @@ async function sendOne({
     fanOut,
   });
 }
+
+describe("contact resolution", () => {
+  it("reaches a user without saved settings when the channel falls back to their email (Backstage)", async () => {
+    const h = harness({
+      contactResolution: {
+        type: "user-config",
+        field: "entityRef",
+        fallbackToEmail: true,
+      },
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]?.contact).toBe("u1@example.com");
+  });
+
+  it("prefers the saved field over the email fallback", async () => {
+    const h = harness({
+      contactResolution: {
+        type: "user-config",
+        field: "entityRef",
+        fallbackToEmail: true,
+      },
+      userPreference: {
+        enabled: true,
+        userConfig: { entityRef: "user:default/jane" },
+      },
+    });
+    await sendOne({ h });
+    expect(h.sends[0]?.contact).toBe("user:default/jane");
+  });
+
+  it("skips a user-config channel whose field is missing (never sends to \"undefined\")", async () => {
+    const h = harness({
+      contactResolution: { type: "user-config", field: "chatId" },
+      userPreference: { enabled: true, userConfig: {} },
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("a disabled channel stays disabled even with the email fallback", async () => {
+    const h = harness({
+      contactResolution: {
+        type: "user-config",
+        field: "entityRef",
+        fallbackToEmail: true,
+      },
+      userPreference: { enabled: false },
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+  });
+});
 
 describe("quiet hours and digest hold", () => {
   it("sends immediately with default settings", async () => {

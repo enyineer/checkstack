@@ -15,7 +15,18 @@ import type {
 export type NotificationContactResolution =
   | { type: "auth-email" } // Uses user.email from auth system
   | { type: "auth-provider"; provider: string } // Uses email from specific OAuth provider
-  | { type: "user-config"; field: string } // User provides via settings form (e.g., phone number)
+  | {
+      /** User provides it via the settings form (e.g. a phone number). */
+      type: "user-config";
+      field: string;
+      /**
+       * The strategy can still reach a user who never filled `field`, from
+       * their account email (it derives its own address from `user.email`).
+       * The contact then resolves to the email instead of the user being
+       * skipped. Leave unset when the field is the only way to reach them.
+       */
+      fallbackToEmail?: boolean;
+    }
   | { type: "oauth-link" }; // Requires OAuth flow (Slack, Discord)
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

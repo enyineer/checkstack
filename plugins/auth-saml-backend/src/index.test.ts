@@ -171,6 +171,17 @@ describe("extractAttribute helper", () => {
     });
     expect(result).toBe("12345");
   });
+
+  it("never stringifies a null or object first element", () => {
+    for (const first of [null, undefined, {}, ["nested"]]) {
+      expect(
+        extractAttribute({
+          attributes: { email: [first] },
+          attributeName: "email",
+        }),
+      ).toBeUndefined();
+    }
+  });
 });
 
 describe("extractGroups helper", () => {

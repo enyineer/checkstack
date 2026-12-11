@@ -134,7 +134,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
       .map((tone) => ({
         id: tone,
         label: labels[tone],
-        value: String(bar.counts[tone]),
+        value: String(bar.counts[tone] ?? 0),
         tone,
       })),
     footer: `${bar.total} runs`,
