@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "../error-utils";
 /**
  * Bounds for user-authored regular expressions in assertion rules.
  *
@@ -62,10 +63,10 @@ export function findUnsafePatternConstruct(pattern: string): string | undefined 
     if (ch === "\\") {
       const next = pattern[i + 1];
       if (next !== undefined && /[1-9]/.test(next)) {
-        return "backreferences (\\1) are not supported";
+        return String.raw`backreferences (\1) are not supported`;
       }
       if (next === "k" && pattern[i + 2] === "<") {
-        return "named backreferences (\\k<name>) are not supported";
+        return String.raw`named backreferences (\k<name>) are not supported`;
       }
       i += 1;
       continue;
@@ -115,7 +116,7 @@ export function checkRulePattern(pattern: string): string | undefined {
   try {
     new RegExp(pattern);
   } catch (error) {
-    return `Invalid pattern: ${error instanceof Error ? error.message : String(error)}`;
+    return `Invalid pattern: ${extractErrorMessage(error)}`;
   }
   const unsafe = findUnsafePatternConstruct(pattern);
   if (unsafe) return `Pattern not allowed: ${unsafe}. Simplify the pattern.`;

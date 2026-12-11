@@ -330,9 +330,9 @@ export type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
 
 /** FNV-1a 32-bit, hex. Deterministic and environment independent. */
 function fnv1a(text: string): string {
-  let hash = 0x81_1c_9d_c5;
+  let hash = 0x81_1C_9D_C5;
   for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
+    hash ^= text.codePointAt(i) ?? 0;
     hash = Math.imul(hash, 0x01_00_01_93);
   }
   return (hash >>> 0).toString(16).padStart(8, "0");

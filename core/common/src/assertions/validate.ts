@@ -146,18 +146,18 @@ export function validateAssertionSet({
     }
     seen.add(id);
   };
-  set.forEach((item, index) => {
+  for (const [index, item] of set.entries()) {
     if (isAssertionGroup(item)) {
       checkId(item.id, [index]);
-      item.rules.forEach((rule, memberIndex) => {
+      for (const [memberIndex, rule] of item.rules.entries()) {
         const path = [index, "rules", memberIndex];
         checkId(rule.id, path);
         issues.push(...validateRule({ rule, path, assertable }));
-      });
-      return;
+      }
+      continue;
     }
     checkId(item.id, [index]);
     issues.push(...validateRule({ rule: item, path: [index], assertable }));
-  });
+  }
   return issues;
 }

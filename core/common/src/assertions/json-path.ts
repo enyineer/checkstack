@@ -4,6 +4,7 @@
  * filter bar and the "this path matches N values" hint all go through here, so
  * what the viewer highlights is exactly what a rule extracts.
  */
+import { extractErrorMessage } from "../error-utils";
 import { JSONPath } from "jsonpath-plus";
 
 /** One matched value with its canonical, readable path. */
@@ -67,7 +68,19 @@ export function isIndefiniteJsonPath(path: string): boolean {
   // Bracket selectors: filters `[?(...)]`, slices `[1:3]`, unions `[0,1]`.
   // Quoted keys may contain ':' or ',' themselves, so strip quoted text first.
   const unquoted = path.replaceAll(/'[^']*'|"[^"]*"/g, "''");
-  return /\[\s*\?|\[[^\]]*[:,][^\]]*\]/.test(unquoted);
+  let depth = 0;
+  for (let i = 0; i < unquoted.length; i++) {
+    const ch = unquoted[i];
+    if (ch === "[") {
+      depth += 1;
+      if (unquoted.slice(i + 1).trimStart().startsWith("?")) return true;
+    } else if (ch === "]") {
+      depth = Math.max(0, depth - 1);
+    } else if (depth > 0 && (ch === ":" || ch === ",")) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -117,6 +130,6 @@ export function checkJsonPathSyntax(path: string): string | undefined {
     JSONPath({ path: trimmed, json: {}, wrap: true, eval: false });
     return undefined;
   } catch (error) {
-    return `Invalid JSONPath: ${error instanceof Error ? error.message : String(error)}`;
+    return `Invalid JSONPath: ${extractErrorMessage(error)}`;
   }
 }

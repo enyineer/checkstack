@@ -23,6 +23,7 @@
  *   offending item is reported;
  * - messages use field labels and readable JSONPaths, never internal names.
  */
+import { extractErrorMessage } from "../error-utils";
 import {
   type AssertionItem,
   type AssertionSet,
@@ -521,7 +522,7 @@ function lookup({
       return {
         kind: "error",
         reason: "invalidPath",
-        message: `invalid JSONPath: ${error instanceof Error ? error.message : String(error)}`,
+        message: `invalid JSONPath: ${extractErrorMessage(error)}`,
       };
     }
     if (matches.length === 0) return { kind: "missing" };
