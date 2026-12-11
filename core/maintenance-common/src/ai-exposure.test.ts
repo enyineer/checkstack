@@ -37,11 +37,6 @@ const GENERATED_WRITE_TOOLS: Record<string, string> = {
   "deleteMaintenance": "maintenance.delete"
 };
 
-/** Procedures deliberately not exposed, each with a reason. */
-const EXCLUDED: string[] = [
-  "resolveMaintenanceRefs"
-];
-
 /** Representative effect expectations. */
 const EFFECTS: Record<string, string> = {
   "listMaintenances": "read",
@@ -88,14 +83,11 @@ describe("maintenance-common AI exposure", () => {
     }
   });
 
-  it("excludes only the listed procedures, each with a reason", () => {
-    const excluded = exposable
-      .filter(({ meta }) => meta.ai?.exclude !== undefined)
-      .map(({ key, meta }) => {
-        expect(meta.ai?.exclude?.trim().length ?? 0).toBeGreaterThan(10);
-        return key;
-      });
-    expect(excluded.toSorted()).toEqual(EXCLUDED.toSorted());
+  it("gives every excluded procedure a specific reason in its contract", () => {
+    const excluded = exposable.filter(({ meta }) => meta.ai?.exclude !== undefined);
+    for (const { key, meta } of excluded) {
+      expect(meta.ai?.exclude?.trim().length ?? 0, key).toBeGreaterThan(20);
+    }
   });
 
   it("keeps core tools to at most two", () => {

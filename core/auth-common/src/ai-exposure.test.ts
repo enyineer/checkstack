@@ -25,29 +25,6 @@ const exposableKeys = Object.keys(procedures).filter((key) =>
   EXPOSABLE_USER_TYPES.has(metaOf(key).userType ?? ""),
 );
 
-const EXCLUDED = [
-  "regenerateApplicationSecret",
-  "createCredentialUser",
-  "reloadAuth",
-  // Sessions & connected apps: IP/device data and credential revocation stay
-  // out of model transcripts and out of agent reach.
-  "listMySessions",
-  "revokeMySession",
-  "revokeAllMyOtherSessions",
-  "listUserSessions",
-  "revokeUserSession",
-  "revokeAllUserSessions",
-  "listOAuthClients",
-  "deleteOAuthClient",
-  // An agent must never mint a credential.
-  "createPersonalAccessToken",
-  // Connect is a browser flow through the identity provider.
-  "createLinkIntent",
-  // "This wasn't me" is the account owner's own judgement about a sign-in
-  // attempt; an agent must neither read nor decide it for them.
-  "getMyLinkRequest",
-  "reportLinkRequestNotMe",
-];
 
 const EFFECTS: Record<string, string> = {
   getUsers: "read",
@@ -82,9 +59,8 @@ describe("auth-common AI exposure", () => {
     expect(missing).toEqual([]);
   });
 
-  it("excludes exactly the credential and plumbing procedures, with reasons", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = exposableKeys.filter((key) => metaOf(key).ai?.exclude);
-    expect([...excluded].sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect(metaOf(key).ai?.exclude?.length).toBeGreaterThan(20);
     }

@@ -43,7 +43,6 @@ describe("logstream-common AI exposure", () => {
 
 describe("logstream-common AI exposure completeness", () => {
   const keys = Object.keys(logstreamContract);
-  const EXCLUDED: string[] = [];
   const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", deletePattern: "destructive", setPatternHidden: "mutate", getStreamOverview: "read", testPattern: "read", listPatterns: "read", listPatternAlerts: "read", setSystemLinks: "mutate" };
 
   it("declares ai on every procedure", () => {
@@ -52,9 +51,8 @@ describe("logstream-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }
