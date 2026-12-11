@@ -20,13 +20,6 @@ export function formatBytes(bytes: number): string {
   return `${rounded} ${UNITS[unit]}`;
 }
 
-/** Milliseconds as "312 ms" / "1.4 s". */
-export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms)) return "";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  return `${Math.round(ms / 100) / 10} s`;
-}
-
 // CSI / OSC escape sequences (colors, cursor moves, hyperlinks).
 const ANSI_PATTERN = new RegExp(
   String.raw`\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\)|[@-Z\\-_])`,

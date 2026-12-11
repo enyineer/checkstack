@@ -11,6 +11,7 @@
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
+  durationToMs,
   isSubjectTarget,
   type AutomationDefinition,
   type Duration,
@@ -20,6 +21,7 @@ import {
   type TargetDimension,
 } from "@checkstack/automation-common";
 import { computeFieldDiff, type AiFieldDiff } from "@checkstack/ai-common";
+import { formatDuration } from "@checkstack/common";
 
 const NOUN: Record<TargetDimension, { one: string; many: string }> = {
   systems: { one: "system", many: "systems" },
@@ -28,12 +30,11 @@ const NOUN: Record<TargetDimension, { one: string; many: string }> = {
   teams: { one: "team", many: "teams" },
 };
 
-/** "5 min", "30 s", "2 h", or the template text. */
-export function formatDuration(duration: Duration): string {
-  if ("seconds" in duration) return `${duration.seconds} s`;
-  if ("minutes" in duration) return `${duration.minutes} min`;
-  if ("hours" in duration) return `${duration.hours} h`;
-  return duration.template;
+/** "5 minutes", "30 seconds", "2 hours" (the shared words style), or the template text. */
+function describeDuration(duration: Duration): string {
+  const ms = durationToMs(duration);
+  if (ms === null) return "template" in duration ? duration.template : "";
+  return formatDuration({ ms });
 }
 
 type Dimensions = PreviewTargetResult["dimensions"];
@@ -118,7 +119,7 @@ export function outcomeTriggerSentence({
   const verb = predicate(label);
   const after =
     behavior === "all" ? verb.replace(/^becomes /, "become ").replace(/^recovers$/, "recover") : verb;
-  return `When ${QUANTIFIER[behavior]} ${targetText} ${after}${forDuration === undefined ? "" : ` for ${formatDuration(forDuration)}`}`;
+  return `When ${QUANTIFIER[behavior]} ${targetText} ${after}${forDuration === undefined ? "" : ` for ${describeDuration(forDuration)}`}`;
 }
 
 /** One outcome condition as a sentence. */

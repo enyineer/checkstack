@@ -21,7 +21,10 @@ import {
   Toggle,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  formatDuration,
+} from "@checkstack/common";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import { CapabilityExplainer } from "./CapabilityExplainer";
 import {
@@ -29,7 +32,6 @@ import {
   OFFLINE_THRESHOLD_MIN,
   OFFLINE_THRESHOLD_PRESETS,
   deriveSatelliteFormErrors,
-  formatDuration,
   hasSatelliteFormErrors,
 } from "./offline-threshold.logic";
 
@@ -162,7 +164,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
             <Label htmlFor="edit-sat-threshold">Offline after</Label>
             <div className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3">
               <span className="text-sm">
-                Use the platform default ({formatDuration(OFFLINE_THRESHOLD_MS)})
+                Use the platform default ({formatDuration({ ms: OFFLINE_THRESHOLD_MS })})
               </span>
               <Toggle
                 checked={useDefaultThreshold}

@@ -11,8 +11,8 @@ describe("formatWindowDuration", () => {
     expect(formatWindowDuration(-5 * MIN)).toBe("0m");
   });
 
-  it("renders < 1m for sub-minute spans", () => {
-    expect(formatWindowDuration(45_000)).toBe("< 1m");
+  it("renders <1m for sub-minute spans", () => {
+    expect(formatWindowDuration(45_000)).toBe("<1m");
   });
 
   it("renders whole minutes", () => {

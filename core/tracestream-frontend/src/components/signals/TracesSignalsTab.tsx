@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import { useEffect, useMemo, useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -8,7 +9,6 @@ import {
   Skeleton,
   StatusBadge,
   formatDateTime,
-  formatDuration,
   formatNumber,
   type DataTableColumn,
 } from "@checkstack/ui";
@@ -216,7 +216,7 @@ export function TracesSignalsTab({
       id: "duration",
       header: "Duration",
       cell: (row) => (
-        <span className="numeric">{formatDuration(row.durationMs)}</span>
+        <span className="numeric">{formatDuration({ ms: row.durationMs, style: "compact", fractional: true })}</span>
       ),
     },
     {

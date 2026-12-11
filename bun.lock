@@ -2096,6 +2096,7 @@
       "name": "@checkstack/problems-frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/ui": "workspace:*",

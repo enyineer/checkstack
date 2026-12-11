@@ -1,4 +1,8 @@
-import { STATUS_WORD, type StatusKind } from "@checkstack/common";
+import {
+  STATUS_WORD,
+  type StatusKind,
+  formatDuration,
+} from "@checkstack/common";
 import type { WallSnapshot, WallTile } from "@checkstack/triage-common";
 
 /**
@@ -12,16 +16,15 @@ export const WALL_DEFAULT_REFRESH_SECONDS = 30;
 /** The wall shows "Paused at ..." after this many missed refreshes. */
 export const WALL_STALE_FACTOR = 2;
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 
-/** Compact duration: "under 1 min", "34 min", "2 h", "3 d". */
+/** One-unit wall duration in the shared compact style: "<1m", "34m", "2h", "3d". */
 export function formatWallDuration({ ms }: { ms: number }): string {
-  if (ms < MINUTE_MS) return "under 1 min";
-  if (ms < HOUR_MS) return `${Math.floor(ms / MINUTE_MS)} min`;
-  if (ms < DAY_MS) return `${Math.floor(ms / HOUR_MS)} h`;
-  return `${Math.floor(ms / DAY_MS)} d`;
+  return formatDuration({
+    ms: Math.max(0, ms),
+    style: "compact",
+    smallest: "min",
+    maxParts: 1,
+  });
 }
 
 /**

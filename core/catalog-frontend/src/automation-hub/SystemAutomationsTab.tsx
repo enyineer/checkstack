@@ -9,7 +9,7 @@ import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
 import { LoadingSpinner, QueryBoundary } from "@checkstack/ui";
-import { RunStatusPill, formatDuration } from "@checkstack/automation-frontend";
+import { RunStatusPill, runElapsed } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
   systemRunsQueryInput,
@@ -82,7 +82,7 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
                     {formatDistanceToNow(run.startedAt, { addSuffix: true })}
                   </span>
                   <span className="text-muted-foreground numeric">
-                    {formatDuration(run.startedAt, run.finishedAt)}
+                    {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
                   </span>
                   {run.errorMessage && (
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">

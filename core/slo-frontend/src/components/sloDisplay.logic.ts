@@ -1,4 +1,7 @@
-import type { StatusKind } from "@checkstack/common";
+import {
+  formatDuration,
+  type StatusKind,
+} from "@checkstack/common";
 /**
  * Pure, DOM-free display helpers for the SLO dashboard components.
  *
@@ -101,8 +104,8 @@ export function classifyStreak({
 }
 
 /**
- * Format a downtime duration (in seconds) as a compact human string. Under an
- * hour it reads as `"<n> min"`; an hour or more reads as `"<h>h <m>m"`. A
+ * Format a downtime duration (in seconds) in the shared compact style
+ * (`"45m"`, `"2h 5m"`, `"<1m"`). A
  * missing or zero duration yields `undefined` (ongoing/unknown or no measurable
  * downtime), so the timeline shows no duration chip for it.
  */
@@ -112,7 +115,9 @@ export function formatDowntimeDuration({
   durationSeconds: number | null | undefined;
 }): string | undefined {
   if (!durationSeconds) return;
-  const minutes = Math.round(durationSeconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  return formatDuration({
+    ms: durationSeconds * 1000,
+    style: "compact",
+    smallest: "min",
+  });
 }

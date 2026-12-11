@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import type {
-  ResultEnvelope,
-  ResultGroupOutcome,
-  ResultRuleOutcome,
-  ResultStage,
-  ResultTimings,
-  ResultVerdict,
+import {
+  formatDuration,
+  type ResultEnvelope,
+  type ResultGroupOutcome,
+  type ResultRuleOutcome,
+  type ResultStage,
+  type ResultTimings,
+  type ResultVerdict,
 } from "@checkstack/common";
 import {
   AlertTriangle,
@@ -29,9 +30,12 @@ import {
   VERDICT_LABELS,
   verdictSentence,
 } from "./highlights.logic";
-import { formatDuration } from "./format.logic";
 import type { ResultDiff } from "./diff.logic";
 import { copyText } from "./SectionViews";
+
+/** A measured duration in the shared compact style ("312ms", "1.4s"). */
+const measuredDuration = (ms: number): string =>
+  formatDuration({ ms, style: "compact", fractional: true });
 
 const VERDICT_STYLE: Record<ResultVerdict, string> = {
   passed: "border-status-up text-status-up-text",
@@ -101,7 +105,7 @@ export function VerdictHeader({
       </span>
       {result.durationMs !== undefined && (
         <span className="font-mono text-xs text-muted-foreground">
-          {formatDuration(result.durationMs)}
+          {measuredDuration(result.durationMs)}
         </span>
       )}
       {result.location && <Chip>{result.location.label}</Chip>}
@@ -166,7 +170,7 @@ export function StageStepper({ stage }: { stage: ResultStage }) {
               <span className="sr-only">: {STEP_TEXT[step.status]}</span>
               {step.durationMs !== undefined && (
                 <span className="font-mono text-muted-foreground">
-                  {formatDuration(step.durationMs)}
+                  {measuredDuration(step.durationMs)}
                 </span>
               )}
             </span>
@@ -368,12 +372,12 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
                 {phase.label}
                 {phase.estimated && <span className="text-muted-foreground"> (estimated)</span>}
               </th>
-              <td className="py-0.5 text-right font-mono text-foreground">{formatDuration(phase.ms)}</td>
+              <td className="py-0.5 text-right font-mono text-foreground">{measuredDuration(phase.ms)}</td>
             </tr>
           ))}
           <tr className="border-t border-border">
             <th scope="row" className="py-0.5 font-medium text-foreground">Total</th>
-            <td className="py-0.5 text-right font-mono font-medium text-foreground">{formatDuration(total)}</td>
+            <td className="py-0.5 text-right font-mono font-medium text-foreground">{measuredDuration(total)}</td>
           </tr>
         </tbody>
       </table>
@@ -383,7 +387,7 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
 }
 
 function signed(ms: number): string {
-  return `${ms > 0 ? "+" : ms < 0 ? "-" : "±"}${formatDuration(Math.abs(ms))}`;
+  return `${ms > 0 ? "+" : ms < 0 ? "-" : "±"}${measuredDuration(Math.abs(ms))}`;
 }
 
 function shortValue(value: unknown): string {
@@ -427,8 +431,8 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
             {timingChanges.map((timing) => (
               <tr key={timing.id} className="border-t border-border">
                 <th scope="row" className="font-sans font-normal">{timing.label}</th>
-                <td className="text-right">{timing.before === undefined ? "-" : formatDuration(timing.before)}</td>
-                <td className="text-right">{timing.after === undefined ? "-" : formatDuration(timing.after)}</td>
+                <td className="text-right">{timing.before === undefined ? "-" : measuredDuration(timing.before)}</td>
+                <td className="text-right">{timing.after === undefined ? "-" : measuredDuration(timing.after)}</td>
                 <td className={cn("text-right", (timing.deltaMs ?? 0) > 0 ? "text-status-down-text" : "text-status-up-text")}>
                   {signed(timing.deltaMs ?? 0)}
                 </td>

@@ -25,7 +25,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
-import { formatDuration } from "./run-duration";
+import { runElapsed } from "./run-duration";
 import { useRunNames } from "./use-run-names";
 import {
   RUN_STATUS_FACET_ID,
@@ -135,7 +135,7 @@ export const AllRunsPanel: React.FC = () => {
           : undefined,
       cell: (run) => (
         <span className="text-xs text-muted-foreground">
-          {formatDuration(run.startedAt, run.finishedAt)}
+          {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
         </span>
       ),
     },
@@ -222,7 +222,7 @@ export const AllRunsPanel: React.FC = () => {
                     })}
                   </div>
                   <div>
-                    Duration: {formatDuration(run.startedAt, run.finishedAt)}
+                    Duration: {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
                   </div>
                 </div>
               </div>

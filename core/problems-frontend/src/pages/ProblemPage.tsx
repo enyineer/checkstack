@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import { Link, useParams } from "react-router";
 import {
   ExtensionComponent,
@@ -25,7 +26,6 @@ import {
   TableCell,
   TableRow,
   formatDateTime,
-  formatDuration,
   formatRelativeTime,
   useNow,
 } from "@checkstack/ui";
@@ -41,6 +41,10 @@ import {
   problemStateLabel,
   problemStateStatus,
 } from "../logic/problem-display.logic";
+
+/** Durations on this page use the shared compact style ("2h 5m"). */
+const compactDuration = (ms: number): string =>
+  formatDuration({ ms, style: "compact" });
 
 /**
  * The problem permalink (`/problems/:problemId`): every notification about a
@@ -117,10 +121,13 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
         {problem.summary && <p className="text-muted-foreground">{problem.summary}</p>}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-muted-foreground">
           <dt>{problemOpenedWording({ problem }).durationLabel}</dt>
-          <dd>{formatDuration(problemDurationMs({ problem, now }))}</dd>
+          <dd>{compactDuration(problemDurationMs({ problem, now }))}</dd>
           <dt>Recovery time</dt>
           <dd>
-            {problemRecoveryLine({ recoveryMs: problem.recoveryMs, formatDuration })}
+            {problemRecoveryLine({
+              recoveryMs: problem.recoveryMs,
+              formatDuration: compactDuration,
+            })}
           </dd>
           {problem.flapCount > 0 && (
             <>
@@ -130,7 +137,7 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
                   problem,
                   stableMs: problem.stableMs,
                   formatTime: (value) => formatDateTime(value),
-                  formatDuration,
+                  formatDuration: compactDuration,
                 })}
               </dd>
             </>
@@ -292,7 +299,7 @@ function PreviousCard({ problem }: { problem: ProblemDetail }) {
                 {" "}
                 · {problemStateLabel({ state: previous.state })}
                 {previous.closedAt
-                  ? ` after ${formatDuration(problemDurationMs({ problem: previous, now: previous.closedAt }))}`
+                  ? ` after ${compactDuration(problemDurationMs({ problem: previous, now: previous.closedAt }))}`
                   : ""}
               </span>
             </li>

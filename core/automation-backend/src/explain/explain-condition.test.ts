@@ -3,7 +3,7 @@ import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import type { Condition } from "@checkstack/automation-common";
 import { evaluateCondition } from "../dispatch/condition";
 import { trackScopeReads } from "../dispatch/condition-reads";
-import { explainCondition, formatDuration } from "./explain-condition";
+import { explainCondition } from "./explain-condition";
 
 const filters = createDefaultFilterRegistry();
 
@@ -234,10 +234,3 @@ describe("explainCondition: parity with evaluateCondition", () => {
   }
 });
 
-describe("formatDuration", () => {
-  it("formats compound durations", () => {
-    expect(formatDuration(0)).toBe("0s");
-    expect(formatDuration(90_000)).toBe("1m 30s");
-    expect(formatDuration(90_061_000)).toBe("1d 1h 1m 1s");
-  });
-});

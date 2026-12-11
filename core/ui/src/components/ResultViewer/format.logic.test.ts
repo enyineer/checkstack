@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   base64ToBytes,
   formatBytes,
-  formatDuration,
   hexPreview,
   sectionTabLabel,
   sniffBodyFormat,
@@ -20,13 +19,6 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(18.2 * 1024 * 1024)).toBe("18.2 MB");
     expect(formatBytes(-1)).toBe("0 B");
-  });
-});
-
-describe("formatDuration", () => {
-  it("uses ms below a second and seconds above", () => {
-    expect(formatDuration(312)).toBe("312 ms");
-    expect(formatDuration(1400)).toBe("1.4 s");
   });
 });
 

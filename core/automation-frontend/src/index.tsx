@@ -15,7 +15,7 @@ import {
 // Run presentation helpers other plugins' automation surfaces reuse (e.g. the
 // catalog system hub's Automations tab), so they never re-implement them.
 export { RunStatusPill } from "./pages/run-status-pill";
-export { formatDuration } from "./pages/run-duration";
+export { runElapsed } from "./pages/run-duration";
 // Artifact presentation the catalog system hub's "Automation records" reuses.
 export { ArtifactDataView } from "./components/ArtifactDataView";
 export {
