@@ -367,6 +367,9 @@
     "core.shell.topbar.actions": [
       "notification.topbar.bell"
     ],
+    "plugin.auth.team-detail.sections": [
+      "notification.team.channels"
+    ],
     "tips.tour.chapters": [
       "notification.tour"
     ]
