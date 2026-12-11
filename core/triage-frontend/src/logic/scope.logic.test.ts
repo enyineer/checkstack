@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  emptyScopeText,
   parseScope,
   scopeOptions,
   scopeSuffix,
@@ -43,5 +44,17 @@ describe("scopeSuffix", () => {
     expect(scopeSuffix({ scope: "teams" })).toBe(" in My teams");
     expect(scopeSuffix({ scope: "starred" })).toBe(" in Starred");
     expect(scopeSuffix({ scope: "all" })).toBe("");
+  });
+});
+
+describe("emptyScopeText", () => {
+  it("explains an empty Starred and an empty My teams", () => {
+    expect(emptyScopeText({ scope: "starred", healthyCount: 0 })).toContain("starred");
+    expect(emptyScopeText({ scope: "teams", healthyCount: 0 })).toContain("My teams is empty");
+  });
+
+  it("says nothing for All or a scope that has systems", () => {
+    expect(emptyScopeText({ scope: "all", healthyCount: 0 })).toBeNull();
+    expect(emptyScopeText({ scope: "teams", healthyCount: 3 })).toBeNull();
   });
 });

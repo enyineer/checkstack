@@ -222,6 +222,30 @@ describe("TriageService.getIssues", () => {
       (await service.getIssues({ principal: admin, input: { scope: "starred" } })).scope,
     ).toBe("all");
   });
+
+  it("keeps an explicitly chosen My teams for a caller with no teams, as an empty scope", async () => {
+    const { service, registry } = setup();
+    registry.addScope({ scope: "teams", resolveSystemIds: async () => null }, meta);
+    const out = await service.getIssues({ principal: admin, input: { scope: "teams" } });
+    expect(out.scope).toBe("teams");
+    expect(out.groups).toEqual([]);
+    expect(out.healthy.count).toBe(0);
+  });
+
+  it("falls back to All when the teams scope provider fails", async () => {
+    const { service, registry } = setup();
+    registry.addScope(
+      {
+        scope: "teams",
+        resolveSystemIds: async () => {
+          throw new Error("down");
+        },
+      },
+      meta,
+    );
+    const out = await service.getIssues({ principal: admin, input: { scope: "teams" } });
+    expect(out.scope).toBe("all");
+  });
 });
 
 describe("TriageService.getIssues: private systems and honest coverage", () => {

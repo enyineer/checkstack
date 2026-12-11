@@ -27,7 +27,11 @@ import {
 } from "@checkstack/ui";
 import { useHomeScope } from "../hooks/useHomeScope";
 import { healthyText, summaryText } from "../logic/group.logic";
-import { scopeOptions, scopeSuffix } from "../logic/scope.logic";
+import {
+  emptyScopeText,
+  scopeOptions,
+  scopeSuffix,
+} from "../logic/scope.logic";
 import { sourceTitles } from "../logic/source-labels.logic";
 import { MyTasksPanel } from "../components/MyTasksPanel";
 import { TriageQueue } from "../components/TriageQueue";
@@ -70,13 +74,14 @@ const AllHealthy: React.FC<{
 }> = ({ data, onShowAll }) => {
   const complete =
     data.inaccessibleSources.length === 0 && data.failedSources.length === 0;
-  if (data.scope === "starred" && data.healthy.count === 0) {
+  const emptyScope = emptyScopeText({
+    scope: data.scope,
+    healthyCount: data.healthy.count,
+  });
+  if (emptyScope) {
     return (
       <div className={SURFACE_ROW_CLASSES}>
-        <span className="flex-1">
-          You have not starred any systems yet. Star a system from its page to
-          follow it here.
-        </span>
+        <span className="flex-1">{emptyScope}</span>
         <Button variant="link" size="sm" onClick={onShowAll}>
           Show all systems
         </Button>

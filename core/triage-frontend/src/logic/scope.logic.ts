@@ -46,3 +46,26 @@ export function scopeOptions({
 export function scopeSuffix({ scope }: { scope: TriageScope }): string {
   return scope === "all" ? "" : ` in ${SCOPE_LABEL[scope]}`;
 }
+
+/**
+ * Why a personal scope shows nothing at all (no problems AND no healthy
+ * systems): the user has not starred anything, or is in no team that owns or
+ * edits a system. `null` when the scope is not empty or is All.
+ */
+export function emptyScopeText({
+  scope,
+  healthyCount,
+}: {
+  scope: TriageScope;
+  /** `null` when unknown: then nothing is claimed. */
+  healthyCount: number | null;
+}): string | null {
+  if (healthyCount !== 0) return null;
+  if (scope === "starred") {
+    return "You have not starred any systems yet. Star a system from its page to follow it here.";
+  }
+  if (scope === "teams") {
+    return "None of your teams owns or edits a system yet, so My teams is empty.";
+  }
+  return null;
+}

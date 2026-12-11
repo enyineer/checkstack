@@ -357,27 +357,39 @@ export function createTriageService({
       ...registry.scopes.keys(),
       "all",
     ];
+    /**
+     * The scope's system ids; `null` when the scope does not apply to the
+     * principal (no teams); `undefined` when this instance cannot resolve it
+     * (no provider, or the provider failed).
+     */
     const tryScope = async (
       scope: Exclude<TriageScope, "all">,
-    ): Promise<string[] | null> => {
+    ): Promise<string[] | null | undefined> => {
       const provider = registry.scopes.get(scope);
-      if (!provider) return null;
+      if (!provider) return undefined;
       try {
         return await provider.resolveSystemIds({ principal });
       } catch (error) {
         logger.warn(
           `[triage] scope ${scope} failed: ${extractErrorMessage(error)}`,
         );
-        return null;
+        return undefined;
       }
     };
 
     if (requested && requested !== "all") {
       const ids = await tryScope(requested);
-      if (ids !== null) {
-        return { scope: requested, systemIds: new Set(ids), availableScopes };
+      // A scope the user asked for that does not apply to them (My teams
+      // without a team) is an EMPTY scope, not a silent switch to All: the
+      // page keeps their choice and says why nothing shows.
+      if (ids !== undefined) {
+        return {
+          scope: requested,
+          systemIds: new Set(ids ?? []),
+          availableScopes,
+        };
       }
-      // Requested a scope this instance or principal cannot resolve: all.
+      // A scope this instance cannot resolve at all: all.
       return { scope: "all", systemIds: null, availableScopes };
     }
     if (requested === "all") {

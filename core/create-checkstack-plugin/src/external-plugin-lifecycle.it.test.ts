@@ -315,7 +315,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     it("installs from the local registry", () => {
       const install = run({
         command: "bun",
-        args: ["install"],
+        // Never run lifecycle scripts of the public packages it pulls in.
+        args: ["install", "--ignore-scripts"],
         cwd: workspaceDir,
         env: {
           NPM_CONFIG_USERCONFIG: npmrcPath,

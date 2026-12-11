@@ -541,7 +541,8 @@ jobs:
           log: { type: stdout, format: pretty, level: warn }
           listen: 0.0.0.0:4873
           YAML
-          npx --yes "verdaccio@${VERDACCIO_VERSION}" --config /tmp/verdaccio.yaml > /tmp/verdaccio.log 2>&1 &
+          # --ignore-scripts: never run install scripts of public packages.
+          npm_config_ignore_scripts=true npx --yes --ignore-scripts "verdaccio@${VERDACCIO_VERSION}" --config /tmp/verdaccio.yaml > /tmp/verdaccio.log 2>&1 &
           echo "VERDACCIO_PID=$!" >> "$GITHUB_ENV"
           up=
           for _ in $(seq 1 60); do

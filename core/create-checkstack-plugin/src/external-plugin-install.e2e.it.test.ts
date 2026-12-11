@@ -297,7 +297,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         BUN_CONFIG_REGISTRY: registryUrl,
         BUN_INSTALL_CACHE_DIR: cacheDir,
       };
-      const install = run({ command: "bun", args: ["install"], cwd: workspaceDir, env: installEnv });
+      const install = run({ command: "bun", args: ["install", "--ignore-scripts"], cwd: workspaceDir, env: installEnv });
       expect(install.status, install.stderr).toBe(0);
       const bundle = run({
         command: "bun",
