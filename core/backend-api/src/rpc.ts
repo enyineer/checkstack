@@ -103,8 +103,10 @@ export interface RpcContext {
    * Mutable response headers. Middleware (e.g. `correlationMiddleware`)
    * can set headers here, and the Hono handler that drives the oRPC
    * `RPCHandler` / `OpenAPIHandler` merges them onto the actual
-   * `Response` after the procedure has run. Optional for the same
-   * reason as `requestHeaders`.
+   * `Response` after the procedure has run (each `set-cookie` is appended
+   * separately, so a handler can set several cookies). Optional for the
+   * same reason as `requestHeaders`: a handler that MUST set a header (for
+   * example a session cookie) refuses the call when it is missing.
    */
   responseHeaders?: Headers;
 

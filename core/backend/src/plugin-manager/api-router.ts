@@ -51,6 +51,39 @@ type ContextResult =
   | { ok: true; resolved: ResolvedRequestContext }
   | { ok: false; response: Response };
 
+/**
+ * The handler's response with the headers a procedure put on
+ * `context.responseHeaders`. `Set-Cookie` is appended per cookie (never
+ * joined); any other header a procedure set replaces the handler's value.
+ */
+export function withResponseHeaders({
+  response,
+  extra,
+}: {
+  response: Response;
+  extra: Headers | undefined;
+}): Response {
+  if (!extra) return response;
+  const cookies = extra.getSetCookie();
+  let others = false;
+  // eslint-disable-next-line unicorn/no-array-for-each
+  extra.forEach((_value, key) => {
+    if (key.toLowerCase() !== "set-cookie") others = true;
+  });
+  if (cookies.length === 0 && !others) return response;
+  const headers = new Headers(response.headers);
+  // eslint-disable-next-line unicorn/no-array-for-each
+  extra.forEach((value, key) => {
+    if (key.toLowerCase() !== "set-cookie") headers.set(key, value);
+  });
+  for (const cookie of cookies) headers.append("set-cookie", cookie);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 function createServiceGetter(registry: ServiceRegistry) {
   return async function getService<T>(ref: {
     id: string;
@@ -178,6 +211,10 @@ async function resolveRequestContext({
     // user - e.g. an AI tool's user-scoped rpcClient (proposeTool/applyTool).
     // Also read by correlationMiddleware for the inbound correlation id.
     requestHeaders: c.req.raw.headers,
+    // Headers a procedure (or middleware) adds to its response, merged onto
+    // the actual Response by the handler below (e.g. the session cookies of a
+    // browser-flow sign-in, the correlation id).
+    responseHeaders: new Headers(),
     emitHook,
     ...(gitopsLock ? { gitopsLock } : {}),
     ...(signalService
@@ -376,7 +413,11 @@ export function createApiRouteHandler({
     );
 
     if (matched) {
-      return c.newResponse(response.body, response);
+      const merged = withResponseHeaders({
+        response,
+        extra: context.responseHeaders,
+      });
+      return c.newResponse(merged.body, merged);
     }
 
     logger.debug(`RPC mismatch for: ${c.req.method} ${pathname}`);
@@ -486,7 +527,11 @@ export function createRestRouteHandler({
     );
 
     if (matched) {
-      return c.newResponse(response.body, response);
+      const merged = withResponseHeaders({
+        response,
+        extra: context.responseHeaders,
+      });
+      return c.newResponse(merged.body, merged);
     }
 
     logger.debug(`REST mismatch for: ${c.req.method} ${pathname}`);
