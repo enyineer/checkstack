@@ -25,6 +25,8 @@ import {
   ApiRegistryBuilder,
   loggerApiRef,
   accessApiRef,
+  placeholderApi,
+  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
   ExtensionSlot,
@@ -673,7 +675,7 @@ function AppWithApis() {
     // Initialize API Registry with core apiRefs
     const registryBuilder = new ApiRegistryBuilder()
       .register(loggerApiRef, new ConsoleLoggerApi())
-      .register(accessApiRef, {
+      .register(accessApiRef, placeholderApi({
         // Default to allow all if no auth plugin present (mirrors useAccess).
         useAccess: () => ({ loading: false, allowed: true }),
         useCanAccessType: () => ({ loading: false, allowed: true }),
@@ -697,7 +699,7 @@ function AppWithApis() {
         }),
         useIsAuthenticated: () => ({ loading: false, isAuthenticated: true }),
         useProcedureAccess: () => ({ loading: false, allowed: true }),
-      })
+      }))
       // Safe default so the shell (sidebar's useAccessRules) can render BEFORE
       // the auth plugin loads; the plugin's factory overrides it on register.
       .register(authApiRef, defaultAuthApi)
@@ -796,7 +798,13 @@ function AppWithApis() {
                   <TimeZoneBoundary>
                     {/* The one confirmation dialog behind `useConfirm()`. */}
                     <ConfirmProvider>
-                      <AppContent />
+                      {/* Remounts the app once the auth plugin replaces the
+                          hook-free AccessApi placeholder, so no component
+                          renders across that swap with a different hook
+                          count (UX re-check N1: a hard load of / crashed). */}
+                      <PlaceholderApiBoundary>
+                        <AppContent />
+                      </PlaceholderApiBoundary>
                     </ConfirmProvider>
                   </TimeZoneBoundary>
                 </PerformanceProvider>

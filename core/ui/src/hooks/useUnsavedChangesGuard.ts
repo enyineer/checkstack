@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useConfirm, type ConfirmOptions } from "../components/ConfirmProvider";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
@@ -16,6 +16,14 @@ export interface UnsavedChangesGuard {
    * `if (await guard.confirmDiscard()) close()`.
    */
   confirmDiscard: () => Promise<boolean>;
+  /**
+   * Call in a save/create mutation's `onSuccess`, BEFORE closing the form or
+   * navigating to what was saved: the edits are no longer unsaved, so neither
+   * the navigation nor a close asks "Discard changes?" (UX re-check N2: after
+   * "Report incident" succeeded the prompt appeared and "Keep editing" left a
+   * stale form for an incident that already existed).
+   */
+  markSaved: () => void;
 }
 
 const DEFAULT_PROMPT: ConfirmOptions = {
@@ -43,7 +51,14 @@ export function useUnsavedChangesGuard({
     isBlocked,
     confirmDiscard: proceed,
     cancelDiscard: reset,
+    markSaved: markEditsSaved,
   } = useUnsavedChanges({ isDirty: dirty, blockNavigation: true });
+  // Mirrors `useUnsavedChanges`' saved flag for `confirmDiscard` (a close
+  // right after a save must not ask either).
+  const savedRef = useRef(false);
+  useEffect(() => {
+    if (!dirty) savedRef.current = false;
+  }, [dirty]);
 
   const options: ConfirmOptions = { ...DEFAULT_PROMPT, ...prompt };
   const { title, description, confirmLabel, cancelLabel, variant } = options;
@@ -59,9 +74,14 @@ export function useUnsavedChangesGuard({
   }, [isBlocked, ask, proceed, reset]);
 
   const confirmDiscard = useCallback(
-    async () => (dirty ? ask() : true),
+    async () => (dirty && !savedRef.current ? ask() : true),
     [dirty, ask],
   );
 
-  return { confirmDiscard };
+  const markSaved = useCallback(() => {
+    savedRef.current = true;
+    markEditsSaved();
+  }, [markEditsSaved]);
+
+  return { confirmDiscard, markSaved };
 }

@@ -1,6 +1,6 @@
 import { useAllMaintenances } from "../use-all-maintenances";
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   usePluginClient,
   accessApiRef,
@@ -110,6 +110,7 @@ const MaintenancesPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     MaintenanceApi.contract.createMaintenance,
@@ -698,6 +699,7 @@ const MaintenancesPageContent: React.FC = () => {
         onOpenChange={setEditorOpen}
         maintenance={editingMaintenance}
         onSave={() => setEditorOpen(false)}
+        onCreated={(created) => void navigate(detailHref(created))}
       />
     </PageLayout>
   );

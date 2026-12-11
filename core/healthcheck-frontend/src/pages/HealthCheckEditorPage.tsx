@@ -335,7 +335,6 @@ const HealthCheckEditorPageContent = () => {
   const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
-  const [handingOff, setHandingOff] = React.useState(false);
   const [addItemOpen, setAddItemOpen] = React.useState(false);
   const [accessOpen, setAccessOpen] = React.useState(false);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -649,8 +648,8 @@ const HealthCheckEditorPageContent = () => {
     Object.keys(staged.rows).length > 0 ||
     staged.removed.length > 0 ||
     editorParts.dirty.length > 0;
-  useUnsavedChangesGuard({
-    dirty: dirty && !handingOff,
+  const guard = useUnsavedChangesGuard({
+    dirty,
     prompt: {
       title: "Discard unsaved changes?",
       description: "You have unsaved changes to this health check. Leaving now discards them.",
@@ -804,8 +803,9 @@ const HealthCheckEditorPageContent = () => {
               ...(testContextChoice ? { testContext: testContextChoice } : {}),
             },
           });
-          setHandingOff(true);
-          setTimeout(() => navigate(resolveRoute(healthcheckRoutes.routes.edit, { configId: newId }), { replace: true }), 0);
+          // Saved: the hand-off to the new check's page is not "leaving".
+          guard.markSaved();
+          void navigate(resolveRoute(healthcheckRoutes.routes.edit, { configId: newId }), { replace: true });
         }
       }
     } catch (error) {

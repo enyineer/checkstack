@@ -51,6 +51,11 @@ interface Props {
   maintenance?: MaintenanceWithSystems;
   onSave: () => void;
   /**
+   * Called with the new window after a CREATE succeeds (after `onSave`), e.g.
+   * to open it. Not called for an update.
+   */
+  onCreated?: (created: MaintenanceWithSystems) => void;
+  /**
    * Systems to pre-select when opening in CREATE mode (no `maintenance`). Lets a
    * caller open the editor already scoped to a system - e.g. "Schedule
    * maintenance" on that system's overview page. Ignored when editing an
@@ -64,6 +69,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
   onOpenChange,
   maintenance,
   onSave,
+  onCreated,
   presetSystemIds,
 }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
@@ -123,8 +129,12 @@ export const MaintenanceEditor: React.FC<Props> = ({
   // Mutations
   const createMutation = maintenanceClient.createMaintenance.useMutation({
     toast: { ok: "Maintenance created", fail: "Failed to create maintenance" },
-    onSuccess: () => {
+    onSuccess: (created) => {
+      // Saved: no "Discard changes?" on the close or on opening the new
+      // window (UX re-check N2).
+      guard.markSaved();
       onSave();
+      onCreated?.(created);
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -138,6 +148,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
   const updateMutation = maintenanceClient.updateMaintenance.useMutation({
     toast: { ok: "Maintenance updated", fail: "Failed to update maintenance" },
     onSuccess: () => {
+      guard.markSaved();
       onSave();
     },
   });

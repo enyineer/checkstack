@@ -5,7 +5,9 @@ import { act, cleanup, render } from "@testing-library/react";
 import {
   ApiProvider,
   ApiRegistryBuilder,
+  PlaceholderApiBoundary,
   accessApiRef,
+  placeholderApi,
   type AccessApi,
 } from "@checkstack/frontend-api";
 import { RouteGuard } from "./RouteGuard";
@@ -13,9 +15,9 @@ import { RouteGuard } from "./RouteGuard";
 afterEach(() => cleanup());
 
 /** The host's hook-free stub (registered before the auth plugin loads). */
-const stub = {
+const stub = placeholderApi({
   useGateAccess: () => ({ loading: false, allowed: true }),
-} as Partial<AccessApi> as AccessApi;
+} as Partial<AccessApi> as AccessApi);
 
 /** The real AccessApi calls hooks; this one calls two. */
 const real = {
@@ -34,9 +36,11 @@ function Harness({ api }: { api: AccessApi }) {
   const registry = new ApiRegistryBuilder().register(accessApiRef, api).build();
   return (
     <ApiProvider registry={registry}>
-      <RouteGuard gate={{ signedIn: true }}>
-        <p>page</p>
-      </RouteGuard>
+      <PlaceholderApiBoundary>
+        <RouteGuard gate={{ signedIn: true }}>
+          <p>page</p>
+        </RouteGuard>
+      </PlaceholderApiBoundary>
     </ApiProvider>
   );
 }

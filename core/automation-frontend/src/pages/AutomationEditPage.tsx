@@ -483,16 +483,14 @@ const AutomationEditContent: React.FC = () => {
   const createMutation = client.createAutomation.useGatedMutation({
     toast: { ok: (data) => `Created ${data.name}`, fail: "Failed to create automation" },
     onSuccess: (data) => {
-      // Saved: clear the dirty flag, then redirect on the next tick so the
-      // unsaved-changes guard has committed `isDirty = false` and doesn't
-      // block the post-create navigation.
+      // Saved: clear the dirty flag and tell the guard, so the post-create
+      // navigation is not held behind "Discard changes?".
       editor.markSaved();
       setSideDirty(false);
-      setTimeout(() => {
-        navigate(
-          resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
-        );
-      }, 0);
+      guard.markSaved();
+      void navigate(
+        resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
+      );
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -512,6 +510,7 @@ const AutomationEditContent: React.FC = () => {
     onSuccess: () => {
       editor.markSaved();
       setSideDirty(false);
+      guard.markSaved();
     },
   });
 
@@ -728,7 +727,7 @@ const AutomationEditContent: React.FC = () => {
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
-  useUnsavedChangesGuard({
+  const guard = useUnsavedChangesGuard({
     dirty: editor.dirty || sideDirty,
     prompt: {
       title: "Discard unsaved changes?",

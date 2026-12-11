@@ -7,29 +7,15 @@ import {
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import { AccessDenied } from "@checkstack/ui";
 import { PageSkeleton } from "../components/AppSkeletons";
-import { useAccessApiKey } from "./RightPanel";
 
 /**
  * Guards a route by its gate. The shell (and a deep-linked route) renders
  * before the auth plugin registers, so the AccessApi starts as the hook-free
- * stub and is then replaced by the real one, which calls hooks. Keying the
- * guard on the AccessApi instance remounts it on that swap instead of
- * changing its hook order (UX critic M20: "change in the order of Hooks
- * called by RouteGuard" on a deep link such as /settings/announcements).
+ * placeholder and is then replaced by the real one, which calls hooks. The
+ * app's `PlaceholderApiBoundary` remounts every route on that swap, so the
+ * guard never changes its hook order (UX critic M20).
  */
 export const RouteGuard: React.FC<{
-  children: React.ReactNode;
-  gate: Gate;
-}> = ({ children, gate }) => {
-  const accessApiKey = useAccessApiKey();
-  return (
-    <RouteGuardForAccessApi key={accessApiKey} gate={gate}>
-      {children}
-    </RouteGuardForAccessApi>
-  );
-};
-
-const RouteGuardForAccessApi: React.FC<{
   children: React.ReactNode;
   gate: Gate;
 }> = ({ children, gate }) => {

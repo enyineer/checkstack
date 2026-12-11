@@ -1,0 +1,103 @@
+/**
+ * Guard (UX re-check N2): an editor that installs the discard guard
+ * (`useUnsavedChangesGuard`) and saves through a mutation must tell the guard
+ * when the save succeeded (`guard.markSaved()`). Otherwise the navigation to
+ * the new object (or the close) in that `onSuccess` happens while the form is
+ * still dirty, the guard holds it behind "Discard changes?", and "Keep
+ * editing" leaves a stale form for an object that already exists.
+ *
+ * Checked over every non-test frontend source in `core/` and `plugins/`:
+ * - the guard's return value is kept (`const guard = useUnsavedChangesGuard(`),
+ *   so `markSaved` is reachable;
+ * - a module with the guard and a mutation `onSuccess` calls `.markSaved()`
+ *   in every such `onSuccess` of a save/create/update mutation.
+ */
+import { describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(import.meta.dir, "..");
+
+function listSources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    if (entry === "node_modules" || entry === "generated" || entry === ".tsbuild") continue;
+    const full = path.join(dir, entry);
+    if (statSync(full).isDirectory()) listSources(full, out);
+    else if (/\.tsx?$/.test(entry) && !/\.(test|stories)\./.test(entry)) out.push(full);
+  }
+  return out;
+}
+
+const sources = ["core", "plugins"]
+  .flatMap((group) =>
+    readdirSync(path.join(ROOT, group))
+      .filter((name) => name.endsWith("-frontend"))
+      .flatMap((name) => {
+        const dir = path.join(ROOT, group, name, "src");
+        try {
+          return statSync(dir).isDirectory() ? listSources(dir) : [];
+        } catch {
+          return [];
+        }
+      }),
+  )
+  .map((file) => ({ rel: path.relative(ROOT, file), text: readFileSync(file, "utf8") }))
+  .filter(({ text }) => text.includes("useUnsavedChangesGuard("));
+
+/** The balanced `{...}` body starting at `start` (a `{`). */
+function block({ text, start }: { text: string; start: number }): string {
+  let depth = 0;
+  for (let index = start; index < text.length; index++) {
+    if (text[index] === "{") depth++;
+    else if (text[index] === "}") {
+      depth--;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  return text.slice(start);
+}
+
+/** `<client>.(create|update|save)X.use(Gated)Mutation({ ... onSuccess ... })` */
+function saveMutationSuccessBodies({ text }: { text: string }): Array<{ name: string; body: string }> {
+  const found: Array<{ name: string; body: string }> = [];
+  for (const match of text.matchAll(
+    /\.((?:create|update|save)\w*)\.use(?:Gated)?Mutation\(\s*\{/g,
+  )) {
+    const options = block({ text, start: match.index + match[0].length - 1 });
+    const success = /onSuccess:\s*(?:async\s*)?\([^)]*\)\s*=>\s*\{/.exec(options);
+    if (!success) continue;
+    found.push({
+      name: match[1],
+      body: block({ text: options, start: success.index + success[0].length - 1 }),
+    });
+  }
+  return found;
+}
+
+describe("unsaved-changes guard after a save", () => {
+  it("finds the guarded editors (the guard is wired up)", () => {
+    const files = sources.map(({ rel }) => rel);
+    expect(files).toContain("core/incident-frontend/src/components/IncidentEditor.tsx");
+    expect(files).toContain("core/maintenance-frontend/src/components/MaintenanceEditor.tsx");
+  });
+
+  it("keeps the guard so the editor can mark a save", () => {
+    const offenders = sources
+      .filter(
+        ({ text }) =>
+          text.match(/useUnsavedChangesGuard\(/g)?.length !==
+          text.match(/const \w+ = useUnsavedChangesGuard\(/g)?.length,
+      )
+      .map(({ rel }) => `${rel}: keep the result, const guard = useUnsavedChangesGuard(...)`);
+    expect(offenders).toEqual([]);
+  });
+
+  it("marks every successful save/create/update as saved", () => {
+    const offenders = sources.flatMap(({ rel, text }) =>
+      saveMutationSuccessBodies({ text })
+        .filter(({ body }) => !/\.markSaved\(\)/.test(body))
+        .map(({ name }) => `${rel}: ${name} onSuccess must call guard.markSaved()`),
+    );
+    expect(offenders).toEqual([]);
+  });
+});

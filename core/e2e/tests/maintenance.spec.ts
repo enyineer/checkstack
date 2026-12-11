@@ -220,7 +220,20 @@ test.describe("maintenance windows", () => {
       dialog.getByRole("heading", { name: "Schedule maintenance" }),
     ).toBeHidden({ timeout: 30_000 });
 
+    // The new window opens on its own page, with no "Discard changes?"
+    // prompt in the way (UX re-check N2).
+    await expect(page).toHaveURL(/\/maintenance\/[^/]+(\?|$)/, {
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole("heading", { name: WINDOW_TITLE }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Discard changes?" }),
+    ).toHaveCount(0);
+
     // The new window shows in the list with its title and system.
+    await page.goto("/maintenance", { timeout: 30_000 });
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
     await expect(row).toBeVisible();
     await expect(row).toContainText(SYSTEM_NAME);

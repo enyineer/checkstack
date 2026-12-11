@@ -24,6 +24,61 @@ export class ApiRegistryBuilder {
   }
 }
 
+const placeholderApis = new WeakSet<object>();
+
+/**
+ * Marks a host default as a PLACEHOLDER: a hook-free stand-in the shell
+ * registers before the plugin that provides the real implementation loads.
+ * The real implementation calls hooks the placeholder does not, so a
+ * component that calls `useApi(ref).useX()` across the swap would see a
+ * different hook count and crash ("change in the order of Hooks").
+ * {@link PlaceholderApiBoundary} remounts everything below it when a
+ * placeholder is replaced, so no component ever renders across the swap.
+ */
+export function placeholderApi<T extends object>(impl: T): T {
+  placeholderApis.add(impl);
+  return impl;
+}
+
+/** Whether `impl` was registered through {@link placeholderApi}. */
+export function isPlaceholderApi(impl: unknown): boolean {
+  return typeof impl === "object" && impl !== null && placeholderApis.has(impl);
+}
+
+/**
+ * The ids of the APIs that are still placeholders, as one stable string. It
+ * changes exactly when a placeholder is replaced by (or falls back to) a real
+ * implementation, and NOT when the registry is merely rebuilt with another
+ * instance of the same implementation.
+ */
+export function placeholderApiKey({
+  registry,
+}: {
+  registry: ApiRegistry;
+}): string {
+  const ids: string[] = [];
+  for (const [id, impl] of registry) {
+    if (isPlaceholderApi(impl)) ids.push(id);
+  }
+  return ids.toSorted().join("|");
+}
+
+/**
+ * Remounts its children when a placeholder API is swapped for its real
+ * implementation (see {@link placeholderApi}). The app shell wraps every
+ * route in it, so `useApi(accessApiRef).useGatePrincipal()` and friends are
+ * safe anywhere below without a per-component `key`.
+ */
+export const PlaceholderApiBoundary = ({
+  children,
+}: {
+  children: ReactNode;
+}) => {
+  const registry = useContext(ApiContext);
+  const key = registry ? placeholderApiKey({ registry }) : "";
+  return React.createElement(React.Fragment, { key }, children);
+};
+
 export const ApiProvider = ({
   registry,
   children,

@@ -1,7 +1,7 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
-import { Link, MemoryRouter, useLocation } from "react-router";
+import { Link, MemoryRouter, useLocation, useNavigate } from "react-router";
 import { ConfirmProvider } from "../components/ConfirmProvider";
 import {
   useUnsavedChangesGuard,
@@ -98,5 +98,68 @@ describe("useUnsavedChangesGuard in-app navigation", () => {
     const clean = mountRouted({ dirty: false });
     fireEvent.click(clean.getByText("leave"));
     expect(clean.getByTestId("where").textContent).toBe("/elsewhere");
+  });
+});
+
+describe("useUnsavedChangesGuard after a save", () => {
+  // Regression (UX re-check N2): "Report incident" succeeded, navigated to the
+  // new incident in its onSuccess while the form was still dirty, and the
+  // guard held that navigation behind "Discard changes?".
+  function mountSaving() {
+    const Page = () => {
+      const guard = useUnsavedChangesGuard({ dirty: true });
+      const navigate = useNavigate();
+      const location = useLocation();
+      return (
+        <>
+          <span data-testid="where">{location.pathname}</span>
+          <button
+            type="button"
+            onClick={() => {
+              guard.markSaved();
+              void navigate("/incidents/new-id");
+            }}
+          >
+            saved
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              guard.markSaved();
+              void guard.confirmDiscard().then((ok) => {
+                if (ok) void navigate("/closed");
+              });
+            }}
+          >
+            close
+          </button>
+        </>
+      );
+    };
+    return render(
+      <MemoryRouter initialEntries={["/incidents"]}>
+        <ConfirmProvider>
+          <Page />
+        </ConfirmProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("navigates to the saved object without asking", async () => {
+    const view = mountSaving();
+    fireEvent.click(view.getByText("saved"));
+    await waitFor(() =>
+      expect(view.getByTestId("where").textContent).toBe("/incidents/new-id"),
+    );
+    expect(view.queryByText("Discard changes?")).toBeNull();
+  });
+
+  it("closes without asking once saved", async () => {
+    const view = mountSaving();
+    fireEvent.click(view.getByText("close"));
+    await waitFor(() =>
+      expect(view.getByTestId("where").textContent).toBe("/closed"),
+    );
+    expect(view.queryByText("Discard changes?")).toBeNull();
   });
 });

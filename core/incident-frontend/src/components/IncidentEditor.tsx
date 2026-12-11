@@ -157,6 +157,9 @@ export const IncidentEditor: React.FC<Props> = ({
   const createMutation = incidentClient.createIncident.useMutation({
     toast: { ok: "Incident reported", fail: "Failed to report incident" },
     onSuccess: (created) => {
+      // Saved: no "Discard changes?" on the close or on opening the new
+      // incident (UX re-check N2).
+      guard.markSaved();
       invalidateSystemHealth();
       // Linked problems show the incident: refresh the problems plugin too.
       if (fromProblemIds.length > 0) {
@@ -177,6 +180,7 @@ export const IncidentEditor: React.FC<Props> = ({
   const updateMutation = incidentClient.updateIncident.useMutation({
     toast: { ok: "Incident updated", fail: "Failed to update incident" },
     onSuccess: () => {
+      guard.markSaved();
       invalidateSystemHealth();
       onSave();
     },

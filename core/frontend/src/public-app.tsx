@@ -6,6 +6,8 @@ import {
   ApiRegistryBuilder,
   loggerApiRef,
   accessApiRef,
+  placeholderApi,
+  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
   RuntimeConfigProvider,
@@ -134,7 +136,7 @@ function PublicRoot() {
     () =>
       new ApiRegistryBuilder()
         .register(loggerApiRef, new ConsoleLoggerApi())
-        .register(accessApiRef, {
+        .register(accessApiRef, placeholderApi({
           useAccess: () => ({ loading: false, allowed: true }),
           useCanAccessType: () => ({ loading: false, allowed: true }),
           useSurfaceAccess: () => ({ loading: false, allowed: true }),
@@ -160,7 +162,7 @@ function PublicRoot() {
             isAuthenticated: false,
           }),
           useProcedureAccess: () => ({ loading: false, allowed: true }),
-        })
+        }))
         .registerFactory(fetchApiRef, () => new CoreFetchApi(baseUrl))
         .registerFactory(rpcApiRef, () => new CoreRpcApi(baseUrl))
         .build(),
@@ -227,6 +229,10 @@ function PublicRoot() {
                 {/* Minimal in-memory router: the status view + the two detail
                     pages. Seeded from the current path so a deep link renders
                     correctly; navigation between them is full-page. */}
+                {/* No plugin replaces the placeholder AccessApi here; the
+                    boundary keeps the public app on the same footing as the
+                    admin shell if one ever does. */}
+                <PlaceholderApiBoundary>
                 <MemoryRouter initialEntries={[initialEntry]}>
                   <Routes>
                     <Route
@@ -260,6 +266,7 @@ function PublicRoot() {
                     />
                   </Routes>
                 </MemoryRouter>
+                </PlaceholderApiBoundary>
               </RendererRemotesProvider>
             </PerformanceProvider>
           </ToastProvider>

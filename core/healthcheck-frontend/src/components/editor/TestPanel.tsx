@@ -210,36 +210,40 @@ export function TestPanel({
           )}
         </div>
       )}
-      {result && !hintDismissed && (
-        // One line, shown until dismissed: a full alert box took the room the
-        // result needs at laptop heights (final UX critique H4).
-        <p className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 truncate" title="Rules are graded live against this sample. It is a hint, not a schema: later runs can return other values.">
-            Pick a value to add a rule. Rules are graded live against this sample.
-          </span>
-          <button
-            type="button"
-            className="shrink-0 rounded-sm p-0.5 hover:bg-hover"
-            aria-label="Dismiss hint"
-            onClick={dismissHint}
-          >
-            <X className="h-3 w-3" aria-hidden />
-          </button>
-        </p>
-      )}
-      {/* A reserved line, so a pick's feedback never shifts the result below. */}
+      {/* ONE reserved line for the pick hint and a pick's feedback: the
+          feedback replaces the hint, so it never shifts the result below and
+          the two never take two lines of the room the result needs at laptop
+          heights (UX re-check H4). */}
       {result && (
-        <div className={cn("flex shrink-0 items-center gap-2 text-xs text-muted-foreground", inDrawer ? "min-h-4" : "min-h-6")} role="status">
-          {pickMessage && <span className="min-w-0 truncate">{pickMessage}</span>}
-          {pickMessage && onShowRule && (
-            <button
-              type="button"
-              className="shrink-0 font-medium text-primary underline-offset-2 hover:underline"
-              onClick={onShowRule}
-            >
-              Show rule
-            </button>
+        <div className="flex min-h-5 shrink-0 items-center gap-1.5 text-xs text-muted-foreground" role="status">
+          {pickMessage ? (
+            <>
+              <span className="min-w-0 truncate">{pickMessage}</span>
+              {onShowRule && (
+                <button
+                  type="button"
+                  className="shrink-0 font-medium text-primary underline-offset-2 hover:underline"
+                  onClick={onShowRule}
+                >
+                  Show rule
+                </button>
+              )}
+            </>
+          ) : hintDismissed ? undefined : (
+            <>
+              <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="min-w-0 truncate" title="Rules are graded live against this sample. It is a hint, not a schema: later runs can return other values.">
+                Pick a value to add a rule. Rules are graded live against this sample.
+              </span>
+              <button
+                type="button"
+                className="shrink-0 rounded-sm p-0.5 hover:bg-hover"
+                aria-label="Dismiss hint"
+                onClick={dismissHint}
+              >
+                <X className="h-3 w-3" aria-hidden />
+              </button>
+            </>
           )}
         </div>
       )}

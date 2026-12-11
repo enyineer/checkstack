@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { UNSAFE_LocationContext, UNSAFE_NavigationContext, parsePath, useInRouterContext, type To } from "react-router";
 
 /** Default copy shown in the discard confirmation prompt. */
@@ -41,6 +41,13 @@ export interface UseUnsavedChangesResult {
   confirmDiscard: () => void;
   /** Drop the held navigation and stay on the page. No-op when nothing is held. */
   cancelDiscard: () => void;
+  /**
+   * The edits were just SAVED: stop guarding at once, before the form's own
+   * `isDirty` re-renders to false, so a navigation in the same tick (e.g. to
+   * the object a create just made) is not held and asked about. Guarding
+   * resumes the next time `isDirty` turns true.
+   */
+  markSaved: () => void;
 }
 
 function pathnameOf(to: To): string | undefined {
@@ -67,9 +74,17 @@ export function useUnsavedChanges({
   message = DEFAULT_DISCARD_MESSAGE,
   blockNavigation = false,
 }: UseUnsavedChangesOptions): UseUnsavedChangesResult {
+  // Set by `markSaved`, cleared once the form is clean again (the next edit
+  // guards again). A ref, so a navigation in the same tick already sees it.
+  const savedRef = useRef(false);
+  useEffect(() => {
+    if (!isDirty) savedRef.current = false;
+  }, [isDirty]);
+
   useEffect(() => {
     if (!isDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
+      if (savedRef.current) return;
       event.preventDefault();
       // Legacy browsers require setting returnValue to trigger the prompt.
       event.returnValue = message;
@@ -97,6 +112,7 @@ export function useUnsavedChanges({
       (...args: Parameters<typeof push>): void => {
         const nextPathname = pathnameOf(args[0]);
         if (
+          savedRef.current ||
           nextPathname === undefined ||
           !shouldBlockNavigation({ isDirty: true, currentPathname, nextPathname })
         ) {
@@ -123,10 +139,15 @@ export function useUnsavedChanges({
 
   const cancelDiscard = useCallback(() => setHeld(undefined), []);
 
+  const markSaved = useCallback(() => {
+    savedRef.current = true;
+  }, []);
+
   return {
     isBlocked: held !== undefined,
     confirmDiscard,
     cancelDiscard,
+    markSaved,
   };
 }
 
