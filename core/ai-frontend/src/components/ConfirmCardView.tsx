@@ -1,15 +1,14 @@
 import { useState } from "react";
-import { Button, cn, ResultValue, StatusPill } from "@checkstack/ui";
+import { Button, cn, StatusPill } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { ShieldAlert, Check, X } from "lucide-react";
 import type { ConfirmCard } from "../lib/stream-parser";
-import { DiffView } from "./DiffView";
+import { ProposalPreview } from "./ProposalPreview";
 import {
   toolCardToneStyles,
   toolCardShell,
-  toolCardInset,
   toolCardPill,
 } from "./tool-card-styles";
 
@@ -83,20 +82,14 @@ export function ConfirmCardView({
           <StatusPill status={tone === "down" ? "down" : "degraded"}>{card.effect}</StatusPill>
         </div>
 
-        {/* For an update we show the before -> after diff (what changes);
-            otherwise the full ready-to-apply payload (what will be created). */}
-        <div className={cn(toolCardInset, "overflow-hidden")}>
-          <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
-            Preview
-          </p>
-          {card.diff && card.diff.length > 0 ? (
-            <div className="max-h-72 overflow-auto p-2 pt-1">
-              <DiffView diff={card.diff} />
-            </div>
-          ) : (
-            <ResultValue value={card.payload} label="Preview" hideLabel className="m-2 mt-1" />
-          )}
-        </div>
+        {/* For an update the before -> after diff (what changes); otherwise
+            readable rows of what will be created. Raw JSON only behind "Raw". */}
+        <ProposalPreview
+          heading="Preview"
+          details={card.details}
+          diff={card.diff}
+          raw={card.payload}
+        />
 
         {error ? <p className="text-xs text-status-down-text">{error}</p> : null}
         {state === "pending" ? (

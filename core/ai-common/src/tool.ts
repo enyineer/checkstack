@@ -50,6 +50,22 @@ export interface AiProposalPreview<TPayload = unknown> {
    * visible. Omit for a create (the whole payload is new).
    */
   diff?: AiFieldDiff[];
+  /**
+   * Readable rows of what the proposal does ("Target URL: https://...",
+   * "Assigned to: Checkout API"), shown on the confirm / applied card instead
+   * of the raw payload. A tool with a richer understanding of its draft (names
+   * resolved, collectors described) supplies them; otherwise the platform
+   * derives them from the payload and the input schema (`buildPreviewDetails`).
+   */
+  details?: AiPreviewDetail[];
+}
+
+/** One readable row of a proposal preview. */
+export interface AiPreviewDetail {
+  label: string;
+  value: string;
+  /** Long or multi-line text (a script, a body): shown as a block. */
+  multiline?: boolean;
 }
 
 /**

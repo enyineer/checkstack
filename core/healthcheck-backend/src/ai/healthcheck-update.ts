@@ -166,6 +166,8 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
       input: merged,
       rpcClient,
       existingConfigurationId: input.id,
+      checkTargets:
+        input.body.config !== undefined || input.body.collectors !== undefined,
     });
     // before -> after diff over the updatable fields only (the existing config
     // also carries id/timestamps/paused that are not part of an update), plus

@@ -81,13 +81,36 @@ beforeEach(() => {
 });
 
 describe("ConfirmCardView", () => {
-  it("shows the summary, the tool, the effect and the payload as a tree", () => {
-    const { getByText } = render(<ConfirmCardView card={createCard} />);
+  it("shows the summary, the tool, the effect and readable rows, raw JSON only behind Raw", () => {
+    const { getByText, queryByText, getByRole } = render(<ConfirmCardView card={createCard} />);
     expect(getByText("Create system Payments API")).toBeTruthy();
     expect(getByText("catalog.createSystem")).toBeTruthy();
     expect(getByText("mutate")).toBeTruthy();
     expect(getByText("Preview")).toBeTruthy();
+    // Readable rows derived from the payload, not a JSON tree.
+    expect(getByText("Owner > Team")).toBeTruthy();
+    expect(getByText("prod, eu")).toBeTruthy();
+    expect(queryByText(/"Payments API"/)).toBeNull();
+    fireEvent.click(getByRole("button", { name: /Raw/ }));
     expect(getByText(/"Payments API"/)).toBeTruthy();
+  });
+
+  it("prefers the backend's readable details over the payload", () => {
+    const { getByText, queryByText } = render(
+      <ConfirmCardView
+        card={{
+          ...createCard,
+          payload: { strategyId: "healthcheck-http.http", config: {}, assignToSystemId: "0b1c" },
+          details: [
+            { label: "Type", value: "HTTP" },
+            { label: "Assigned to", value: "Checkout API" },
+          ],
+        }}
+      />,
+    );
+    expect(getByText("Checkout API")).toBeTruthy();
+    expect(queryByText("0b1c")).toBeNull();
+    expect(queryByText(/healthcheck-http\.http/)).toBeNull();
   });
 
   it("applies with the single-use token and reports the decision", () => {
@@ -143,12 +166,12 @@ describe("AppliedCardView", () => {
     result: { id: "sys-1", name: "Payments API" },
   };
 
-  it("shows the applied result as a tree with no buttons", () => {
+  it("shows the applied result as readable rows with no apply buttons", () => {
     const { getByText, queryByRole } = render(<AppliedCardView card={appliedCard} />);
     expect(getByText("Created system Payments API")).toBeTruthy();
     expect(getByText("Applied")).toBeTruthy();
     expect(getByText("Result")).toBeTruthy();
-    expect(getByText(/"sys-1"/)).toBeTruthy();
+    expect(getByText("Payments API")).toBeTruthy();
     expect(queryByRole("button", { name: /Apply/ })).toBeNull();
   });
 

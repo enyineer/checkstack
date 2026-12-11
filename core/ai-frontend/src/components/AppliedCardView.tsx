@@ -1,25 +1,21 @@
-import { cn, ResultValue, StatusPill } from "@checkstack/ui";
+import { cn, StatusPill } from "@checkstack/ui";
 import { CheckCircle2 } from "lucide-react";
 import type { AppliedCard } from "../lib/stream-parser";
-import { DiffView } from "./DiffView";
-import {
-  toolCardToneStyles,
-  toolCardShell,
-  toolCardInset,
-} from "./tool-card-styles";
+import { ProposalPreview } from "./ProposalPreview";
+import { toolCardToneStyles, toolCardShell } from "./tool-card-styles";
 
 /**
  * Read-only card for a change the assistant AUTO-APPLIED (auto mode). The change
  * already took effect, so there are no Apply/Decline buttons - this exists so the
  * operator ALWAYS sees what was changed or created, even when no confirmation was
  * required. For an update it shows the before -> after diff; for a create it shows
- * the created object.
+ * readable rows of what was applied (raw JSON only behind "Raw").
  *
  * Mirrors ConfirmCardView's shell so the two read as a matched pair, but carries
  * the "ok" tone (a completed, successful change) instead of a pending one.
  */
 export function AppliedCardView({ card }: { card: AppliedCard }) {
-  const hasDiff = card.diff && card.diff.length > 0;
+  const hasDiff = card.diff !== undefined && card.diff.length > 0;
   const styles = toolCardToneStyles.ok;
   return (
     <div className={toolCardShell}>
@@ -44,23 +40,12 @@ export function AppliedCardView({ card }: { card: AppliedCard }) {
           <StatusPill status="up">Applied</StatusPill>
         </div>
 
-        {hasDiff ? (
-          <div className={cn(toolCardInset, "overflow-hidden")}>
-            <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
-              Changes
-            </p>
-            <div className="p-2 pt-1">
-              <DiffView diff={card.diff ?? []} />
-            </div>
-          </div>
-        ) : card.result !== undefined && card.result !== null ? (
-          <div className={cn(toolCardInset, "overflow-hidden")}>
-            <p className="px-2 pt-2 text-xs font-medium text-muted-foreground">
-              Result
-            </p>
-            <ResultValue value={card.result} label="Result" hideLabel className="m-2 mt-1" />
-          </div>
-        ) : null}
+        <ProposalPreview
+          heading={hasDiff ? "Changes" : "Result"}
+          details={card.details}
+          diff={card.diff}
+          raw={card.result}
+        />
       </div>
     </div>
   );
