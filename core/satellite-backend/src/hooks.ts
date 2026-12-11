@@ -43,3 +43,18 @@ export const satelliteCapabilityConfigChangedHook = defineHook({
   }),
   bestEffort: true,
 });
+
+/**
+ * Fired when a pod wants an ad-hoc test run delivered to a satellite. Carries
+ * ONLY the correlation id and the satellite id: the message itself waits in
+ * the shared cache (see `test-run-router.ts`). Every pod receives it
+ * (broadcast); the one holding the satellite's socket delivers it.
+ */
+export const satelliteTestRunRequestedHook = defineHook({
+  id: "satellite.testRunRequested",
+  payload: z.object({
+    correlationId: z.string(),
+    satelliteId: z.string(),
+  }),
+  bestEffort: true,
+});

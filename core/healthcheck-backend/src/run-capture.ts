@@ -13,7 +13,7 @@ const SENSITIVE_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie|
 
 export const MASKED_HEADER_VALUE = "••••••";
 
-export type { CaptureSection, CollectorCapture };
+
 
 /** Cut a string to at most `limit` UTF-8 bytes without splitting a code point. */
 export function capUtf8({
@@ -27,7 +27,7 @@ export function capUtf8({
   if (bytes.length <= limit) return { text, byteLength: bytes.length };
   let end = limit;
   // Back off continuation bytes (10xxxxxx) so the cut lands on a boundary.
-  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) end -= 1;
+  while (end > 0 && ((bytes[end] ?? 0) & 0xC0) === 0x80) end -= 1;
   return {
     text: new TextDecoder().decode(bytes.subarray(0, end)),
     byteLength: bytes.length,
@@ -96,3 +96,5 @@ export function buildCollectorCapture({
   }
   return sections.length > 0 ? { sections } : undefined;
 }
+
+export type { CaptureSection, CollectorCapture } from "@checkstack/healthcheck-common";

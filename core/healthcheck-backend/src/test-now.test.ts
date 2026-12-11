@@ -1,0 +1,287 @@
+import { describe, expect, it, mock } from "bun:test";
+import { z } from "zod";
+import {
+  secret,
+  Versioned,
+  type CollectorRegistry,
+  type HealthCheckRegistry,
+  type Logger,
+} from "@checkstack/backend-api";
+import type { CacheProvider } from "@checkstack/cache-api";
+import { defineCollectorResult } from "@checkstack/common";
+import {
+  healthResultNumber,
+  healthResultString,
+  type CollectorConfigEntry,
+} from "@checkstack/healthcheck-common";
+import type { ResultMessage } from "@checkstack/satellite-common";
+import {
+  createTestNowRateLimiter,
+  rateLimitKeyOf,
+  runTestNow,
+  TestNowRequestError,
+  TEST_NOW_LIMIT_PER_WINDOW,
+  TEST_NOW_WINDOW_MS,
+  type TestNowDeps,
+} from "./test-now";
+
+function memoryCache(): CacheProvider {
+  const store = new Map<string, unknown>();
+  return {
+    get: async <T>(key: string) => store.get(key) as T | undefined,
+    set: async (key: string, value: unknown) => {
+      store.set(key, value);
+    },
+    delete: async (key: string) => {
+      store.delete(key);
+    },
+    deleteByPrefix: async () => 0,
+    has: async (key: string) => store.has(key),
+  } as CacheProvider;
+}
+
+describe("createTestNowRateLimiter", () => {
+  it(`allows ${TEST_NOW_LIMIT_PER_WINDOW} tests per window, then refuses with a retry hint`, async () => {
+    const cache = memoryCache();
+    const limiter = createTestNowRateLimiter({ getCache: () => cache });
+    for (let i = 0; i < TEST_NOW_LIMIT_PER_WINDOW; i++) {
+      expect((await limiter.take({ key: "user:a", now: 1000 + i })).allowed).toBe(true);
+    }
+    const refused = await limiter.take({ key: "user:a", now: 11_000 });
+    expect(refused).toEqual({ allowed: false, retryAfterMs: 1000 + TEST_NOW_WINDOW_MS - 11_000 });
+    // Another caller has its own window.
+    expect((await limiter.take({ key: "user:b", now: 11_000 })).allowed).toBe(true);
+    // A new window resets the count.
+    expect(
+      (await limiter.take({ key: "user:a", now: 1000 + TEST_NOW_WINDOW_MS })).allowed,
+    ).toBe(true);
+  });
+
+  it("fails open when the shared cache is down", async () => {
+    const limiter = createTestNowRateLimiter({
+      getCache: () =>
+        ({
+          get: async () => {
+            throw new Error("redis down");
+          },
+        }) as unknown as CacheProvider,
+    });
+    expect((await limiter.take({ key: "user:a", now: 0 })).allowed).toBe(true);
+  });
+
+  it("keys a service and a user apart", () => {
+    expect(rateLimitKeyOf({ type: "user", id: "u1" })).toBe("user:u1");
+    expect(rateLimitKeyOf({ type: "service", pluginId: "ai" })).toBe("service:ai");
+    expect(rateLimitKeyOf(undefined)).toBe("anonymous");
+  });
+});
+
+// ─── runTestNow ──────────────────────────────────────────────────────────────
+
+const resultSchema = z.object({
+  statusCode: healthResultNumber({ "x-chart-type": "counter", "x-anomaly-enabled": false }),
+  body: healthResultString({ "x-ephemeral": true }),
+});
+
+const logger = {
+  debug: mock(() => {}),
+  info: mock(() => {}),
+  warn: mock(() => {}),
+  error: mock(() => {}),
+} as unknown as Logger;
+
+function buildDeps({
+  execute = async () => ({ result: { statusCode: 200, body: "hello" } }),
+  createClient = async () => ({ client: { exec: async () => ({}) }, close: () => {} }),
+  extra = {},
+}: {
+  execute?: (args: { config: Record<string, unknown> }) => Promise<unknown>;
+  createClient?: () => Promise<unknown>;
+  extra?: Partial<TestNowDeps>;
+} = {}): TestNowDeps {
+  const strategy = {
+    id: "http",
+    config: new Versioned({
+      version: 1,
+      schema: z.object({
+        timeout: z.number().default(5000),
+        token: secret({ id: "token" }).optional(),
+      }),
+    }),
+    createClient: mock(createClient),
+  };
+  const collector = {
+    id: "request",
+    label: "HTTP request",
+    config: new Versioned({ version: 1, schema: z.object({ path: z.string().optional() }) }),
+    result: new Versioned({ version: 1, schema: resultSchema }),
+    resultContract: defineCollectorResult({
+      schema: resultSchema,
+      assertable: {
+        statusCode: { label: "Status code", kind: "number" },
+        body: { label: "Response body", kind: "string" },
+      },
+    }),
+    execute: mock(execute),
+    mergeResult: mock(() => ({})),
+  };
+  return {
+    registry: { getStrategy: mock(() => strategy) } as unknown as HealthCheckRegistry,
+    collectorRegistry: {
+      getCollector: mock(() => ({ collector, qualifiedId: "http.request" })),
+      getCollectors: mock(() => []),
+    } as unknown as CollectorRegistry,
+    logger,
+    ...extra,
+  };
+}
+
+const COLLECTORS: CollectorConfigEntry[] = [
+  {
+    id: "entry-1",
+    collectorId: "http.request",
+    config: {},
+    assertions: [{ field: "statusCode", operator: "equals", value: 200 }],
+  },
+];
+
+describe("runTestNow (core)", () => {
+  it("returns a passed envelope with the rule, the collector section and the raw body", async () => {
+    const envelope = await runTestNow({
+      draft: { strategyId: "http", config: {}, collectors: COLLECTORS },
+      deps: buildDeps(),
+    });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.location).toEqual({ label: "Local" });
+    expect(envelope.rules).toHaveLength(1);
+    expect(envelope.rules?.[0]).toMatchObject({
+      field: "statusCode",
+      state: "pass",
+      label: "Status code",
+      itemLabel: "HTTP request",
+    });
+    const body = envelope.sections.find((section) => section.kind === "body");
+    expect(body).toMatchObject({ kind: "body", text: "hello" });
+    expect(envelope.assertable?.map((field) => field.field)).toContain("statusCode");
+  });
+
+  it("a failing rule fails the envelope and names the deciding rule", async () => {
+    const envelope = await runTestNow({
+      draft: { strategyId: "http", config: {}, collectors: COLLECTORS },
+      deps: buildDeps({
+        execute: async () => ({ result: { statusCode: 503, body: "down" } }),
+      }),
+    });
+    expect(envelope.verdict).toBe("failed");
+    expect(envelope.rules?.[0]?.state).toBe("fail");
+    expect(envelope.decidedBy?.length).toBeGreaterThan(0);
+  });
+
+  it("a transport failure is a transportFailure envelope with its stage, rules not run", async () => {
+    const envelope = await runTestNow({
+      draft: { strategyId: "http", config: {}, collectors: COLLECTORS },
+      deps: buildDeps({
+        createClient: async () => {
+          throw Object.assign(new Error("getaddrinfo ENOTFOUND example.invalid"), {
+            code: "ENOTFOUND",
+          });
+        },
+      }),
+    });
+    expect(envelope.verdict).toBe("transportFailure");
+    expect(envelope.stage?.steps.find((step) => step.status === "failed")?.id).toBe("dns");
+    expect(envelope.stage?.rawError).toContain("ENOTFOUND");
+    expect(envelope.rules ?? []).toEqual([]);
+  });
+
+  it("masks resolved secrets out of the output", async () => {
+    const envelope = await runTestNow({
+      draft: { strategyId: "http", config: { token: "s3cr3t-token" }, collectors: COLLECTORS },
+      deps: buildDeps({
+        execute: async () => ({ result: { statusCode: 200, body: "echo s3cr3t-token" } }),
+        extra: {
+          secrets: {
+            internalSecrets: {
+              get: async () => undefined,
+              set: async () => {},
+              delete: async () => {},
+            },
+            secretResolver: { resolveForRun: async () => ({ env: {} }) },
+          } as unknown as TestNowDeps["secrets"],
+        },
+      }),
+    });
+    expect(JSON.stringify(envelope)).not.toContain("s3cr3t-token");
+  });
+});
+
+describe("runTestNow (satellite)", () => {
+  const rawReply: ResultMessage = {
+    type: "result",
+    configId: "draft",
+    systemId: "",
+    status: "healthy",
+    latencyMs: 12,
+    executedAt: new Date().toISOString(),
+    result: {
+      status: "healthy",
+      latencyMs: 12,
+      message: "ok",
+      metadata: {
+        connected: true,
+        collectors: {
+          "entry-1": { _collectorId: "http.request", statusCode: 500, body: "boom" },
+        },
+      },
+    },
+  };
+
+  it("grades the satellite's raw result against the DRAFT rules", async () => {
+    const runOnSatellite = mock(async () => rawReply);
+    const envelope = await runTestNow({
+      draft: {
+        strategyId: "http",
+        config: {},
+        collectors: COLLECTORS,
+        satelliteId: "sat-1",
+      },
+      deps: buildDeps({
+        extra: { runOnSatellite, getOnlineSatelliteIds: async () => ["sat-1"] },
+      }),
+    });
+    expect(runOnSatellite).toHaveBeenCalledTimes(1);
+    expect(envelope.verdict).toBe("failed");
+    expect(envelope.location).toEqual({ id: "sat-1", label: "Satellite sat-1" });
+    // The raw body the satellite sent is shown, not stored.
+    expect(envelope.sections.some((section) => section.kind === "body")).toBe(true);
+  });
+
+  it("says clearly when the satellite is offline", async () => {
+    const runOnSatellite = mock(async () => rawReply);
+    await expect(
+      runTestNow({
+        draft: { strategyId: "http", config: {}, collectors: COLLECTORS, satelliteId: "sat-9" },
+        deps: buildDeps({
+          extra: { runOnSatellite, getOnlineSatelliteIds: async () => ["sat-1"] },
+        }),
+      }),
+    ).rejects.toThrow(TestNowRequestError);
+    expect(runOnSatellite).not.toHaveBeenCalled();
+  });
+
+  it("turns a satellite timeout into a clear request error", async () => {
+    await expect(
+      runTestNow({
+        draft: { strategyId: "http", config: {}, collectors: COLLECTORS, satelliteId: "sat-1" },
+        deps: buildDeps({
+          extra: {
+            runOnSatellite: async () => {
+              throw new Error("Satellite sat-1 did not answer the test run within 75s.");
+            },
+            getOnlineSatelliteIds: async () => ["sat-1"],
+          },
+        }),
+      }),
+    ).rejects.toThrow("did not answer");
+  });
+});

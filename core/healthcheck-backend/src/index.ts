@@ -128,6 +128,8 @@ import { setupRollupConsumer } from "./rollup-consumer";
 import { createHealthCheckCache } from "./cache";
 import { createHeartbeatReader } from "./heartbeat";
 import { createCachedScope } from "@checkstack/cache-utils";
+import { createScopedCache } from "@checkstack/cache-api";
+import { createTestNowRateLimiter } from "./test-now";
 import { inArray, ilike } from "drizzle-orm";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
@@ -608,6 +610,28 @@ export default createBackendPlugin({
                 }));
               }
               return mapped;
+            },
+          },
+          // "Test now": per-user limit on the SHARED cache (holds across
+          // pods), and satellite runs routed by satellite-backend.
+          testNow: {
+            rateLimiter: createTestNowRateLimiter({
+              getCache: () =>
+                createScopedCache({
+                  pluginId: pluginMetadata.pluginId,
+                  provider: cacheManager.getProvider(),
+                }),
+            }),
+            deps: {
+              secrets: configSecrets,
+              runOnSatellite: (input) =>
+                env
+                  .getExtensionPoint(satelliteCheckBridgeExtensionPoint)
+                  .runTest(input),
+              getOnlineSatelliteIds: async () => {
+                const result = await satelliteClient.getOnlineSatelliteIds();
+                return result.satelliteIds;
+              },
             },
           },
           recomputeSystemRollupHealth: async (systemId) => {

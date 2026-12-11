@@ -2,7 +2,15 @@ import { createExtensionPoint } from "@checkstack/backend-api";
 import type {
   ResultMessage,
   SatelliteAssignment,
+  TestRunMessage,
 } from "@checkstack/satellite-common";
+
+/** One ad-hoc test run on a satellite ("Test now"). */
+export interface SatelliteTestRunInput {
+  satelliteId: string;
+  message: Omit<TestRunMessage, "type" | "correlationId">;
+  timeoutMs: number;
+}
 
 /** Config secrets resolved for one satellite assignment. */
 export interface SatelliteConfigSecrets {
@@ -52,6 +60,13 @@ export interface SatelliteCheckBridgeRegistry {
    * to THIS pod. Call it whenever the set of assignments changed.
    */
   notifyAssignmentsChanged(): Promise<void>;
+  /**
+   * Run one assignment ONCE on a satellite and return its RAW result, without
+   * persisting anything. Works from any pod: the request is routed to the pod
+   * holding the satellite's socket. Throws when the satellite does not answer
+   * within `timeoutMs` or answers with an error.
+   */
+  runTest(input: SatelliteTestRunInput): Promise<ResultMessage>;
 }
 
 /**
@@ -78,6 +93,23 @@ export class SatelliteCheckBridgeRegistryImpl
 
   bindAssignmentPusher(pusher: () => Promise<void>): void {
     this.pushAssignments = pusher;
+  }
+
+  private testRunner:
+    | ((input: SatelliteTestRunInput) => Promise<ResultMessage>)
+    | undefined;
+
+  bindTestRunner(
+    runner: (input: SatelliteTestRunInput) => Promise<ResultMessage>,
+  ): void {
+    this.testRunner = runner;
+  }
+
+  async runTest(input: SatelliteTestRunInput): Promise<ResultMessage> {
+    if (!this.testRunner) {
+      throw new Error("Satellite test runs are not available yet; try again.");
+    }
+    return this.testRunner(input);
   }
 
   async notifyAssignmentsChanged(): Promise<void> {
