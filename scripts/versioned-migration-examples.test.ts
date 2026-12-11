@@ -36,7 +36,9 @@ function isVersioned(value: unknown): value is Versioned<unknown> {
 const AuthStrategyShape = z.object({
   configVersion: z.number().int().positive(),
   configSchema: z.instanceof(z.ZodType),
-  migrations: z.instanceof(MigrationChain).optional(),
+  migrations: z
+    .custom<MigrationChain<unknown>>((value) => value instanceof MigrationChain)
+    .optional(),
 });
 
 const MAX_DEPTH = 3;

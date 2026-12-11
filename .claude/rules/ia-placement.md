@@ -52,9 +52,8 @@ group, a second nav entry, or a hard-coded path.
    entry, the settings landing and the command palette; there is no separate
    `accessRule`, `manageCapability`, `nav` or `isVisible`. See `rlac.md`.
 6. **One listed entry per feature.** Management is a mode of the landing page,
-   not a second "Manage X" entry. New `/config` pages are not allowed; the
-   interim ones are allowlisted in `scripts/check-ia-placement.ts` until they
-   fold into their landing page.
+   not a second "Manage X" entry. A `/config` page is rejected by `check:ia`;
+   fold configuration into the landing page instead.
 7. **Never hard-code a path.** Use `resolveRoute(fooRoutes.routes.x, params)` in
    frontends AND backends (notification links, OAuth return URLs, emails).
 8. **Never break an old URL or route id.** When you change a path, add the old one
@@ -74,7 +73,7 @@ group, a second nav entry, or a hard-coded path.
 ## Checks
 
 - `bun run check:ia` - valid parents, no duplicate or shadowed paths, valid
-  mounts, sentence-case labels, no parent cycles, no new `/config` pages. A
+  mounts, sentence-case labels, no parent cycles, no `/config` pages. A
   missing `ia`, a nav entry without a listed placement, a bad `parentRoute` key
   or a settings group mismatch are type errors now, not audit findings.
 - `bun run check:manage-capabilities` - every route and settings gate still

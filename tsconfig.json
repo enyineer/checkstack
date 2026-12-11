@@ -569,6 +569,9 @@
     },
     {
       "path": "./plugins/queue-memory-common"
+    },
+    {
+      "path": "./scripts"
     }
   ]
 }

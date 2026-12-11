@@ -162,7 +162,7 @@ describe("auditIaPlacement", () => {
     ]);
   });
 
-  it("reports config paths unless allowlisted", () => {
+  it("reports config paths", () => {
     const routes = createRoutes("thirdparty", {
       config: {
         path: "/config",
@@ -177,9 +177,6 @@ describe("auditIaPlacement", () => {
       plugin({ pluginId: "thirdparty", routes: [{ route: routes.routes.config }] }),
     ];
     expect(kinds(auditIaPlacement({ plugins }))).toEqual(["orphan-config-path"]);
-    expect(
-      auditIaPlacement({ plugins, configPathAllowlist: ["thirdparty.config"] }),
-    ).toEqual([]);
   });
 
   it("reports title-case labels", () => {

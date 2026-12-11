@@ -1,6 +1,8 @@
 import { createWidgetTypeRegistry } from "../../core/status-page-backend/src/widget-registry";
 import { registerContentWidgets } from "../../core/status-page-backend/src/content-widgets";
 import { registerBuiltinTriggers } from "../../core/automation-backend/src/builtin-triggers";
+import type { DefinedTrigger } from "../../core/automation-backend/src/action-types";
+import { definePluginMetadata } from "../../core/common/src/index.ts";
 import {
   logAction,
   notifyUserAction,
@@ -15,11 +17,13 @@ export async function captureBuiltins(): Promise<
   const widgets = createWidgetTypeRegistry();
   registerContentWidgets(widgets);
 
-  const triggers: Array<{ id: string; config?: { version: number } }> = [];
+  const triggers: DefinedTrigger[] = [];
   registerBuiltinTriggers({
     queueManager: {} as never,
-    pluginMetadata: { pluginId: "automation" } as never,
-    registerTrigger: (trigger: never) => triggers.push(trigger),
+    pluginMetadata: definePluginMetadata({ pluginId: "automation" }),
+    registerTrigger: (trigger) => {
+      triggers.push(trigger);
+    },
   });
 
   const sources: Array<{ id: string }> = [];

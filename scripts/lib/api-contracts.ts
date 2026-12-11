@@ -125,8 +125,8 @@ export function toJsonSchema({
   schema: unknown;
   io: "input" | "output";
 }): unknown {
-  if (!isRecord(schema) || !("_zod" in schema)) return null;
-  const json = z.toJSONSchema(schema as z.ZodType, {
+  if (!(schema instanceof z.ZodType)) return null;
+  const json = z.toJSONSchema(schema, {
     io,
     unrepresentable: "any",
     target: "draft-2020-12",

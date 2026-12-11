@@ -126,6 +126,7 @@ function writtenColumns(arg) {
   return columns;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noUnmanagedEntityState = {
   meta: {
     type: "suggestion",

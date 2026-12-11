@@ -114,6 +114,7 @@ function buildRegistry() {
   registerSloGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: sloMetadata }),
     getService: unused,
+    listAssignedCheckIds: unused,
   });
   registerSatelliteGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: satelliteMetadata }),

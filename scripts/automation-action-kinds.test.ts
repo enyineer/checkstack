@@ -57,7 +57,8 @@ describe("action primitives are known everywhere", () => {
   });
 
   it("the editor lists exactly the schema's primitives, each with a label and a summary path", () => {
-    expect([...ACTION_KINDS].toSorted()).toEqual(discriminators);
+    const sortedKinds: string[] = [...ACTION_KINDS].toSorted();
+    expect(sortedKinds).toEqual(discriminators);
     for (const kind of ACTION_KINDS) {
       expect(ACTION_KIND_META[kind]?.label.length).toBeGreaterThan(0);
       const empty = makeEmptyAction(kind);

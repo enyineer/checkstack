@@ -93,12 +93,12 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const code = exitCodeFor({ audit });
-  if (code !== 0) {
-    console.error(formatAudit({ audit }));
-  } else {
+  if (code === 0) {
     console.log(
       `Capabilities are consistent (${audit.capabilityCount} capabilities, ${audit.ruleCount} rules).`,
     );
+  } else {
+    console.error(formatAudit({ audit }));
   }
   process.exit(code);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   createRoutes,
+  defineAccessRule,
   definePluginMetadata,
   IaNodes,
 } from "../core/common/src/index.ts";
@@ -22,11 +23,11 @@ const metadata = definePluginMetadata({ pluginId: "demo" });
 const routes = createRoutes("demo", {
   list: {
     path: "/",
-    ia: { parent: IaNodes.systems, label: "Demo things" },
+    ia: { parent: IaNodes.systems, label: "Demo things", icon: "Box" },
   },
   extra: {
     path: "/extra",
-    ia: { parent: IaNodes.systems, label: "Extra" },
+    ia: { parent: IaNodes.systems, label: "Extra", icon: "Box" },
   },
   hidden: {
     path: "/hidden",
@@ -34,10 +35,19 @@ const routes = createRoutes("demo", {
   },
 }, { mount: "/demo" });
 
+const thingRead = defineAccessRule(metadata, {
+  resource: "thing",
+  level: "read",
+  description: "r",
+});
+
 const gate = proc({
   operationType: "query",
   userType: "user",
-  access: [{ id: "thing.read", pluginId: "demo", level: "read", description: "r", isPublic: false } as never],
+  access: [thingRead],
+  instanceAccess: { by: "global" },
+  docs: { summary: "Read things" },
+  ai: { exclude: "Test fixture." },
 })
   .input(z.object({}))
   .output(z.object({}));
@@ -54,7 +64,7 @@ function chapterFor({ anchor }: { anchor?: string }) {
     levels: [
       {
         level: "view",
-        gate: gate as never,
+        gate,
         promise: "See things.",
         steps: [
           { id: "a", title: "A", text: "Look.", anchor },
@@ -69,9 +79,9 @@ function pluginWith({ anchor, exempt = [] }: { anchor?: string; exempt?: never[]
   return createFrontendPlugin({
     metadata,
     routes: [
-      { route: routes.routes.list, element: null },
-      { route: routes.routes.extra, element: null },
-      { route: routes.routes.hidden, element: null },
+      { route: routes.routes.list, element: null, gate: { signedIn: true } },
+      { route: routes.routes.extra, element: null, gate: { signedIn: true } },
+      { route: routes.routes.hidden, element: null, gate: { signedIn: true } },
     ],
     tour: {
       contribution: defineTourContribution({ chapters: [chapterFor({ anchor })], exempt }),
@@ -157,7 +167,7 @@ describe("auditTour: contributed steps", () => {
         title: "Add",
         text: "Add a thing.",
         anchor: "nav:node:systems",
-        gate: gate as never,
+        gate,
       },
     });
   const pluginOf = ({
@@ -170,9 +180,9 @@ describe("auditTour: contributed steps", () => {
     createFrontendPlugin({
       metadata,
       routes: [
-        { route: routes.routes.list, element: null },
-        { route: routes.routes.extra, element: null },
-        { route: routes.routes.hidden, element: null },
+        { route: routes.routes.list, element: null, gate: { signedIn: true } },
+        { route: routes.routes.extra, element: null, gate: { signedIn: true } },
+        { route: routes.routes.hidden, element: null, gate: { signedIn: true } },
       ],
       tour: {
         contribution: defineTourContribution({

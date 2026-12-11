@@ -805,7 +805,7 @@ export function buildEmitFiles({
   deprecated?: DeprecatedProcedures;
   documented?: DocumentedProcedures;
 } = {}): EmitFile[] {
-  const hcBuilder = _internals.buildHealthCheckTypes(GENERIC_CONFIG);
+  const hcBuilder = _internals.buildHealthCheckTypes({ configType: GENERIC_CONFIG });
   const intgBuilder = _internals.buildIntegrationTypes(GENERIC_CONFIG);
 
   const hc = buildHelperShape({

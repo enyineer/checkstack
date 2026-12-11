@@ -163,6 +163,7 @@ function literalKind(objectExpression) {
     : undefined;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noPodLocalEntityState = {
   meta: {
     type: "suggestion",

@@ -168,6 +168,7 @@ function isPreciselyGuarded(literalNode, guards) {
   return false;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noUnguardedAnimation = {
   meta: {
     type: "suggestion",

@@ -33,7 +33,7 @@ In your package's `tsconfig.json`, simply extend the appropriate configuration:
 
 Every package declares the same standard scripts. `bun run create` writes them for you, and the root `bun run typecheck` and `bun run lint` run them across the whole workspace:
 
-- `typecheck`: Runs `tsgo -b` using the shared configuration (the root `bun run typecheck` builds the whole project-reference graph).
+- `typecheck`: Runs `tsgo -b` using the shared configuration (the root `bun run typecheck` builds the whole project-reference graph). The graph also holds the root `scripts/` folder (CI guards, generators and repo-wide tests) through `scripts/tsconfig.json`, a leaf project that imports workspace source by relative path.
 - `lint`: Runs our standard code linting suite.
 - `lint:code`: Runs ESLint with predefined rules and strict error reporting.
 

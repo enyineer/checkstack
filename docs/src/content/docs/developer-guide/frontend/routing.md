@@ -206,4 +206,4 @@ bun run check:ia                    # every route has a valid IA placement
 bun run check:manage-capabilities   # gates of team-scopable surfaces match the backend
 ```
 
-`check:ia` reports unknown placements, parent cycles, duplicate and shadowed paths, invalid mounts, labels that are not sentence case, and `/config` paths outside the allowlist of interim management pages.
+`check:ia` reports unknown placements, parent cycles, duplicate and shadowed paths, invalid mounts, labels that are not sentence case, and every `/config` path.

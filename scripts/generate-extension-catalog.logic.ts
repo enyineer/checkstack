@@ -492,7 +492,7 @@ export function extractCatalog({
           problems.push({
             file: file.path,
             line,
-            message: `${name}: the id passed to ${call.expression.text}() must be a string literal or a const bound to one`,
+            message: `${name}: the id passed to ${declaration.initializer.expression.text}() must be a string literal or a const bound to one`,
           });
           continue;
         }

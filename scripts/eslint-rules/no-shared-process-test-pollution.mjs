@@ -47,6 +47,7 @@ function isAllowed(filename) {
   );
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noSharedProcessTestPollution = {
   meta: {
     type: "problem",

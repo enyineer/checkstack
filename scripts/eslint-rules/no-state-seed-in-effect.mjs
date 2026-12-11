@@ -139,6 +139,7 @@ function effectHookName(callee) {
   return null;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noStateSeedInEffect = {
   meta: {
     type: "problem",

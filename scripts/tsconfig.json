@@ -1,0 +1,12 @@
+{
+  "extends": "../core/tsconfig/backend.json",
+  "compilerOptions": {
+    "composite": false,
+    "rootDir": "..",
+    "noEmit": true,
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "tsBuildInfoFile": "${configDir}/.tsbuild/tsconfig.tsbuildinfo"
+  },
+  "include": ["."]
+}

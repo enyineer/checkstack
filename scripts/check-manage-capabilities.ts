@@ -125,7 +125,13 @@ async function main(): Promise<void> {
   }
 
   const gaps: PrintableGap[] = [
-    ...auditManageCapabilities({ plugins, teamScopableTypes: types }),
+    ...auditManageCapabilities({ plugins, teamScopableTypes: types }).map(
+      (gap) => ({
+        pluginId: gap.pluginId,
+        kind: "route-gate",
+        message: gap.message,
+      }),
+    ),
     ...auditSettingsCapabilities({
       pages: settingsPages,
       teamScopableTypes: types,
