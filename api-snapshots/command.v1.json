@@ -179,6 +179,44 @@
         "type": "array"
       }
     },
+    "getSettingsKeywords": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "keywords": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "pageId": {
+                  "type": "string"
+                },
+                "sectionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pageId",
+                "keywords"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keywords"
+        ],
+        "type": "object"
+      }
+    },
     "search": {
       "input": {
         "properties": {

@@ -296,6 +296,75 @@ export interface ResolvedSettingsPage extends SettingsPageDescriptor {
   sections: readonly SettingsSectionDescriptor[];
 }
 
+/**
+ * Search keywords a plugin adds to its settings page (or one section of it)
+ * at runtime, from data only the backend knows (e.g. the names of the secret
+ * stores registered on this instance). Static keywords stay on the
+ * descriptor; these are merged in by {@link applySettingsKeywords}.
+ */
+export const settingsKeywordContributionSchema = z.object({
+  pageId: z.string(),
+  /** The section the words describe; omitted for the page itself. */
+  sectionId: z.string().optional(),
+  keywords: z.array(z.string()),
+});
+export type SettingsKeywordContribution = z.infer<
+  typeof settingsKeywordContributionSchema
+>;
+
+function mergeKeywords({
+  own,
+  extra,
+}: {
+  own: readonly string[] | undefined;
+  extra: readonly string[];
+}): readonly string[] | undefined {
+  if (extra.length === 0) return own;
+  const merged = [...(own ?? [])];
+  const seen = new Set(merged.map((word) => word.toLowerCase()));
+  for (const word of extra) {
+    const key = word.trim().toLowerCase();
+    if (key === "" || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(word.trim());
+  }
+  return merged;
+}
+
+/**
+ * PURE: the pages with runtime keyword contributions merged into the page or
+ * section they name. A contribution for an unknown page or section is
+ * ignored; the pages are never mutated.
+ */
+export function applySettingsKeywords({
+  pages,
+  contributions,
+}: {
+  pages: readonly ResolvedSettingsPage[];
+  contributions: readonly SettingsKeywordContribution[];
+}): ResolvedSettingsPage[] {
+  if (contributions.length === 0) return [...pages];
+  return pages.map((page) => {
+    const forPage = contributions.filter((c) => c.pageId === page.id);
+    if (forPage.length === 0) return page;
+    return {
+      ...page,
+      keywords: mergeKeywords({
+        own: page.keywords,
+        extra: forPage.filter((c) => c.sectionId === undefined).flatMap((c) => c.keywords),
+      }),
+      sections: page.sections.map((section) => {
+        const extra = forPage
+          .filter((c) => c.sectionId === section.id)
+          .flatMap((c) => c.keywords);
+        return extra.length === 0
+          ? section
+          : { ...section, keywords: mergeKeywords({ own: section.keywords, extra }) };
+      }),
+    };
+  });
+}
+
 function byOrderThenLabel<T extends { order?: number; label: Text }>(
   a: T,
   b: T,

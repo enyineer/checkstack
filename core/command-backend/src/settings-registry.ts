@@ -1,4 +1,5 @@
 import {
+  applySettingsKeywords,
   buildSettingsRegistry,
   buildSettingsSearchIndex,
   filterVisibleSettings,
@@ -13,6 +14,7 @@ import {
   type SettingsGroup,
   type SettingsPageDescriptor,
   type GatePrincipal,
+  type SettingsKeywordContribution,
 } from "@checkstack/common";
 import type {
   FoundSettingsPage,
@@ -35,15 +37,33 @@ const sectionsByPlugin = new Map<
   readonly ContributedSettingsSection[]
 >();
 
+/**
+ * Runtime keyword providers by plugin. Each reads only state every pod builds
+ * identically at boot (e.g. the registered secret stores), so the merged
+ * keywords are the same on every pod.
+ */
+const keywordsByPlugin = new Map<
+  string,
+  () => readonly SettingsKeywordContribution[]
+>();
+
 export function registerSettings({
   pluginId,
   pages = [],
   sections = [],
+  keywords,
 }: {
   pluginId: string;
   pages?: readonly SettingsPageDescriptor[];
   sections?: readonly ContributedSettingsSection[];
+  /**
+   * Search keywords derived at runtime for this plugin's own pages or the
+   * sections it contributes. Read on every lookup, so a provider must be
+   * cheap and synchronous.
+   */
+  keywords?: () => readonly SettingsKeywordContribution[];
 }): void {
+  if (keywords) keywordsByPlugin.set(pluginId, keywords);
   for (const page of pages) {
     if (page.pluginId !== pluginId) {
       throw new Error(
@@ -65,19 +85,70 @@ export function registerSettings({
 export function unregisterSettingsByPluginId(pluginId: string): void {
   pagesByPlugin.delete(pluginId);
   sectionsByPlugin.delete(pluginId);
+  keywordsByPlugin.delete(pluginId);
 }
 
 export function clearSettingsRegistry(): void {
   pagesByPlugin.clear();
   sectionsByPlugin.clear();
+  keywordsByPlugin.clear();
 }
 
-/** Every registered page with contributed sections merged (orphans dropped). */
+/**
+ * PURE: the runtime keyword contributions a plugin may make - only for pages
+ * it owns or sections it contributes, so one plugin cannot make another
+ * plugin's settings match unrelated words.
+ */
+export function ownedKeywordContributions({
+  pluginId,
+  contributions,
+  pages,
+  sections,
+}: {
+  pluginId: string;
+  contributions: readonly SettingsKeywordContribution[];
+  pages: readonly SettingsPageDescriptor[];
+  sections: readonly ContributedSettingsSection[];
+}): SettingsKeywordContribution[] {
+  return contributions.filter((contribution) => {
+    const ownsPage = pages.some(
+      (page) => page.id === contribution.pageId && page.pluginId === pluginId,
+    );
+    if (ownsPage) return true;
+    return (
+      contribution.sectionId !== undefined &&
+      sections.some(
+        (section) =>
+          section.pluginId === pluginId &&
+          section.pageId === contribution.pageId &&
+          section.section.id === contribution.sectionId,
+      )
+    );
+  });
+}
+
+/** Every runtime keyword contribution, each limited to what its plugin owns. */
+export function getSettingsKeywordContributions(): SettingsKeywordContribution[] {
+  const pages = [...pagesByPlugin.values()].flat();
+  const sections = [...sectionsByPlugin.values()].flat();
+  return [...keywordsByPlugin.entries()].flatMap(([pluginId, provide]) =>
+    ownedKeywordContributions({ pluginId, contributions: provide(), pages, sections }),
+  );
+}
+
+/**
+ * Every registered page with contributed sections merged (orphans dropped)
+ * and the runtime keywords applied, so the palette and `findSettings` find a
+ * page by them.
+ */
 export function getResolvedSettingsPages(): ResolvedSettingsPage[] {
-  return buildSettingsRegistry({
-    pages: [...pagesByPlugin.values()].flat(),
-    sections: [...sectionsByPlugin.values()].flat(),
-  }).pages;
+  return applySettingsKeywords({
+    pages: buildSettingsRegistry({
+      pages: [...pagesByPlugin.values()].flat(),
+      sections: [...sectionsByPlugin.values()].flat(),
+    }).pages,
+    contributions: getSettingsKeywordContributions(),
+  });
 }
 
 /**
@@ -154,6 +225,30 @@ export function findVisibleSettings({
 }
 
 /** PURE: palette results (`type: "setting"`) for the visible pages. */
+/**
+ * PURE: the keyword contributions for pages and sections the caller may see
+ * (a section keyword only when that section is visible).
+ */
+export function visibleSettingsKeywords({
+  pages,
+  principal,
+  contributions,
+}: {
+  pages: readonly ResolvedSettingsPage[];
+  principal: GatePrincipal;
+  contributions: readonly SettingsKeywordContribution[];
+}): SettingsKeywordContribution[] {
+  const visible = filterVisibleSettings({ pages, principal });
+  return contributions.filter((contribution) => {
+    const page = visible.find((p) => p.id === contribution.pageId);
+    if (!page) return false;
+    return (
+      contribution.sectionId === undefined ||
+      page.sections.some((section) => section.id === contribution.sectionId)
+    );
+  });
+}
+
 export function settingsSearchResults({
   pages,
   principal,

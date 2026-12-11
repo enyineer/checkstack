@@ -7,6 +7,7 @@ import {
   type LucideIconName,
   type ContributedSettingsSection,
   type SettingsPageDescriptor,
+  type SettingsKeywordContribution,
 } from "@checkstack/common";
 import {
   registerSettings,
@@ -118,6 +119,13 @@ export interface RegisterSearchProviderOptions {
   settings?: {
     pages?: SettingsPageDescriptor[];
     sections?: ContributedSettingsSection[];
+    /**
+     * Search keywords only known at runtime (e.g. the names of the backends
+     * registered on this instance) for this plugin's own pages or the
+     * sections it contributes. Read on every settings lookup: keep it cheap
+     * and derived from state every pod builds the same way.
+     */
+    keywords?: () => readonly SettingsKeywordContribution[];
   };
 }
 
@@ -212,6 +220,7 @@ export function registerSearchProviderFor({
       pluginId: pluginMetadata.pluginId,
       pages: settings.pages,
       sections: settings.sections,
+      keywords: settings.keywords,
     });
   }
 

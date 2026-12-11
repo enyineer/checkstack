@@ -5,6 +5,7 @@ import type { InstanceAccess } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import type { ProcedureMetadata } from "./types";
 import {
+  applySettingsKeywords,
   buildSettingsRegistry,
   buildSettingsSearchIndex,
   defineSettingsPage,
@@ -439,5 +440,56 @@ describe("settingsFieldsFromSchema", () => {
       },
       { id: "retention.maxRows", label: "Max rows", keywords: ["Upper bound"] },
     ]);
+  });
+});
+
+describe("applySettingsKeywords", () => {
+  const page = defineSettingsPage({
+    pluginId: "secrets",
+    id: "secrets",
+    group: "organization",
+    label: "Secrets",
+    description: "Credentials",
+    icon: "KeyRound",
+    keywords: ["credentials"],
+    sections: [
+      { id: "list", label: "Secrets", gate: { signedIn: true } },
+      { id: "storage", label: "Storage", keywords: ["backend"], gate: { signedIn: true } },
+    ],
+  });
+  const [resolved] = buildSettingsRegistry({ pages: [page] }).pages;
+
+  it("merges page and section keywords without duplicates and leaves the input alone", () => {
+    const [merged] = applySettingsKeywords({
+      pages: [resolved],
+      contributions: [
+        { pageId: "secrets", keywords: ["Credentials", "store"] },
+        { pageId: "secrets", sectionId: "storage", keywords: ["vault", " Vault ", "HashiCorp Vault", ""] },
+        { pageId: "unknown", keywords: ["x"] },
+        { pageId: "secrets", sectionId: "unknown", keywords: ["y"] },
+      ],
+    });
+    expect(merged.keywords).toEqual(["credentials", "store"]);
+    expect(merged.sections.find((s) => s.id === "storage")?.keywords).toEqual([
+      "backend",
+      "vault",
+      "HashiCorp Vault",
+    ]);
+    expect(merged.sections.find((s) => s.id === "list")).toBe(resolved.sections[0]);
+    expect(resolved.sections[1].keywords).toEqual(["backend"]);
+  });
+
+  it("makes the section findable by a runtime keyword", () => {
+    const query = (pages: typeof resolved[]) =>
+      searchSettings({ index: buildSettingsSearchIndex({ pages }), query: "vault" }).map((h) => h.entry.path);
+    expect(query([resolved])).toEqual([]);
+    expect(
+      query(
+        applySettingsKeywords({
+          pages: [resolved],
+          contributions: [{ pageId: "secrets", sectionId: "storage", keywords: ["HashiCorp Vault"] }],
+        }),
+      )[0],
+    ).toBe("/settings/secrets/storage");
   });
 });

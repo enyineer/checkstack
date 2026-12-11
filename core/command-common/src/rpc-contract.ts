@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { proc, settingsGroupSchema } from "@checkstack/common";
+import {
+  proc,
+  settingsGroupSchema,
+  settingsKeywordContributionSchema,
+} from "@checkstack/common";
 
 // =============================================================================
 // SCHEMAS
@@ -159,6 +163,28 @@ export const commandContract = {
         .optional(),
     )
     .output(z.object({ pages: z.array(FoundSettingsPageSchema) })),
+
+  /**
+   * Search keywords plugins derive at runtime for the settings pages the
+   * caller can open (e.g. the secret stores registered on this instance), so
+   * the client-side "Search settings" box finds a page by them.
+   */
+  getSettingsKeywords: proc({
+    docs: {
+      summary: "List the runtime search keywords of the settings pages you can open",
+      description:
+        "Keywords only the backend knows (such as the names of the registered secret stores), keyed by settings page and section. Only pages the caller can open are included.",
+    },
+    ai: {
+      exclude:
+        "Settings-search plumbing for the UI. {{tool:command.findSettings}} already matches these keywords.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [],
+  }).output(
+    z.object({ keywords: z.array(settingsKeywordContributionSchema) }),
+  ),
 };
 
 export type CommandContract = typeof commandContract;
