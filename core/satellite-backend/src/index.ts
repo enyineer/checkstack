@@ -45,7 +45,6 @@ import {
 import { satelliteTriggers } from "./automations";
 import { buildSatelliteProblemDispatch, satelliteProblemReport } from "./problems";
 import { problemsExtensionPoint } from "@checkstack/problems-backend";
-import type { InferClient } from "@checkstack/common";
 import {
   NotificationApi,
   targetToRegistration,
@@ -89,25 +88,7 @@ export default createBackendPlugin({
     const checkBridge = new SatelliteCheckBridgeRegistryImpl();
     env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, () => checkBridge);
 
-    // ─── Problems: "Satellite offline" ────────────────────────────────────
-    // The heartbeat-lost edge reports `bad`, a reconnect reports `clear`; the
-    // problems platform owns the lifecycle (recovery time, flapping) and calls
-    // `notify` from its outbox for the messages that are due.
-    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const offlineProblems = env
-      .getExtensionPoint(problemsExtensionPoint)
-      .register(satelliteOfflineProblem, {
-        notify: async (context) => {
-          if (!problemNotifications) {
-            throw new Error("Notification client not ready yet; the outbox retries");
-          }
-          await problemNotifications.notifyFollowers(
-            buildSatelliteProblemDispatch({ context }),
-          );
-        },
-      });
     // Created once in init; reused by the WS handler + heartbeat monitor.
-
     env.registerInit({
       clients: { notification: NotificationApi, scriptPackages: ScriptPackagesApi },
       schema,
@@ -119,7 +100,28 @@ export default createBackendPlugin({
         wsRegistry: coreServices.wsRegistry,
         secrets: coreServices.secrets,
       },
-      init: async ({ logger, database, rpc, signalService, cacheManager }) => {
+      init: async ({
+        clients: { notification: notificationClient },
+        logger,
+        database,
+        rpc,
+        signalService,
+        cacheManager,
+      }) => {
+        // ─── Problems: "Satellite offline" ──────────────────────────────────
+        // The heartbeat-lost edge reports `bad`, a reconnect reports `clear`;
+        // the problems platform owns the lifecycle (recovery time, flapping)
+        // and calls `notify` from its outbox for the messages that are due.
+        // Registered in init: contributions are not allowed from register().
+        const offlineProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(satelliteOfflineProblem, {
+            notify: async (context) => {
+              await notificationClient.notifyFollowers(
+                buildSatelliteProblemDispatch({ context }),
+              );
+            },
+          });
         // Declare the followable satellite target and the connectivity alert
         // type: notifyFollowers rejects an alert type no plugin registered, so
         // without this every connected / offline notification is dropped.
@@ -213,7 +215,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Satellite Backend initialized.");
-        return { satelliteEntityHandle };
+        return { satelliteEntityHandle, offlineProblems };
       },
       afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
         initResult,
@@ -226,8 +228,7 @@ export default createBackendPlugin({
         emitHook,
       }) => {
         const { resolver: secretResolver } = secrets;
-        const { satelliteEntityHandle } = initResult;
-        problemNotifications = notificationClient;
+        const { satelliteEntityHandle, offlineProblems } = initResult;
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
