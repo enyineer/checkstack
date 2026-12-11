@@ -31,11 +31,11 @@ const BRACKET_PATTERN = /(?<![\w$])trigger\[(["'])eventId\1\]/g;
 function rewriteString(text: string): { value: string; count: number } {
   let count = 0;
   const value = text
-    .replace(DOT_PATTERN, () => {
+    .replaceAll(DOT_PATTERN, () => {
       count += 1;
       return CANONICAL_KEY;
     })
-    .replace(BRACKET_PATTERN, (_match, quote: string) => {
+    .replaceAll(BRACKET_PATTERN, (_match, quote: string) => {
       count += 1;
       return `trigger[${quote}event${quote}]`;
     });

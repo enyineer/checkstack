@@ -153,7 +153,7 @@ export function satellitePickerName({
   status?: "online" | "offline";
 }): string {
   const details = [region, status === "offline" ? "offline" : undefined].filter(
-    (part): part is string => Boolean(part),
+    (part): part is string => part !== undefined && part !== "",
   );
   return details.length > 0 ? `${name} (${details.join(", ")})` : name;
 }
