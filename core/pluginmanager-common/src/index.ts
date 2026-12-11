@@ -5,7 +5,6 @@ export { pluginmanagerCapabilities } from "./capabilities";
 export {
   pluginManagerContract,
   PluginManagerApi,
-  type PluginManagerContract,
 } from "./rpc-contract";
 // Re-export source types from `@checkstack/common` so consumers only need
 // one import for the contract + its inputs/outputs.

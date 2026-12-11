@@ -506,8 +506,6 @@ export const scriptPackagesContract = {
     ),
 };
 
-export type ScriptPackagesContract = typeof scriptPackagesContract;
-
 export const ScriptPackagesApi = createClientDefinition(
   scriptPackagesContract,
   pluginMetadata,

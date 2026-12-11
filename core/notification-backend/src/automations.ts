@@ -166,10 +166,6 @@ const notificationSendArtifactSchema = z.object({
   ),
 });
 
-export type NotificationSendArtifact = z.infer<
-  typeof notificationSendArtifactSchema
->;
-
 export const notificationSendArtifactType = defineArtifactType({
   id: "send_result",
   label: "Notification send result",

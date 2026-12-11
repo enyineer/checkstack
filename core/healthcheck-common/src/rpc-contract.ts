@@ -216,9 +216,6 @@ export const CollectorScriptTestInputSchema = z.object({
   runContext: CollectorTestRunContextSchema.optional(),
   timeoutMs: z.number().int().min(100).max(300_000).default(30_000),
 });
-export type CollectorScriptTestInputDto = z.infer<
-  typeof CollectorScriptTestInputSchema
->;
 
 export const CollectorScriptTestResultSchema = z.object({
   result: z.unknown().optional(),
@@ -229,9 +226,6 @@ export const CollectorScriptTestResultSchema = z.object({
   timedOut: z.boolean(),
   error: z.string().optional(),
 });
-export type CollectorScriptTestResultDto = z.infer<
-  typeof CollectorScriptTestResultSchema
->;
 
 /** Max systems one bulk read accepts. */
 export const MAX_BULK_SYSTEM_IDS = 1000;
@@ -1757,8 +1751,6 @@ export const healthCheckContract = {
       ),
     ),
 };
-// Export contract type
-export type HealthCheckContract = typeof healthCheckContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(HealthCheckApi);

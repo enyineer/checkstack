@@ -1089,5 +1089,3 @@ export const createCatalogRouter = ({
   });
 };
 
-
-export type CatalogRouter = ReturnType<typeof createCatalogRouter>;

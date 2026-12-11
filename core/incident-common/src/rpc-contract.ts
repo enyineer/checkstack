@@ -67,7 +67,6 @@ export const ListIncidentsInputSchema = PaginationInput.extend({
     .optional()
     .describe("Case-insensitive title search; also matches an INC-<n> reference."),
 });
-export type ListIncidentsInput = z.infer<typeof ListIncidentsInputSchema>;
 /** The filters of the list (everything except the page window). */
 export type ListIncidentsFilters = Omit<
   z.input<typeof ListIncidentsInputSchema>,
@@ -812,9 +811,6 @@ export const incidentContract = {
       }),
     ),
 };
-
-// Export contract type
-export type IncidentContract = typeof incidentContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(IncidentApi);

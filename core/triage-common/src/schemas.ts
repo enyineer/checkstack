@@ -143,7 +143,6 @@ export const TriageOwnerTeamSchema = z.object({
   id: z.string(),
   name: z.string(),
 });
-export type TriageOwnerTeam = z.infer<typeof TriageOwnerTeamSchema>;
 
 /** One system with at least one issue. */
 export const TriageGroupSchema = z.object({
@@ -328,7 +327,6 @@ export const GetMyTasksInputSchema = z
     environmentId: EnvironmentIdInput,
   })
   .optional();
-export type GetMyTasksInput = z.infer<typeof GetMyTasksInputSchema>;
 
 export const GetMyTasksOutputSchema = z.object({
   tasks: z.array(TriageTaskSchema),

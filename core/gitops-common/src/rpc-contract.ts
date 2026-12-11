@@ -422,7 +422,5 @@ export const gitopsContract = {
     .output(manifestValidationResultSchema),
 };
 
-export type GitOpsContract = typeof gitopsContract;
-
 /** Export client definition for type-safe forPlugin usage. */
 export const GitOpsApi = createClientDefinition(gitopsContract, pluginMetadata);

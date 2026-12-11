@@ -82,7 +82,6 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
 });
 
 export type SshConfig = z.infer<typeof sshConfigSchema>;
-export type SshConfigInput = z.input<typeof sshConfigSchema>;
 
 /**
  * Post-render validator for required connection fields. The stored values are

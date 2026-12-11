@@ -202,8 +202,6 @@ const aiAnalysisArtifactSchema = z.object({
   toolCalls: z.array(z.object({ tool: z.string(), ok: z.boolean() })),
 });
 
-export type AiAnalysisArtifact = z.infer<typeof aiAnalysisArtifactSchema>;
-
 export const aiAnalysisArtifactType = defineArtifactType({
   id: "analysis",
   label: "AI analysis",

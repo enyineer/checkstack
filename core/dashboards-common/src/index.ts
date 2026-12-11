@@ -3,7 +3,6 @@ export { dashboardsCapabilities } from "./capabilities";
 export {
   dashboardsContract,
   DashboardsApi,
-  type DashboardsContract,
 } from "./rpc-contract";
 export * from "./schemas";
 export * from "./plugin-metadata";

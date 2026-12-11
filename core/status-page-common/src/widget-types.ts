@@ -360,7 +360,6 @@ export type TextDto = z.infer<typeof TextDtoSchema>;
 export type HeadingDto = z.infer<typeof HeadingDtoSchema>;
 export type LinksDto = z.infer<typeof LinksDtoSchema>;
 export type ImageDto = z.infer<typeof ImageDtoSchema>;
-export type DividerDto = z.infer<typeof DividerDtoSchema>;
 
 // ===========================================================================
 // Catalogue: ids + metadata the builder lists

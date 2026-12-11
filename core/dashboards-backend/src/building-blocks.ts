@@ -27,10 +27,6 @@ export type DashboardWidgetBlock = DashboardWidgetSpec & {
   snapshot?: DashboardWidgetSnapshotReader;
 };
 
-export type DashboardBlockDefinition =
-  | DashboardDataSourceBlock<DataSourceQuery>
-  | DashboardWidgetBlock;
-
 /**
  * Lets plugins describe their dashboard building blocks to the backend, so AI
  * agents can discover them (`dashboards.getBuildingBlocks`) and drafted

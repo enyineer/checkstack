@@ -136,9 +136,6 @@ export type MetricStreamConfig = z.infer<typeof MetricStreamConfigSchema>;
 
 /** Partial config for updates: any subset of {@link MetricStreamConfigSchema}. */
 export const MetricStreamConfigInputSchema = MetricStreamConfigSchema.partial();
-export type MetricStreamConfigInput = z.infer<
-  typeof MetricStreamConfigInputSchema
->;
 
 /** Compile-time defaults, for callers that need the policy without parsing. */
 export const DEFAULT_METRIC_STREAM_CONFIG: MetricStreamConfig =
@@ -324,7 +321,6 @@ export type ListMetricNames = z.infer<typeof ListMetricNamesSchema>;
 export const ListMetricNamesResultSchema = z.object({
   names: z.array(MetricNameInfoSchema),
 });
-export type ListMetricNamesResult = z.infer<typeof ListMetricNamesResultSchema>;
 
 export const ListLabelKeysSchema = z.object({
   streamId: MetricStreamIdSchema,
@@ -336,7 +332,6 @@ export type ListLabelKeys = z.infer<typeof ListLabelKeysSchema>;
 export const ListLabelKeysResultSchema = z.object({
   keys: z.array(z.string()),
 });
-export type ListLabelKeysResult = z.infer<typeof ListLabelKeysResultSchema>;
 
 export const ListLabelValuesSchema = z.object({
   streamId: MetricStreamIdSchema,
@@ -351,7 +346,6 @@ export type ListLabelValues = z.infer<typeof ListLabelValuesSchema>;
 export const ListLabelValuesResultSchema = z.object({
   values: z.array(z.string()),
 });
-export type ListLabelValuesResult = z.infer<typeof ListLabelValuesResultSchema>;
 
 /** Compact metric-series summary for the metrics browser (bounded list). */
 export const ListMetricSeriesSchema = z.object({
@@ -364,9 +358,6 @@ export type ListMetricSeries = z.infer<typeof ListMetricSeriesSchema>;
 export const ListMetricSeriesResultSchema = z.object({
   series: z.array(MetricSeriesInfoSchema),
 });
-export type ListMetricSeriesResult = z.infer<
-  typeof ListMetricSeriesResultSchema
->;
 
 // =============================================================================
 // BUCKETS (windowed aggregates for charts + the collector read path)

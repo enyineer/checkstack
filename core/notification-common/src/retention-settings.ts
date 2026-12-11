@@ -20,7 +20,6 @@ export const RetentionSettingsSchema = z.object({
     .default(30)
     .describe("Number of days to retain notifications before purging"),
 });
-export type RetentionSettings = z.infer<typeof RetentionSettingsSchema>;
 
 export const retentionSettings = defineSettings({
   id: "notification.retention",

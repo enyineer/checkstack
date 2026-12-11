@@ -401,8 +401,6 @@ export function createIntegrationRouter(deps: RouterDeps) {
   }
 }
 
-export type IntegrationRouter = ReturnType<typeof createIntegrationRouter>;
-
 /**
  * Collect every string leaf in a JSON-like value into `out`. Used to build
  * a per-call secret mask set from a resolved/submitted connection config so

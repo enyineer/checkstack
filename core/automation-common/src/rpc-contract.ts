@@ -869,8 +869,6 @@ export const automationContract = {
   ...runRetentionSettings.procedures,
 };
 
-export type AutomationContract = typeof automationContract;
-
 /**
  * Client definition for typed `rpcApi.forPlugin(AutomationApi)` calls
  * from the frontend.

@@ -24,8 +24,6 @@ export const SCOPE_BUNDLE = {
   write: "checkstack:write",
 } as const;
 
-export type ScopeBundle = (typeof SCOPE_BUNDLE)[keyof typeof SCOPE_BUNDLE];
-
 /** The admin wildcard rule (mirrors `enrichUser`'s admin -> `["*"]`). */
 const ADMIN_WILDCARD = "*";
 

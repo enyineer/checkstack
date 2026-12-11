@@ -104,8 +104,6 @@ export const AssertionCountsSchema = z.object({
   failCount: z.number().int().min(0),
 });
 
-export type AssertionCounts = z.infer<typeof AssertionCountsSchema>;
-
 /**
  * Per-bucket assertion stats: collector entry uuid -> assertion key ->
  * counts. Stored under `aggregatedResult[ASSERTIONS_AGG_KEY]`.

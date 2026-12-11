@@ -83,7 +83,6 @@ export const BurnRateThresholdsSchema = z.object({
     })
     .default(5),
 });
-export type BurnRateThresholds = z.infer<typeof BurnRateThresholdsSchema>;
 
 // =============================================================================
 // CORE ENTITIES
@@ -193,7 +192,6 @@ export const SloAttributionEntrySchema = z.object({
   systemName: z.string().optional(),
   minutes: z.number(),
 });
-export type SloAttributionEntry = z.infer<typeof SloAttributionEntrySchema>;
 
 /**
  * Computed SLO status for display, aggregated from downtime events.

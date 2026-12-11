@@ -551,7 +551,6 @@ export type StreamOverview = z.infer<typeof StreamOverviewSchema>;
 export const GetStreamOverviewSchema = z.object({
   streamId: TraceStreamIdSchema,
 });
-export type GetStreamOverview = z.infer<typeof GetStreamOverviewSchema>;
 
 // =============================================================================
 // STREAM SUMMARIES (batch row data for the streams list page)

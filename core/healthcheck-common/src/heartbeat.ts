@@ -74,6 +74,3 @@ export const GetBulkSystemHeartbeatOutputSchema = z.object({
   /** Per system id: exactly `buckets` buckets, oldest first. */
   heartbeats: z.record(z.string(), z.array(HeartbeatBucketSchema)),
 });
-export type GetBulkSystemHeartbeatOutput = z.infer<
-  typeof GetBulkSystemHeartbeatOutputSchema
->;

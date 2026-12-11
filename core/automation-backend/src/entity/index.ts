@@ -22,7 +22,6 @@ export { defineEntityType, parseEntityChange } from "./entity-type";
 export { entityChangeRegistration } from "./entity-change-registration";
 export type {
   EntityChangeOf,
-  EntityStateOf,
   EntityType,
   ParsedEntityChange,
 } from "./entity-type";

@@ -308,7 +308,3 @@ export function createScriptPackagesRouter({
     }),
   });
 }
-
-export type ScriptPackagesRouter = ReturnType<
-  typeof createScriptPackagesRouter
->;

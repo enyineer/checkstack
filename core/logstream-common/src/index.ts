@@ -47,7 +47,6 @@ export * from "./health-resolvers";
 export {
   logstreamContract,
   LogstreamApi,
-  type LogstreamContract,
 } from "./rpc-contract";
 
 // Pure ingest parsing / normalization (shared by the backend ingest area and

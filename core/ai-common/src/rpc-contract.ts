@@ -90,7 +90,6 @@ export const AiMemorySchema = z.object({
   alwaysInject: z.boolean(),
   savedAt: z.coerce.date(),
 });
-export type AiMemory = z.infer<typeof AiMemorySchema>;
 
 /** A persisted chat message (Phase 4). */
 export const AiMessageSchema = z.object({
@@ -480,8 +479,6 @@ export const aiContract = {
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 };
-
-export type AiContract = typeof aiContract;
 
 /**
  * Client definition for typed cross-plugin / frontend access to the AI

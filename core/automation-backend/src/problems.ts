@@ -244,7 +244,6 @@ export const closeProblemConfigSchema = z.object({
       "Minutes it must stay fine before it closes (0: close now). Opening it again in that time continues the same problem silently.",
     ),
 });
-export type CloseProblemConfig = z.infer<typeof closeProblemConfigSchema>;
 
 /** The `problem` artifact: what later steps and other automations reference. */
 export const problemArtifactSchema = z.object({

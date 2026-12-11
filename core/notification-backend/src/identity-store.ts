@@ -3,7 +3,6 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 
 export type IdentityRow = typeof schema.notificationPersonalIdentities.$inferSelect;
-export type IdentitySourceValue = IdentityRow["source"];
 
 /**
  * Postgres access for personal identities and in-flight sign-ins. Everything

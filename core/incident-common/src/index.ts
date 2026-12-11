@@ -11,10 +11,8 @@ export {
   IncidentApi,
   SystemHealthOverrideSchema,
   ListIncidentsInputSchema,
-  type ListIncidentsInput,
   type ListIncidentsFilters,
   type SystemHealthOverride,
-  type IncidentContract,
 } from "./rpc-contract";
 export {
   INCIDENT_SEVERITIES,
@@ -44,8 +42,6 @@ export {
   BulkResolveIncidentsInputSchema,
   LinkIncidentProblemsInputSchema,
   UnlinkIncidentProblemInputSchema,
-  type LinkIncidentProblemsInput,
-  type UnlinkIncidentProblemInput,
   type IncidentStatus,
   type IncidentSeverity,
   type Incident,
@@ -60,11 +56,7 @@ export {
   type UpdateIncidentInput,
   type AddIncidentUpdateInput,
   type EditIncidentUpdateInput,
-  type DeleteIncidentUpdateInput,
-  type BulkIncidentActionStatus,
   type BulkIncidentActionResult,
-  type BulkIncidentIdsInput,
-  type BulkResolveIncidentsInput,
 } from "./schemas";
 export {
   incidentLifecycleChangedHook,

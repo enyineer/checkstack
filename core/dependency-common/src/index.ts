@@ -3,7 +3,6 @@ export * from "./access";
 export {
   dependencyContract,
   DependencyApi,
-  type DependencyContract,
 } from "./rpc-contract";
 export {
   ImpactTypeSchema,
@@ -22,7 +21,6 @@ export {
   type DerivedState,
   type HealthCheckRule,
   type Dependency,
-  type AffectedUpstream,
   type DependencyWarning,
   type CreateDependencyInput,
   type UpdateDependencyInput,

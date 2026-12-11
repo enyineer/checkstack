@@ -211,7 +211,6 @@ export const CreateWallLinkInputSchema = z
       ctx.addIssue({ code: "custom", path: ["scope"], message });
     }
   });
-export type CreateWallLinkInput = z.infer<typeof CreateWallLinkInputSchema>;
 
 export const CreateWallLinkOutputSchema = z.object({
   /** The token for the URL fragment. Shown once; it cannot be retrieved again. */
@@ -262,7 +261,6 @@ export const WallLinkSystemOptionSchema = z.object({
   id: z.string(),
   name: z.string(),
 });
-export type WallLinkSystemOption = z.infer<typeof WallLinkSystemOptionSchema>;
 
 /** Search and page through the systems the caller may put on a wall link. */
 export const SearchWallLinkSystemsInputSchema = z.object({
@@ -288,9 +286,6 @@ export const SearchWallLinkSystemsInputSchema = z.object({
     .default(0)
     .describe("How many matching systems to skip."),
 });
-export type SearchWallLinkSystemsInput = z.infer<
-  typeof SearchWallLinkSystemsInputSchema
->;
 
 export const SearchWallLinkSystemsOutputSchema = z.object({
   systems: z.array(WallLinkSystemOptionSchema),

@@ -324,7 +324,6 @@ dashboardRegistration.linksChanged();
 export {
   dashboardBlockExtensionPoint,
   type DashboardBlockExtensionPoint,
-  type DashboardBlockDefinition,
   type DashboardDataSourceBlock,
   type DashboardWidgetBlock,
 } from "./building-blocks";

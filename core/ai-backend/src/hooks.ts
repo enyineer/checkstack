@@ -11,7 +11,6 @@ export const AiToolCalledStatusSchema = z.enum([
   "executed",
   "failed",
 ]);
-export type AiToolCalledStatus = z.infer<typeof AiToolCalledStatusSchema>;
 
 /**
  * Payload for the {@link aiHooks.toolCalled} event.
@@ -29,7 +28,6 @@ export const AiToolCalledPayloadSchema = z.object({
   effect: AiToolEffectSchema,
   status: AiToolCalledStatusSchema,
 });
-export type AiToolCalledPayload = z.infer<typeof AiToolCalledPayloadSchema>;
 
 /**
  * AI platform hooks. Emitted on the shared event bus so subscribers on every

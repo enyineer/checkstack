@@ -245,9 +245,6 @@ export const DeleteMaintenanceUpdateInputSchema = z.object({
   id: ResourceIdSchema,
   maintenanceId: ResourceIdSchema,
 });
-export type DeleteMaintenanceUpdateInput = z.infer<
-  typeof DeleteMaintenanceUpdateInputSchema
->;
 
 /**
  * Per-id outcome of a bulk maintenance action (mass delete / mass complete).
@@ -268,9 +265,6 @@ export const BulkMaintenanceActionStatusEnum = z.enum([
   "forbidden",
   "error",
 ]);
-export type BulkMaintenanceActionStatus = z.infer<
-  typeof BulkMaintenanceActionStatusEnum
->;
 
 export const BulkMaintenanceActionResultSchema = z.object({
   id: z.string(),
@@ -284,15 +278,9 @@ export type BulkMaintenanceActionResult = z.infer<
 export const BulkMaintenanceIdsInputSchema = z.object({
   ids: z.array(ResourceIdSchema).min(1, "At least one maintenance is required").max(200),
 });
-export type BulkMaintenanceIdsInput = z.infer<
-  typeof BulkMaintenanceIdsInputSchema
->;
 
 /** Input for bulk close: maintenance ids plus an optional shared message. */
 export const BulkCloseMaintenancesInputSchema = z.object({
   ids: z.array(ResourceIdSchema).min(1, "At least one maintenance is required").max(200),
   message: z.string().max(10_000).optional(),
 });
-export type BulkCloseMaintenancesInput = z.infer<
-  typeof BulkCloseMaintenancesInputSchema
->;

@@ -77,5 +77,3 @@ export const secretEnvMappingSchema = z.record(
   envNameSchema,
   secretEnvValueSchema,
 );
-
-export type SecretEnvMapping = z.infer<typeof secretEnvMappingSchema>;

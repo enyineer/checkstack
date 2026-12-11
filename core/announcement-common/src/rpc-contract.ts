@@ -174,9 +174,6 @@ export const announcementContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-// Export contract type
-export type AnnouncementContract = typeof announcementContract;
-
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(AnnouncementApi);
 export const AnnouncementApi = createClientDefinition(

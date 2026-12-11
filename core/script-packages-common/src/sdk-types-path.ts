@@ -35,8 +35,6 @@ export const SdkTypesResponseSchema = z.object({
   ),
 });
 
-export type SdkTypesResponse = z.infer<typeof SdkTypesResponseSchema>;
-
 /**
  * Build the plugin-relative request path for a release version. Pure; used by
  * the frontend resolver. The version is percent-encoded so any unusual

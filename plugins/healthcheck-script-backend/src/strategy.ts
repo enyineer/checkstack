@@ -43,7 +43,6 @@ import { extractErrorMessage } from "@checkstack/common";
 export const scriptConfigSchema = baseStrategyConfigSchema.extend({});
 
 export type ScriptConfig = z.infer<typeof scriptConfigSchema>;
-export type ScriptConfigInput = z.input<typeof scriptConfigSchema>;
 
 // The migrate input is `unknown` per the versioning chain, so narrowing is
 // done with `typeof`/`in` guards (no casts).

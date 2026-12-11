@@ -41,10 +41,6 @@ export function defineEntityType<TShape extends z.ZodRawShape>({
   return { kind, state };
 }
 
-/** The state type an entity type (or handle) carries. */
-export type EntityStateOf<TEntity> =
-  TEntity extends EntityType<infer TState> ? TState : never;
-
 /**
  * An entity change whose `prev` / `next` are typed (and were validated) as the
  * entity's state. What typed entity triggers and outcomes receive.

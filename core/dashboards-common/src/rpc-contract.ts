@@ -328,8 +328,6 @@ export const dashboardsContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-export type DashboardsContract = typeof dashboardsContract;
-
 export const DashboardsApi = createClientDefinition(
   dashboardsContract,
   pluginMetadata,

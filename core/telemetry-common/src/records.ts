@@ -70,11 +70,9 @@ export type NormalizedLogRecord = z.infer<typeof NormalizedLogRecordSchema>;
  */
 export const TELEMETRY_METRIC_TYPES = ["gauge", "counter"] as const;
 export const TelemetryMetricTypeSchema = z.enum(TELEMETRY_METRIC_TYPES);
-export type TelemetryMetricType = z.infer<typeof TelemetryMetricTypeSchema>;
 
 export const TELEMETRY_COUNTER_KINDS = ["cumulative", "delta"] as const;
 export const TelemetryCounterKindSchema = z.enum(TELEMETRY_COUNTER_KINDS);
-export type TelemetryCounterKind = z.infer<typeof TelemetryCounterKindSchema>;
 
 /** One normalized scalar metric sample. */
 /** Max exemplars carried per metric point (OTLP allows many; a handful is

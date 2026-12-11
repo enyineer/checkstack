@@ -97,7 +97,6 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
 });
 
 export type PostgresConfig = z.infer<typeof postgresConfigSchema>;
-export type PostgresConfigInput = z.input<typeof postgresConfigSchema>;
 
 /**
  * Post-render validator for required connection fields. The stored values are

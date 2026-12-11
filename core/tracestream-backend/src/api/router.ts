@@ -219,5 +219,3 @@ export function createTracestreamRouter({
     ),
   });
 }
-
-export type TracestreamRouter = ReturnType<typeof createTracestreamRouter>;

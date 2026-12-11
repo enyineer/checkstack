@@ -64,7 +64,6 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
 });
 
 export type RconConfig = z.infer<typeof rconConfigSchema>;
-export type RconConfigInput = z.input<typeof rconConfigSchema>;
 
 /**
  * Post-render validator for the required `host`. The stored value is a plain

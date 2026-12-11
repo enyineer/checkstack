@@ -358,7 +358,6 @@ export default createBackendPlugin({
           toolExt.register(tool);
         }
 
-
         // Register the OpenAI-compatible integration provider so it appears in
         // the generic Connections settings UI (DynamicForm-driven). Done at
         // init so `integrationProviderExtensionPoint` is resolvable.
@@ -732,7 +731,7 @@ export {
 // automation-backend), registered via aiToolExtensionPoint.
 // The capability-summary + field-diff helpers now live in @checkstack/ai-common
 // (pure, shareable). Import them from there.
-export { aiHooks, type AiToolCalledPayload } from "./hooks";
+export { aiHooks } from "./hooks";
 export {
   aiToolCalls,
   aiConversations,

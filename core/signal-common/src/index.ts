@@ -174,21 +174,9 @@ export interface SignalMessage<T = unknown> {
 // CHANNEL TYPES
 // =============================================================================
 
-/**
- * Signal channels determine who receives the signal.
- */
-export type SignalChannel =
-  | { type: "broadcast" }
-  | { type: "user"; userId: string };
-
 // =============================================================================
 // WEBSOCKET PROTOCOL MESSAGES
 // =============================================================================
-
-/**
- * Messages sent from client to server over WebSocket.
- */
-export type ClientToServerMessage = { type: "ping" };
 
 /**
  * Messages sent from server to client over WebSocket.

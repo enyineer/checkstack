@@ -249,10 +249,6 @@ async function isRegistrationAllowed(
   return allowRegistration;
 }
 
-export interface AuthStrategyInfo {
-  id: string;
-}
-
 /**
  * Generate a cryptographically secure 32-character secret for API applications.
  */
@@ -4210,5 +4206,3 @@ export const createAuthRouter = (
     setOwner,
   });
 };
-
-export type AuthRouter = ReturnType<typeof createAuthRouter>;

@@ -87,5 +87,3 @@ export function createTelemetryRouter({
     ),
   });
 }
-
-export type TelemetryRouter = ReturnType<typeof createTelemetryRouter>;

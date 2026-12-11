@@ -639,8 +639,6 @@ export const logstreamContract = {
     .output(StreamOverviewSchema),
 };
 
-export type LogstreamContract = typeof logstreamContract;
-
 /**
  * Client definition for type-safe usage.
  * Frontend: `const client = usePluginClient(LogstreamApi);`

@@ -387,5 +387,3 @@ export const createCommandRouter = ({
     getSettingsKeywords,
   });
 };
-
-export type CommandRouter = ReturnType<typeof createCommandRouter>;

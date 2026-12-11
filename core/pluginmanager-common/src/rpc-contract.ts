@@ -193,8 +193,6 @@ export const pluginManagerContract = {
     .output(z.object({ events: z.array(installEventSchema) })),
 };
 
-export type PluginManagerContract = typeof pluginManagerContract;
-
 export const PluginManagerApi = createClientDefinition(
   pluginManagerContract,
   pluginMetadata,

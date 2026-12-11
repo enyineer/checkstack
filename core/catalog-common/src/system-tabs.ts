@@ -63,7 +63,6 @@ export const SystemTabIds = {
   automations: "automations",
   settings: "settings",
 } as const;
-export type WellKnownSystemTabId = (typeof SystemTabIds)[keyof typeof SystemTabIds];
 
 /** Input of a tab's (or section's) state hook. */
 export interface SystemTabStateInput {

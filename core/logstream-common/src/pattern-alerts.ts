@@ -22,7 +22,6 @@ export const ListPatternAlertsSchema = z.object({
   streamId: LogStreamIdSchema,
   patternId: LogPatternIdSchema,
 });
-export type ListPatternAlertsInput = z.infer<typeof ListPatternAlertsSchema>;
 
 /** One existing alert (a health check) on a pattern. */
 export const PatternAlertSchema = z.object({
@@ -35,9 +34,6 @@ export type PatternAlert = z.infer<typeof PatternAlertSchema>;
 export const ListPatternAlertsResultSchema = z.object({
   alerts: z.array(PatternAlertSchema),
 });
-export type ListPatternAlertsResult = z.infer<
-  typeof ListPatternAlertsResultSchema
->;
 
 /** The slice of a health-check configuration the lookup reads. */
 export interface PatternAlertCandidate {

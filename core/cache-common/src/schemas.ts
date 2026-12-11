@@ -21,8 +21,6 @@ export const CacheConfigurationDtoSchema = z.object({
   config: z.record(z.string(), z.unknown()),
 });
 
-export type CacheConfigurationDto = z.infer<typeof CacheConfigurationDtoSchema>;
-
 /**
  * Schema for updating cache configuration
  */
@@ -37,16 +35,11 @@ export const UpdateCacheConfigurationSchema = z.object({
     .describe("Plugin-specific configuration, shaped by the plugin's config schema."),
 });
 
-export type UpdateCacheConfiguration = z.infer<
-  typeof UpdateCacheConfigurationSchema
->;
-
 /**
  * Scope of a cache stats response: `"instance"` if the figures reflect just
  * the local process, `"cluster"` if they're shared across the deployment.
  */
 export const CacheStatsScopeSchema = z.enum(["instance", "cluster"]);
-export type CacheStatsScope = z.infer<typeof CacheStatsScopeSchema>;
 
 /**
  * Runtime stats DTO for the Infrastructure UI.
@@ -96,10 +89,6 @@ export const ListCacheEntriesInputSchema = z.object({
     .describe("Order entries by byte size or by creation time."),
 });
 
-export type ListCacheEntriesInput = z.infer<
-  typeof ListCacheEntriesInputSchema
->;
-
 /**
  * Response DTO for `listEntries`. `supported` is `false` when the active
  * cache backend doesn't implement entry enumeration; the UI shows a
@@ -114,7 +103,3 @@ export const ListCacheEntriesResultSchema = z.object({
   total: z.number().int().nonnegative().nullable(),
   hasMore: z.boolean(),
 });
-
-export type ListCacheEntriesResult = z.infer<
-  typeof ListCacheEntriesResultSchema
->;

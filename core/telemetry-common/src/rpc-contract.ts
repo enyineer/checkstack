@@ -302,9 +302,6 @@ export const telemetryContract = {
     .output(TestSourceConfigResultSchema),
 };
 
-// Export contract type
-export type TelemetryContract = typeof telemetryContract;
-
 // Client definition for type-safe usePluginClient / rpcClient.forPlugin usage.
 export const TelemetryApi = createClientDefinition(
   telemetryContract,

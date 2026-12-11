@@ -128,7 +128,6 @@ export const CreateTeamChannelInputSchema = z.object({
   name: z.string().trim().min(1).max(100).describe("Name shown in the team's channel list, e.g. #payments-alerts."),
   address: AddressInputSchema,
 });
-export type CreateTeamChannelInput = z.infer<typeof CreateTeamChannelInputSchema>;
 
 /** Outcome of sending a verification code to a team channel. */
 export const TeamChannelCodeResultSchema = z.discriminatedUnion("status", [

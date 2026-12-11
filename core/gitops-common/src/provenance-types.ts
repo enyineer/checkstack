@@ -5,7 +5,6 @@ export type ProvenanceStatus = z.infer<typeof provenanceStatusSchema>;
 
 export const DELETION_POLICIES = ["orphan", "auto"] as const;
 export const deletionPolicySchema = z.enum(DELETION_POLICIES);
-export type DeletionPolicy = z.infer<typeof deletionPolicySchema>;
 
 export const provenanceSchema = z.object({
   id: z.string().max(255).describe("Provenance entry id."),

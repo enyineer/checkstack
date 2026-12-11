@@ -3386,9 +3386,6 @@ export const authContract = {
     .output(z.object({ firstUse: z.boolean() })),
 };
 
-// Export contract type
-export type AuthContract = typeof authContract;
-
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(AuthApi);
 export const AuthApi = createClientDefinition(authContract, pluginMetadata);

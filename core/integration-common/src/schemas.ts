@@ -98,7 +98,6 @@ export const ConnectionSummarySchema = z.object({
   providerId: z.string(),
   name: z.string(),
 });
-export type ConnectionSummary = z.infer<typeof ConnectionSummarySchema>;
 
 /**
  * The integration providers, whose connection config a contract carries
@@ -126,7 +125,6 @@ export const CreateConnectionInputSchema = z.object({
     "Provider-specific connection config, validated against the provider's connection schema.",
   ),
 });
-export type CreateConnectionInput = z.infer<typeof CreateConnectionInputSchema>;
 
 /** Input for updating a provider connection */
 export const UpdateConnectionInputSchema = z.object({
@@ -145,7 +143,6 @@ export const UpdateConnectionInputSchema = z.object({
       ),
   }),
 });
-export type UpdateConnectionInput = z.infer<typeof UpdateConnectionInputSchema>;
 
 /** Input for getting connection options (cascading dropdowns) */
 export const GetConnectionOptionsInputSchema = z.object({

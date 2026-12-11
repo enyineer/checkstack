@@ -156,6 +156,3 @@ export const extensionPointListingSchema = z.object({
     .max(1000)
     .describe("Every plugin that contributed, with what it registered."),
 });
-export type ExtensionPointListingDto = z.infer<
-  typeof extensionPointListingSchema
->;

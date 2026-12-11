@@ -95,5 +95,3 @@ export const CreateSatelliteSchema = z.object({
     "How long without a heartbeat before the satellite counts as offline (milliseconds).",
   ),
 });
-
-export type CreateSatellite = z.infer<typeof CreateSatelliteSchema>;

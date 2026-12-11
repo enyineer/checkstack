@@ -293,7 +293,6 @@ export type TelemetryPullBatchEntry = z.infer<
 
 /** `telemetry_batch` payload for kind "telemetry-pull". */
 export const TelemetryPullBatchSchema = z.array(TelemetryPullBatchEntrySchema);
-export type TelemetryPullBatch = z.infer<typeof TelemetryPullBatchSchema>;
 
 // =============================================================================
 // capability_status payload (agent -> core)
@@ -309,9 +308,6 @@ export const TelemetryPullStatusEntrySchema = z.object({
   lastError: z.string().nullable().optional(),
   consecutiveFailures: z.number().int().min(0),
 });
-export type TelemetryPullStatusEntry = z.infer<
-  typeof TelemetryPullStatusEntrySchema
->;
 
 export const TelemetryPullStatusSchema = z.array(
   TelemetryPullStatusEntrySchema,

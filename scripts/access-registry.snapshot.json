@@ -32,8 +32,6 @@
     "catalog.group.read",
     "catalog.system.manage",
     "catalog.system.read",
-    "catalog.view.manage",
-    "catalog.view.read",
     "dashboards.dashboard.manage",
     "dashboards.dashboard.read",
     "dashboards.home.manage",

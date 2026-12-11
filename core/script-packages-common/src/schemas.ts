@@ -59,7 +59,6 @@ export const SearchPackagesInputSchema = z.object({
     .max(214)
     .describe("Partial package name to search the registry for."),
 });
-export type SearchPackagesInput = z.infer<typeof SearchPackagesInputSchema>;
 
 /**
  * One live search hit. `version` is relaxed to a plain string in the OUTPUT
@@ -77,24 +76,17 @@ export type PackageSearchHit = z.infer<typeof PackageSearchHitSchema>;
 export const SearchPackagesOutputSchema = z.object({
   items: z.array(PackageSearchHitSchema),
 });
-export type SearchPackagesOutput = z.infer<typeof SearchPackagesOutputSchema>;
 
 /** Input for `getPackageVersions`: an exact (optionally scoped) package name. */
 export const GetPackageVersionsInputSchema = z.object({
   name: PackageNameSchema.describe("Exact (optionally scoped) package name."),
 });
-export type GetPackageVersionsInput = z.infer<
-  typeof GetPackageVersionsInputSchema
->;
 
 /** Versions newest-first plus dist-tags (e.g. `latest`). Versions relaxed. */
 export const GetPackageVersionsOutputSchema = z.object({
   versions: z.array(z.string()),
   distTags: z.record(z.string(), z.string()).optional(),
 });
-export type GetPackageVersionsOutput = z.infer<
-  typeof GetPackageVersionsOutputSchema
->;
 
 // ─── Registry config ─────────────────────────────────────────────────────
 
@@ -106,7 +98,6 @@ export const ScopedRegistrySchema = z.object({
     .regex(/^@[a-z0-9-~][a-z0-9-._~]*$/, "Scope must look like @acme"),
   registryUrl: z.string().max(2000).url(),
 });
-export type ScopedRegistry = z.infer<typeof ScopedRegistrySchema>;
 
 /**
  * Registry configuration rendered to `.npmrc` at install time. The auth
@@ -153,9 +144,6 @@ export const SetRegistryConfigInputSchema = z.object({
     .optional()
     .describe("Registry auth token, write-only. Empty string clears it."),
 });
-export type SetRegistryConfigInput = z.infer<
-  typeof SetRegistryConfigInputSchema
->;
 
 // ─── Lockfile manifest ─────────────────────────────────────────────────────
 
@@ -257,7 +245,6 @@ export const PackageTypeFileSchema = z.object({
   /** Verbatim file content. */
   content: z.string(),
 });
-export type PackageTypeFile = z.infer<typeof PackageTypeFileSchema>;
 
 /**
  * The declaration-file closure for ONE requested specifier, resolved against
@@ -449,7 +436,6 @@ export const AuditReportSchema = z.object({
   state: AuditStateSchema,
   advisories: z.array(AuditAdvisorySchema),
 });
-export type AuditReport = z.infer<typeof AuditReportSchema>;
 
 /**
  * Result of triggering an on-demand audit. `ran: false` with a `reason`

@@ -24,7 +24,6 @@ export * from "./signals";
 // satellite-side scheduler; browser-safe pure zod + converters)
 export * from "./satellite/pull-capability";
 
-
 // Built-in derive source type ids (shared by the platform backend registration
 // and the source descriptors)
 export * from "./derive-types";
@@ -36,7 +35,6 @@ export * from "./system-links";
 export {
   telemetryContract,
   TelemetryApi,
-  type TelemetryContract,
 } from "./rpc-contract";
 export * from "./status-kind";
 

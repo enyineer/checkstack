@@ -373,7 +373,6 @@ export const TestSourceConfigInlineSchema = z.object({
     .record(z.string(), z.unknown())
     .describe("The candidate configuration to test (the source type's configSchema)."),
 });
-export type TestSourceConfigInline = z.infer<typeof TestSourceConfigInlineSchema>;
 
 /**
  * Secret-reuse "test connection" input: dry-runs an EXISTING source, filling
@@ -386,7 +385,6 @@ export const TestExistingSourceSchema = TestSourceConfigInlineSchema.extend({
     "Id of the existing source whose stored secrets fill omitted secret keys. Find it with the list sources tool.",
   ),
 });
-export type TestExistingSource = z.infer<typeof TestExistingSourceSchema>;
 
 export const TestSourceConfigResultSchema = z.object({
   /** False when the type has no pull seam (webhook/listener types). */

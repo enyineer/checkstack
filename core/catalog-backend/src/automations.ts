@@ -168,8 +168,6 @@ const systemRecordArtifactSchema = z.object({
   metadata: z.record(z.string(), z.unknown()),
 });
 
-export type SystemRecordArtifact = z.infer<typeof systemRecordArtifactSchema>;
-
 export const systemRecordArtifactType = defineArtifactType({
   id: "system_record",
   label: "System record",

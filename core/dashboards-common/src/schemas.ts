@@ -264,7 +264,6 @@ export const SetHomePinsInputSchema = z.object({
       "Ids of the dashboards to pin, in the order Home shows them. Replaces the whole list; an empty list pins nothing.",
     ),
 });
-export type SetHomePinsInput = z.infer<typeof SetHomePinsInputSchema>;
 
 // =============================================================================
 // WIDGET PANELS
@@ -288,4 +287,3 @@ export const WidgetPanelOptionsSchema = z.object({
    */
   height: z.enum(["auto", "fixed"]).default("auto"),
 });
-export type WidgetPanelOptions = z.infer<typeof WidgetPanelOptionsSchema>;

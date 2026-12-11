@@ -247,14 +247,12 @@ export const LinkIncidentProblemsInputSchema = z.object({
     .max(20)
     .describe("Problem ids to link (from the problems read tools)."),
 });
-export type LinkIncidentProblemsInput = z.infer<typeof LinkIncidentProblemsInputSchema>;
 
 /** Remove the link between an incident and one problem. */
 export const UnlinkIncidentProblemInputSchema = z.object({
   incidentId: ResourceIdSchema,
   problemId: ResourceIdSchema,
 });
-export type UnlinkIncidentProblemInput = z.infer<typeof UnlinkIncidentProblemInputSchema>;
 
 export const UpdateIncidentInputSchema = z.object({
   id: ResourceIdSchema,
@@ -313,9 +311,6 @@ export const DeleteIncidentUpdateInputSchema = z.object({
   id: ResourceIdSchema,
   incidentId: ResourceIdSchema,
 });
-export type DeleteIncidentUpdateInput = z.infer<
-  typeof DeleteIncidentUpdateInputSchema
->;
 
 /**
  * Per-id outcome of a bulk incident action (mass delete / mass resolve).
@@ -333,9 +328,6 @@ export const BulkIncidentActionStatusEnum = z.enum([
   "forbidden",
   "error",
 ]);
-export type BulkIncidentActionStatus = z.infer<
-  typeof BulkIncidentActionStatusEnum
->;
 
 export const BulkIncidentActionResultSchema = z.object({
   id: z.string(),
@@ -349,13 +341,9 @@ export type BulkIncidentActionResult = z.infer<
 export const BulkIncidentIdsInputSchema = z.object({
   ids: z.array(ResourceIdSchema).min(1, "At least one incident is required").max(200),
 });
-export type BulkIncidentIdsInput = z.infer<typeof BulkIncidentIdsInputSchema>;
 
 /** Input for bulk resolve: incident ids plus an optional shared message. */
 export const BulkResolveIncidentsInputSchema = z.object({
   ids: z.array(ResourceIdSchema).min(1, "At least one incident is required").max(200),
   message: z.string().max(10_000).optional(),
 });
-export type BulkResolveIncidentsInput = z.infer<
-  typeof BulkResolveIncidentsInputSchema
->;

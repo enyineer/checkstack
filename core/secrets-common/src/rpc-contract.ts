@@ -367,7 +367,5 @@ export const secretsContract = {
     .output(testBackendResultSchema),
 };
 
-export type SecretsContract = typeof secretsContract;
-
 /** Type-safe client definition for `forPlugin` usage. */
 export const SecretsApi = createClientDefinition(secretsContract, pluginMetadata);

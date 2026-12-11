@@ -115,4 +115,3 @@ export type K8sEventsConfig = z.infer<typeof k8sEventsConfigSchema>;
 export const k8sEventsPublicConfigSchema = k8sEventsConfigSchema.omit({
   bearerToken: true,
 });
-export type K8sEventsPublicConfig = z.infer<typeof k8sEventsPublicConfigSchema>;

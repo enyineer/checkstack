@@ -74,10 +74,6 @@ export const AnomalyNotificationMuteDtoSchema = z.object({
   mutedAt: z.string(),
 });
 
-export type AnomalyNotificationMuteDto = z.infer<
-  typeof AnomalyNotificationMuteDtoSchema
->;
-
 /**
  * Schema for a VersionedRecord wrapper used in RPC transport.
  * Wraps the data with version metadata for backward-compatible schema evolution.
@@ -504,8 +500,6 @@ export const anomalyContract = {
     )
     .output(z.object({ success: z.boolean() })),
 };
-
-export type AnomalyContract = typeof anomalyContract;
 
 export const AnomalyApi = createClientDefinition(
   anomalyContract,

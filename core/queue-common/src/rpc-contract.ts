@@ -100,9 +100,6 @@ export const queueContract = {
     .output(ListJobsResultSchema),
 };
 
-// Export contract type
-export type QueueContract = typeof queueContract;
-
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(QueueApi);
 export const QueueApi = createClientDefinition(queueContract, pluginMetadata);

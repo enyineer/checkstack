@@ -4,7 +4,6 @@ import {
   CollectorResultContractDtoSchema,
   ResourceIdSchema,
   field,
-  type AssertionSet,
 } from "@checkstack/common";
 import {
   SatelliteRunResultSchema,
@@ -112,7 +111,6 @@ export type CollectorDto = z.infer<typeof CollectorDtoSchema>;
  * `@checkstack/common` `assertions/model.ts`.
  */
 export const CollectorAssertionsSchema = AssertionSetInputSchema;
-export type CollectorAssertions = AssertionSet;
 
 /**
  * A collector configuration entry within a health check.
@@ -163,7 +161,6 @@ export const TestNowInputSchema = z.object({
     .optional()
     .describe("Run from this satellite (location). Omit to run from the core."),
 });
-export type TestNowInput = z.infer<typeof TestNowInputSchema>;
 
 export const HealthCheckConfigurationSchema = z.object({
   id: z.string(),
@@ -267,10 +264,6 @@ export const ValidateConfigurationResultSchema = z.object({
     }),
   ),
 });
-
-export type ValidateConfigurationResult = z.infer<
-  typeof ValidateConfigurationResultSchema
->;
 
 export const UpdateHealthCheckConfigurationSchema =
   CreateHealthCheckConfigurationSchema.partial();
@@ -467,10 +460,6 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    */
   inherit: z.array(InheritableAssignmentFieldSchema).max(6).optional(),
 });
-
-export type CreateAndAssignHealthCheck = z.infer<
-  typeof CreateAndAssignHealthCheckSchema
->;
 
 export const HealthCheckRunSchema = z.object({
   id: z.string(),

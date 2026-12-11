@@ -337,5 +337,3 @@ export function createAnnouncementRouter(
     }),
   });
 }
-
-export type AnnouncementRouter = ReturnType<typeof createAnnouncementRouter>;

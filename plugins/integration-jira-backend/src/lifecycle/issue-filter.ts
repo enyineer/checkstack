@@ -91,8 +91,6 @@ export const issueFilterConfigSchema = z.object({
   excludeDone: excludeDoneField,
 });
 
-export type IssueFilterConfig = z.infer<typeof issueFilterConfigSchema>;
-
 /**
  * The subset of a filter `matchesIssueFilter` needs. Every trigger config
  * (including the status-changed one, which has no `excludeDone`) satisfies it.

@@ -18,9 +18,6 @@ export const ListMetricNamesAcrossStreamsSchema = StreamScopeInputSchema.extend(
     limit: z.number().int().min(1).max(500).default(200),
   },
 );
-export type ListMetricNamesAcrossStreams = z.infer<
-  typeof ListMetricNamesAcrossStreamsSchema
->;
 
 /** A metric name that names the stream it is registered on. */
 export const StreamMetricNameSchema = MetricNameInfoSchema.extend({
@@ -33,6 +30,3 @@ export const ListMetricNamesAcrossStreamsResultSchema =
     /** By name, then stream; one entry per (stream, metric). */
     names: z.array(StreamMetricNameSchema),
   });
-export type ListMetricNamesAcrossStreamsResult = z.infer<
-  typeof ListMetricNamesAcrossStreamsResultSchema
->;

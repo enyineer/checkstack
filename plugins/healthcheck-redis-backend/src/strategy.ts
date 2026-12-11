@@ -80,7 +80,6 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
 });
 
 export type RedisConfig = z.infer<typeof redisConfigSchema>;
-export type RedisConfigInput = z.input<typeof redisConfigSchema>;
 
 /**
  * Post-render validator for the required `host`. The stored value is a plain
