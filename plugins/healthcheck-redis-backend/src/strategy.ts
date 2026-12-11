@@ -24,6 +24,7 @@ import {
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -247,6 +248,16 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "Redis health check";
   description = "Redis server connectivity and health monitoring";
   category = StrategyCategory.DATABASE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "redis",
+      label: "Redis",
+      description: "Connect to Redis and run a command.",
+      icon: "Database",
+      collectors: [{ collectorId: "healthcheck-redis.command" }],
+    },
+  ];
 
   private redisClient: RedisClient;
 

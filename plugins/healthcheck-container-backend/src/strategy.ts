@@ -18,6 +18,7 @@ import {
   baseStrategyConfigSchema,
   MAX_URL_CHARS,
   MAX_IDENTIFIER_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -163,6 +164,16 @@ export class ContainerHealthCheckStrategy
   description =
     "Monitor a Docker or Podman container via a read-only socket-proxy (no raw socket exposure)";
   category = StrategyCategory.CONTAINERIZATION;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "container",
+      label: "Container",
+      description: "Check a container's status.",
+      icon: "Container",
+      collectors: [{ collectorId: "healthcheck-container.container-status" }],
+    },
+  ];
   setupInstructions = containerSetupInstructions;
 
   private fetchImpl?: ContainerFetch;

@@ -24,6 +24,7 @@ import {
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -204,6 +205,16 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "SSH health check";
   description = "SSH server connectivity and command execution health check";
   category = StrategyCategory.INFRASTRUCTURE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "ssh",
+      label: "SSH command",
+      description: "Run a command over SSH and check its exit code and output.",
+      icon: "SquareTerminal",
+      collectors: [{ collectorId: "healthcheck-ssh.command" }],
+    },
+  ];
 
   private sshClient: SshClient;
 

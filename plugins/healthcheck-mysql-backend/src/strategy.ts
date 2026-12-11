@@ -27,6 +27,7 @@ import {
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -292,6 +293,16 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "MySQL health check";
   description = "MySQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "mysql",
+      label: "MySQL database",
+      description: "Connect to MySQL and run a query.",
+      icon: "Database",
+      collectors: [{ collectorId: "healthcheck-mysql.query" }],
+    },
+  ];
 
   private dbClient: DbClient;
 

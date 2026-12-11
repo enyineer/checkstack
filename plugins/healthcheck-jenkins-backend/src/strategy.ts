@@ -19,6 +19,7 @@ import {
   MAX_URL_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -162,6 +163,16 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "Jenkins health check";
   description = "Monitor Jenkins CI/CD server health and job status";
   category = StrategyCategory.INTEGRATION;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "jenkins",
+      label: "Jenkins server",
+      description: "Check a Jenkins server and its build agents.",
+      icon: "Hammer",
+      collectors: [{ collectorId: "healthcheck-jenkins.server-info" }],
+    },
+  ];
 
   config: Versioned<JenkinsConfig> = new Versioned({
     version: 1,

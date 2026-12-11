@@ -33,6 +33,7 @@ import {
   NotificationPolicySchema,
   RecoverySecondsSchema,
   TestNowInputSchema,
+  InheritableAssignmentFieldSchema,
 } from "./schemas";
 import {
   GetBulkSystemHeartbeatInputSchema,
@@ -679,6 +680,10 @@ export const healthCheckContract = {
           includeLocal: z.boolean(),
           /** Per-association notification policy (omitted = platform defaults) */
           notificationPolicy: NotificationPolicySchema.optional(),
+          /** Retention of this assignment's run data (null = platform default). */
+          retentionConfig: RetentionConfigSchema.nullable(),
+          /** The settings that follow the check's defaults (the rest are overrides). */
+          inheritedFields: z.array(InheritableAssignmentFieldSchema),
         }),
       ),
     ),
@@ -785,6 +790,10 @@ export const healthCheckContract = {
           includeLocal: z.boolean(),
           /** Per-association notification policy (omitted = platform defaults) */
           notificationPolicy: NotificationPolicySchema.optional(),
+          /** Retention of this assignment's run data (null = platform default). */
+          retentionConfig: RetentionConfigSchema.nullable(),
+          /** The settings that follow the check's defaults (the rest are overrides). */
+          inheritedFields: z.array(InheritableAssignmentFieldSchema),
         }),
       ),
     ),

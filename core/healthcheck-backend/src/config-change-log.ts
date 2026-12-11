@@ -79,7 +79,7 @@ function diffValues({
 
 type DiffableConfiguration = Pick<
   HealthCheckConfiguration,
-  "name" | "strategyId" | "intervalSeconds" | "config" | "collectors"
+  "name" | "strategyId" | "intervalSeconds" | "config" | "collectors" | "assignmentDefaults"
 >;
 
 /**
@@ -110,6 +110,7 @@ export function buildConfigDiff({
       intervalSeconds: before.intervalSeconds,
       config: before.config,
       collectors: collectorsById(before),
+      assignmentDefaults: before.assignmentDefaults ?? {},
     },
     after: {
       name: after.name,
@@ -117,6 +118,7 @@ export function buildConfigDiff({
       intervalSeconds: after.intervalSeconds,
       config: after.config,
       collectors: collectorsById(after),
+      assignmentDefaults: after.assignmentDefaults ?? {},
     },
     out,
   });

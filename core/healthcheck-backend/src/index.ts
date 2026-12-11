@@ -469,6 +469,7 @@ export default createBackendPlugin({
           getDb: () => database,
           getCatalogClient: () => catalogClient,
           getCache: () => cache,
+          getEmitHook: () => storedEmitHook,
         });
 
         // Contribute one triage issue per failing check (and environment) to

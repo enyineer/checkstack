@@ -121,6 +121,14 @@ export interface HealthCheckStrategy<
    */
   setupInstructions?: string;
 
+  /**
+   * Starting points the health-check editor offers as "What to check" type
+   * chips (and under "More types"): a label plus the check items (collectors)
+   * a new check of this strategy starts with. Declared here, served by
+   * `getStrategies`, never hard-coded in a frontend.
+   */
+  templates?: ReadonlyArray<StrategyTemplate>;
+
   /** Optional result schema with versioning and migrations */
   result?: Versioned<TResult>;
 
@@ -162,6 +170,36 @@ export interface HealthCheckStrategy<
     existing: Record<string, unknown> | undefined,
     newRun: HealthCheckRunForAggregation<TResult>,
   ): Record<string, unknown>;
+}
+
+/**
+ * A starting point a strategy offers in the health-check editor (see
+ * {@link HealthCheckStrategy.templates}).
+ */
+export interface StrategyTemplate {
+  /** Unique within the strategy, e.g. `"website"`. */
+  id: string;
+  /** Sentence case, e.g. "Website or API". */
+  label: Text;
+  description?: Text;
+  icon?: LucideIconName;
+  /**
+   * Position among the editor's featured type chips (lower first, unique
+   * across every strategy). Absent: the template is listed only under "More
+   * types".
+   */
+  featured?: number;
+  /** Starting strategy config, merged over the config schema's defaults. */
+  config?: Record<string, unknown>;
+  /**
+   * The check items the template starts with. `collectorId` is FULLY
+   * QUALIFIED (`<plugin>.<collector>`, e.g. `healthcheck-http.request`) and
+   * must be a collector registered for this strategy.
+   */
+  collectors: ReadonlyArray<{
+    collectorId: string;
+    config?: Record<string, unknown>;
+  }>;
 }
 
 /**
@@ -249,6 +287,7 @@ export abstract class HealthCheckStrategyBase<
   declare icon?: LucideIconName;
   declare category?: string;
   declare setupInstructions?: string;
+  declare templates?: ReadonlyArray<StrategyTemplate>;
   abstract config: Versioned<TConfig>;
   declare result?: Versioned<TResult>;
   abstract aggregatedResult: VersionedAggregated<TAggregatedFields>;

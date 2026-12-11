@@ -19,6 +19,7 @@ import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -272,6 +273,16 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "gRPC server health check using the standard Health Checking Protocol";
   category = StrategyCategory.APPLICATION;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "grpc",
+      label: "gRPC service",
+      description: "Call the standard gRPC health service.",
+      icon: "Radio",
+      collectors: [{ collectorId: "healthcheck-grpc.health" }],
+    },
+  ];
 
   private grpcClient: GrpcHealthClient;
 

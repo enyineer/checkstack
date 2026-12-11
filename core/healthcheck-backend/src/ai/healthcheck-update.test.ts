@@ -122,3 +122,74 @@ describe("healthcheck.update tool", () => {
     expect(result.configuration.id).toBe("hc1");
   });
 });
+
+describe("healthcheck.update defaults and rule changes", () => {
+  const requestCollector = {
+    id: "healthcheck-http.request",
+    displayName: "HTTP request",
+    description: "HTTP request",
+    configSchema: { type: "object", properties: {} },
+    resultSchema: {},
+    allowMultiple: false,
+    result: {
+      assertable: [{ field: "statusCode", label: "Status code", kind: "number" }],
+      defaults: [],
+    },
+  };
+  const withRule = (value: number) => [
+    {
+      id: "c1",
+      collectorId: "healthcheck-http.request",
+      config: {},
+      assertions: [{ field: "statusCode", operator: "equals" as const, value }],
+    },
+  ];
+
+  test("the diff shows an assignmentDefaults change and the summary says who follows it", async () => {
+    const { rpcClient } = fakeRpcClient({
+      getConfiguration: mock(() =>
+        Promise.resolve({ ...existing, assignmentDefaults: { recoverySeconds: 300 } }),
+      ),
+    });
+    const preview = await createHealthcheckUpdateTool().dryRun!({
+      input: { id: "hc1", body: { assignmentDefaults: { recoverySeconds: 600 } } },
+      principal,
+      rpcClient,
+    });
+    expect(preview.diff).toEqual([
+      { path: "assignmentDefaults.recoverySeconds", before: 300, after: 600 },
+    ]);
+    expect(preview.summary).toContain("follow the check's defaults");
+  });
+
+  test("a rule change is described in plain sentences, before and after", async () => {
+    const { rpcClient } = fakeRpcClient({
+      getConfiguration: mock(() => Promise.resolve({ ...existing, collectors: withRule(200) })),
+      getCollectors: mock(() => Promise.resolve([requestCollector])),
+    });
+    const preview = await createHealthcheckUpdateTool().dryRun!({
+      input: { id: "hc1", body: { collectors: withRule(204) } },
+      principal,
+      rpcClient,
+    });
+    const rules = preview.diff?.find((entry) => entry.path === "rules (HTTP request)");
+    expect(String(rules?.before)).toContain("200");
+    expect(String(rules?.after)).toContain("204");
+    expect(String(rules?.after)).toContain("Status code");
+    // The summary is the editor's review summary of the merged draft.
+    expect(preview.summary).toContain("a run is Unhealthy unless");
+  });
+
+  test("unchanged rules add no rule line", async () => {
+    const { rpcClient } = fakeRpcClient({
+      getConfiguration: mock(() => Promise.resolve({ ...existing, collectors: withRule(200) })),
+      getCollectors: mock(() => Promise.resolve([requestCollector])),
+    });
+    const preview = await createHealthcheckUpdateTool().dryRun!({
+      input: { id: "hc1", body: { collectors: withRule(200), intervalSeconds: 30 } },
+      principal,
+      rpcClient,
+    });
+    expect(preview.diff?.some((entry) => entry.path.startsWith("rules"))).toBe(false);
+  });
+});

@@ -61,6 +61,61 @@ spec:
         name: payments-http
 `,
     },
+    {
+      title: "Check-level defaults with a per-system override",
+      description:
+        "`assignmentDefaults` sets the thresholds, recovery time, locations and retention every system that lists the check uses. `payments-api` follows all of them; `payments-admin` overrides only the thresholds and follows the rest.",
+      yaml: `apiVersion: checkstack.io/v1alpha1
+kind: Healthcheck
+metadata:
+  name: payments-http
+spec:
+  strategy: healthcheck-http.http
+  intervalSeconds: 60
+  config: {}
+  collectors:
+    - collectorId: healthcheck-http.request
+      config:
+        url: "{{ environment.baseUrl }}/healthz"
+  assignmentDefaults:
+    stateThresholds:
+      mode: consecutive
+      degraded:
+        minFailureCount: 3
+      unhealthy:
+        minFailureCount: 6
+    recoverySeconds: 300
+    includeLocal: true
+    satelliteIds:
+      - 3f0c6c8e-2d4b-4f7a-9a51-0c1d2e3f4a5b
+    retentionConfig:
+      rawRetentionDays: 14
+      hourlyRetentionDays: 60
+      dailyRetentionDays: 730
+---
+apiVersion: checkstack.io/v1alpha1
+kind: System
+metadata:
+  name: payments-api
+spec:
+  healthchecks:
+    - ref:
+        kind: Healthcheck
+        name: payments-http
+---
+apiVersion: checkstack.io/v1alpha1
+kind: System
+metadata:
+  name: payments-admin
+spec:
+  healthchecks:
+    - ref:
+        kind: Healthcheck
+        name: payments-http
+      degradedThreshold: 1
+      unhealthyThreshold: 2
+`,
+    },
   ],
   minimalExample: `apiVersion: checkstack.io/v1alpha1
 kind: Healthcheck
@@ -90,6 +145,7 @@ spec:
   },
   notes: [
     "A check that no `System` lists under `spec.healthchecks` is stored but never runs.",
+    "`assignmentDefaults` holds the per-system settings (thresholds, recovery time, locations, environments, notification policy, retention) every assigned system uses unless its `System` entry sets its own. Changing a default updates every system that follows it; a system that overrides a setting keeps its own value.",
     "Use `{{ environment.<field> }}` and `{{ system.metadata.<field> }}` templates in templatable fields (such as a collector `url`) so one check covers every environment.",
     "Collectors fail only when the probe itself could not complete (connection refused, timeout). A 404, a non-zero exit code or an empty result is recorded as a metric and graded by `assertions`, so write the expectation as an assertion.",
     "Strategies and collectors are validated strictly when the manifest is validated and when it syncs: a misspelled config field is an error, not ignored.",
@@ -100,7 +156,8 @@ export const systemHealthchecksExtensionDocs: KindExtensionDocs = {
   summary: "Assign health checks to the system, with optional thresholds and satellites.",
   description: [
     "Each entry assigns one `Healthcheck` to the system, so the check starts running for it. The list is the desired set: checks that are no longer listed are unassigned. An empty or omitted list leaves the assignments untouched.",
-    "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or unhealthy (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must stay healthy before its problem closes (60 to 86400 seconds); omit it for Automatic, about two runs between 2 and 30 minutes. `notificationPolicy` tunes notifications for this assignment only.",
+    "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or unhealthy (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must stay healthy before its problem closes (60 to 86400 seconds, or null for Automatic, about two runs between 2 and 30 minutes). `notificationPolicy` tunes notifications for this assignment only.",
+    "Every setting an entry omits follows the check's `assignmentDefaults` (the platform default when the check sets none), and keeps following it when the defaults change. A setting the entry names is an override for this system only. Environments always follow the defaults (the entry has no environment field); retention set on the system page is kept across syncs.",
   ].join("\n\n"),
   example: `apiVersion: checkstack.io/v1alpha1
 kind: System

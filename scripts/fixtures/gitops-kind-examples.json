@@ -113,5 +113,10 @@
     "kind": "Healthcheck",
     "source": "extension:anomaly",
     "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: https://payments.example.com/healthz\n  anomaly:\n    enabled: true\n    baselineWindow: 7d\n    notify: true\n    fieldOverrides:\n      responseTimeMs:\n        sensitivity: low\n        confirmationWindow: 3\n        direction: lower-is-better\n        minAbsoluteDelta: 50\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "example[1]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: \"{{ environment.baseUrl }}/healthz\"\n  assignmentDefaults:\n    stateThresholds:\n      mode: consecutive\n      degraded:\n        minFailureCount: 3\n      unhealthy:\n        minFailureCount: 6\n    recoverySeconds: 300\n    includeLocal: true\n    satelliteIds:\n      - 3f0c6c8e-2d4b-4f7a-9a51-0c1d2e3f4a5b\n    retentionConfig:\n      rawRetentionDays: 14\n      hourlyRetentionDays: 60\n      dailyRetentionDays: 730\n---\napiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  healthchecks:\n    - ref:\n        kind: Healthcheck\n        name: payments-http\n---\napiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-admin\nspec:\n  healthchecks:\n    - ref:\n        kind: Healthcheck\n        name: payments-http\n      degradedThreshold: 1\n      unhealthyThreshold: 2\n"
   }
 ]

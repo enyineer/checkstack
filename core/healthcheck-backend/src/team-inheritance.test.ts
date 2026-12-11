@@ -170,7 +170,7 @@ function createDb({ assigned }: { assigned: string[] }) {
     notificationPolicy: null,
     recoverySeconds: null,
   }));
-  return {
+  const db = {
     select: (projection?: Record<string, unknown>) => ({
       from: () => {
         const rows =
@@ -180,10 +180,13 @@ function createDb({ assigned }: { assigned: string[] }) {
               ? assignmentRows
               : assigned.map((systemId) => ({ systemId }));
         return Object.assign(Promise.resolve(rows), {
-          where: () => Promise.resolve(rows),
+          where: () =>
+            // `.for("update")` row locks inside the assignment transactions.
+            Object.assign(Promise.resolve(rows), { for: () => Promise.resolve(rows) }),
         });
       },
     }),
+    transaction: <T,>(fn: (tx: unknown) => Promise<T>) => fn(db),
     update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
     delete: () => ({ where: () => Promise.resolve() }),
     insert: () => ({
@@ -195,6 +198,7 @@ function createDb({ assigned }: { assigned: string[] }) {
     }),
     execute: () => Promise.resolve(),
   };
+  return db;
 }
 
 function buildRouter({ assigned }: { assigned: string[] }) {

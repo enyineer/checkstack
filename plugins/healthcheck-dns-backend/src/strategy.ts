@@ -16,6 +16,7 @@ import {
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -212,6 +213,16 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "DNS health check";
   description = "DNS record resolution with response validation";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "dns",
+      label: "DNS lookup",
+      description: "Resolve a DNS record and check the answer.",
+      icon: "Search",
+      collectors: [{ collectorId: "healthcheck-dns.lookup" }],
+    },
+  ];
 
   private resolverFactory: ResolverFactory;
 

@@ -35,6 +35,45 @@ carries:
 - The **per-environment fan-out** (the **Execution** panel): which environments
   the check runs against on this system.
 
+### Check defaults and per-system overrides
+
+A check that several systems share carries **check-level defaults** for the
+assignment settings: thresholds, recovery time, locations (the core and
+satellites), environments, notifications and retention. Every assigned system
+follows them, so you tune a shared check once instead of per system:
+
+- A new assignment follows the defaults for every setting you do not set on it.
+- Setting a value on one system makes it an **override**: that system keeps its
+  own value when the defaults change.
+- Changing a default updates every system that still follows it, right away.
+  Systems with an override keep theirs.
+- Resetting an override returns that system to the check's default.
+
+A check without defaults behaves as before: each setting falls back to the
+platform default. In GitOps, set `assignmentDefaults` on the `Healthcheck` and
+leave a field out of a system's `healthChecks` entry to follow the default, see
+the [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
+The assistant uses the same model: it puts shared settings in
+`assignmentDefaults` and passes `inherit` to `associateSystem` to choose which
+settings follow the defaults.
+
+```yaml
+kind: Healthcheck
+metadata:
+  name: payments-http
+spec:
+  strategyId: healthcheck-http.http
+  intervalSeconds: 60
+  config:
+    url: https://payments.example.com/health
+  assignmentDefaults:
+    recoverySeconds: 300
+    stateThresholds:
+      mode: consecutive
+      degraded: { minFailureCount: 3 }
+      unhealthy: { minFailureCount: 6 }
+```
+
 > [!IMPORTANT]
 > You do **not** clone a system per environment to monitor staging and
 > production. One system attaches to many [Environments](/checkstack/user-guide/concepts/environments/),

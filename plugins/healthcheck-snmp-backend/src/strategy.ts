@@ -3,6 +3,7 @@ import {
   Versioned,
   type ConnectedClient,
   type HealthCheckRunForAggregation,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import { StrategyCategory } from "@checkstack/healthcheck-common";
 import { extractErrorMessage } from "@checkstack/common";
@@ -44,6 +45,16 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "SNMP health check";
   description = "Query an SNMP agent OID and assert on the returned value";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "snmp",
+      label: "SNMP value",
+      description: "Read an SNMP OID and check the value.",
+      icon: "Router",
+      collectors: [{ collectorId: "healthcheck-snmp.snmp" }],
+    },
+  ];
 
   private sessionFactory: SnmpSessionFactory;
 

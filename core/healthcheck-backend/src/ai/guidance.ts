@@ -27,6 +27,21 @@ export const ONBOARDING_INSTRUCTION =
   "because the assertion was wrong, fix the draft and test again; only " +
   "propose a check that does what the operator expects. When editing a saved " +
   "check, pass existingConfigurationId so its stored secrets are used. " +
+  "Write rules from real values: run {{tool:healthcheck.testNow}} without " +
+  "rules first, pick a value from the raw response (a status code, a JSON " +
+  "field via jsonPath such as $.status), then write the rule against it and " +
+  "test again. Get the assertable fields and operators from " +
+  "{{tool:healthcheck.getCapabilitySchema}}. A rule fails the run as " +
+  'severity "unhealthy" (the default) or "degraded". Group rules one level ' +
+  'deep with kind "group" and mode "all" (All of: every rule must hold), ' +
+  '"any" (Any of: at least one) or "none" (None of: no rule may hold); the ' +
+  "group carries the severity and groups do not nest. Mark a rule optional " +
+  "when the field is not always present: a missing field then skips the rule " +
+  "instead of failing it. For a JSONPath or list that yields several values, " +
+  'set match to "every", "any", "none" or "index" (with index). expectedType ' +
+  '("any", "string", "number", "boolean") decides how the value is compared; ' +
+  '"any" is lenient (200 equals "200"), a concrete type fails a value of ' +
+  "another type. Keep a rule's id when editing it so its history continues. " +
   "A health check does not run until it is assigned to a system, so finish " +
   "the job in the same flow: resolve the target system's id with " +
   "{{tool:catalog.listSystems}} (create it with {{tool:catalog.createSystem}} " +
@@ -40,7 +55,19 @@ export const ONBOARDING_INSTRUCTION =
   "together with assignToSystemId. A failing check opens a problem that " +
   "notifies followers once; recoverySeconds is how long the check must stay " +
   "healthy before that problem closes (Automatic, about two runs, fits most " +
-  "checks; raise it for a check that flaps). Most systems have exactly one check. " +
+  "checks; raise it for a check that flaps). " +
+  "When one check runs on several systems, put the shared settings on the " +
+  "check as assignmentDefaults (stateThresholds, recoverySeconds, " +
+  "satelliteIds and includeLocal, environmentIds, notificationPolicy, " +
+  "retentionConfig). Every assigned system follows them, and a change to the " +
+  "defaults (via {{tool:healthcheck.update}}) reaches every system that " +
+  "still follows them. A value passed for one system is an override for that " +
+  "system only. {{tool:healthcheck.associateSystem}} takes inherit, the exact " +
+  'list of settings ("thresholds", "recovery", "locations", "environments", ' +
+  '"notifications", "retention") that follow the defaults; omit it and a new ' +
+  "assignment follows the defaults for everything you do not pass. Pass " +
+  "inherit to return an overridden setting to the check's default. " +
+  "Most systems have exactly one check. " +
   "Model prod, staging and dev as environments of one system, not as one " +
   "system each. A system belongs to many environments and a single " +
   "assignment runs the check once per environment, so use " +

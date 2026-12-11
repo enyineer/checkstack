@@ -11,7 +11,9 @@ import {
   type HealthCheckStrategyDto,
   type CollectorDto,
   healthcheckAiTools,
+  describeHealthCheckDraft,
 } from "@checkstack/healthcheck-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
@@ -150,6 +152,7 @@ export async function validateHealthcheckDraft({
     config: input.config,
     intervalSeconds: input.intervalSeconds,
     collectors: input.collectors,
+    assignmentDefaults: input.assignmentDefaults,
     ...(existingConfigurationId ? { existingConfigurationId } : {}),
   });
   if (!validation.valid) {
@@ -203,6 +206,26 @@ export async function validateHealthcheckDraft({
   }
 
   return { strategy, collectors: resolvedCollectors };
+}
+
+/**
+ * The display name of the system a proposal assigns to, for the review
+ * summary. Falls back to the id when the catalog cannot resolve it (the
+ * assignment itself is authorized and validated at apply time).
+ */
+async function resolveSystemName({
+  rpcClient,
+  systemId,
+}: {
+  rpcClient: RpcClient;
+  systemId: string;
+}): Promise<string> {
+  try {
+    const system = await rpcClient.forPlugin(CatalogApi).getSystem({ systemId });
+    return system?.name ?? systemId;
+  } catch {
+    return systemId;
+  }
 }
 
 /**
@@ -301,6 +324,9 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
         strategyId: input.strategyId,
         intervalSeconds: input.intervalSeconds,
         config: input.config,
+        ...(input.assignmentDefaults
+          ? { assignmentDefaults: input.assignmentDefaults }
+          : {}),
         ...(input.collectors?.length
           ? {
               collectors: input.collectors.map((entry) => {
@@ -352,7 +378,24 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
     const assignmentNote = input.assignToSystemId
       ? ` Then assign it to the selected system and start it immediately - it runs once per environment the system belongs to.${thresholdsNote}${recoveryNote}${policyNote}`
       : ` ${UNASSIGNED_GUIDANCE}`;
-    const summary = `Create health check "${input.name}" using strategy "${strategy.displayName}" with ${collectorCount} collector(s), running every ${input.intervalSeconds}s${scriptNote}.${assignmentNote}`;
+    // The same plain-language review the editor shows above Save.
+    const draftLines = describeHealthCheckDraft({
+      name: input.name,
+      strategyLabel: strategy.displayName,
+      intervalSeconds: input.intervalSeconds,
+      collectors: input.collectors ?? [],
+      collectorInfo: (collectorId) => {
+        const match = collectors.find((c) => c.id === collectorId);
+        return match
+          ? { label: match.displayName, assertable: match.result.assertable }
+          : undefined;
+      },
+      assignmentDefaults: input.assignmentDefaults,
+      systemNames: input.assignToSystemId
+        ? [await resolveSystemName({ rpcClient, systemId: input.assignToSystemId })]
+        : [],
+    });
+    const summary = `Create health check "${input.name}" using strategy "${strategy.displayName}" with ${collectorCount} collector(s), running every ${input.intervalSeconds}s${scriptNote}. ${draftLines.join(" ")}${assignmentNote}`;
 
     return {
       summary,
@@ -365,7 +408,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
   return {
     name: healthcheckAiTools.propose.name,
     description:
-      'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). With assignToSystemId you can also pass stateThresholds (when the check counts as degraded or unhealthy), recoverySeconds (how long it must stay healthy before its problem closes; omit for Automatic) and notificationPolicy for that new assignment in the same call, so no separate {{tool:healthcheck.associateSystem}} call is needed; omit them for the defaults. Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
+      'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). With assignToSystemId you can also pass stateThresholds (when the check counts as degraded or unhealthy), recoverySeconds (how long it must stay healthy before its problem closes; omit for Automatic) and notificationPolicy for that new assignment in the same call, so no separate {{tool:healthcheck.associateSystem}} call is needed; omit them for the defaults. For a check several systems share, put the shared settings in assignmentDefaults (thresholds, recovery time, locations, environments, notifications, retention): every system follows them unless it overrides a setting. Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
     effect: "mutate",
     input: HealthcheckProposeInputSchema,
     requiredAccessRules: [
@@ -384,6 +427,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
         config: input.config,
         intervalSeconds: input.intervalSeconds,
         collectors: input.collectors,
+        assignmentDefaults: input.assignmentDefaults,
       };
 
       // When a target system is named, atomically create AND assign so the

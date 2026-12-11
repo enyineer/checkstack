@@ -36,6 +36,7 @@ const scriptCollector = {
   },
   resultSchema: {},
   allowMultiple: true,
+  result: { assertable: [], defaults: [] },
 };
 
 /** Default fake `validateConfiguration` that reports the draft as valid. */
@@ -656,5 +657,114 @@ describe("healthcheck.propose composite tool", () => {
       });
       await expect(run).rejects.toThrow(/recoverySeconds: .*assignToSystemId is not set/);
     });
+  });
+});
+
+describe("healthcheck.propose check-level assignment defaults", () => {
+  const requestCollector = {
+    id: "healthcheck-http.request",
+    displayName: "HTTP request",
+    description: "HTTP request",
+    configSchema: { type: "object", properties: {} },
+    resultSchema: {},
+    allowMultiple: false,
+    result: {
+      assertable: [{ field: "statusCode", label: "Status code", kind: "number" }],
+      defaults: [],
+    },
+  };
+  const defaults = {
+    stateThresholds: {
+      mode: "consecutive" as const,
+      degraded: { minFailureCount: 3 },
+      unhealthy: { minFailureCount: 6 },
+    },
+    recoverySeconds: 300,
+  };
+
+  function client({
+    validateConfiguration = mock(() => Promise.resolve({ valid: true, errors: [] })),
+    createConfiguration = mock(() => Promise.resolve({ id: "hc1" })),
+    getSystem = mock(() => Promise.resolve({ id: "sys1", name: "Payments API" })),
+  }: {
+    validateConfiguration?: ReturnType<typeof mock>;
+    createConfiguration?: ReturnType<typeof mock>;
+    getSystem?: ReturnType<typeof mock>;
+  } = {}): RpcClient {
+    return stubRpcClient({
+      forPlugin: () => ({
+        getStrategies: mock(() => Promise.resolve([httpStrategy])),
+        getCollectors: mock(() => Promise.resolve([requestCollector])),
+        createConfiguration,
+        createAndAssign: mock(() => Promise.resolve({ id: "hc1" })),
+        validateConfiguration,
+        getSystem,
+      }),
+    });
+  }
+
+  const draft = {
+    ...validInput,
+    collectors: [
+      {
+        id: "c1",
+        collectorId: "healthcheck-http.request",
+        config: {},
+        assertions: [{ field: "statusCode", operator: "equals" as const, value: 200 }],
+      },
+    ],
+    assignmentDefaults: defaults,
+  };
+
+  test("the input schema accepts assignmentDefaults", () => {
+    expect(createHealthcheckProposeTool().input.safeParse(draft).success).toBe(true);
+  });
+
+  test("dryRun validates the defaults and summarises the draft in plain sentences", async () => {
+    const validateConfiguration = mock(() => Promise.resolve({ valid: true, errors: [] }));
+    const preview = await createHealthcheckProposeTool().dryRun!({
+      input: { ...draft, assignToSystemId: "sys1" },
+      principal,
+      rpcClient: client({ validateConfiguration }),
+    });
+    expect(validateConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({ assignmentDefaults: defaults }),
+    );
+    // describeHealthCheckDraft lines: the system name, the rule, the thresholds.
+    expect(preview.summary).toContain("It runs on Payments API");
+    expect(preview.summary).toContain("Status code");
+    expect(preview.summary).toContain("Degraded after 3 failed runs in a row");
+    expect((preview.payload as { yaml: string }).yaml).toContain("assignmentDefaults:");
+  });
+
+  test("dryRun without a system keeps the unassigned guidance", async () => {
+    const preview = await createHealthcheckProposeTool().dryRun!({
+      input: draft,
+      principal,
+      rpcClient: client(),
+    });
+    expect(preview.summary).toContain("It is not assigned to a system");
+    expect(preview.summary).toContain("assignToSystemId");
+  });
+
+  test("dryRun falls back to the system id when the catalog cannot resolve it", async () => {
+    const preview = await createHealthcheckProposeTool().dryRun!({
+      input: { ...draft, assignToSystemId: "sys1" },
+      principal,
+      rpcClient: client({ getSystem: mock(() => Promise.reject(new Error("forbidden"))) }),
+    });
+    expect(preview.summary).toContain("It runs on sys1");
+  });
+
+  test("execute passes assignmentDefaults to createConfiguration", async () => {
+    const createConfiguration = mock(() => Promise.resolve({ id: "hc1" }));
+    await createHealthcheckProposeTool().execute({
+      input: draft,
+      principal,
+      rpcClient: client({ createConfiguration }),
+    });
+    expect(createConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({ assignmentDefaults: defaults }),
+    );
   });
 });

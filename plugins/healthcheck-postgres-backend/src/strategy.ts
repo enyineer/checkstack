@@ -27,6 +27,7 @@ import {
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -270,6 +271,17 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "PostgreSQL health check";
   description = "PostgreSQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "database",
+      label: "Database",
+      description: "Connect to PostgreSQL and run a query.",
+      icon: "Database",
+      featured: 3,
+      collectors: [{ collectorId: "healthcheck-postgres.query" }],
+    },
+  ];
 
   private dbClient: DbClient;
 

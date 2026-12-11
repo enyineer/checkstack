@@ -25,6 +25,7 @@ import {
   migrationChain,
   TransportStageError,
   classifyTransportStage,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import { extractErrorMessage, type TransportStageId } from "@checkstack/common";
 import { readBodyCapped } from "./body-reader";
@@ -363,6 +364,17 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "HTTP/HTTPS Health Check";
   description = "HTTP endpoint health monitoring";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "website",
+      label: "Website or API",
+      description: "Request a URL and check the status code, response time and content.",
+      icon: "Globe",
+      featured: 1,
+      collectors: [{ collectorId: "healthcheck-http.request" }],
+    },
+  ];
 
   /**
    * Process-local per-origin TCP/TLS connect-timing samples.

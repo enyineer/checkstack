@@ -261,6 +261,9 @@ A field's `sensitivity` is a level, from most to fewest alerts: `very-high`, `hi
 ### `System.healthchecks` (healthcheck)
 
 Bind health checks to a system, with optional threshold and notification overrides.
+A field you leave out follows the check's `assignmentDefaults` (see below), or
+the platform default when the check sets none. A field you set is an override
+for this system and survives a change of the defaults.
 
 ```yaml
 apiVersion: checkstack.io/v1alpha1
@@ -278,13 +281,13 @@ spec:
 
 `recoverySeconds` is how long the check must stay healthy before its problem
 closes and the recovered notification is sent: 60 (1 minute) to 86400 (24
-hours). Omit it for Automatic: twice the check interval, between 2 and 30
-minutes. A failure inside the recovery time continues the same problem and
+hours). Omit it to follow the check's default, which is Automatic unless the
+check sets one: twice the check interval, between 2 and 30 minutes. A failure inside the recovery time continues the same problem and
 sends nothing.
 
 The `notificationPolicy` block is per assignment - different checks on the
-same system are fully independent. Any field omitted falls back to the
-platform default.
+same system are fully independent. An omitted policy follows the check's
+default, then the platform default.
 
 `suppressDeEscalations` skips the notification when a problem gets less
 severe (unhealthy to degraded) but is still open.
@@ -296,6 +299,33 @@ severe (unhealthy to degraded) but is still open.
 > threshold lives next to the automation that reacts to it. See
 > [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/).
 > A persisted `flappingTrigger` key on an old policy is ignored on read.
+
+#### Check-level defaults
+
+Set `assignmentDefaults` on the `Healthcheck` to configure every system that
+uses it at once. Each system follows the defaults for the fields its
+`healthchecks` entry leaves out; changing a default updates those systems on
+the next sync. Retention is not set in the `System` entry: a system keeps the
+retention it follows or overrides in the UI.
+
+```yaml
+apiVersion: checkstack.io/v1alpha1
+kind: Healthcheck
+metadata: { name: payment-db-check }
+spec:
+  # ...strategy / intervalSeconds / config...
+  assignmentDefaults:
+    stateThresholds:
+      mode: consecutive
+      degraded: { minFailureCount: 3 }
+      unhealthy: { minFailureCount: 6 }
+    recoverySeconds: 300
+    includeLocal: true
+    retentionConfig:
+      rawRetentionDays: 14
+      hourlyRetentionDays: 60
+      dailyRetentionDays: 730
+```
 
 ### `System.dependencies` (dependency)
 

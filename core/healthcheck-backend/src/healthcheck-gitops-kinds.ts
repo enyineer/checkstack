@@ -18,18 +18,22 @@ import type {
   CollectorRegistry,
 } from "@checkstack/backend-api";
 import {
+  AssignmentDefaultsSchema,
   CollectorAssertionsSchema,
   CollectorConfigEntrySchema,
   CreateHealthCheckConfigurationSchema,
   NotificationPolicySchema,
   RecoverySecondsSchema,
+  type InheritableAssignmentField,
 } from "@checkstack/healthcheck-common";
 import { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import { validateVersionedConfigStrict } from "./validate-configuration";
 import { AssertionSetInputSchema, operatorsForKind } from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import { healthCheckHooks } from "./hooks";
+import type { PropagationRewrite } from "./assignment-inheritance";
 import {
   resolveOptionalText,
   resolveText,
@@ -93,6 +97,51 @@ interface HealthcheckGitOpsKindsDeps {
    * `undefined` before init completes (reconcile only runs post-init).
    */
   getCache: () => HealthCheckCache | undefined;
+  /**
+   * Lazy accessor for the hook emitter (available from afterPluginsReady).
+   * Used to emit `assignmentChanged` when a change of a check's
+   * `assignmentDefaults` rewrote inheriting assignments, so satellites resync.
+   * Optional: absent in docs/tests, where nothing is emitted.
+   */
+  getEmitHook?: () => EmitHookFn | undefined;
+}
+
+/**
+ * Per-system side effects of assignment rows a defaults change rewrote:
+ * reschedule the system's per-environment jobs, drop its cached status and
+ * tell subscribers (satellites) the assignment changed. Mirrors the router's
+ * `scheduleAndNotifyAssignment`.
+ */
+async function applyRewrittenAssignments({
+  deps,
+  configurationId,
+  rewrites,
+  logger,
+}: {
+  deps: HealthcheckGitOpsKindsDeps;
+  configurationId: string;
+  rewrites: ReadonlyArray<PropagationRewrite>;
+  logger: ReconcileContext["logger"];
+}): Promise<void> {
+  for (const rewrite of rewrites) {
+    if (rewrite.enabled) {
+      await reconcileHealthCheckJobs({
+        db: deps.getDb(),
+        queueManager: deps.getQueueManager(),
+        catalogClient: deps.getCatalogClient(),
+        logger,
+        systemId: rewrite.systemId,
+      });
+    }
+    await deps.getCache()?.invalidateSystem(rewrite.systemId);
+    const emitHook = deps.getEmitHook?.();
+    if (emitHook) {
+      await emitHook(healthCheckHooks.assignmentChanged, {
+        systemId: rewrite.systemId,
+        configurationId,
+      });
+    }
+  }
 }
 
 // ─── Healthcheck Spec Schema ───────────────────────────────────────────────
@@ -127,12 +176,14 @@ export const healthcheckSpec = toGitOpsSpec({
     config:
       "Strategy configuration. Its fields depend on the strategy; see the variants of this field. Secret fields take ${{ secrets.NAME }}.",
     collectors: "Collectors that extend the strategy with concrete probes.",
+    assignmentDefaults:
+      "Settings every system that lists this check uses unless its System entry sets its own: thresholds, recovery time, locations (includeLocal + satelliteIds), environments, notification policy and retention. Omit for the platform defaults. Changing them updates every system that follows them.",
   },
 });
 
 const healthcheckSpecSchema = healthcheckSpec.specSchema;
 
-type HealthcheckSpec = z.infer<typeof healthcheckSpecSchema>;
+type HealthcheckSpec = z.input<typeof healthcheckSpecSchema>;
 
 // ─── System Extension Schema ───────────────────────────────────────────────
 
@@ -147,24 +198,24 @@ const systemHealthcheckExtensionSchema = z
         .int()
         .min(1)
         .optional()
-        .describe("Consecutive failures that make the system degraded (default 2 when a threshold is set)."),
+        .describe("Consecutive failures that make the system degraded (default 2 when only unhealthyThreshold is set). Omit both thresholds to follow the check's assignmentDefaults."),
       unhealthyThreshold: z
         .number()
         .int()
         .min(1)
         .optional()
-        .describe("Consecutive failures that make the system unhealthy (default 5 when a threshold is set)."),
+        .describe("Consecutive failures that make the system unhealthy (default 5 when only degradedThreshold is set). Omit both thresholds to follow the check's assignmentDefaults."),
       recoverySeconds: RecoverySecondsSchema.optional().describe(
-        "How long the check must stay healthy before its problem closes, in seconds (60 to 86400). Omit or null for Automatic (about two runs, between 2 and 30 minutes).",
+        "How long the check must stay healthy before its problem closes, in seconds (60 to 86400). null = Automatic (about two runs, between 2 and 30 minutes). Omit to follow the check's assignmentDefaults.",
       ),
       satelliteIds: z
         .array(z.string())
         .optional()
-        .describe("Satellite ids that run the check, in addition to or instead of the server."),
+        .describe("Satellite ids that run the check, in addition to or instead of the server. Omit together with includeLocal to follow the check's assignmentDefaults."),
       includeLocal: z
         .boolean()
         .optional()
-        .describe("Also run the check from the Checkstack server (default true)."),
+        .describe("Also run the check from the Checkstack server (default true when satelliteIds is set). Omit together with satelliteIds to follow the check's assignmentDefaults."),
       /**
        * Per-assignment notification policy. Any field omitted falls
        * back to the platform default (see `DEFAULT_NOTIFICATION_POLICY`).
@@ -174,7 +225,7 @@ const systemHealthcheckExtensionSchema = z
        */
       notificationPolicy: NotificationPolicySchema.partial()
         .optional()
-        .describe("Notification behaviour for this assignment only; omitted fields use the platform default."),
+        .describe("Notification behaviour for this assignment only; omitted fields use the platform default. Omit the whole block to follow the check's assignmentDefaults."),
     }),
   )
   .optional();
@@ -182,6 +233,38 @@ const systemHealthcheckExtensionSchema = z
 type SystemHealthcheckExtension = z.infer<
   typeof systemHealthcheckExtensionSchema
 >;
+
+/**
+ * The settings of a `System.healthchecks` entry that follow the check's
+ * defaults: every setting the YAML omits. The manifest has no environments
+ * field, so environments always follow the defaults (as before, when an
+ * omitted selector meant every environment). It has no retention field
+ * either: retention is set per system in the UI, so a NEW assignment inherits
+ * it and an existing one keeps whatever it had (a UI override survives syncs).
+ */
+export function gitOpsInheritedFields({
+  entry,
+  previouslyInherited,
+}: {
+  entry: NonNullable<SystemHealthcheckExtension>[number];
+  /** The assignment's current list; undefined when it does not exist yet. */
+  previouslyInherited: ReadonlyArray<InheritableAssignmentField> | undefined;
+}): InheritableAssignmentField[] {
+  const inherit: InheritableAssignmentField[] = [];
+  if (entry.degradedThreshold === undefined && entry.unhealthyThreshold === undefined) {
+    inherit.push("thresholds");
+  }
+  if (entry.recoverySeconds === undefined) inherit.push("recovery");
+  if (entry.satelliteIds === undefined && entry.includeLocal === undefined) {
+    inherit.push("locations");
+  }
+  inherit.push("environments");
+  if (entry.notificationPolicy === undefined) inherit.push("notifications");
+  if (!previouslyInherited || previouslyInherited.includes("retention")) {
+    inherit.push("retention");
+  }
+  return inherit;
+}
 
 /** One collector entry of a spec `validate` saw, read leniently. */
 function readCollectorForValidation(value: unknown) {
@@ -368,17 +451,20 @@ export function buildHealthcheckKind(
 
       if (existingEntityId && !existingEntityId.startsWith("pending-")) {
         const before = await service.getConfiguration(existingEntityId);
+        const assignmentDefaults = AssignmentDefaultsSchema.parse(
+          spec.assignmentDefaults ?? {},
+        );
         // Same collector duplicate guard + advisory lock as the router, so a
         // GitOps apply cannot create the duplicate (e.g. a second alert for one
         // log pattern) the UI/API refuse.
-        const updated = await runWithDuplicateGuard({
+        const result = await runWithDuplicateGuard({
           database: deps.getDb(),
           collectorRegistry: deps.getCollectorRegistry(),
           strategyConfig: migratedConfig,
           collectors: validatedCollectors,
           existingConfigurationId: existingEntityId,
           write: () =>
-            service.updateConfiguration(
+            service.updateConfigurationDetailed(
               existingEntityId,
               {
                 name: displayName,
@@ -391,6 +477,9 @@ export function buildHealthcheckKind(
                   config: c.config,
                   assertions: c.assertions,
                 })),
+                // Declarative: omitted defaults mean the platform defaults
+                // (an empty object is stored as none).
+                assignmentDefaults,
               },
               // GitOps is declarative: the authored YAML is the whole truth, so
               // an omitted secret field means "not set" and must be removed, not
@@ -398,6 +487,17 @@ export function buildHealthcheckKind(
               { mergeSecrets: false },
             ),
         });
+        const updated = result?.configuration;
+        // Inheriting assignments rewritten by a defaults change need the same
+        // side effects as an assignment write.
+        if (result) {
+          await applyRewrittenAssignments({
+            deps,
+            configurationId: existingEntityId,
+            rewrites: result.propagation.rewrites,
+            logger: context.logger,
+          });
+        }
         // Every sync re-applies the YAML: log only a REAL change (diffed on the
         // redacted shapes, so no secret value enters the log).
         if (before && updated) {
@@ -460,6 +560,9 @@ export function buildHealthcheckKind(
               config: c.config,
               assertions: c.assertions,
             })),
+            assignmentDefaults: spec.assignmentDefaults
+              ? AssignmentDefaultsSchema.parse(spec.assignmentDefaults)
+              : undefined,
           }),
       });
       await logGitOpsChange({
@@ -593,6 +696,16 @@ export function buildSystemHealthcheckExtension(
           ? NotificationPolicySchema.parse(entry.notificationPolicy)
           : undefined;
 
+        // A setting the YAML omits follows the check's `assignmentDefaults`
+        // (the platform default when the check sets none).
+        const inherit = gitOpsInheritedFields({
+          entry,
+          previouslyInherited: await service.getInheritedFields({
+            systemId: systemEntityId,
+            configurationId: configId,
+          }),
+        });
+
         await service.associateSystem({
           systemId: systemEntityId,
           configurationId: configId,
@@ -601,8 +714,9 @@ export function buildSystemHealthcheckExtension(
           satelliteIds: entry.satelliteIds,
           includeLocal: entry.includeLocal,
           notificationPolicy,
-          // Desired state: an omitted recovery time is Automatic.
-          recoverySeconds: entry.recoverySeconds ?? null,
+          // null = an explicit Automatic; omitted = the check's default.
+          recoverySeconds: entry.recoverySeconds,
+          inherit,
         });
         if (!previouslyAssigned.has(configId)) {
           await logGitOpsChange({

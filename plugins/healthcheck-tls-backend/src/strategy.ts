@@ -19,6 +19,7 @@ import {
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
   migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -352,6 +353,17 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "TLS/SSL Health Check";
   description = "SSL/TLS certificate validation and expiry monitoring";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "certificate",
+      label: "Certificate",
+      description: "Check a TLS certificate's validity and days until expiry.",
+      icon: "ShieldCheck",
+      featured: 4,
+      collectors: [{ collectorId: "healthcheck-tls.certificate" }],
+    },
+  ];
 
   private tlsClient: TlsClient;
 

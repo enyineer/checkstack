@@ -121,6 +121,35 @@ export abstract class HealthCheckStrategyBase<
 }
 ```
 
+### Templates (optional)
+
+A strategy can declare `templates`: ready-made starting points the "new health
+check" picker offers, such as "Website or API" for the HTTP strategy. A template
+carries a label, an optional description and Lucide icon, an optional strategy
+config and the collectors (by fully qualified id) the new check starts with.
+`featured` places it in the picker's featured row; positions are unique across
+all strategies. `getStrategies` serves the templates with the strategy's
+`icon`. The guard test `scripts/strategy-templates.test.ts` checks that every
+template collector is registered and supports the strategy, that template ids
+are unique per strategy and that featured positions are unique.
+
+```typescript
+import type { StrategyTemplate } from "@checkstack/backend-api";
+
+export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> {
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "website",
+      label: "Website or API",
+      description: "Request a URL and check the status code, response time and content.",
+      icon: "Globe",
+      featured: 1,
+      collectors: [{ collectorId: "healthcheck-http.request" }],
+    },
+  ];
+}
+```
+
 Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
 
 ## Transport Clients
