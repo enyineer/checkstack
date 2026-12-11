@@ -311,7 +311,8 @@ const HEALTHCHECK_INLINE_SUCCESS_STARTER = `// \`defineHealthCheck\` checks the 
 export default defineHealthCheck(async (ctx) => {
   return {
     success: true,
-    message: \`Hello from \${ctx.system.name}\`,
+    // A test without a system has an empty name.
+    message: \`Hello from \${ctx.system.name || "Checkstack"}\`,
   };
 });
 `;

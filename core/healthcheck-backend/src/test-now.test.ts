@@ -177,6 +177,24 @@ describe("runTestNow (core)", () => {
     expect(envelope.decidedBy?.length).toBeGreaterThan(0);
   });
 
+  // Regression (final UX critique H1): a script returning `success: false`
+  // (the collector's `error`) must reach Test now as a failed item, graded
+  // exactly like the scheduled run.
+  it("an item that could not complete fails the envelope with its own why", async () => {
+    const envelope = await runTestNow({
+      draft: { strategyId: "http", config: {}, collectors: COLLECTORS },
+      deps: buildDeps({
+        execute: async () => ({ result: { statusCode: 200, body: "x" }, error: "queue depth 42" }),
+      }),
+    });
+    expect(envelope.verdict).toBe("failed");
+    expect(envelope.itemErrors).toEqual([
+      { itemId: "entry-1", itemLabel: "HTTP request", message: "queue depth 42" },
+    ]);
+    // Rules of an item that did not complete are not graded.
+    expect(envelope.rules ?? []).toEqual([]);
+  });
+
   it("a transport failure is a transportFailure envelope with its stage, rules not run", async () => {
     const envelope = await runTestNow({
       draft: { strategyId: "http", config: {}, collectors: COLLECTORS },

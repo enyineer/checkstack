@@ -8339,6 +8339,30 @@
             "maxItems": 200,
             "type": "array"
           },
+          "itemErrors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "itemId": {
+                  "type": "string"
+                },
+                "itemLabel": {
+                  "type": "string"
+                },
+                "message": {
+                  "maxLength": 2000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "itemId",
+                "message"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "location": {
             "additionalProperties": false,
             "properties": {

@@ -47,6 +47,8 @@ describe("RuleEditor", () => {
     const fresh = render({ value, sample: { values: { statusCode: 503 }, stale: false } });
     expect(fresh).toContain('data-verdict="fail"');
     expect(fresh).toContain("got 503");
+    // Regression (final UX critique L2): no space before the comma ("Fails , got 503").
+    expect(fresh).toMatch(/Fails,<\/span>/);
     expect(fresh).not.toContain("(stale)");
     expect(render({ value, sample: { values: { statusCode: 503 }, stale: true } })).toContain("(stale)");
   });

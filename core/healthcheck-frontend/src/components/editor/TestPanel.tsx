@@ -48,7 +48,7 @@ export interface TestPanelProps {
   pickMessage: string | undefined;
   /** Scroll to the rule the last pick added. */
   onShowRule?: () => void;
-  /** What the server reported about running the check ("Request completed"), apart from the rules. */
+  /** What the server reported about running the check ("Check completed"), apart from the rules. */
   serverOutcome?: string;
   /** Rendered in a drawer that has its own "Test" title: no heading of its own. */
   inDrawer?: boolean;

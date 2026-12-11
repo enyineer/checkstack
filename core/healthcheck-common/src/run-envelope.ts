@@ -22,6 +22,7 @@ import {
   AssertionOutcomeSchema,
   CollectorVerdictRecordSchema,
 } from "./assertion-analytics";
+import { collectorErrorOf } from "./check-item-grade";
 import { RUN_TIMING_PHASE_LABELS, RUN_TIMING_PHASE_ORDER } from "./schemas";
 
 // ─── Captured raw response (stored in health_check_run_captures) ───────────
@@ -181,6 +182,7 @@ export function runToResultEnvelope({
   const rules: ResultRuleOutcome[] = [];
   const groups: ResultGroupOutcome[] = [];
   const decidedBy: string[] = [];
+  const itemErrors: NonNullable<ResultEnvelope["itemErrors"]> = [];
   const assertable: Array<AssertableFieldDto & { sectionId?: string }> = [];
 
   for (const [entryId, raw] of Object.entries(metadata.collectors ?? {})) {
@@ -189,6 +191,10 @@ export function runToResultEnvelope({
     const label = info?.label ?? (typeof raw._collectorId === "string" ? raw._collectorId : entryId);
     const sectionId = collectorSectionId(entryId);
     sections.push({ kind: "value", id: sectionId, label, value: visibleCollectorFields(raw) });
+    const collectorError = collectorErrorOf(raw);
+    if (collectorError !== undefined) {
+      itemErrors.push({ itemId: entryId, itemLabel: label, message: collectorError.slice(0, 2000) });
+    }
 
     const capture = captures?.[entryId];
     for (const section of capture?.sections ?? []) {
@@ -310,6 +316,7 @@ export function runToResultEnvelope({
     ...(rules.length > 0 ? { rules } : {}),
     ...(groups.length > 0 ? { groups } : {}),
     ...(decidedBy.length > 0 ? { decidedBy } : {}),
+    ...(itemErrors.length > 0 ? { itemErrors } : {}),
     ...(assertable.length > 0 ? { assertable } : {}),
   };
 }

@@ -10,6 +10,7 @@
 import type { ChartField } from "./schema-parser";
 import { extractChartFields, getFieldValue } from "./schema-parser";
 import { useStrategySchemas } from "./useStrategySchemas";
+import { collectorErrorOf } from "@checkstack/healthcheck-common";
 import {
   Card,
   CardContent,
@@ -138,7 +139,7 @@ function CollectorSection({
 }: CollectorSectionProps) {
   const displayName = collectorId.split(".").pop() || collectorId;
   const assertionFailed = data._assertionFailed as string | undefined;
-  const collectorError = data._collectorError as string | undefined;
+  const collectorError = collectorErrorOf(data);
 
   return (
     <div className="space-y-3">

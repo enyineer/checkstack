@@ -9,6 +9,7 @@
  * `isTransportFailure` and `failingRules` here).
  */
 import {
+  collectorErrorOf,
   AssertionOutcomeSchema,
   CollectorVerdictRecordSchema,
   type CollectorDto,
@@ -95,7 +96,7 @@ export function isTransportFailure(run: Pick<ViewerRun, "status" | "result">): b
   if (isRecord(metadata.transport)) return true;
   if (metadata.connected === false) return true;
   return collectorEntries(run.result).some(
-    ([, stored]) => typeof stored._collectorError === "string" && stored._collectorError !== "",
+    ([, stored]) => collectorErrorOf(stored) !== undefined,
   );
 }
 

@@ -186,6 +186,21 @@ export const ResultEnvelopeSchema = z.object({
   groups: z.array(ResultGroupOutcomeSchema).max(200).optional(),
   /** Rule / group ids whose failure set the verdict. */
   decidedBy: z.array(z.string()).max(200).optional(),
+  /**
+   * Items (e.g. check items) that could not complete, with their own why
+   * (a script that returned `success: false`, threw or did not compile).
+   * Their rules were not graded; each one fails the result on its own.
+   */
+  itemErrors: z
+    .array(
+      z.object({
+        itemId: z.string(),
+        itemLabel: z.string().optional(),
+        message: z.string().max(2000),
+      }),
+    )
+    .max(50)
+    .optional(),
   /** Fields a value pick may target (pick mode), per section id. */
   assertable: z
     .array(AssertableFieldDtoSchema.extend({ sectionId: z.string().optional() }))

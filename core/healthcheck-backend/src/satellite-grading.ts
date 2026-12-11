@@ -1,8 +1,11 @@
 import type { CollectorRegistry } from "@checkstack/backend-api";
-import type {
-  CollectorConfigEntry,
-  HealthCheckRunResult,
-  HealthCheckStatus,
+import {
+  collectorErrorOf,
+  gradeCheckItem,
+  worseCheckItemVerdict,
+  type CollectorConfigEntry,
+  type HealthCheckRunResult,
+  type HealthCheckStatus,
 } from "@checkstack/healthcheck-common";
 import { postProcessCollectorResult, runMessage } from "./collector-post-process";
 
@@ -46,24 +49,21 @@ export function gradeSatelliteResult({
   for (const entry of entries) {
     const entryResult = nextCollectorsMeta[entry.id];
     if (!entryResult || typeof entryResult !== "object") continue;
-    // A transport error on the satellite: unhealthy, rules not graded.
-    if (typeof entryResult._collectorError === "string") {
-      runVerdict = "unhealthy";
-      continue;
-    }
-    const processed = postProcessCollectorResult({
-      entry,
-      registered: collectorRegistry.getCollector(entry.collectorId),
-      result: entryResult,
+    // The ONE item grading (shared with the local executor and Test now):
+    // a satellite-side collector error is unhealthy, rules not graded.
+    const grade = gradeCheckItem({
+      collectorError: collectorErrorOf(entryResult),
+      gradeRules: () =>
+        postProcessCollectorResult({
+          entry,
+          registered: collectorRegistry.getCollector(entry.collectorId),
+          result: entryResult,
+        }),
     });
-    nextCollectorsMeta[entry.id] = processed.stored;
-    if (
-      processed.verdict !== "healthy" &&
-      (runVerdict === "healthy" ||
-        (runVerdict === "degraded" && processed.verdict === "unhealthy"))
-    ) {
-      runVerdict = processed.verdict;
-      firstFailure = processed.failureMessage;
+    if (grade.rules) nextCollectorsMeta[entry.id] = grade.rules.stored;
+    if (worseCheckItemVerdict(runVerdict, grade.verdict) !== runVerdict) {
+      runVerdict = grade.verdict;
+      firstFailure = grade.failureMessage;
     }
   }
 
