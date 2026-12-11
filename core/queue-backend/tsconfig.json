@@ -29,13 +29,7 @@
       "path": "../problems-common"
     },
     {
-      "path": "../queue-api"
-    },
-    {
       "path": "../queue-common"
-    },
-    {
-      "path": "../signal-common"
     },
     {
       "path": "../test-utils-backend"

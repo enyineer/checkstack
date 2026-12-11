@@ -15,11 +15,9 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
-    "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-common": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@orpc/server": "1.15.0",
-    "zod": "^4.0.0"
+    "@orpc/server": "1.15.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

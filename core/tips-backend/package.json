@@ -18,10 +18,8 @@
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
     "@orpc/server": "1.15.0",
     "@checkstack/ai-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*"

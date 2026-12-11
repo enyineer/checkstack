@@ -24,12 +24,8 @@
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/problems-backend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
     "@checkstack/queue-common": "workspace:*",
-    "@checkstack/signal-common": "workspace:*",
-    "@hono/zod-validator": "^0.4.1",
     "@orpc/server": "1.15.0",
-    "hono": "^4.13.16",
     "zod": "^4.0.0"
   },
   "devDependencies": {

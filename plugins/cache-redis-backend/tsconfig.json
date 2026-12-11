@@ -11,9 +11,6 @@
       "path": "../../core/cache-api"
     },
     {
-      "path": "../../core/common"
-    },
-    {
       "path": "../cache-redis-common"
     }
   ]

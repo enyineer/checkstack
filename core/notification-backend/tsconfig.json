@@ -41,9 +41,6 @@
       "path": "../notification-common"
     },
     {
-      "path": "../queue-api"
-    },
-    {
       "path": "../signal-common"
     },
     {

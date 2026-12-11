@@ -19,12 +19,10 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@orpc/server": "1.15.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/node": "^26.2.0",
     "typescript": "^5.0.0"

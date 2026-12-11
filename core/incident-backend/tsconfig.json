@@ -11,9 +11,6 @@
       "path": "../automation-backend"
     },
     {
-      "path": "../automation-common"
-    },
-    {
       "path": "../backend-api"
     },
     {
@@ -39,12 +36,6 @@
     },
     {
       "path": "../incident-common"
-    },
-    {
-      "path": "../integration-backend"
-    },
-    {
-      "path": "../integration-common"
     },
     {
       "path": "../notification-backend"

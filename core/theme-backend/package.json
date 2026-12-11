@@ -18,10 +18,7 @@
     "@checkstack/theme-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@checkstack/common": "workspace:*",
     "@orpc/server": "1.15.0"
   },
   "devDependencies": {

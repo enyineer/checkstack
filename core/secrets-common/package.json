@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "zod": "^4.2.1"
   },
   "devDependencies": {

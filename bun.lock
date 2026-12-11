@@ -97,7 +97,6 @@
       "version": "0.8.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -132,7 +131,6 @@
       "version": "0.7.2",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
-        "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -144,7 +142,6 @@
         "@checkstack/status-page-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
@@ -162,7 +159,6 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -221,15 +217,12 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "hono": "^4.13.16",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -238,7 +231,6 @@
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
-        "date-fns": "^4.4.0",
         "drizzle-kit": "^0.31.10",
         "typescript": "^5.0.0",
       },
@@ -302,12 +294,10 @@
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
-        "@orpc/server": "1.15.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
-        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/node": "^26.2.0",
         "typescript": "^5.0.0",
@@ -318,7 +308,6 @@
       "version": "0.1.31",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -369,9 +358,6 @@
         "@types/pg": "^8.20.0",
         "better-auth": "^1.7.7",
         "drizzle-orm": "^0.45.0",
-        "hono": "^4.13.16",
-        "jose": "^6.2.3",
-        "kysely": "^0.28.17",
         "pg": "^8.21.0",
         "zod": "^4.2.1",
       },
@@ -390,7 +376,6 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -485,7 +470,6 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -637,12 +621,10 @@
       "version": "0.4.36",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
-        "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-common": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@orpc/server": "1.15.0",
-        "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -655,7 +637,6 @@
       "version": "0.6.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -700,7 +681,6 @@
       "version": "1.12.4",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
-        "@checkstack/auth-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -722,10 +702,8 @@
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "hono": "^4.13.16",
         "uuid": "^14.0.0",
         "zod": "^4.2.1",
       },
@@ -744,14 +722,12 @@
       "name": "@checkstack/catalog-common",
       "version": "2.10.2",
       "dependencies": {
-        "@checkstack/auth-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -814,8 +790,6 @@
         "@checkstack/command-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/pluginmanager-common": "workspace:*",
-        "@orpc/server": "1.15.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -830,7 +804,6 @@
       "version": "0.4.2",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -946,7 +919,6 @@
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -969,7 +941,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "react": "19.2.7",
         "zod": "^4.2.1",
       },
@@ -1035,7 +1006,6 @@
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1056,11 +1026,9 @@
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
-        "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1306,7 +1274,6 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1359,7 +1326,6 @@
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/healthcheck-execution": "workspace:*",
-        "@checkstack/incident-backend": "workspace:*",
         "@checkstack/incident-common": "workspace:*",
         "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
@@ -1380,12 +1346,8 @@
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
-        "@hono/zod-validator": "^0.7.6",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "hono": "^4.13.16",
-        "jsonpath-plus": "^10.4.0",
         "yaml": "^2.6.1",
         "zod": "^4.2.1",
       },
@@ -1397,7 +1359,6 @@
         "@types/bun": "^1.0.0",
         "@types/pg": "^8.20.0",
         "bullmq": "^5.66.4",
-        "date-fns": "^4.4.0",
         "drizzle-kit": "^0.31.10",
         "pg": "^8.21.0",
         "typescript": "^5.0.0",
@@ -1495,7 +1456,6 @@
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -1504,8 +1464,6 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/incident-common": "workspace:*",
-        "@checkstack/integration-backend": "workspace:*",
-        "@checkstack/integration-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
@@ -1517,7 +1475,6 @@
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1546,7 +1503,6 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1609,10 +1565,8 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
-        "@checkstack/signal-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1632,7 +1586,6 @@
       "version": "0.10.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -1784,7 +1737,6 @@
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
-        "@checkstack/automation-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -1804,7 +1756,6 @@
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1833,7 +1784,6 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1895,7 +1845,6 @@
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/satellite-backend": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
@@ -1904,7 +1853,6 @@
         "@checkstack/telemetry-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
-        "@orpc/client": "1.15.0",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1979,7 +1927,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
-        "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1987,7 +1934,6 @@
         "@checkstack/triage-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
@@ -2004,7 +1950,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2051,7 +1996,6 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -2076,7 +2020,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2184,7 +2127,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "react": "19.2.7",
         "zod": "^4.2.1",
       },
@@ -2240,12 +2182,8 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-common": "workspace:*",
-        "@checkstack/signal-common": "workspace:*",
-        "@hono/zod-validator": "^0.4.1",
         "@orpc/server": "1.15.0",
-        "hono": "^4.13.16",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2263,7 +2201,6 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2347,14 +2284,11 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/satellite-common": "workspace:*",
-        "@checkstack/script-packages-backend": "workspace:*",
         "@checkstack/script-packages-common": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
-        "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },
@@ -2379,7 +2313,6 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2479,7 +2412,6 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2626,7 +2558,6 @@
         "@checkstack/secrets-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "uuid": "^14.0.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2696,7 +2627,6 @@
       "version": "0.5.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2817,13 +2747,11 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/slo-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -2845,13 +2773,11 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
-        "@checkstack/frontend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2911,7 +2837,6 @@
         "@checkstack/status-page-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
-        "@orpc/client": "1.15.0",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -2935,7 +2860,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "react": "19.2.7",
         "zod": "^4.2.1",
       },
@@ -2976,7 +2900,6 @@
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
-        "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3145,14 +3068,11 @@
       "name": "@checkstack/theme-backend",
       "version": "0.2.36",
       "dependencies": {
-        "@checkstack/auth-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
-        "@checkstack/common": "workspace:*",
         "@checkstack/theme-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
@@ -3169,7 +3089,6 @@
       "version": "0.3.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -3203,7 +3122,6 @@
       "version": "0.3.36",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
-        "@checkstack/auth-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
@@ -3211,7 +3129,6 @@
         "@checkstack/tips-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
@@ -3229,7 +3146,6 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -3382,7 +3298,6 @@
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
-        "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3391,7 +3306,6 @@
         "@checkstack/triage-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
@@ -3411,7 +3325,6 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "react": "19.2.7",
         "zod": "^4.2.1",
       },
@@ -3553,7 +3466,6 @@
         "@checkstack/usage-reporting-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
@@ -3572,7 +3484,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -3659,12 +3570,10 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "better-auth": "^1.7.7",
-        "drizzle-orm": "^0.45.0",
         "ldapts": "^8.0.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
-        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "typescript": "^5.7.2",
       },
@@ -3682,7 +3591,6 @@
         "zod": "^4.0.0",
       },
       "devDependencies": {
-        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "typescript": "^5.7.2",
       },
@@ -3721,7 +3629,6 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-redis-common": "workspace:*",
-        "@checkstack/common": "workspace:*",
         "ioredis": "^5.3.0",
         "zod": "^4.2.1",
       },
@@ -3825,7 +3732,6 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
-        "jsonpath-plus": "^10.3.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -4046,10 +3952,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/integration-backend": "workspace:*",
-        "@checkstack/integration-common": "workspace:*",
         "@checkstack/integration-jira-common": "workspace:*",
-        "@checkstack/queue-api": "workspace:*",
-        "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },
@@ -4206,7 +4109,6 @@
         "@checkstack/k8s-events-common": "workspace:*",
         "@checkstack/telemetry-backend": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
-        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
@@ -6898,7 +6800,7 @@
 
     "kuler": ["kuler@2.0.0", "", {}, "sha512-Xq9nH7KlWZmXAtodXDDRE7vs6DU1gTU8zYDHDiWLSip45Egwq3plLHzPn27NgvzL2r1LMPC1vdqh98sQxtqj4A=="],
 
-    "kysely": ["kysely@0.28.17", "", {}, "sha512-nbD8lB9EB3wNdMhOCdx5Li8DxnLbvKByylRLcJ1h+4SkrowVeECAyZlyiKMThF7xFdRz0jSQ2MoJr+wXux2y0Q=="],
+    "kysely": ["kysely@0.29.7", "", {}, "sha512-fmIq+7kv4WbFm2tcfznRzikqB4cuNpgZ40PSU2fAJ2/OO5XhojqnTPrmgrCjYSRJVwBln03XcRXJGnw9H099IQ=="],
 
     "launder": ["launder@1.7.2", "", { "dependencies": { "dayjs": "^1.11.23" } }, "sha512-DLg3HPnHUfBi5/MxMLmJD12dmlMpFEC2HgMW6vkZ/9JR0RU00kXoRGvDxAvFmdO0o610OA77i4FgNTLucmhDVg=="],
 
@@ -7968,8 +7870,6 @@
 
     "@bruits/satteri-wasm32-wasi/@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.5", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || ^2.0.0-alpha.4", "@emnapi/runtime": "^1.7.1 || ^2.0.0-alpha.4" } }, "sha512-HshSvXzmBxNzqejd3k/KemgQ3hdREUYFRRrgxOZ+gPljDIsO2SDZrVZMd4Z/HsxudQbE62OVyVFE8z9BCurfjA=="],
 
-    "@checkstack/queue-backend/@hono/zod-validator": ["@hono/zod-validator@0.4.3", "", { "peerDependencies": { "hono": ">=3.9.0", "zod": "^3.19.1" } }, "sha512-xIgMYXDyJ4Hj6ekm9T9Y27s080Nl9NXHcJkOvkXPhubOLj8hZkOL8pDnnXfvCf5xEE8Q4oMFenQUZZREUY2gqQ=="],
-
     "@checkstack/telemetry-frontend/lucide-react": ["lucide-react@0.469.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-28vvUnnKQ/dBwiCQtwJw7QauYnE7yd2Cyp4tTTJpvglX4EMpbflcdBgrgToX2j71B3YvugK/NH3BGUk+E/p/Fw=="],
 
     "@checkstack/tracestream-frontend/lucide-react": ["lucide-react@0.469.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-28vvUnnKQ/dBwiCQtwJw7QauYnE7yd2Cyp4tTTJpvglX4EMpbflcdBgrgToX2j71B3YvugK/NH3BGUk+E/p/Fw=="],
@@ -8131,8 +8031,6 @@
     "astro/rolldown": ["rolldown@1.3.4", "", { "dependencies": { "@oxc-project/types": "=0.160.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.3.4", "@rolldown/binding-android-arm64": "1.3.4", "@rolldown/binding-darwin-arm64": "1.3.4", "@rolldown/binding-darwin-x64": "1.3.4", "@rolldown/binding-freebsd-x64": "1.3.4", "@rolldown/binding-linux-arm-gnueabihf": "1.3.4", "@rolldown/binding-linux-arm64-gnu": "1.3.4", "@rolldown/binding-linux-arm64-musl": "1.3.4", "@rolldown/binding-linux-ppc64-gnu": "1.3.4", "@rolldown/binding-linux-s390x-gnu": "1.3.4", "@rolldown/binding-linux-x64-gnu": "1.3.4", "@rolldown/binding-linux-x64-musl": "1.3.4", "@rolldown/binding-openharmony-arm64": "1.3.4", "@rolldown/binding-wasm32-wasi": "1.3.4", "@rolldown/binding-win32-arm64-msvc": "1.3.4", "@rolldown/binding-win32-x64-msvc": "1.3.4" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-p2rq4bfBmF0M6yaR8+A89fbkBQynZI2fxUW4G07eq9kpctAkpo7q5BZ4X4Mo4XZ7HHROu33cX9PeopUFN6u+2Q=="],
 
     "astro/vite": ["vite@8.4.0", "", { "dependencies": { "lightningcss": "^1.33.0", "picomatch": "^4.0.7", "postcss": "^8.5.33", "rolldown": "~1.3.2", "tinyglobby": "^0.2.17" }, "optionalDependencies": { "fsevents": "~2.3.3", "napi-windows-process-start-time": "^0.1.0" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "@vitejs/devtools": "^0.7.1 || ^0.8.0", "esbuild": "^0.27.0 || ^0.28.0", "jiti": ">=1.21.0", "less": "^4.0.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "@vitejs/devtools", "esbuild", "jiti", "less", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw=="],
-
-    "better-auth/kysely": ["kysely@0.29.7", "", {}, "sha512-fmIq+7kv4WbFm2tcfznRzikqB4cuNpgZ40PSU2fAJ2/OO5XhojqnTPrmgrCjYSRJVwBln03XcRXJGnw9H099IQ=="],
 
     "better-call/rou3": ["rou3@0.9.2", "", {}, "sha512-3SOzvaAg8rkHrXtRjpCvCvbyO5to9oOO27Z/XqHEYXfMRVSw/qMIVdmaOk9W2lcRLtR6dlqTjo9hDeJk70QBYQ=="],
 

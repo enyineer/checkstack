@@ -11,9 +11,6 @@
       "path": "../common"
     },
     {
-      "path": "../frontend-api"
-    },
-    {
       "path": "../notification-common"
     },
     {

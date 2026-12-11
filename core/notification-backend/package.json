@@ -26,7 +26,6 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",
     "@orpc/server": "1.15.0",

@@ -47,16 +47,10 @@
       "path": "../problems-common"
     },
     {
-      "path": "../queue-api"
-    },
-    {
       "path": "../satellite"
     },
     {
       "path": "../satellite-common"
-    },
-    {
-      "path": "../script-packages-backend"
     },
     {
       "path": "../script-packages-common"

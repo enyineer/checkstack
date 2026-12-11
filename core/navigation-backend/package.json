@@ -17,13 +17,11 @@
   "dependencies": {
     "@checkstack/navigation-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
     "@checkstack/ai-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
     "@orpc/server": "1.15.0"
   },
   "devDependencies": {
