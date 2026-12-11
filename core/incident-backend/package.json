@@ -16,7 +16,6 @@
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-backend": "workspace:*",
-    "@checkstack/automation-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
@@ -25,8 +24,6 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
-    "@checkstack/integration-common": "workspace:*",
     "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/problems-backend": "workspace:*",
@@ -38,7 +35,6 @@
     "@checkstack/triage-backend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/usage-reporting-backend": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"

@@ -36,7 +36,6 @@ export type AiSkillOutputField = z.infer<typeof AiSkillOutputFieldSchema>;
 
 /** Where a skill came from. */
 export const AiSkillSourceSchema = z.enum(["builtin", "user"]);
-export type AiSkillSource = z.infer<typeof AiSkillSourceSchema>;
 
 export const AiSkillSchema = z.object({
   /** Stable id. Builtins are qualified `${pluginId}.${localId}`; user skills are a uuid. */

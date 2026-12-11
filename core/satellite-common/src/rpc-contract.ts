@@ -178,9 +178,6 @@ export const satelliteContract = {
   }).output(z.object({ satelliteIds: z.array(z.string()) })),
 };
 
-// Export contract type
-export type SatelliteContract = typeof satelliteContract;
-
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(SatelliteApi);
 export const SatelliteApi = createClientDefinition(

@@ -49,9 +49,6 @@ export const SeverityPatternOverrideSchema = z.object({
   patternId: LogPatternIdSchema,
   band: SeverityBandSchema,
 });
-export type SeverityPatternOverride = z.infer<
-  typeof SeverityPatternOverrideSchema
->;
 
 /**
  * Per-stream severity remapping. `valueMap` overrides the DEFAULT source-value
@@ -305,7 +302,6 @@ export type LogStreamConfig = z.infer<typeof LogStreamConfigSchema>;
 
 /** Partial config for updates: any subset of {@link LogStreamConfigSchema}. */
 export const LogStreamConfigInputSchema = LogStreamConfigSchema.partial();
-export type LogStreamConfigInput = z.infer<typeof LogStreamConfigInputSchema>;
 
 /** Compile-time defaults, for callers that need the policy without parsing. */
 export const DEFAULT_LOG_STREAM_CONFIG: LogStreamConfig =
@@ -488,7 +484,6 @@ export type FindEventsByTraceIdResult = z.infer<
 export const ListServiceNamesSchema = z.object({
   streamId: LogStreamIdSchema,
 });
-export type ListServiceNames = z.infer<typeof ListServiceNamesSchema>;
 
 export const MAX_SERVICE_NAME_SUGGESTIONS = 100;
 

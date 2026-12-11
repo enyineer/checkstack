@@ -31,7 +31,6 @@ export const SystemBindingSchema = z.object({
     })
     .optional(),
 });
-export type SystemBinding = z.infer<typeof SystemBindingSchema>;
 
 export const BannerConfigSchema = z.object({
   /** Systems whose health rolls up into the overall banner. Empty = no rollup. */

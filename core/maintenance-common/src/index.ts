@@ -4,9 +4,7 @@ export {
   maintenanceContract,
   MaintenanceApi,
   ListMaintenancesInputSchema,
-  type ListMaintenancesInput,
   type ListMaintenancesFilters,
-  type MaintenanceContract,
 } from "./rpc-contract";
 export {
   MAINTENANCE_STATUS_LABELS,
@@ -43,13 +41,9 @@ export {
   type UpdateMaintenanceInput,
   type AddMaintenanceUpdateInput,
   type EditMaintenanceUpdateInput,
-  type DeleteMaintenanceUpdateInput,
-  type BulkMaintenanceActionStatus,
   type BulkMaintenanceActionResult,
-  type BulkMaintenanceIdsInput,
-  type BulkCloseMaintenancesInput,
 } from "./schemas";
-export { MaintenanceDetailsSlot, MaintenanceStatusSlot } from "./slots";
+export { MaintenanceDetailsSlot } from "./slots";
 export {
   deriveMaintenanceSignals,
   MAINTENANCE_SIGNAL_SOURCE,

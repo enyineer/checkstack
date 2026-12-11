@@ -14,7 +14,6 @@
       "InstalledPlugin": "type",
       "NpmPluginSource": "type",
       "PluginManagerApi": "const",
-      "PluginManagerContract": "type",
       "PluginSource": "type",
       "TarballPluginSource": "type",
       "UninstallPreview": "type",

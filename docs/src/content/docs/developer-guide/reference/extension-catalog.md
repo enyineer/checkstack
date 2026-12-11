@@ -74,7 +74,6 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [incident](/checkstack/developer-guide/reference/extension-catalog/incident/)
 
 - `plugin.incident.details` (`@checkstack/incident-common`): Slot for extending incident detail views.
-- `plugin.incident.status` (`@checkstack/incident-common`): Slot for adding custom status indicators to incidents.
 
 ### [logstream](/checkstack/developer-guide/reference/extension-catalog/logstream/)
 
@@ -83,7 +82,6 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [maintenance](/checkstack/developer-guide/reference/extension-catalog/maintenance/)
 
 - `plugin.maintenance.details` (`@checkstack/maintenance-common`): Slot for extending maintenance detail views.
-- `plugin.maintenance.status` (`@checkstack/maintenance-common`): Slot for adding custom status indicators to maintenances.
 
 ### [notification](/checkstack/developer-guide/reference/extension-catalog/notification/)
 

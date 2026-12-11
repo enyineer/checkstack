@@ -13,7 +13,6 @@ import {
   TextOptionsSchema,
   TimeSeriesOptionsSchema,
 } from "./visualization-options";
-import { WidgetPanelOptionsSchema } from "./schemas";
 
 /**
  * The **building blocks** of a dashboard, described as plain data so both the
@@ -314,12 +313,6 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     useFor: "A quiet separator between groups when a heading would be too loud.",
   }),
 };
-
-/** Spec of the widget panel type (`dashboards.widget`). */
-export const WIDGET_PANEL_SPEC = {
-  visualizationId: "dashboards.widget",
-  optionsSchema: WidgetPanelOptionsSchema,
-} as const;
 
 /**
  * Problems with a data source spec's AI guide: an example query that does not

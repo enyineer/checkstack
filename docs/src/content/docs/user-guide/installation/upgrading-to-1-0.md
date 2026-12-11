@@ -115,6 +115,7 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 - **Ops** Automations are not attached to a system, so team roles on a system do not reach them. They keep the global rules and direct team grants.
 - **Access** New `automation.automation.operate` rule: `manualRun` (Run now) and `cancelRun` no longer need manage. Per-automation run history opens with a team grant on the automation.
 - **Ops** Automation trigger, action and event display names are sentence case ("Create incident", "System created").
+- **Data** The `trigger.eventId` scope alias is removed; use `trigger.event`. Stored automations, waiting runs and in-flight run scopes are rewritten on upgrade. Automations declared in Git are not: change `trigger.eventId` to `trigger.event` in your repository, or the next sync brings the old reference back and it renders empty.
 
 ### cache and queue
 
@@ -123,9 +124,10 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 
 ### catalog
 
-- **API** Renamed procedures (same input and output unless noted): `getSystems` to `listSystems`, `getGroups` to `listGroups`, `getViews` to `listViews`, `getSystemContacts` to `listSystemContacts`, `getSystemLinks` to `listSystemLinks`, `getSystemGroups` to `listSystemGroups`, `getSystemEnvironments` to `listSystemEnvironments`. Example: `/api/catalog/getSystems` is now `/api/catalog/listSystems`. The AI tools `catalog.getSystemContacts`, `getSystemLinks`, `getSystemGroups` and `getSystemEnvironments` are renamed the same way.
+- **API** Renamed procedures (same input and output unless noted): `getSystems` to `listSystems`, `getGroups` to `listGroups`, `getSystemContacts` to `listSystemContacts`, `getSystemLinks` to `listSystemLinks`, `getSystemGroups` to `listSystemGroups`, `getSystemEnvironments` to `listSystemEnvironments`. Example: `/api/catalog/getSystems` is now `/api/catalog/listSystems`. The AI tools `catalog.getSystemContacts`, `getSystemLinks`, `getSystemGroups` and `getSystemEnvironments` are renamed the same way.
 - **API** Inputs are bounded: ids 1 to 255 characters; `description` on `createSystem`, `updateSystem` and `createEnvironment` at most 10000; `teamId` at most 200; `addSystemContact.label` at most 120 and `email` at most 320; `reorderGroups.orderedIds` at most 1000; `setSystemEnvironments.environmentIds` and `resolveEnvironments.environmentIds` at most 500.
 - **API** The `Environment` output has a required `isDefault: boolean`; hand-built `Environment` objects (fixtures, mocks) must set it. `setDefaultEnvironment` is new.
+- **API** Saved catalog views are removed: the `getViews` / `listViews` and `createView` procedures, their AI tools, the `catalog.view.read` / `catalog.view.manage` rules, the "Save views" capability and the `views` table (dropped by a migration). No screen used them. The service-only `getSystemGroupIds` procedure is removed too; read a system's groups with `listSystemGroups`.
 
 ### command
 

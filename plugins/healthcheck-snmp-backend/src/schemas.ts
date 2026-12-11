@@ -29,22 +29,18 @@ import {
 /** Supported SNMP protocol versions. */
 export const SNMP_VERSIONS = ["1", "2c", "3"] as const;
 export const snmpVersionSchema = z.enum(SNMP_VERSIONS);
-export type SnmpVersion = z.infer<typeof snmpVersionSchema>;
 
 /** SNMPv3 security level. */
 export const SNMP_SECURITY_LEVELS = ["noAuthNoPriv", "authNoPriv", "authPriv"] as const;
 export const snmpSecurityLevelSchema = z.enum(SNMP_SECURITY_LEVELS);
-export type SnmpSecurityLevel = z.infer<typeof snmpSecurityLevelSchema>;
 
 /** SNMPv3 authentication protocol. */
 export const SNMP_AUTH_PROTOCOLS = ["md5", "sha", "sha224", "sha256", "sha384", "sha512"] as const;
 export const snmpAuthProtocolSchema = z.enum(SNMP_AUTH_PROTOCOLS);
-export type SnmpAuthProtocol = z.infer<typeof snmpAuthProtocolSchema>;
 
 /** SNMPv3 privacy (encryption) protocol. */
 export const SNMP_PRIV_PROTOCOLS = ["des", "aes", "aes256b", "aes256r"] as const;
 export const snmpPrivProtocolSchema = z.enum(SNMP_PRIV_PROTOCOLS);
-export type SnmpPrivProtocol = z.infer<typeof snmpPrivProtocolSchema>;
 
 /**
  * Connection configuration for the SNMP strategy. Holds the agent target plus

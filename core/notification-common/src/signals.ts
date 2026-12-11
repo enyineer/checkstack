@@ -20,19 +20,6 @@ export const NOTIFICATION_RECEIVED = createSignal({
 });
 
 /**
- * Signal emitted when the unread notification count changes.
- * Used to update the badge count on the notification bell.
- */
-export const NOTIFICATION_COUNT_CHANGED = createSignal({
-  pluginMetadata,
-  event: "countChanged",
-  scope: "plugin",
-  payloadSchema: z.object({
-    unreadCount: z.number(),
-  }),
-});
-
-/**
  * Signal emitted when a notification is marked as read.
  */
 export const NOTIFICATION_READ = createSignal({

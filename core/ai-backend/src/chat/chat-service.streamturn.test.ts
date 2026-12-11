@@ -176,7 +176,6 @@ function makeService(
     createConversation: async () => ({}) as never,
     listConversations: async () => [],
     archiveConversation: async () => false,
-    deleteConversation: async () => false,
   };
   // db.insert(...).values(...) is awaited by recordSpend; capture the values.
   const db = {

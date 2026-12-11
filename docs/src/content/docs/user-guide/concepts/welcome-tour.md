@@ -7,7 +7,7 @@ The welcome tour shows you what you can do in Checkstack, in a few short chapter
 
 ## Where it appears
 
-- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers three to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and **Not now** tucks the tour into the account menu.
+- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers up to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and **Not now** tucks the tour into the account menu.
 - **Account menu.** Open the account menu (your avatar), then **Help > Open the tour**. The tour panel lists every chapter you can use, with new ones marked.
 - **The assistant.** Ask "what can I do here?" or "show me how incidents work". The assistant answers from the same chapters and gives you a link that opens the tour at that chapter.
 

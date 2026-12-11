@@ -238,9 +238,6 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
   });
 
 export type HttpHealthCheckConfig = z.infer<typeof httpHealthCheckConfigSchema>;
-export type HttpHealthCheckConfigInput = z.input<
-  typeof httpHealthCheckConfigSchema
->;
 
 /**
  * Build the `Authorization` header value for the configured auth scheme, or

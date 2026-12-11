@@ -6,7 +6,6 @@ import {
   sampleCatalog,
 } from "./fake-target-providers";
 import {
-  dimensionsInTarget,
   matchTargetMembership,
   resolveTarget,
   summarizeTargetPart,
@@ -349,13 +348,5 @@ describe("summarizeTargetPart", () => {
         names,
       }),
     ).toBe("Team Prod: not applied (see issues).");
-  });
-});
-
-describe("dimensionsInTarget", () => {
-  it("lists include and exclude dimensions in display order", () => {
-    expect(
-      dimensionsInTarget({ teams: ["t"], exclude: { systems: ["s"] } }),
-    ).toEqual(["systems", "teams"]);
   });
 });

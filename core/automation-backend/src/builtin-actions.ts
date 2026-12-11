@@ -45,8 +45,6 @@ const logConfigSchema = z.object({
     .describe("Log level — surfaces with the same severity in the run-detail UI"),
 });
 
-export type LogConfig = z.infer<typeof logConfigSchema>;
-
 export const logAction = defineAction({
   id: "log",
   label: "Log message",

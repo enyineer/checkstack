@@ -271,7 +271,6 @@ export const LinkedChatAccountSchema = z.object({
   displayName: z.string().nullable(),
   linkedAt: z.coerce.date(),
 });
-export type LinkedChatAccount = z.infer<typeof LinkedChatAccountSchema>;
 
 /**
  * A pending chat-account link, as the signed-in person sees it. The code that

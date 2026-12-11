@@ -2233,8 +2233,6 @@ export const createNotificationRouter = ({
   });
 };
 
-export type NotificationRouter = ReturnType<typeof createNotificationRouter>;
-
 function followHref({
   template,
   resourceKey,

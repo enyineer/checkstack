@@ -158,20 +158,17 @@ Plugins can contribute their own pure filters through `automationFilterExtension
 import { automationFilterExtensionPoint } from "@checkstack/automation-backend";
 
 const ext = env.getExtensionPoint(automationFilterExtensionPoint);
-ext.registerFilter(
-  {
-    name: "percent",
-    signature: "percent(decimals)",
-    description: "Format a 0-1 ratio as a percentage string.",
-    filter: (value, decimals) => {
-      const n = typeof value === "number" ? value : Number(value);
-      if (!Number.isFinite(n)) return value;
-      const d = typeof decimals === "number" ? decimals : 0;
-      return `${(n * 100).toFixed(d)}%`;
-    },
+ext.register({
+  name: "percent",
+  signature: "percent(decimals)",
+  description: "Format a 0-1 ratio as a percentage string.",
+  filter: (value, decimals) => {
+    const n = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(n)) return value;
+    const d = typeof decimals === "number" ? decimals : 0;
+    return `${(n * 100).toFixed(d)}%`;
   },
-  pluginMetadata,
-);
+});
 ```
 
 A filter whose name collides with a built-in is skipped with a warning rather than overwriting the built-in.

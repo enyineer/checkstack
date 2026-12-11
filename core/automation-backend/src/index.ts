@@ -519,7 +519,6 @@ export default createBackendPlugin({
 
         logger.debug("⚙️  Initializing Automation Backend...");
 
-
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createAutomationSecretReferenceContributor({ db: typedDb }),
@@ -1321,7 +1320,6 @@ export type {
   DefinedEntityTrigger,
   EntityTriggerPayloadResult,
   EntityType,
-  EntityStateOf,
   EntityChangeOf,
   ParsedEntityChange,
   OnEntityChanged,

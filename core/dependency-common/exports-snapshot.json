@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "AffectedUpstream": "type",
       "AffectedUpstreamSchema": "const",
       "CreateDependencyInput": "type",
       "CreateDependencyInputSchema": "const",
@@ -13,7 +12,6 @@
       "DEPENDENCY_WARNINGS_CHANGED": "const",
       "Dependency": "type",
       "DependencyApi": "const",
-      "DependencyContract": "type",
       "DependencySchema": "const",
       "DependencyWarning": "type",
       "DependencyWarningSchema": "const",

@@ -39,7 +39,6 @@ export type CapabilityContextKind = z.infer<typeof CapabilityContextKindSchema>;
 export const GetScriptContextInputSchema = z.object({
   context: ScriptContextKindSchema,
 });
-export type GetScriptContextInput = z.infer<typeof GetScriptContextInputSchema>;
 
 /** A single injected `CHECKSTACK_*` env var the shell runner exposes. */
 export const ShellEnvVarSchema = z.object({
@@ -88,7 +87,6 @@ export const TestScriptInputSchema = z.object({
   /** Bounded; defaults to a short ceiling well under the runner's max. */
   timeoutMs: z.number().int().min(100).max(30_000).default(10_000),
 });
-export type TestScriptInput = z.infer<typeof TestScriptInputSchema>;
 
 export const TestScriptOutputSchema = z.object({
   /** The default-export / return value the script produced (masked). */
@@ -120,7 +118,6 @@ export const CapabilityRoleSchema = z.enum([
   /** Automation: a built-in step kind (find_artifact, close_artifact). */
   "step",
 ]);
-export type CapabilityRole = z.infer<typeof CapabilityRoleSchema>;
 
 /**
  * A COMPACT description of one config field, derived from the entry's full
@@ -161,7 +158,6 @@ export const CapabilityOutcomeSchema = z.object({
     .optional()
     .describe("The condition may take a for (outcome_condition)."),
 });
-export type CapabilityOutcome = z.infer<typeof CapabilityOutcomeSchema>;
 
 /** A catalog entry, normalized across both registries. */
 export const CapabilityEntrySchema = z.object({
@@ -189,7 +185,6 @@ export type CapabilityEntry = z.infer<typeof CapabilityEntrySchema>;
 export const ListCapabilitiesInputSchema = z.object({
   context: CapabilityContextKindSchema,
 });
-export type ListCapabilitiesInput = z.infer<typeof ListCapabilitiesInputSchema>;
 
 export const ListCapabilitiesOutputSchema = z.object({
   context: CapabilityContextKindSchema,
@@ -210,9 +205,6 @@ export const GetCapabilitySchemaInputSchema = z.object({
   /** The fully-qualified kind id from a `listCapabilities` entry. */
   kind: z.string().min(1),
 });
-export type GetCapabilitySchemaInput = z.infer<
-  typeof GetCapabilitySchemaInputSchema
->;
 
 export const GetCapabilitySchemaOutputSchema = z.object({
   context: CapabilityContextKindSchema,

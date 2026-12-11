@@ -8,9 +8,12 @@ import type { TourChapterDef, TourLevelDef, TourStepDef } from "./tour";
 
 /** "Later" snoozes a prompt for this many days. */
 export const TOUR_SNOOZE_DAYS = 3;
-/** The welcome card shows between 3 and 6 chapters. */
+/**
+ * The welcome card shows at most this many chapters. There is no minimum: a
+ * person who can use fewer chapters sees only those (never padding they cannot
+ * act on).
+ */
 export const WELCOME_MAX_CHAPTERS = 6;
-export const WELCOME_MIN_CHAPTERS = 3;
 
 /**
  * Chapter ids that were renamed. An old link (`?chapter=anomaly.first-steps`)
@@ -152,7 +155,7 @@ export interface UsableChapter {
 }
 
 /**
- * Choose 3 to 6 chapters for the welcome card. "First steps" leads when the
+ * Choose up to 6 chapters for the welcome card. "First steps" leads when the
  * person can use it; the rest follow chapter order, preferring chapters where
  * the person can do more than view (they have something to act on).
  */

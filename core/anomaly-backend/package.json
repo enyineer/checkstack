@@ -31,15 +31,12 @@
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/problems-backend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
-    "hono": "^4.13.16",
     "zod": "^4.2.1"
   },
   "devDependencies": {
@@ -48,7 +45,6 @@
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.0.0",
-    "date-fns": "^4.4.0",
     "drizzle-kit": "^0.31.10",
     "typescript": "^5.0.0"
   }

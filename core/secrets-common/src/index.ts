@@ -37,7 +37,6 @@ export {
   secretEnvValueSchema,
   normalizeSecretEnvValue,
   toSecretTemplate,
-  type SecretEnvMapping,
 } from "./env-mapping";
 export {
   secretMetadataSchema,
@@ -56,9 +55,6 @@ export {
   type SecretsBackendInfo,
   type SecretsBackendConfigValues,
   type BackendConfigDto,
-  type SetBackendConfigInput,
-  type TestBackendInput,
-  type TestBackendResult,
 } from "./backend-config";
 export {
   maskSecrets,
@@ -82,12 +78,10 @@ export {
 export {
   secretsChangedHook,
   secretsChangedPayloadSchema,
-  type SecretsChangedPayload,
 } from "./hooks";
 export {
   secretsContract,
   SecretsApi,
-  type SecretsContract,
 } from "./rpc-contract";
 export {
   SECRET_USE_ACCESS_RULE_ID,

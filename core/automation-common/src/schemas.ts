@@ -1341,8 +1341,6 @@ export const ValidateDefinitionResultSchema = z.object({
     ),
 });
 
-export type ValidateDefinitionResult = z.infer<typeof ValidateDefinitionResultSchema>;
-
 /**
  * `listArtifacts` input: artifacts of every automation the caller can read,
  * newest first, keyset-paged (`cursor` = the previous page's `nextCursor`).
@@ -1379,8 +1377,6 @@ export const ListArtifactsInputSchema = z.object({
     .optional()
     .describe("nextCursor of the previous page."),
 });
-
-export type ListArtifactsInput = z.input<typeof ListArtifactsInputSchema>;
 
 /** One `listArtifacts` row: the artifact plus its automation's name. */
 export const ListedArtifactSchema = AutomationArtifactSchema.extend({

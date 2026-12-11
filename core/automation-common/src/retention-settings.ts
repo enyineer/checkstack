@@ -26,7 +26,6 @@ export const RunRetentionSettingsSchema = z.object({
     .default(DEFAULT_RUN_RETENTION_DAYS)
     .describe("Number of days to keep a finished run before it is deleted"),
 });
-export type RunRetentionSettings = z.infer<typeof RunRetentionSettingsSchema>;
 
 export const runRetentionSettings = defineSettings({
   id: "automation.retention",

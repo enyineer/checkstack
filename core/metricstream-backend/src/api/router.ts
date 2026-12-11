@@ -204,5 +204,3 @@ export function createMetricstreamRouter({
     ),
   });
 }
-
-export type MetricstreamRouter = ReturnType<typeof createMetricstreamRouter>;

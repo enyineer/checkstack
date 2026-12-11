@@ -102,7 +102,6 @@ export const setBackendConfigInputSchema = z.object({
       "The backend's whole connection config (the fields of its configSchema). Required the first time a configurable backend is activated; omit it to switch without changing the stored config. Omit a secret field to keep its stored value.",
     ),
 });
-export type SetBackendConfigInput = z.infer<typeof setBackendConfigInputSchema>;
 
 /**
  * Input for `testBackend`. With `config` it is a dry run: the draft is
@@ -131,7 +130,6 @@ export const testBackendInputSchema = z
     message: "Name the backend the draft config is for.",
     path: ["backend"],
   });
-export type TestBackendInput = z.infer<typeof testBackendInputSchema>;
 
 /** Result of `testBackend`: status only, never a secret value. */
 export const testBackendResultSchema = z.object({
@@ -139,4 +137,3 @@ export const testBackendResultSchema = z.object({
   /** Human-readable detail (auth failure reason, etc.). Never a value. */
   message: z.string(),
 });
-export type TestBackendResult = z.infer<typeof testBackendResultSchema>;

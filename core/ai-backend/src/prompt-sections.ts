@@ -15,10 +15,7 @@
  * are resolved with {@link renderPromptText}, so the model always sees the
  * provider-safe name it can actually call.
  */
-import {
-  extractAiToolPlaceholders,
-  replaceAiToolPlaceholders,
-} from "@checkstack/common";
+import { replaceAiToolPlaceholders } from "@checkstack/common";
 import { UNTRUSTED_DATA_INSTRUCTION } from "./untrusted-data";
 import { toProviderToolName } from "./tool-name";
 
@@ -64,11 +61,6 @@ export function renderPromptText({
     text,
     replace: ({ name }) => resolveName?.(name) ?? toProviderToolName(name),
   });
-}
-
-/** The tool names a prompt text refers to through placeholders. */
-export function promptToolReferences({ text }: { text: string }): string[] {
-  return extractAiToolPlaceholders({ text });
 }
 
 /**

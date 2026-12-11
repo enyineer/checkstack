@@ -290,5 +290,3 @@ export function createLogstreamRouter({
     ),
   });
 }
-
-export type LogstreamRouter = ReturnType<typeof createLogstreamRouter>;

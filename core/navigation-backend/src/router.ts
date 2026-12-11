@@ -162,5 +162,3 @@ export const createNavigationRouter = ({
     ),
   });
 };
-
-export type NavigationRouter = ReturnType<typeof createNavigationRouter>;

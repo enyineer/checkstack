@@ -81,7 +81,6 @@ export const ApiPluginSummarySchema = z.object({
   endpointCount: z.number().int(),
   externalEndpointCount: z.number().int().describe("Endpoints an application key can call."),
 });
-export type ApiPluginSummary = z.infer<typeof ApiPluginSummarySchema>;
 
 export const ApiOverviewSchema = z.object({
   title: z.string(),
@@ -121,7 +120,6 @@ export const SearchEndpointsInputSchema = z
     offset: z.number().int().min(0).optional(),
   })
   .optional();
-export type SearchEndpointsInput = z.infer<typeof SearchEndpointsInputSchema>;
 
 export const SearchEndpointsOutputSchema = z.object({
   total: z.number().int().describe("Matches before limit/offset."),

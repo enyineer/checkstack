@@ -1,5 +1,5 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { CounterKind } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricSeries, type StoredExemplar } from "../schema";
@@ -107,35 +107,4 @@ export async function touchSeriesLastSeen({
       .set({ lastSeenAt: sql`greatest(${metricSeries.lastSeenAt}, ${lastSeenAt})` })
       .where(inArray(metricSeries.id, part));
   }
-}
-
-/**
- * Delete series whose `lastSeenAt` is older than `cutoff` for a stream, in a
- * bounded batch (retention). Returns the deleted ids so the caller can decrement
- * the owning metric-name `seriesCount` and drop any orphaned buckets. Callers
- * must additionally guard referenced metric names (health-check protection) and
- * loop until fewer than `limit` rows come back.
- */
-export async function deleteExpiredSeriesBatch({
-  runner,
-  streamId,
-  cutoff,
-  limit,
-}: {
-  runner: Runner;
-  streamId: string;
-  cutoff: Date;
-  limit: number;
-}): Promise<string[]> {
-  const doomed = await runner
-    .select({ id: metricSeries.id })
-    .from(metricSeries)
-    .where(
-      and(eq(metricSeries.streamId, streamId), lt(metricSeries.lastSeenAt, cutoff)),
-    )
-    .limit(limit);
-  const ids = doomed.map((r) => r.id);
-  if (ids.length === 0) return [];
-  await runner.delete(metricSeries).where(inArray(metricSeries.id, ids));
-  return ids;
 }

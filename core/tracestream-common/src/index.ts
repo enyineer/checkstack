@@ -42,7 +42,6 @@ export * from "./health-resolvers";
 export {
   tracestreamContract,
   TracestreamApi,
-  type TracestreamContract,
 } from "./rpc-contract";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";

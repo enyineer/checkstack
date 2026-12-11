@@ -26,7 +26,6 @@ export const SystemFailingKindSchema = z.enum([
   "dependency",
   "stream",
 ]);
-export type SystemFailingKind = z.infer<typeof SystemFailingKindSchema>;
 
 /**
  * One failing item (a check, a breaching SLO, an active anomaly, ...).
@@ -175,7 +174,6 @@ export const SystemActivityKindSchema = z.enum([
   "catalog-change",
   "dependency",
 ]);
-export type SystemActivityKind = z.infer<typeof SystemActivityKindSchema>;
 
 /** One entry of the system's recent changes, newest first. */
 export const SystemActivityItemSchema = z.object({

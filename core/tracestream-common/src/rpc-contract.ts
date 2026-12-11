@@ -432,8 +432,6 @@ export const tracestreamContract = {
     .output(FindTraceByIdResultSchema),
 };
 
-export type TracestreamContract = typeof tracestreamContract;
-
 /**
  * Client definition for type-safe usage.
  * Frontend: `const client = usePluginClient(TracestreamApi);`

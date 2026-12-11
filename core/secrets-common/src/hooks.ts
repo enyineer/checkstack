@@ -8,8 +8,6 @@ export const secretsChangedPayloadSchema = z.object({
   change: z.enum(["created", "rotated", "deleted"]),
 });
 
-export type SecretsChangedPayload = z.infer<typeof secretsChangedPayloadSchema>;
-
 /**
  * Fired when a secret is created, rotated, or deleted. Defined here (id +
  * payload schema) so consumers reference it without a backend dependency.

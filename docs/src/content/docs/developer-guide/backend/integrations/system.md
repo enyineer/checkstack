@@ -1,128 +1,92 @@
 ---
 title: "Integration System"
-description: "The Integration System enables external webhook delivery for platform events. Domain plugins expose their hooks as integration events, and provider plugins handle delivery to external systems (webh…"
+description: "How integration providers and stored connections let automations deliver platform events to external systems such as webhooks, Jira, Teams and Webex."
 ---
 
-The Integration System enables external webhook delivery for platform events. Domain plugins expose their hooks as integration events, and provider plugins handle delivery to external systems (webhooks, Slack, Jira, etc.).
+The integration system connects Checkstack to external systems (webhooks, Jira, Microsoft Teams, Webex, custom scripts). It owns two things: the **providers** that know how to talk to an external system, and the **connections** (site-wide credentials and settings) an admin stores for them. Delivering an event is the job of the [automation platform](/checkstack/developer-guide/backend/automations/): a trigger fires on a platform event and an action contributed by the provider plugin sends it out through a connection.
 
-## Architecture Overview
+## Architecture overview
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│                           Platform Hooks                              │
+│                     Platform hooks and triggers                       │
 │  (incident-backend, maintenance-backend, healthcheck-backend, etc.)  │
 └─────────────────────────────────┬────────────────────────────────────┘
-                                  │
+                                  │ automation trigger fires
                                   ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│                     Integration Event Registry                        │
-│              (Registers hooks as external-facing events)              │
+│                        Automation engine                              │
+│        (filters, conditions, retries, run history and audit)          │
 └─────────────────────────────────┬────────────────────────────────────┘
-                                  │
+                                  │ runs an action of a provider plugin
                                   ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│                        Hook Subscriber                                │
-│           (Subscribes to hooks in work-queue mode)                    │
-└─────────────────────────────────┬────────────────────────────────────┘
-                                  │
-                                  ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                      Delivery Coordinator                             │
-│        (Routes events through queue, manages retries)                 │
-└─────────────────────────────────┬────────────────────────────────────┘
-                                  │
-                                  ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                      Integration Providers                            │
-│         (Webhook, Slack, Jira, custom implementations)                │
+│              Provider action (webhook, Jira, Teams, ...)              │
+│        reads its connection through `connectionStoreRef`              │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-## Key Concepts
+## Key concepts
 
-### Integration Events
+### Integration providers
 
-An **integration event** is a platform hook exposed for external webhook subscriptions. Domain plugins register their hooks as events via the extension point.
+A **provider** describes one external system: its connection schema, an optional connection test, and the dropdown resolvers the automation editor uses in the provider's action config forms. Provider plugins register it through `integrationProviderExtensionPoint`.
 
-### Integration Providers  
+### Connections
 
-A **provider** defines how to deliver events to specific external systems. Providers handle the actual HTTP calls, authentication, and error handling.
+A **connection** is a stored, site-wide configuration of a provider (base URL, credentials). Inline credentials are extracted into encrypted internal secrets at rest; a `${{ secrets.NAME }}` reference resolves against the active secrets backend when an action runs. Admins manage connections under Settings, and action config forms pick one by id.
 
-### Subscriptions
+### Delivery is an automation action
 
-A **subscription** connects an event to a provider. When an event fires, all matching subscriptions trigger delivery attempts.
+A provider plugin contributes one or more automation actions (for example "Create Jira issue"; the generic "Send webhook" action needs no provider or connection) through `automationActionExtensionPoint`. The automation engine decides when they run and records every run, step and error in its run history, which is where you look for delivery results. Legacy webhook subscriptions are converted to automations once at boot (`core/automation-backend/src/migration/`).
 
-### Delivery Logs
+## Flow: platform event to external delivery
 
-Each delivery attempt is logged with status (success/failed/retrying), response details, and retry information.
-
-## Flow: Hook Emission to External Delivery
-
-1. **Hook Emission**: Domain plugin emits a hook (e.g., `incident.created`)
-2. **Event Registry Lookup**: Integration system finds registered events for that hook
-3. **Subscription Matching**: Queries subscriptions that listen for this event
-4. **Queue Enqueue**: Creates delivery jobs in the distributed queue
-5. **Worker Processing**: Queue workers pick up jobs and call providers
-6. **Provider Delivery**: Provider makes HTTP request to external endpoint
-7. **Logging**: Result logged to `delivery_logs` table
-8. **Retry (if needed)**: Failed deliveries re-queued with exponential backoff
+1. **Event**: a domain plugin emits a hook (for example `incident.created`).
+2. **Trigger**: every enabled automation whose trigger listens for that event is dispatched once across the cluster.
+3. **Filters and conditions**: the engine evaluates the automation's filter and conditions against the event payload.
+4. **Action**: the provider's action loads the selected connection (with credentials) from the connection store and calls the external system.
+5. **Run history**: the run and each step's result or error are stored by the automation platform; a failed step follows the automation's retry and `continue_on_error` settings.
 
 ## Packages
 
 | Package | Purpose |
 |---------|---------|
 | `integration-common` | Shared types, schemas, RPC contract |
-| `integration-backend` | Core registries, delivery coordinator, router |
-| `integration-frontend` | Admin UI for managing subscriptions |
-| `integration-webhook-backend` | Generic HTTP webhook provider |
+| `integration-backend` | Provider registry, connection store, router |
+| `integration-frontend` | Connections management UI |
+| `integration-webhook-backend` | The "Send webhook" automation action (no connection needed) |
+| `integration-jira-backend` | Jira provider, connections, actions and issue triggers |
 
-## Quick Start
+## Quick start
 
-### Exposing a Hook as an Integration Event
+Register a provider and its actions from your plugin's `init` (extension points are buffered, so order does not matter). An action reads the connection store lazily with `env.getService(connectionStoreRef)` inside `execute`, because integration-backend registers that service in its own `init`:
 
 ```typescript
-// In your plugin's index.ts
-import { integrationEventExtensionPoint } from "@checkstack/integration-backend";
-import { myPluginHooks } from "./hooks";
-import { z } from "zod";
-
-// Define payload schema for the event
-const incidentCreatedPayload = z.object({
-  incidentId: z.string(),
-  title: z.string(),
-  severity: z.string(),
-  systemIds: z.array(z.string()),
-});
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
+import { automationActionExtensionPoint } from "@checkstack/automation-backend";
+import { myProvider } from "./provider";
+import { createMyActions } from "./actions";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Get the integration extension point
-    const integrationEvents = env.getExtensionPoint(
-      integrationEventExtensionPoint
-    );
-
-    // Register hook as an integration event
-    integrationEvents.registerEvent(
-      {
-        hook: myPluginHooks.incidentCreated,
-        displayName: "Incident created",
-        description: "Fires when a new incident is created",
-        category: "Incidents",
-        payloadSchema: incidentCreatedPayload,
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async () => {
+        env.getExtensionPoint(integrationProviderExtensionPoint).register(myProvider);
+        const actions = env.getExtensionPoint(automationActionExtensionPoint);
+        for (const action of createMyActions()) actions.register(action);
       },
-      pluginMetadata
-    );
+    });
   },
 });
 ```
 
-### Creating a Custom Provider
+## Related documentation
 
-See [Provider Implementation Guide](/checkstack/developer-guide/backend/integrations/providers/).
-
-## Related Documentation
-
-- [Provider Implementation Guide](/checkstack/developer-guide/backend/integrations/providers/)
-- [Hooks and Events](/checkstack/developer-guide/backend/signals/)
-- [Queue System](/checkstack/developer-guide/backend/queue-system/)
+- [Provider implementation guide](/checkstack/developer-guide/backend/integrations/providers/)
+- [Integration events](/checkstack/developer-guide/backend/integrations/events/)
+- [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/)
+- [Queue system](/checkstack/developer-guide/backend/queue-system/)

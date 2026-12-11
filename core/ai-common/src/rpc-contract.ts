@@ -90,7 +90,6 @@ export const AiMemorySchema = z.object({
   alwaysInject: z.boolean(),
   savedAt: z.coerce.date(),
 });
-export type AiMemory = z.infer<typeof AiMemorySchema>;
 
 /** A persisted chat message (Phase 4). */
 export const AiMessageSchema = z.object({
@@ -349,25 +348,6 @@ export const aiContract = {
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ archived: z.boolean() })),
 
-  deleteConversation: proc({
-    docs: {
-      summary: "Permanently delete one of the caller's conversations and its messages",
-      sideEffects: [
-        "Deletes the conversation; its messages are removed with it.",
-      ],
-      idempotent: true,
-    },
-    ai: {
-      exclude:
-        "Chat UI state: removes an operator conversation. Not something an agent does on the operator's behalf.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [aiAccess.chatUse],
-  })
-    .input(z.object({ id: ResourceIdSchema }))
-    .output(z.object({ deleted: z.boolean() })),
-
   /**
    * List the saved memories the caller may see: their own `user` memories plus
    * `system` memories for systems they can read (the handler applies the
@@ -499,8 +479,6 @@ export const aiContract = {
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 };
-
-export type AiContract = typeof aiContract;
 
 /**
  * Client definition for typed cross-plugin / frontend access to the AI

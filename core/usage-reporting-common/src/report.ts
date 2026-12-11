@@ -87,7 +87,6 @@ export const USAGE_REPORT_CATEGORIES = [
     since: 1,
   },
 ] as const;
-export type UsageReportCategory = (typeof USAGE_REPORT_CATEGORIES)[number];
 
 // ---------------------------------------------------------------------------
 // Buckets
@@ -337,7 +336,6 @@ export const UsageSectionSchema = z.object({
    */
   dropped: CountSchema.optional(),
 });
-export type UsageSection = z.infer<typeof UsageSectionSchema>;
 
 export const ErrorsSectionSchema = z.object({
   fingerprints: z.array(ErrorFingerprintSchema).max(MAX_ERROR_FINGERPRINTS),

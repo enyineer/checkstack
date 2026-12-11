@@ -306,13 +306,6 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
   test("reorderGroups stays global-admin (global: true)", () => {
     expect(metaFor("reorderGroups").instanceAccess).toEqual({ by: "global" });
   });
-
-  // Views remain global (no team scoping) — no instanceAccess override.
-  for (const procName of ["listViews", "createView"] as const) {
-    test(`${procName} stays global (no instanceAccess override)`, () => {
-      expect(metaFor(procName).instanceAccess).toBeUndefined();
-    });
-  }
 });
 
 /**
@@ -440,7 +433,6 @@ describe("W6 input bounds: every id, list and free-text field is bounded", () =>
     for (const name of [
       "listSystems",
       "listGroups",
-      "listViews",
       "listSystemContacts",
       "listSystemLinks",
       "listSystemGroups",
@@ -457,6 +449,13 @@ describe("W6 input bounds: every id, list and free-text field is bounded", () =>
       "getSystemGroups",
       "getSystemEnvironments",
     ]) {
+      expect(keys).not.toContain(name);
+    }
+  });
+
+  test("the removed saved-views feature and service reads stay removed", () => {
+    const keys = Object.keys(catalogContract);
+    for (const name of ["listViews", "createView", "getSystemGroupIds"]) {
       expect(keys).not.toContain(name);
     }
   });

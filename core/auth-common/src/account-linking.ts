@@ -119,7 +119,6 @@ export const LinkedSignInMethodSchema = z.object({
   providerId: z.string(),
   linkedAt: z.coerce.date(),
 });
-export type LinkedSignInMethod = z.infer<typeof LinkedSignInMethodSchema>;
 
 // ---------------------------------------------------------------------------
 // Approve a link request yourself with a code ("Send me a code")

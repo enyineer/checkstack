@@ -4,7 +4,10 @@ import { notificationFollowExtensionPoint } from "@checkstack/notification-backe
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
-import { upcomingMaintenanceWidgetReader } from "./dashboard-snapshot-readers";
+import {
+  UPCOMING_MAINTENANCE_WIDGET_ID,
+  upcomingMaintenanceWidgetReader,
+} from "./dashboard-snapshot-readers";
 import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
 import {
   createMaintenanceHubContributor,
@@ -131,7 +134,7 @@ export default createBackendPlugin({
         }
         // Describe this plugin's dashboard building blocks to AI agents.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
-          widgetId: "maintenance.dashboard.upcoming",
+          widgetId: UPCOMING_MAINTENANCE_WIDGET_ID,
           title: "Upcoming maintenance",
           description:
             "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",

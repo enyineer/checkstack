@@ -17,8 +17,6 @@
   "dependencies": {
     "@checkstack/integration-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/signal-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",

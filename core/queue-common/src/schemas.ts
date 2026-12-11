@@ -48,7 +48,6 @@ export type UpdateQueueConfiguration = z.infer<
  * the deployment (Redis-backed backends).
  */
 export const StatsScopeSchema = z.enum(["instance", "cluster"]);
-export type StatsScope = z.infer<typeof StatsScopeSchema>;
 
 /**
  * Queue statistics DTO. The `scope` field exists so the UI can warn users
@@ -61,8 +60,6 @@ export const QueueStatsDtoSchema = z.object({
   failed: z.number().int().nonnegative(),
   scope: StatsScopeSchema,
 });
-
-export type QueueStatsDto = z.infer<typeof QueueStatsDtoSchema>;
 
 export const JobStateSchema = z.enum([
   "pending",
@@ -107,15 +104,11 @@ export const ListJobsInputSchema = z.object({
     .describe("Maximum number of jobs to return."),
 });
 
-export type ListJobsInput = z.infer<typeof ListJobsInputSchema>;
-
 export const ListJobsResultSchema = z.object({
   items: z.array(JobSummaryDtoSchema),
   total: z.number().int().nonnegative().nullable(),
   hasMore: z.boolean(),
 });
-
-export type ListJobsResultDto = z.infer<typeof ListJobsResultSchema>;
 
 /**
  * Lag severity levels
@@ -159,5 +152,3 @@ export const QueueLagStatusSchema = z.object({
   severity: LagSeveritySchema,
   thresholds: QueueLagThresholdsSchema,
 });
-
-export type QueueLagStatus = z.infer<typeof QueueLagStatusSchema>;

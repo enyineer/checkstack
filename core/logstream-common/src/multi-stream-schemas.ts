@@ -44,9 +44,6 @@ export const SearchEventsAcrossStreamsResultSchema =
     events: z.array(LogEventSchema),
     nextCursor: EventCursorSchema.nullable(),
   });
-export type SearchEventsAcrossStreamsResult = z.infer<
-  typeof SearchEventsAcrossStreamsResultSchema
->;
 
 export const SeverityBucketsAcrossStreamsSchema = StreamScopeInputSchema.extend(
   {
@@ -55,9 +52,6 @@ export const SeverityBucketsAcrossStreamsSchema = StreamScopeInputSchema.extend(
     grain: BucketGrainSchema.optional(),
   },
 );
-export type SeverityBucketsAcrossStreams = z.infer<
-  typeof SeverityBucketsAcrossStreamsSchema
->;
 
 export const SeverityBucketsAcrossStreamsResultSchema =
   StreamScopeResultSchema.extend({
@@ -65,23 +59,14 @@ export const SeverityBucketsAcrossStreamsResultSchema =
     /** Counts summed over every covered stream, per bucket and band. */
     points: z.array(SeverityBucketPointSchema),
   });
-export type SeverityBucketsAcrossStreamsResult = z.infer<
-  typeof SeverityBucketsAcrossStreamsResultSchema
->;
 
 export const ListPatternsAcrossStreamsSchema = StreamScopeInputSchema.extend({
   limit: z.number().int().min(1).max(200).default(50),
   bands: z.array(SeverityBandSchema).max(SEVERITY_BANDS.length).optional(),
 });
-export type ListPatternsAcrossStreams = z.infer<
-  typeof ListPatternsAcrossStreamsSchema
->;
 
 export const ListPatternsAcrossStreamsResultSchema =
   StreamScopeResultSchema.extend({
     /** Patterns of every covered stream, by volume (highest first). */
     patterns: z.array(LogPatternSchema),
   });
-export type ListPatternsAcrossStreamsResult = z.infer<
-  typeof ListPatternsAcrossStreamsResultSchema
->;

@@ -5,7 +5,7 @@
  * new enum value fails to compile until it is mapped.
  */
 import type { StatusOrNeutral } from "@checkstack/common";
-import type { AuditSeverity, HostSyncStatus, InstallStatus, MigrationStatus } from "./schemas";
+import type { AuditSeverity, HostSyncStatus, InstallStatus } from "./schemas";
 
 const INSTALL_STATUS_KIND: Readonly<Record<InstallStatus, StatusOrNeutral>> = {
   ready: "up",
@@ -19,20 +19,6 @@ const INSTALL_STATUS_KIND: Readonly<Record<InstallStatus, StatusOrNeutral>> = {
  */
 export function installStatusToKind({ status }: { status: InstallStatus }): StatusOrNeutral {
   return INSTALL_STATUS_KIND[status];
-}
-
-const MIGRATION_STATUS_KIND: Readonly<Record<MigrationStatus, StatusOrNeutral>> = {
-  completed: "up",
-  error: "down",
-  migrating: "neutral",
-  idle: "neutral",
-};
-
-/**
- * Script-package storage migration status.
- */
-export function migrationStatusToKind({ status }: { status: MigrationStatus }): StatusOrNeutral {
-  return MIGRATION_STATUS_KIND[status];
 }
 
 const HOST_SYNC_STATUS_KIND: Readonly<Record<HostSyncStatus, StatusOrNeutral>> = {

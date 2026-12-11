@@ -115,19 +115,3 @@ export function evaluateCondition(
     }
   }
 }
-
-/**
- * Evaluate every condition in a list. Returns the first failing
- * condition's index (or `-1` when all pass) so the caller can log which
- * gate rejected the run.
- */
-export function evaluateAllConditions(
-  conditions: ReadonlyArray<Condition>,
-  context: TemplateContext,
-  filters: FilterRegistry,
-): number {
-  for (const [i, condition] of conditions.entries()) {
-    if (!evaluateCondition(condition, context, filters)) return i;
-  }
-  return -1;
-}

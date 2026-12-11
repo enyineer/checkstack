@@ -194,18 +194,6 @@ export function writeSignalsFilters({
   return next;
 }
 
-/** True when no filter is set. */
-export function isEmptySignalsFilters({
-  filters,
-}: {
-  filters: SignalsFilters;
-}): boolean {
-  return SIGNALS_FILTER_KEYS.every((key) => {
-    const value = filters[key];
-    return Array.isArray(value) ? value.length === 0 : value === undefined;
-  });
-}
-
 /**
  * Href of an explorer view: `/signals/<kind>?<filters>`. Use it for every
  * cross-link INTO the explorer (a system page, a trace waterfall's "logs of

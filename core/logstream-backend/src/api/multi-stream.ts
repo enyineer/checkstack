@@ -68,28 +68,6 @@ export interface LogMultiStreamReads {
   }): Promise<LogPattern[]>;
 }
 
-/**
- * Sum per-stream severity points into one series per (bucket, band). Each
- * stream resolves its own grain boundary, but the grain itself depends only on
- * the window, so every stream returns the same grain.
- */
-export function sumSeverityPointsAcrossStreams(
-  parts: readonly SeverityBucketPoint[][],
-): SeverityBucketPoint[] {
-  const totals = new Map<string, SeverityBucketPoint>();
-  for (const points of parts) {
-    for (const point of points) {
-      const key = `${point.bucketStart.getTime()}|${point.band}`;
-      const existing = totals.get(key);
-      if (existing) existing.count += point.count;
-      else totals.set(key, { ...point });
-    }
-  }
-  return [...totals.values()].toSorted(
-    (a, b) => a.bucketStart.getTime() - b.bucketStart.getTime(),
-  );
-}
-
 export function createLogMultiStreamReads({
   db,
   storage,

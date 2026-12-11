@@ -55,9 +55,6 @@ import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import { z } from "zod";
 
-/** The dedicated queue the debounced rollup recomputes run on. */
-export const HEALTH_ROLLUP_QUEUE = "health-rollup";
-
 /** Payload for a debounced rollup recompute job. */
 export const HealthRollupJobPayloadSchema = z.object({ systemId: z.string() });
 export type HealthRollupJobPayload = z.infer<typeof HealthRollupJobPayloadSchema>;

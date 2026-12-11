@@ -368,8 +368,6 @@ export const healthCheckRunCaptures = pgTable(
  */
 export const bucketSizeEnum = pgEnum("bucket_size", ["hourly", "daily"]);
 
-export type BucketSize = (typeof bucketSizeEnum.enumValues)[number];
-
 /**
  * Aggregated health check data for long-term storage.
  * Core metrics (counts, latency) are auto-calculated by platform.

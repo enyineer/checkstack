@@ -825,7 +825,6 @@ export {
 } from "./sdk-types-route";
 export {
   resolveResolutionRoot,
-  resolveResolutionRootForHost,
   resolveResolutionRootFromStore,
   type ResolutionRootStatus,
 } from "./resolution-root";

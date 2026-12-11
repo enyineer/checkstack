@@ -98,7 +98,6 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
 });
 
 export type MysqlConfig = z.infer<typeof mysqlConfigSchema>;
-export type MysqlConfigInput = z.input<typeof mysqlConfigSchema>;
 
 /**
  * Post-render validator for required connection fields. The stored values are

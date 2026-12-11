@@ -54,7 +54,6 @@ export const ListMaintenancesInputSchema = PaginationInput.extend({
     .optional()
     .describe("Case-insensitive title search."),
 });
-export type ListMaintenancesInput = z.infer<typeof ListMaintenancesInputSchema>;
 /** The filters of the list (everything except the page window). */
 export type ListMaintenancesFilters = Omit<
   z.input<typeof ListMaintenancesInputSchema>,
@@ -720,9 +719,6 @@ export const maintenanceContract = {
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.object({ active: z.boolean() })),
 };
-
-// Export contract type
-export type MaintenanceContract = typeof maintenanceContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(MaintenanceApi);

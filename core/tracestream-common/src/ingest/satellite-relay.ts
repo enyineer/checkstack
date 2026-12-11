@@ -63,7 +63,6 @@ export const SatelliteSpanEventSchema = z.object({
   name: z.string(),
   attributes: z.record(z.string(), z.unknown()).optional(),
 });
-export type SatelliteSpanEvent = z.infer<typeof SatelliteSpanEventSchema>;
 
 /**
  * One normalized span on the wire. Identical to `NormalizedSpan` except
@@ -108,7 +107,6 @@ export type SatelliteTraceBatchItem = z.infer<
 
 /** The whole "tracestream" telemetry batch payload: per-token items. */
 export const SatelliteTraceBatchSchema = z.array(SatelliteTraceBatchItemSchema);
-export type SatelliteTraceBatch = z.infer<typeof SatelliteTraceBatchSchema>;
 
 /** Serialize a parsed `NormalizedSpan` to its wire shape (Dates -> ISO,
  * bigints -> decimal strings). */

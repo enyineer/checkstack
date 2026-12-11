@@ -142,5 +142,3 @@ export const createThemeRouter = (db: SafeDatabase<typeof schema>) => {
     ),
   });
 };
-
-export type ThemeRouter = ReturnType<typeof createThemeRouter>;

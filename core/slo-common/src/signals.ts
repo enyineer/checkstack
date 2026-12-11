@@ -1,8 +1,5 @@
 import { resolveRoute } from "@checkstack/common";
-import type {
-  SystemSignal,
-  SystemSignalsMap,
-} from "@checkstack/catalog-common";
+import type { SystemSignal } from "@checkstack/catalog-common";
 import { sloAccess } from "./access";
 import { sloRoutes } from "./routes";
 import type { SloObjective, SloStatus } from "./schemas";
@@ -67,30 +64,4 @@ export function deriveSloSignal({
     accessRule: sloAccess.slo.read,
     iconName: "Target",
   };
-}
-
-/**
- * Pure deriver: turns already-fetched objective rows (keyed by systemId) into a
- * {@link SystemSignalsMap}. Only systems with at least one problem objective
- * appear in the result; healthy systems (and systems with no problem signals)
- * are omitted. Dependency-free and pod-independent - the caller owns the data
- * fetch and access scoping.
- */
-export function deriveSloSignals({
-  rowsBySystemId,
-}: {
-  rowsBySystemId: Record<string, SloSignalRow[]>;
-}): SystemSignalsMap {
-  const result: SystemSignalsMap = {};
-
-  for (const [systemId, rows] of Object.entries(rowsBySystemId)) {
-    const systemSignals: SystemSignal[] = [];
-    for (const row of rows) {
-      const signal = deriveSloSignal(row);
-      if (signal) systemSignals.push(signal);
-    }
-    if (systemSignals.length > 0) result[systemId] = systemSignals;
-  }
-
-  return result;
 }

@@ -301,11 +301,6 @@ export const AUTOMATION_FIELD_HELP = {
 
 export type AutomationFieldHelpId = keyof typeof AUTOMATION_FIELD_HELP;
 
-/** Look up one help entry. */
-export function getFieldHelp(id: AutomationFieldHelpId): FieldHelp {
-  return AUTOMATION_FIELD_HELP[id];
-}
-
 /**
  * Render the whole registry as markdown for the AI guidance, so an agent has
  * the same explanations the editor shows.

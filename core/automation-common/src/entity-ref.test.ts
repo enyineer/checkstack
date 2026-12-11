@@ -4,22 +4,18 @@ import {
   ENTITY_REF_META_KEY,
   entityRef,
   entityRefArray,
-  entityRefKindOf,
   extractEntityRefs,
   extractEntityRefsFromJsonSchema,
-  jsonSchemaHasEntityRef,
 } from "./entity-ref";
 
 describe("entityRef", () => {
   it("is readable from zod and from JSON Schema, through describe / optional / min", () => {
     const ref = entityRef("catalog.system").min(1).describe("The system").optional();
-    expect(entityRefKindOf(entityRef("catalog.system").describe("x"))).toBe("catalog.system");
     const json = z.toJSONSchema(z.object({ systemId: ref, ids: entityRefArray("catalog.group") })) as {
       properties: Record<string, Record<string, unknown> & { items?: Record<string, unknown> }>;
     };
     expect(json.properties.systemId?.[ENTITY_REF_META_KEY]).toBe("catalog.system");
     expect(json.properties.ids?.items?.[ENTITY_REF_META_KEY]).toBe("catalog.group");
-    expect(entityRefKindOf(z.string())).toBeUndefined();
   });
 });
 
@@ -73,7 +69,5 @@ describe("extractEntityRefs", () => {
     expect(extractEntityRefsFromJsonSchema({ jsonSchema, data: { a: "s1" }, kind: "catalog.system" })).toEqual([
       "s1",
     ]);
-    expect(jsonSchemaHasEntityRef({ jsonSchema, kind: "catalog.system" })).toBe(true);
-    expect(jsonSchemaHasEntityRef({ jsonSchema, kind: "catalog.group" })).toBe(false);
   });
 });

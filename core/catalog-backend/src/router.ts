@@ -25,7 +25,6 @@ import {
   filterIdsByReadScope,
   type InferClient,
 } from "@checkstack/common";
-import { eq } from "drizzle-orm";
 import type { CatalogCache } from "./cache";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import {
@@ -727,20 +726,6 @@ export const createCatalogRouter = ({
     },
   );
 
-  const listViews = os.listViews.handler(async () =>
-    cache.wrapViews(() => entityService.getViews()),
-  );
-
-  const createView = os.createView.handler(async ({ input }) => {
-    const result = await entityService.createView({
-      name: input.name,
-      type: "custom",
-      config: input.configuration as Record<string, unknown>,
-    });
-    await cache.invalidateViews();
-    return result;
-  });
-
   // System Contacts handlers
   const listSystemContacts = os.listSystemContacts.handler(async ({ input }) =>
     cache.wrapContacts(input.systemId, async () => {
@@ -895,18 +880,6 @@ export const createCatalogRouter = ({
    * Get the catalog group IDs that contain a specific system.
    * Used by the dependency plugin for batched notification deduplication.
    */
-  const getSystemGroupIds = os.getSystemGroupIds.handler(
-    async ({ input }) =>
-      cache.wrapGroupsForSystem(input.systemId, async () => {
-        const systemGroups = await database
-          .select({ groupId: schema.systemsGroups.groupId })
-          .from(schema.systemsGroups)
-          .where(eq(schema.systemsGroups.systemId, input.systemId));
-
-        return { groupIds: systemGroups.map((sg) => sg.groupId) };
-      }),
-  );
-
   // ── Environments ──────────────────────────────────────────────────────
   // Instance-wide catalog primitive. The drizzle `metadata` column is typed at
   // the schema (`.$type<Record<string, unknown>>()`), so the row already
@@ -1103,9 +1076,6 @@ export const createCatalogRouter = ({
     reorderGroups,
     addSystemToGroup,
     removeSystemFromGroup,
-    listViews,
-    createView,
-    getSystemGroupIds,
     listEnvironments,
     getEnvironment,
     createEnvironment,
@@ -1119,5 +1089,3 @@ export const createCatalogRouter = ({
   });
 };
 
-
-export type CatalogRouter = ReturnType<typeof createCatalogRouter>;

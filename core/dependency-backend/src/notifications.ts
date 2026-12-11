@@ -146,31 +146,6 @@ function resolveWorstImportance(
 }
 
 /**
- * Format a per-system impact line with criticality indicator for multi-system
- * notification bodies.
- */
-export function formatSystemImpactLine(entry: SystemNotificationEntry): string {
-  if (entry.isRecovery) {
-    return `- ✅ **${entry.systemName}** — recovered`;
-  }
-
-  switch (entry.derivedState) {
-    case "down": {
-      return `- 🔴 **${entry.systemName}** — critically impacted`;
-    }
-    case "degraded": {
-      return `- 🟡 **${entry.systemName}** — degraded`;
-    }
-    case "info": {
-      return `- ℹ️ **${entry.systemName}** — informational`;
-    }
-    default: {
-      return `- **${entry.systemName}** — impact changed`;
-    }
-  }
-}
-
-/**
  * Evaluate downstream systems for dependency-driven state changes
  * and notify followers when the derived state transitions.
  *

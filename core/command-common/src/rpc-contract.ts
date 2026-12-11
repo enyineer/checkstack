@@ -186,5 +186,3 @@ export const commandContract = {
     z.object({ keywords: z.array(settingsKeywordContributionSchema) }),
   ),
 };
-
-export type CommandContract = typeof commandContract;

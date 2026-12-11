@@ -248,10 +248,6 @@ const dependencyRemoveConfigSchema = z.object({
     .meta({ title: "Dependency" }),
 });
 
-export type DependencyRemoveConfig = z.infer<
-  typeof dependencyRemoveConfigSchema
->;
-
 // ─── Artifact type ─────────────────────────────────────────────────────
 
 const dependencyArtifactSchema = z.object({
@@ -260,8 +256,6 @@ const dependencyArtifactSchema = z.object({
   targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
-
-export type DependencyArtifact = z.infer<typeof dependencyArtifactSchema>;
 
 export const dependencyArtifactType = defineArtifactType({
   id: "edge",

@@ -11,9 +11,6 @@ export const ScriptPackagesChangedPayloadSchema = z.object({
   /** The new desired lockfile hash hosts should reconcile to. */
   lockfileHash: z.string(),
 });
-export type ScriptPackagesChangedPayload = z.infer<
-  typeof ScriptPackagesChangedPayloadSchema
->;
 
 /**
  * Payload schema of the `script-sandbox.policy-changed` hook (below).
@@ -29,9 +26,6 @@ export const SandboxPolicyChangedPayloadSchema = z.object({
   /** The new fully-resolved global sandbox policy to relay to satellites. */
   policy: sandboxPolicySchema,
 });
-export type SandboxPolicyChangedPayload = z.infer<
-  typeof SandboxPolicyChangedPayloadSchema
->;
 
 /** Fired after a successful install; best-effort liveness (the lockfile hash is durable). */
 export const scriptPackagesChangedHook = defineHook({

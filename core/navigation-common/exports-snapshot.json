@@ -35,7 +35,6 @@
       "NavTarget": "type",
       "NavTargetSchema": "const",
       "NavigationApi": "const",
-      "NavigationContract": "type",
       "RECENT_LIMIT": "const",
       "RecordFindabilityInputSchema": "const",
       "SEARCH_TERM_METRICS": "const",

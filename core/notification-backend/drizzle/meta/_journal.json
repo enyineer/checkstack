@@ -127,6 +127,13 @@
       "when": 1796972380974,
       "tag": "0017_rainy_micromax",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796992636608,
+      "tag": "0018_robust_cassandra_nova",
+      "breakpoints": true
     }
   ]
 }

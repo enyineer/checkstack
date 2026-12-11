@@ -386,8 +386,6 @@ export const metricstreamContract = {
     .output(StreamOverviewSchema),
 };
 
-export type MetricstreamContract = typeof metricstreamContract;
-
 /**
  * Client definition for type-safe usage.
  * Frontend: `const client = usePluginClient(MetricstreamApi);`

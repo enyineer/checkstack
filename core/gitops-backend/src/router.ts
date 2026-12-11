@@ -497,5 +497,3 @@ export const createGitOpsRouter = ({
     validateManifest: validateManifestHandler,
   });
 };
-
-export type GitOpsRouter = ReturnType<typeof createGitOpsRouter>;

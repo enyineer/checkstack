@@ -1,5 +1,4 @@
 import { foreignResourceType } from "@checkstack/common";
-import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Ids of the telemetry platform's OWN built-in DERIVE source types.
@@ -16,9 +15,6 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const LOG_TO_METRIC_LOCAL_ID = "log-to-metric";
 export const LOG_TO_TRACE_LOCAL_ID = "log-to-trace";
-
-export const LOG_TO_METRIC_SOURCE_TYPE_ID = `${pluginMetadata.pluginId}.${LOG_TO_METRIC_LOCAL_ID}`;
-export const LOG_TO_TRACE_SOURCE_TYPE_ID = `${pluginMetadata.pluginId}.${LOG_TO_TRACE_LOCAL_ID}`;
 
 /**
  * The resource type of a derive source's INPUT log stream. Telemetry is a

@@ -8,7 +8,6 @@
       "GetUiPreferencesOutputSchema": "const",
       "Theme": "type",
       "ThemeApi": "const",
-      "ThemeContract": "type",
       "ThemeSchema": "const",
       "TimeZonePreference": "type",
       "TimeZonePreferenceSchema": "const",

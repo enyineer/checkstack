@@ -3,7 +3,6 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "DashboardBlockDefinition": "type",
       "DashboardBlockExtensionPoint": "interface",
       "DashboardDataSourceBlock": "type",
       "DashboardSnapshotReadArgs": "interface",

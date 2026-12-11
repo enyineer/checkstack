@@ -53,8 +53,6 @@ export const SatelliteRunResultSchema = z.object({
   }),
 });
 
-export type SatelliteRunResult = z.infer<typeof SatelliteRunResultSchema>;
-
 // =============================================================================
 // SATELLITE ASSIGNMENT (Core → Satellite configuration payload)
 // =============================================================================
@@ -372,25 +370,9 @@ export type SatelliteToCoreMessage = z.infer<
   typeof SatelliteToCoreMessageSchema
 >;
 
-// Re-export individual message types for use in handler type narrowing
-export type AuthenticateMessage = z.infer<typeof AuthenticateMessageSchema>;
-export type HeartbeatMessage = z.infer<typeof HeartbeatMessageSchema>;
 export type ResultMessage = z.infer<typeof ResultMessageSchema>;
-export type StrategyErrorMessage = z.infer<typeof StrategyErrorMessageSchema>;
 export type ScriptPackageSyncStateMessage = z.infer<
   typeof ScriptPackageSyncStateMessageSchema
->;
-export type RequestScriptPackageManifestMessage = z.infer<
-  typeof RequestScriptPackageManifestMessageSchema
->;
-export type RequestScriptPackageBlobMessage = z.infer<
-  typeof RequestScriptPackageBlobMessageSchema
->;
-export type RequestRunSecretsMessage = z.infer<
-  typeof RequestRunSecretsMessageSchema
->;
-export type RequestConfigSecretsMessage = z.infer<
-  typeof RequestConfigSecretsMessageSchema
 >;
 export type TelemetryBatchMessage = z.infer<
   typeof TelemetryBatchMessageSchema
@@ -627,27 +609,4 @@ export type CoreToSatelliteMessage = z.infer<
   typeof CoreToSatelliteMessageSchema
 >;
 
-// Re-export individual message types
-export type AuthenticatedMessage = z.infer<typeof AuthenticatedMessageSchema>;
-export type AuthFailedMessage = z.infer<typeof AuthFailedMessageSchema>;
-export type ConfigUpdatedMessage = z.infer<typeof ConfigUpdatedMessageSchema>;
-export type ShutdownMessage = z.infer<typeof ShutdownMessageSchema>;
-export type RefreshScriptPackagesMessage = z.infer<
-  typeof RefreshScriptPackagesMessageSchema
->;
-export type SandboxPolicyMessage = z.infer<typeof SandboxPolicyMessageSchema>;
-export type ScriptPackageManifestMessage = z.infer<
-  typeof ScriptPackageManifestMessageSchema
->;
-export type ScriptPackageBlobMessage = z.infer<
-  typeof ScriptPackageBlobMessageSchema
->;
-export type RunSecretsMessage = z.infer<typeof RunSecretsMessageSchema>;
-export type ConfigSecretsMessage = z.infer<typeof ConfigSecretsMessageSchema>;
 export type TelemetryAckMessage = z.infer<typeof TelemetryAckMessageSchema>;
-export type CapabilityConfigMessage = z.infer<
-  typeof CapabilityConfigMessageSchema
->;
-export type CapabilitySecretResponseMessage = z.infer<
-  typeof CapabilitySecretResponseMessageSchema
->;

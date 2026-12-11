@@ -16,7 +16,6 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
-    "jsonpath-plus": "^10.3.0",
     "@checkstack/common": "workspace:*"
   },
   "devDependencies": {

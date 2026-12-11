@@ -23,6 +23,7 @@ import {
   type TriageWallViewProvider,
 } from "@checkstack/triage-backend";
 import {
+  DASHBOARD_WALL_VIEW,
   dashboardsAccess,
   dashboardsResource,
   dashboardsCapabilities,
@@ -224,7 +225,7 @@ dashboardRegistration.linksChanged();
         env
           .getExtensionPoint(triageWallViewExtensionPoint)
           .register({
-            view: "dashboard",
+            view: DASHBOARD_WALL_VIEW,
             authorizeCreate: (args) => wallView.authorizeCreate(args),
             read: (args) => wallView.read(args),
           });
@@ -323,7 +324,6 @@ dashboardRegistration.linksChanged();
 export {
   dashboardBlockExtensionPoint,
   type DashboardBlockExtensionPoint,
-  type DashboardBlockDefinition,
   type DashboardDataSourceBlock,
   type DashboardWidgetBlock,
 } from "./building-blocks";

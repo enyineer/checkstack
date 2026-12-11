@@ -364,8 +364,6 @@ const clearedWindowsArtifactSchema = z.object({
     .describe("Ids of the maintenance windows this step closed"),
 });
 
-export type ClearedWindowsArtifact = z.infer<typeof clearedWindowsArtifactSchema>;
-
 /**
  * What `clear_system` produces: the system it cleared and every window it
  * closed. A separate type from {@link maintenanceArtifactType} because one

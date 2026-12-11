@@ -192,10 +192,6 @@ export const SearchTargetOptionsInputSchema = z.object({
     ),
 });
 
-export type SearchTargetOptionsInput = z.input<
-  typeof SearchTargetOptionsInputSchema
->;
-
 export const SearchTargetOptionsResultSchema = z.object({
   dimension: TargetDimensionSchema,
   available: z
@@ -255,10 +251,6 @@ export const TargetDimensionExplanationSchema = z.object({
     .optional()
     .describe("Names of the listed ids you can see (others are left out)."),
 });
-
-export type TargetDimensionExplanation = z.infer<
-  typeof TargetDimensionExplanationSchema
->;
 
 export const TargetIssueSchema = z.object({
   path: z.array(z.union([z.string(), z.number()])),

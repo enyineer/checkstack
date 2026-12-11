@@ -77,7 +77,6 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
 });
 
 export type GrpcConfig = z.infer<typeof grpcConfigSchema>;
-export type GrpcConfigInput = z.input<typeof grpcConfigSchema>;
 
 /**
  * Post-render validator for the connection `host`. The stored value is a plain

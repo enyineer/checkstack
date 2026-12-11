@@ -73,9 +73,6 @@ export const CreateAnnouncementInputSchema = z.object({
   startsAt: z.date().optional().describe("Show from this time (ISO 8601). Omit to show immediately."),
   expiresAt: z.date().optional().describe("Hide after this time (ISO 8601). Omit to never expire."),
 });
-export type CreateAnnouncementInput = z.infer<
-  typeof CreateAnnouncementInputSchema
->;
 
 /**
  * Input schema for updating an announcement.
@@ -91,6 +88,3 @@ export const UpdateAnnouncementInputSchema = z.object({
   startsAt: z.date().optional().describe("Show from this time (ISO 8601). Omit to show immediately."),
   expiresAt: z.date().optional().describe("Hide after this time (ISO 8601). Omit to never expire."),
 });
-export type UpdateAnnouncementInput = z.infer<
-  typeof UpdateAnnouncementInputSchema
->;

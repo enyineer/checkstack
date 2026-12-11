@@ -52,14 +52,9 @@ export const SearchTracesAcrossStreamsResultSchema =
     traces: z.array(StreamTraceSummarySchema),
     nextCursor: MultiStreamTraceCursorSchema.nullable(),
   });
-export type SearchTracesAcrossStreamsResult = z.infer<
-  typeof SearchTracesAcrossStreamsResultSchema
->;
 
-export const ListServicesAcrossStreamsSchema = StreamScopeInputSchema;
-export type ListServicesAcrossStreams = z.infer<
-  typeof ListServicesAcrossStreamsSchema
->;
+/** Input of `listServicesAcrossStreams`: the shared stream scope. */
+export { StreamScopeInputSchema as ListServicesAcrossStreamsSchema } from "@checkstack/telemetry-common";
 
 /** One service seen in any covered stream. */
 export const ScopedTraceServiceSchema = z.object({
@@ -76,6 +71,3 @@ export const ListServicesAcrossStreamsResultSchema =
   StreamScopeResultSchema.extend({
     services: z.array(ScopedTraceServiceSchema),
   });
-export type ListServicesAcrossStreamsResult = z.infer<
-  typeof ListServicesAcrossStreamsResultSchema
->;

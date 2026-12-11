@@ -3,7 +3,6 @@ export { satelliteCapabilities } from "./capabilities";
 export {
   satelliteContract,
   SatelliteApi,
-  type SatelliteContract,
 } from "./rpc-contract";
 export {
   SatelliteStatusSchema,
@@ -16,7 +15,6 @@ export {
   type SatelliteStatus,
   type Satellite,
   type SatelliteWithStatus,
-  type CreateSatellite,
 } from "./schemas";
 export {
   SatelliteClientIdSchema,
@@ -25,7 +23,6 @@ export {
   SatelliteRunStatusSchema,
   SatelliteRunTimingsSchema,
   SatelliteRunResultSchema,
-  type SatelliteRunResult,
   SatelliteToCoreMessageSchema,
   CoreToSatelliteMessageSchema,
   TestRunMessageSchema,
@@ -36,30 +33,12 @@ export {
   type SatelliteEnvironment,
   type SatelliteToCoreMessage,
   type CoreToSatelliteMessage,
-  type AuthenticateMessage,
-  type HeartbeatMessage,
   type ResultMessage,
-  type StrategyErrorMessage,
-  type AuthenticatedMessage,
-  type AuthFailedMessage,
-  type ConfigUpdatedMessage,
-  type ShutdownMessage,
   type ScriptPackageSyncStateMessage,
-  type RefreshScriptPackagesMessage,
-  type ScriptPackageManifestMessage,
-  type ScriptPackageBlobMessage,
-  type RequestScriptPackageManifestMessage,
-  type RequestScriptPackageBlobMessage,
-  type RequestRunSecretsMessage,
-  type RunSecretsMessage,
-  type RequestConfigSecretsMessage,
-  type ConfigSecretsMessage,
   type TelemetryBatchMessage,
   type CapabilityStatusMessage,
   type CapabilitySecretRequestMessage,
   type TelemetryAckMessage,
-  type CapabilityConfigMessage,
-  type CapabilitySecretResponseMessage,
 } from "./protocol";
 export {
   SATELLITE_STATUS_CHANGED,

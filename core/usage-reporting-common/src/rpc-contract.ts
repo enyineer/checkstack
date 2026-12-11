@@ -124,8 +124,6 @@ export const usageReportingContract = {
     .output(RecordAcceptedOutputSchema),
 };
 
-export type UsageReportingContract = typeof usageReportingContract;
-
 /**
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(UsageReportingApi);`

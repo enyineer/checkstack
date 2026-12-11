@@ -42,8 +42,6 @@ export const entityMetadataSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
-export type EntityMetadata = z.infer<typeof entityMetadataSchema>;
-
 /**
  * Schema for the base entity envelope.
  * All YAML descriptors must conform to this shape.

@@ -77,8 +77,5 @@ export const cacheContract = {
     .output(ListCacheEntriesResultSchema),
 };
 
-// Export contract type
-export type CacheContract = typeof cacheContract;
-
 // Export client definition for type-safe forPlugin usage
 export const CacheApi = createClientDefinition(cacheContract, pluginMetadata);

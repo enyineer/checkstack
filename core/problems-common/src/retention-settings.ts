@@ -19,7 +19,6 @@ export const ProblemRetentionSettingsSchema = z.object({
     .default(DEFAULT_PROBLEM_RETENTION_DAYS)
     .describe("Number of days a closed problem is kept before it is deleted"),
 });
-export type ProblemRetentionSettings = z.infer<typeof ProblemRetentionSettingsSchema>;
 
 export const problemRetentionSettings = defineSettings({
   id: "problems.retention",

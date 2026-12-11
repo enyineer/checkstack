@@ -19,8 +19,6 @@ import { registerHostSettingsPages } from "./host-settings";
 // Re-export registry functions for other plugins to use
 export {
   searchProviderExtensionPoint,
-  unregisterSearchProvider,
-  clearRegistry,
   type SearchProviderExtensionPoint,
   type BackendSearchProvider,
   type SearchContext,

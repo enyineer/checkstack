@@ -33,7 +33,6 @@ export const AnomalyStateChangeSchema = z.enum([
   ...AnomalyStateSchema.options,
   "cleared",
 ]);
-export type AnomalyStateChange = z.infer<typeof AnomalyStateChangeSchema>;
 
 export const ANOMALY_STATE_CHANGED = createSignal({
   pluginMetadata,

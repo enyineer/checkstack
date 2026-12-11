@@ -60,10 +60,6 @@ export function buildInitialScope(args: {
     trigger: {
       id: args.triggerId,
       event: args.triggerEventId,
-      // Back-compat alias for the former internal key. Templates and the
-      // editor use `trigger.event`; `eventId` stays so older saved scope
-      // snapshots / automations referencing it keep resolving.
-      eventId: args.triggerEventId,
       actor: args.actor ?? SYSTEM_ACTOR,
       payload: args.payload,
     },
@@ -139,20 +135,6 @@ export async function seedContextArtifacts({
       `Failed to load earlier-run artifacts for context ${contextKey}; continuing without them: ${extractErrorMessage(error)}`,
     );
   }
-}
-
-/**
- * Clone a scope, optionally extending it with new fields. Used to push
- * down a child scope when entering nested blocks (variables, repeat
- * iteration body). The structural clone is shallow at the top level —
- * inner objects are shared, which is fine because primitives never
- * mutate them.
- */
-export function extendScope(
-  scope: Record<string, unknown>,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  return { ...scope, ...patch };
 }
 
 /**

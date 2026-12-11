@@ -4,7 +4,6 @@ export {
   entityMetadataSchema,
   CHECKSTACK_API_VERSION,
   type EntityEnvelope,
-  type EntityMetadata,
 } from "./entity-envelope";
 export {
   entityRefSchema,
@@ -50,9 +49,8 @@ export {
   type ProvenanceEvent,
   type ProvenanceEventOutcome,
   type ProvenanceStatus,
-  type DeletionPolicy,
 } from "./provenance-types";
-export { gitopsContract, GitOpsApi, type GitOpsContract } from "./rpc-contract";
+export { gitopsContract, GitOpsApi } from "./rpc-contract";
 export {
   deriveSourceUrl,
   type DeriveSourceUrlInput,

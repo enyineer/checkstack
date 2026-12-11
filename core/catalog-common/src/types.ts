@@ -17,7 +17,6 @@ export type System = z.infer<typeof SystemSchema>;
 
 // Contact Types
 export const ContactTypeSchema = z.enum(["user", "mailbox"]);
-export type ContactType = z.infer<typeof ContactTypeSchema>;
 
 // Base fields shared by all contacts
 const SystemContactBaseSchema = z.object({
@@ -55,7 +54,6 @@ export const SystemLinkSchema = z.object({
   url: z.string(),
   createdAt: z.date(),
 });
-export type SystemLink = z.infer<typeof SystemLinkSchema>;
 
 export const GroupSchema = z.object({
   id: z.string(),
@@ -119,7 +117,6 @@ export const CreateEnvironmentSchema = z.object({
       "Free-form key/value custom fields for this environment (e.g. baseUrl, region, tier). Each key becomes available in the health-check config templates of systems assigned to this environment as `{{ environment.<key> }}` - e.g. set `baseUrl` so a check's URL can reference `{{ environment.baseUrl }}`. Only set keys the user explicitly asks to store; do not invent keys.",
     ),
 });
-export type CreateEnvironment = z.infer<typeof CreateEnvironmentSchema>;
 
 export const UpdateEnvironmentSchema = CreateEnvironmentSchema.partial();
 
@@ -127,24 +124,8 @@ export const SetDefaultEnvironmentInputSchema = z.object({
   /** The environment to make the organization default, or `null` to clear it. */
   environmentId: ResourceIdSchema.nullable(),
 });
-export type SetDefaultEnvironmentInput = z.infer<
-  typeof SetDefaultEnvironmentInputSchema
->;
 
 export const SetDefaultEnvironmentOutputSchema = z.object({
   defaultEnvironmentId: z.string().nullable(),
 });
-export type SetDefaultEnvironmentOutput = z.infer<
-  typeof SetDefaultEnvironmentOutputSchema
->;
-export type UpdateEnvironment = z.infer<typeof UpdateEnvironmentSchema>;
 
-export const ViewSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  configuration: z.unknown(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-});
-export type View = z.infer<typeof ViewSchema>;

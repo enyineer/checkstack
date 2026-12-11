@@ -55,7 +55,6 @@
       "EntityMutationOpts": "interface",
       "EntityRead": "type",
       "EntityRefKind": "type",
-      "EntityStateOf": "type",
       "EntityTriggerPayloadResult": "type",
       "EntityTriggerSpec": "interface",
       "EntityTx": "type",

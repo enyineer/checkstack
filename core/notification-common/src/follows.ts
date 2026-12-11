@@ -81,7 +81,6 @@ export const FollowStateItemSchema = FollowSubjectSchema.extend({
 export type FollowStateItem = z.infer<typeof FollowStateItemSchema>;
 
 export const FollowModeSchema = z.enum(["follow", "mute"]);
-export type FollowMode = z.infer<typeof FollowModeSchema>;
 
 /** One stored follow or mute of one user on one resource. */
 export const FollowSettingSchema = z.object({

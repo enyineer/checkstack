@@ -5,7 +5,6 @@ import {
   selectExistingSeriesIds,
   insertNewSeries,
   touchSeriesLastSeen,
-  deleteExpiredSeriesBatch,
 } from "./series";
 import {
   upsertMetricNames,
@@ -18,9 +17,6 @@ import {
   readPerSeriesWindowAggregates,
   readCumulativePoints,
   rollupMinuteToHourly,
-  deleteExpiredMinuteBuckets,
-  deleteExpiredHourlyBuckets,
-  deleteBucketsForSeries,
 } from "./buckets";
 import { touchStreamActivity, readStreamActivity } from "./activity";
 import { updateSeriesExemplars, readSeriesExemplars } from "./exemplars";
@@ -48,7 +44,6 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     selectExistingSeriesIds,
     insertNewSeries,
     touchSeriesLastSeen,
-    deleteExpiredSeriesBatch,
     // names
     upsertMetricNames,
     decrementSeriesCount,
@@ -59,9 +54,6 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     readPerSeriesWindowAggregates,
     readCumulativePoints,
     rollupMinuteToHourly,
-    deleteExpiredMinuteBuckets,
-    deleteExpiredHourlyBuckets,
-    deleteBucketsForSeries,
     // activity
     touchStreamActivity,
     readStreamActivity,

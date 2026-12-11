@@ -1491,7 +1491,6 @@ export {
   narrowScopes,
   expandBundles,
   SCOPE_BUNDLE,
-  type ScopeBundle,
 } from "./scope-narrowing";
 export {
   narrowedPrincipalFromSession,

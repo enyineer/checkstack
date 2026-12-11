@@ -307,8 +307,6 @@ export const integrationContract = {
   ),
 };
 
-export type IntegrationContract = typeof integrationContract;
-
 export const IntegrationApi = createClientDefinition(
   integrationContract,
   pluginMetadata,

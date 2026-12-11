@@ -121,7 +121,6 @@ export const AffectedUpstreamSchema = z.object({
   impactType: ImpactTypeSchema,
   dependencyLabel: z.string().nullable(),
 });
-export type AffectedUpstream = z.infer<typeof AffectedUpstreamSchema>;
 
 /**
  * Computed dependency warning for a system.

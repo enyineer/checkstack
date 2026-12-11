@@ -402,8 +402,6 @@ If a property is missing, the placeholder will be preserved in the output for de
   };
 }
 
-export type JiraProvider = ReturnType<typeof createJiraProvider>;
-
 /**
  * The ONE Jira provider definition this plugin registers. Connection reads
  * (`connectionStore.getConnectionForProvider({ provider: jiraProvider })`)

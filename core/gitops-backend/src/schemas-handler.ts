@@ -1,5 +1,6 @@
 import {
   GITOPS_SCHEMA_BASE_PATH,
+  GITOPS_SCHEMA_INDEX_PATH,
   gitopsKindSchemaPath,
   type KindDescription,
 } from "@checkstack/gitops-common";
@@ -102,7 +103,7 @@ export function createSchemasHandler({
     }
     return json({
       body: {
-        error: `No schema "${file}". See ${GITOPS_SCHEMA_BASE_PATH}/index.json.`,
+        error: `No schema "${file}". See ${GITOPS_SCHEMA_INDEX_PATH}.`,
       },
       status: 404,
     });

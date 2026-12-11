@@ -31,7 +31,6 @@ export * from "./health-resolvers";
 export {
   metricstreamContract,
   MetricstreamApi,
-  type MetricstreamContract,
 } from "./rpc-contract";
 
 // Satellite capability wire contracts (shared by the core handlers and the

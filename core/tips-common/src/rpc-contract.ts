@@ -52,8 +52,6 @@ export const LocalTipIdSchema = z
       "Local tip IDs may contain letters, numbers, dots, dashes and underscores, and must not start or end with a dot",
   });
 
-export type LocalTipId = z.infer<typeof LocalTipIdSchema>;
-
 /**
  * Qualify a local tip ID with the calling plugin's namespace.
  *
@@ -81,7 +79,6 @@ export const DismissedTipSchema = z.object({
   tipId: TipIdSchema,
   dismissedAt: z.date(),
 });
-export type DismissedTip = z.infer<typeof DismissedTipSchema>;
 
 /**
  * Tips RPC Contract.
@@ -156,8 +153,6 @@ export const tipsContract = {
   // Welcome tour (see tour-contract.ts): same storage and dismissal model.
   ...tourContract,
 };
-
-export type TipsContract = typeof tipsContract;
 
 /**
  * Client definition for type-safe `rpcApi.forPlugin(TipsApi)` usage.

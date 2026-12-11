@@ -20,7 +20,6 @@ export const kindExampleSchema = z.object({
     .min(1)
     .describe("A complete manifest document (one or more YAML documents)."),
 });
-export type KindExample = z.infer<typeof kindExampleSchema>;
 
 /** A field that points at another GitOps-managed object. */
 export const kindReferenceSchema = z.object({
@@ -34,7 +33,6 @@ export const kindReferenceSchema = z.object({
     .describe("Kind of the object the field points at, for example System."),
   description: z.string().describe("How the reference is resolved and what it is used for."),
 });
-export type KindReference = z.infer<typeof kindReferenceSchema>;
 
 /** Why a kind or extension is being phased out. */
 export const kindDeprecationSchema = z.object({
@@ -42,7 +40,6 @@ export const kindDeprecationSchema = z.object({
   use: z.string().optional().describe("What to use instead."),
   message: z.string().optional().describe("Migration hint."),
 });
-export type KindDeprecation = z.infer<typeof kindDeprecationSchema>;
 
 /** What happens to the object on apply. Every part is markdown. */
 export const kindApplyDocsSchema = z.object({

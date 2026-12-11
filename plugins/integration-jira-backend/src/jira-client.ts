@@ -800,5 +800,3 @@ export function createJiraClientFromConfig(
     logger,
   });
 }
-
-export type JiraClient = ReturnType<typeof createJiraClient>;

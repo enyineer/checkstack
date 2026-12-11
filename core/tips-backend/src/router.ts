@@ -233,5 +233,3 @@ export const createTipsRouter = (
     }),
   });
 };
-
-export type TipsRouter = ReturnType<typeof createTipsRouter>;

@@ -1,6 +1,7 @@
 import type { AuthUser } from "@checkstack/backend-api";
 import { resolveTimeRange, type AccessRule } from "@checkstack/common";
 import {
+  DASHBOARD_WALL_VIEW,
   DASHBOARD_WIDGET_PANEL_TYPE,
   WALL_MAX_SNAPSHOT_BYTES,
   WALL_READER_TIMEOUT_MS,
@@ -307,7 +308,7 @@ export function createDashboardWallView(
   }
 
   return {
-    view: "dashboard",
+    view: DASHBOARD_WALL_VIEW,
 
     async authorizeCreate({ principal, scope }) {
       if (scope.kind !== "dashboard") {

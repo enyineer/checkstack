@@ -215,8 +215,6 @@ export const navigationContract = {
   }).output(z.object({ deletedRows: z.number().int().min(0) })),
 };
 
-export type NavigationContract = typeof navigationContract;
-
 /**
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(NavigationApi);`

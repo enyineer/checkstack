@@ -321,34 +321,6 @@
         "type": "object"
       }
     },
-    "deleteConversation": {
-      "input": {
-        "properties": {
-          "id": {
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "deleted": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "deleted"
-        ],
-        "type": "object"
-      }
-    },
     "deleteMemory": {
       "input": {
         "properties": {

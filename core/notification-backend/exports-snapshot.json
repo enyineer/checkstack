@@ -42,7 +42,6 @@
       "escapeDiscordText": "function",
       "escapeHtml": "function",
       "escapeSlackText": "function",
-      "escapeTelegramMarkdownV2": "function",
       "notificationAudienceExtensionPoint": "const",
       "notificationFollowExtensionPoint": "const",
       "notificationResourceAccessExtensionPoint": "const",

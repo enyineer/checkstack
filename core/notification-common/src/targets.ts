@@ -37,19 +37,6 @@ export interface NotificationTargetParents {
 }
 
 /**
- * The on-disk representation of a known resource. Plugins owning a
- * target type push these to notification-backend; the backend persists
- * them so the audit/settings UI can render display labels and dispatch
- * can iterate resources without round-tripping the owner.
- */
-export interface NotificationTargetResourceRecord {
-  /** Stable id within the target type. */
-  resourceKey: string;
-  /** Human-friendly label shown in subscription UIs. */
-  displayLabel: string;
-}
-
-/**
  * The full shape of a notification target. Plugins consume this via
  * named imports and reference it from their subscription specs — never
  * by string id.

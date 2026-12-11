@@ -93,7 +93,7 @@ Each domain maps its own vocabulary onto the model in its `*-common` package (a 
 |---|---|---|
 | `healthcheck-common` | `healthStatusToKind({ status, paused? })` | `unhealthy` is `down`, `unknown` is `nodata`, a paused check is `paused`. |
 | `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` is `degraded`, `major_outage` is `down`. |
-| `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel`, `incidentStatusToKind`, `incidentHealthOverrideToKind` | A minor incident is neutral and labelled "Informational" (the stored value stays `minor`); lifecycle is always neutral. |
+| `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel` | A minor incident is neutral and labelled "Informational" (the stored value stays `minor`); lifecycle words (`INCIDENT_STATUS_LABELS`) are always neutral. |
 | `maintenance-common` | `maintenanceStatusToKind` | Only `in_progress` is `maintenance`. |
 | `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. |
 | `logstream-common` | `logEventToKind`, `logSeverityToKind` | A log error spike is `degraded`, silence is `nodata`. |
@@ -116,7 +116,7 @@ Some values describe a kind or a lifecycle step, not good or bad. They render as
 | Announcement `scheduled` and `expired` | Announcements stat strip and list | `statusToKind` returns `neutral`; `active` is `up` and `inactive` is `paused`. The row's lifecycle badge is always neutral. |
 | Announcement severity `info` | Announcements | `announcementSeverityToKind` returns `neutral`, never blue. |
 | `info` signals and tones | Dashboard signals, informational pills | `signalStatusKind` maps `info` to `neutral`; `StatusPill` takes a `StatusOrNeutral` `status`, so an informational pill is `status="neutral"`. |
-| Incident `monitoring` (all lifecycle steps) | Incident views and the public status timeline | `incidentStatusToKind` returns `neutral`; the public timeline maps `monitoring` to `neutral`, so its dot and label use the neutral kind styles. |
+| Incident `monitoring` (all lifecycle steps) | Incident views and the public status timeline | Lifecycle words are always `neutral`; the public timeline maps `monitoring` to `neutral`, so its dot and label use the neutral kind styles. |
 
 ```ts
 import { jobStateToKind } from "@checkstack/queue-common";

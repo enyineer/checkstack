@@ -43,10 +43,6 @@ export function setHealthProblemHandle(handle: HealthProblemHandle | undefined):
   problemHandle = handle;
 }
 
-export function getHealthProblemHandle(): HealthProblemHandle | undefined {
-  return problemHandle;
-}
-
 /** What one run means for its slice's problem. */
 export type HealthProblemPlan = "bad" | "clear" | "clear-if-active";
 

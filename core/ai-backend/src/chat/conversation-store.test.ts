@@ -264,14 +264,4 @@ describe("AiConversationStore", () => {
       false,
     );
   });
-
-  test("deleteConversation is owner-scoped and reports whether a row was removed", async () => {
-    const returning = mock(() => Promise.resolve([{ id: "c1" }]));
-    const where = mock(() => ({ returning }));
-    const db = { delete: mock(() => ({ where })) };
-    const store = createAiConversationStore({ db: db as never });
-
-    expect(await store.deleteConversation({ id: "c1", userId: "u1" })).toBe(true);
-    expect(where).toHaveBeenCalledTimes(1);
-  });
 });

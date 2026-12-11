@@ -84,7 +84,6 @@ export const ProblemEventSchema = z.object({
   severity: ProblemSeveritySchema.nullable(),
   note: z.string().nullable(),
 });
-export type ProblemEvent = z.infer<typeof ProblemEventSchema>;
 
 export const ProblemSummarySchema = z.object({
   id: z.string(),
@@ -134,7 +133,6 @@ export const ProblemLinkSchema = z.object({
   href: z.string().nullable(),
   createdAt: z.date(),
 });
-export type ProblemLink = z.infer<typeof ProblemLinkSchema>;
 
 export const ProblemDetailSchema = ProblemSummarySchema.extend({
   key: JsonObjectSchema,
@@ -203,7 +201,6 @@ export const ListProblemsInputSchema = z.object({
   offset: z.number().int().min(0).max(100_000).default(0).describe("Rows to skip."),
 });
 export type ListProblemsInput = z.output<typeof ListProblemsInputSchema>;
-export type ListProblemsQuery = z.input<typeof ListProblemsInputSchema>;
 
 export const ProblemPageSchema = z.object({
   problems: z.array(ProblemSummarySchema),

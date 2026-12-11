@@ -127,7 +127,6 @@ export const StreamCountEntrySchema = z.object({
   streamId: z.string(),
   count: z.number(),
 });
-export type StreamCountEntry = z.infer<typeof StreamCountEntrySchema>;
 
 /**
  * Input of every `count*AcrossStreams` read: the shared scope plus the time
@@ -137,7 +136,6 @@ export const CountAcrossStreamsSchema = StreamScopeInputSchema.extend({
   from: z.coerce.date(),
   to: z.coerce.date(),
 });
-export type CountAcrossStreams = z.infer<typeof CountAcrossStreamsSchema>;
 
 /**
  * Result of a count read. `total` is what the tab shows (log lines, metric
@@ -150,9 +148,6 @@ export const CountAcrossStreamsResultSchema = StreamScopeResultSchema.extend({
   /** Per-stream totals of the covered streams (zero-count streams omitted). */
   byStream: z.array(StreamCountEntrySchema),
 });
-export type CountAcrossStreamsResult = z.infer<
-  typeof CountAcrossStreamsResultSchema
->;
 
 /** The outcome of {@link decideStreamReadScope}. */
 export interface StreamReadScopeDecision {

@@ -20,9 +20,6 @@ export const TelemetrySourceReconcilePayloadSchema = z.object({
   sourceId: z.string(),
   reason: z.enum(["created", "updated", "deleted"]),
 });
-export type TelemetrySourceReconcilePayload = z.infer<
-  typeof TelemetrySourceReconcilePayloadSchema
->;
 
 export const telemetrySourceReconcileHook = defineHook({
   id: "telemetry.source.reconcile-requested",

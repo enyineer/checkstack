@@ -450,9 +450,6 @@
     "catalog_createSystem": {
       "effect": "mutate"
     },
-    "catalog_createView": {
-      "effect": "mutate"
-    },
     "catalog_deleteEnvironment": {
       "effect": "destructive"
     },
@@ -496,9 +493,6 @@
       "effect": "read"
     },
     "catalog_listSystems": {
-      "effect": "read"
-    },
-    "catalog_listViews": {
       "effect": "read"
     },
     "catalog_removeSystemContact": {
@@ -627,6 +621,9 @@
     "gitops_listProviders": {
       "effect": "read"
     },
+    "gitops_listProviderTypes": {
+      "effect": "read"
+    },
     "gitops_triggerSync": {
       "effect": "mutate"
     },
@@ -687,6 +684,9 @@
     "healthcheck_getRunById": {
       "effect": "read"
     },
+    "healthcheck_getRunCaptures": {
+      "effect": "read"
+    },
     "healthcheck_getScriptContext": {
       "effect": "read"
     },
@@ -736,6 +736,9 @@
       "effect": "mutate"
     },
     "healthcheck_status": {
+      "effect": "read"
+    },
+    "healthcheck_testNow": {
       "effect": "read"
     },
     "healthcheck_testScript": {
@@ -1080,11 +1083,23 @@
     "navigation_unstar": {
       "effect": "mutate"
     },
+    "notification_confirmTeamChannel": {
+      "effect": "mutate"
+    },
     "notification_deleteNotification": {
       "effect": "destructive"
     },
     "notification_deleteNotificationThread": {
       "effect": "destructive"
+    },
+    "notification_deleteTeamChannel": {
+      "effect": "destructive"
+    },
+    "notification_disconnectChannelIdentity": {
+      "effect": "destructive"
+    },
+    "notification_getChannelIdentityAdmin": {
+      "effect": "read"
     },
     "notification_getDeliveryAttempts": {
       "effect": "read"
@@ -1093,6 +1108,9 @@
       "effect": "read"
     },
     "notification_getFollowStates": {
+      "effect": "read"
+    },
+    "notification_getMyChannelIdentities": {
       "effect": "read"
     },
     "notification_getMyDeliverySchedule": {
@@ -1107,11 +1125,20 @@
     "notification_getRetentionSettings": {
       "effect": "read"
     },
+    "notification_getTeamChannelAccess": {
+      "effect": "read"
+    },
+    "notification_getTeamFollowStates": {
+      "effect": "read"
+    },
     "notification_getUnreadCount": {
       "effect": "read"
     },
     "notification_getUserDeliveryChannels": {
       "effect": "read"
+    },
+    "notification_inviteToChannel": {
+      "effect": "mutate"
     },
     "notification_listAlertTypes": {
       "effect": "read"
@@ -1128,10 +1155,28 @@
     "notification_listNotificationTargets": {
       "effect": "read"
     },
+    "notification_listTeamChannels": {
+      "effect": "read"
+    },
+    "notification_listTeamChannelStrategies": {
+      "effect": "read"
+    },
+    "notification_listTeamFollows": {
+      "effect": "read"
+    },
     "notification_markAsRead": {
       "effect": "mutate"
     },
     "notification_notifyFollowers": {
+      "effect": "mutate"
+    },
+    "notification_proposeTeamChannel": {
+      "effect": "mutate"
+    },
+    "notification_searchTeamDestinations": {
+      "effect": "read"
+    },
+    "notification_sendTeamChannelCode": {
       "effect": "mutate"
     },
     "notification_sendTestNotification": {
@@ -1149,10 +1194,19 @@
     "notification_setRetentionSettings": {
       "effect": "mutate"
     },
+    "notification_setTeamFollow": {
+      "effect": "mutate"
+    },
     "notification_setUserDeliveryPreference": {
       "effect": "mutate"
     },
+    "notification_syncChannelDirectory": {
+      "effect": "mutate"
+    },
     "notification_unfollow": {
+      "effect": "mutate"
+    },
+    "notification_unfollowTeam": {
       "effect": "mutate"
     },
     "notification_unlinkDeliveryChannel": {
@@ -1161,7 +1215,13 @@
     "notification_unlinkMyChatAccount": {
       "effect": "destructive"
     },
+    "notification_updateChannelIdentitySettings": {
+      "effect": "mutate"
+    },
     "notification_updateDeliveryStrategy": {
+      "effect": "mutate"
+    },
+    "notification_updateTeamChannel": {
       "effect": "mutate"
     },
     "pluginmanager_install": {
@@ -1741,7 +1801,6 @@
     "catalog.createEnvironment": "catalog_createEnvironment",
     "catalog.createGroup": "catalog_createGroup",
     "catalog.createSystem": "catalog_createSystem",
-    "catalog.createView": "catalog_createView",
     "catalog.deleteEnvironment": "catalog_deleteEnvironment",
     "catalog.deleteGroup": "catalog_deleteGroup",
     "catalog.deleteSystem": "catalog_deleteSystem",
@@ -1757,7 +1816,6 @@
     "catalog.listSystemGroups": "catalog_listSystemGroups",
     "catalog.listSystemLinks": "catalog_listSystemLinks",
     "catalog.listSystems": "catalog_listSystems",
-    "catalog.listViews": "catalog_listViews",
     "catalog.removeSystemContact": "catalog_removeSystemContact",
     "catalog.removeSystemFromGroup": "catalog_removeSystemFromGroup",
     "catalog.removeSystemLink": "catalog_removeSystemLink",
@@ -1799,6 +1857,7 @@
     "gitops.listProvenance": "gitops_listProvenance",
     "gitops.listProvenanceEvents": "gitops_listProvenanceEvents",
     "gitops.listProviders": "gitops_listProviders",
+    "gitops.listProviderTypes": "gitops_listProviderTypes",
     "gitops.triggerSync": "gitops_triggerSync",
     "gitops.updateProvider": "gitops_updateProvider",
     "gitops.validateManifest": "gitops_validateManifest",
@@ -1823,6 +1882,7 @@
     "healthcheck.getPlatformNotificationDefaults": "healthcheck_getPlatformNotificationDefaults",
     "healthcheck.getRetentionConfig": "healthcheck_getRetentionConfig",
     "healthcheck.getRunById": "healthcheck_getRunById",
+    "healthcheck.getRunCaptures": "healthcheck_getRunCaptures",
     "healthcheck.getRunStats": "healthcheck_runStats",
     "healthcheck.getStrategies": "healthcheck_listCapabilities",
     "healthcheck.getSystemAssociations": "healthcheck_getSystemAssociations",
@@ -1835,6 +1895,7 @@
     "healthcheck.resumeConfiguration": "healthcheck_resumeConfiguration",
     "healthcheck.setPlatformNotificationDefaults": "healthcheck_setPlatformNotificationDefaults",
     "healthcheck.testCollectorScript": "healthcheck_testScript",
+    "healthcheck.testNow": "healthcheck_testNow",
     "healthcheck.updateConfiguration": "healthcheck_update",
     "healthcheck.updateRetentionConfig": "healthcheck_updateRetentionConfig",
     "healthcheck.validateConfiguration": "healthcheck_validateConfiguration",
@@ -1947,34 +2008,53 @@
     "navigation.setPreferences": "navigation_setPreferences",
     "navigation.star": "navigation_star",
     "navigation.unstar": "navigation_unstar",
+    "notification.confirmTeamChannel": "notification_confirmTeamChannel",
+    "notification.createTeamChannel": "notification_proposeTeamChannel",
     "notification.deleteNotification": "notification_deleteNotification",
     "notification.deleteNotificationThread": "notification_deleteNotificationThread",
+    "notification.deleteTeamChannel": "notification_deleteTeamChannel",
+    "notification.disconnectChannelIdentity": "notification_disconnectChannelIdentity",
+    "notification.getChannelIdentityAdmin": "notification_getChannelIdentityAdmin",
     "notification.getDeliveryAttempts": "notification_getDeliveryAttempts",
     "notification.getDeliveryStrategies": "notification_getDeliveryStrategies",
     "notification.getFollowStates": "notification_getFollowStates",
+    "notification.getMyChannelIdentities": "notification_getMyChannelIdentities",
     "notification.getMyDeliverySchedule": "notification_getMyDeliverySchedule",
     "notification.getNotifications": "notification_getNotifications",
     "notification.getNotificationThreads": "notification_getNotificationThreads",
     "notification.getRetentionSettings": "notification_getRetentionSettings",
+    "notification.getTeamChannelAccess": "notification_getTeamChannelAccess",
+    "notification.getTeamFollowStates": "notification_getTeamFollowStates",
     "notification.getUnreadCount": "notification_getUnreadCount",
     "notification.getUserDeliveryChannels": "notification_getUserDeliveryChannels",
+    "notification.inviteToChannel": "notification_inviteToChannel",
     "notification.listAlertTypes": "notification_listAlertTypes",
     "notification.listMyChatAccounts": "notification_listMyChatAccounts",
     "notification.listMyFollows": "notification_listMyFollows",
     "notification.listNotificationResources": "notification_listNotificationResources",
     "notification.listNotificationTargets": "notification_listNotificationTargets",
+    "notification.listTeamChannels": "notification_listTeamChannels",
+    "notification.listTeamChannelStrategies": "notification_listTeamChannelStrategies",
+    "notification.listTeamFollows": "notification_listTeamFollows",
     "notification.markAsRead": "notification_markAsRead",
     "notification.notifyFollowers": "notification_notifyFollowers",
+    "notification.searchTeamDestinations": "notification_searchTeamDestinations",
+    "notification.sendTeamChannelCode": "notification_sendTeamChannelCode",
     "notification.sendTestNotification": "notification_sendTestNotification",
     "notification.sendTransactional": "notification_sendTransactional",
     "notification.setFollow": "notification_setFollow",
     "notification.setMyDeliverySchedule": "notification_setMyDeliverySchedule",
     "notification.setRetentionSettings": "notification_setRetentionSettings",
+    "notification.setTeamFollow": "notification_setTeamFollow",
     "notification.setUserDeliveryPreference": "notification_setUserDeliveryPreference",
+    "notification.syncChannelDirectory": "notification_syncChannelDirectory",
     "notification.unfollow": "notification_unfollow",
+    "notification.unfollowTeam": "notification_unfollowTeam",
     "notification.unlinkDeliveryChannel": "notification_unlinkDeliveryChannel",
     "notification.unlinkMyChatAccount": "notification_unlinkMyChatAccount",
+    "notification.updateChannelIdentitySettings": "notification_updateChannelIdentitySettings",
     "notification.updateDeliveryStrategy": "notification_updateDeliveryStrategy",
+    "notification.updateTeamChannel": "notification_updateTeamChannel",
     "pluginmanager.install": "pluginmanager_install",
     "pluginmanager.list": "pluginmanager_list",
     "pluginmanager.listEvents": "pluginmanager_listEvents",

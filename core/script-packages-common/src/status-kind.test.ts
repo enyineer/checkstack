@@ -2,13 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { statusOrNeutralSchema } from "@checkstack/common";
 import {
   installStatusToKind,
-  migrationStatusToKind,
   hostSyncStatusToKind,
   auditSeverityToKind,
 } from "./status-kind";
 import {
   InstallStatusSchema,
-  MigrationStatusSchema,
   HostSyncStatusSchema,
   AuditSeveritySchema,
 } from ".";
@@ -25,22 +23,6 @@ describe("installStatusToKind", () => {
   for (const [value, kind] of Object.entries(expected)) {
     it(`${value} -> ${kind}`, () => {
       expect(installStatusToKind({ status: value as keyof typeof expected })).toBe(kind);
-    });
-  }
-});
-
-describe("migrationStatusToKind", () => {
-  it("maps every value to a status kind or neutral", () => {
-    for (const value of MigrationStatusSchema.options) {
-      const kind = migrationStatusToKind({ status: value });
-      expect(statusOrNeutralSchema.safeParse(kind).success).toBe(true);
-    }
-  });
-
-  const expected = {"completed": "up", "error": "down", "migrating": "neutral", "idle": "neutral"} as const;
-  for (const [value, kind] of Object.entries(expected)) {
-    it(`${value} -> ${kind}`, () => {
-      expect(migrationStatusToKind({ status: value as keyof typeof expected })).toBe(kind);
     });
   }
 });

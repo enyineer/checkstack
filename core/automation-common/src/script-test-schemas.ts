@@ -75,7 +75,6 @@ export const ScriptTestInputSchema = z.object({
     .default(30_000)
     .describe("Maximum run time in milliseconds."),
 });
-export type ScriptTestInputDto = z.infer<typeof ScriptTestInputSchema>;
 
 export const ScriptTestResultSchema = z.object({
   result: z.unknown().optional(),
@@ -86,7 +85,6 @@ export const ScriptTestResultSchema = z.object({
   timedOut: z.boolean(),
   error: z.string().optional(),
 });
-export type ScriptTestResultDto = z.infer<typeof ScriptTestResultSchema>;
 
 /**
  * Input for `getRunScopeForReplay`: reconstruct a test context from a real
@@ -106,7 +104,6 @@ export const ReplayScopeInputSchema = z.object({
     .describe("Id of the automation that owns the run."),
   actionPath: z.string().max(500).optional().describe("Reserved: action path."),
 });
-export type ReplayScopeInputDto = z.infer<typeof ReplayScopeInputSchema>;
 
 export const ReplayScopeResultSchema = z.object({
   context: ScriptTestContextSchema,
@@ -117,4 +114,3 @@ export const ReplayScopeResultSchema = z.object({
    */
   scopeSnapshotAvailable: z.boolean(),
 });
-export type ReplayScopeResultDto = z.infer<typeof ReplayScopeResultSchema>;

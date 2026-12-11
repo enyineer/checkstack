@@ -91,13 +91,11 @@ export const StatusPageBlockInputSchema = StatusPageBlockSchema.extend({
     )
     .optional(),
 });
-export type StatusPageBlockInput = z.infer<typeof StatusPageBlockInputSchema>;
 
 export const StatusPageLayoutInputSchema = z
   .array(StatusPageBlockInputSchema)
   .max(100)
   .superRefine(rejectDuplicateBlockIds);
-export type StatusPageLayoutInput = z.infer<typeof StatusPageLayoutInputSchema>;
 
 /** Slug: lowercase, url-safe; the public page lives at /status/<slug>. */
 export const StatusPageSlugSchema = z

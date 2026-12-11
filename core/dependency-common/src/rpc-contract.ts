@@ -335,9 +335,6 @@ export const dependencyContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-// Export contract type
-export type DependencyContract = typeof dependencyContract;
-
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(DependencyApi);
 export const DependencyApi = createClientDefinition(

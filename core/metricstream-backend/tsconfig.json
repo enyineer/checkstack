@@ -71,9 +71,6 @@
       "path": "../problems-common"
     },
     {
-      "path": "../queue-api"
-    },
-    {
       "path": "../satellite-backend"
     },
     {

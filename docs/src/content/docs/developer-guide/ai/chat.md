@@ -21,12 +21,13 @@ return result.toUIMessageStreamResponse();
 The loop offers the model exactly the tools the resolver allows for the logged-in principal, no more. The model is treated as an untrusted caller: it picks arguments, but it can never reach a tool the principal cannot use, and every tool call is gated server-side.
 
 - `read` tools auto-run. Their execution re-enters the live router as the logged-in user (the chat request's own auth is forwarded), so handler-side authorization runs exactly as for any other caller. Each successful read writes an `ai_tool_calls` row with `transport: "chat"` (and an args hash, never the raw args), so chat reads appear in the audit log AND count toward the per-principal rate-limit budget, exactly like MCP reads.
-- `mutate` and `destructive` tools never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token.
+- `destructive` tools, and `mutate` tools in the `approve` permission mode, never run inline. Their executor runs the `propose` dry-run and returns a confirm card carrying the single-use proposal token and the validated payload. Nothing is committed until the operator clicks Apply, which calls `applyTool` with the token. In the `auto` mode a `mutate` tool is proposed and applied server-side in one step; a `destructive` tool always needs the click.
 
 ```ts
-// Disposition of a model-requested tool (the single server-side gate):
-disposeAgentTool({ toolName, principal, resolver, getTool });
-// -> { kind: "run" } | { kind: "confirm" } | { kind: "refused" }
+// Disposition of an offered tool, from its effect and the conversation's
+// permission mode (the single source of truth for the gating tiers):
+decideToolDisposition({ effect, mode });
+// -> "auto-run" | "auto-apply" | "propose"
 ```
 
 The same per-principal rate-limit budget that protects MCP is enforced before every tool call in the loop. See [Propose and apply](/checkstack/developer-guide/ai/propose-apply/) for the budget and the confirm-card token lifecycle.
@@ -104,14 +105,13 @@ ai.createConversation({ integrationId, model });
 ai.getConversation({ id }); // conversation + full transcript
 ai.updateConversation({ id, title, model });
 ai.archiveConversation({ id }); // soft delete: the user-facing "Delete" action
-ai.deleteConversation({ id }); // hard delete (cascades); not the user action
 ```
 
 ## Deleting a chat is a soft archive
 
 The user-facing "Delete" action in the sidebar does NOT remove the row. It calls `archiveConversation`, which stamps an `archived_at` timestamp on the `ai_conversations` row. `listConversations` filters `archived_at IS NULL`, so an archived chat disappears from the sidebar, but the conversation and its messages are RETAINED in Postgres for later abuse introspection. The archive is owner-scoped, so a user can only archive their own chats, and a repeat archive of an already-archived row is a no-op.
 
-The frontend confirms the action through a modal (labeled "Delete"), then archives, lets the owning plugin's query invalidation refresh the list, and clears the view back to the empty state if the archived chat was the open one. The hard `deleteConversation` method is retained for non-user callers (such as a retention sweep) but is never wired to the sidebar, so nothing the user clicks ever hard-deletes a transcript.
+The frontend confirms the action through a modal (labeled "Delete"), then archives, lets the owning plugin's query invalidation refresh the list, and clears the view back to the empty state if the archived chat was the open one. There is no hard-delete procedure, so nothing a user or API client calls ever hard-deletes a transcript.
 
 ```ts
 archiveConversation({ id, userId }); // stamps archived_at = now, owner-scoped

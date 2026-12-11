@@ -1,6 +1,6 @@
 export { sloCapabilities } from "./capabilities";
 export * from "./access";
-export { sloContract, SloApi, type SloContract } from "./rpc-contract";
+export { sloContract, SloApi } from "./rpc-contract";
 export {
   DependencyExclusionModeSchema,
   AttributionTypeSchema,
@@ -18,13 +18,11 @@ export {
   type AttributionType,
   type DowntimeSource,
   type AchievementType,
-  type BurnRateThresholds,
   type SloObjective,
   type SloDowntimeEvent,
   type SloDailySnapshot,
   type SloStreak,
   type SloAchievement,
-  type SloAttributionEntry,
   type SloStatus,
 } from "./schemas";
 export {
@@ -45,7 +43,6 @@ export * from "./plugin-metadata";
 export { sloRoutes } from "./routes";
 export {
   deriveSloSignal,
-  deriveSloSignals,
   SLO_SIGNAL_SOURCE_ID,
   SLO_AT_RISK_BUDGET_PERCENT,
   type SloSignalRow,

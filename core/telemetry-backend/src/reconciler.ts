@@ -48,13 +48,6 @@ export function pullJobId(sourceId: string): string {
   return `${PULL_JOB_PREFIX}${sourceId}`;
 }
 
-/** Recover the sourceId from a `telemetry-pull:<id>` jobId, or null. */
-export function sourceIdFromPullJobId(jobId: string): string | null {
-  if (!jobId.startsWith(PULL_JOB_PREFIX)) return null;
-  const id = jobId.slice(PULL_JOB_PREFIX.length);
-  return id.length > 0 ? id : null;
-}
-
 /** Clamp a requested interval to the type's bounds (default when unset). */
 export function clampInterval({
   requested,

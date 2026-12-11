@@ -48,7 +48,6 @@
     "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/problems-backend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
     "@checkstack/satellite-backend": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",
@@ -57,7 +56,6 @@
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
-    "@orpc/client": "1.15.0",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"

@@ -4,7 +4,6 @@ import {
   escapeDiscordText,
   escapeHtml,
   escapeSlackText,
-  escapeTelegramMarkdownV2,
   omittedSubjectCount,
   safeHttpUrl,
   stripUnsafeMarkdownLinks,
@@ -139,12 +138,6 @@ describe("escaping", () => {
     expect(out).not.toContain("<@");
     expect(out).toContain(String.raw`\*\*bold\*\*`);
     expect(out).toContain(String.raw`\[x\]`);
-  });
-
-  it("escapes the MarkdownV2 reserved set", () => {
-    expect(escapeTelegramMarkdownV2({ text: "a_b*c.d!(e)" })).toBe(
-      String.raw`a\_b\*c\.d\!\(e\)`,
-    );
   });
 });
 

@@ -1420,5 +1420,3 @@ export const createHealthCheckRouter = (opts: {
     ),
   });
 };
-
-export type HealthCheckRouter = ReturnType<typeof createHealthCheckRouter>;

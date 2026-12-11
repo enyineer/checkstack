@@ -34,7 +34,6 @@ export const IdentityStatusSchema = z.enum([
   "suggested",
   "paused",
 ]);
-export type IdentityStatus = z.infer<typeof IdentityStatusSchema>;
 
 export const MyChannelIdentitySchema = z.object({
   strategyId: ResourceIdSchema,
@@ -133,7 +132,6 @@ export const IdentityLoginStatusSchema = z.object({
   /** The redirect URI to register with the outside system. */
   redirectUri: z.string(),
 });
-export type IdentityLoginStatus = z.infer<typeof IdentityLoginStatusSchema>;
 
 export const IdentityCoverageSchema = z.object({
   active: z.number(),
@@ -155,7 +153,6 @@ export const IdentityCoverageSchema = z.object({
     })
     .optional(),
 });
-export type IdentityCoverage = z.infer<typeof IdentityCoverageSchema>;
 
 export const ChannelIdentityAdminSchema = z.object({
   strategyId: ResourceIdSchema,

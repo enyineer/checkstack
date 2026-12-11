@@ -19,14 +19,12 @@
     "@checkstack/auth-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "better-auth": "^1.7.7",
-    "drizzle-orm": "^0.45.0",
     "ldapts": "^8.0.0",
     "zod": "^4.0.0",
     "@checkstack/common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/test-utils-backend": "workspace:*",
     "typescript": "^5.7.2"
   },
   "plugin": {

@@ -357,7 +357,5 @@ export const triageContract = {
     .output(GetWallLinkSnapshotOutputSchema),
 };
 
-export type TriageContract = typeof triageContract;
-
 /** Typed client definition: `rpcApi.forPlugin(TriageApi)`. */
 export const TriageApi = createClientDefinition(triageContract, pluginMetadata);

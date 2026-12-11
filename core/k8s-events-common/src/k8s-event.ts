@@ -28,7 +28,6 @@ export const K8sObjectReferenceSchema = z.object({
   uid: z.string().optional(),
   fieldPath: z.string().optional(),
 });
-export type K8sObjectReference = z.infer<typeof K8sObjectReferenceSchema>;
 
 export const K8sEventSchema = z.object({
   metadata: z
@@ -79,4 +78,3 @@ export const K8sEventListSchema = z.object({
     .optional(),
   items: z.array(z.unknown()),
 });
-export type K8sEventList = z.infer<typeof K8sEventListSchema>;

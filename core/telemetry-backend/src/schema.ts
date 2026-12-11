@@ -95,4 +95,3 @@ export const telemetrySources = pgTable(
 );
 
 export type TelemetrySourceRow = typeof telemetrySources.$inferSelect;
-export type NewTelemetrySourceRow = typeof telemetrySources.$inferInsert;

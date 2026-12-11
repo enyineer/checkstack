@@ -9,15 +9,13 @@
       "RegisterSearchProviderOptions": "interface",
       "SearchContext": "interface",
       "SearchProviderExtensionPoint": "interface",
-      "clearRegistry": "function",
       "collectGateResourceTypes": "function",
       "createFilterAccessibleIds": "function",
       "default": "const",
       "findVisibleSettings": "function",
       "getResolvedSettingsPages": "function",
       "searchProviderExtensionPoint": "const",
-      "settingsSearchResults": "function",
-      "unregisterSearchProvider": "function"
+      "settingsSearchResults": "function"
     }
   },
   "patterns": []

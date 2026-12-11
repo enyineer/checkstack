@@ -185,12 +185,3 @@ export const systemLinks = pgTable(
     ),
   }),
 );
-
-export const views = pgTable("views", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  description: text("description"),
-  configuration: json("configuration").$type<string[]>().default([]).notNull(), // List of group_ids to show
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});

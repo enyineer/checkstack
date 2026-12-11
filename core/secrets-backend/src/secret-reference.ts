@@ -168,7 +168,3 @@ export function createSecretReferenceRegistry() {
     },
   };
 }
-
-export type SecretReferenceRegistry = ReturnType<
-  typeof createSecretReferenceRegistry
->;

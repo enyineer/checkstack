@@ -5,20 +5,7 @@
  * new enum value fails to compile until it is mapped.
  */
 import type { StatusOrNeutral } from "@checkstack/common";
-import type { JobStateDto, LagSeverity } from "./schemas";
-
-const QUEUE_LAG_KIND: Readonly<Record<LagSeverity, StatusOrNeutral>> = {
-  none: "up",
-  warning: "degraded",
-  critical: "down",
-};
-
-/**
- * Queue lag severity.
- */
-export function queueLagToKind({ severity }: { severity: LagSeverity }): StatusOrNeutral {
-  return QUEUE_LAG_KIND[severity];
-}
+import type { JobStateDto } from "./schemas";
 
 const JOB_STATE_KIND: Readonly<Record<JobStateDto, StatusOrNeutral>> = {
   completed: "up",
