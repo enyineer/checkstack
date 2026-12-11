@@ -21,6 +21,7 @@ import {
   TimelineDot,
   statusKindStyles,
   useConfirm,
+  VisibilityBadge,
 } from "@checkstack/ui";
 import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { MaintenanceUpdateForm } from "./MaintenanceUpdateForm";
@@ -28,7 +29,6 @@ import {
   getMaintenanceStatusBadge,
   getMaintenanceStatusKind,
 } from "../utils/badges";
-import { VisibilityBadge } from "../utils/visibilityBadge";
 
 interface Props {
   maintenanceId: string;

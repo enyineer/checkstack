@@ -41,6 +41,7 @@ import {
   ReferencedItems,
   LinksEditor,
   resolveSystemLabel,
+  VisibilityBadge,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -53,7 +54,6 @@ import {
   ExternalLink,
   HeartPulse,
 } from "lucide-react";
-import { VisibilityBadge } from "../utils/visibilityBadge";
 import { format, formatDistanceToNow } from "date-fns";
 import { IncidentUpdatesSection } from "../components/IncidentUpdatesSection";
 import { IncidentLinkedProblems } from "../components/IncidentLinkedProblems";

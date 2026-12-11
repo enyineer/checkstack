@@ -19,7 +19,7 @@ import {
   methodNotAllowed,
   payloadTooLarge,
   rateLimited,
-} from "./respond";
+} from "@checkstack/ingest-utils";
 
 export function createNativeIngestHandler({
   auth,

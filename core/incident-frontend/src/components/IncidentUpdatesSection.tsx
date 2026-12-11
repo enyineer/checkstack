@@ -22,12 +22,12 @@ import {
   TimelineDot,
   statusKindStyles,
   useConfirm,
+  VisibilityBadge,
 } from "@checkstack/ui";
 import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { IncidentUpdateForm } from "./IncidentUpdateForm";
 import { getIncidentStatusBadge } from "../utils/badges";
 import { presentIncidentSeverity } from "../utils/badges.logic";
-import { VisibilityBadge } from "../utils/visibilityBadge";
 
 interface Props {
   incidentId: string;

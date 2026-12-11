@@ -63,6 +63,7 @@ export * from "./components/DateRangeFilter";
 export * from "./components/BackLink";
 export * from "./components/StatusUpdateTimeline";
 export * from "./components/StatusUpdateTimeline.logic";
+export * from "./components/VisibilityBadge";
 export * from "./components/LinksEditor";
 export * from "./components/DynamicIcon";
 export * from "./components/BrandIcon";

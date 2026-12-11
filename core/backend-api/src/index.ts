@@ -94,3 +94,4 @@ export * from "./settings-router";
 export * from "./migrations-folder";
 export * from "./like-pattern";
 export * from "./notification-resource-access";
+export * from "./late-bound-hook";

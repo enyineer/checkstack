@@ -1,6 +1,7 @@
 /**
- * Small Response builders shared by the ingest HTTP handlers. Keeps status-code
- * semantics (401 / 413 / 429 / 400 / 202) in one place.
+ * Small Response builders shared by every push ingest HTTP handler (logs,
+ * metrics, traces). Keeps status-code semantics (401 / 413 / 429 / 400 / 200 /
+ * 202 / 405) in one place.
  */
 
 export function jsonResponse(
@@ -33,7 +34,10 @@ export function payloadTooLarge(message: string): Response {
   return jsonResponse(413, { error: message });
 }
 
-export function badRequest(message: string, extra?: Record<string, unknown>): Response {
+export function badRequest(
+  message: string,
+  extra?: Record<string, unknown>,
+): Response {
   return jsonResponse(400, { error: message, ...extra });
 }
 

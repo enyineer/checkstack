@@ -49,6 +49,7 @@ import {
   ReferencedItems,
   LinksEditor,
   resolveSystemLabel,
+  VisibilityBadge,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -62,7 +63,6 @@ import {
   CheckCircle2,
   ExternalLink,
 } from "lucide-react";
-import { VisibilityBadge } from "../utils/visibilityBadge";
 import { format } from "date-fns";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
 import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
