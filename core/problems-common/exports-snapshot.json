@@ -86,6 +86,7 @@
       "plainProblemSummary": "function",
       "pluginMetadata": "const",
       "problemHooks": "const",
+      "problemOpenedVerb": "function",
       "problemRetentionSettings": "const",
       "problemStateLabel": "function",
       "problemStateStatus": "function",

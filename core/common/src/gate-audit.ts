@@ -66,41 +66,64 @@ export function auditGateCapabilities({
 
 /**
  * Problems of a gate that must reveal a surface only to people who can CHANGE
- * something (Organization and Platform settings): any clause that would show it
- * to a read-only caller. Empty when the gate is fine.
+ * something (Organization and Platform settings, and every page placed under
+ * them): any way the gate admits a read-only caller. Empty when the gate is
+ * fine.
+ *
+ * The gate is judged by its STRUCTURE, not its flattened leaves, because that
+ * is how `evaluateGate` reads it:
+ *
+ * - `{ any }` admits whoever passes ANY alternative, so EVERY alternative must
+ *   be change-level.
+ * - `{ all }` admits only whoever passes EVERY clause, so ONE change-level
+ *   clause makes the whole conjunction change-level (a `signedIn` or read rule
+ *   beside it only narrows further).
+ * - A leaf is change-level when it is an `operate`/`manage` rule, a procedure
+ *   that is a mutation or carries an `operate`/`manage` rule, or
+ *   `managesAnyTeam` (a team capability). A read rule, a read-only query
+ *   procedure, a procedure with no rule, `inAnyTeam`, `signedIn` and `public`
+ *   admit readers.
  */
 export function auditChangeLevelGate({ gate }: { gate: Gate }): string[] {
-  const problems: string[] = [];
-  for (const leaf of gateLeaves({ gate })) {
-    if ("anyRule" in leaf) {
-      for (const rule of leaf.anyRule) {
-        if (rule.level === "read") {
-          problems.push(
-            `gated on the read-level rule "${qualifiedRuleId({ rule })}"`,
-          );
-        }
-      }
-    } else if ("procedure" in leaf) {
-      const meta = leaf.procedure["~orpc"].meta;
-      if (meta.access.length === 0) {
-        problems.push(
-          "gated on a procedure with no access rule (open to everyone)",
-        );
-      } else {
-        const resolved = resolveProcedureGate({ procedure: leaf.procedure });
-        if (resolved.accessRule.level === "read") {
-          problems.push(
-            `gated on a procedure whose rule "${qualifiedRuleId({ rule: resolved.accessRule })}" is read-level`,
-          );
-        }
-      }
-    } else if ("inAnyTeam" in leaf) {
-      problems.push("gated on team membership (inAnyTeam)");
-    } else if ("signedIn" in leaf) {
-      problems.push("gated on signedIn");
-    } else if ("public" in leaf) {
-      problems.push("gated on public");
-    }
+  if ("any" in gate) {
+    return gate.any.flatMap((child) => auditChangeLevelGate({ gate: child }));
   }
-  return problems;
+  if ("all" in gate) {
+    const perClause = gate.all.map((child) => auditChangeLevelGate({ gate: child }));
+    return perClause.some((problems) => problems.length === 0)
+      ? []
+      : perClause.flat();
+  }
+  return leafProblems({ leaf: gate });
+}
+
+function leafProblems({
+  leaf,
+}: {
+  leaf: Exclude<Gate, { all: readonly Gate[] } | { any: readonly Gate[] }>;
+}): string[] {
+  if ("anyRule" in leaf) {
+    return leaf.anyRule
+      .filter((rule) => rule.level === "read")
+      .map(
+        (rule) => `gated on the read-level rule "${qualifiedRuleId({ rule })}"`,
+      );
+  }
+  if ("procedure" in leaf) {
+    const meta = leaf.procedure["~orpc"].meta;
+    if (meta.access.length === 0) {
+      return ["gated on a procedure with no access rule (open to everyone)"];
+    }
+    if (meta.operationType === "mutation") return [];
+    const resolved = resolveProcedureGate({ procedure: leaf.procedure });
+    return resolved.accessRule.level === "read"
+      ? [
+          `gated on the read-only query procedure whose rule "${qualifiedRuleId({ rule: resolved.accessRule })}" is read-level`,
+        ]
+      : [];
+  }
+  if ("inAnyTeam" in leaf) return ["gated on team membership (inAnyTeam)"];
+  if ("signedIn" in leaf) return ["gated on signedIn"];
+  if ("public" in leaf) return ["gated on public"];
+  return [];
 }

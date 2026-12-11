@@ -758,12 +758,16 @@ export interface SettingsChangeGateGap {
 /**
  * PURE: audit that every Organization and Platform section is gated on the
  * ability to CHANGE something ("settings show only what you can change").
- * Personal pages are exempt. A section is a gap when any clause of its gate
- * would reveal it to a read-only caller: a `read`-level rule, a procedure whose
- * rule is read-level or absent, member-level `inAnyTeam`, `requiresAuth` or
- * `anonymous`. Contributed sections are audited against their target page's
- * group. Backed by the behavioral visibility tests; this is the drift guard
- * that stops a new page from being gated on a read rule.
+ * Personal pages are exempt. A section is a gap when its gate would reveal it
+ * to a read-only caller (see `auditChangeLevelGate`: a `read`-level rule, a
+ * read-only query procedure, a procedure with no rule, `inAnyTeam`,
+ * `signedIn` or `public`, unless an `all` pairs it with a change-level
+ * clause). Contributed sections are audited against their target page's
+ * group, and a sub-route with its own gate is audited like a section. The page
+ * gate is the union of its sections, so it is change-level when they all are.
+ * Routes placed UNDER a settings page are audited by `auditSettingsTreeRoutes`
+ * (frontend-api). Backed by the behavioral visibility tests; this is the drift
+ * guard that stops a new page from being gated on a read rule.
  */
 export function auditSettingsChangeGates({
   pages,
@@ -776,32 +780,55 @@ export function auditSettingsChangeGates({
   const targets: {
     pluginId: string;
     pageId: string;
-    section: SettingsSectionDescriptor;
+    id: string;
+    kind: "section" | "sub-route";
+    gate: Gate;
   }[] = [
     ...pages.flatMap((page) =>
       page.sections.map((section) => ({
         pluginId: page.pluginId,
         pageId: page.id,
-        section,
+        id: section.id,
+        kind: "section" as const,
+        gate: section.gate,
       })),
     ),
     ...contributions.map((contribution) => ({
       pluginId: contribution.pluginId,
       pageId: contribution.pageId,
-      section: contribution.section,
+      id: contribution.section.id,
+      kind: "section" as const,
+      gate: contribution.section.gate,
     })),
+    // A sub-route with its own gate (stricter or different from the page's)
+    // is a settings page of its own and is held to the same bar.
+    ...pages.flatMap((page) =>
+      (page.subRoutes ?? []).flatMap((sub) =>
+        sub.gate === undefined
+          ? []
+          : [
+              {
+                pluginId: page.pluginId,
+                pageId: page.id,
+                id: sub.path.replace(/^\//, ""),
+                kind: "sub-route" as const,
+                gate: sub.gate,
+              },
+            ],
+      ),
+    ),
   ];
   const gaps: SettingsChangeGateGap[] = [];
-  for (const { pluginId, pageId, section } of targets) {
+  for (const { pluginId, pageId, id, kind, gate } of targets) {
     const group = groupByPage.get(pageId);
     if (group === undefined || group === SettingsGroups.personal) continue;
-    const where = `settings section "${pageId}/${section.id}"`;
-    const problems = auditChangeLevelGate({ gate: section.gate });
+    const where = `settings ${kind} "${pageId}/${id}"`;
+    const problems = auditChangeLevelGate({ gate });
     for (const problem of problems) {
       gaps.push({
         pluginId,
         pageId,
-        sectionId: section.id,
+        sectionId: id,
         message: `${where} is ${problem}, so a read-only caller sees it. Organization and Platform settings show only what you can change: gate on the manage-level rule, the contract procedure that writes, or a team capability.`,
       });
     }

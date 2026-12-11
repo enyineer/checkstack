@@ -5,6 +5,7 @@ export * from "./plugin";
 export * from "./plugin-registry";
 export * from "./resolve-plugin-routes";
 export * from "./manage-capability-audit";
+export * from "./settings-tree-audit";
 export * from "./components/ExtensionSlot";
 export * from "./components/LazyContribution";
 export * from "./use-slot-extensions";
