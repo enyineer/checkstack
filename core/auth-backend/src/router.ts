@@ -84,7 +84,17 @@ import {
   LINK_INTENT_INVALID_MESSAGE,
   LINK_REQUEST_PENDING_MESSAGE,
 } from "@checkstack/auth-common";
-import { CLIENT_IP_HEADER } from "./client-ip";
+import {
+  CLIENT_IP_HEADER,
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+} from "./client-ip";
+import {
+  clearLinkFlowCookieHeader,
+  isSecureBaseUrl,
+  readLinkFlowToken,
+  type LinkByCodeService,
+} from "./link-by-code";
 import {
   isLoginAllowed,
   loginThrottleKey,
@@ -329,6 +339,10 @@ const DEFAULT_LOGGER = {
   debug: () => {},
 };
 
+function linkFlowTokenOf(headers: Headers | undefined): string | undefined {
+  return readLinkFlowToken({ cookieHeader: headers?.get("cookie") });
+}
+
 export const createAuthRouter = (
   internalDb: SafeDatabase<typeof schema>,
   strategyRegistry: { getStrategies: () => AuthStrategy<unknown>[] },
@@ -404,6 +418,11 @@ export const createAuthRouter = (
      * procedure). Absent in tests that do not explain procedures.
      */
     resolveProcedure?: ProcedureResolver;
+    /**
+     * "Send me a code" on the waiting page (account linking case (d)).
+     * Absent in tests that do not exercise it; its procedures then fail.
+     */
+    linkByCode?: LinkByCodeService;
   } = {},
 ) => {
   // Typed reads of the auth plugin's `defineSettings` rows (registration, MCP).
@@ -1444,6 +1463,14 @@ export const createAuthRouter = (
         context.logger.warn(
           `Refused to link ${providerId} sign-in to an existing user by email; link request ${outcome.requestId} (${outcome.status}).`,
         );
+        // A pending request hands the browser a flow so the owner can
+        // approve with a code; a denied one stays a plain refusal.
+        if (outcome.linkFlowToken) {
+          return {
+            outcome: "link-pending" as const,
+            linkFlowToken: outcome.linkFlowToken,
+          };
+        }
         throw new ORPCError("FORBIDDEN", {
           message: LINK_REQUEST_PENDING_MESSAGE,
         });
@@ -1544,12 +1571,23 @@ export const createAuthRouter = (
         });
       }
 
-      return { userId, created, linked };
+      return { outcome: "signed-in" as const, userId, created, linked };
     },
   );
 
-  const createSession = os.createSession.handler(async ({ input }) => {
-    const { userId, ipAddress, userAgent } = input;
+  /**
+   * Mint a better-auth session for `userId` through the internal trusted-login
+   * bridge and return its cookies (one string per cookie).
+   */
+  const mintSession = async ({
+    userId,
+    ipAddress,
+    userAgent,
+  }: {
+    userId: string;
+    ipAddress: string | null | undefined;
+    userAgent: string | null | undefined;
+  }): Promise<{ sessionId: string; setCookies: string[] }> => {
     const auth = getBetterAuth();
 
     if (!auth) {
@@ -1626,7 +1664,15 @@ export const createAuthRouter = (
       sessionId: body.sessionId,
       setCookies,
     };
-  });
+  };
+
+  const createSession = os.createSession.handler(async ({ input }) =>
+    mintSession({
+      userId: input.userId,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+    }),
+  );
 
   // ==========================================================================
   // ACCOUNT LINKING & EMAIL VERIFICATION
@@ -1756,6 +1802,109 @@ export const createAuthRouter = (
         limit: input?.limit ?? 100,
       }),
     }),
+  );
+
+  // Approve a link request yourself with a code. The browser flow is keyed by
+  // the HttpOnly link-flow cookie of the browser that made the sign-in.
+  const requireLinkByCode = (): LinkByCodeService => {
+    if (!sessionDeps.linkByCode) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", {
+        message: "Approving a sign-in with a code is not available.",
+      });
+    }
+    return sessionDeps.linkByCode;
+  };
+
+  const getPendingLinkByCode = os.getPendingLinkByCode.handler(
+    async ({ context }) =>
+      requireLinkByCode().getPending({
+        token: linkFlowTokenOf(context.requestHeaders),
+      }),
+  );
+
+  const sendLinkCode = os.sendLinkCode.handler(async ({ input, context }) => {
+    const result = await requireLinkByCode().sendCode({
+      token: linkFlowTokenOf(context.requestHeaders),
+      channelId: input.channelId,
+    });
+    if (!result.ok) {
+      context.logger.info(`Link code not sent: ${result.reason}.`);
+    }
+    return result;
+  });
+
+  const confirmLinkCode = os.confirmLinkCode.handler(
+    async ({ input, context }) => {
+      // Signing in sets cookies: refuse before consuming the code when this
+      // transport cannot carry them.
+      const responseHeaders = context.responseHeaders;
+      if (!responseHeaders) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Entering a sign-in code needs a browser request.",
+        });
+      }
+      const result = await requireLinkByCode().confirm({
+        token: linkFlowTokenOf(context.requestHeaders),
+        code: input.code,
+      });
+      if (!result.ok) return result;
+      const headers = context.requestHeaders;
+      const { setCookies } = await mintSession({
+        userId: result.userId,
+        ipAddress: headers
+          ? resolveClientIp({
+              headers,
+              trustedProxyHops: trustedProxyHopsFromEnv(),
+            })
+          : undefined,
+        userAgent: headers?.get("user-agent"),
+      });
+      for (const cookie of setCookies) {
+        responseHeaders.append("set-cookie", cookie);
+      }
+      responseHeaders.append(
+        "set-cookie",
+        clearLinkFlowCookieHeader({
+          secure: isSecureBaseUrl({ baseUrl: process.env.BASE_URL }),
+        }),
+      );
+      context.logger.info(
+        `User ${result.userId} approved a link request with a code and signed in.`,
+      );
+      return { ok: true as const };
+    },
+  );
+
+  const getMyLinkRequest = os.getMyLinkRequest.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const request = await requireLinkByCode().getMyRequest({
+        userId: user.id,
+        requestId: input.requestId,
+      });
+      // Another account's request does not exist for this caller.
+      if (!request) throw new ORPCError("NOT_FOUND", { message: "Not found" });
+      return request;
+    },
+  );
+
+  const reportLinkRequestNotMe = os.reportLinkRequestNotMe.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const outcome = await requireLinkByCode().reportNotMe({
+        userId: user.id,
+        requestId: input.requestId,
+      });
+      if (outcome === "not-found") {
+        throw new ORPCError("NOT_FOUND", { message: "Not found" });
+      }
+      if (outcome === "denied") {
+        context.logger.warn(
+          `User ${user.id} reported link request ${input.requestId} as not theirs; denied.`,
+        );
+      }
+      return { outcome };
+    },
   );
 
   // ==========================================================================
@@ -3701,6 +3850,11 @@ export const createAuthRouter = (
     decideAccountLinkRequests,
     getIdentityAuditLog,
     createSession,
+    getPendingLinkByCode,
+    sendLinkCode,
+    confirmLinkCode,
+    getMyLinkRequest,
+    reportLinkRequestNotMe,
     createCredentialUser,
     getApplications,
     createApplication,

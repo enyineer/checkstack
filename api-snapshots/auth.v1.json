@@ -329,6 +329,69 @@
         "type": "object"
       }
     },
+    "confirmLinkCode": {
+      "input": {
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              },
+              "reason": {
+                "enum": [
+                  "no-pending-link",
+                  "no-code",
+                  "wrong",
+                  "expired",
+                  "locked",
+                  "identity-owned-by-other-user"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
     "consumeOneTimeId": {
       "input": {
         "properties": {
@@ -1833,7 +1896,9 @@
                     "link-request-denied",
                     "sign-in-method-connected",
                     "linked-invited-user",
-                    "password-login-re-enabled"
+                    "password-login-re-enabled",
+                    "link-request-approved-by-owner",
+                    "link-request-reported-not-me"
                   ],
                   "type": "string"
                 },
@@ -2006,6 +2071,59 @@
           "accessRules",
           "isInAnyTeam",
           "managesAnyTeam"
+        ],
+        "type": "object"
+      }
+    },
+    "getMyLinkRequest": {
+      "input": {
+        "properties": {
+          "requestId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "assertedIdentity": {
+            "type": "string"
+          },
+          "createdAt": {},
+          "expired": {
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "denied"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "providerName",
+          "assertedIdentity",
+          "status",
+          "createdAt",
+          "expired"
         ],
         "type": "object"
       }
@@ -2209,6 +2327,100 @@
           "enabled"
         ],
         "type": "object"
+      }
+    },
+    "getPendingLinkByCode": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "none",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "assertedIdentity": {
+                "type": "string"
+              },
+              "channels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maxLength": 300,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "email",
+                        "chat"
+                      ],
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "label"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "codeSent": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "channelId": {
+                        "type": "string"
+                      },
+                      "expiresAt": {}
+                    },
+                    "required": [
+                      "channelId",
+                      "expiresAt"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "providerName": {
+                "type": "string"
+              },
+              "status": {
+                "const": "pending",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "providerName",
+              "assertedIdentity",
+              "channels",
+              "codeSent"
+            ],
+            "type": "object"
+          }
+        ]
       }
     },
     "getRegistrationSettings": {
@@ -4252,6 +4464,39 @@
       "operationType": "mutation",
       "output": {}
     },
+    "reportLinkRequestNotMe": {
+      "input": {
+        "properties": {
+          "requestId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "enum": [
+              "denied",
+              "already-denied",
+              "not-pending"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      }
+    },
     "resolveReadScope": {
       "input": {
         "properties": {
@@ -4713,6 +4958,69 @@
           "type": "object"
         },
         "type": "array"
+      }
+    },
+    "sendLinkCode": {
+      "input": {
+        "properties": {
+          "channelId": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "expiresAt": {},
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok",
+              "expiresAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              },
+              "reason": {
+                "enum": [
+                  "no-pending-link",
+                  "unknown-channel",
+                  "rate-limited",
+                  "delivery-failed"
+                ],
+                "type": "string"
+              },
+              "retryAfterMs": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
       }
     },
     "setCreateGrant": {
@@ -5179,26 +5487,53 @@
       },
       "operationType": "mutation",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "created": {
-            "type": "boolean"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "created": {
+                "type": "boolean"
+              },
+              "linked": {
+                "type": "boolean"
+              },
+              "outcome": {
+                "const": "signed-in",
+                "type": "string"
+              },
+              "userId": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "userId",
+              "created",
+              "linked"
+            ],
+            "type": "object"
           },
-          "linked": {
-            "type": "boolean"
-          },
-          "userId": {
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "linkFlowToken": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "outcome": {
+                "const": "link-pending",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "linkFlowToken"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "userId",
-          "created",
-          "linked"
-        ],
-        "type": "object"
+        ]
       }
     },
     "validateResetToken": {

@@ -10,6 +10,7 @@ import {
 import { pluginMetadata } from "./plugin-metadata";
 import {
   authStrategyExtensionPoint,
+  linkPendingResponse,
   redirectToAuthError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
@@ -495,7 +496,10 @@ export default createBackendPlugin({
           nameId: string;
           attributes: Record<string, unknown>;
           linkIntent: string | undefined;
-        }): Promise<{ userId: string; email: string; name: string }> => {
+        }): Promise<
+          | { outcome: "signed-in"; userId: string; email: string; name: string }
+          | { outcome: "link-pending"; linkFlowToken: string }
+        > => {
           // Extract user info from SAML attributes
           const mapping = samlConfig.attributeMapping;
           const email =
@@ -569,7 +573,7 @@ export default createBackendPlugin({
           // Use RPC to upsert user - always create/update SAML users
           const hashedPassword = await hashPassword(crypto.randomUUID());
 
-          const { userId, created } = await authClient.upsertExternalUser({
+          const result = await authClient.upsertExternalUser({
             email,
             name,
             providerId: "saml",
@@ -581,13 +585,18 @@ export default createBackendPlugin({
             linkIntent,
           });
 
-          if (created) {
+          // Unknown identity, email of an existing user: waiting for approval.
+          if (result.outcome === "link-pending") {
+            return { outcome: "link-pending" as const, linkFlowToken: result.linkFlowToken };
+          }
+
+          if (result.created) {
             logger.info(`Created new user from SAML: ${email}`);
           } else {
             logger.debug(`Updated SAML user: ${email}`);
           }
 
-          return { userId, email, name };
+          return { outcome: "signed-in" as const, userId: result.userId, email, name };
         };
 
         // SSO initiation endpoint: /saml/login
@@ -694,12 +703,21 @@ export default createBackendPlugin({
             });
 
             // Sync user to database
-            const { userId, email } = await syncUser({
+            const synced = await syncUser({
               samlConfig,
               nameId: nameID,
               attributes: attributes ?? {},
               linkIntent,
             });
+            // A link request: send the browser to the waiting page with its
+            // link-flow cookie so the account owner can approve with a code.
+            if (synced.outcome === "link-pending") {
+              logger.info(
+                `SAML NameID ${nameID} matches an existing account by email; waiting for approval.`,
+              );
+              return linkPendingResponse({ linkFlowToken: synced.linkFlowToken });
+            }
+            const { userId, email } = synced;
 
             // Connect: the IdP account is now linked to the signed-in user.
             // Keep their session and return them to their sign-in methods.

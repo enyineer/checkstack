@@ -134,6 +134,13 @@
       "when": 1796965182407,
       "tag": "0018_keen_scalphunter",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796968733490,
+      "tag": "0019_tiresome_makkari",
+      "breakpoints": true
     }
   ]
 }

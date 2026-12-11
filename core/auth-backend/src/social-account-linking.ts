@@ -9,9 +9,15 @@ import * as schema from "./schema";
 import { decideSocialAccountCreate } from "./external-login";
 import {
   clearInvitedPending,
+  createLinkFlow,
   recordIdentityAudit,
   upsertLinkRequest,
 } from "./account-linking-store";
+import {
+  isSecureBaseUrl,
+  linkFlowCookieHeader,
+  linkPendingLocation,
+} from "./link-by-code";
 
 /**
  * better-auth side of account linking (GitHub and any other social provider).
@@ -31,6 +37,11 @@ import {
  *
  * Anything else is an implicit email match: the insert is aborted, a link
  * request is written, and the user lands on the "waiting for approval" page.
+ * For a pending request the abort is a redirect that also hands the browser
+ * its link-flow cookie (a thrown `APIError("FOUND")` without a body `code`
+ * passes the callback's error mapping untouched and becomes the response,
+ * headers included), so the owner of the existing account can approve with a
+ * code (see link-by-code.ts).
  */
 
 type Db = SafeDatabase<typeof schema>;
@@ -64,10 +75,13 @@ export interface SocialLinkingHooks {
 export function createSocialLinkingHooks({
   db,
   logger,
+  baseUrl,
   readLinkUserId = readOAuthLinkUserId,
 }: {
   db: Db;
   logger: Logger;
+  /** Public base URL of the instance (the waiting page and cookie `Secure`). */
+  baseUrl: string | undefined;
   /** Reads `link.userId` from the current callback's OAuth state (injectable for tests). */
   readLinkUserId?: () => Promise<string | undefined>;
 }): SocialLinkingHooks {
@@ -139,6 +153,10 @@ export function createSocialLinkingHooks({
       logger.warn(
         `Refused implicit ${account.providerId} account link to an existing user; link request ${request.id} (${request.status}).`,
       );
+      if (request.status === "pending") {
+        const flow = await createLinkFlow({ runner: db, requestId: request.id });
+        throw linkPendingRedirect({ token: flow.token, baseUrl });
+      }
       throw new APIError("FORBIDDEN", {
         code: LINK_REQUEST_PENDING_CODE,
         message: LINK_REQUEST_PENDING_MESSAGE,
@@ -149,6 +167,26 @@ export function createSocialLinkingHooks({
       await clearInvitedPending({ runner: db, userId });
     },
   };
+}
+
+/**
+ * The waiting-page redirect with the link-flow cookie, as an `APIError` the
+ * better-auth callback turns into the response. No body: a body `code` would
+ * make the callback re-map it to a plain error redirect without our headers.
+ */
+export function linkPendingRedirect({
+  token,
+  baseUrl,
+}: {
+  token: string;
+  baseUrl: string | undefined;
+}): APIError {
+  const headers = new Headers({ location: linkPendingLocation({ baseUrl }) });
+  headers.append(
+    "set-cookie",
+    linkFlowCookieHeader({ token, secure: isSecureBaseUrl({ baseUrl }) }),
+  );
+  return new APIError("FOUND", undefined, headers);
 }
 
 /** `link.userId` of the OAuth state of the current callback, if any. */

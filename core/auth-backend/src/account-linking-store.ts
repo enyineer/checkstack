@@ -8,6 +8,7 @@ import {
   type LinkRequestStatus,
   LinkRequestStatusSchema,
   IdentityAuditActionSchema,
+  LINK_FLOW_TTL_MS,
 } from "@checkstack/auth-common";
 import * as schema from "./schema";
 import {
@@ -201,6 +202,38 @@ export async function consumeLinkIntent({
     if (!session) return { kind: "invalid" };
   }
   return { kind: "valid", userId: row.userId };
+}
+
+// ---------------------------------------------------------------------------
+// Link flows (case (d): the owner approves with a code, see link-by-code.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Start the browser flow of a pending link request. Returns the token for the
+ * cookie; only its SHA-256 is stored.
+ */
+export async function createLinkFlow({
+  runner,
+  requestId,
+  now = new Date(),
+}: {
+  runner: Runner;
+  requestId: string;
+  now?: Date;
+}): Promise<{ token: string; expiresAt: Date }> {
+  const token = randomToken();
+  const expiresAt = new Date(now.getTime() + LINK_FLOW_TTL_MS);
+  // Opportunistic prune: flows are short-lived and tiny.
+  await runner
+    .delete(schema.accountLinkFlow)
+    .where(lt(schema.accountLinkFlow.expiresAt, now));
+  await runner.insert(schema.accountLinkFlow).values({
+    tokenHash: await hashLinkIntentToken(token),
+    requestId,
+    createdAt: now,
+    expiresAt,
+  });
+  return { token, expiresAt };
 }
 
 // ---------------------------------------------------------------------------
@@ -526,7 +559,16 @@ export async function clearInvitedPending({
 
 export type ExternalLoginOutcome =
   | { kind: "signed-in"; userId: string; created: boolean; linked: boolean }
-  | { kind: "link-request"; requestId: string; status: LinkRequestStatus }
+  | {
+      kind: "link-request";
+      requestId: string;
+      status: LinkRequestStatus;
+      /**
+       * Token of the browser flow (cookie) that lets the owner approve with a
+       * code. Only for a pending request: a denied one stays denied.
+       */
+      linkFlowToken: string | undefined;
+    }
   | { kind: "refused"; reason: "intent-invalid" | "identity-owned-by-other-user" }
   | { kind: "registration-disabled" };
 
@@ -662,7 +704,16 @@ async function executeDecision({
         targetUserId: decision.targetUserId,
         now,
       });
-      return { kind: "link-request", requestId: request.id, status: request.status };
+      const flow =
+        request.status === "pending"
+          ? await createLinkFlow({ runner: db, requestId: request.id, now })
+          : undefined;
+      return {
+        kind: "link-request",
+        requestId: request.id,
+        status: request.status,
+        linkFlowToken: flow?.token,
+      };
     }
     case "link": {
       const userId = decision.userId;

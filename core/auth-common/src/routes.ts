@@ -36,6 +36,14 @@ const authFlowRoutes = createRoutes("auth", {
      * `/api/auth/oauth2/consent` and follows the returned `redirectURI`.
      */
     oauthConsent: { path: "/oauth-consent", ia: AUTH_FLOW },
+    /**
+     * "This wasn't me": a link code message links here so the owner of the
+     * existing account can deny a sign-in that tried to connect to it.
+     */
+    linkRequestNotMe: {
+      path: "/link-requests/:requestId/not-me",
+      ia: AUTH_FLOW,
+    },
 });
 
 // The settings pages' routes come from their descriptors (see `settings.ts`):

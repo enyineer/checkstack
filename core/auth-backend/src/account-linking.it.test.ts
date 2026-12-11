@@ -25,7 +25,10 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { LINK_REQUEST_PENDING_CODE } from "@checkstack/auth-common";
+import {
+  LINK_FLOW_COOKIE,
+  LINK_REQUEST_PENDING_CODE,
+} from "@checkstack/auth-common";
 import * as schema from "./schema";
 import {
   applyExternalLogin,
@@ -162,6 +165,7 @@ function buildAuth(db: Db) {
   const hooks = createSocialLinkingHooks({
     db,
     logger: silentLogger,
+    baseUrl: "https://checkstack.example",
     readLinkUserId: async () => undefined,
   });
   const oauthHarness = {
@@ -250,7 +254,11 @@ describe.skipIf(!isIntegrationEnabled())(
       accountId: string;
       email: string;
       emailVerified: boolean;
-    }): Promise<{ status: number; json: Record<string, unknown> }> => {
+    }): Promise<{
+      status: number;
+      json: Record<string, unknown>;
+      headers: Headers;
+    }> => {
       const response = await auth.handler(
         new Request("http://localhost:3000/api/auth/it/fake-oauth-login", {
           method: "POST",
@@ -260,7 +268,11 @@ describe.skipIf(!isIntegrationEnabled())(
       );
       return {
         status: response.status,
-        json: (await response.json()) as Record<string, unknown>,
+        json:
+          response.status === 302
+            ? {}
+            : ((await response.json()) as Record<string, unknown>),
+        headers: response.headers,
       };
     };
 
@@ -600,8 +612,16 @@ describe.skipIf(!isIntegrationEnabled())(
           email: "victim@example.com",
           emailVerified: true,
         });
-        expect(response.status).toBe(403);
-        expect(response.json.code).toBe(LINK_REQUEST_PENDING_CODE);
+        // The waiting page, with the link-flow cookie for THIS browser only.
+        expect(response.status).toBe(302);
+        expect(response.headers.get("location")).toBe(
+          `https://checkstack.example/auth/error?error=${LINK_REQUEST_PENDING_CODE}`,
+        );
+        const [flowCookie] = response.headers.getSetCookie();
+        expect(flowCookie).toStartWith(`${LINK_FLOW_COOKIE}=`);
+        expect(flowCookie).toContain("HttpOnly");
+        expect(flowCookie).toContain("Secure");
+        expect(flowCookie).toContain("Path=/api/auth");
 
         expect(await accountsOf({ db, userId: victim })).toEqual(["credential"]);
         const sessions = await db
