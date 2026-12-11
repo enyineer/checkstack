@@ -15,7 +15,7 @@ setup("register a non-admin member", async ({ page }) => {
   await page.goto("/auth/register");
 
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: 30_000 });
 
   await page.locator("#name").fill(MEMBER_USER.name);

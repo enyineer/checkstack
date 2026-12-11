@@ -48,12 +48,14 @@ test.describe("home on a fresh install", () => {
     await expect(
       page.getByRole("heading", { name: "Your dashboards", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    // A fresh install has no dashboards at all, so the section says so and
+    // points to Dashboards instead of offering a picker with nothing in it.
     await expect(
-      page.getByText("Add a dashboard to your home", { exact: true }),
+      page.getByText("No dashboards yet", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Add dashboard" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
 
     // Home has no view switch and no built-in dashboard any more.
     await expect(page.getByLabel("Home view")).toHaveCount(0);

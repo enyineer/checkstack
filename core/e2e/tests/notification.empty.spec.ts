@@ -140,14 +140,16 @@ test.describe("notifications & subscriptions", () => {
 
     // The bundled delivery strategies (Slack, Discord, SMTP, ...) are
     // registered in this install, so each renders an admin strategy card with
-    // a per-channel enable/disable toggle defaulting to "Disabled".
+    // a per-channel "Enable <channel>" switch that starts off.
     await expect(
       page.getByText("Send notifications via Slack incoming webhooks"),
     ).toBeVisible();
     await expect(
       page.getByText("Send notifications via Discord webhooks"),
     ).toBeVisible();
-    await expect(page.getByText("Disabled").first()).toBeVisible();
+    await expect(
+      page.getByRole("switch", { name: "Enable Discord" }),
+    ).not.toBeChecked();
 
     // The retention policy section.
     await page.getByRole("tab", { name: "Retention" }).click();

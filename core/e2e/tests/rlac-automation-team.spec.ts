@@ -82,7 +82,7 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
 async function registerMember(page: Page): Promise<void> {
   await page.goto("/auth/register", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: NAV });
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);

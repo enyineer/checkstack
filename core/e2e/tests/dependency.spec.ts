@@ -220,7 +220,7 @@ test.describe("dependency map", () => {
     try {
       await memberPage.goto("/auth/register");
       await expect(
-        memberPage.getByRole("heading", { name: "Create your account" }),
+        memberPage.getByRole("heading", { name: "Sign up" }),
       ).toBeVisible({ timeout: 30_000 });
       await memberPage.locator("#name").fill(READONLY_MEMBER.name);
       await memberPage.locator("#email").fill(READONLY_MEMBER.email);
