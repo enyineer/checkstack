@@ -28,8 +28,13 @@ import {
   parseServerValidationData,
   validateAgainstJsonSchema,
   formatDateTime,
+  ColorPicker,
   type JsonSchema,
 } from "@checkstack/ui";
+import {
+  brandHexFromHsl,
+  brandHslFromHex,
+} from "../utils/brandColorStyle";
 import {
   ArrowUp,
   ArrowDown,
@@ -62,6 +67,7 @@ import {
   type StatusPageSubscriber,
   type CustomDomainInfo,
   type WidgetTypeDescriptor,
+  type ResolvedBlock,
   statusPageResourceTypes,
   subscriberRateLimitForm,
 } from "@checkstack/status-page-common";
@@ -75,7 +81,12 @@ import { useStatusPageScopeOptions } from "../scope/useStatusPageScopeOptions";
 import { useManageableScopeSystems } from "../scope/useManageableScopeSystems";
 import { selectedSystemIds } from "../scope/selected-systems.logic";
 import { WidgetConfigEditor } from "../components/WidgetConfigEditor";
-import { layoutIssuesByBlock } from "../components/widget-config.logic";
+import {
+  layoutIssuesByBlock,
+  previewSource,
+  type PreviewSource,
+  withWidgetDefaults,
+} from "../components/widget-config.logic";
 
 /**
  * Custom-domain panel. Independent of the draft save/publish flow — setting,
@@ -174,7 +185,10 @@ const CustomDomainSection: React.FC<{
         <div className="flex items-center gap-2">
           <Globe className="h-4 w-4 text-muted-foreground" />
           <div>
-            <h3 className="text-sm font-medium">Custom domain</h3>
+            <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              Custom domain
+              <AppliesImmediately />
+            </h3>
             <p className="text-xs text-muted-foreground">
               Serve this page on your own domain, fully isolated from the admin
               UI.{" "}
@@ -414,7 +428,10 @@ const SubscribersSection: React.FC<{
         <div className="flex items-center gap-2">
           <Send className="h-4 w-4 text-muted-foreground" />
           <div>
-            <h3 className="text-sm font-medium">Email subscribers</h3>
+            <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              Email subscribers
+              <AppliesImmediately />
+            </h3>
             <p className="text-xs text-muted-foreground">
               Let visitors subscribe to incident updates by email. The public
               subscribe form appears only while this is on.
@@ -529,7 +546,24 @@ export const StatusPageBuilderPage: React.FC = () => {
     error,
     refetch,
   } = client.getStatusPage.useQuery({ id }, { gcTime: 0 });
-  const { data: widgetTypesData } = client.listWidgetTypes.useGatedQuery({});
+  // The saved draft resolved with real data (refetched after each save: the
+  // update mutation invalidates this plugin's queries).
+  const { data: preview } = client.previewStatusPage.useQuery({ id });
+  const resolvedById = useMemo(
+    () => new Map((preview?.blocks ?? []).map((block) => [block.id, block])),
+    [preview],
+  );
+  const {
+    data: widgetTypesData,
+    isLoading: widgetTypesLoading,
+    allowed: widgetTypesAllowed,
+    accessLoading: widgetTypesAccessLoading,
+  } = client.listWidgetTypes.useGatedQuery({});
+  // Seed the draft only once the widget schemas are known (or cannot be
+  // loaded), so their defaults are part of the baseline: a pristine page then
+  // compares equal and shows no "unsaved changes" (UX critic M8).
+  const widgetTypesSettled =
+    !widgetTypesAccessLoading && (!widgetTypesAllowed || !widgetTypesLoading);
   // Systems / groups / environments come from whichever plugin contributes
   // them (the catalog) through StatusPageScopeSourceSlot.
   const {
@@ -579,7 +613,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   // The editable draft, seeded once per page id (a background refetch of the
   // same page never wipes in-progress edits).
   const editor = useEditorForm({
-    data: page ?? undefined,
+    data: page && widgetTypesSettled ? page : undefined,
     key: (p) => p.id,
     toForm: (p) => ({
       title: p.title,
@@ -587,7 +621,13 @@ export const StatusPageBuilderPage: React.FC = () => {
       visibility: p.visibility as StatusPageVisibility,
       brandColor: p.theme.brandColorHsl ?? "",
       logoUrl: p.theme.logoUrl ?? "",
-      blocks: p.draftLayout as StatusPageBlock[],
+      blocks: withWidgetDefaults({
+        blocks: p.draftLayout as StatusPageBlock[],
+        schemaOf: (type) =>
+          widgetTypes.find((w) => w.id === type)?.configSchema as
+            | JsonSchema
+            | undefined,
+      }),
       // Empty = publish all environments (backward-compatible default).
       publishedEnvironmentIds: p.publishedEnvironmentIds ?? [],
     }),
@@ -778,7 +818,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     setAddType("");
   };
 
-  if (isLoading) {
+  if (isLoading || !widgetTypesSettled) {
     return (
       <div className="flex justify-center py-12">
         <LoadingSpinner />
@@ -883,7 +923,9 @@ export const StatusPageBuilderPage: React.FC = () => {
           {/* Builder */}
           <div className="space-y-4">
             <p className="text-xs text-muted-foreground">
-              <strong>Save draft</strong> stores your changes privately.
+              <strong>Save draft</strong> stores your changes privately. The
+              custom domain and email subscriber settings below are not part of
+              the draft: they apply as soon as you change them.
               {canPublish ? (
                 <>
                   {" "}
@@ -933,14 +975,12 @@ export const StatusPageBuilderPage: React.FC = () => {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="status-page-brand-color">
-                    Link colour (HSL)
+                    Link colour
                   </Label>
-                  <Input
+                  <BrandColorField
                     id="status-page-brand-color"
-                    value={brandColor}
-                    onChange={(e) => setBrandColor(e.target.value)}
-                    placeholder="226 63% 38%"
-                    aria-describedby="status-page-brand-color-help"
+                    hsl={brandColor}
+                    onChange={setBrandColor}
                   />
                   <p
                     id="status-page-brand-color-help"
@@ -1119,11 +1159,11 @@ export const StatusPageBuilderPage: React.FC = () => {
             </Card>
           </div>
 
-          {/* Preview (structural; status widgets show live data on the public page) */}
+          {/* Preview: real data of the saved draft; edited blocks ask for a save */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">Preview</span>
-              <Badge variant="outline">structural</Badge>
+              <Badge variant="outline">{dirty ? "saved draft" : "live data"}</Badge>
             </div>
             <div className="space-y-3 rounded-lg border bg-card p-4">
               {blocks.length === 0 ? (
@@ -1136,6 +1176,17 @@ export const StatusPageBuilderPage: React.FC = () => {
                     key={b.id}
                     block={b}
                     descriptor={descriptorOf(b.type)}
+                    source={previewSource({
+                      block: b,
+                      saved: editor.baseline.blocks.find(
+                        (saved) => saved.id === b.id,
+                      ),
+                      resolved: resolvedById.has(b.id),
+                      previewFromConfig: Boolean(
+                        descriptorOf(b.type)?.previewFromConfig,
+                      ),
+                    })}
+                    resolved={resolvedById.get(b.id)}
                   />
                 ))
               )}
@@ -1175,9 +1226,14 @@ function configOf(block: StatusPageBlock): Record<string, unknown> {
 const PreviewBlock: React.FC<{
   block: StatusPageBlock;
   descriptor: WidgetTypeDescriptor | undefined;
-}> = ({ block, descriptor }) => {
+  source: PreviewSource;
+  resolved: ResolvedBlock | undefined;
+}> = ({ block, descriptor, source, resolved }) => {
   const renderers = useStatusWidgetRenderers();
-  if (descriptor?.previewFromConfig) {
+  if (source === "resolved" && resolved) {
+    return <BlockRenderer block={resolved} renderers={renderers} />;
+  }
+  if (source === "config") {
     return (
       <BlockRenderer
         block={{
@@ -1192,8 +1248,55 @@ const PreviewBlock: React.FC<{
   }
   return (
     <Card className="p-3 text-sm text-muted-foreground">
-      {block.label ?? descriptor?.displayName ?? block.type} (live on
-      published page)
+      {block.label ?? descriptor?.displayName ?? block.type}
+      {source === "loading" ? " (loading data...)" : " (save the draft to preview its data)"}
     </Card>
+  );
+};
+
+
+/**
+ * Marks a section that saves on its own, outside Save draft / Publish (UX
+ * critic M8: four save models with no hint which one Publish includes).
+ */
+const AppliesImmediately: React.FC = () => (
+  <span className="rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
+    Applies immediately
+  </span>
+);
+
+/**
+ * The brand colour as a colour picker plus hex text (UX critic M8: it was a
+ * raw "226 63% 38%" HSL field). Stored as the schema's HSL triple; the text
+ * keeps what the user types until it is a full hex colour.
+ */
+const BrandColorField: React.FC<{
+  id: string;
+  hsl: string;
+  onChange: (hsl: string) => void;
+}> = ({ id, hsl, onChange }) => {
+  const [text, setText] = useState(() => brandHexFromHsl({ hsl }));
+  // Follow outside changes (the draft loading, a reset) without fighting
+  // the user's half-typed hex.
+  React.useEffect(() => {
+    setText((current) =>
+      brandHslFromHex({ hex: current }) === hsl ? current : brandHexFromHsl({ hsl }),
+    );
+  }, [hsl]);
+  return (
+    <ColorPicker
+      id={id}
+      value={text}
+      placeholder="Hex colour, like 24409e"
+      onChange={(next) => {
+        setText(next);
+        if (next.trim() === "") {
+          onChange("");
+          return;
+        }
+        const parsed = brandHslFromHex({ hex: next });
+        if (parsed) onChange(parsed);
+      }}
+    />
   );
 };

@@ -1,5 +1,6 @@
 // Main components
 export { DynamicForm } from "./DynamicForm";
+export { applySchemaDefaults } from "./utils";
 export { SchemaForm, type SchemaFormProps } from "./SchemaForm";
 export {
   FormHostProvider,

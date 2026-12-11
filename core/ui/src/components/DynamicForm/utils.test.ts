@@ -6,6 +6,7 @@ import {
   humanizeKey,
   isFieldRequired,
   extractDefaults,
+  applySchemaDefaults,
   getCleanDescription,
   isValueEmpty,
   nestedChildrenRequired,
@@ -662,5 +663,28 @@ describe("isFieldRequired", () => {
     expect(isFieldRequired({ key: "a", required: ["a"], propSchema: { default: false } })).toBe(false);
     expect(isFieldRequired({ key: "a", required: [], propSchema: {} })).toBe(false);
     expect(isFieldRequired({ key: "a", required: undefined, propSchema: {} })).toBe(false);
+  });
+});
+
+describe("applySchemaDefaults (UX critic M8)", () => {
+  const schema: JsonSchema = {
+    type: "object",
+    properties: {
+      limit: { type: "number", default: 5 },
+      includePast: { type: "boolean", default: true },
+    },
+  };
+
+  it("leaves a value that has every key unchanged, whatever the key order", () => {
+    const value = { includePast: false, limit: 3 };
+    const result = applySchemaDefaults({ schema, value });
+    expect(result.changed).toBe(false);
+    expect(result.value).toBe(value);
+  });
+
+  it("fills only the missing keys", () => {
+    const result = applySchemaDefaults({ schema, value: { limit: 3 } });
+    expect(result.changed).toBe(true);
+    expect(result.value).toEqual({ limit: 3, includePast: true });
   });
 });

@@ -164,6 +164,10 @@ export function createStatusPageRouter({
     return { deleted: await service.remove(input.id) };
   });
 
+  const previewStatusPage = os.previewStatusPage.handler(async ({ input }) =>
+    service.resolveDraftPreview({ id: input.id }),
+  );
+
   const listWidgetTypes = os.listWidgetTypes.handler(async () => ({
     widgetTypes: service.listWidgetTypes(),
   }));
@@ -252,6 +256,7 @@ export function createStatusPageRouter({
     removeCustomDomain,
     deleteStatusPage,
     listWidgetTypes,
+    previewStatusPage,
     getPublishedStatusPage,
     getPublishedIncident,
     getPublishedMaintenance,
