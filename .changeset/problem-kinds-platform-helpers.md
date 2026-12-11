@@ -10,3 +10,4 @@ Make problem kinds easy to contribute and test.
 - `createInMemoryProblems(kind, registration)` (`@checkstack/problems-backend/src/testing`): a test handle backed by the same pure lifecycle as the Postgres store, calling the kind's `notify`.
 - `staticGateFacts` and `canReadProblemOfKind` in `@checkstack/problems-common` for per-kind read-leak tests.
 - `EvidenceFacts` in `@checkstack/problems-frontend`: a label and value list for evidence renderers that skips missing facts.
+- A **Problems** tour chapter, and the **Manage problem settings** capability for `problems.settings.manage`.
