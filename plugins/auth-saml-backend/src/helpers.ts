@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import * as samlify from "samlify";
 
 /**
  * RelayState prefix marking a Connect ("link this IdP account to the signed-in
@@ -47,16 +48,26 @@ const SAML_COOKIE_PATH = "/api/auth-saml/saml";
 /** How long the binding lives (the link intent's own lifetime). */
 const SAML_LINK_BINDING_MAX_AGE_SECONDS = 10 * 60;
 
+/**
+ * The Connect binding plus the ID of the AuthnRequest `/saml/login` sent for
+ * it: the ACS accepts only an assertion that answers THAT request.
+ */
+export interface SamlLinkBinding {
+  binding: string;
+  requestId: string;
+}
+
 /** `Set-Cookie` value carrying the Connect binding to the ACS. */
 export const samlLinkBindingCookieHeader = ({
-  binding,
+  link,
   maxAgeSeconds = SAML_LINK_BINDING_MAX_AGE_SECONDS,
 }: {
-  binding: string;
+  /** Undefined clears the cookie. */
+  link: SamlLinkBinding | undefined;
   maxAgeSeconds?: number;
 }): string =>
   [
-    `${SAML_LINK_BINDING_COOKIE}=${binding}`,
+    `${SAML_LINK_BINDING_COOKIE}=${link ? `${link.binding}.${link.requestId}` : ""}`,
     `Path=${SAML_COOKIE_PATH}`,
     "HttpOnly",
     "Secure",
@@ -66,7 +77,7 @@ export const samlLinkBindingCookieHeader = ({
 
 /** `Set-Cookie` value that removes the binding (it is single-use). */
 export const clearSamlLinkBindingCookieHeader = (): string =>
-  samlLinkBindingCookieHeader({ binding: "", maxAgeSeconds: 0 });
+  samlLinkBindingCookieHeader({ link: undefined, maxAgeSeconds: 0 });
 
 /**
  * The ACS response with the binding cookie cleared: every ACS answer (signed
@@ -87,18 +98,102 @@ export const readSamlLinkBinding = ({
   cookieHeader,
 }: {
   cookieHeader: string | null | undefined;
-}): string | undefined => {
+}): SamlLinkBinding | undefined => {
   if (!cookieHeader) return undefined;
   for (const part of cookieHeader.split(";")) {
     const eq = part.indexOf("=");
     if (eq === -1) continue;
     if (part.slice(0, eq).trim() !== SAML_LINK_BINDING_COOKIE) continue;
-    const value = part.slice(eq + 1).trim();
-    // Bindings are base64url; anything else is not ours.
-    if (/^[\w-]{20,200}$/.test(value)) return value;
+    // `<binding>.<requestId>`: a base64url binding and a SAML request ID
+    // (samlify issues `_` + a UUID); anything else is not ours.
+    const match = /^([\w-]{20,200})\.([\w-]{1,200})$/.exec(part.slice(eq + 1).trim());
+    if (match?.[1] && match[2]) return { binding: match[1], requestId: match[2] };
   }
   return undefined;
 };
+
+/**
+ * Which AuthnRequest a login response answers, read from the decoded SAML
+ * response (`parseLoginResponse(...).samlContent`, the signature-checked and,
+ * if needed, decrypted document): how many assertions it holds, the
+ * `InResponseTo` of every `SubjectConfirmationData` in them (inside the
+ * signed assertion), and the Response element's own `InResponseTo`.
+ */
+export interface LoginResponseRequestIds {
+  assertions: number;
+  subjectInResponseTo: string[];
+  responseInResponseTo: string | undefined;
+}
+
+const toStrings = (value: unknown): string[] => {
+  if (typeof value === "string") return value === "" ? [] : [value];
+  if (Array.isArray(value)) {
+    return value.filter((v): v is string => typeof v === "string" && v !== "");
+  }
+  return [];
+};
+
+export const readLoginResponseRequestIds = ({
+  samlContent,
+}: {
+  samlContent: string;
+}): LoginResponseRequestIds => {
+  const found = samlify.Extractor.extract(samlContent, [
+    {
+      key: "assertions",
+      localPath: ["Response", "Assertion"],
+      attributes: [],
+      context: true,
+    },
+    {
+      key: "subjectInResponseTo",
+      localPath: [
+        "Response",
+        "Assertion",
+        "Subject",
+        "SubjectConfirmation",
+        "SubjectConfirmationData",
+      ],
+      attributes: ["InResponseTo"],
+    },
+    {
+      key: "responseInResponseTo",
+      localPath: ["Response"],
+      attributes: ["InResponseTo"],
+    },
+  ]);
+  const assertions: unknown = found.assertions;
+  return {
+    assertions: Array.isArray(assertions)
+      ? assertions.length
+      : typeof assertions === "string"
+        ? 1
+        : 0,
+    subjectInResponseTo: toStrings(found.subjectInResponseTo),
+    responseInResponseTo: toStrings(found.responseInResponseTo)[0],
+  };
+};
+
+/**
+ * PURE: whether a login response answers exactly the AuthnRequest `requestId`.
+ * A Connect accepts only such a response, so an assertion obtained for any
+ * other request (or IdP-initiated, which has no `InResponseTo`) cannot
+ * complete someone else's Connect. Exactly one assertion; every
+ * `SubjectConfirmationData` in it carries the ID; the Response, when it names
+ * one, names the same.
+ */
+export const answersAuthnRequest = ({
+  found,
+  requestId,
+}: {
+  found: LoginResponseRequestIds;
+  requestId: string;
+}): boolean =>
+  found.assertions === 1 &&
+  found.subjectInResponseTo.length > 0 &&
+  found.subjectInResponseTo.every((id) => id === requestId) &&
+  (found.responseInResponseTo === undefined ||
+    found.responseInResponseTo === requestId);
 
 /**
  * What the ACS does with the link part of an assertion: an ordinary sign-in
@@ -109,17 +204,22 @@ export const readSamlLinkBinding = ({
  */
 export const resolveAcsLinkIntent = ({
   relayStateToken,
-  binding,
+  link,
+  responseAnswers,
 }: {
   relayStateToken: string | undefined;
-  binding: string | undefined;
+  link: SamlLinkBinding | undefined;
+  /** Whether the response answers a given AuthnRequest ID. */
+  responseAnswers: (requestId: string) => boolean;
 }):
   | { kind: "sign-in" }
   | { kind: "connect"; token: string; binding: string }
-  | { kind: "refuse" } => {
+  | { kind: "refuse"; reason: "browser" | "request" } => {
   if (!relayStateToken) return { kind: "sign-in" };
-  if (!binding) return { kind: "refuse" };
-  return { kind: "connect", token: relayStateToken, binding };
+  if (!link) return { kind: "refuse", reason: "browser" };
+  // N6: only the assertion the IdP issued for THIS browser's AuthnRequest.
+  if (!responseAnswers(link.requestId)) return { kind: "refuse", reason: "request" };
+  return { kind: "connect", token: relayStateToken, binding: link.binding };
 };
 
 /**

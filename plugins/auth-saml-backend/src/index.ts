@@ -26,6 +26,7 @@ import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
 import * as samlify from "samlify";
 import {
+  answersAuthnRequest,
   assertionReplayKey,
   extractAttribute,
   extractGroups,
@@ -33,6 +34,7 @@ import {
   withSamlLinkBindingCleared,
   linkIntentFromRelayState,
   linkIntentRelayState,
+  readLoginResponseRequestIds,
   readSamlLinkBinding,
   resolveAcsLinkIntent,
   samlLinkBindingCookieHeader,
@@ -625,7 +627,7 @@ export default createBackendPlugin({
             // minted it, and hand the binding to the ACS in an HttpOnly
             // cookie. A forwarded link opened in someone else's browser is
             // refused here.
-            let bindingCookie: string | undefined;
+            let binding: string | undefined;
             if (linkIntent) {
               const bound = relayState
                 ? await authClient.bindLinkIntent({
@@ -640,21 +642,25 @@ export default createBackendPlugin({
                 );
                 return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
               }
-              bindingCookie = samlLinkBindingCookieHeader({
-                binding: bound.binding,
-              });
+              binding = bound.binding;
             }
 
             // Create login request
-            const { context } = sp.createLoginRequest(
+            const { context, id: requestId } = sp.createLoginRequest(
               idp,
               "redirect",
               relayState ? { relayState } : undefined,
             );
 
-            // Redirect to IdP
+            // Redirect to IdP. A Connect's cookie also pins the AuthnRequest
+            // ID: the ACS accepts only the assertion answering it (N6).
             const headers = new Headers({ Location: context });
-            if (bindingCookie) headers.append("Set-Cookie", bindingCookie);
+            if (binding) {
+              headers.append(
+                "Set-Cookie",
+                samlLinkBindingCookieHeader({ link: { binding, requestId } }),
+              );
+            }
             return new Response(undefined, { status: 302, headers });
           } catch (error) {
             logger.error("SAML login initiation failed:", error);
@@ -701,8 +707,8 @@ export default createBackendPlugin({
             // Replay protection: a captured assertion must be usable exactly
             // once. The consumed key lives in shared Postgres until the
             // assertion's NotOnOrAfter, so a replay is caught on ANY pod.
-            // InResponseTo is deliberately NOT enforced: that would break
-            // IdP-initiated SSO.
+            // InResponseTo is NOT enforced for a sign-in (that would break
+            // IdP-initiated SSO), only for a Connect (below).
             const replayKey = assertionReplayKey({
               extract: parseResult.extract,
             });
@@ -736,13 +742,22 @@ export default createBackendPlugin({
                     ? relayStateValue
                     : undefined,
               }),
-              binding: readSamlLinkBinding({
+              link: readSamlLinkBinding({
                 cookieHeader: req.headers.get("cookie"),
               }),
+              responseAnswers: (requestId) =>
+                answersAuthnRequest({
+                  found: readLoginResponseRequestIds({
+                    samlContent: parseResult.samlContent,
+                  }),
+                  requestId,
+                }),
             });
             if (acsLink.kind === "refuse") {
               logger.warn(
-                `Refused a SAML Connect for NameID ${nameID}: the browser that posted the assertion did not start it.`,
+                acsLink.reason === "browser"
+                  ? `Refused a SAML Connect for NameID ${nameID}: the browser that posted the assertion did not start it.`
+                  : `Refused a SAML Connect for NameID ${nameID}: the assertion does not answer the request this browser sent.`,
               );
               return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
             }

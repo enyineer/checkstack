@@ -12,7 +12,7 @@ Checkstack never connects a sign-in to an existing account because the email add
 3. Next to the method you want to add (GitHub, SAML, LDAP, ...), click **Connect**.
 4. Complete the sign-in at the provider. For LDAP, enter your directory username and password in the form that opens.
 
-You return to the same section and the method is listed as connected. From then on either method signs you in to the same account. A connect request is valid for 10 minutes and works once, and only in the browser session that started it: Checkstack checks your session cookie when the provider sign-in starts, so a Connect link opened in anyone else's browser is refused. SAML keeps that check in a short-lived HttpOnly cookie across the round trip to the identity provider, which browsers only send over HTTPS, so SAML Connect needs Checkstack served over HTTPS.
+You return to the same section and the method is listed as connected. From then on either method signs you in to the same account. A connect request is valid for 10 minutes and works once, and only in the browser session that started it: Checkstack checks your session cookie when the provider sign-in starts, so a Connect link opened in anyone else's browser is refused. SAML keeps that check in a short-lived HttpOnly cookie across the round trip to the identity provider, which browsers only send over HTTPS, so SAML Connect needs Checkstack served over HTTPS. The cookie also pins the ID of the sign-in request Checkstack sent, and the Connect completes only with the assertion the identity provider issued for that request.
 
 A Connect only adds the sign-in method. It never changes your roles, groups, name or email, even when the provider would sync them at a normal sign-in.
 

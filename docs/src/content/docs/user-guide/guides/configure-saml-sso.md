@@ -115,6 +115,12 @@ On first login, Checkstack provisions the user account, sets the email and name 
 > for an administrator; users can skip that by connecting SAML themselves
 > under Settings > Profile > Sign-in methods. See
 > [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).
+>
+> A SAML Connect accepts only the assertion that answers the AuthnRequest its
+> own browser sent (`InResponseTo` in the signed assertion), so the IdP must
+> answer SP-initiated requests with `InResponseTo` set. Also turn on
+> **Sign authentication requests sent to IdP** (with an SP key) and have the IdP require signed requests: otherwise
+> anyone who learns a request ID could ask the IdP for an assertion answering it.
 
 ## 7. Troubleshoot
 
