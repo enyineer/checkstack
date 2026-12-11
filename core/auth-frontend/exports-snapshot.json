@@ -27,6 +27,8 @@
       "TEAM_ROLE_OPTIONS": "const",
       "TeamAccessEditor": "const",
       "TeamAccessEditorProps": "interface",
+      "TeamDetailSectionContext": "interface",
+      "TeamDetailSectionsSlot": "const",
       "TeamOwnershipPicker": "const",
       "TeamOwnershipPickerProps": "interface",
       "TeamRolePicker": "const",

@@ -25,5 +25,27 @@ export function buildNotificationGuidance(): AiGuidanceSection[] {
         "notification.unlinkMyChatAccount",
       ],
     },
+    {
+      id: "team-channels",
+      title: "Notifications: team channels",
+      body: [
+        "A team channel is a shared destination of a TEAM (a Slack or Discord channel, a mailing list, a webhook, a Telegram group) that receives the alerts the team follows. Only managers of the team and notification admins can set it up; check with {{tool:notification.getTeamChannelAccess}} and find the teams the user manages with {{tool:auth.getMyManagingTeams}}.",
+        "Tool chain: discover the channel types this instance offers and their address fields with {{tool:notification.listTeamChannelStrategies}} (some can search destinations with {{tool:notification.searchTeamDestinations}}), then draft and propose with {{tool:notification.proposeTeamChannel}}. The draft is validated as a whole and rejected with every problem listed; fix them all and propose again. Never invent a webhook URL or chat id: ask the user for it.",
+        "Applying sends a 6-digit code to the channel. Nothing is delivered until the person who sent it reads the code in the channel and confirms it with {{tool:notification.confirmTeamChannel}} (pass the channel id and challengeId the proposal returned). An expired code is resent with {{tool:notification.sendTeamChannelCode}} (at most 5 per team per minute). Changing an address needs a new code.",
+        "Then make the team follow what it should hear about with {{tool:notification.setTeamFollow}} (systems or groups, optionally some alert types, environments or a minimum importance) and review with {{tool:notification.listTeamFollows}}. A team cannot follow everything.",
+        "Tell the user: everyone in the channel sees the alerts, and a team channel only ever gets alerts about what the TEAM can read (its grants, inherited ones and public objects), never what one member can see. Kinds gated by a rule (anomalies, SLO digests, satellites) arrive only while a current team manager holds that rule. Delivery is instant: quiet hours and digests are personal and do not apply to teams.",
+      ].join("\n\n"),
+      tools: [
+        "notification.getTeamChannelAccess",
+        "notification.listTeamChannelStrategies",
+        "notification.searchTeamDestinations",
+        "notification.proposeTeamChannel",
+        "notification.confirmTeamChannel",
+        "notification.sendTeamChannelCode",
+        "notification.listTeamChannels",
+        "notification.setTeamFollow",
+        "notification.listTeamFollows",
+      ],
+    },
   ];
 }

@@ -154,8 +154,16 @@ export const accessSettingsPage = defineSettingsPage({
       id: "teams",
       label: "Teams",
       description:
-        "Team members, managers and the resources each team owns. Team managers see their own teams.",
-      keywords: ["members", "managers", "grants", "ownership"],
+        "Team members, managers, the resources each team owns and the team's notification channels. Team managers see their own teams.",
+      keywords: [
+        "members",
+        "managers",
+        "grants",
+        "ownership",
+        "team channels",
+        "team alerts",
+        "slack channel",
+      ],
       route: { key: "teams", legacy: ["/auth/teams"] },
       // Change-level: a global team manager OR a manager of any team. A plain
       // member (or a global team reader) sees "Your teams" on Profile instead.
@@ -171,6 +179,9 @@ export const accessSettingsPage = defineSettingsPage({
         "auth.updateTeam",
         "auth.addUserToTeam",
         "auth.removeUserFromTeam",
+        "notification.listTeamChannels",
+        "notification.proposeTeamChannel",
+        "notification.setTeamFollow",
       ],
     },
     {

@@ -64,9 +64,9 @@ describe("catalog notification access resolver", () => {
     const result = await resolver.filterReadable({
       targetTypeId: "catalog.system",
       principals: [
-        { userId: "reader", userType: "user" },
-        { userId: "team-reader", userType: "user" },
-        { userId: "nobody", userType: "user" },
+        { kind: "user", userId: "reader", userType: "user" },
+        { kind: "user", userId: "team-reader", userType: "user" },
+        { kind: "user", userId: "nobody", userType: "user" },
       ],
       resourceKeys: ["public-sys", "private-sys"],
     });
@@ -84,7 +84,7 @@ describe("catalog notification access resolver", () => {
     });
     const result = await resolver.filterReadable({
       targetTypeId: "catalog.system",
-      principals: [{ userId: "u1", userType: "user", accessRules: ["catalog.system.read"] }],
+      principals: [{ kind: "user", userId: "u1", userType: "user", accessRules: ["catalog.system.read"] }],
       resourceKeys: ["sys-1"],
     });
     expect(auth.filterUsersByAccessRule).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe("catalog notification access resolver", () => {
     });
     await resolver.filterReadable({
       targetTypeId: "catalog.group",
-      principals: [{ userId: "m", userType: "user", accessRules: ["catalog.group.manage"] }],
+      principals: [{ kind: "user", userId: "m", userType: "user", accessRules: ["catalog.group.manage"] }],
       resourceKeys: ["g-1"],
     });
     expect(auth.listAccessibleObjectIds).toHaveBeenCalledWith(
@@ -130,7 +130,7 @@ describe("catalog notification access resolver", () => {
     const resourceKeys = Array.from({ length: 1200 }, (_, i) => `sys-${i}`);
     const result = await resolver.filterReadable({
       targetTypeId: "catalog.system",
-      principals: [{ userId: "u1", userType: "user" }],
+      principals: [{ kind: "user", userId: "u1", userType: "user" }],
       resourceKeys,
     });
     expect(result.get("u1")?.size).toBe(1200);

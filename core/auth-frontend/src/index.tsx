@@ -358,3 +358,7 @@ export const authPlugin = createFrontendPlugin({
     }),
   ],
 });
+
+// Team page sections contributed by other plugins.
+export { TeamDetailSectionsSlot } from "./slots";
+export type { TeamDetailSectionContext } from "./slots";

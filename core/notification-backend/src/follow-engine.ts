@@ -18,9 +18,10 @@ import {
   type FollowDecision,
 } from "@checkstack/notification-common";
 import * as schema from "./schema";
-import type {
-  NotificationReadPrincipal,
-  NotificationResourceAccessResolver,
+import {
+  principalKey,
+  type NotificationReadPrincipal,
+  type NotificationResourceAccessResolver,
 } from "./resource-access";
 
 /**
@@ -160,6 +161,88 @@ export async function loadFollowSettings({
   return byUser;
 }
 
+/** Settings of one team, or of every team, on the given nodes. */
+export async function loadTeamFollowSettings({
+  db,
+  nodes,
+  teamId,
+}: {
+  db: Db;
+  nodes: readonly FollowRef[];
+  teamId?: string;
+}): Promise<Map<string, Map<string, FollowSetting>>> {
+  const byTeam = new Map<string, Map<string, FollowSetting>>();
+  if (nodes.length === 0) return byTeam;
+  const nodeFilter = pairFilter(
+    {
+      target: schema.notificationTeamFollows.targetTypeId,
+      key: schema.notificationTeamFollows.resourceKey,
+    },
+    nodes,
+  );
+  const rows = await db
+    .select()
+    .from(schema.notificationTeamFollows)
+    .where(
+      teamId === undefined
+        ? nodeFilter
+        : and(eq(schema.notificationTeamFollows.teamId, teamId), nodeFilter),
+    );
+  for (const row of rows) {
+    const map = byTeam.get(row.teamId) ?? new Map<string, FollowSetting>();
+    map.set(refKey(row), {
+      mode: row.mode,
+      alertTypeIds: row.alertTypeIds,
+      minImportance: row.minImportance,
+      environmentIds: row.environmentIds,
+      includeUnscoped: row.includeUnscoped,
+    });
+    byTeam.set(row.teamId, map);
+  }
+  return byTeam;
+}
+
+/**
+ * Which TEAMS receive a notification of `alertTypeId` about `about` (team
+ * follows, the same decision as for people), and through which subjects. An
+ * empty `about` reaches only teams following everything; the read check then
+ * denies it for teams (nothing vouches for an instance-wide notification).
+ */
+export async function resolveTeamFollowRecipients({
+  db,
+  alertTypeId,
+  about,
+  importance,
+  environmentId = null,
+}: {
+  db: Db;
+  alertTypeId: string;
+  about: readonly FollowSubject[];
+  importance: FollowImportance;
+  environmentId?: string | null;
+}): Promise<{ recipients: Map<string, FollowSubject[]>; graph: FollowGraph }> {
+  const subjects: FollowSubject[] = about.length > 0 ? [...about] : [FOLLOW_EVERYTHING];
+  const graph = await loadFollowGraph({ db, subjects });
+  const nodes = followClosure({ subjects, graph });
+  const settings = await loadTeamFollowSettings({ db, nodes });
+  const recipients = new Map<string, FollowSubject[]>();
+  for (const [teamId, teamSettings] of settings) {
+    const via = subjects.filter(
+      (subject) =>
+        decideFollow({
+          subject,
+          graph,
+          settingOf: (ref) => teamSettings.get(refKey(ref)),
+          alertTypeId,
+          importance,
+          environmentId,
+        }).result === "deliver",
+    );
+    if (via.length > 0) recipients.set(teamId, via);
+  }
+  return { recipients, graph };
+}
+
 /**
  * Who receives a notification of `alertTypeId` about `about`, and through
  * which subjects (for the read-access check). An empty `about` reaches only
@@ -250,22 +333,28 @@ export async function loadLabels({
 export async function computeFollowStates({
   db,
   userId,
+  teamId,
   items,
   alertTypes,
 }: {
   db: Db;
-  userId: string;
   items: readonly FollowStateItem[];
   alertTypes: readonly AlertTypeSummary[];
-}): Promise<FollowState[]> {
+} & (
+  | { userId: string; teamId?: undefined }
+  | { teamId: string; userId?: undefined }
+)): Promise<FollowState[]> {
   if (items.length === 0) return [];
   const graph = await loadFollowGraph({ db, subjects: items });
   const nodes = followClosure({ subjects: items, graph });
-  const [settingsByUser, labels] = await Promise.all([
-    loadFollowSettings({ db, nodes, userId }),
+  const [settingsByOwner, labels] = await Promise.all([
+    teamId === undefined
+      ? loadFollowSettings({ db, nodes, userId })
+      : loadTeamFollowSettings({ db, nodes, teamId }),
     loadLabels({ db, nodes }),
   ]);
-  const settings = settingsByUser.get(userId) ?? new Map<string, FollowSetting>();
+  const settings =
+    settingsByOwner.get(teamId ?? userId ?? "") ?? new Map<string, FollowSetting>();
   return items.map((item) => {
     const applicable = alertTypes.filter(
       (t) => isEverything(item) || t.followableOn.includes(item.targetTypeId),
@@ -389,6 +478,7 @@ export async function loadAlertTypeSummaries({ db }: { db: Db }): Promise<AlertT
       description: t.displayDescription,
       iconName: t.displayIconName ?? undefined,
       aboutTargetTypeIds: t.aboutTargetTypeIds,
+      ...(t.readRuleIds.length > 0 ? { readRuleIds: t.readRuleIds } : {}),
     })),
     targets,
   }).toSorted((a, b) => a.title.localeCompare(b.title));
@@ -421,17 +511,24 @@ export function invalidAlertTypeIds({
 
 /**
  * Keep only recipients who can READ at least one subject they are reached
- * through. A subject whose target type has no resolver is judged by its
- * governed parents (an incident by its systems); with none governed it is
- * readable. Resolver errors fail closed.
+ * through. Recipients are keyed by {@link principalKey}; `principalOf` turns a
+ * key back into its principal.
+ *
+ * A subject whose target type has no resolver is judged by its governed
+ * parents (an incident by its systems). When no governed type exists on the
+ * way up ("open"), or the subject is "everything", a PERSON may read it (the
+ * behavior before team channels) but a TEAM may not: nothing vouches for it,
+ * so team delivery fails closed. Resolver errors fail closed for everyone.
  */
-export async function filterFollowRecipientsByReadAccess({
+export async function filterRecipientsByReadAccess({
   recipients,
+  principalOf,
   graph,
   resolverFor,
   onError,
 }: {
   recipients: ReadonlyMap<string, readonly FollowSubject[]>;
+  principalOf: (key: string) => NotificationReadPrincipal;
   graph: FollowGraph;
   resolverFor: (targetTypeId: string) => NotificationResourceAccessResolver | undefined;
   onError: (error: unknown) => void;
@@ -451,64 +548,155 @@ export async function filterFollowRecipientsByReadAccess({
     return out.length > 0 ? out : anyOpen ? "open" : [];
   };
 
-  // Per user: open (readable) or the governed refs to ask about.
+  // Per recipient: open (readable for people) or the governed refs to ask about.
   const asks = new Map<string, FollowRef[]>();
   const allowed = new Set<string>();
-  for (const [userId, subjects] of recipients) {
+  for (const [key, subjects] of recipients) {
+    const isTeam = principalOf(key).kind === "team";
     const refs: FollowRef[] = [];
     for (const subject of subjects) {
       if (isEverything(subject)) {
-        allowed.add(userId);
+        if (isTeam) continue;
+        allowed.add(key);
         break;
       }
       const gov = governing(subject);
       if (gov === "open") {
-        allowed.add(userId);
+        if (isTeam) continue;
+        allowed.add(key);
         break;
       }
       refs.push(...gov);
     }
-    if (!allowed.has(userId)) asks.set(userId, refs);
+    if (!allowed.has(key)) asks.set(key, refs);
   }
 
   // Batch per target type.
-  const byTarget = new Map<string, { keys: Set<string>; users: Set<string> }>();
-  for (const [userId, refs] of asks) {
+  const byTarget = new Map<string, { resourceKeys: Set<string>; keys: Set<string> }>();
+  for (const [key, refs] of asks) {
     for (const ref of refs) {
-      const entry = byTarget.get(ref.targetTypeId) ?? { keys: new Set(), users: new Set() };
-      entry.keys.add(ref.resourceKey);
-      entry.users.add(userId);
+      const entry = byTarget.get(ref.targetTypeId) ?? {
+        resourceKeys: new Set(),
+        keys: new Set(),
+      };
+      entry.resourceKeys.add(ref.resourceKey);
+      entry.keys.add(key);
       byTarget.set(ref.targetTypeId, entry);
     }
   }
-  for (const [targetTypeId, { keys, users }] of byTarget) {
+  for (const [targetTypeId, { resourceKeys, keys }] of byTarget) {
     const resolver = resolverFor(targetTypeId);
     if (!resolver) continue;
-    const principals: NotificationReadPrincipal[] = [...users].map((userId) => ({
-      userId,
-      userType: "user",
-    }));
+    const principals = [...keys].map((key) => principalOf(key));
     let readable: Map<string, Set<string>>;
     try {
       readable = await resolver.filterReadable({
         targetTypeId,
         principals,
-        resourceKeys: [...keys],
+        resourceKeys: [...resourceKeys],
       });
     } catch (error) {
       onError(error);
       continue;
     }
-    for (const userId of users) {
-      const mine = readable.get(userId);
+    for (const principal of principals) {
+      const key = principalKey(principal);
+      const mine = readable.get(key);
       if (!mine) continue;
-      const refs = asks.get(userId) ?? [];
+      const refs = asks.get(key) ?? [];
       if (refs.some((r) => r.targetTypeId === targetTypeId && mine.has(r.resourceKey))) {
-        allowed.add(userId);
+        allowed.add(key);
       }
     }
   }
-  return [...recipients.keys()].filter((userId) => allowed.has(userId));
+  return [...recipients.keys()].filter((key) => allowed.has(key));
+}
+
+/** People-only form of {@link filterRecipientsByReadAccess} (keyed by user id). */
+export function filterFollowRecipientsByReadAccess({
+  recipients,
+  graph,
+  resolverFor,
+  onError,
+}: {
+  recipients: ReadonlyMap<string, readonly FollowSubject[]>;
+  graph: FollowGraph;
+  resolverFor: (targetTypeId: string) => NotificationResourceAccessResolver | undefined;
+  onError: (error: unknown) => void;
+}): Promise<string[]> {
+  return filterRecipientsByReadAccess({
+    recipients,
+    principalOf: (userId) => ({ kind: "user", userId, userType: "user" }),
+    graph,
+    resolverFor,
+    onError,
+  });
+}
+
+/** Team form of {@link filterRecipientsByReadAccess}: keyed by team id. */
+export async function filterTeamRecipientsByReadAccess({
+  recipients,
+  graph,
+  resolverFor,
+  onError,
+}: {
+  recipients: ReadonlyMap<string, readonly FollowSubject[]>;
+  graph: FollowGraph;
+  resolverFor: (targetTypeId: string) => NotificationResourceAccessResolver | undefined;
+  onError: (error: unknown) => void;
+}): Promise<string[]> {
+  const byKey = new Map(
+    [...recipients].map(([teamId, subjects]) => [
+      principalKey({ kind: "team", teamId }),
+      subjects,
+    ]),
+  );
+  const teamOf = new Map(
+    [...recipients.keys()].map((teamId) => [principalKey({ kind: "team", teamId }), teamId]),
+  );
+  const allowed = await filterRecipientsByReadAccess({
+    recipients: byKey,
+    principalOf: (key) => ({ kind: "team", teamId: teamOf.get(key) ?? "" }),
+    graph,
+    resolverFor,
+    onError,
+  });
+  return allowed.flatMap((key) => {
+    const teamId = teamOf.get(key);
+    return teamId === undefined ? [] : [teamId];
+  });
+}
+
+/**
+ * Keep only recipients that also satisfy the alert type's rule gate
+ * (`readRuleIds`): a person must hold every rule through their roles; a team
+ * needs, per rule, a current manager holding it. No rules: unchanged. Any
+ * error fails closed (nobody).
+ */
+export async function filterByAlertTypeRules({
+  ids,
+  readRuleIds,
+  holdersOf,
+  onError,
+}: {
+  ids: readonly string[];
+  readRuleIds: readonly string[];
+  /** The subset of `ids` that satisfies one rule. */
+  holdersOf: (args: { ids: string[]; ruleId: string }) => Promise<string[]>;
+  onError: (error: unknown) => void;
+}): Promise<string[]> {
+  let remaining = [...ids];
+  try {
+    for (const ruleId of readRuleIds) {
+      if (remaining.length === 0) break;
+      const holders = new Set(await holdersOf({ ids: remaining, ruleId }));
+      remaining = remaining.filter((id) => holders.has(id));
+    }
+  } catch (error) {
+    onError(error);
+    return [];
+  }
+  return remaining;
 }
 
 // ---------------------------------------------------------------------------
@@ -556,6 +744,7 @@ export async function persistAlertType({
     displayDescription: record.description,
     displayIconName: record.iconName ?? null,
     aboutTargetTypeIds: record.aboutTargetTypeIds,
+    readRuleIds: record.readRuleIds ?? [],
   };
   await db
     .insert(schema.alertTypes)

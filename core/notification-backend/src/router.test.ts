@@ -7,6 +7,7 @@ import type {
   NotificationStrategy,
   NotificationStrategyRegistry,
 } from "@checkstack/backend-api";
+import { principalKey, type NotificationReadPrincipal } from "./resource-access";
 import { createNotificationRouter } from "./router";
 import type { NotificationCache } from "./cache";
 import * as schema from "./schema";
@@ -406,6 +407,7 @@ const ALERT_TYPE_ROW = {
   displayDescription: "Alert notifications",
   displayIconName: null,
   aboutTargetTypeIds: [SYSTEM_TARGET],
+  readRuleIds: [] as string[],
   registeredAt: new Date(),
 };
 
@@ -760,13 +762,13 @@ describe("notification router · notifyFollowers (resource read access)", () => 
       principals,
       resourceKeys,
     }: {
-      principals: ReadonlyArray<{ userId: string }>;
+      principals: readonly NotificationReadPrincipal[];
       resourceKeys: readonly string[];
     }) =>
       new Map(
         principals.map((p) => [
-          p.userId,
-          new Set(p.userId === "reader" ? resourceKeys : []),
+          principalKey(p),
+          new Set(principalKey(p) === "reader" ? resourceKeys : []),
         ]),
       ),
   );
@@ -1326,12 +1328,12 @@ describe("notification router · setFollow / unfollow", () => {
               principals,
               resourceKeys,
             }: {
-              principals: ReadonlyArray<{ userId: string }>;
+              principals: readonly NotificationReadPrincipal[];
               resourceKeys: readonly string[];
             }) =>
               new Map(
                 principals.map((p) => [
-                  p.userId,
+                  principalKey(p),
                   new Set(resourceKeys.filter((k) => allowed.includes(k))),
                 ]),
               ),

@@ -3,7 +3,39 @@ title: "Extension catalog: auth"
 description: "Slots and extension points defined by the auth plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/auth-backend`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/auth-backend`, `@checkstack/auth-frontend`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+
+## Frontend slots
+
+### `plugin.auth.team-detail.sections`
+
+Sections other plugins add to a team's page under Settings &gt; Teams and access, below its members (e.g. the team's notification channels). Each section gates and loads its own data and renders nothing when the caller may not see it; the team page stays ignorant of the contributors.
+
+- Export: `TeamDetailSectionsSlot` from `@checkstack/auth-frontend`
+- Defined in: `core/auth-frontend/src/slots.ts`
+- Context: `TeamDetailSectionContext`
+
+Context (`TeamDetailSectionContext`):
+
+```ts
+teamId: string;
+teamName: string;
+/** The caller manages this team (or manages every team). */
+canManageThisTeam: boolean;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-frontend";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TeamDetailSectionsSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: TeamDetailSectionContext
+});
+```
 
 ## Backend extension points
 

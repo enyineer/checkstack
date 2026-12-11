@@ -30,6 +30,7 @@ import {
   FOLLOW_EVERYTHING,
   refKey,
   fillLinkTemplate,
+  type FollowSubject,
 } from "@checkstack/notification-common";
 import {
   resolveOptionalText,
@@ -37,6 +38,8 @@ import {
   resolveText,
 } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
+import { createTeamChannelService, type TeamChannelService } from "./team-channels";
+import { createTeamChannelHandlers } from "./team-channel-router";
 import type { SignalService } from "@checkstack/signal-common";
 import type { NotificationCache } from "./cache";
 import { SafeDatabase } from "@checkstack/backend-api";
@@ -52,6 +55,7 @@ import {
 import {
   computeFollowStates,
   filterFollowRecipientsByReadAccess,
+  filterByAlertTypeRules,
   invalidAlertTypeIds,
   loadAlertTypeSummaries,
   loadFollowGraph,
@@ -66,6 +70,7 @@ import {
 } from "./strategy-service";
 import {
   readPrincipalOf,
+  principalKey,
   type NotificationReadPrincipal,
   type NotificationResourceAccessResolver,
 } from "./resource-access";
@@ -89,7 +94,7 @@ async function readableResourceKeysFor({
       principals: [principal],
       resourceKeys,
     });
-    return result.get(principal.userId) ?? new Set();
+    return result.get(principalKey(principal)) ?? new Set();
   } catch {
     // Fail closed, like every other access check.
     return new Set();
@@ -213,6 +218,8 @@ export interface NotificationRouterDeps {
   verification: VerificationService;
   /** Prebuilt delivery orchestration (index.ts shares it with the flush job). */
   externalDelivery?: ExternalDelivery;
+  /** Team channels (index.ts shares it with the prune job and hook listener). */
+  teamChannels?: TeamChannelService;
 }
 
 function toThreadNotification(
@@ -256,6 +263,7 @@ export const createNotificationRouter = ({
   acknowledgeActions = createAcknowledgeActionRegistry(),
   externalDelivery,
   verification,
+  teamChannels: providedTeamChannels,
 }: NotificationRouterDeps) => {
   const logAccessResolverError = (error: unknown) => {
     logger.error(
@@ -474,10 +482,96 @@ export const createNotificationRouter = ({
     };
   };
 
+  const teamChannels =
+    providedTeamChannels ??
+    createTeamChannelService({
+      database,
+      logger,
+      strategyRegistry,
+      strategyService,
+      configService,
+      authClient: rpcApi.forPlugin(AuthApi),
+      verification,
+      cacheScope: cache.scope,
+      getResourceAccessResolver,
+    });
+
+  /**
+   * Team channel fan-out of one followed notification. Runs on its own (the
+   * person fan-out may have no recipients) and never fails the dispatch.
+   */
+  const dispatchToTeamChannels = async ({
+    alertType,
+    input,
+  }: {
+    alertType: typeof schema.alertTypes.$inferSelect;
+    input: {
+      alertTypeId: string;
+      about: FollowSubject[];
+      importance?: "info" | "warning" | "critical";
+      originEnvironmentId?: string;
+      idempotencyKey?: string;
+      title: string;
+      body?: string;
+      action?: { label: string; url: string };
+      subjects: NotificationPayload["subjects"];
+      collapseKey?: string;
+      thread?: { event: "start" | "update" | "resolve" };
+      fields?: NotificationPayload["fields"];
+      imageUrl?: string;
+    };
+  }): Promise<void> => {
+    try {
+      const { action: qualifiedAction, subjects: qualifiedSubjects } =
+        qualifyNotificationUrls({
+          baseUrl: process.env.BASE_URL,
+          action: input.action,
+          subjects: input.subjects,
+        });
+      await teamChannels.dispatch({
+        alertTypeId: input.alertTypeId,
+        readRuleIds: alertType.readRuleIds,
+        about: input.about,
+        importance: input.importance ?? "info",
+        environmentId: input.originEnvironmentId ?? null,
+        idempotencyKey: input.idempotencyKey,
+        payload: {
+          title: input.title,
+          body: input.body,
+          importance: input.importance ?? "info",
+          action: qualifiedAction,
+          subjects: qualifiedSubjects,
+          fields: input.fields,
+          imageUrl: input.imageUrl,
+          source: alertType.displayTitle,
+          timestamp: new Date().toISOString(),
+          type: "notification",
+        },
+        thread:
+          input.thread && input.collapseKey
+            ? { key: input.collapseKey, event: input.thread.event }
+            : undefined,
+      });
+    } catch (error) {
+      logger.error(
+        `[team-channels] Fan-out of ${input.alertTypeId} failed: ${extractErrorMessage(error)}`,
+      );
+    }
+  };
+
   // Create contract implementer with context type AND auto auth middleware
   const os = implementContract(notificationContract);
 
   return os.router({
+    ...createTeamChannelHandlers({
+      os,
+      database,
+      teamChannels,
+      authClient: rpcApi.forPlugin(AuthApi),
+      getResourceAccessResolver,
+      onAccessError: logAccessResolverError,
+    }),
+
     // ==========================================================================
     // USER NOTIFICATION ENDPOINTS
     // Contract meta: userType: "user", accessRules: [notificationRead]
@@ -1102,12 +1196,24 @@ export const createNotificationRouter = ({
           excludeUserIds: input.excludeUserIds,
           defaultUserIds: input.defaultFollowerUserIds,
         });
+        // Team channels: only what each TEAM may read (fail closed).
+        void dispatchToTeamChannels({ alertType, input });
+
         // Drop followers who cannot read what the notification is about.
         const graph = await loadFollowGraph({ db: database, subjects: input.about });
-        const recipients = await filterFollowRecipientsByReadAccess({
+        const readers = await filterFollowRecipientsByReadAccess({
           recipients: reached,
           graph,
           resolverFor: (targetTypeId) => getResourceAccessResolver(targetTypeId),
+          onError: logAccessResolverError,
+        });
+        // Rule-gated kinds (anomalies) also need the rule through the roles.
+        const authForRules = rpcApi.forPlugin(AuthApi);
+        const recipients = await filterByAlertTypeRules({
+          ids: readers,
+          readRuleIds: alertType.readRuleIds,
+          holdersOf: ({ ids, ruleId }) =>
+            authForRules.filterUsersByAccessRule({ userIds: ids, accessRule: ruleId }),
           onError: logAccessResolverError,
         });
 

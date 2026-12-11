@@ -10,6 +10,7 @@ import {
   pluginMetadata,
 } from "@checkstack/notification-common";
 import { NotificationBell } from "./components/NotificationBell";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-frontend";
 import {
   FIRST_STEPS_CHAPTER_ID,
 } from "@checkstack/tips-common";
@@ -88,6 +89,14 @@ export const notificationPlugin = createFrontendPlugin({
       id: "topbar.bell",
       metadata: { position: "notifications" },
       component: NotificationBell,
+    }),
+    // A team's channels and follows on its page (managers and admins only).
+    ext.slot(TeamDetailSectionsSlot, {
+      id: "team.channels",
+      load: () =>
+        import("./components/team/TeamChannelsSection").then((m) => ({
+          default: m.TeamChannelsSection,
+        })),
     }),
   ],
 });

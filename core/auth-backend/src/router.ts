@@ -24,9 +24,11 @@ import {
   isAccessRuleSatisfied,
   isRuleGranted,
   extractErrorMessage,
+  teamRolesSatisfying,
   type CapabilityDefinition,
   type TeamRole,
 } from "@checkstack/common";
+import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
 import {
   canMintPersonalAccessToken,
   createPersonalAccessTokenStore,
@@ -1340,10 +1342,17 @@ export const createAuthRouter = (
     loadReplacedRoles(),
   );
 
-  const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
-    async ({ input }) => {
-      const { userIds, accessRule } = input;
-
+  /**
+   * Which of `userIds` hold `accessRule` through their roles (team grants do
+   * not count). Shared by `filterUsersByAccessRule` and the team-manager vouch.
+   */
+  const usersHoldingRule = async ({
+    userIds,
+    accessRule,
+  }: {
+    userIds: string[];
+    accessRule: string;
+  }): Promise<string[]> => {
       if (userIds.length === 0) return [];
 
       // One query for the users' role ids, then the roles' effective rules
@@ -1369,7 +1378,11 @@ export const createAuthRouter = (
         }
       }
       return [...allowed];
-    },
+  };
+
+  const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
+    async ({ input }) =>
+      usersHoldingRule({ userIds: input.userIds, accessRule: input.accessRule }),
   );
 
   const listUsersWithAccessRule = os.listUsersWithAccessRule.handler(
@@ -2578,6 +2591,8 @@ export const createAuthRouter = (
       await tx.delete(schema.team).where(eq(schema.team.id, id));
     });
     // Every grant of the team is gone.
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
     await context.emitHook(authGrantHooks.teamGrantsChanged, {
       teamIds: [id],
       objectIds: [],
@@ -2656,9 +2671,11 @@ export const createAuthRouter = (
   // so a contributor reports link changes here and the cached entry is dropped
   // cluster-wide (shared cache). A parent type's privacy change drops its child
   // types' entries too (see `invalidatePrivacyOf`).
-  inheritance?.onLinksChanged(({ childType }) =>
-    authCache.invalidatePrivateObjectIds(childType),
-  );
+  inheritance?.onLinksChanged(async ({ childType }) => {
+    await authCache.invalidatePrivateObjectIds(childType);
+    // What a team reads of the child type follows its system links too.
+    await authCache.invalidateTeamReadable(childType);
+  });
   const invalidatePrivacyOf = async (objectType: string) => {
     await authCache.invalidatePrivateObjectIds(objectType);
     for (const childType of inheritance?.childTypesOf(objectType) ?? []) {
@@ -2852,6 +2869,8 @@ export const createAuthRouter = (
     // object's grants changed, so naming the written team is enough for
     // listeners that re-derive "systems a team owns or edits" (both keep
     // managing). Emitted after the write committed.
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
     await context.emitHook(authGrantHooks.teamGrantsChanged, {
       teamIds: [input.teamId],
       objectType: input.objectType,
@@ -2865,6 +2884,8 @@ export const createAuthRouter = (
       objectId: input.objectId,
       teamId: input.teamId,
     });
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
     await context.emitHook(authGrantHooks.teamGrantsChanged, {
       teamIds: [input.teamId],
       objectType: input.objectType,
@@ -3005,6 +3026,101 @@ export const createAuthRouter = (
   const isTeamManager = os.isTeamManager.handler(async ({ input }) => ({
     isTeamManager: await userManagesAnyTeam(input.userId),
   }));
+
+  const teamExists = async (teamId: string): Promise<boolean> => {
+    const [row] = await internalDb
+      .select({ id: schema.team.id })
+      .from(schema.team)
+      .where(eq(schema.team.id, teamId))
+      .limit(1);
+    return !!row;
+  };
+
+  const isManagerOfTeam = os.isManagerOfTeam.handler(async ({ input }) => {
+    const [team] = await internalDb
+      .select({ name: schema.team.name })
+      .from(schema.team)
+      .where(eq(schema.team.id, input.teamId))
+      .limit(1);
+    if (!team) return { isManager: false, teamExists: false };
+    const [row] = await internalDb
+      .select({ teamId: schema.teamManager.teamId })
+      .from(schema.teamManager)
+      .where(
+        and(
+          eq(schema.teamManager.teamId, input.teamId),
+          eq(schema.teamManager.userId, input.userId),
+        ),
+      )
+      .limit(1);
+    return { isManager: !!row, teamExists: true, teamName: team.name };
+  });
+
+  // The team principal (see `team-principal.ts`). The team's own read set is
+  // cached per (type, team) on the shared cache; grant writes and link changes
+  // invalidate it above.
+  const filterTeamReadable = os.filterTeamReadable.handler(async ({ input }) => {
+    if (input.objectIds.length === 0) return { readableIds: [] };
+    const exists = await teamExists(input.teamId);
+    if (!exists) return { readableIds: [] };
+    const readable = await authCache.resolveTeamReadableIds({
+      objectType: input.objectType,
+      teamId: input.teamId,
+      loadIds: () =>
+        tupleStore.listObjectsForTeams({
+          objectType: input.objectType,
+          teamIds: [input.teamId],
+          relations: [...teamRolesSatisfying({ action: "read" })],
+          inheritedAction: "read",
+        }),
+    });
+    const publicReadable =
+      input.readRule !== undefined &&
+      isRuleGranted({
+        granted: await loadAnonymousAccessRules(),
+        rule: input.readRule,
+      });
+    const privateIds = publicReadable
+      ? await authCache.resolvePrivateObjectIds({
+          objectType: input.objectType,
+          loadIds: () =>
+            tupleStore.listPrivateObjectIds({ objectType: input.objectType }),
+        })
+      : [];
+    return {
+      readableIds: decideTeamReadable({
+        objectIds: input.objectIds,
+        teamExists: true,
+        teamReadableIds: new Set(readable),
+        publicReadable,
+        privateIds: new Set(privateIds),
+      }),
+    };
+  });
+
+  const filterTeamsVouchedByManagers = os.filterTeamsVouchedByManagers.handler(
+    async ({ input }) => {
+      if (input.teamIds.length === 0) return { teamIds: [] };
+      const managers = await internalDb
+        .select({
+          teamId: schema.teamManager.teamId,
+          userId: schema.teamManager.userId,
+        })
+        .from(schema.teamManager)
+        .where(inArray(schema.teamManager.teamId, input.teamIds));
+      const holders = await usersHoldingRule({
+        userIds: [...new Set(managers.map((m) => m.userId))],
+        accessRule: input.accessRule,
+      });
+      return {
+        teamIds: teamsVouchedByManagers({
+          teamIds: input.teamIds,
+          managers,
+          ruleHolders: new Set(holders),
+        }),
+      };
+    },
+  );
 
   const getResourceKinds = os.getResourceKinds.handler(async () => {
     return { kinds: accessRuleRegistry.getResourceKinds?.() ?? [] };
@@ -3515,6 +3631,8 @@ export const createAuthRouter = (
       teamId: input.teamId,
       isPublic: !(input.isPrivate ?? false),
     });
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
     await context.emitHook(authGrantHooks.teamGrantsChanged, {
       teamIds: [input.teamId],
       objectType: input.objectType,
@@ -3893,6 +4011,9 @@ export const createAuthRouter = (
     deleteObjectRelations,
     hasAnyTypeGrant,
     isTeamManager,
+    isManagerOfTeam,
+    filterTeamReadable,
+    filterTeamsVouchedByManagers,
     getResourceKinds,
     resolveResourceNames,
     searchResources,

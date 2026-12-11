@@ -1328,6 +1328,99 @@
         "type": "object"
       }
     },
+    "filterTeamReadable": {
+      "input": {
+        "properties": {
+          "objectIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "readRule": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "objectType",
+          "objectIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "readableIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "readableIds"
+        ],
+        "type": "object"
+      }
+    },
+    "filterTeamsVouchedByManagers": {
+      "input": {
+        "properties": {
+          "accessRule": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "teamIds",
+          "accessRule"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "teamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teamIds"
+        ],
+        "type": "object"
+      }
+    },
     "filterUsersByAccessRule": {
       "input": {
         "properties": {
@@ -3053,6 +3146,47 @@
         },
         "required": [
           "hasCapability"
+        ],
+        "type": "object"
+      }
+    },
+    "isManagerOfTeam": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "isManager": {
+            "type": "boolean"
+          },
+          "teamExists": {
+            "type": "boolean"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "isManager",
+          "teamExists"
         ],
         "type": "object"
       }

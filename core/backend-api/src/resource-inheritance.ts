@@ -103,7 +103,8 @@ export class ResourceInheritanceRegistry {
 
   /**
    * Subscribe to link changes (the auth backend drops the cached private-id
-   * set of the child type). Returns an unsubscribe function.
+   * set and the cached team read sets of the child type). Returns an
+   * unsubscribe function.
    */
   onLinksChanged(listener: InheritanceLinksListener): () => void {
     this.listeners.add(listener);

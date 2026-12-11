@@ -1,4 +1,9 @@
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import {
+  createRuleGatedAccessResolver,
+  notificationFollowExtensionPoint,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/notification-backend";
+import { AuthApi } from "@checkstack/auth-common";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
@@ -88,7 +93,11 @@ export default createBackendPlugin({
     // Created once in init; reused by the WS handler + heartbeat monitor.
 
     env.registerInit({
-      clients: { notification: NotificationApi, scriptPackages: ScriptPackagesApi },
+      clients: {
+        notification: NotificationApi,
+        scriptPackages: ScriptPackagesApi,
+        auth: AuthApi,
+      },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -98,13 +107,23 @@ export default createBackendPlugin({
         wsRegistry: coreServices.wsRegistry,
         secrets: coreServices.secrets,
       },
-      init: async ({ logger, database, rpc, signalService, cacheManager }) => {
+      init: async ({ logger, database, rpc, signalService, cacheManager, clients: { auth: authClient } }) => {
         // Declare the followable satellite target and the connectivity alert
         // type: notifyFollowers rejects an alert type no plugin registered, so
         // without this every connected / offline notification is dropped.
         const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
         follows.registerTarget(satelliteTarget);
         follows.registerAlertType(satelliteAlertType);
+        // Satellites carry no per-object grants: a person reads their
+        // notifications with the satellite read rule; a team channel only
+        // while a current manager of the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createRuleGatedAccessResolver({
+            targetTypeIds: [satelliteTarget.targetTypeId],
+            readRule: satelliteAccess.satellite.read,
+            authClient,
+          }),
+        );
         // ─── Automation Platform: reactive connection entity ─────────────
         // Satellite connection state is the `satellite-connection` entity
         // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and

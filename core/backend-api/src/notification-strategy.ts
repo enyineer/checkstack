@@ -464,6 +464,65 @@ export interface StrategyOAuthConfig<TConfig = unknown> {
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Team destinations (a shared room or group a team's alerts go to)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/** One pickable destination returned by {@link NotificationTeamDestination.list}. */
+export interface NotificationTeamDestinationOption<TTeamAddress> {
+  /** The address the option stands for (validated against `address`). */
+  address: TTeamAddress;
+  /** What the picker shows, e.g. "#payments-alerts" or "group:default/payments". */
+  label: string;
+  description?: string;
+}
+
+/**
+ * Team support of a strategy: a shared destination (a Slack channel webhook,
+ * a Discord channel webhook, a mailing list, a Telegram group, a Backstage
+ * group) that a team manager points the team's alerts at.
+ *
+ * The platform stores the address per team channel, verifies it with a code
+ * sent through {@link NotificationStrategy.send} before anything else is sent,
+ * and only delivers alerts the TEAM can read. The strategy itself only says
+ * what an address looks like and how `send()` receives it, so the same
+ * `send()` serves people and teams.
+ */
+export interface NotificationTeamDestination<
+  TConfig,
+  TUserConfig,
+  TTeamAddress,
+> {
+  /** Shape of a team address. Stored per channel, so it is versioned. */
+  address: Versioned<TTeamAddress>;
+  /**
+   * A short, non-secret description of the address for lists and logs
+   * ("#payments-alerts", "ops@acme.com", "hooks.slack.com/..."). Never return
+   * a credential (a full webhook URL with its token, a signing secret).
+   */
+  describe(args: { address: TTeamAddress }): string;
+  /**
+   * How `send()` receives the address: the `contact` string and, for
+   * strategies whose `send()` reads `userConfig`, the user-config value to pass.
+   */
+  toRecipient(args: { address: TTeamAddress }): {
+    contact: string;
+    userConfig: TUserConfig | undefined;
+  };
+  /**
+   * Optional picker: destinations the channel can find on its own (Slack
+   * channels, Backstage groups) matching `query`. Without it the manager types
+   * the address.
+   */
+  list?(args: {
+    strategyConfig: TConfig;
+    query: string;
+    logger: Logger;
+  }): Promise<NotificationTeamDestinationOption<TTeamAddress>[]>;
+  /** Markdown shown next to the address form (where to find the webhook URL, ...). */
+  instructions?: string;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Notification Strategy Interface
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -491,7 +550,8 @@ export interface StrategyOAuthConfig<TConfig = unknown> {
 export interface NotificationStrategy<
   TConfig = unknown,
   TUserConfig = undefined,
-  TLayoutConfig = undefined
+  TLayoutConfig = undefined,
+  TTeamAddress = undefined
 > extends RegistryDefinition<TConfig> {
   /**
    * Unique identifier within the owning plugin's namespace.
@@ -592,6 +652,13 @@ export interface NotificationStrategy<
   oauth?: StrategyOAuthConfig<TConfig>;
 
   /**
+   * Team destinations (optional): lets team managers send the alerts their
+   * team can read to a shared room or group. See
+   * {@link NotificationTeamDestination}.
+   */
+  team?: NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>;
+
+  /**
    * Markdown instructions shown when admins configure platform-wide strategy settings.
    * Displayed in the StrategyConfigCard before the configuration form.
    *
@@ -646,7 +713,7 @@ export type ErasedNotificationDigestSendContext = NotificationDigestSendContext<
  * them through the strategy's schemas before calling the typed definition.
  */
 export interface ErasedNotificationStrategy
-  extends NotificationStrategy<unknown, unknown, unknown> {
+  extends NotificationStrategy<unknown, unknown, unknown, unknown> {
   /** The typed definition this was erased from (identity lookups). */
   definition: object;
 }

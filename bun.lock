@@ -2002,6 +2002,7 @@
       "version": "1.8.18",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
@@ -2048,6 +2049,7 @@
       "name": "@checkstack/notification-frontend",
       "version": "0.10.8",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2278,6 +2280,7 @@
       "name": "@checkstack/satellite-backend",
       "version": "0.10.11",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",

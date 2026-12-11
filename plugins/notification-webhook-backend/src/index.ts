@@ -96,7 +96,7 @@ function createWebhookStrategy({
   egress = {},
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<WebhookConfig, WebhookUserConfig> {
+} = {}): NotificationStrategy<WebhookConfig, WebhookUserConfig, undefined, WebhookUserConfig> {
   return {
     id: "webhook",
     label: "Webhook",
@@ -117,6 +117,23 @@ function createWebhookStrategy({
 
     adminInstructions,
     userInstructions,
+
+    // A team can point its alerts at a shared endpoint (same fields as a
+    // person's webhook; `send` reads them from `userConfig`).
+    team: {
+      address: new Versioned({ version: 1, schema: webhookUserConfigSchemaV1 }),
+      describe: ({ address }) => {
+        // The path carries the token: show only the host.
+        try {
+          return new URL(address.url).host;
+        } catch {
+          return "(invalid URL)";
+        }
+      },
+      toRecipient: ({ address }) => ({ contact: address.url, userConfig: address }),
+      instructions:
+        "Enter the URL of the endpoint that should receive the team's alerts as JSON. A verification code is POSTed there first; read it from the request body.",
+    },
 
     async send(
       context: NotificationSendContext<WebhookConfig, WebhookUserConfig>,
