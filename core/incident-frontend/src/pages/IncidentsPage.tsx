@@ -1,6 +1,6 @@
 import { useAllIncidents } from "../use-all-incidents";
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   usePluginClient,
   accessApiRef,
@@ -153,6 +153,7 @@ const IncidentsPageContent: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   // Deleting or resolving incidents can lift a health override they forced,
   // which is healthcheck's derived data (a different plugin) - invalidate it
@@ -811,6 +812,13 @@ const IncidentsPageContent: React.FC = () => {
         onOpenChange={setEditorOpen}
         incident={editingIncident}
         onSave={() => setEditorOpen(false)}
+        // Follow-through (UX critic M16): updates are posted on the incident
+        // itself, so a new incident opens there.
+        onCreated={(created) =>
+          navigate(
+            resolveRoute(incidentRoutes.routes.detail, { incidentId: created.id }),
+          )
+        }
       />
     </PageLayout>
   );

@@ -155,7 +155,7 @@ export const IncidentEditor: React.FC<Props> = ({
   // Mutations
   const fromProblemIds = incident ? [] : (preset?.fromProblemIds ?? []);
   const createMutation = incidentClient.createIncident.useMutation({
-    toast: { ok: "Incident created", fail: "Failed to create incident" },
+    toast: { ok: "Incident reported", fail: "Failed to report incident" },
     onSuccess: (created) => {
       invalidateSystemHealth();
       // Linked problems show the incident: refresh the problems plugin too.
@@ -331,7 +331,7 @@ export const IncidentEditor: React.FC<Props> = ({
         <form onSubmit={handleSubmit}>
         <DialogHeader>
           <DialogTitle>
-            {incident ? "Edit incident" : "Create incident"}
+            {incident ? "Edit incident" : "Report incident"}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {incident
@@ -533,7 +533,7 @@ export const IncidentEditor: React.FC<Props> = ({
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving..." : incident ? "Update" : "Create"}
+            {saving ? "Saving..." : incident ? "Save changes" : "Report incident"}
           </Button>
         </DialogFooter>
         </form>

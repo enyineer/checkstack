@@ -152,7 +152,9 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      // Sticky: a long form keeps its Save/Cancel in view at the bottom of
+      // the scrolling dialog instead of below the fold (UX critic M16).
+      "sticky bottom-0 z-10 -mx-6 mt-4 flex flex-col-reverse border-t border-border bg-card px-6 pt-4 sm:flex-row sm:justify-end sm:space-x-2",
       className,
     )}
     {...props}

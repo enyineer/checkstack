@@ -263,7 +263,7 @@ const SlosPageContent: React.FC = () => {
             {canCreate && (
               <Button onClick={openCreate}>
                 <Plus className="mr-2 h-4 w-4" />
-                Create SLO
+                New SLO
               </Button>
             )}
           </div>

@@ -325,13 +325,13 @@ export default createBackendPlugin({
           }),
         );
 
-        // Register "Create maintenance" command in the command palette
+        // Register "Schedule maintenance" command in the command palette
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",
-              title: "Create maintenance",
-              subtitle: "Schedule a maintenance window",
+              title: "Schedule maintenance",
+              subtitle: "Plan a maintenance window",
               iconName: "Wrench",
               route:
                 resolveRoute(maintenanceRoutes.routes.overview) +
