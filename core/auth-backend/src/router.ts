@@ -103,6 +103,14 @@ import {
 import { consumeOneTimeId as consumeOneTimeIdRow } from "./one-time-id-store";
 import { resolvableResourceIds } from "./resource-name-scope";
 import {
+  describeSelected,
+  pickPage,
+  pickRuleId,
+  resolvePickScope,
+  type PickAction,
+  type PickPrincipal,
+} from "./pick-resources";
+import {
   createAccountSessionService,
   type AccountSessionService,
 } from "./account-sessions";
@@ -3069,6 +3077,84 @@ export const createAuthRouter = (
     }
   });
 
+  // The picker behind every `field.resource`: caller-scoped search + paging
+  // and the display of an existing selection (pick-resources.ts, tested there).
+  const pickResources = os.pickResources.handler(async ({ input, context }) => {
+    const resolver = resourceResolverRegistry?.get(input.resourceType);
+    if (!resolver) {
+      return {
+        items: [],
+        hasMore: false,
+        selected: input.selectedIds.map((id) => ({ id, name: null, accessible: false })),
+      };
+    }
+    const user = context.user;
+    const teamIds =
+      user && (user.type === "user" || user.type === "application")
+        ? await resolveUserTeamIds(user.id, user.type)
+        : [];
+    const principalFor = (action: PickAction): PickPrincipal => {
+      if (user?.type === "service") return { kind: "service" };
+      if (!user || (user.type !== "user" && user.type !== "application")) {
+        return { kind: "anonymous" };
+      }
+      return {
+        kind: "member",
+        hasGlobalRule: isRuleGranted({
+          granted: user.accessRules ?? [],
+          rule: pickRuleId({
+            resourceType: input.resourceType,
+            action,
+            readAccessRuleId: resolver.readAccessRuleId,
+          }),
+        }),
+        teamIds,
+      };
+    };
+    const scopeFor = (action: PickAction) =>
+      resolvePickScope({
+        principal: principalFor(action),
+        readScope: ({ hasGlobalAccess, userTeamIds }) =>
+          tupleStore.resolveReadScope({
+            objectType: input.resourceType,
+            userTeamIds,
+            action,
+            hasGlobalAccess,
+            loadPrivateIds: () =>
+              authCache.resolvePrivateObjectIds({
+                objectType: input.resourceType,
+                loadIds: () =>
+                  tupleStore.listPrivateObjectIds({ objectType: input.resourceType }),
+              }),
+          }),
+      });
+    try {
+      const pickScope = await scopeFor(input.action);
+      const page = await pickPage({
+        scope: pickScope,
+        query: input.query,
+        limit: input.limit,
+        offset: input.offset,
+        search: (query, limit) => resolver.search(query, limit),
+        resolveNames: (ids) => resolver.resolveNames(ids),
+      });
+      if (input.selectedIds.length === 0) return { ...page, selected: [] };
+      const readScope = input.action === "read" ? pickScope : await scopeFor("read");
+      const names = await resolver.resolveNames([...new Set(input.selectedIds)]);
+      return {
+        ...page,
+        selected: describeSelected({ ids: input.selectedIds, pickScope, readScope, names }),
+      };
+    } catch (error) {
+      logger.error(`pickResources failed for ${input.resourceType}: ${String(error)}`);
+      return {
+        items: [],
+        hasMore: false,
+        selected: input.selectedIds.map((id) => ({ id, name: null, accessible: false })),
+      };
+    }
+  });
+
   // Search for the "add a resource to this team" picker, limited to what the
   // caller may SHARE. An admin sees every match; anyone else is filtered through
   // the same share check as `canEditObjectAccess` (Owner team role, directly or
@@ -3896,6 +3982,7 @@ export const createAuthRouter = (
     getResourceKinds,
     resolveResourceNames,
     searchResources,
+    pickResources,
     searchShareableResources,
     listSubjectRelations,
     getTeamCoverage,

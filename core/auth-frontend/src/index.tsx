@@ -4,7 +4,9 @@ import {
   ApiRef,
   accessApiRef,
   createFrontendPlugin,
+  defineFieldRenderer,
   extensionScope,
+  FieldRendererSlot,
   TopBarActionsSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
@@ -40,7 +42,8 @@ import {
   profileSettingsPage,
   signInSettingsPage,
 } from "@checkstack/auth-common";
-import { PUBLIC_GATE, resolveRoute } from "@checkstack/common";
+import { BUILTIN_FIELD_KINDS, PUBLIC_GATE, resolveRoute } from "@checkstack/common";
+import { ResourceField } from "./components/ResourceField";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
 import { authTourContribution } from "@checkstack/auth-common";
@@ -331,6 +334,11 @@ export const authPlugin = createFrontendPlugin({
   },
   tour: { contribution: authTourContribution },
   extensions: [
+    // Every `field.resource(...)` field in every form renders this picker.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.resource",
+      ...defineFieldRenderer({ kind: BUILTIN_FIELD_KINDS.resource, component: ResourceField }),
+    }),
     ext.metadata(AutomationOptionsResolverSlot, {
       id: "automation-options-resolvers",
       metadata: { buildResolvers: buildAuthAutomationResolvers },

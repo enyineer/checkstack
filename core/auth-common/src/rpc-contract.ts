@@ -664,6 +664,60 @@ export const authContract = {
       }),
     ),
 
+  // The ONE picker endpoint behind every `field.resource` in a form: search
+  // the resources of a type the CALLER may use at an action (read to point at
+  // a resource, manage to change it), with paging, and resolve an existing
+  // selection (kept visible, flagged when no longer accessible).
+  pickResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search the resources of one type that the current user may pick in a form (systems, health checks, streams, ...), by name, a page at a time. Use it to find the id a config field expects. `action: \"manage\"` lists only resources the user may change. Get valid resource types from {{tool:auth.getResourceKinds}}.",
+    },
+    userType: "authenticated",
+    access: [], // caller-scoped: handler authorizes per principal - see auth-backend pick-resources.ts
+    accessNote: {
+      summary:
+        "a service sees every resource; a user or application sees the " +
+        "resources its global rule for the action covers (except private ones " +
+        "without a team role) plus those its teams hold a role on; anyone else " +
+        "sees none. A `selected` id outside that scope is returned without its " +
+        "name unless the caller may read it.",
+    },
+  })
+    .input(
+      z.object({
+        resourceType: ResourceIdSchema.describe(
+          "Resource type, from auth.getResourceKinds (e.g. catalog.system).",
+        ),
+        action: z
+          .enum(["read", "manage"])
+          .default("read")
+          .describe("read: resources the caller may view; manage: may change."),
+        query: z.string().max(200).default("").describe("Name fragment to search for."),
+        limit: z.number().int().min(1).max(50).default(20).describe("Page size."),
+        offset: z.number().int().min(0).max(1000).default(0).describe("Results to skip."),
+        selectedIds: z
+          .array(ResourceIdSchema)
+          .max(100)
+          .default([])
+          .describe("Ids already selected in the form, to resolve for display."),
+      }),
+    )
+    .output(
+      z.object({
+        items: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
+        hasMore: z.boolean(),
+        selected: z.array(
+          z.object({
+            id: ResourceIdSchema,
+            name: z.string().nullable().describe("Null when the caller may not read it."),
+            accessible: z.boolean().describe("The caller may pick it at this action."),
+          }),
+        ),
+      }),
+    ),
+
   // Like searchResources, but for a caller who is not a platform admin: only the
   // resources the caller may SHARE with other teams (an Owner team role, or the
   // type's global manage rule). Backs the "add a system to this team" picker for
