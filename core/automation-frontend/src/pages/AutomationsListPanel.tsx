@@ -253,7 +253,8 @@ const AutomationListContent: React.FC = () => {
     {
       id: "status",
       header: "",
-      headClassName: "w-8",
+      // Fits the on/off switch plus the left accent padding.
+      headClassName: "w-20",
       cellClassName: "relative pl-4",
       cell: (automation) => (
         <>
@@ -310,6 +311,7 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "triggers",
+      headClassName: "w-56",
       header: "Triggers",
       cell: (automation) => (
         <div className="flex flex-wrap gap-1">
@@ -336,6 +338,7 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "lastRun",
+      headClassName: "w-44",
       header: "Last run",
       sortValue: (automation) =>
         automation.lastRun ? new Date(automation.lastRun.startedAt).getTime() : 0,
@@ -343,6 +346,7 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "mode",
+      headClassName: "w-24",
       header: "Mode",
       sortValue: (automation) => automation.definition.mode,
       cell: (automation) => (
@@ -353,6 +357,7 @@ const AutomationListContent: React.FC = () => {
     },
     {
       id: "updated",
+      headClassName: "w-36",
       header: "Updated",
       sortValue: (automation) => new Date(automation.updatedAt).getTime(),
       cell: (automation) => (
@@ -599,6 +604,10 @@ const AutomationListContent: React.FC = () => {
                       // bg-card surface would create a panel-in-panel; the
                       // enclosing Card already provides the opaque background.
                       surface={false}
+                      // One table per group: a fixed layout keeps the columns
+                      // aligned across groups instead of sizing to each
+                      // group's own contents.
+                      fixedLayout
                       onRowClick={(automation) =>
                         navigate(
                           resolveRoute(automationRoutes.routes.edit, {

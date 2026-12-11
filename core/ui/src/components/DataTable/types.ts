@@ -139,6 +139,12 @@ export interface DataTableProps<TData> {
    * `true` - this is the readable, non-transparent panel look.
    */
   surface?: boolean;
+  /**
+   * Use a fixed table layout: column widths come from each column's
+   * `headClassName` (e.g. `w-40`) instead of the cell contents. Set it when
+   * several tables are stacked (one per group) so their columns line up.
+   */
+  fixedLayout?: boolean;
   /** Extra class names for the outer wrapper. */
   className?: string;
 }

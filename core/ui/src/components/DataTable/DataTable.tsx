@@ -68,6 +68,7 @@ export function DataTable<TData>({
   emptyState,
   noResultsState,
   surface = true,
+  fixedLayout = false,
   className,
 }: DataTableProps<TData>): React.ReactElement {
   const [sorting, setSorting] = React.useState<SortingState>(
@@ -294,7 +295,7 @@ export function DataTable<TData>({
                 "overflow-hidden rounded-lg border border-border bg-card",
             )}
           >
-            <Table>
+            <Table className={cn(fixedLayout && "table-fixed")}>
               <TableHeader>{headerRow}</TableHeader>
               <TableBody>{bodyRows}</TableBody>
             </Table>
