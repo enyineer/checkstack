@@ -31,3 +31,7 @@ backups/
 
 # checkstack-dev's embedded database and plugin-pack output (per plugin package)
 .checkstack/
+
+# Local dev tooling, never committed
+.claude/launch.json
+.email-preview/
