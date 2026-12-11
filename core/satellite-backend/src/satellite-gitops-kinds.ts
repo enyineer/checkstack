@@ -2,6 +2,7 @@ import type { z } from "zod";
 import {
   CreateSatelliteSchema,
   satelliteAccess,
+  satelliteContract,
 } from "@checkstack/satellite-common";
 import {
   CHECKSTACK_API_VERSION,
@@ -128,6 +129,8 @@ export function buildSatelliteKind(
       return { entityId: created.satellite.id };
     },
 
+    // The API delete (its declared effects run for the API path too).
+    deleteProcedure: satelliteContract.deleteSatellite,
     delete: async ({
       entityId,
       context,

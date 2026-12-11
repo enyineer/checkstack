@@ -25,6 +25,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import * as schema from "../schema";
 import { createEntityKindRegistry } from "../kind-registry";
+import { testDeleteProcedure } from "../test-delete-procedure";
 import { createDefaultProviderTypeRegistry } from "../provider-types";
 import { createGitOpsRouter } from "../router";
 import { reconcileProvider } from "./reconciler";
@@ -70,6 +71,7 @@ function buildWorld() {
       created.push(id);
       return { entityId: id };
     },
+    deleteProcedure: testDeleteProcedure(),
     delete: async ({ entityId }) => {
       if (entityId) {
         objects.delete(entityId);

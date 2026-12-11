@@ -11,6 +11,7 @@ import {
   sloObjectiveForm,
   sloObjectiveFormSchema,
   sloAccess,
+  sloContract,
 } from "@checkstack/slo-common";
 import type { SloObjectiveWrites } from "./objective-writes";
 import { sloKindDocs } from "./slo-gitops-docs";
@@ -136,6 +137,8 @@ export function buildSloKind(
       return { entityId: created.id };
     },
 
+    // The API delete: its declared `deletes` releases the SLO's team grants.
+    deleteProcedure: sloContract.deleteObjective,
     delete: async ({
       entityId,
       context,

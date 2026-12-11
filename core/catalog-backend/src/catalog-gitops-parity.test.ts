@@ -314,8 +314,21 @@ function createWorld() {
     logger,
     catalogWrites: writes,
   });
-  const rpcContext = () =>
-    createMockRpcContext({
+  // Team grants released after a delete: by the RPC middleware (the
+  // procedure's declared `deletes`) and by the GitOps kind registry.
+  const grantReleaser = {
+    deleteObjectRelations: async ({
+      objectType,
+      objectId,
+    }: {
+      objectType: string;
+      objectId: string;
+    }) => {
+      log.push(`grants.release:${objectType}:${objectId}`);
+    },
+  };
+  const rpcContext = () => {
+    const base = createMockRpcContext({
       user: {
         type: "user" as const,
         id: "admin",
@@ -324,9 +337,15 @@ function createWorld() {
       },
       emitHook,
     });
+    return {
+      ...base,
+      auth: { ...base.auth, deleteObjectRelations: grantReleaser.deleteObjectRelations },
+    };
+  };
 
   // GitOps path: the real kind registry, with the catalog kinds registered.
   const kindRegistry = createEntityKindRegistry();
+  kindRegistry.bindGrantReleaser(grantReleaser);
   registerCatalogGitOpsKinds({
     kindRegistry,
     getWrites: () => writes,
@@ -517,6 +536,8 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
       "cache.topology",
       "cache.contacts:sys-1",
       "signal:catalog.changed:system:deleted:sys-1",
+      // N4: the declared `deletes` releases the team grants on both paths.
+      "grants.release:catalog.system:sys-1",
     ]);
   });
 
@@ -603,6 +624,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
       "notification.remove:catalog.group:$ID",
       "cache.topology",
       "signal:catalog.changed:group:deleted:$ID",
+      "grants.release:catalog.group:$ID",
     ]);
   });
 
@@ -645,6 +667,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     expect(gitDelete).toEqual([
       "hook:catalog.environment.removed:env-1",
       "signal:catalog.changed:environment:deleted:env-1",
+      "grants.release:catalog.environment:env-1",
     ]);
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
+import { testDeleteProcedure } from "../test-delete-procedure";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { createEntityKindRegistry } from "../kind-registry";
 import { validateManifest } from "./validate-manifest";
@@ -56,6 +57,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
       specSchema: z.object({}),
       reconcile: noop,
       delete: async () => {},
+      deleteProcedure: testDeleteProcedure(),
       docs: {
         ...widgetDocs,
         examples: [
@@ -81,6 +83,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
       }),
       reconcile: noop,
       delete: async () => {},
+      deleteProcedure: testDeleteProcedure(),
       validate: ({ entity }) =>
         entity.spec?.size === 13
           ? [{ path: "size", message: "Unlucky size.", fix: "Pick another." }]
@@ -297,6 +300,7 @@ describe("runKindValidation", () => {
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "x" }),
       delete: async () => {},
+      deleteProcedure: testDeleteProcedure(),
       validate: () => {
         throw new Error("exploded");
       },
@@ -377,6 +381,7 @@ describe("validateManifest completeness and lines", () => {
       }),
       reconcile: async () => ({ entityId: "x" }),
       delete: async () => {},
+      deleteProcedure: testDeleteProcedure(),
       validate: ({ entity }) =>
         entity.spec?.strategy === "nope"
           ? [{ path: "strategy", message: 'Unknown strategy "nope".', fix: "Use a listed strategy." }]

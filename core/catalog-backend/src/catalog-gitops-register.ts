@@ -1,4 +1,5 @@
 import type { EntityKindRegistry } from "@checkstack/gitops-common";
+import { catalogContract } from "@checkstack/catalog-common";
 import {
   environmentKindStatic,
   groupKindStatic,
@@ -81,6 +82,8 @@ export function registerCatalogGitOpsKinds({
       );
       return { entityId: system.id };
     },
+    // The API delete: its declared `deletes` releases the system's grants.
+    deleteProcedure: catalogContract.deleteSystem,
     delete: async ({ entityId, context }) => {
       if (!entityId) return;
       await getWrites().deleteSystem({ id: entityId });
@@ -160,6 +163,7 @@ export function registerCatalogGitOpsKinds({
       );
       return { entityId: group.id };
     },
+    deleteProcedure: catalogContract.deleteGroup,
     delete: async ({ entityId, context }) => {
       if (!entityId) return;
       await getWrites().deleteGroup({ id: entityId });
@@ -197,6 +201,7 @@ export function registerCatalogGitOpsKinds({
       );
       return { entityId: environment.id };
     },
+    deleteProcedure: catalogContract.deleteEnvironment,
     delete: async ({ entityId, context }) => {
       if (!entityId) return;
       // Emits the environment-deleted hook, like the admin API.
