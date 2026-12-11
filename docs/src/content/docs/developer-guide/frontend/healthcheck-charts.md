@@ -33,7 +33,6 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 | `HeartbeatStrip` | A per-bucket status history strip; status is encoded as tick height (boolean up/down). |
 | `CategoryRibbon` | A categorical history strip - a changed value shows in the warn tone. |
 | `DistributionBar` | A horizontal stacked distribution with a legend (`showLegend={false}` gives the bare bar used by collapsed tiles). Shares use `formatShare`: a non-zero share is never "0%" (it reads "<0.1%"). |
-| `RequestWaterfall` | Per-phase request timings (DNS, connect, TLS, ...). |
 | `StatTile` | A metric tile: label, value, delta chip, sparkline/ribbon footer, click-to-expand disclosure. |
 | `ChartCard` | Flat card chrome with a number-led header (`chartCardChromeClass()` returns the same skin as a class string). |
 | `ChartTooltip` | The single shared chart tooltip. |
