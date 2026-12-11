@@ -81,7 +81,7 @@ import { EditorSection, SectionIndex, useActiveSection } from "../components/edi
 import { SaveFooter } from "../components/editor/SaveFooter";
 import {
   DockedTestPanel,
-  TEST_DRAWER_HEIGHT,
+  useTestDrawerSize,
   TestDrawer,
   TestPanel,
   useCodeEditorFocused,
@@ -347,6 +347,8 @@ const HealthCheckEditorPageContent = () => {
     [],
   );
   const docked = useDockedTestPanel();
+  const drawerSize = useTestDrawerSize();
+  const drawerReserve = drawerOpen && !docked ? `${drawerSize.height}px` : undefined;
   const editorParts = useEditorParts();
 
   // A prefilled system gets its name once the systems list is in.
@@ -1094,7 +1096,7 @@ const HealthCheckEditorPageContent = () => {
         </div>
       }
     >
-      <div className="space-y-4" style={drawerOpen && !docked ? { paddingBottom: TEST_DRAWER_HEIGHT } : undefined}>
+      <div className="space-y-4" style={drawerReserve ? { paddingBottom: drawerReserve } : undefined}>
         {isLocked && provenance && <GitOpsLockBanner provenance={provenance} />}
         {systemManagerOnly && (
           <Alert variant="info">
@@ -1441,7 +1443,7 @@ const HealthCheckEditorPageContent = () => {
                 onSave={() => void save()}
                 onDiscard={() => void discard()}
                 onJump={jumpTo}
-                {...(drawerOpen && !docked ? { bottomOffset: TEST_DRAWER_HEIGHT } : {})}
+                {...(drawerReserve ? { bottomOffset: drawerReserve, compact: true } : {})}
                 {...(docked
                   ? {}
                   : {
@@ -1464,7 +1466,7 @@ const HealthCheckEditorPageContent = () => {
       </div>
 
       {!docked && typePicked && (
-        <TestDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+        <TestDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} size={drawerSize}>
           {testPanel}
         </TestDrawer>
       )}

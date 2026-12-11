@@ -1,9 +1,6 @@
 import React from "react";
 import type { ResultEnvelope } from "@checkstack/common";
 import {
-  Alert,
-  AlertContent,
-  AlertDescription,
   Button,
   cn,
   ResultViewer,
@@ -16,8 +13,16 @@ import {
   type RenderResultCustomView,
   type ResultPick,
 } from "@checkstack/ui";
-import { FlaskConical, Info, X } from "lucide-react";
+import { FlaskConical, Info, Maximize2, Minimize2, X } from "lucide-react";
 import { describeTestedFrom, dockedPanelMaxHeight, type TestContext } from "./test-panel.logic";
+import {
+  MIN_DRAWER_PX,
+  clampDrawerHeight,
+  defaultDrawerHeight,
+  heightFromKey,
+  heightFromPointer,
+  maxDrawerHeight,
+} from "./test-drawer.logic";
 
 const NONE = "__none__";
 const LOCAL = "__local__";
@@ -110,11 +115,22 @@ export function TestPanel({
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
+  const runButton = (
+    <Button
+      onClick={onRun}
+      disabled={!canRun || running}
+      title={disabledReason ?? "Ctrl or Cmd + Enter. Nothing is saved."}
+      className={inDrawer ? "h-8" : undefined}
+    >
+      <FlaskConical className="mr-2 h-4 w-4" aria-hidden />
+      {running ? "Testing..." : "Test now"}
+    </Button>
+  );
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className={cn("flex h-full min-h-0 flex-col", inDrawer ? "gap-2" : "gap-3")}>
       <div className="shrink-0 space-y-2">
         {!inDrawer && <h2 className="text-sm font-semibold">Test</h2>}
-        <div className={cn("grid grid-cols-1 gap-2", inDrawer && "sm:grid-cols-3")}>
+        <div className={cn("grid grid-cols-1 gap-2", inDrawer && "sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center")}>
           <Select
             value={context.systemId ?? NONE}
             onValueChange={(value) =>
@@ -172,14 +188,14 @@ export function TestPanel({
               ))}
             </SelectContent>
           </Select>
+          {inDrawer && runButton}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={onRun} disabled={!canRun || running} title={disabledReason}>
-            <FlaskConical className="mr-2 h-4 w-4" aria-hidden />
-            {running ? "Testing..." : "Test now"}
-          </Button>
-          <span className="text-xs text-muted-foreground">Ctrl or Cmd + Enter. Nothing is saved.</span>
-        </div>
+        {!inDrawer && (
+          <div className="flex flex-wrap items-center gap-2">
+            {runButton}
+            <span className="text-xs text-muted-foreground">Ctrl or Cmd + Enter. Nothing is saved.</span>
+          </div>
+        )}
         {!canRun && disabledReason && <p className="text-xs text-muted-foreground">{disabledReason}</p>}
       </div>
 
@@ -195,22 +211,26 @@ export function TestPanel({
         </div>
       )}
       {result && !hintDismissed && (
-        <Alert variant="info" className="shrink-0">
-          <Info className="h-4 w-4" aria-hidden />
-          <AlertContent>
-            <AlertDescription>
-              Rules are graded live against this sample. It is a hint, not a schema: later runs can return other
-              values. Pick a value to add a rule.
-            </AlertDescription>
-          </AlertContent>
-          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Dismiss hint" onClick={dismissHint}>
-            <X className="h-3.5 w-3.5" aria-hidden />
-          </Button>
-        </Alert>
+        // One line, shown until dismissed: a full alert box took the room the
+        // result needs at laptop heights (final UX critique H4).
+        <p className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 truncate" title="Rules are graded live against this sample. It is a hint, not a schema: later runs can return other values.">
+            Pick a value to add a rule. Rules are graded live against this sample.
+          </span>
+          <button
+            type="button"
+            className="shrink-0 rounded-sm p-0.5 hover:bg-hover"
+            aria-label="Dismiss hint"
+            onClick={dismissHint}
+          >
+            <X className="h-3 w-3" aria-hidden />
+          </button>
+        </p>
       )}
       {/* A reserved line, so a pick's feedback never shifts the result below. */}
       {result && (
-        <div className="flex min-h-6 shrink-0 items-center gap-2 text-xs text-muted-foreground" role="status">
+        <div className={cn("flex shrink-0 items-center gap-2 text-xs text-muted-foreground", inDrawer ? "min-h-4" : "min-h-6")} role="status">
           {pickMessage && <span className="min-w-0 truncate">{pickMessage}</span>}
           {pickMessage && onShowRule && (
             <button
@@ -349,35 +369,118 @@ export function useCodeEditorFocused(): boolean {
   return focused;
 }
 
-/** Height of the open test drawer; the page reserves it below its content. */
-export const TEST_DRAWER_HEIGHT = "45vh";
+/**
+ * The open test drawer's height (px): resizable, 40% of the viewport by
+ * default, with a maximise toggle. The page reserves the same height below its
+ * content and lifts its save footer above it.
+ */
+export function useTestDrawerSize(): {
+  height: number;
+  maximised: boolean;
+  setHeight: (height: number) => void;
+  toggleMaximised: () => void;
+  viewportHeight: number;
+} {
+  const viewportHeight = React.useSyncExternalStore(
+    (onChange) => {
+      if (globalThis.window === undefined) return () => {};
+      globalThis.addEventListener("resize", onChange);
+      return () => globalThis.removeEventListener("resize", onChange);
+    },
+    () => (globalThis.window === undefined ? 900 : globalThis.innerHeight),
+    () => 900,
+  );
+  const [requested, setRequested] = React.useState<number>();
+  const [maximised, setMaximised] = React.useState(false);
+  const height = maximised
+    ? maxDrawerHeight({ viewportHeight })
+    : requested === undefined
+      ? defaultDrawerHeight({ viewportHeight })
+      : clampDrawerHeight({ requested, viewportHeight });
+  const setHeight = React.useCallback((next: number) => {
+    setMaximised(false);
+    setRequested(next);
+  }, []);
+  const toggleMaximised = React.useCallback(() => setMaximised((value) => !value), []);
+  return { height, maximised, setHeight, toggleMaximised, viewportHeight };
+}
 
 /**
  * The test panel below 1536px: a NON-modal drawer along the bottom, so the
  * editor stays usable and a picked rule can be seen landing. Its toggle
- * lives in the sticky save footer.
+ * lives in the sticky save footer. Drag (or arrow-key) its top edge to
+ * resize it; maximise it to read a long result.
  */
 export function TestDrawer({
   open,
   onClose,
+  size,
   children,
 }: {
   open: boolean;
   onClose: () => void;
+  size: ReturnType<typeof useTestDrawerSize>;
   children: React.ReactNode;
 }): React.ReactElement | null {
+  const { height, maximised, setHeight, toggleMaximised, viewportHeight } = size;
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const move = (moveEvent: PointerEvent) =>
+      setHeight(heightFromPointer({ pointerY: moveEvent.clientY, viewportHeight }));
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  };
   if (!open) return null;
   return (
     <section
       aria-label="Test"
-      style={{ height: TEST_DRAWER_HEIGHT }}
-      className="fixed inset-x-0 bottom-0 z-30 flex flex-col border-t border-border bg-card px-4 pb-3 pt-2"
+      style={{ height }}
+      className="fixed inset-x-0 bottom-0 z-30 flex flex-col border-t border-border bg-card px-4 pb-3"
     >
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize the test panel"
+        aria-valuemin={MIN_DRAWER_PX}
+        aria-valuemax={maxDrawerHeight({ viewportHeight })}
+        aria-valuenow={height}
+        tabIndex={0}
+        onPointerDown={startDrag}
+        onKeyDown={(event) => {
+          const next = heightFromKey({ key: event.key, height, viewportHeight });
+          if (next === undefined) return;
+          event.preventDefault();
+          setHeight(next);
+        }}
+        className="group -mx-4 flex h-3 shrink-0 cursor-row-resize items-center justify-center focus-visible:outline-none"
+      >
+        <span className="h-1 w-10 rounded-full bg-border group-hover:bg-muted-foreground group-focus-visible:bg-ring" aria-hidden />
+      </div>
       <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
         <h2 className="text-sm font-semibold">Test</h2>
-        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Close the test panel" onClick={onClose}>
-          <X className="h-4 w-4" aria-hidden />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            aria-label={maximised ? "Restore the test panel size" : "Maximise the test panel"}
+            aria-pressed={maximised}
+            onClick={toggleMaximised}
+          >
+            {maximised ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
+          </Button>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Close the test panel" onClick={onClose}>
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </div>
       </div>
       <div className="min-h-0 flex-1">{children}</div>
     </section>

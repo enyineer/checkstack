@@ -82,7 +82,7 @@ export function CheckStatusPanel({
           {matrixQuery.isLoading ? (
             <Skeleton className="h-16" />
           ) : (
-            <ul className="divide-y divide-border rounded-md border border-border bg-card">
+            <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card" aria-label="Status per system">
               {rows.map((row) => (
                 <li key={row.systemId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                   <StatusBadge status={row.kind} size="sm" />
