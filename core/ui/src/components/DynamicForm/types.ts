@@ -281,6 +281,8 @@ export interface DynamicFormProps {
    * stay invalid. Drives both the validity boolean and the inline errors.
    */
   keepExistingSecretFields?: string[];
+  /** Prefix of field DOM ids. Set it when a page shows several forms. */
+  idPrefix?: string;
 }
 
 /** Props for the FormField component */

@@ -190,6 +190,13 @@ describe("field.duration", () => {
     expect(retention.safeParse(30).success).toBe(true);
   });
 
+  it("keeps a whole-unit field whole with integer", () => {
+    const days = field.duration({ storedAs: "d", min: "1d", max: "90d", integer: true });
+    expect(days.safeParse(7).success).toBe(true);
+    expect(days.safeParse(1.5).success).toBe(false);
+    expect(field.duration({ storedAs: "d" }).safeParse(1.5).success).toBe(true);
+  });
+
   it("stores the single-unit object form without changing stored data", () => {
     const dwell = field.duration({ storedAs: "object", min: "1m" });
     expect(dwell.safeParse({ minutes: 5 }).success).toBe(true);
@@ -263,8 +270,20 @@ describe("registryConfig", () => {
     });
   });
 
+  it("names the part through a sibling key for configs inside array items", () => {
+    const block = z.object({
+      type: z.string(),
+      config: registryConfig({ registry: providers, typeKey: "type" }),
+    });
+    expect(getRegistryConfigHint(block.shape.config)).toEqual({
+      registry: "test.providers",
+      typeKey: "type",
+      mode: "replace",
+    });
+  });
+
   it("requires a way to find the part", () => {
-    expect(() => registryConfig({ registry: providers })).toThrow(/typeField or objectIdField/);
+    expect(() => registryConfig({ registry: providers })).toThrow(/typeField, objectIdField or typeKey/);
   });
 });
 

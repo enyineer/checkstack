@@ -6,7 +6,6 @@ import {
   Card,
   Input,
   Label,
-  Textarea,
   Toggle,
   Badge,
   LoadingSpinner,
@@ -21,9 +20,14 @@ import {
   QueryErrorState,
   useConfirm,
   SystemMultiSelect,
-  Checkbox,
-  cn,
+  SchemaForm,
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  parseServerValidationData,
+  validateAgainstJsonSchema,
   formatDateTime,
+  type JsonSchema,
 } from "@checkstack/ui";
 import {
   ArrowUp,
@@ -36,8 +40,6 @@ import {
   EyeOff,
   Globe,
   Copy,
-  ChevronDown,
-  ChevronRight,
 } from "lucide-react";
 import {
   usePluginClient,
@@ -52,18 +54,15 @@ import {
   StatusPageApi,
   statusPageRoutes,
   statusPublicRoutes,
-  BUILTIN_WIDGET_IDS,
   StatusWidgetRendererSlot,
-  DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA,
-  EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX,
   SUBSCRIPTION_CATEGORY_LABELS,
   type StatusPageBlock,
   type StatusPageVisibility,
   type StatusPageSubscriber,
   type CustomDomainInfo,
-  type StatusPageScopeGroup,
-  type StatusPageScopeSystem,
+  type WidgetTypeDescriptor,
   statusPageResourceTypes,
+  subscriberRateLimitForm,
 } from "@checkstack/status-page-common";
 import {
   MissingAccessNotice,
@@ -74,589 +73,8 @@ import { BlockRenderer, useStatusWidgetRenderers } from "../renderers";
 import { useStatusPageScopeOptions } from "../scope/useStatusPageScopeOptions";
 import { useManageableScopeSystems } from "../scope/useManageableScopeSystems";
 import { selectedSystemIds } from "../scope/selected-systems.logic";
-
-/** Minimal default config per widget type (matches the config schemas). */
-function defaultConfig(type: string): unknown {
-  switch (type) {
-    case BUILTIN_WIDGET_IDS.banner: {
-      return { systemIds: [] };
-    }
-    case BUILTIN_WIDGET_IDS.systemHealth: {
-      return { items: [], showUptime: false };
-    }
-    case BUILTIN_WIDGET_IDS.groupStatus: {
-      return { groupId: "", collapseWhenHealthy: false };
-    }
-    case BUILTIN_WIDGET_IDS.uptime: {
-      return { systemId: "", days: 90 };
-    }
-    case BUILTIN_WIDGET_IDS.incidents:
-    case BUILTIN_WIDGET_IDS.maintenance: {
-      return {
-        systemIds: [],
-        groupIds: [],
-        excludedSystemIds: [],
-        limit: 5,
-        showUpdates: true,
-        maxUpdates: 3,
-        includePast: false,
-        pastMaxAgeDays: 7,
-      };
-    }
-    case BUILTIN_WIDGET_IDS.text: {
-      return { markdown: "" };
-    }
-    case BUILTIN_WIDGET_IDS.heading: {
-      return { text: "", level: 2 };
-    }
-    case BUILTIN_WIDGET_IDS.links: {
-      return { links: [] };
-    }
-    case BUILTIN_WIDGET_IDS.image: {
-      return { url: "" };
-    }
-    default: {
-      return {};
-    }
-  }
-}
-
-type SystemOption = StatusPageScopeSystem;
-type GroupOption = StatusPageScopeGroup;
-
-/** Inline editor for a list of labelled links (the links widget config). */
-const LinksConfigEditor: React.FC<{
-  links: Array<{ label: string; url: string }>;
-  onChange: (links: Array<{ label: string; url: string }>) => void;
-}> = ({ links, onChange }) => {
-  const [label, setLabel] = useState("");
-  const [url, setUrl] = useState("");
-  return (
-    <div className="space-y-2">
-      {links.length > 0 && (
-        <ul className="space-y-1">
-          {links.map((l, i) => (
-            <li
-              key={i}
-              className="flex items-center justify-between gap-2 text-sm"
-            >
-              <span className="min-w-0 truncate">
-                {l.label} <span className="text-muted-foreground">{l.url}</span>
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onChange(links.filter((_, j) => j !== i))}
-                aria-label="Remove link"
-              >
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex gap-2">
-        <Input
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          placeholder="Label"
-        />
-        <Input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://…"
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!label.trim() || !url.trim()}
-          onClick={() => {
-            onChange([...links, { label: label.trim(), url: url.trim() }]);
-            setLabel("");
-            setUrl("");
-          }}
-        >
-          Add
-        </Button>
-      </div>
-    </div>
-  );
-};
-
-const clamp = (n: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, n));
-
-/** Shared config controls for the event-feed widgets (incidents, maintenance). */
-const EventFeedControls: React.FC<{
-  config: Record<string, unknown>;
-  set: (patch: Record<string, unknown>) => void;
-}> = ({ config, set }) => {
-  const showUpdates = config.showUpdates !== false;
-  const includePast = Boolean(config.includePast);
-  return (
-    <div className="space-y-2.5 border-t pt-3">
-      <label className="flex items-center justify-between gap-2 text-sm">
-        <span>Show updates</span>
-        <Toggle
-          checked={showUpdates}
-          onCheckedChange={(v) => set({ showUpdates: v })}
-        />
-      </label>
-      {showUpdates && (
-        <div className="flex items-center justify-between gap-2">
-          <Label
-            htmlFor="event-feed-max-updates"
-            className="text-xs text-muted-foreground"
-          >
-            Max updates per item
-          </Label>
-          <Input
-            id="event-feed-max-updates"
-            type="number"
-            className="h-8 w-20"
-            value={Number(config.maxUpdates ?? 3)}
-            onChange={(e) =>
-              set({ maxUpdates: clamp(Number(e.target.value) || 3, 1, 10) })
-            }
-          />
-        </div>
-      )}
-      <label className="flex items-center justify-between gap-2 text-sm">
-        <span>Show recently resolved / completed</span>
-        <Toggle
-          checked={includePast}
-          onCheckedChange={(v) => set({ includePast: v })}
-        />
-      </label>
-      {includePast && (
-        <div className="flex items-center justify-between gap-2">
-          <Label
-            htmlFor="event-feed-past-max-age"
-            className="text-xs text-muted-foreground"
-          >
-            Max age (days)
-          </Label>
-          <Input
-            id="event-feed-past-max-age"
-            type="number"
-            className="h-8 w-20"
-            value={Number(config.pastMaxAgeDays ?? 7)}
-            onChange={(e) =>
-              set({ pastMaxAgeDays: clamp(Number(e.target.value) || 7, 1, 90) })
-            }
-          />
-        </div>
-      )}
-    </div>
-  );
-};
-
-/**
- * Nested tri-state scope picker for the event-feed widgets. The stored config is
- * `{ systemIds, groupIds, excludedSystemIds }`; the resolved scope is
- * `(systemIds ∪ members(groupIds)) − excludedSystemIds`, computed on the backend
- * at read time. A group toggles all its members; a member added to the group
- * later is included automatically (nothing to re-save). Individual members can
- * be excluded from a selected group, or added standalone without their group.
- */
-const EventFeedScopePicker: React.FC<{
-  systems: SystemOption[];
-  groups: GroupOption[];
-  config: Record<string, unknown>;
-  set: (patch: Record<string, unknown>) => void;
-}> = ({ systems, groups, config, set }) => {
-  const systemIds = (config.systemIds as string[]) ?? [];
-  const groupIds = (config.groupIds as string[]) ?? [];
-  const excludedSystemIds = (config.excludedSystemIds as string[]) ?? [];
-  const systemLabels = (config.systemLabels as Record<string, string>) ?? {};
-  const systemIdSet = new Set(systemIds);
-  const groupIdSet = new Set(groupIds);
-  const excludedSet = new Set(excludedSystemIds);
-  const systemName = new Map(systems.map((s) => [s.id, s.name]));
-  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
-
-  const setLabel = (id: string, value: string) => {
-    const next = { ...systemLabels };
-    const v = value.trim();
-    if (v) next[id] = v;
-    else delete next[id];
-    set({ systemLabels: next });
-  };
-
-  const memberOfSelectedGroup = (id: string) =>
-    groups.some((g) => groupIdSet.has(g.id) && g.systemIds.includes(id));
-  const isIncluded = (id: string) =>
-    systemIdSet.has(id) || (memberOfSelectedGroup(id) && !excludedSet.has(id));
-
-  const toggleGroup = (group: GroupOption, on: boolean) => {
-    const nextGroups = on
-      ? [...new Set([...groupIds, group.id])]
-      : groupIds.filter((g) => g !== group.id);
-    // Turning a group on re-includes its members (clear any stale exclusions);
-    // turning it off clears exclusions too so a later re-add starts clean.
-    const nextExcluded = excludedSystemIds.filter(
-      (id) => !group.systemIds.includes(id),
-    );
-    set({ groupIds: nextGroups, excludedSystemIds: nextExcluded });
-  };
-
-  const toggleSystem = (id: string, on: boolean) => {
-    const memberSelected = memberOfSelectedGroup(id);
-    if (on) {
-      set({
-        // Re-include: drop any exclusion; only add to explicit picks when not
-        // already covered by a selected group.
-        excludedSystemIds: excludedSystemIds.filter((x) => x !== id),
-        systemIds: memberSelected
-          ? systemIds
-          : [...new Set([...systemIds, id])],
-      });
-      return;
-    }
-    set({
-      systemIds: systemIds.filter((s) => s !== id),
-      // Exclude a group-provided member; a standalone pick just drops out above.
-      excludedSystemIds:
-        memberSelected && !excludedSet.has(id)
-          ? [...excludedSystemIds, id]
-          : excludedSystemIds,
-    });
-  };
-
-  const groupedSystemIds = new Set(groups.flatMap((g) => g.systemIds));
-  const ungrouped = systems.filter((s) => !groupedSystemIds.has(s.id));
-  // Systems currently in scope: the only ones for which a public label matters.
-  const includedSystems = systems.filter((s) => isIncluded(s.id));
-
-  const Row: React.FC<{ id: string; name: string; indent?: boolean }> = ({
-    id,
-    name,
-    indent,
-  }) => (
-    <label
-      className={cn(
-        "flex cursor-pointer items-center gap-2 py-1 text-sm",
-        indent && "pl-6",
-      )}
-    >
-      <Checkbox
-        checked={isIncluded(id)}
-        onCheckedChange={(v) => toggleSystem(id, v)}
-      />
-      <span className="min-w-0 truncate">{name}</span>
-    </label>
-  );
-
-  return (
-    <div className="space-y-2">
-      <div className="space-y-2 rounded-md border border-border p-2">
-        {groups.length === 0 && systems.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No systems or groups available.
-          </p>
-        )}
-        {groups.map((group) => {
-          const open = openGroups.has(group.id);
-          const on = groupIdSet.has(group.id);
-          const excludedCount = group.systemIds.filter((id) =>
-            excludedSet.has(id),
-          ).length;
-          return (
-            <div key={group.id}>
-              <div className="flex items-center gap-2 py-1 text-sm">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenGroups((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(group.id)) next.delete(group.id);
-                      else next.add(group.id);
-                      return next;
-                    })
-                  }
-                  aria-label={open ? "Collapse group" : "Expand group"}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  {open ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
-                <label className="flex flex-1 cursor-pointer items-center gap-2">
-                  <Checkbox
-                    checked={on}
-                    onCheckedChange={(v) => toggleGroup(group, v)}
-                  />
-                  <span className="min-w-0 truncate font-medium">
-                    {group.name}
-                  </span>
-                </label>
-                {on && excludedCount > 0 && (
-                  <Badge variant="secondary" className="text-[10px]">
-                    {excludedCount} excluded
-                  </Badge>
-                )}
-              </div>
-              {open && (
-                <div className="border-l border-border/60 pl-2">
-                  {group.systemIds.filter((id) => systemName.has(id)).length ===
-                  0 ? (
-                    <p className="pl-6 py-1 text-xs text-muted-foreground">
-                      No systems in this group.
-                    </p>
-                  ) : (
-                    group.systemIds
-                      .filter((id) => systemName.has(id))
-                      .map((id) => (
-                      <Row
-                        key={id}
-                        id={id}
-                        name={systemName.get(id) ?? id}
-                        indent
-                      />
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {ungrouped.length > 0 && (
-          <div className="border-t border-border/60 pt-1">
-            {ungrouped.map((s) => (
-              <Row key={s.id} id={s.id} name={s.name} />
-            ))}
-          </div>
-        )}
-      </div>
-      {includedSystems.length > 0 && (
-        <div className="space-y-1 rounded-md border border-border p-2">
-          <p className="text-xs font-medium text-muted-foreground">
-            Public labels (optional)
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            Shown publicly instead of the system name (incl. on the detail
-            page). Leave empty to use the catalog name.
-          </p>
-          {includedSystems.map((s) => (
-            <div key={s.id} className="flex items-center gap-2">
-              <span className="w-1/3 min-w-0 truncate text-xs text-muted-foreground">
-                {s.name}
-              </span>
-              <Input
-                value={systemLabels[s.id] ?? ""}
-                onChange={(e) => setLabel(s.id, e.target.value)}
-                placeholder={s.name}
-                className="h-7 flex-1 text-xs"
-              />
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const BlockConfigEditor: React.FC<{
-  block: StatusPageBlock;
-  systems: SystemOption[];
-  groups: GroupOption[];
-  onChange: (config: unknown) => void;
-  /** The owning plugin links to where this widget's content is managed. */
-  hasManageLink?: boolean;
-}> = ({ block, systems, groups, onChange, hasManageLink = false }) => {
-  const config = (block.config ?? {}) as Record<string, unknown>;
-  const set = (patch: Record<string, unknown>) =>
-    onChange({ ...config, ...patch });
-
-  switch (block.type) {
-    case BUILTIN_WIDGET_IDS.banner: {
-      return (
-        <SystemMultiSelect
-          systems={systems}
-          selectedIds={(config.systemIds as string[]) ?? []}
-          onChange={(ids) => set({ systemIds: ids })}
-        />
-      );
-    }
-    case BUILTIN_WIDGET_IDS.incidents:
-    case BUILTIN_WIDGET_IDS.maintenance: {
-      return (
-        <div className="space-y-3">
-          <EventFeedScopePicker
-            systems={systems}
-            groups={groups}
-            config={config}
-            set={set}
-          />
-          <EventFeedControls config={config} set={set} />
-        </div>
-      );
-    }
-    case BUILTIN_WIDGET_IDS.systemHealth: {
-      const items = (config.items as Array<{ systemId: string }>) ?? [];
-      return (
-        <div className="space-y-2">
-          <SystemMultiSelect
-            systems={systems}
-            selectedIds={items.map((i) => i.systemId)}
-            onChange={(ids) =>
-              set({ items: ids.map((systemId) => ({ systemId })) })
-            }
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <Toggle
-              checked={Boolean(config.showUptime)}
-              onCheckedChange={(v) => set({ showUptime: v })}
-            />
-            Show uptime %
-          </label>
-        </div>
-      );
-    }
-    case BUILTIN_WIDGET_IDS.uptime: {
-      return (
-        <div className="space-y-2">
-          <Select
-            value={(config.systemId as string) || ""}
-            onValueChange={(v) => set({ systemId: v })}
-          >
-            <SelectTrigger aria-label="Select a system">
-              <SelectValue placeholder="Select a system" />
-            </SelectTrigger>
-            <SelectContent>
-              {systems.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <div className="flex items-center gap-2">
-            <Label htmlFor="uptime-days" className="text-xs">
-              Days
-            </Label>
-            <Input
-              id="uptime-days"
-              type="number"
-              className="w-24"
-              value={Number(config.days ?? 90)}
-              onChange={(e) =>
-                set({
-                  days: Math.min(90, Math.max(1, Number(e.target.value) || 90)),
-                })
-              }
-            />
-          </div>
-        </div>
-      );
-    }
-    case BUILTIN_WIDGET_IDS.text: {
-      return (
-        <Textarea
-          value={(config.markdown as string) ?? ""}
-          onChange={(e) => set({ markdown: e.target.value })}
-          placeholder="Markdown text…"
-          rows={4}
-        />
-      );
-    }
-    case BUILTIN_WIDGET_IDS.heading: {
-      return (
-        <div className="flex gap-2">
-          <Input
-            value={(config.text as string) ?? ""}
-            onChange={(e) => set({ text: e.target.value })}
-            placeholder="Heading text"
-          />
-          <Select
-            value={String(config.level ?? 2)}
-            onValueChange={(v) => set({ level: Number(v) })}
-          >
-            <SelectTrigger className="w-24" aria-label="Heading level">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="1">H1</SelectItem>
-              <SelectItem value="2">H2</SelectItem>
-              <SelectItem value="3">H3</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      );
-    }
-    case BUILTIN_WIDGET_IDS.image: {
-      return (
-        <div className="space-y-2">
-          <Input
-            value={(config.url as string) ?? ""}
-            onChange={(e) => set({ url: e.target.value })}
-            placeholder="https://…/logo.png"
-          />
-          <Input
-            value={(config.alt as string) ?? ""}
-            onChange={(e) => set({ alt: e.target.value })}
-            placeholder="Alt text"
-          />
-        </div>
-      );
-    }
-    case BUILTIN_WIDGET_IDS.groupStatus: {
-      return (
-        <div className="space-y-2">
-          <Select
-            value={(config.groupId as string) || ""}
-            onValueChange={(v) => set({ groupId: v })}
-          >
-            <SelectTrigger aria-label="Select a group">
-              <SelectValue placeholder="Select a group" />
-            </SelectTrigger>
-            <SelectContent>
-              {groups.length === 0 ? (
-                <SelectItem value="_none" disabled>
-                  No groups available
-                </SelectItem>
-              ) : (
-                groups.map((g) => (
-                  <SelectItem key={g.id} value={g.id}>
-                    {g.name}
-                  </SelectItem>
-                ))
-              )}
-            </SelectContent>
-          </Select>
-          <label className="flex items-center gap-2 text-sm">
-            <Toggle
-              checked={Boolean(config.collapseWhenHealthy)}
-              onCheckedChange={(v) => set({ collapseWhenHealthy: v })}
-            />
-            Collapse systems when all operational
-          </label>
-        </div>
-      );
-    }
-    case BUILTIN_WIDGET_IDS.links: {
-      const links =
-        (config.links as Array<{ label: string; url: string }>) ?? [];
-      return (
-        <LinksConfigEditor links={links} onChange={(l) => set({ links: l })} />
-      );
-    }
-    case BUILTIN_WIDGET_IDS.divider: {
-      return (
-        <p className="text-xs text-muted-foreground">A horizontal divider.</p>
-      );
-    }
-    default: {
-      return hasManageLink ? null : (
-        <p className="text-xs text-muted-foreground">
-          No inline editor for this widget yet.
-        </p>
-      );
-    }
-  }
-};
+import { WidgetConfigEditor } from "../components/WidgetConfigEditor";
+import { layoutIssuesByBlock } from "../components/widget-config.logic";
 
 /**
  * Custom-domain panel. Independent of the draft save/publish flow — setting,
@@ -926,18 +344,14 @@ const SubscribersSection: React.FC<{
   const updateMutation = client.updateStatusPage.useMutation();
   const subscribers = data?.subscribers ?? [];
 
-  // Local draft of the quota field (string so it can be cleared -> "use default").
-  // Seeded once per page (via `pageId` as both value and key, since `quota`
-  // itself is legitimately `null`) so a background refetch of `page` doesn't
-  // wipe an in-progress edit; re-seeds only when navigating to a different page.
-  const quotaEditor = useEditorForm<string, string>({
+  // The rate-limit form's draft, seeded once per page (a background refetch
+  // of the page never wipes an in-progress edit). Empty = platform default.
+  const quotaEditor = useEditorForm<string, Record<string, unknown>>({
     data: pageId,
     key: (id) => id,
-    toForm: () => (quota === null ? "" : String(quota)),
-    initial: quota === null ? "" : String(quota),
+    toForm: () => (quota === null ? {} : { emailSubscribersHourlyQuota: quota }),
+    initial: quota === null ? {} : { emailSubscribersHourlyQuota: quota },
   });
-  const quotaDraft = quotaEditor.form;
-  const setQuotaDraft = (value: string) => quotaEditor.setForm(value);
 
   const onRemove = (id: string) =>
     removeMutation.mutate({ statusPageId: pageId, id });
@@ -958,40 +372,23 @@ const SubscribersSection: React.FC<{
     );
   };
 
-  const onCommitQuota = async () => {
-    const trimmed = quotaDraft.trim();
-    // Empty -> reset to the platform default (null); otherwise a positive int
-    // within the ceiling. Anything invalid snaps back to the stored value.
-    let next: number | null;
-    if (trimmed === "") {
-      next = null;
-    } else {
-      const parsed = Number(trimmed);
-      if (
-        !Number.isInteger(parsed) ||
-        parsed <= 0 ||
-        parsed > EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX
-      ) {
-        setQuotaDraft(quota === null ? "" : String(quota));
-        toast.error(
-          `Invalid limit: Enter a whole number between 1 and ${EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX}, or leave empty for the default.`,
-        );
-        return;
-      }
-      next = parsed;
-    }
-    if (next === quota) return; // no change
-    await withToast(
+  const onSaveQuota = async ({
+    emailSubscribersHourlyQuota,
+  }: {
+    emailSubscribersHourlyQuota?: number;
+  }) => {
+    const saved = await withToast(
       toast,
       updateMutation.mutateAsync({
         id: pageId,
-        emailSubscribersHourlyQuota: next,
+        emailSubscribersHourlyQuota: emailSubscribersHourlyQuota ?? null,
       }),
       {
         ok: "Subscriber rate limit updated.",
         fail: "Couldn't update the rate limit",
       },
     );
+    if (saved.ok) quotaEditor.markSaved();
   };
 
   const onToggleVerification = async (value: boolean) => {
@@ -1031,32 +428,15 @@ const SubscribersSection: React.FC<{
         />
       </div>
       {enabled && (
-        <div className="flex flex-col gap-1 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <div className="min-w-0">
-            <label
-              htmlFor="subscriber-hourly-quota"
-              className="text-sm font-medium"
-            >
-              Max new subscribers per hour
-            </label>
-            <p className="text-xs text-muted-foreground">
-              Caps verification emails from this page. Leave empty for the
-              default ({DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA}).
-            </p>
-          </div>
-          <Input
-            id="subscriber-hourly-quota"
-            type="number"
-            min={1}
-            max={EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX}
-            inputMode="numeric"
-            value={quotaDraft}
-            placeholder={String(DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA)}
-            onChange={(e) => setQuotaDraft(e.target.value)}
-            onBlur={() => void onCommitQuota()}
-            disabled={updateMutation.isPending}
-            className="w-full sm:w-28"
-            aria-label="Maximum new subscribers per hour"
+        <div className="border-t border-border/60 pt-3">
+          <SchemaForm
+            form={subscriberRateLimitForm}
+            value={quotaEditor.form}
+            onChange={(value) => quotaEditor.setForm(value)}
+            onSubmit={onSaveQuota}
+            submitLabel="Save limit"
+            saveBar="static"
+            idPrefix="subscriber-rate-limit"
           />
         </div>
       )}
@@ -1157,7 +537,10 @@ export const StatusPageBuilderPage: React.FC = () => {
     environments,
     systemAccess,
   } = useStatusPageScopeOptions();
-  const widgetTypes = widgetTypesData?.widgetTypes ?? [];
+  const widgetTypes = useMemo(
+    () => widgetTypesData?.widgetTypes ?? [],
+    [widgetTypesData],
+  );
   // The page follows the systems its (saved) widgets show: configuration
   // access, so editing it needs a role on every one of them.
   const savedSystemIds = useMemo(
@@ -1247,6 +630,40 @@ export const StatusPageBuilderPage: React.FC = () => {
   const updateMutation = client.updateStatusPage.useMutation();
   const publishMutation = client.publishStatusPage.useMutation();
   const unpublishMutation = client.unpublishStatusPage.useMutation();
+  // Config problems: the client check (each block against its widget's
+  // served schema, shown after the first save attempt) and what the server
+  // reported for the last save. Both render inline on the block's fields.
+  const [validateConfigs, setValidateConfigs] = useState(false);
+  const [serverIssues, setServerIssues] = useState<{
+    byBlock: Record<string, Record<string, string>>;
+    unmapped: string[];
+  }>({ byBlock: {}, unmapped: [] });
+  const descriptorOf = (type: string): WidgetTypeDescriptor | undefined =>
+    widgetTypes.find((w) => w.id === type);
+  const clientErrors = useMemo(() => {
+    const byBlock: Record<string, Record<string, string>> = {};
+    if (!validateConfigs) return byBlock;
+    for (const block of blocks) {
+      const schema = widgetTypes.find((w) => w.id === block.type)?.configSchema;
+      if (!schema) continue;
+      const problems = validateAgainstJsonSchema({
+        schema: schema as JsonSchema,
+        value: configOf(block),
+      });
+      if (problems.length === 0) continue;
+      byBlock[block.id] = Object.fromEntries(
+        problems.map((problem) => [problem.path, problem.message]),
+      );
+    }
+    return byBlock;
+  }, [validateConfigs, blocks, widgetTypes]);
+  const blockErrors = (blockId: string): Record<string, string> => ({
+    ...serverIssues.byBlock[blockId],
+    ...clientErrors[blockId],
+  });
+  const invalidBlockCount = blocks.filter(
+    (block) => Object.keys(blockErrors(block.id)).length > 0,
+  ).length;
   const busy =
     updateMutation.isPending ||
     publishMutation.isPending ||
@@ -1276,29 +693,61 @@ export const StatusPageBuilderPage: React.FC = () => {
       ...(brandColor ? { brandColorHsl: brandColor } : {}),
       ...(logoUrl ? { logoUrl } : {}),
     },
-    draftLayout: blocks,
+    draftLayout: blocks.map((block) => ({
+      ...block,
+      config: configOf(block),
+    })),
     // Empty array persists as "all environments" (null) on the backend.
     publishedEnvironmentIds,
   });
 
-  const save = async () => {
-    const saved = await withToast(toast, updateMutation.mutateAsync(buildPatch()), {
-      ok: "Saved",
-      fail: "Couldn't save",
+  /** A save whose config problems land on the blocks, not in a toast. */
+  const saveDraft = async ({ ok }: { ok?: string }): Promise<boolean> => {
+    setValidateConfigs(true);
+    const hasClientProblems = blocks.some((block) => {
+      const schema = descriptorOf(block.type)?.configSchema;
+      return (
+        schema !== undefined &&
+        validateAgainstJsonSchema({
+          schema: schema as JsonSchema,
+          value: configOf(block),
+        }).length > 0
+      );
     });
-    if (saved.ok) editor.markSaved();
+    if (hasClientProblems) return false;
+    const saved = await withToast(toast, updateMutation.mutateAsync(buildPatch()), {
+      ok,
+      fail: "Couldn't save",
+      suppress: (error) => {
+        const data =
+          error && typeof error === "object" && "data" in error
+            ? error.data
+            : undefined;
+        const parsed = parseServerValidationData(data);
+        if (!parsed) return false;
+        setServerIssues(
+          layoutIssuesByBlock({
+            issues: parsed.issues,
+            blockIds: blocks.map((block) => block.id),
+          }),
+        );
+        return true;
+      },
+    });
+    if (!saved.ok) return false;
+    setServerIssues({ byBlock: {}, unmapped: [] });
+    editor.markSaved();
+    return true;
+  };
+
+  const save = async () => {
+    await saveDraft({ ok: "Saved" });
   };
 
   const publish = async () => {
     // Publish always snapshots the current draft first, so save then publish —
     // and if only the publish leg fails, say the save DID land.
-    const saved = await withToast(
-      toast,
-      updateMutation.mutateAsync(buildPatch()),
-      { fail: "Couldn't save" },
-    );
-    if (!saved.ok) return;
-    editor.markSaved();
+    if (!(await saveDraft({}))) return;
     await withToast(toast, publishMutation.mutateAsync({ id }), {
       ok: "Published",
       fail: "Saved, but couldn't publish",
@@ -1320,7 +769,8 @@ export const StatusPageBuilderPage: React.FC = () => {
       {
         id: crypto.randomUUID(),
         type: addType,
-        config: defaultConfig(addType),
+        // The widget's own schema defaults, served with its type.
+        config: { ...descriptorOf(addType)?.defaultConfig },
       },
     ]);
     setAddType("");
@@ -1550,8 +1000,27 @@ export const StatusPageBuilderPage: React.FC = () => {
               </>
             )}
 
+            {(invalidBlockCount > 0 || serverIssues.unmapped.length > 0) && (
+              <Alert variant="error">
+                <AlertTitle>Fix these before saving</AlertTitle>
+                <AlertDescription>
+                  {invalidBlockCount > 0 && (
+                    <p>
+                      {invalidBlockCount === 1
+                        ? "1 block has"
+                        : `${invalidBlockCount} blocks have`}{" "}
+                      settings to fix. Each problem is shown on its block.
+                    </p>
+                  )}
+                  {serverIssues.unmapped.map((message) => (
+                    <p key={message}>{message}</p>
+                  ))}
+                </AlertDescription>
+              </Alert>
+            )}
+
             {blocks.map((block, i) => {
-              const descriptor = widgetTypes.find((w) => w.id === block.type);
+              const descriptor = descriptorOf(block.type);
               return (
                 <Card key={block.id} className="space-y-2 p-3">
                   <div className="flex items-center justify-between">
@@ -1600,10 +1069,12 @@ export const StatusPageBuilderPage: React.FC = () => {
                     }
                     placeholder="Block heading (optional)"
                   />
-                  <BlockConfigEditor
-                    block={block}
-                    systems={systems}
-                    groups={groups}
+                  <WidgetConfigEditor
+                    descriptor={descriptor}
+                    config={configOf(block)}
+                    scope={{ systems, groups }}
+                    errors={blockErrors(block.id)}
+                    idPrefix={`block-${block.id}`}
                     onChange={(config) =>
                       setBlocks(
                         blocks.map((b) =>
@@ -1658,7 +1129,13 @@ export const StatusPageBuilderPage: React.FC = () => {
                   Add blocks to build your page.
                 </p>
               ) : (
-                blocks.map((b) => <PreviewBlock key={b.id} block={b} />)
+                blocks.map((b) => (
+                  <PreviewBlock
+                    key={b.id}
+                    block={b}
+                    descriptor={descriptorOf(b.type)}
+                  />
+                ))
               )}
             </div>
             {page.published && (
@@ -1685,16 +1162,20 @@ export const StatusPageBuilderPage: React.FC = () => {
  * DTO); status widgets show a labelled placeholder (live data appears on the
  * published page, which resolves through the secure public endpoint).
  */
-const PreviewBlock: React.FC<{ block: StatusPageBlock }> = ({ block }) => {
+/** A block's config as the object of its fields (a stored non-object is empty). */
+function configOf(block: StatusPageBlock): Record<string, unknown> {
+  const config: unknown = block.config;
+  return typeof config === "object" && config !== null && !Array.isArray(config)
+    ? Object.fromEntries(Object.entries(config))
+    : {};
+}
+
+const PreviewBlock: React.FC<{
+  block: StatusPageBlock;
+  descriptor: WidgetTypeDescriptor | undefined;
+}> = ({ block, descriptor }) => {
   const renderers = useStatusWidgetRenderers();
-  const content = new Set<string>([
-    BUILTIN_WIDGET_IDS.text,
-    BUILTIN_WIDGET_IDS.heading,
-    BUILTIN_WIDGET_IDS.links,
-    BUILTIN_WIDGET_IDS.image,
-    BUILTIN_WIDGET_IDS.divider,
-  ]);
-  if (content.has(block.type)) {
+  if (descriptor?.previewFromConfig) {
     return (
       <BlockRenderer
         block={{
@@ -1709,8 +1190,8 @@ const PreviewBlock: React.FC<{ block: StatusPageBlock }> = ({ block }) => {
   }
   return (
     <Card className="p-3 text-sm text-muted-foreground">
-      {block.label ?? block.type.replace("statuspage.", "")} (live on published
-      page)
+      {block.label ?? descriptor?.displayName ?? block.type} (live on
+      published page)
     </Card>
   );
 };

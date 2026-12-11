@@ -224,6 +224,8 @@ export function defineConfigRegistry({
  * - `typeField`: dotted path from the procedure input root to the part id.
  * - `objectIdField`: for an update that does not repeat the type, the dotted
  *   path to the id of the existing object; the validator looks its type up.
+ * - `typeKey`: the key of a sibling field naming the part, for a config inside
+ *   an array item (`{ type, config }` blocks of a layout).
  * - `mode`: `replace` (default) or `patch` (only the sent fields change).
  * - `secretsKept`: an update that keeps the stored value of an omitted secret.
  */
@@ -231,18 +233,20 @@ export function registryConfig({
   registry,
   typeField,
   objectIdField,
+  typeKey,
   mode = "replace",
   secretsKept = false,
 }: {
   registry: ConfigRegistryRef;
   typeField?: string;
   objectIdField?: string;
+  typeKey?: string;
   mode?: "replace" | "patch";
   secretsKept?: boolean;
 }): z.ZodRecord<z.ZodString, z.ZodUnknown> {
-  if (typeField === undefined && objectIdField === undefined) {
+  if (typeField === undefined && objectIdField === undefined && typeKey === undefined) {
     throw new Error(
-      `registryConfig(${registry.id}): give typeField or objectIdField so the dry run can find the part.`,
+      `registryConfig(${registry.id}): give typeField, objectIdField or typeKey so the dry run can find the part.`,
     );
   }
   const schema = z.record(z.string(), z.unknown());
@@ -252,6 +256,7 @@ export function registryConfig({
     ...(secretsKept ? { secretsKept } : {}),
     ...(typeField === undefined ? {} : { typeField }),
     ...(objectIdField === undefined ? {} : { objectIdField }),
+    ...(typeKey === undefined ? {} : { typeKey }),
   };
   configRegistry.add(schema, { "x-registry-config": hint });
   return schema;
@@ -300,6 +305,11 @@ export interface DurationFieldUi<S extends DurationStorageUnit | "object"> exten
   min?: DurationLiteral;
   /** Largest allowed value, e.g. `"24h"`. */
   max?: DurationLiteral;
+  /**
+   * The stored number must be whole (a count of `storedAs` units), as an
+   * existing integer field requires. `ms` storage is always whole.
+   */
+  integer?: boolean;
 }
 
 function durationSchema<S extends DurationStorageUnit | "object">(
@@ -325,7 +335,7 @@ function durationSchema<S extends DurationStorageUnit | "object">(
   } else {
     const unitMs = DURATION_UNIT_MS[ui.storedAs as DurationStorageUnit];
     let number = z.number().nonnegative();
-    if (ui.storedAs === "ms") number = number.int();
+    if (ui.storedAs === "ms" || ui.integer) number = number.int();
     if (minMs !== undefined) number = number.min(minMs / unitMs, { message: tooSmall });
     if (maxMs !== undefined) number = number.max(maxMs / unitMs, { message: tooLarge });
     schema = number;

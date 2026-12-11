@@ -200,6 +200,13 @@ export interface RegistryConfigHint {
   /** Dotted path, from the input root, of the id of an existing object whose type applies. */
   objectIdField?: string;
   /**
+   * Key of a SIBLING field (in the same object as the config) naming the
+   * part's type. Use it for configs inside array items, e.g. the blocks of a
+   * status page layout (`{ type, config }`), where no single input path holds
+   * the type.
+   */
+  typeKey?: string;
+  /**
    * `replace`: the value is the whole config (omitted secret fields may keep
    * their stored value on update). `patch`: only the fields sent change.
    */

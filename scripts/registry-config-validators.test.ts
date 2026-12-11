@@ -28,6 +28,10 @@ import { ToolValidationError } from "../core/ai-backend/src/propose-apply/valida
  * 2. validated by the generated dry run of its procedure: with a fixture part
  *    schema, one invalid config per marked procedure must come back as a
  *    `ToolValidationError` naming EVERY issue under the config path.
+ *
+ * A config inside array items (a status page layout's block configs) has a
+ * `*` segment in its path and names its part through a sibling `typeKey`; the
+ * fixture fills the first item.
  */
 
 const ROOT = join(import.meta.dir, "..");
@@ -124,10 +128,66 @@ function minimalValue(node: JsonNode): unknown {
   }
 }
 
+/** The path with every array-item wildcard on the first item. */
+function concretePath(path: readonly string[]): string[] {
+  return path.map((segment) => (segment === "*" ? "0" : segment));
+}
+
+/** The schema node of an object property, through `anyOf` / `oneOf` wrappers. */
+function propertyNode(node: JsonNode | undefined, key: string): JsonNode | undefined {
+  if (!node) return undefined;
+  if (node.properties?.[key]) return node.properties[key];
+  for (const variant of node.anyOf ?? node.oneOf ?? []) {
+    const found = propertyNode(variant, key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function itemsNode(node: JsonNode | undefined): JsonNode | undefined {
+  if (!node) return undefined;
+  if (node.items) return node.items;
+  for (const variant of node.anyOf ?? node.oneOf ?? []) {
+    const found = itemsNode(variant);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Put one minimal valid item in every array a wildcard path runs through, so
+ * the rest of the item (a block's id and type) is valid and only the config
+ * is wrong.
+ */
+function seedArrayItems(
+  input: Record<string, unknown>,
+  schema: JsonNode,
+  path: readonly string[],
+): void {
+  let node: JsonNode | undefined = schema;
+  let current: Record<string, unknown> = input;
+  for (const [index, segment] of path.slice(0, -1).entries()) {
+    if (segment === "*") continue;
+    node = propertyNode(node, segment);
+    if (path[index + 1] === "*") {
+      const items = itemsNode(node);
+      if (!Array.isArray(current[segment]) || (current[segment] as unknown[]).length === 0) {
+        current[segment] = [items ? minimalValue(items) : {}];
+      }
+      current = (current[segment] as Record<string, unknown>[])[0] ?? {};
+      node = items;
+    } else {
+      if (!isRecord(current[segment])) current[segment] = {};
+      current = current[segment] as Record<string, unknown>;
+    }
+  }
+}
+
 function setPath(root: Record<string, unknown>, path: readonly string[], value: unknown): void {
-  let current = root;
-  for (const segment of path.slice(0, -1)) {
-    if (!isRecord(current[segment])) current[segment] = {};
+  let current: Record<string, unknown> = root;
+  for (const [index, segment] of path.slice(0, -1).entries()) {
+    const nextIsItem = /^\d+$/.test(path[index + 1] ?? "");
+    if (!isRecord(current[segment])) current[segment] = nextIsItem ? [] : {};
     current = current[segment] as Record<string, unknown>;
   }
   current[path.at(-1) ?? ""] = value;
@@ -164,6 +224,7 @@ describe("registryConfig markers", () => {
       "auth.strategies",
       "integration.providers",
       "notification.strategies",
+      "statuspage.widget-types",
       "telemetry.source-types",
     ]);
   });
@@ -206,14 +267,15 @@ describe("registryConfig markers", () => {
       const inputSchema = (spec.procedure as unknown as { "~orpc": { inputSchema: z.ZodType } })[
         "~orpc"
       ].inputSchema;
-      const input = minimalValue(toJsonSchema(inputSchema, { io: "input" }) as JsonNode) as Record<
-        string,
-        unknown
-      >;
+      const inputJson = toJsonSchema(inputSchema, { io: "input" }) as JsonNode;
+      const input = minimalValue(inputJson) as Record<string, unknown>;
       for (const { path, hint } of fields) {
+        seedArrayItems(input, inputJson, path);
+        const configPath = concretePath(path);
         if (hint.typeField) setPath(input, hint.typeField.split("."), FIXTURE_PART);
+        if (hint.typeKey) setPath(input, [...configPath.slice(0, -1), hint.typeKey], FIXTURE_PART);
         // One wrong type and one unknown field (and, unless patching, a missing one).
-        setPath(input, path, { url: 5, colour: "red" });
+        setPath(input, configPath, { url: 5, colour: "red" });
       }
       const at = `${spec.pluginId}.${spec.procedureKey}`;
       const error = await Promise.resolve()
@@ -233,7 +295,7 @@ describe("registryConfig markers", () => {
         continue;
       }
       for (const { path, hint } of fields) {
-        const prefix = path.join(".");
+        const prefix = concretePath(path).join(".");
         const reported = new Set(
           error.issues
             .map((issue) => issue.path.join("."))

@@ -904,3 +904,29 @@ describe("resolvePublicMentions — the public page gates its own references", (
     ).toEqual([]);
   });
 });
+
+describe("listWidgetTypes", () => {
+  test("serves each widget's config schema, its defaults and whether it previews from config", () => {
+    const configSchema = z.object({
+      systemId: z.string().optional(),
+      days: z.number().int().default(90),
+    });
+    const svc = service({
+      widgets: [
+        {
+          ...widget({ id: "uptime" }),
+          config: new Versioned({ version: 1, schema: configSchema }),
+        },
+        { ...widget({ id: "text" }), previewFromConfig: true },
+      ],
+    });
+    const [uptime, text] = svc.listWidgetTypes();
+    expect(uptime?.defaultConfig).toEqual({ days: 90 });
+    expect(uptime?.previewFromConfig).toBe(false);
+    expect(Object.keys(uptime?.configSchema.properties as object)).toEqual([
+      "systemId",
+      "days",
+    ]);
+    expect(text?.previewFromConfig).toBe(true);
+  });
+});

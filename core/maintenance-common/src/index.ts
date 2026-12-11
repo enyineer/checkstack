@@ -86,3 +86,4 @@ export const MAINTENANCE_UPDATED = createSignal({
 export * from "./status-kind";
 export * from "./tour";
 export { maintenanceMessages } from "./messages";
+export { MaintenanceConfigSchema } from "./status-page-widget";

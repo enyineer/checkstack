@@ -117,3 +117,4 @@ export {
   problemLinkedUpdateText,
   problemEventUpdateText,
 } from "./problem-links";
+export { IncidentsConfigSchema } from "./status-page-widget";

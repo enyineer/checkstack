@@ -7,7 +7,7 @@ import {
   StatusPageSummarySchema,
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
-  StatusPageLayoutSchema,
+  StatusPageLayoutInputSchema,
   StatusPageSlugSchema,
   PublishedStatusPageSchema,
   CustomDomainSchema,
@@ -132,7 +132,7 @@ export const statusPageContract = {
         slug: StatusPageSlugSchema.optional(),
         visibility: StatusPageVisibilitySchema.optional(),
         theme: StatusPageThemeSchema.optional(),
-        draftLayout: StatusPageLayoutSchema.optional(),
+        draftLayout: StatusPageLayoutInputSchema.optional(),
         emailSubscriptionsEnabled: z.boolean().optional(),
         // Nullable: pass null to reset to the platform default; omit to leave
         // unchanged. Gated by the same `idParam: "id"` page-manage capability as

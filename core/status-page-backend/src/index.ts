@@ -4,6 +4,7 @@ import {
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
   containsPattern,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
 import { statusPageHooks } from "./hooks";
@@ -33,6 +34,7 @@ import {
   statusWidgetTypeExtensionPoint,
 } from "./widget-registry";
 import { registerContentWidgets } from "./content-widgets";
+import { createWidgetConfigValidator } from "./layout-validation";
 import { buildPublicHostApiPaths } from "./public-api-paths";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
@@ -84,6 +86,11 @@ export default createBackendPlugin({
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(statusPageTourContribution);
+        // The AI dry run of `updateStatusPage` validates every block config
+        // against its widget's schema (the `registryConfig` marker on a block).
+        env
+          .getExtensionPoint(configRegistryValidatorExtensionPoint)
+          .register(createWidgetConfigValidator({ registry }));
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);

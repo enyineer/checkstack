@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import {
+  ResourceIdSchema,
+  defineForm,
+  field,
+  registryConfig,
+} from "@checkstack/common";
 import { HttpUrlSchema } from "./widget-types";
+import { statusWidgetConfigRegistry } from "./widget-editor-parts";
 import { OverallStatusSummarySchema } from "./overall-status";
 import { SubscriptionCategorySchema } from "./subscription-categories";
 
@@ -32,9 +38,10 @@ export const StatusPageThemeSchema = z.object({
 export type StatusPageTheme = z.infer<typeof StatusPageThemeSchema>;
 
 /**
- * One block in a page layout. `config` is validated PER-TYPE by the backend
- * widget registry (the contract keeps it opaque so new widget types need no
- * contract change). `label` is an optional public heading for the block.
+ * One block in a STORED page layout (what a page returns). `config` stays
+ * opaque here so a stored block always reads back; writes go through
+ * {@link StatusPageLayoutInputSchema}, whose config is validated per widget
+ * type. `label` is an optional public heading for the block.
  */
 export const StatusPageBlockSchema = z.object({
   id: ResourceIdSchema,
@@ -44,24 +51,53 @@ export const StatusPageBlockSchema = z.object({
 });
 export type StatusPageBlock = z.infer<typeof StatusPageBlockSchema>;
 
+/** Block ids are client-generated; a layout cannot carry one twice. */
+function rejectDuplicateBlockIds(
+  blocks: ReadonlyArray<{ id: string }>,
+  ctx: z.RefinementCtx,
+): void {
+  // Two blocks with the same id would break React keys + per-block ops.
+  const seen = new Set<string>();
+  for (const block of blocks) {
+    if (seen.has(block.id)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Duplicate block id: ${block.id}`,
+      });
+    }
+    seen.add(block.id);
+  }
+}
+
 export const StatusPageLayoutSchema = z
   .array(StatusPageBlockSchema)
   .max(100)
-  .superRefine((blocks, ctx) => {
-    // Block ids are client-generated; reject duplicates so a layout can't carry
-    // two blocks with the same id (which would break React keys + per-block ops).
-    const seen = new Set<string>();
-    for (const block of blocks) {
-      if (seen.has(block.id)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Duplicate block id: ${block.id}`,
-        });
-      }
-      seen.add(block.id);
-    }
-  });
+  .superRefine(rejectDuplicateBlockIds);
 export type StatusPageLayout = z.infer<typeof StatusPageLayoutSchema>;
+
+/**
+ * One block of a layout being WRITTEN. `config` belongs to the widget type
+ * named by `type`: `updateStatusPage` and its AI dry run validate it against
+ * that widget's config schema (from `listWidgetTypes`) and report every issue
+ * with its path. New widget types need no contract change.
+ */
+export const StatusPageBlockInputSchema = StatusPageBlockSchema.extend({
+  config: registryConfig({
+    registry: statusWidgetConfigRegistry,
+    typeKey: "type",
+  })
+    .describe(
+      "The widget's config, shaped by its configSchema from listWidgetTypes. Omitted means the widget's defaults.",
+    )
+    .optional(),
+});
+export type StatusPageBlockInput = z.infer<typeof StatusPageBlockInputSchema>;
+
+export const StatusPageLayoutInputSchema = z
+  .array(StatusPageBlockInputSchema)
+  .max(100)
+  .superRefine(rejectDuplicateBlockIds);
+export type StatusPageLayoutInput = z.infer<typeof StatusPageLayoutInputSchema>;
 
 /** Slug: lowercase, url-safe; the public page lives at /status/<slug>. */
 export const StatusPageSlugSchema = z
@@ -128,6 +164,25 @@ export const EmailSubscribersHourlyQuotaSchema = z
   .int()
   .positive()
   .max(EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX);
+
+/**
+ * The builder's subscriber rate-limit form: empty uses the platform default
+ * ({@link DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA}), stored as null.
+ */
+export const subscriberRateLimitForm = defineForm(
+  z.object({
+    emailSubscribersHourlyQuota: field
+      .number({
+        label: "New subscribers per hour",
+        description: `Caps verification emails from this page. Leave empty for the default (${DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA}).`,
+        unit: "subscribers",
+        min: 1,
+        max: EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX,
+        integer: true,
+      })
+      .optional(),
+  }),
+);
 
 /** Full admin-facing status page (the builder's working copy). */
 export const StatusPageSchema = z.object({

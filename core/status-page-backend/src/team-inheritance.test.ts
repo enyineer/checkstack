@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import {
@@ -179,11 +180,47 @@ describe("status page inherits team access from the systems it shows", () => {
     expect(global.pages.map((p) => p.id)).toEqual(["p12"]);
   });
 
+  it("rejects a layout whose block configs do not fit their widgets, with every issue", async () => {
+    const { world } = scenario();
+    const update = mock(async (input: { id: string }) => page(input.id));
+    const service = {
+      get: async (id: string) => page(id),
+      update,
+      validateLayout: () => [
+        { path: [0, "config", "systemId"], message: "Pick a system" },
+        { path: [1, "type"], message: "Unknown widget type" },
+      ],
+      collectBoundResources: () => [],
+    } as unknown as StatusPageService;
+    const gated = createStatusPageRouter({
+      service,
+      subscriberService: {} as never,
+      internalUrl: "http://localhost",
+    });
+    const admin = world.caller({ userId: "adm", rules: [MANAGE, READ], pluginId: PLUGIN });
+    const error = await call(
+      gated.updateStatusPage,
+      { id: "p12", draftLayout: [{ id: "b1", type: "x" }, { id: "b2", type: "y" }] } as never,
+      { context: admin },
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ORPCError);
+    expect((error as ORPCError<string, unknown>).code).toBe("BAD_REQUEST");
+    expect((error as ORPCError<string, unknown>).data).toEqual({
+      code: "CONFIG_VALIDATION",
+      issues: [
+        { path: ["draftLayout", 0, "config", "systemId"], message: "Pick a system" },
+        { path: ["draftLayout", 1, "type"], message: "Unknown widget type" },
+      ],
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("a page editor may not ADD a system they cannot manage to the layout", async () => {
     const { world, router } = scenario();
     const service = {
       get: async (id: string) => page(id),
       update: mock(async (input: { id: string }) => page(input.id)),
+      validateLayout: () => [],
       collectBoundResources: (layout: Array<{ config: { system?: string } }>) =>
         layout.map((b) => ({
           resourceType: "catalog.system",

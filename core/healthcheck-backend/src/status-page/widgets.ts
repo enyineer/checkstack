@@ -4,13 +4,9 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { z } from "zod";
 import {
   pluginMetadata as statusPagePluginMetadata,
-  BannerConfigSchema,
   BannerDtoSchema,
-  SystemHealthConfigSchema,
   SystemHealthDtoSchema,
-  GroupStatusConfigSchema,
   GroupStatusDtoSchema,
-  UptimeConfigSchema,
   UptimeDtoSchema,
   type PublicStatus,
 } from "@checkstack/status-page-common";
@@ -19,7 +15,13 @@ import {
   type WidgetResolveContext,
   type StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  HealthCheckApi,
+  BannerConfigSchema,
+  SystemHealthConfigSchema,
+  GroupStatusConfigSchema,
+  UptimeConfigSchema,
+} from "@checkstack/healthcheck-common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   mapHealthStatus,

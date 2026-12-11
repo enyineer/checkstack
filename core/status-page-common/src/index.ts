@@ -13,3 +13,4 @@ export * from "./subscription-categories";
 export * from "./slots";
 export * from "./status-kind";
 export * from "./tour";
+export * from "./widget-editor-parts";

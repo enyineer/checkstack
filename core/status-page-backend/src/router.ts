@@ -14,6 +14,7 @@ import {
   forwardableAuthHeadersFrom,
 } from "@checkstack/backend-api";
 import type { StatusPageService } from "./service";
+import { describeLayoutIssues } from "./layout-validation";
 import type { SubscriberService } from "./subscriber-service";
 
 const os = implementContract(statusPageContract);
@@ -54,8 +55,31 @@ export function createStatusPageRouter({
   });
 
   const updateStatusPage = os.updateStatusPage.handler(
-    async ({ input, context }) => {
+    async ({ input: rawInput, context }) => {
+      // An omitted block config is the widget's defaults (`{}` parses to them).
+      const input = {
+        ...rawInput,
+        draftLayout: rawInput.draftLayout?.map((block) => ({
+          ...block,
+          config: block.config ?? {},
+        })),
+      };
       if (input.draftLayout !== undefined) {
+        // Every block config must fit its widget's schema (the same rule the
+        // builder shows inline and the AI dry run applies). All issues at once.
+        const issues = service.validateLayout(input.draftLayout);
+        if (issues.length > 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: describeLayoutIssues(issues),
+            data: {
+              code: "CONFIG_VALIDATION",
+              issues: issues.map((issue) => ({
+                path: ["draftLayout", ...issue.path],
+                message: issue.message,
+              })),
+            },
+          });
+        }
         // A page inherits access through EVERY system its widgets show, so a
         // caller without the global manage rule may only ADD systems they can
         // manage (otherwise they lock themselves out of the page they edit).
