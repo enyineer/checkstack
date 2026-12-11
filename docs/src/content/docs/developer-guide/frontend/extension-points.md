@@ -14,26 +14,39 @@ Extension points enable plugins to provide **pluggable implementations** for cor
 
 ### Extension Point
 
-A **contract** that defines what implementations must provide:
+A backend extension point is a typed reference created with `createExtensionPoint` (or `createSingleOwnerExtensionPoint` when only one plugin may contribute). `T` is the **handle** a contributing plugin gets back from `env.getExtensionPoint(ref)`; the owning plugin builds that handle per contributor, so every method is already bound to the calling plugin. The definition lives in [`core/backend-api/src/extension-point.ts`](https://github.com/enyineer/checkstack/blob/main/core/backend-api/src/extension-point.ts):
 
 ```typescript
 interface ExtensionPoint<T> {
   id: string;
-  T: T; // Phantom type for type safety
+  /** Set by createSingleOwnerExtensionPoint: a second contributor fails boot. */
+  singleContributor?: boolean;
+  /** Services whose consumers must wait for the contributors. */
+  initBeforeConsumersOf?: ServiceRef<unknown>[];
+  T: T; // phantom type for type safety
 }
+
+function createExtensionPoint<T>(
+  id: string,
+  options?: { initBeforeConsumersOf?: ServiceRef<unknown>[] },
+): ExtensionPoint<T>;
 ```
 
 ### Strategy
 
-An **implementation** of an extension point:
+A strategy is one **entry** contributed to an extension point's registry (a health-check strategy, a notification channel, an integration provider, ...). Most registries share the base shape `RegistryDefinition` from `@checkstack/common` ([`core/common/src/registry-definition.ts`](https://github.com/enyineer/checkstack/blob/main/core/common/src/registry-definition.ts)) and extend it with what is specific to their kind:
 
 ```typescript
-interface Strategy {
-  id: string;
-  displayName: string;
-  // ... strategy-specific methods
+interface RegistryDefinition<TConfig = unknown> {
+  id: string; // persisted: never change it once shipped
+  label: Text; // sentence-case name people see
+  description?: Text;
+  icon?: LucideIconName;
+  config: Versioned<TConfig>; // stored config: schema, version and migrations
 }
 ```
+
+The `config` is a `Versioned` from `@checkstack/backend-api` (`new Versioned({ version, schema, migrations? })`); see [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/). Authentication strategies are the exception and use their own shape, described below.
 
 ## Backend Extension Points
 
@@ -100,221 +113,257 @@ See [Health check strategy development](/checkstack/developer-guide/backend/heal
 
 ### NotificationStrategy
 
-Send notifications via different channels.
+A notification strategy is a delivery channel (email, Slack, Gotify, ...). It extends `RegistryDefinition` and is registered through `notificationStrategyExtensionPoint`, which is exported by `@checkstack/notification-backend` (not `@checkstack/backend-api`). The registry qualifies the id with your plugin id, so `gotify` in `notification-gotify` becomes `notification-gotify.gotify`.
 
 #### Interface
 
-```typescript
-interface NotificationStrategy<Config = unknown> {
-  id: string;
-  displayName: string;
-  description?: string;
-  configVersion: number;
-  configSchema: z.ZodType<Config>;
-  migrations?: MigrationChain<Config>;
+The full interface is `NotificationStrategy` in [`core/backend-api/src/notification-strategy.ts`](https://github.com/enyineer/checkstack/blob/main/core/backend-api/src/notification-strategy.ts). Its main members:
 
-  /** Send a notification */
-  send(config: Config, notification: Notification): Promise<void>;
+```typescript
+interface NotificationStrategy<
+  TConfig = unknown,
+  TUserConfig = undefined,
+  TLayoutConfig = undefined,
+  TTeamAddress = undefined,
+  TPersonalAddress = unknown,
+> extends RegistryDefinition<TConfig> {
+  // From RegistryDefinition: id, label, description?, icon?, config (admin settings)
+  userConfig?: Versioned<TUserConfig>; // per-user settings, e.g. an app token
+  layoutConfig?: Versioned<TLayoutConfig>; // admin branding for rich layouts
+  contactResolution: NotificationContactResolution;
+  personal?: NotificationPersonalChannel<TConfig, TPersonalAddress>;
+  oauth?: StrategyOAuthConfig<TConfig>; // for contactResolution "oauth-link"
+  team?: NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>;
+  interactions?: NotificationInteractionHandler<TConfig>;
+  adminInstructions?: string; // markdown shown on the admin config card
+  userInstructions?: string; // markdown shown on the user channel card
+
+  send(
+    context: NotificationSendContext<TConfig, TUserConfig, TLayoutConfig>,
+  ): Promise<NotificationDeliveryResult>;
+  sendDigest?(
+    context: NotificationDigestSendContext<TConfig, TUserConfig, TLayoutConfig>,
+  ): Promise<NotificationDeliveryResult>;
 }
 
-interface Notification {
-  title: string;
-  message: string;
-  severity: "info" | "warning" | "error" | "critical";
-  metadata?: Record<string, unknown>;
+type NotificationContactResolution =
+  | { type: "auth-email" }
+  | { type: "auth-provider"; provider: string }
+  | { type: "user-config"; field: string; fallbackToEmail?: boolean }
+  | { type: "oauth-link" }
+  | { type: "identity" };
+
+interface NotificationDeliveryResult {
+  success: boolean;
+  externalId?: string;
+  threadRoot?: NotificationThreadRef;
+  error?: string;
+  retryAfterMs?: number;
 }
 ```
 
-#### Example: Slack Notification
+`send` receives `{ user, contact, notification, strategyConfig, userConfig, layoutConfig, logger }`. Report a failed delivery by returning `{ success: false, error }` rather than throwing.
+
+#### Example: Gotify
+
+Condensed from [`plugins/notification-gotify-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/notification-gotify-backend/src/index.ts). The admin configures the server URL, each user enters their own app token:
 
 ```typescript
-const slackConfig = z.object({
-  webhookUrl: z.string().url(),
-  channel: z.string().optional(),
-  username: z.string().default("Checkstack"),
-  iconEmoji: z.string().default(":robot_face:"),
+import { z } from "zod";
+import {
+  createBackendPlugin,
+  configString,
+  secret,
+  Versioned,
+  type NotificationStrategy,
+} from "@checkstack/backend-api";
+import {
+  notificationStrategyExtensionPoint,
+  postJson,
+  createWebhookFetch,
+  validateWebhookUrl,
+  buildPlainTextMessage,
+} from "@checkstack/notification-backend";
+import { pluginMetadata } from "./plugin-metadata";
+
+const gotifyConfigSchema = z.object({
+  serverUrl: configString({}).url().max(2048).describe("Gotify server URL"),
+});
+const gotifyUserConfigSchema = z.object({
+  appToken: secret().max(512).describe("Gotify application token"),
 });
 
-type SlackConfig = z.infer<typeof slackConfig>;
+const gotifyStrategy: NotificationStrategy<
+  z.infer<typeof gotifyConfigSchema>,
+  z.infer<typeof gotifyUserConfigSchema>
+> = {
+  id: "gotify",
+  label: "Gotify",
+  description: "Send notifications via Gotify self-hosted server",
+  icon: "Bell",
+  config: new Versioned({ version: 1, schema: gotifyConfigSchema }),
+  contactResolution: { type: "user-config", field: "appToken" },
+  userConfig: new Versioned({ version: 1, schema: gotifyUserConfigSchema }),
 
-export const slackNotificationStrategy: NotificationStrategy<SlackConfig> = {
-  id: "slack",
-  displayName: "Slack",
-  description: "Send notifications to Slack",
-  configVersion: 1,
-  configSchema: slackConfig,
+  async send({ userConfig, notification, strategyConfig, logger }) {
+    if (!userConfig?.appToken) {
+      return { success: false, error: "User has not configured their Gotify app token" };
+    }
+    const serverUrl = strategyConfig.serverUrl.replace(/\/$/, "");
+    const url = `${serverUrl}/message?token=${encodeURIComponent(userConfig.appToken)}`;
 
-  async send(config, notification) {
-    const color = {
-      info: "#36a64f",
-      warning: "#ff9900",
-      error: "#ff0000",
-      critical: "#990000",
-    }[notification.severity];
+    // The URL is user-supplied: refuse internal addresses before sending.
+    const validation = await validateWebhookUrl({ url });
+    if (!validation.ok) return { success: false, error: validation.error };
 
-    await fetch(config.webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        channel: config.channel,
-        username: config.username,
-        icon_emoji: config.iconEmoji,
-        attachments: [
-          {
-            color,
-            title: notification.title,
-            text: notification.message,
-            fields: Object.entries(notification.metadata || {}).map(
-              ([key, value]) => ({
-                title: key,
-                value: String(value),
-                short: true,
-              })
-            ),
-          },
-        ],
-      }),
+    const result = await postJson({
+      url,
+      body: {
+        title: notification.title,
+        message: buildPlainTextMessage({ notification }),
+        priority: notification.importance === "critical" ? 10 : 5,
+      },
+      fetchImpl: createWebhookFetch({ logger }),
+      serviceName: "Gotify",
+      logger,
     });
+    return result.ok ? { success: true } : { success: false, error: result.error };
   },
 };
-```
 
-#### Example: Email Notification
-
-```typescript
-const emailConfig = z.object({
-  smtpHost: z.string(),
-  smtpPort: z.number().default(587),
-  username: z.string(),
-  password: z.string(),
-  from: z.string().email(),
-  to: z.array(z.string().email()),
-});
-
-type EmailConfig = z.infer<typeof emailConfig>;
-
-export const emailNotificationStrategy: NotificationStrategy<EmailConfig> = {
-  id: "email",
-  displayName: "Email",
-  description: "Send notifications via email",
-  configVersion: 1,
-  configSchema: emailConfig,
-
-  async send(config, notification) {
-    const transporter = createTransport({
-      host: config.smtpHost,
-      port: config.smtpPort,
-      auth: {
-        user: config.username,
-        pass: config.password,
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env.getExtensionPoint(notificationStrategyExtensionPoint).register(gotifyStrategy);
       },
     });
-
-    await transporter.sendMail({
-      from: config.from,
-      to: config.to.join(", "),
-      subject: notification.title,
-      text: notification.message,
-      html: formatEmailHtml(notification),
-    });
   },
-};
+});
 ```
 
-### AuthenticationStrategy
+See [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/) for contact resolution, OAuth linking, layouts and digests.
 
-Integrate authentication providers using Better Auth.
+### AuthStrategy
+
+An authentication strategy adds a sign-in method (GitHub, LDAP, SAML, ...). Unlike the other registries it does **not** extend `RegistryDefinition`: it carries `displayName`, `configVersion`, `configSchema` and `migrations` directly. Register it through `authStrategyExtensionPoint`, which is exported by `@checkstack/auth-backend`. At registration the auth plugin rejects a config schema with required fields that have no default and any unbounded or undescribed field, and fails boot when the migration chain does not reach `configVersion`.
 
 #### Interface
 
+The full interface is `AuthStrategy` in [`core/backend-api/src/auth-strategy.ts`](https://github.com/enyineer/checkstack/blob/main/core/backend-api/src/auth-strategy.ts):
+
 ```typescript
-interface AuthenticationStrategy<Config = unknown> {
-  id: string;
+interface AuthStrategy<Config = unknown> {
+  id: string; // e.g. "github", "ldap"
   displayName: string;
   description?: string;
+  icon?: IconName; // a lucide icon or a vendored brand icon, e.g. "Github"
   configVersion: number;
   configSchema: z.ZodType<Config>;
-  migrations?: MigrationChain<Config>;
-
-  /** Configure Better Auth with this strategy */
-  configure(config: Config): BetterAuthConfig;
+  migrations?: AuthStrategyMigrationChain<Config>;
+  /** true for sign-up forms (credentials); false when users are created on first sign-in */
+  requiresManualRegistration: boolean;
+  adminInstructions?: string;
+  clientFlow?: AuthClientFlow; // defaults to "oauth" for non-credential strategies
+  supportsLinkIntent?: boolean; // the strategy honors Connect from the profile page
 }
+
+type AuthClientFlow =
+  | { type: "oauth" } // better-auth social provider, keyed by the strategy id
+  | { type: "redirect"; target: string }
+  | {
+      type: "form";
+      target: string;
+      fields: Array<{
+        name: string;
+        label: string;
+        type: "text" | "password";
+        placeholder?: string;
+      }>;
+    }
+  | { type: "credential" }; // the built-in credential flow
 ```
 
-#### Example: OAuth Provider
+#### Example: GitHub OAuth
+
+From [`plugins/auth-github-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-github-backend/src/index.ts) (the v1 to v2 migration is left out). An `oauth` strategy only describes its config; the auth plugin hands it to the better-auth social provider with the same id:
 
 ```typescript
-const oauthConfig = z.object({
-  clientId: z.string(),
-  clientSecret: z.string(),
-  authorizationUrl: z.string().url(),
-  tokenUrl: z.string().url(),
-  userInfoUrl: z.string().url(),
+import { z } from "zod";
+import { createBackendPlugin, secret, type AuthStrategy } from "@checkstack/backend-api";
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
+import { pluginMetadata } from "./plugin-metadata";
+
+const githubConfigV2 = z.object({
+  clientId: secret().max(512).describe("GitHub OAuth App Client ID").optional(),
+  clientSecret: secret().max(1024).describe("GitHub OAuth App Client Secret").optional(),
 });
 
-type OAuthConfig = z.infer<typeof oauthConfig>;
-
-export const oauthStrategy: AuthenticationStrategy<OAuthConfig> = {
-  id: "oauth",
-  displayName: "OAuth 2.0",
-  description: "Authenticate using OAuth 2.0",
-  configVersion: 1,
-  configSchema: oauthConfig,
-
-  configure(config) {
-    return {
-      socialProviders: {
-        custom: {
-          clientId: config.clientId,
-          clientSecret: config.clientSecret,
-          authorizationUrl: config.authorizationUrl,
-          tokenUrl: config.tokenUrl,
-          userInfoUrl: config.userInfoUrl,
-        },
-      },
-    };
-  },
+const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
+  id: "github",
+  displayName: "GitHub",
+  description: "Sign in with GitHub",
+  icon: "Github",
+  configVersion: 2,
+  configSchema: githubConfigV2,
+  requiresManualRegistration: false,
+  clientFlow: { type: "oauth" },
 };
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env.getExtensionPoint(authStrategyExtensionPoint).register(githubStrategy);
+      },
+    });
+  },
+});
 ```
 
-> [!WARNING] Registration Check Requirement
->
-> If your custom authentication strategy creates new user accounts automatically (e.g., LDAP, SSO, or custom OAuth implementations), you **must** check the platform's registration settings before creating users.
->
-> Use the typed RPC client to call `auth-backend.getRegistrationStatus()` and verify that `allowRegistration` is `true` before creating any new users. If registration is disabled, throw an appropriate error.
->
-> **Example:**
-> ```typescript
-> import { coreServices } from "@checkstack/backend-api";
-> import { AuthApi } from "@checkstack/auth-common";
->
-> env.registerInit({
->   deps: {
->     rpcClient: coreServices.rpcClient,
->     logger: coreServices.logger,
->   },
->   init: async ({ rpcClient, logger }) => {
->     // In your user sync/creation logic:
->     try {
->       const authClient = rpcClient.forPlugin(AuthApi);
->       const { allowRegistration } = await authClient.getRegistrationStatus();
->       
->       if (!allowRegistration) {
->         throw new Error(
->           "Registration is disabled. Please contact an administrator."
->         );
->       }
->       
->       // Proceed with user creation
->     } catch (error) {
->       logger.warn("Failed to check registration status:", error);
->       throw error;
->     }
->   },
-> });
-> ```
->
-> This ensures administrators have full control over user registration across all authentication methods. See [Backend Service Communication](/checkstack/developer-guide/backend/services/) for more details on using the RPC client.
+#### Strategies that create users themselves
+
+A `form` or `redirect` strategy (LDAP, SAML) authenticates the person in its own HTTP handler and then creates or updates the user through the auth plugin's service procedure `upsertExternalUser`. Never write users yourself: `upsertExternalUser` enforces the platform's registration setting (it refuses with "Registration is disabled" when sign-up is off), links identities safely and syncs directory roles. Declare the auth client in `registerInit` and call it from your handler, as [`plugins/auth-ldap-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts) does:
+
+```typescript
+import { coreServices } from "@checkstack/backend-api";
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
+import { AuthApi } from "@checkstack/auth-common";
+
+env.registerInit({
+  clients: { auth: AuthApi },
+  deps: { rpc: coreServices.rpc, logger: coreServices.logger },
+  init: async ({ clients: { auth: authClient }, rpc }) => {
+    env.getExtensionPoint(authStrategyExtensionPoint).register(ldapStrategy);
+
+    rpc.registerHttpHandler(async (req: Request) => {
+      // ... authenticate against the directory, then:
+      const result = await authClient.upsertExternalUser({
+        email,
+        name,
+        providerId: "ldap",
+        accountId: username,
+        password: hashedRandomPassword,
+        autoUpdateUser: true,
+        syncRoles,
+        managedRoleIds,
+        linkIntent,
+        emailIsPlaceholder,
+      });
+      if (result.outcome === "link-pending") {
+        // Unknown identity with an existing user's email: waits for approval.
+      }
+      // ... then mint a session with authClient.createSession(...)
+    }, "/ldap/login"); // served at /api/auth-ldap/ldap/login, the clientFlow target
+  },
+});
+```
+
+`upsertExternalUser` and `createSession` are restricted to `auth-*` plugins by service scope. See [Backend service communication](/checkstack/developer-guide/backend/services/) for the RPC client.
 
 ## Frontend Extension Points
 
@@ -391,7 +440,11 @@ Plugins can expose their own slots using the `createSlot` utility from `@checkst
 
 ```typescript
 import { createSlot } from "@checkstack/frontend-api";
+import type { StatusKind } from "@checkstack/common";
 import type { System } from "./types";
+
+// Both slots are mounted per row, so the real definitions also pass a
+// `contextKey` (see "Keeping slot context stable" below); it is left out here.
 
 // Slot for state badges next to a system's name
 export const SystemStateBadgesSlot = createSlot<{
@@ -429,19 +482,21 @@ Home's "Needs attention" table is extended from `@checkstack/triage-common`, so 
 | `TriageGroupDetailSlot` | `triage.home.groupDetail` | `TriageGroupContext`: `{ group }` | Extra content at the bottom of an EXPANDED row. |
 
 ```typescript
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import {
   TriageGroupDetailSlot,
   type TriageGroupContext,
 } from "@checkstack/triage-common";
+
+const ext = extensionScope(pluginMetadata);
 
 const Runbook = ({ group }: TriageGroupContext) =>
   group.systemHref ? (
     <p className="px-3.5 py-2 text-sm">Runbook for {group.systemName}</p>
   ) : null;
 
-createSlotExtension(TriageGroupDetailSlot, {
-  id: "runbooks.home-row",
+ext.slot(TriageGroupDetailSlot, {
+  id: "home-row",
   component: Runbook,
 });
 ```
@@ -461,6 +516,8 @@ export type CatalogHealthStatuses = Record<string, CatalogHealthStatus>;
 export interface CatalogBrowseHealthSlotContext {
   systemIds: string[];
   onStatuses: (statuses: CatalogHealthStatuses) => void;
+  /** Optional: report whether the bulk fetch is still loading. */
+  onLoading?: (loading: boolean) => void;
 }
 
 export const CatalogBrowseHealthSlot =
@@ -531,12 +588,12 @@ Contract rules:
   contribution falls back to its own fetch - catalog stays fully functional.
 - Keep the filler a pure data provider (no visible output of its own).
 
-Example filler (dashboard-frontend wraps its existing bulk badge-data provider):
+Example filler: dashboard-frontend wraps its own bulk badge-data provider ([`CatalogBrowseBadgeDataFiller.tsx`](https://github.com/enyineer/checkstack/blob/main/core/dashboard-frontend/src/components/CatalogBrowseBadgeDataFiller.tsx)). The healthcheck, SLO, anomaly and dependency frontends fill the same slot.
 
 ```tsx
-import { extensionScope } from "@checkstack/frontend-api";
+import { extensionScope, useGlobalScopeOptional } from "@checkstack/frontend-api";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
-import { SystemBadgeDataProvider } from "@checkstack/dashboard-frontend";
+import { SystemBadgeDataProvider } from "./components/SystemBadgeDataProvider";
 
 const CatalogBrowseBadgeDataFiller = ({
   systemIds,
@@ -545,16 +602,20 @@ const CatalogBrowseBadgeDataFiller = ({
   systemIds: string[];
   groupIds: string[];
   children?: React.ReactNode;
-}) => (
-  <SystemBadgeDataProvider systemIds={systemIds}>
-    {children}
-  </SystemBadgeDataProvider>
-);
+}) => {
+  // The browse view is scoped to the selected environment.
+  const environmentId = useGlobalScopeOptional()?.environmentId ?? null;
+  return (
+    <SystemBadgeDataProvider systemIds={systemIds} environmentId={environmentId}>
+      {children}
+    </SystemBadgeDataProvider>
+  );
+};
 
 const ext = extensionScope(pluginMetadata);
 
 ext.slot(CatalogBrowseDataBoundarySlot, {
-  id: "catalog.browse-boundary",
+  id: "catalog.browse-badge-data",
   component: CatalogBrowseBadgeDataFiller, // eager, NOT lazy `load`
 });
 ```
@@ -572,7 +633,10 @@ import {
   defineOptionsResolverExtension,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { LOGSTREAM_PATTERN_OPTIONS_RESOLVER } from "@checkstack/logstream-common";
+import {
+  LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
+  LogstreamApi,
+} from "@checkstack/logstream-common";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -590,7 +654,7 @@ ext.metadata(OptionsResolverSlot, {
 });
 ```
 
-Full guide: [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/).
+The real contribution lives in [`core/logstream-frontend/src/health-options-resolvers.ts`](https://github.com/enyineer/checkstack/blob/main/core/logstream-frontend/src/health-options-resolvers.ts). Full guide: [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/).
 
 ##### `HealthCheckEditorSectionSlot` and `AssignmentSettingsSectionSlot` (health check editor)
 
@@ -823,46 +887,41 @@ are handled uniformly.
 #### Typed Metadata on Extensions
 
 Some slots need each extension to declare a static descriptor at registration
-time - for example, the Infrastructure Settings tab bar needs a label, icon,
-and access rules to render its nav before the tab body is mounted. Pass a
-second type argument to `createSlot` to express that contract:
+time - for example, the system page's Settings tab needs each section's title,
+position and read rule before it mounts the section body. Pass a second type
+argument to `createSlot` to express that contract. `SystemSettingsSectionsSlot`
+in [`core/catalog-common/src/system-tabs.ts`](https://github.com/enyineer/checkstack/blob/main/core/catalog-common/src/system-tabs.ts):
 
 ```typescript
 import { createSlot } from "@checkstack/frontend-api";
 import type { AccessRule } from "@checkstack/common";
 
-export interface InfrastructureTabContext {
-  canUpdate: boolean;
+export interface SystemSettingsSectionContext {
+  system: System;
+  canManageSystem: boolean;
+  isGitOpsLocked: boolean;
 }
 
-export interface InfrastructureTabMetadata {
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  readAccess: AccessRule;
-  manageAccess: AccessRule;
-  order?: number;
-}
-
-export const InfrastructureTabsSlot = createSlot<
-  InfrastructureTabContext,
-  InfrastructureTabMetadata
->("infrastructure.tabs");
+export const SystemSettingsSectionsSlot = createSlot<
+  SystemSettingsSectionContext,
+  { order: number; title: string; readAccess?: AccessRule }
+>("plugin.catalog.system-settings-sections");
 ```
 
 Extensions for a slot whose metadata type is non-`undefined` must supply a
-`metadata` field; the scope's `slot` builder type-checks it:
+`metadata` field; the scope's `slot` builder type-checks it. catalog-frontend
+contributes the "Assistant memory" section this way:
 
 ```typescript
-ext.slot(InfrastructureTabsSlot, {
-  id: "infrastructure.tab",
-  component: QueueInfrastructureTab,
-  metadata: {
-    label: "Queue",
-    icon: Gauge,
-    readAccess: queueAccess.settings.read,
-    manageAccess: queueAccess.settings.manage,
-    order: 10,
-  },
+ext.slot(SystemSettingsSectionsSlot, {
+  id: "system-settings.ai-memories",
+  metadata: { order: 50, title: "Assistant memory" },
+  load: () =>
+    loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
+      default: ({ system }) => (
+        <SystemMemoryButton systemId={system.id} systemName={system.name} />
+      ),
+    })),
 });
 ```
 
@@ -872,8 +931,8 @@ register/unregister events:
 ```typescript
 import { useSlotExtensions } from "@checkstack/frontend-api";
 
-const tabs = useSlotExtensions(InfrastructureTabsSlot);
-// tabs[i].metadata is typed as InfrastructureTabMetadata
+const sections = useSlotExtensions(SystemSettingsSectionsSlot);
+// sections[i].metadata is typed as { order; title; readAccess? }
 ```
 
 `<ExtensionSlot slot={…} context={…} />` remains the right tool when the
@@ -887,41 +946,45 @@ The user menu slot (`UserMenuItemsSlot`) receives a `UserMenuItemsContext` with 
 
 ```typescript
 interface UserMenuItemsContext {
-  accessRules: string[];      // Pre-fetched user access rules
-  hasCredentialAccount: boolean;  // Whether user has credential auth
+  accessRules: string[]; // the caller's global access rule ids ("*" for admins)
+  hasCredentialAccount: boolean; // whether the user signs in with a password
 }
 ```
 
-**Access-gated menu item:**
-```typescript
-import type { UserMenuItemsContext } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import { access, myRoutes } from "@checkstack/myplugin-common";
+**Menu item** (the About entry, [`core/about-frontend/src/AboutMenuItem.tsx`](https://github.com/enyineer/checkstack/blob/main/core/about-frontend/src/AboutMenuItem.tsx)):
+
+```tsx
+import { useNavigate } from "react-router";
+import { Info } from "lucide-react";
 import { DropdownMenuItem } from "@checkstack/ui";
-import { Link } from "react-router";
-import { Settings } from "lucide-react";
+import { resolveRoute } from "@checkstack/common";
+import { aboutRoutes } from "@checkstack/about-common";
 
-export const MyPluginMenuItems = ({
-  accessRules: userPerms,
-}: UserMenuItemsContext) => {
-  const qualifiedId = access.myAccess.qualifiedId;
-  const canAccess = userPerms.includes("*") || userPerms.includes(qualifiedId);
-
-  if (!canAccess) return null;
+export function AboutMenuItem() {
+  const navigate = useNavigate();
 
   return (
-    <Link to={resolveRoute(myRoutes.routes.settings)}>
-      <DropdownMenuItem icon={<Settings className="h-4 w-4" />}>
-        My Settings
-      </DropdownMenuItem>
-    </Link>
+    <DropdownMenuItem
+      onClick={() => navigate(resolveRoute(aboutRoutes.routes.page))}
+      icon={<Info className="h-4 w-4" />}
+    >
+      About Checkstack
+    </DropdownMenuItem>
   );
-};
+}
 ```
+
+To hide an entry from callers who cannot open its target, evaluate the target
+route's own gate (`accessApi.useGateAccess(gate)`) and return `null`, so the menu
+and the route cannot disagree (see [Access gating](/checkstack/developer-guide/frontend/access-gating/)).
 
 **Registration:**
 ```typescript
-import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  extensionScope,
+  UserMenuItemsSlot,
+} from "@checkstack/frontend-api";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -929,9 +992,9 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
     ext.slot(UserMenuItemsSlot, {
-      id: "user-menu.items",
+      id: "user-menu.link",
       metadata: { priority: 50 },
-      component: MyPluginMenuItems,
+      component: AboutMenuItem,
     }),
   ],
 });
@@ -962,7 +1025,11 @@ as your component's first child.
 
 #### Example: Dashboard Widget
 
-```typescript
+A dashboard widget is a plain component registered with `ext.dashboardWidget` (see [Start-page sections are dashboard widgets](#start-page-sections-are-dashboard-widgets)). Give the card its own opaque background; `Card` from `@checkstack/ui` already has one:
+
+```tsx
+import { Card, CardContent, CardHeader, CardTitle } from "@checkstack/ui";
+
 export const MyDashboardWidget = () => {
   return (
     <Card>
@@ -1068,56 +1135,70 @@ Contributions in the tree, as a reference:
 
 ### Backend Extension Point
 
+The owning plugin defines the entry shape and the extension point, and hands each contributor a handle through `env.registerExtensionPoint(ref, factory)`. The factory receives the contributing plugin's metadata, so the owner qualifies ids itself and the contributor never passes its plugin id. This is how `notification-backend` offers `notificationStrategyExtensionPoint` ([`core/notification-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/index.ts)).
+
 ```typescript
-// 1. Define the interface
-export interface CustomStrategy<Config = unknown> {
-  id: string;
-  displayName: string;
-  configSchema: z.ZodType<Config>;
-  execute(config: Config): Promise<Result>;
+// my-platform-backend: the OWNER
+import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
+import { createBackendPlugin, createExtensionPoint } from "@checkstack/backend-api";
+
+// 1. The entry shape: extend the shared registry definition.
+export interface ExporterDefinition<TConfig = unknown> extends RegistryDefinition<TConfig> {
+  export(args: { config: TConfig; payload: unknown }): Promise<void>;
 }
 
-// 2. Create the extension point
-import { createExtensionPoint } from "@checkstack/backend-api";
-
-export const customExtensionPoint = createExtensionPoint<CustomStrategy[]>(
-  "custom-extension"
-);
-
-// 3. Create a registry
-export class CustomRegistry {
-  private strategies = new Map<string, CustomStrategy>();
-
-  register(strategy: CustomStrategy) {
-    this.strategies.set(strategy.id, strategy);
-  }
-
-  getStrategy(id: string): CustomStrategy | undefined {
-    return this.strategies.get(id);
-  }
-
-  getStrategies(): CustomStrategy[] {
-    return Array.from(this.strategies.values());
-  }
+// 2. The handle a contributor receives (methods already bound to its plugin).
+export interface ExporterExtensionPoint {
+  register(definition: ExporterDefinition): void;
 }
 
-// 4. Register in core
-const registry = new CustomRegistry();
-env.registerExtensionPoint(customExtensionPoint, registry);
+/** Register an exporter that ships reports to an external system. */
+export const exporterExtensionPoint =
+  createExtensionPoint<ExporterExtensionPoint>("my-platform.exporter");
 
-// 5. Plugins can now register implementations
-const myStrategy: CustomStrategy = {
-  id: "my-impl",
-  displayName: "My Implementation",
-  configSchema: z.object({ /* ... */ }),
-  async execute(config) {
-    // Implementation
+// 3. A registry keyed by the qualified id `<pluginId>.<id>`.
+function createExporterRegistry() {
+  const entries = new Map<string, ExporterDefinition>();
+  return {
+    register: ({ definition, plugin }: { definition: ExporterDefinition; plugin: PluginMetadata }) => {
+      entries.set(`${plugin.pluginId}.${definition.id}`, definition);
+    },
+    get: (qualifiedId: string) => entries.get(qualifiedId),
+    list: () => [...entries.values()],
+  };
+}
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    const registry = createExporterRegistry();
+    // 4. Offer the point from `register`: contributions made before this runs
+    //    are buffered and replayed, so load order does not matter.
+    env.registerExtensionPoint(exporterExtensionPoint, ({ plugin }) => ({
+      register: (definition) => registry.register({ definition, plugin }),
+    }));
   },
-};
-
-const registry = env.getExtensionPoint(customExtensionPoint);
-registry.register(myStrategy);
+});
 ```
+
+```typescript
+// some-domain-backend: a CONTRIBUTOR, in its own init
+env.registerInit({
+  deps: {},
+  init: async () => {
+    env.getExtensionPoint(exporterExtensionPoint).register({
+      id: "s3",
+      label: "Amazon S3",
+      config: new Versioned({ version: 1, schema: s3ConfigSchema }),
+      async export({ config, payload }) {
+        // ...
+      },
+    });
+  },
+});
+```
+
+When the entry is generic over its config (as `NotificationStrategy` is), give the handle a generic `register` and erase the type at the registry boundary with a typed `defineX` helper (as `defineNotificationStrategy` does), never with a cast. Use `createSingleOwnerExtensionPoint` instead when exactly one plugin may contribute (the active backend of a kind). A platform package defines the point and a domain plugin contributes to it, never the reverse; see [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/).
 
 ### Frontend Extension Point (Slot)
 
@@ -1197,16 +1278,16 @@ description: "Checks if an HTTP endpoint is responding",
 
 ```typescript
 const config = z.object({
-  url: z.string().url().describe("The URL to check"),
-  timeout: z.number().describe("Request timeout in milliseconds"),
+  url: z.string().url().max(2048).describe("The URL to check"),
+  timeout: z.number().int().min(100).max(60_000).describe("Request timeout in milliseconds"),
 });
 ```
 
-These descriptions are used to generate UI forms automatically.
+These descriptions are used to generate UI forms automatically. Bound every string, number and array (`.max()`, `.min()`): registries such as the auth and notification strategy registries reject an undescribed or unbounded config field at boot.
 
 ### 4. Handle Errors Gracefully
 
-Turn an unknown thrown value into a message with `extractErrorMessage` from `@checkstack/common`, never with an `instanceof Error` check:
+Turn an unknown thrown value into a message with `extractErrorMessage` from `@checkstack/common`, never with an `instanceof Error` check. For example, an integration provider's optional `testConnection`:
 
 ```typescript
 import { extractErrorMessage } from "@checkstack/common";
