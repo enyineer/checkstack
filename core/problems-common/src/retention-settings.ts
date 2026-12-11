@@ -1,0 +1,36 @@
+import { z } from "zod";
+import { defineSettings } from "@checkstack/common";
+import { problemsSettingsAccess } from "./access";
+
+/** Default retention of closed problems, in days. */
+export const DEFAULT_PROBLEM_RETENTION_DAYS = 180;
+
+/**
+ * How long CLOSED problems (with their timeline and links) are kept. Open,
+ * recovering and flapping problems are never deleted. `id` is the PERSISTED
+ * config id (`plugin_configs` row `problems` / `problems.retention`).
+ */
+export const ProblemRetentionSettingsSchema = z.object({
+  retentionDays: z
+    .number()
+    .int()
+    .min(7)
+    .max(3650)
+    .default(DEFAULT_PROBLEM_RETENTION_DAYS)
+    .describe("Number of days a closed problem is kept before it is deleted"),
+});
+export type ProblemRetentionSettings = z.infer<typeof ProblemRetentionSettingsSchema>;
+
+export const problemRetentionSettings = defineSettings({
+  id: "problems.retention",
+  version: 1,
+  schema: ProblemRetentionSettingsSchema,
+  default: { retentionDays: DEFAULT_PROBLEM_RETENTION_DAYS },
+  access: problemsSettingsAccess,
+  names: { get: "getRetentionSettings", update: "setRetentionSettings" },
+  ai: {
+    get: "Get how many days closed problems (with their timeline and links) are kept before they are deleted.",
+    update:
+      "Change how many days closed problems are kept (7 to 3650). Open, recovering and flapping problems are never deleted.",
+  },
+});

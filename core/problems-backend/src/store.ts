@@ -1,0 +1,685 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
+import { resolveRoute } from "@checkstack/common";
+import {
+  ACTIVE_PROBLEM_STATES,
+  deriveProblemWindows,
+  problemsRoutes,
+  type ProblemEventType,
+  type ProblemScopeClause,
+  type ProblemState,
+  type ProblemSummary,
+} from "@checkstack/problems-common";
+import * as schema from "./schema";
+import {
+  applyReport,
+  applyTimer,
+  applyUnmute,
+  type LifecycleDecision,
+  type LifecycleReport,
+  type MuteRef,
+  type ProblemRecord,
+} from "./lifecycle";
+import type { RawProblemSnapshot } from "./registry";
+
+export type ProblemsDb = SafeDatabase<typeof schema>;
+type ProblemRow = typeof schema.problems.$inferSelect;
+type Tx = Parameters<Parameters<ProblemsDb["transaction"]>[0]>[0];
+
+/** The timeline events that are carried to the outbox (messages and link hooks). */
+export const OUTBOX_EVENT_TYPES: ReadonlySet<ProblemEventType> = new Set([
+  "opened",
+  "reopened",
+  "escalated",
+  "deescalated",
+  "closed",
+  "unmuted",
+]);
+
+/** The permalink page path of a problem. */
+export function problemHref({ problemId }: { problemId: string }): string {
+  return resolveRoute(problemsRoutes.routes.detail, { problemId });
+}
+
+export function rowToRecord(row: ProblemRow): ProblemRecord {
+  return {
+    id: row.id,
+    state: row.state,
+    severity: row.severity,
+    title: row.title,
+    summary: row.summary,
+    openedAt: row.openedAt,
+    lastBadAt: row.lastBadAt,
+    recoveringSince: row.recoveringSince,
+    closeAt: row.closeAt,
+    closedAt: row.closedAt,
+    flapCount: row.flapCount,
+    flapStartedAt: row.flapStartedAt,
+    occurrence: row.occurrence,
+    recoveryMs: row.recoveryMs,
+    flapLookbackMs: row.flapLookbackMs,
+    observedAt: row.observedAt,
+    mutedBy:
+      row.mutedByKind !== null && row.mutedById !== null
+        ? { kind: row.mutedByKind, id: row.mutedById }
+        : null,
+    openNotified: row.openNotified,
+    seq: row.seq,
+    evidenceAtOpen: row.evidenceAtOpen,
+    evidenceAtClose: row.evidenceAtClose,
+    evidenceLatest: row.evidenceLatest,
+  };
+}
+
+function recordColumns(record: Omit<ProblemRecord, "id">) {
+  return {
+    state: record.state,
+    severity: record.severity,
+    title: record.title,
+    summary: record.summary,
+    openedAt: record.openedAt,
+    lastBadAt: record.lastBadAt,
+    recoveringSince: record.recoveringSince,
+    closeAt: record.closeAt,
+    closedAt: record.closedAt,
+    flapCount: record.flapCount,
+    flapStartedAt: record.flapStartedAt,
+    occurrence: record.occurrence,
+    recoveryMs: record.recoveryMs,
+    flapLookbackMs: record.flapLookbackMs,
+    observedAt: record.observedAt,
+    mutedByKind: record.mutedBy?.kind ?? null,
+    mutedById: record.mutedBy?.id ?? null,
+    openNotified: record.openNotified,
+    seq: record.seq,
+    evidenceAtOpen: record.evidenceAtOpen,
+    evidenceAtClose: record.evidenceAtClose,
+    evidenceLatest: record.evidenceLatest,
+    updatedAt: new Date(),
+  };
+}
+
+/** Identity of the key a report is about (already parsed by the kind). */
+export interface KeyIdentity {
+  kindId: string;
+  dedupeKey: string;
+  key: Record<string, unknown>;
+  gateId: string;
+  systemId: string | null;
+  environmentId: string | null;
+}
+
+export interface ApplyResult {
+  problemId: string | null;
+  state: ProblemState | null;
+  closeAt: Date | null;
+  /** Outbox seqs written (dispatch them after commit). */
+  outboxSeqs: number[];
+}
+
+const NO_CHANGE: ApplyResult = { problemId: null, state: null, closeAt: null, outboxSeqs: [] };
+
+async function persistDecision({
+  tx,
+  decision,
+  identity,
+}: {
+  tx: Tx;
+  decision: LifecycleDecision;
+  identity: KeyIdentity | null;
+}): Promise<ApplyResult> {
+  if (decision.action === "ignore") return NO_CHANGE;
+  let problemId: string;
+  if (decision.action === "create") {
+    if (!identity) throw new Error("A new problem needs its key identity");
+    const [inserted] = await tx
+      .insert(schema.problems)
+      .values({
+        kindId: identity.kindId,
+        dedupeKey: identity.dedupeKey,
+        key: identity.key,
+        gateId: identity.gateId,
+        systemId: identity.systemId,
+        environmentId: identity.environmentId,
+        ...recordColumns(decision.record),
+      })
+      .returning({ id: schema.problems.id });
+    if (!inserted) throw new Error("Failed to insert problem");
+    problemId = inserted.id;
+  } else {
+    problemId = decision.record.id;
+    const { id: _id, ...rest } = decision.record;
+    await tx
+      .update(schema.problems)
+      .set(recordColumns(rest))
+      .where(eq(schema.problems.id, problemId));
+  }
+  if (decision.events.length > 0) {
+    await tx
+      .insert(schema.problemEvents)
+      .values(decision.events.map((event) => ({ problemId, ...event })));
+  }
+  const messageBySeq = new Map(decision.messages.map((m) => [m.seq, m.message]));
+  const outbox = decision.events
+    .filter((event) => OUTBOX_EVENT_TYPES.has(event.type))
+    .map((event) => ({
+      problemId,
+      seq: event.seq,
+      eventType: event.type,
+      message: messageBySeq.get(event.seq) ?? null,
+    }));
+  if (outbox.length > 0) {
+    await tx.insert(schema.problemOutbox).values(outbox).onConflictDoNothing();
+  }
+  return {
+    problemId,
+    state: decision.record.state,
+    closeAt: decision.record.closeAt,
+    outboxSeqs: outbox.map((row) => row.seq),
+  };
+}
+
+/** Serialize every writer of one (kind, key) for the rest of the transaction. */
+async function lockKey({ tx, kindId, dedupeKey }: { tx: Tx; kindId: string; dedupeKey: string }) {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`problems:${kindId}:${dedupeKey}`}, 0))`,
+  );
+}
+
+export interface SummaryLabels {
+  labelOf(kindId: string): { label: string; icon: string } | undefined;
+}
+
+export function rowToSummary({ row, labels }: { row: ProblemRow; labels: SummaryLabels }): ProblemSummary {
+  const kind = labels.labelOf(row.kindId);
+  return {
+    id: row.id,
+    kindId: row.kindId,
+    kindLabel: kind?.label ?? row.kindId,
+    icon: kind?.icon ?? "CircleAlert",
+    title: row.title,
+    summary: row.summary,
+    severity: row.severity,
+    state: row.state,
+    systemId: row.systemId,
+    environmentId: row.environmentId,
+    openedAt: row.openedAt,
+    lastBadAt: row.lastBadAt,
+    recoveringSince: row.recoveringSince,
+    closeAt: row.closeAt,
+    closedAt: row.closedAt,
+    flapCount: row.flapCount,
+    flapStartedAt: row.flapStartedAt,
+    occurrence: row.occurrence,
+    href: problemHref({ problemId: row.id }),
+  };
+}
+
+/** The per-kind read predicate as SQL (see `buildProblemScopeClauses`). */
+export function scopeClausesSql({ clauses }: { clauses: readonly ProblemScopeClause[] }): SQL {
+  if (clauses.length === 0) return sql`false`;
+  const parts = clauses.map((clause) => {
+    const scoped = clause.scopes
+      .map((scope) => readScopeSql({ scope, column: schema.problems.gateId }))
+      .filter((part): part is SQL => part !== undefined);
+    return and(inArray(schema.problems.kindId, clause.kindIds), ...scoped) ?? sql`true`;
+  });
+  return or(...parts) ?? sql`false`;
+}
+
+export interface ProblemListFilter {
+  states?: ProblemState[];
+  kindIds?: string[];
+  systemIds?: string[];
+  /** undefined = all; null = env-less only; id = that env (+ env-less unless includeUnscoped false). */
+  environmentId?: string | null;
+  includeUnscoped?: boolean;
+  since?: Date;
+}
+
+export function listFilterSql({ filter }: { filter: ProblemListFilter }): SQL | undefined {
+  const t = schema.problems;
+  const parts: Array<SQL | undefined> = [];
+  const states = filter.states ?? [...ACTIVE_PROBLEM_STATES];
+  parts.push(inArray(t.state, states));
+  if (filter.kindIds) parts.push(inArray(t.kindId, filter.kindIds));
+  if (filter.systemIds) parts.push(inArray(t.systemId, filter.systemIds));
+  if (filter.environmentId === null) {
+    parts.push(isNull(t.environmentId));
+  } else if (filter.environmentId !== undefined) {
+    parts.push(
+      filter.includeUnscoped === false
+        ? eq(t.environmentId, filter.environmentId)
+        : or(eq(t.environmentId, filter.environmentId), isNull(t.environmentId)),
+    );
+  }
+  if (filter.since) parts.push(or(isNull(t.closedAt), gte(t.closedAt, filter.since)));
+  return and(...parts);
+}
+
+export function createProblemStore({ db }: { db: ProblemsDb }) {
+  const t = schema.problems;
+
+  const loadForUpdate = async ({ tx, problemId }: { tx: Tx; problemId: string }) => {
+    const [row] = await tx.select().from(t).where(eq(t.id, problemId)).for("update");
+    return row;
+  };
+
+  return {
+    /**
+     * Apply one report in ONE transaction: lock the key, dedupe the source
+     * event, decide, and write row + timeline + outbox together.
+     */
+    async applyReport({
+      identity,
+      report,
+      kind,
+      sourceEventId,
+      mutedNow,
+    }: {
+      identity: KeyIdentity;
+      report: LifecycleReport;
+      kind: { clear: "edge" | "quiet"; notifyOnDeescalate: boolean };
+      sourceEventId?: string;
+      mutedNow: MuteRef | null;
+    }): Promise<ApplyResult & { duplicate: boolean }> {
+      return db.transaction(async (tx) => {
+        await lockKey({ tx, kindId: identity.kindId, dedupeKey: identity.dedupeKey });
+        if (sourceEventId !== undefined) {
+          const claimed = await tx
+            .insert(schema.problemSourceEvents)
+            .values({
+              kindId: identity.kindId,
+              dedupeKey: identity.dedupeKey,
+              sourceEventId,
+            })
+            .onConflictDoNothing()
+            .returning({ id: schema.problemSourceEvents.sourceEventId });
+          if (claimed.length === 0) {
+            const [seen] = await tx
+              .select({ problemId: schema.problemSourceEvents.problemId })
+              .from(schema.problemSourceEvents)
+              .where(
+                and(
+                  eq(schema.problemSourceEvents.kindId, identity.kindId),
+                  eq(schema.problemSourceEvents.dedupeKey, identity.dedupeKey),
+                  eq(schema.problemSourceEvents.sourceEventId, sourceEventId),
+                ),
+              );
+            const problemId = seen?.problemId ?? null;
+            const [row] = problemId
+              ? await tx.select().from(t).where(eq(t.id, problemId))
+              : [];
+            return {
+              problemId,
+              state: row?.state ?? null,
+              closeAt: row?.closeAt ?? null,
+              outboxSeqs: [],
+              duplicate: true,
+            };
+          }
+        }
+        const [latestRow] = await tx
+          .select()
+          .from(t)
+          .where(and(eq(t.kindId, identity.kindId), eq(t.dedupeKey, identity.dedupeKey)))
+          .orderBy(desc(t.openedAt), desc(t.createdAt))
+          .limit(1);
+        const latest = latestRow ? rowToRecord(latestRow) : null;
+        const current = latest && latest.state !== "closed" ? latest : null;
+        const decision = applyReport({ current, latest, report, kind, mutedNow });
+        const result = await persistDecision({ tx, decision, identity });
+        const appliedTo = result.problemId ?? current?.id ?? null;
+        if (sourceEventId !== undefined && appliedTo) {
+          await tx
+            .update(schema.problemSourceEvents)
+            .set({ problemId: appliedTo })
+            .where(
+              and(
+                eq(schema.problemSourceEvents.kindId, identity.kindId),
+                eq(schema.problemSourceEvents.dedupeKey, identity.dedupeKey),
+                eq(schema.problemSourceEvents.sourceEventId, sourceEventId),
+              ),
+            );
+        }
+        if (decision.action === "ignore") {
+          return {
+            problemId: current?.id ?? null,
+            state: current?.state ?? null,
+            closeAt: current?.closeAt ?? null,
+            outboxSeqs: [],
+            duplicate: false,
+          };
+        }
+        return { ...result, duplicate: false };
+      });
+    },
+
+    /** Close a problem whose `closeAt` passed. Idempotent. */
+    async fireTimer({ problemId, now }: { problemId: string; now: Date }): Promise<ApplyResult> {
+      return db.transaction(async (tx) => {
+        const row = await loadForUpdate({ tx, problemId });
+        if (!row) return NO_CHANGE;
+        const decision = applyTimer({ current: rowToRecord(row), now });
+        return persistDecision({ tx, decision, identity: null });
+      });
+    },
+
+    /** Problems whose timer is due (for the sweep that catches missed timers). */
+    async dueProblemIds({ now, limit }: { now: Date; limit: number }): Promise<string[]> {
+      const rows = await db
+        .select({ id: t.id })
+        .from(t)
+        .where(and(isNull(t.closedAt), lte(t.closeAt, now)))
+        .orderBy(asc(t.closeAt))
+        .limit(limit);
+      return rows.map((row) => row.id);
+    },
+
+    /** Open problems silenced at open by one mute. */
+    async mutedActive({ muteKind, muteId }: { muteKind: string; muteId: string }) {
+      return db
+        .select()
+        .from(t)
+        .where(and(eq(t.mutedByKind, muteKind), eq(t.mutedById, muteId), isNull(t.closedAt)));
+    },
+
+    async applyUnmute({
+      problemId,
+      now,
+      stillMuted,
+      expected,
+    }: {
+      problemId: string;
+      now: Date;
+      stillMuted: MuteRef | null;
+      /** Only act while the problem is still muted by this mute. */
+      expected: MuteRef;
+    }): Promise<ApplyResult> {
+      return db.transaction(async (tx) => {
+        const row = await loadForUpdate({ tx, problemId });
+        if (!row || row.mutedByKind !== expected.kind || row.mutedById !== expected.id) {
+          return NO_CHANGE;
+        }
+        const decision = applyUnmute({ current: rowToRecord(row), now, stillMuted });
+        return persistDecision({ tx, decision, identity: null });
+      });
+    },
+
+    async findActive({ kindId, dedupeKey }: { kindId: string; dedupeKey: string }) {
+      const [row] = await db
+        .select()
+        .from(t)
+        .where(and(eq(t.kindId, kindId), eq(t.dedupeKey, dedupeKey), isNull(t.closedAt)))
+        .limit(1);
+      return row;
+    },
+
+    async getRow({ problemId }: { problemId: string }) {
+      const [row] = await db.select().from(t).where(eq(t.id, problemId));
+      return row;
+    },
+
+    async getRows({ problemIds }: { problemIds: string[] }) {
+      if (problemIds.length === 0) return [];
+      return db.select().from(t).where(inArray(t.id, problemIds));
+    },
+
+    /** A page of problems inside the caller's per-kind scope, filtered BEFORE limit/offset. */
+    async list({
+      clauses,
+      filter,
+      limit,
+      offset,
+      extra,
+    }: {
+      clauses: readonly ProblemScopeClause[];
+      filter: ProblemListFilter;
+      limit: number;
+      offset: number;
+      extra?: SQL;
+    }): Promise<{ rows: ProblemRow[]; total: number }> {
+      if (clauses.length === 0) return { rows: [], total: 0 };
+      const where = and(scopeClausesSql({ clauses }), listFilterSql({ filter }), extra);
+      const [rows, totals] = await Promise.all([
+        db.select().from(t).where(where).orderBy(desc(t.openedAt), desc(t.id)).limit(limit).offset(offset),
+        db.select({ total: count() }).from(t).where(where),
+      ]);
+      return { rows, total: totals[0]?.total ?? 0 };
+    },
+
+    async counts({
+      clauses,
+      filter,
+    }: {
+      clauses: readonly ProblemScopeClause[];
+      filter: ProblemListFilter;
+    }): Promise<Record<"open" | "recovering" | "flapping", number>> {
+      const out = { open: 0, recovering: 0, flapping: 0 };
+      if (clauses.length === 0) return out;
+      const rows = await db
+        .select({ state: t.state, n: count() })
+        .from(t)
+        .where(and(scopeClausesSql({ clauses }), listFilterSql({ filter })))
+        .groupBy(t.state);
+      for (const row of rows) {
+        if (row.state === "open" || row.state === "recovering" || row.state === "flapping") {
+          out[row.state] = row.n;
+        }
+      }
+      return out;
+    },
+
+    async events({ problemId, limit }: { problemId: string; limit: number }) {
+      const rows = await db
+        .select()
+        .from(schema.problemEvents)
+        .where(eq(schema.problemEvents.problemId, problemId))
+        .orderBy(desc(schema.problemEvents.seq))
+        .limit(limit + 1);
+      return { rows: rows.slice(0, limit).toReversed(), truncated: rows.length > limit };
+    },
+
+    async previousOccurrences({ row, limit }: { row: ProblemRow; limit: number }) {
+      return db
+        .select()
+        .from(t)
+        .where(and(eq(t.kindId, row.kindId), eq(t.dedupeKey, row.dedupeKey), ne(t.id, row.id)))
+        .orderBy(desc(t.openedAt))
+        .limit(limit);
+    },
+
+    async links({ problemId }: { problemId: string }) {
+      return db
+        .select()
+        .from(schema.problemLinks)
+        .where(eq(schema.problemLinks.problemId, problemId))
+        .orderBy(asc(schema.problemLinks.createdAt));
+    },
+
+    async linkedProblemIds({ linkTypeId, objectId }: { linkTypeId: string; objectId: string }) {
+      const rows = await db
+        .select({ problemId: schema.problemLinks.problemId })
+        .from(schema.problemLinks)
+        .where(
+          and(
+            eq(schema.problemLinks.linkTypeId, linkTypeId),
+            eq(schema.problemLinks.objectId, objectId),
+          ),
+        );
+      return rows.map((row) => row.problemId);
+    },
+
+    async link({
+      problemId,
+      linkTypeId,
+      objectId,
+      label,
+      now,
+    }: {
+      problemId: string;
+      linkTypeId: string;
+      objectId: string;
+      label: string | null;
+      now: Date;
+    }): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const row = await loadForUpdate({ tx, problemId });
+        if (!row) return false;
+        const inserted = await tx
+          .insert(schema.problemLinks)
+          .values({ problemId, linkTypeId, objectId, label })
+          .onConflictDoNothing()
+          .returning({ id: schema.problemLinks.objectId });
+        if (inserted.length === 0) return true;
+        const seq = row.seq + 1;
+        await tx.insert(schema.problemEvents).values({
+          problemId,
+          seq,
+          at: now,
+          type: "linked",
+          severity: null,
+          note: label ? `Linked: ${label}` : `Linked ${linkTypeId}`,
+        });
+        await tx.update(t).set({ seq, updatedAt: now }).where(eq(t.id, problemId));
+        return true;
+      });
+    },
+
+    async unlink({
+      problemId,
+      linkTypeId,
+      objectId,
+    }: {
+      problemId: string;
+      linkTypeId: string;
+      objectId: string;
+    }): Promise<void> {
+      await db
+        .delete(schema.problemLinks)
+        .where(
+          and(
+            eq(schema.problemLinks.problemId, problemId),
+            eq(schema.problemLinks.linkTypeId, linkTypeId),
+            eq(schema.problemLinks.objectId, objectId),
+          ),
+        );
+    },
+
+    async deleteLinksForObject({ linkTypeId, objectId }: { linkTypeId: string; objectId: string }) {
+      await db
+        .delete(schema.problemLinks)
+        .where(
+          and(
+            eq(schema.problemLinks.linkTypeId, linkTypeId),
+            eq(schema.problemLinks.objectId, objectId),
+          ),
+        );
+    },
+
+    /** Delete every problem of a deleted system (timeline, outbox and links cascade). */
+    async deleteForSystem({ systemId }: { systemId: string }): Promise<number> {
+      const removed = await db.delete(t).where(eq(t.systemId, systemId)).returning({ id: t.id });
+      return removed.length;
+    },
+
+    /** Delete problems of one kind whose key contains `match` (jsonb containment). */
+    async deleteForSubject({
+      kindId,
+      match,
+    }: {
+      kindId: string;
+      match: Record<string, unknown>;
+    }): Promise<number> {
+      const removed = await db
+        .delete(t)
+        .where(and(eq(t.kindId, kindId), sql`${t.key} @> ${JSON.stringify(match)}::jsonb`))
+        .returning({ id: t.id });
+      return removed.length;
+    },
+
+    /** Delete closed problems older than the retention, in batches. */
+    async sweepRetention({ before, batch }: { before: Date; batch: number }): Promise<number> {
+      let total = 0;
+      for (;;) {
+        const ids = await db
+          .select({ id: t.id })
+          .from(t)
+          .where(and(isNotNull(t.closedAt), lt(t.closedAt, before)))
+          .limit(batch);
+        if (ids.length === 0) return total;
+        await db.delete(t).where(
+          inArray(
+            t.id,
+            ids.map((row) => row.id),
+          ),
+        );
+        total += ids.length;
+        if (ids.length < batch) return total;
+      }
+    },
+
+    async sweepSourceEvents({ before }: { before: Date }): Promise<void> {
+      await db
+        .delete(schema.problemSourceEvents)
+        .where(lt(schema.problemSourceEvents.receivedAt, before));
+    },
+
+    /** Drop dispatched outbox rows older than `before`. */
+    async sweepOutbox({ before }: { before: Date }): Promise<void> {
+      await db
+        .delete(schema.problemOutbox)
+        .where(and(isNotNull(schema.problemOutbox.dispatchedAt), lt(schema.problemOutbox.dispatchedAt, before)));
+    },
+  };
+}
+
+export type ProblemStore = ReturnType<typeof createProblemStore>;
+
+/** A row as the `notify` callback receives it (key and evidence untyped). */
+export function rowToSnapshot(row: ProblemRow): RawProblemSnapshot {
+  return {
+    id: row.id,
+    kindId: row.kindId,
+    key: row.key,
+    title: row.title,
+    summary: row.summary,
+    severity: row.severity,
+    state: row.state,
+    systemId: row.systemId,
+    environmentId: row.environmentId,
+    openedAt: row.openedAt,
+    closedAt: row.closedAt,
+    flapCount: row.flapCount,
+    flapStartedAt: row.flapStartedAt,
+    occurrence: row.occurrence,
+    evidenceAtOpen: row.evidenceAtOpen,
+    evidenceLatest: row.evidenceLatest,
+    evidenceAtClose: row.evidenceAtClose,
+    href: problemHref({ problemId: row.id }),
+  };
+}
+
+/** W and S of a stored problem (for the detail page). */
+export function rowWindows(row: ProblemRow) {
+  return deriveProblemWindows({
+    recoveryMs: row.recoveryMs,
+    flapLookbackMs: row.flapLookbackMs ?? undefined,
+  });
+}

@@ -10,7 +10,7 @@ Dependencies in the monorepo flow one way only: from the specific to the general
 | Layer | Examples | May depend on |
 | --- | --- | --- |
 | Foundation | `common`, `backend-api`, `frontend-api`, `ui` | Foundation |
-| Platform | `auth`, `automation`, `ai`, `integration`, `command`, `status-page`, `triage`, `satellite`, `notification`, `gitops`, `secrets`, `script-packages`, `telemetry` | Platform, foundation |
+| Platform | `auth`, `automation`, `ai`, `integration`, `command`, `status-page`, `triage`, `satellite`, `notification`, `gitops`, `secrets`, `script-packages`, `telemetry`, `usage-reporting`, `problems` | Platform, foundation |
 | Domain | `catalog`, `healthcheck`, `incident`, `maintenance`, `slo`, `anomaly`, `dependency`, `logstream`, `metricstream`, `tracestream`, `announcement`, `dashboards` | Domain, platform, foundation |
 
 `dashboards` is classified as domain for now: it owns generic widget extension points, but per-system dashboards, system pickers and the system hub tab bind it to catalog. It moves to the platform list once those edges are inverted.
