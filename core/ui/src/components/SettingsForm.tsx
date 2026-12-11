@@ -29,8 +29,14 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   onSave: (value: z.output<S>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
   saving?: boolean;
-  /** Label of the save button, e.g. "Save retention". */
+  /** Label of the save button, e.g. "Save retention". Unused with `autoSave`. */
   saveLabel: string;
+  /**
+   * Save every valid change at once, with no save bar. For a set of a few
+   * switches, where a separate Save step is only friction (final UX critique
+   * L13). An invalid change is kept in the form and not saved.
+   */
+  autoSave?: boolean;
   /** DOM id of the form wrapper (a `#field-<id>` deep-link target). */
   id?: string;
   /** Prefix of the field DOM ids. Set it when a page shows two forms. */
@@ -65,15 +71,21 @@ export function SettingsForm<S extends z.ZodObject>({
   id,
   idPrefix,
   saveBar = "static",
+  autoSave = false,
 }: SettingsFormProps<S>): React.ReactElement {
   const form = useMemo(() => settingsForm(settings.schema), [settings.schema]);
-  const secrets = useMemo(() => secretFieldNames(settings.schema), [settings.schema]);
+  const secrets = useMemo(
+    () => secretFieldNames(settings.schema),
+    [settings.schema],
+  );
   const loaded = useMemo(
     () => (value ? { ...settings.default, ...value } : undefined),
     [settings.default, value],
   );
   const [draft, setDraft] = useState<Record<string, unknown> | undefined>();
-  useInitOnceForKey(loaded, loaded ? "loaded" : undefined, (next) => setDraft(next));
+  useInitOnceForKey(loaded, loaded ? "loaded" : undefined, (next) =>
+    setDraft(next),
+  );
 
   if (!loaded || !draft) {
     return (
@@ -88,8 +100,16 @@ export function SettingsForm<S extends z.ZodObject>({
       <SchemaForm
         form={form}
         value={draft}
-        onChange={setDraft}
-        initialValue={loaded}
+        onChange={(next) => {
+          setDraft(next);
+          if (!autoSave) return;
+          // Fresh form input of the current version: validate with the
+          // schema itself (the form only edits the current shape).
+          const { schema } = settings;
+          const parsed = schema.safeParse(next);
+          if (parsed.success) void onSave(parsed.data);
+        }}
+        initialValue={autoSave ? draft : loaded}
         onDiscard={() => setDraft(loaded)}
         onSubmit={async (parsed) => {
           await onSave(parsed);
@@ -97,7 +117,7 @@ export function SettingsForm<S extends z.ZodObject>({
         saving={saving}
         submitLabel={saveLabel}
         keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}
-        saveBar={saveBar}
+        saveBar={autoSave ? "none" : saveBar}
         idPrefix={idPrefix}
       />
     </div>
