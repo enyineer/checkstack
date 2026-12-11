@@ -27,8 +27,10 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/sdk": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/script-packages-common": "workspace:*",
+    "@checkstack/sdk": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.17.0",

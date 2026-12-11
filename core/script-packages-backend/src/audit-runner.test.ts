@@ -1,10 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import type {
-  AuditAdvisory,
-  AuditState,
+import { createInMemoryProblems } from "@checkstack/problems-backend/src/testing";
+import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
+import {
+  scriptPackagesAccess,
+  scriptPackageVulnerabilityAlertType,
+  scriptPackageVulnerabilityProblem,
+  type AuditAdvisory,
+  type AuditState,
 } from "@checkstack/script-packages-common";
 import { createAuditRunner, type AuditRunnerDeps } from "./audit-runner";
-import { advisoryKey } from "./audit-delta";
+import {
+  advisoryKey,
+  buildVulnerabilityProblemDispatch,
+  reportVulnerabilityProblems,
+} from "./problems";
 
 function adv(
   packageName: string,
@@ -17,29 +26,28 @@ function adv(
     severity,
     title: `${packageName} ${advisoryId}`,
     vulnerableVersions: "<1",
-    url: null,
+    url: `https://github.com/advisories/${advisoryId}`,
     cvssScore: null,
   };
 }
 
-/** In-memory audit store + notify capture for a given hash. */
-function makeHarness(opts: {
-  lockfileHash: string | null;
-  scanResult: AuditAdvisory[];
-  managers?: string[];
-  initialStored?: AuditAdvisory[];
-  initialNotifiedKeys?: Set<string>;
-}) {
-  const stored = new Map<string, AuditAdvisory>(); // key -> advisory
-  const notifiedFlags = new Set<string>();
-  for (const a of opts.initialStored ?? []) stored.set(advisoryKey(a), a);
-  for (const k of opts.initialNotifiedKeys ?? []) notifiedFlags.add(k);
-
+/** In-memory audit store (rows per lockfile hash) + the real problem lifecycle. */
+function makeHarness(opts: { lockfileHash: string | null; scanResult: AuditAdvisory[] }) {
+  const rows = new Map<string, Map<string, AuditAdvisory>>(); // hash -> key -> advisory
   let lastState: AuditState | null = null;
-  const notifies: { userId: string; body: string }[] = [];
   let locked = false;
+  let failReports = false;
+  let lockfileHash = opts.lockfileHash;
+  let scanResult = opts.scanResult;
   const completed: { lockfileHash: string | null; total: number }[] = [];
   const pruneCalls: string[][] = [];
+  const sent: Array<ReturnType<typeof buildVulnerabilityProblemDispatch>> = [];
+
+  const sim = createInMemoryProblems(
+    scriptPackageVulnerabilityProblem,
+    { notify: async (context) => void sent.push(buildVulnerabilityProblemDispatch({ context })) },
+    { defaultFollowerUserIds: ["manager-1"] },
+  );
 
   const deps: AuditRunnerDeps = {
     installerLock: {
@@ -50,44 +58,18 @@ function makeHarness(opts: {
       },
     },
     auditStore: {
-      async advisoriesForHash() {
-        return [...stored.values()];
+      async allAdvisories() {
+        return [...rows.values()].flatMap((m) => [...m.values()]);
       },
-      async notifiedSeverities() {
-        const m = new Map<string, AuditAdvisory["severity"]>();
-        for (const k of notifiedFlags) {
-          const a = stored.get(k);
-          if (a) m.set(k, a.severity);
-        }
-        return m;
-      },
-      async replaceForHash({ advisories, notifiedKeys }) {
-        stored.clear();
-        notifiedFlags.clear();
-        for (const a of advisories) {
-          stored.set(advisoryKey(a), a);
-          if (notifiedKeys.has(advisoryKey(a))) notifiedFlags.add(advisoryKey(a));
-        }
-      },
-      async markNotified({ keys }) {
-        for (const k of keys) notifiedFlags.add(advisoryKey(k));
+      async replaceForHash({ lockfileHash: hash, advisories }) {
+        rows.set(hash, new Map(advisories.map((a) => [advisoryKey(a), a])));
       },
       async pruneHashesNotIn(keepHashes: string[]) {
-        // Harness keys are not hash-scoped, so we record the call to assert
-        // the runner prunes superseded hashes (keeping only the current one).
         pruneCalls.push(keepHashes);
+        for (const hash of [...rows.keys()]) if (!keepHashes.includes(hash)) rows.delete(hash);
       },
-      async getState() {
-        return lastState!;
-      },
-      async recordRun({ lockfileHash, total, counts }) {
-        lastState = {
-          lastRunAt: new Date(),
-          lockfileHash,
-          total,
-          counts,
-          errorMessage: null,
-        };
+      async recordRun({ lockfileHash: hash, total, counts }) {
+        lastState = { lastRunAt: new Date(), lockfileHash: hash, total, counts, errorMessage: null };
       },
       async recordError(message) {
         lastState = {
@@ -101,23 +83,25 @@ function makeHarness(opts: {
     },
     async loadCurrent() {
       return {
-        lockfileHash: opts.lockfileHash,
+        lockfileHash,
         packages: [{ name: "lodash", version: "4.0.0", enabled: true }],
         ignoreScripts: true,
       };
     },
     async scan() {
-      return { advisories: opts.scanResult };
+      return { advisories: scanResult };
     },
-    async getUserIds() {
-      return (opts.managers ?? []).length > 0 ? ["u1", "u2"] : [];
-    },
-    async filterManagers() {
-      return opts.managers ?? [];
-    },
-    async notifyUser({ userId, body }) {
-      notifies.push({ userId, body });
-    },
+    reportFindings: (input) =>
+      reportVulnerabilityProblems({
+        handle: {
+          report: async (report) => {
+            if (failReports) throw new Error("problems down");
+            return sim.handle.report(report);
+          },
+        },
+        ...input,
+        now: () => sim.date(),
+      }),
     async emitCompleted(input) {
       completed.push(input);
     },
@@ -125,106 +109,154 @@ function makeHarness(opts: {
 
   return {
     deps,
-    notifies,
+    sim,
+    sent,
     completed,
-    stored,
-    notifiedFlags,
+    rows,
     pruneCalls,
+    run: createAuditRunner(deps),
     getState: () => lastState,
+    setScan: (next: { lockfileHash?: string | null; advisories: AuditAdvisory[] }) => {
+      if (next.lockfileHash !== undefined) lockfileHash = next.lockfileHash;
+      scanResult = next.advisories;
+    },
+    failReports: (value: boolean) => {
+      failReports = value;
+    },
+    titles: () => sent.map((s) => s.title),
   };
 }
 
 describe("createAuditRunner", () => {
-  it("records all severities and notifies managers on new at/above-threshold advisories", async () => {
+  it("records every severity and opens a problem per advisory at or above moderate", async () => {
     const h = makeHarness({
       lockfileHash: "hash-1",
       scanResult: [adv("lodash", "1", "high"), adv("a", "2", "low")],
-      managers: ["u1", "u2"],
     });
-    const run = createAuditRunner(h.deps);
-    const summary = await run();
+    const summary = await h.run();
 
     expect(summary).toMatchObject({ ran: true, lockfileHash: "hash-1", total: 2, notified: 1 });
-    // Prunes advisory rows for any superseded hash, keeping only the current one.
     expect(h.pruneCalls).toEqual([["hash-1"]]);
-    // Recorded all (low counted too).
     expect(h.getState()?.counts).toEqual({ low: 1, moderate: 0, high: 1, critical: 0 });
-    // Notified both managers, once each.
-    expect(h.notifies.map((n) => n.userId).sort()).toEqual(["u1", "u2"]);
-    // Completion signal emitted.
     expect(h.completed).toEqual([{ lockfileHash: "hash-1", total: 2 }]);
+
+    const [problem] = h.sim.problems();
+    expect(h.sim.problems()).toHaveLength(1);
+    expect(problem!.state).toBe("open");
+    expect(problem!.severity).toBe("error");
+    expect(problem!.title).toBe("Vulnerable script package: lodash");
+    // Managers hear about it without a follow, once, idempotently.
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]!.alertTypeId).toBe(scriptPackageVulnerabilityAlertType.alertTypeId);
+    expect(h.sent[0]!.defaultFollowerUserIds).toEqual(["manager-1"]);
+    expect(h.sent[0]!.idempotencyKey).toMatch(/^problem:/);
+    expect(h.sent[0]!.subjects).toEqual([
+      expect.objectContaining({ name: "lodash@4.0.0", url: "https://github.com/advisories/1" }),
+    ]);
+    expect(h.sent[0]!.collapseKey).toContain("lodash 1");
   });
 
-  it("does NOT re-notify an unchanged set on the second run (spam guard)", async () => {
-    const h = makeHarness({
-      lockfileHash: "hash-1",
-      scanResult: [adv("lodash", "1", "high")],
-      managers: ["u1"],
-    });
-    const run = createAuditRunner(h.deps);
-    await run();
-    expect(h.notifies).toHaveLength(1);
-    // Second run, identical scan result.
-    await run();
-    expect(h.notifies).toHaveLength(1); // no new notification
+  it("does not notify an unchanged set again (spam guard)", async () => {
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "high")] });
+    await h.run();
+    await h.run();
+    expect(h.sim.problems()).toHaveLength(1);
+    expect(h.sent).toHaveLength(1);
   });
 
-  it("re-notifies on escalation of a previously-notified advisory", async () => {
+  it("escalates the open problem when the advisory gets more severe", async () => {
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "moderate")] });
+    await h.run();
+    h.setScan({ advisories: [adv("lodash", "1", "critical")] });
+    await h.run();
+    expect(h.sim.problems()).toHaveLength(1);
+    expect(h.sim.problems()[0]!.severity).toBe("critical");
+    expect(h.titles()).toEqual([
+      "Vulnerable script package: lodash",
+      "Vulnerability now critical: lodash",
+    ]);
+  });
+
+  it("clears an advisory the next audit no longer finds, across a lockfile change", async () => {
     const h = makeHarness({
       lockfileHash: "hash-1",
-      scanResult: [adv("lodash", "1", "moderate")],
-      managers: ["u1"],
+      scanResult: [adv("lodash", "1", "high"), adv("minimist", "9", "moderate")],
     });
-    const run = createAuditRunner(h.deps);
-    await run();
-    expect(h.notifies).toHaveLength(1);
+    await h.run();
+    // The upgrade fixed lodash; minimist dropped below the threshold.
+    h.setScan({ lockfileHash: "hash-2", advisories: [adv("minimist", "9", "low")] });
+    const summary = await h.run();
+    expect(summary.notified).toBe(0);
+    await h.sim.advance(0);
+    expect(h.sim.problems().map((p) => p.state)).toEqual(["closed", "closed"]);
+    expect(h.titles()).toContain("Vulnerability resolved: lodash");
+    expect(h.titles()).toContain("Vulnerability resolved: minimist");
+    // The superseded hash is pruned once its clears landed.
+    expect([...h.rows.keys()]).toEqual(["hash-2"]);
+  });
 
-    // Re-point the scan at an escalated severity for the same advisory.
-    h.deps.scan = async () => ({ advisories: [adv("lodash", "1", "critical")] });
-    await run();
-    expect(h.notifies).toHaveLength(2);
+  it("clears every open problem when nothing is installed any more", async () => {
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "high")] });
+    await h.run();
+    h.setScan({ lockfileHash: null, advisories: [] });
+    const summary = await h.run();
+    expect(summary).toMatchObject({ ran: true, lockfileHash: null, total: 0, notified: 0 });
+    await h.sim.advance(0);
+    expect(h.sim.problems()[0]!.state).toBe("closed");
+    expect(h.rows.size).toBe(0);
+  });
+
+  it("keeps the superseded findings when a report fails, so the next pass clears them", async () => {
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "high")] });
+    await h.run();
+    h.setScan({ lockfileHash: "hash-2", advisories: [] });
+    h.failReports(true);
+    const failed = await h.run();
+    expect(failed.ran).toBe(true);
+    expect([...h.rows.keys()].toSorted()).toEqual(["hash-1", "hash-2"]);
+    expect(h.sim.problems()[0]!.state).toBe("open");
+
+    h.failReports(false);
+    await h.run();
+    await h.sim.advance(0);
+    expect(h.sim.problems()[0]!.state).toBe("closed");
+    expect([...h.rows.keys()]).toEqual(["hash-2"]);
   });
 
   it("refuses cleanly when the installer lock is held", async () => {
-    const h = makeHarness({
-      lockfileHash: "hash-1",
-      scanResult: [adv("lodash", "1", "high")],
-      managers: ["u1"],
-    });
-    // Hold the lock first.
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "high")] });
     await h.deps.installerLock.tryInstallerLock();
-    const run = createAuditRunner(h.deps);
-    const summary = await run();
+    const summary = await h.run();
     expect(summary.ran).toBe(false);
     expect(summary.reason).toContain("installer lock");
-    expect(h.notifies).toHaveLength(0);
-  });
-
-  it("records an empty result when nothing is installed", async () => {
-    const h = makeHarness({
-      lockfileHash: null,
-      scanResult: [],
-      managers: ["u1"],
-    });
-    const run = createAuditRunner(h.deps);
-    const summary = await run();
-    expect(summary).toMatchObject({ ran: true, lockfileHash: null, total: 0, notified: 0 });
-    expect(h.notifies).toHaveLength(0);
+    expect(h.sim.problems()).toHaveLength(0);
   });
 
   it("records an error and does not throw when the scan fails", async () => {
-    const h = makeHarness({
-      lockfileHash: "hash-1",
-      scanResult: [],
-      managers: ["u1"],
-    });
+    const h = makeHarness({ lockfileHash: "hash-1", scanResult: [] });
     h.deps.scan = async () => {
       throw new Error("bun audit boom");
     };
-    const run = createAuditRunner(h.deps);
-    const summary = await run();
+    const summary = await h.run();
     expect(summary.ran).toBe(false);
     expect(summary.reason).toContain("boom");
     expect(h.getState()?.errorMessage).toContain("boom");
+  });
+});
+
+describe("Script package vulnerability problem", () => {
+  it("is readable only with the global script-packages manage rule", () => {
+    const key = { packageName: "lodash", advisoryId: "1" };
+    const kind = scriptPackageVulnerabilityProblem;
+    expect(
+      canReadProblemOfKind({ kind, key, facts: staticGateFacts({ rules: [scriptPackagesAccess.manage] }) }),
+    ).toBe(true);
+    expect(
+      canReadProblemOfKind({ kind, key, facts: staticGateFacts({ rules: [scriptPackagesAccess.read] }) }),
+    ).toBe(false);
+    expect(canReadProblemOfKind({ kind, key, facts: staticGateFacts({}) })).toBe(false);
+    expect(canReadProblemOfKind({ kind, key, facts: staticGateFacts({ isService: true }) })).toBe(true);
+    expect(kind.defaultFollowers).toBe("gate-rule-holders");
+    expect(kind.recovery).toEqual({ defaultMs: 0, clear: "edge" });
   });
 });

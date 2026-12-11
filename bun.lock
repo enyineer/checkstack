@@ -2393,11 +2393,12 @@
       "name": "@checkstack/script-packages-backend",
       "version": "0.4.15",
       "dependencies": {
-        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
         "@checkstack/script-packages-common": "workspace:*",
         "@checkstack/sdk": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
@@ -2420,6 +2421,8 @@
       "version": "0.5.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
@@ -2436,6 +2439,8 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
+        "@checkstack/problems-frontend": "workspace:*",
         "@checkstack/script-packages-common": "workspace:*",
         "@checkstack/sdk": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",

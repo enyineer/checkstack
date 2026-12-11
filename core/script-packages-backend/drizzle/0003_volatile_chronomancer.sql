@@ -1,0 +1,1 @@
+ALTER TABLE "script_package_audit_advisory" DROP COLUMN "notified";

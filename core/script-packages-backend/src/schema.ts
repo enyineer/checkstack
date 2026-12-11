@@ -164,10 +164,9 @@ export const scriptPackageBlobGcState = pgTable(
  * and ephemeral; advisories live here so every pod returns the same answer).
  * The elected runner replaces the whole row set for a given hash on each run.
  *
- * `first_seen_at` / `notified` let the delta logic suppress repeat-notify:
- * `notified` records that holders were already told about this advisory at
- * (at least) its current severity, so a subsequent unchanged run stays quiet
- * even across a redeploy.
+ * The rows are also the durable "previously reported" set: the next pass
+ * clears the "Script package vulnerability" problem of every advisory that is
+ * no longer found (notification de-dup is the problems platform's).
  */
 export const scriptPackageAuditAdvisory = pgTable(
   "script_package_audit_advisory",
@@ -181,8 +180,6 @@ export const scriptPackageAuditAdvisory = pgTable(
     vulnerableVersions: text("vulnerable_versions").notNull().default(""),
     url: text("url"),
     cvssScore: doublePrecision("cvss_score"),
-    /** Whether holders were already notified at the current severity. */
-    notified: boolean("notified").notNull().default(false),
     firstSeenAt: timestamp("first_seen_at").defaultNow().notNull(),
   },
   (t) => ({

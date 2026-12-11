@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../auth-common"
-    },
-    {
       "path": "../backend-api"
     },
     {
@@ -21,6 +18,12 @@
     },
     {
       "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../script-packages-common"

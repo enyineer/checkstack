@@ -1,4 +1,4 @@
-import { and, eq, ne, desc, sql } from "drizzle-orm";
+import { eq, ne, desc, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type {
   AuditAdvisory,
@@ -594,41 +594,23 @@ export function createAuditStore(db: SafeDatabase<AuditSchema>) {
     },
 
     /**
-     * Advisory keys (`<package> <advisoryId>`) already marked notified at
-     * (at least) the given severity, so a redeploy doesn't re-notify an
-     * unchanged set. Returns a map of key -> the severity last notified at.
+     * Every stored advisory, of any lockfile hash: the findings the last
+     * passes reported, so the next pass can clear the ones that went away.
      */
-    async notifiedSeverities(
-      lockfileHash: string,
-    ): Promise<Map<string, AuditAdvisory["severity"]>> {
-      const rows = await db
-        .select({
-          packageName: scriptPackageAuditAdvisory.packageName,
-          advisoryId: scriptPackageAuditAdvisory.advisoryId,
-          severity: scriptPackageAuditAdvisory.severity,
-          notified: scriptPackageAuditAdvisory.notified,
-        })
-        .from(scriptPackageAuditAdvisory)
-        .where(eq(scriptPackageAuditAdvisory.lockfileHash, lockfileHash));
-      const map = new Map<string, AuditAdvisory["severity"]>();
-      for (const r of rows) {
-        if (r.notified) map.set(`${r.packageName} ${r.advisoryId}`, r.severity);
-      }
-      return map;
+    async allAdvisories(): Promise<AuditAdvisory[]> {
+      const rows = await db.select().from(scriptPackageAuditAdvisory);
+      return rows.map((r) => auditRowToAdvisory(r));
     },
 
     /**
-     * Replace the entire advisory set for a hash with `advisories`. `notified`
-     * is carried from `notifiedKeys` so already-notified advisories don't
-     * re-notify on the next pass. Done in one transaction so a reader never
-     * sees a half-written set.
+     * Replace the entire advisory set for a hash with `advisories`. Done in one
+     * transaction so a reader never sees a half-written set.
      */
     async replaceForHash(input: {
       lockfileHash: string;
       advisories: AuditAdvisory[];
-      notifiedKeys: Set<string>;
     }): Promise<void> {
-      const { lockfileHash, advisories, notifiedKeys } = input;
+      const { lockfileHash, advisories } = input;
       await db.transaction(async (tx) => {
         await tx
           .delete(scriptPackageAuditAdvisory)
@@ -644,35 +626,10 @@ export function createAuditStore(db: SafeDatabase<AuditSchema>) {
               vulnerableVersions: a.vulnerableVersions,
               url: a.url,
               cvssScore: a.cvssScore,
-              notified: notifiedKeys.has(`${a.packageName} ${a.advisoryId}`),
             })),
           );
         }
       });
-    },
-
-    /** Mark the given advisory keys notified for a hash (post-send). */
-    async markNotified(input: {
-      lockfileHash: string;
-      keys: { packageName: string; advisoryId: string }[];
-    }): Promise<void> {
-      const { lockfileHash, keys } = input;
-      if (keys.length === 0) return;
-      // Each key is (package, advisory); update them in one statement per
-      // package-grouped set is awkward, so update by advisory id within hash
-      // and re-confirm the package in the WHERE.
-      for (const k of keys) {
-        await db
-          .update(scriptPackageAuditAdvisory)
-          .set({ notified: true })
-          .where(
-            and(
-              eq(scriptPackageAuditAdvisory.lockfileHash, lockfileHash),
-              eq(scriptPackageAuditAdvisory.advisoryId, k.advisoryId),
-              eq(scriptPackageAuditAdvisory.packageName, k.packageName),
-            ),
-          );
-      }
     },
 
     /** Drop advisories for hashes no longer relevant (housekeeping). */
