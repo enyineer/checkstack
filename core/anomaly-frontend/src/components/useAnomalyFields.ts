@@ -34,7 +34,7 @@ export function useAnomalyFields({
   // Same query (and cache entry) `useStrategySchemas` reads: the check items'
   // names and declared field labels, so rows read "Status code" (HTTP
   // request), not a raw result path.
-  const { data: collectorDtos } = healthCheckClient.getCollectors.useQuery(
+  const { data: collectorDtos } = healthCheckClient.getCollectors.useGatedQuery(
     { strategyId: effectiveStrategyId },
     { enabled: !!effectiveStrategyId },
   );

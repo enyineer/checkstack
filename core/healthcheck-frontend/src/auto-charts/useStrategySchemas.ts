@@ -32,14 +32,20 @@ export function useStrategySchemas(strategyId: string): {
   const [schemas, setSchemas] = useState<StrategySchemas | undefined>();
   const [loading, setLoading] = useState(true);
 
-  // Fetch strategies with useQuery
-  const { data: strategies } = healthCheckClient.getStrategies.useQuery({});
-
-  // Fetch collectors with useQuery
-  const { data: collectors } = healthCheckClient.getCollectors.useQuery(
+  // Both reads are type-scoped on the health check type. Charts render on
+  // system pages for status readers who may hold no health check grant, so the
+  // reads go through the contract-derived gate: such a caller gets no schemas
+  // (and no loading spinner) instead of a guaranteed 403.
+  const strategiesQuery = healthCheckClient.getStrategies.useGatedQuery({});
+  const collectorsQuery = healthCheckClient.getCollectors.useGatedQuery(
     { strategyId },
     { enabled: !!strategyId },
   );
+  const strategies = strategiesQuery.data;
+  const collectors = collectorsQuery.data;
+  const denied =
+    (!strategiesQuery.accessLoading && !strategiesQuery.allowed) ||
+    (!collectorsQuery.accessLoading && !collectorsQuery.allowed);
 
   useEffect(() => {
     if (!strategies || !collectors) {
@@ -90,7 +96,7 @@ export function useStrategySchemas(strategyId: string): {
     setLoading(false);
   }, [strategies, collectors, strategyId]);
 
-  return { schemas, loading };
+  return { schemas, loading: loading && !denied };
 }
 
 /**

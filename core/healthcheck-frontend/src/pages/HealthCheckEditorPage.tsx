@@ -257,10 +257,10 @@ const HealthCheckEditorPageContent = () => {
   const canCreateConfig = createConfiguration.allowed;
 
   // --- Data ------------------------------------------------------------------------
-  const { data: strategies = [], isSuccess: strategiesLoaded } = healthCheckClient.getStrategies.useQuery(
-    {},
-    { enabled: configPlaneReader },
-  );
+  // Type-scoped editor reads go through the gate derived from their contract,
+  // so a caller without any health check grant never fires a guaranteed 403.
+  const { data: strategies = [], isSuccess: strategiesLoaded } =
+    healthCheckClient.getStrategies.useGatedQuery({});
   const editor = useEditorForm({
     useLoader: (options) =>
       healthCheckClient.getConfiguration.useQuery({ id: routeConfigId ?? "" }, { ...options, enabled: !!routeConfigId }),
@@ -275,17 +275,15 @@ const HealthCheckEditorPageContent = () => {
     collectors: availableCollectors,
     loading: collectorsLoading,
     loaded: collectorsLoaded,
-  } = useCollectors(draft.strategyId ?? "", { enabled: configPlaneReader });
+  } = useCollectors(draft.strategyId ?? "");
   const { data: systemsData } = catalogClient.listSystems.useQuery({});
   // Gated: environment read comes from a role (Viewer by default), so a
   // team-scoped user without it gets no environments instead of a 403.
   const { data: environmentList = [] } = catalogClient.listEnvironments.useGatedQuery({});
   const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery({});
   const satellites = React.useMemo(() => satellitesData?.satellites ?? [], [satellitesData]);
-  const { data: platformNotificationPolicy } = healthCheckClient.getPlatformNotificationDefaults.useQuery(
-    {},
-    { enabled: configPlaneReader },
-  );
+  const { data: platformNotificationPolicy } =
+    healthCheckClient.getPlatformNotificationDefaults.useGatedQuery({});
   const { data: assignmentData = [], isSuccess: assignmentsSettled } =
     healthCheckClient.getConfigurationAssignments.useQuery(
       { configurationId: configurationId ?? "" },

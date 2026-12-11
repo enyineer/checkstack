@@ -17,9 +17,11 @@ interface UseCollectorsResult {
  * Hook to fetch collectors for a given strategy.
  * @param strategyId - The strategy ID to fetch collectors for
  * @param options.enabled - Extra fetch gate ANDed with the strategy-id guard.
- *   `getCollectors` is type-scoped on the healthcheck type, so callers gate it
- *   off for users without config-plane capability (e.g. a pure system
- *   manager in the editor) instead of surfacing a guaranteed 403.
+ *
+ * `getCollectors` is type-scoped on the healthcheck type: the query runs
+ * through `useGatedQuery`, so a caller without any health check grant (e.g. a
+ * pure system manager, or a status reader on the run detail panel) gets no
+ * collectors instead of a guaranteed 403.
  */
 export function useCollectors(
   strategyId: string,
@@ -29,14 +31,16 @@ export function useCollectors(
 
   const {
     data,
-    isLoading: loading,
+    isLoading: queryLoading,
+    accessLoading,
     isSuccess: loaded,
     error: queryError,
     refetch,
-  } = healthCheckClient.getCollectors.useQuery(
+  } = healthCheckClient.getCollectors.useGatedQuery(
     { strategyId },
     { enabled: !!strategyId && (options?.enabled ?? true) }
   );
+  const loading = queryLoading || (!!strategyId && accessLoading);
 
   const collectors = data ?? [];
   const error = queryError ?? undefined;
