@@ -111,6 +111,7 @@ import {
 import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
+import { createSloObjectiveWrites } from "./objective-writes";
 import { assignedChecksFromHealthCheckApi } from "./check-assignment";
 import { createSloTriageSource } from "./triage-source";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
@@ -356,10 +357,19 @@ export default createBackendPlugin({
         });
         // ─── GitOps Entity Kind Registration ─────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        // ONE objective write path for the router AND the GitOps kind, so
+        // validation and side effects (reconcile, cache, broadcast) match.
+        const cache = createSloCache({ cacheManager, logger });
+        const objectiveWrites = createSloObjectiveWrites({
+          service,
+          engine,
+          cache,
+          signalService,
+          listAssignedCheckIds: assignedChecksFromHealthCheckApi({ rpcClient }),
+        });
         registerSloGitOpsKinds({
           kindRegistry,
-          getService: () => service,
-          listAssignedCheckIds: assignedChecksFromHealthCheckApi({ rpcClient }),
+          getWrites: () => objectiveWrites,
         });
 
 
@@ -382,13 +392,12 @@ export default createBackendPlugin({
           await breachProblems.deleteForSubject({ objectiveId });
         });
 
-        const cache = createSloCache({ cacheManager, logger });
         const router = createRouter({
           service,
           engine,
-          signalService,
           rpcClient,
           cache,
+          writes: objectiveWrites,
         });
         rpc.registerRouter(router, sloContract);
 

@@ -12,15 +12,15 @@ import {
   sloObjectiveFormSchema,
   sloAccess,
 } from "@checkstack/slo-common";
-import type { SloService } from "./service";
+import type { SloObjectiveWrites } from "./objective-writes";
 import { sloKindDocs } from "./slo-gitops-docs";
-import { assertHealthCheckOnSystem, type ListAssignedCheckIds } from "./check-assignment";
 
 interface SloGitOpsKindsDeps {
-  /** Lazy accessor — populated during init(), invoked at reconcile time. */
-  getService: () => SloService;
-  /** The checks assigned to a system, to reject an SLO on an unassigned check. */
-  listAssignedCheckIds: ListAssignedCheckIds;
+  /**
+   * Lazy accessor for the SAME write path the RPC router uses (validation,
+   * reconcile, cache invalidation, broadcast). Invoked at reconcile time.
+   */
+  getWrites: () => SloObjectiveWrites;
 }
 
 // ─── SLO Spec Schema ───────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ export function buildSloKind(
     docs: sloKindDocs,
 
     reconcile: async ({ entity, existingEntityId, context }) => {
-      const service = deps.getService();
+      const writes = deps.getWrites();
       // Refs resolve to ids; the result is the form's value as authored.
       const value = await sloSpec.toFormValue({
         spec: entity.spec,
@@ -103,7 +103,7 @@ export function buildSloKind(
       const excludedDependencyIds = value.excludedDependencyIds ?? [];
 
       if (existingEntityId && !existingEntityId.startsWith("pending-")) {
-        await service.updateObjective({
+        const updated = await writes.update({
           input: {
             id: existingEntityId,
             target: value.target,
@@ -114,20 +114,22 @@ export function buildSloKind(
             burnRateThresholds: burnRateThresholds(value.burnRateThresholds),
           },
         });
-        context.logger.info(
-          `GitOps: updated SLO "${entity.metadata.name}" (id: ${existingEntityId})`,
+        if (updated) {
+          context.logger.info(
+            `GitOps: updated SLO "${entity.metadata.name}" (id: ${existingEntityId})`,
+          );
+          return { entityId: existingEntityId };
+        }
+        // The tracked objective is gone (deleted outside GitOps): the manifest
+        // is the desired state, so create it again below.
+        context.logger.warn(
+          `GitOps: SLO "${entity.metadata.name}" (id: ${existingEntityId}) no longer exists; creating it again`,
         );
-        return { entityId: existingEntityId };
       }
 
       // Create applies the form defaults to whatever the spec left out.
       const input = sloObjectiveFormSchema.parse(value);
-      await assertHealthCheckOnSystem({
-        systemId: input.systemId,
-        healthCheckConfigurationId: input.healthCheckConfigurationId,
-        listAssignedCheckIds: deps.listAssignedCheckIds,
-      });
-      const created = await service.createObjective({ input });
+      const created = await writes.create({ input, logger: context.logger });
       context.logger.info(
         `GitOps: created SLO "${entity.metadata.name}" (id: ${created.id})`,
       );
@@ -143,7 +145,7 @@ export function buildSloKind(
       context: ReconcileContext;
     }) => {
       if (!entityId) return;
-      await deps.getService().deleteObjective({ id: entityId });
+      await deps.getWrites().delete({ id: entityId });
       context.logger.info(`GitOps: deleted SLO (id: ${entityId})`);
     },
   };

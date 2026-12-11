@@ -1,35 +1,29 @@
-import {
-  sloContract,
-  SLO_STATUS_CHANGED,
-} from "@checkstack/slo-common";
+import { sloContract } from "@checkstack/slo-common";
 import {
   type RpcClient,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import type { SignalService } from "@checkstack/signal-common";
 import { CatalogApi } from "@checkstack/catalog-common";
-import {
-  assertHealthCheckOnSystem,
-  assignedChecksFromHealthCheckApi,
-} from "./check-assignment";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { SloCache } from "./cache";
+import type { SloObjectiveWrites } from "./objective-writes";
 import { filterSloRowsForCaller } from "./read-access";
 
 export function createRouter({
   service,
   engine,
-  signalService,
   rpcClient,
   cache,
+  writes,
 }: {
   service: SloService;
   engine: SloEngine;
-  signalService: SignalService;
   rpcClient: RpcClient;
   cache: SloCache;
+  /** The shared objective write path (see ./objective-writes.ts). */
+  writes: SloObjectiveWrites;
 }) {
   const os = implementContract(sloContract);
 
@@ -138,86 +132,24 @@ export function createRouter({
       },
     ),
 
-    createObjective: os.createObjective.handler(
-      async ({ input, context }) => {
-        // The objective (+ its streak row) is committed atomically here. Once it
-        // returns, the write is durable and the create has SUCCEEDED - the
-        // post-commit steps below are best-effort enrichment/notification and
-        // must never turn a committed create into a client-visible error.
-        await assertHealthCheckOnSystem({
-          systemId: input.systemId,
-          healthCheckConfigurationId: input.healthCheckConfigurationId,
-          listAssignedCheckIds: assignedChecksFromHealthCheckApi({ rpcClient }),
-        });
-        const objective = await service.createObjective({ input });
-
-        // Mutation invariant: db.write → cache.invalidate (await) → signals.emit.
-        // cache.invalidate* and signalService.* are already non-throwing by
-        // platform contract; reconcile/computeStatus are guarded here so a
-        // transient health-read failure can't fail the (already committed) create.
-        try {
-          // Reconcile initial state: if system is already down, open an initial
-          // downtime event immediately.
-          await engine.reconcileObjective({ objective });
-          const status = await engine.computeStatus({ objective });
-          await cache.invalidateForMutation({
-            objectiveId: objective.id,
-            systemId: objective.systemId,
-          });
-          await signalService.broadcast(SLO_STATUS_CHANGED, {
-            systemId: objective.systemId,
-            objectiveId: objective.id,
-            budgetRemainingPercent: status.errorBudgetRemainingPercent,
-            isBreaching: status.isBreaching,
-          });
-        } catch (error) {
-          context.logger.warn(
-            `createObjective: objective ${objective.id} committed, but post-create reconcile/notify failed`,
-            { error },
-          );
-        }
-
-        return objective;
-      },
+    // Writes go through the shared write path (also used by the GitOps `SLO`
+    // kind) so validation and side effects are identical; only the RPC error
+    // mapping lives here.
+    createObjective: os.createObjective.handler(async ({ input, context }) =>
+      writes.create({ input, logger: context.logger }),
     ),
 
     updateObjective: os.updateObjective.handler(async ({ input }) => {
-      const objective = await service.updateObjective({ input });
+      const objective = await writes.update({ input });
       if (!objective) {
         throw notFound("SLO objective");
       }
-
-      // Reconcile: if system is currently down but no event exists
-      await engine.reconcileObjective({ objective });
-
-      const status = await engine.computeStatus({ objective });
-      await cache.invalidateForMutation({
-        objectiveId: objective.id,
-        systemId: objective.systemId,
-      });
-      await signalService.broadcast(SLO_STATUS_CHANGED, {
-        systemId: objective.systemId,
-        objectiveId: objective.id,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
-      });
-
       return objective;
     }),
 
-    deleteObjective: os.deleteObjective.handler(async ({ input }) => {
-      // Look up the objective first so we can target the per-system cache
-      // entry; otherwise we'd have no way to know which system to drop.
-      const existing = await service.getObjective({ id: input.id });
-      const success = await service.deleteObjective({ id: input.id });
-      if (success && existing) {
-        await cache.invalidateForMutation({
-          objectiveId: existing.id,
-          systemId: existing.systemId,
-        });
-      }
-      return { success };
-    }),
+    deleteObjective: os.deleteObjective.handler(async ({ input }) => ({
+      success: await writes.delete({ id: input.id }),
+    })),
 
     // =========================================================================
     // DOWNTIME EVENTS & SNAPSHOTS
