@@ -3674,3 +3674,38 @@ export class HealthCheckService {
     });
   }
 }
+
+/**
+ * The service every WRITE surface uses (the RPC router, GitOps, the shared
+ * contributions and automation actions), wired with ALL of its dependencies so
+ * the surfaces behave identically: platform notification defaults come from
+ * `settings`, satellite assignments resolve system names and environments
+ * through `catalogClient`, and config credentials go through `secrets`. Every
+ * dependency is a required key, so a surface cannot silently drop one (the
+ * GitOps path once ran without settings and the catalog client).
+ */
+export function createHealthCheckWriteService({
+  database,
+  registry,
+  collectorRegistry,
+  settings,
+  catalogClient,
+  secrets,
+}: {
+  database: Db;
+  registry: HealthCheckRegistry;
+  collectorRegistry: CollectorRegistry;
+  settings: SettingsService;
+  catalogClient: CatalogClient;
+  /** `undefined` only in tests that exercise no credential fields. */
+  secrets: HealthCheckSecretsDeps | undefined;
+}): HealthCheckService {
+  return new HealthCheckService(
+    database,
+    registry,
+    collectorRegistry,
+    settings,
+    catalogClient,
+    secrets,
+  );
+}

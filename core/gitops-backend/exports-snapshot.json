@@ -3,7 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "EntityKindDefinition": "interface",
+      "EntityKindDefinition": "type",
       "EntityKindExtensionDefinition": "interface",
       "EntityKindRegistry": "interface",
       "GitOpsProviderType": "interface",

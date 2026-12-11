@@ -35,6 +35,8 @@ export interface SloObjectiveWrites {
   }) => Promise<SloObjective | undefined>;
   /** `false` when no objective has the id. */
   delete: (args: { id: string }) => Promise<boolean>;
+  /** The objective, `undefined` when no objective has the id. */
+  get: (args: { id: string }) => Promise<SloObjective | undefined>;
 }
 
 /** The engine surface the write path needs (reconcile + status). */
@@ -103,6 +105,8 @@ export function createSloObjectiveWrites({
       await reconcileAndAnnounce(objective);
       return objective;
     },
+
+    get: ({ id }) => service.getObjective({ id }),
 
     delete: async ({ id }) => {
       // Look up the objective first so the per-system cache entry can be

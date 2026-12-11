@@ -97,7 +97,7 @@ import {
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
 import { createHealthCheckRouter } from "./router";
-import { HealthCheckService } from "./service";
+import { HealthCheckService, createHealthCheckWriteService } from "./service";
 import {
   assignmentArtifactType,
   createHealthCheckActions,
@@ -465,19 +465,24 @@ export default createBackendPlugin({
           });
         };
 
+        // One service wired exactly like the router's (settings, catalog,
+        // config secrets), shared by every other write surface (GitOps, the
+        // contributions below, automation actions) so they behave identically
+        // to the RPCs.
+        const wiredService = createHealthCheckWriteService({
+          database: database as SafeDatabase<typeof schema>,
+          registry: healthCheckRegistry,
+          collectorRegistry,
+          settings,
+          catalogClient,
+          secrets: configSecrets,
+        });
+
         // ─── GitOps Entity Kind Registration ───────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         registerHealthcheckGitOpsKinds({
           kindRegistry,
-          createService: () =>
-            new HealthCheckService(
-              database,
-              healthCheckRegistry,
-              collectorRegistry,
-              undefined,
-              undefined,
-              configSecrets,
-            ),
+          createService: () => wiredService,
           getHealthCheckRegistry: () => healthCheckRegistry,
           getCollectorRegistry: () => collectorRegistry,
           getQueueManager: () => queueManager,
@@ -654,18 +659,6 @@ export default createBackendPlugin({
         env.registerSettings(notificationDefaultsSettings);
         rpc.registerRouter(healthCheckRouter, healthCheckContract);
 
-        // One service wired exactly like the router's (config secrets, catalog),
-        // shared by the contributions below so they behave identically to the
-        // RPCs they replace.
-        const wiredService = new HealthCheckService(
-          database as SafeDatabase<typeof schema>,
-          healthCheckRegistry,
-          collectorRegistry,
-          settings,
-          catalogClient,
-          configSecrets,
-        );
-
         // Contribute the satellite check bridge.
         const satelliteBridge = createSatelliteCheckBridge({
           service: wiredService,
@@ -738,6 +731,7 @@ export default createBackendPlugin({
           signalService,
           cache,
           kindRegistry,
+          wiredService,
         };
       },
       afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
@@ -757,6 +751,7 @@ export default createBackendPlugin({
           signalService,
           cache,
           kindRegistry,
+          wiredService,
         } = initResult;
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const satelliteCheckBridge = env.getExtensionPoint(
@@ -824,7 +819,8 @@ export default createBackendPlugin({
           automationActionExtensionPoint,
         );
         for (const action of createHealthCheckActions({
-          service,
+          // The write-path service (settings, catalog, secrets), like the RPCs.
+          service: wiredService,
           queueManager,
           catalogClient: reconcileCatalogClient,
           emitHook,

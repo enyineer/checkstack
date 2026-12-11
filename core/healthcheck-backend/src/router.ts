@@ -23,7 +23,7 @@ import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
-import { HealthCheckService } from "./service";
+import { createHealthCheckWriteService, type HealthCheckService } from "./service";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import {
   canReadRunScope,
@@ -173,14 +173,14 @@ export const createHealthCheckRouter = (opts: {
   // Create service instance once - shared across all handlers
   const service =
     opts.service ??
-    new HealthCheckService(
+    createHealthCheckWriteService({
       database,
       registry,
       collectorRegistry,
       settings,
       catalogClient,
-      opts.configSecrets,
-    );
+      secrets: opts.configSecrets,
+    });
 
   /**
    * The ONE write path shared with the GitOps kinds (see config-mutations.ts):
