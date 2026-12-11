@@ -13,6 +13,8 @@ import {
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
+  checkTypeLabel,
+  scheduleLabel,
   healthCheckAccess,
   healthCheckResourceTypes,
   healthcheckRoutes,
@@ -175,6 +177,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
 
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const satelliteClient = usePluginClient(SatelliteApi);
+  // The type's display name, not its raw strategy id (final UX critique L4).
+  const { data: strategies } = healthCheckClient.getStrategies.useGatedQuery({});
+  const typeLabel = checkTypeLabel({
+    strategy: strategies?.find((strategy) => strategy.id === item.strategyId),
+    collectorIds: [],
+  });
 
   // Resolve run.environmentId to a human-readable name in the run-history
   // table. Uses ALL environments (not just those still assigned to the system)
@@ -351,9 +359,11 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           <div className="flex items-center justify-between pr-8 gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <SheetTitle className="truncate">{item.name}</SheetTitle>
-              <Badge variant="secondary" className="hidden sm:inline-flex shrink-0">
-                {item.strategyId}
-              </Badge>
+              {typeLabel && (
+                <Badge variant="secondary" className="hidden sm:inline-flex shrink-0">
+                  {typeLabel}
+                </Badge>
+              )}
             </div>
             {canViewDetails && (
               <Link
@@ -397,8 +407,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   label="avg latency"
                 />
                 <BannerStat
-                  value={`${item.intervalSeconds}s`}
-                  label="interval"
+                  value={scheduleLabel({ intervalSeconds: item.intervalSeconds })}
+                  label="schedule"
                 />
                 {/* A check that has gone quiet is showing a status nobody is
                     verifying any more, so the age is warned rather than stated

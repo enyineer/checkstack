@@ -78,7 +78,7 @@ export function CheckStatusPanel({
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-2">
         <section aria-label="Status per system" className="min-w-0">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Per system</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Per system</h3>
           {matrixQuery.isLoading ? (
             <Skeleton className="h-16" />
           ) : (
@@ -118,7 +118,7 @@ export function CheckStatusPanel({
           )}
         </section>
         <section aria-label="Latest runs" className="min-w-0">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Latest runs</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Latest runs</h3>
           {runsQuery.isLoading ? (
             <Skeleton className="h-16" />
           ) : recent.length === 0 ? (

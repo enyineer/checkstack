@@ -26,7 +26,7 @@ export function HealthCheckSettingsPage() {
 
 function NotificationDefaultsSection() {
   const client = usePluginClient(HealthCheckApi);
-  const { data: fetched } = client.getPlatformNotificationDefaults.useGatedQuery(undefined);
+  const { data: fetched } = client.getPlatformNotificationDefaults.useGatedQuery();
   const save = client.setPlatformNotificationDefaults.useGatedMutation({
     toast: {
       ok: "Notification default saved",

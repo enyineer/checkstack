@@ -14,6 +14,8 @@ export interface CatalogSystemHealthCheckData {
   canManageSystem: (systemId: string) => boolean;
   /** Assigned-check count for the badge. */
   getCount: (systemId: string) => number;
+  /** The counts have loaded (a 0 from `getCount` before that means "not known yet"). */
+  countsLoaded: boolean;
 }
 
 const Ctx = createContext<CatalogSystemHealthCheckData | undefined>(undefined);
@@ -44,7 +46,7 @@ export const CatalogSystemHealthCheckDataProvider: React.FC<{
     objectType: catalogResourceTypes.system,
     resourceIds: systemIds,
   });
-  const { data: countsData } =
+  const { data: countsData, isSuccess: countsLoaded } =
     healthCheckClient.getBulkAssignedHealthCheckCounts.useQuery(
       { systemIds },
       { enabled: systemIds.length > 0, staleTime: 30_000 },
@@ -55,8 +57,9 @@ export const CatalogSystemHealthCheckDataProvider: React.FC<{
       canManageCapability,
       canManageSystem,
       getCount: (systemId) => countsData?.counts[systemId] ?? 0,
+      countsLoaded,
     }),
-    [canManageCapability, canManageSystem, countsData],
+    [canManageCapability, canManageSystem, countsData, countsLoaded],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

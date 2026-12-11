@@ -405,6 +405,17 @@ export function useTestDrawerSize(): {
   return { height, maximised, setHeight, toggleMaximised, viewportHeight };
 }
 
+/** Pointer-move handler of the drawer's resize handle. */
+function makeDrawerDragHandler({
+  setHeight,
+  viewportHeight,
+}: {
+  setHeight: (height: number) => void;
+  viewportHeight: number;
+}): (event: PointerEvent) => void {
+  return (event) => setHeight(heightFromPointer({ pointerY: event.clientY, viewportHeight }));
+}
+
 /**
  * The test panel below 1536px: a NON-modal drawer along the bottom, so the
  * editor stays usable and a picked rule can be seen landing. Its toggle
@@ -427,8 +438,7 @@ export function TestDrawer({
     event.preventDefault();
     const handle = event.currentTarget;
     handle.setPointerCapture(event.pointerId);
-    const move = (moveEvent: PointerEvent) =>
-      setHeight(heightFromPointer({ pointerY: moveEvent.clientY, viewportHeight }));
+    const move = makeDrawerDragHandler({ setHeight, viewportHeight });
     const stop = () => {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", stop);
@@ -462,7 +472,7 @@ export function TestDrawer({
         }}
         className="group -mx-4 flex h-3 shrink-0 cursor-row-resize items-center justify-center focus-visible:outline-none"
       >
-        <span className="h-1 w-10 rounded-full bg-border group-hover:bg-muted-foreground group-focus-visible:bg-ring" aria-hidden />
+        <span className="h-1 w-10 rounded bg-border group-hover:bg-muted-foreground group-focus-visible:bg-ring" aria-hidden />
       </div>
       <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
         <h2 className="text-sm font-semibold">Test</h2>

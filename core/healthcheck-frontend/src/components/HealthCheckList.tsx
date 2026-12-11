@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import {
   HealthCheckConfiguration,
   HealthCheckStrategyDto,
+  checkTypeLabel,
+  scheduleLabel,
   healthCheckAccess,
   healthCheckResourceTypes,
   healthCheckTarget,
@@ -112,9 +114,12 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     [configurations],
   );
 
-  const getStrategyName = (id: string) => {
-    return strategies.find((s) => s.id === id)?.displayName || id;
-  };
+  // One display name per type (the chip the user picked), shared with the editor.
+  const getStrategyName = (config: HealthCheckConfiguration) =>
+    checkTypeLabel({
+      strategy: strategies.find((s) => s.id === config.strategyId),
+      collectorIds: (config.collectors ?? []).map((entry) => entry.collectorId),
+    }) ?? config.strategyId;
 
   const rowKind = (config: HealthCheckConfiguration) =>
     checkRowKind({ paused: config.paused, rollup: rollups?.get(config.id) });
@@ -157,14 +162,14 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     {
       id: "strategy",
       header: "Type",
-      sortValue: (config) => getStrategyName(config.strategyId),
+      sortValue: (config) => getStrategyName(config),
       // Options come from the strategy registry, so a newly installed strategy
       // appears without a second list to maintain.
       filterValue: (config) => config.strategyId,
       filterOptions: strategyFilterOptions({ strategies }),
       filterAnyLabel: "All types",
       cellClassName: "text-muted-foreground",
-      cell: (config) => getStrategyName(config.strategyId),
+      cell: (config) => getStrategyName(config),
     },
     {
       // Keeps the `status` facet id (URL `?status=active|paused`): the
@@ -177,7 +182,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       filterAnyLabel: "Active and paused",
       cellClassName: "numeric whitespace-nowrap text-muted-foreground",
       cell: (config) =>
-        config.paused ? "Paused" : `Every ${config.intervalSeconds}s`,
+        scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }),
     },
     {
       id: "systems",
@@ -230,7 +235,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         <HealthCheckMobileCard
           config={config}
           kind={rowKind(config)}
-          strategyName={getStrategyName(config.strategyId)}
+          strategyName={getStrategyName(config)}
           isLocked={
             getLock({ kind: "Healthcheck", entityId: config.id }).isLocked
           }
@@ -365,7 +370,7 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
     </div>
     <div className="mt-1 text-xs text-muted-foreground">
       {strategyName} &middot;{" "}
-      {config.paused ? "paused" : `every ${config.intervalSeconds}s`}
+      {scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }).toLowerCase()}
     </div>
     <div className="mt-3 flex justify-end gap-2">
       <HealthCheckActionButtons

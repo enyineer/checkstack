@@ -10,6 +10,7 @@ import {
 } from "@checkstack/frontend-api";
 import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope } from "@checkstack/common";
 import {
+  checkTypeLabel,
   describeHealthCheckDraft,
   describeThresholds,
   healthCheckAccess,
@@ -272,6 +273,11 @@ const HealthCheckEditorPageContent = () => {
   });
   const { form: draft, setForm, data: savedConfig } = editor;
   const strategy = strategies.find((candidate) => candidate.id === draft.strategyId);
+  // The type's ONE display name (the chip the user picked), as the list shows it.
+  const typeLabel = checkTypeLabel({
+    strategy,
+    collectorIds: draft.collectors.map((entry) => entry.collectorId),
+  });
   const {
     collectors: availableCollectors,
     loading: collectorsLoading,
@@ -946,7 +952,7 @@ const HealthCheckEditorPageContent = () => {
     ? [
         ...describeHealthCheckDraft({
           name: draft.name || "Unnamed check",
-          strategyLabel: strategy?.displayName ?? draft.strategyId ?? "",
+          strategyLabel: typeLabel ?? draft.strategyId ?? "",
           intervalSeconds: draft.intervalSeconds,
           collectors: draft.collectors,
           collectorInfo: (collectorId) => {
@@ -1076,7 +1082,7 @@ const HealthCheckEditorPageContent = () => {
   return (
     <PageLayout
       title={mode === "edit" ? draft.name || "Health check" : "New health check"}
-      subtitle={strategy?.displayName ?? "Choose what to check, where it runs and when it alerts."}
+      subtitle={typeLabel ?? "Choose what to check, where it runs and when it alerts."}
       maxWidth="full"
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -1192,7 +1198,7 @@ const HealthCheckEditorPageContent = () => {
                 issueCount={issueCounts.what}
                 summary={
                   typePicked
-                    ? `${strategy?.displayName ?? draft.strategyId}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
+                    ? `${typeLabel ?? draft.strategyId}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
                     : "Choose what to check"
                 }
               >
@@ -1223,7 +1229,7 @@ const HealthCheckEditorPageContent = () => {
                 ) : (
                   <p className="text-sm">
                     <span className="text-muted-foreground">Type: </span>
-                    <span className="font-medium">{strategy?.displayName ?? draft.strategyId}</span>
+                    <span className="font-medium">{typeLabel ?? draft.strategyId}</span>
                     {strategy?.description && <span className="text-muted-foreground"> - {strategy.description}</span>}
                   </p>
                 )}

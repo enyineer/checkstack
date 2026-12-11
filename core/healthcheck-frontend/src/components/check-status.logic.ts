@@ -52,13 +52,16 @@ export function checkStatusRows({
 }
 
 /** The panel's one-line summary ("Down on 1 of 3 systems"). */
+function systems(count: number): string {
+  return `${count} system${count === 1 ? "" : "s"}`;
+}
+
 export function checkStatusSummary({ rows, paused }: { rows: ReadonlyArray<CheckStatusRow>; paused: boolean }): string {
   if (rows.length === 0) return "Not running: assign a system to start it.";
   if (paused) return "Paused on every system.";
   const ran = rows.filter((row) => row.lastRunAt !== undefined);
   if (ran.length === 0) return "Waiting for the first run. This page updates when it lands.";
   const failing = rows.filter((row) => row.kind === "down" || row.kind === "degraded");
-  const systems = (count: number) => `${count} system${count === 1 ? "" : "s"}`;
   if (failing.length === 0) {
     return ran.length === rows.length
       ? `Passing on ${rows.length === 1 ? "its system" : `all ${systems(rows.length)}`}.`

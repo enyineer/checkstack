@@ -12,6 +12,6 @@ describe("notification default wording", () => {
     const indexed = healthCheckSettingsPage.sections
       .flatMap((section) => section.fields ?? [])
       .find((entry) => entry.id === "suppressDeEscalations");
-    expect(indexed?.label).toBe(meta?.title);
+    expect<string | undefined>(indexed?.label).toBe(String(meta?.title));
   });
 });

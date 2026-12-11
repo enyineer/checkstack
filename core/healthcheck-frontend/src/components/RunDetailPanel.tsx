@@ -17,7 +17,6 @@ import {
 } from "@checkstack/ui";
 import { format } from "date-fns";
 import { ChevronDown, ChevronUp, GitCompare, SearchX, X } from "lucide-react";
-import { SingleRunChartGrid } from "../auto-charts";
 import { useCollectors } from "../hooks/useCollectors";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { useCollectorCustomView } from "./result-viewers/useCollectorCustomView";
@@ -275,7 +274,6 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
         </p>
       )}
 
-      {!rerun && strategyId && <SingleRunChartGrid strategyId={strategyId} result={run.result} />}
     </div>
   );
 };

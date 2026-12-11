@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { resolveHealthBadge } from "./systemHealthBadge.logic";
+import { resolveHealthBadge, showNoChecksHint } from "./systemHealthBadge.logic";
 
 describe("resolveHealthBadge", () => {
   it("renders no badge for a healthy system", () => {
@@ -84,5 +84,14 @@ describe("resolveHealthBadge", () => {
     expect(
       resolveHealthBadge({ status: "unknown", overrideReason: "stale" }),
     ).toBeNull();
+  });
+});
+
+// Regression (final UX critique L6): a system without checks read "No data".
+describe("showNoChecksHint", () => {
+  it("says so only once the counts are in and the system has no check", () => {
+    expect(showNoChecksHint({ countsLoaded: true, count: 0 })).toBe(true);
+    expect(showNoChecksHint({ countsLoaded: false, count: 0 })).toBe(false);
+    expect(showNoChecksHint({ countsLoaded: true, count: 2 })).toBe(false);
   });
 });
