@@ -1209,7 +1209,7 @@ export interface CheckstackClient {
      */
     getDetailedAggregatedHistory: InferClient<typeof HealthCheckApi>["getDetailedAggregatedHistory"];
     /**
-     * Page through the global run history with full run results, filtered by system, check, window, source, environment or status.
+     * Page through the global run history with full run results, filtered by system, check, window, source, environment, status, verdict (failed or transport failure) or failing rule.
      */
     getDetailedHistory: InferClient<typeof HealthCheckApi>["getDetailedHistory"];
     /**

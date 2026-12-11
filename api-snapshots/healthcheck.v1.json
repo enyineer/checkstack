@@ -4110,6 +4110,11 @@
               }
             ]
           },
+          "failingRuleKey": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
           "limit": {
             "maximum": 100,
             "minimum": 1,
@@ -4147,6 +4152,13 @@
           "systemId": {
             "maxLength": 255,
             "minLength": 1,
+            "type": "string"
+          },
+          "verdictFilter": {
+            "enum": [
+              "failed",
+              "transport"
+            ],
             "type": "string"
           }
         },
