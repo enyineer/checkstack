@@ -219,8 +219,40 @@ export const CreateIncidentInputSchema = z.object({
    * the service.
    */
   teamId: ResourceIdSchema.optional(),
+  /**
+   * Problems this incident is opened from. Each is linked to the new incident
+   * (both pages show the link to readers of the other side), and an INTERNAL
+   * update plus an internal link name the problems; nothing about them goes
+   * into the public title, description or first update. The caller must be
+   * able to read every problem, or nothing is created.
+   */
+  fromProblemIds: z
+    .array(ResourceIdSchema)
+    .max(20)
+    .optional()
+    .describe(
+      "Problem ids (from the problems read tools) the incident is opened from. They are linked to the incident and listed in an internal update; keep the title and messages system-level.",
+    ),
 });
 export type CreateIncidentInput = z.infer<typeof CreateIncidentInputSchema>;
+
+/** Link existing problems to an incident. */
+export const LinkIncidentProblemsInputSchema = z.object({
+  incidentId: ResourceIdSchema,
+  problemIds: z
+    .array(ResourceIdSchema)
+    .min(1, "Pick at least one problem")
+    .max(20)
+    .describe("Problem ids to link (from the problems read tools)."),
+});
+export type LinkIncidentProblemsInput = z.infer<typeof LinkIncidentProblemsInputSchema>;
+
+/** Remove the link between an incident and one problem. */
+export const UnlinkIncidentProblemInputSchema = z.object({
+  incidentId: ResourceIdSchema,
+  problemId: ResourceIdSchema,
+});
+export type UnlinkIncidentProblemInput = z.infer<typeof UnlinkIncidentProblemInputSchema>;
 
 export const UpdateIncidentInputSchema = z.object({
   id: ResourceIdSchema,

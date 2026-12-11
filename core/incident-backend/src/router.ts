@@ -42,6 +42,8 @@ import {
   toIncidentEntityState,
   type IncidentEntityState,
 } from "./incident-entity";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend";
+import { actorOf, linkProblemsToIncident, requireLinks } from "./problems";
 import {
   resolveIncidentAudience,
   resolveIncidentManage,
@@ -69,6 +71,11 @@ export interface IncidentRouterDeps {
   cache: IncidentCache;
   /** Resolver for the reactive `incident` entity (§10.1). Undefined in tests. */
   getIncidentEntity?: () => EntityHandle<IncidentEntityState> | undefined;
+  /**
+   * The `incident.incident` problem link handle (problems platform). Undefined
+   * in tests that do not exercise problem links.
+   */
+  problemLinks?: ProblemLinkHandle;
 }
 
 export function createRouter({
@@ -81,6 +88,7 @@ export function createRouter({
   logger,
   cache,
   getIncidentEntity,
+  problemLinks,
 }: IncidentRouterDeps) {
   /**
    * Announce an incident lifecycle change: broadcast the realtime
@@ -251,6 +259,12 @@ export function createRouter({
       logger,
       incidentId: id,
     });
+    // ... and so do its links to problems.
+    try {
+      await problemLinks?.deleteForObject({ objectId: id });
+    } catch (error) {
+      logger.warn(`Failed to remove the problem links of deleted incident ${id}:`, error);
+    }
     return "deleted";
   }
 
@@ -410,8 +424,17 @@ export function createRouter({
 
       // `teamId` is consumed exclusively by autoAuthMiddleware (create-mode
       // ownership grant). Strip it here so it is never forwarded to the
-      // service layer or written into the incident row.
-      const { teamId: _teamId, ...serviceInput } = input;
+      // service layer or written into the incident row. `fromProblemIds` is
+      // handled here: the caller must read every problem BEFORE anything is
+      // written (checked with the acting principal).
+      const { teamId: _teamId, fromProblemIds, ...serviceInput } = input;
+      const problemIds = fromProblemIds ?? [];
+      if (problemIds.length > 0) {
+        await requireLinks({ links: problemLinks }).assertReadable({
+          problemIds,
+          actor: actorOf({ user: context.user }),
+        });
+      }
 
       // Drive the create through the reactive `incident` entity (§10.1):
       // `apply` performs the REAL `incidents`/junction write (the plugin's own
@@ -468,7 +491,70 @@ export function createRouter({
         updateMessage: input.initialMessage,
       });
 
+      // Link the problems it was opened from. The problem details go only into
+      // an INTERNAL update; the public title and messages stay system-level.
+      if (problemIds.length > 0) {
+        await linkProblemsToIncident({
+          links: requireLinks({ links: problemLinks }),
+          service,
+          incident: result,
+          problemIds,
+          actor: actorOf({ user: context.user }),
+          verb: "opened",
+          userId,
+        });
+        await cache.invalidateForMutation({
+          incidentId: result.id,
+          systemIds: result.systemIds,
+        });
+      }
+
       return result;
+    }),
+
+    linkProblems: os.linkProblems.handler(async ({ input, context }) => {
+      const links = requireLinks({ links: problemLinks });
+      const actor = actorOf({ user: context.user });
+      const incident = await service.getIncident(input.incidentId);
+      if (!incident) {
+        throw notFound("Incident");
+      }
+      await links.assertReadable({ problemIds: input.problemIds, actor });
+      const userId =
+        context.user && "id" in context.user ? context.user.id : undefined;
+      const linked = await linkProblemsToIncident({
+        links,
+        service,
+        incident,
+        problemIds: input.problemIds,
+        actor,
+        verb: "linked",
+        userId,
+      });
+      if (linked > 0) {
+        await cache.invalidateForMutation({
+          incidentId: incident.id,
+          systemIds: incident.systemIds,
+        });
+        await signalService.broadcast(INCIDENT_UPDATED, {
+          incidentId: incident.id,
+          systemIds: incident.systemIds,
+          action: "updated",
+        });
+      }
+      return { linked };
+    }),
+
+    unlinkProblem: os.unlinkProblem.handler(async ({ input, context }) => {
+      const links = requireLinks({ links: problemLinks });
+      const actor = actorOf({ user: context.user });
+      await links.assertReadable({ problemIds: [input.problemId], actor });
+      const linked = await links.listLinked({ objectId: input.incidentId, actor });
+      if (!linked.some((problem) => problem.id === input.problemId)) {
+        return { success: false };
+      }
+      await links.unlink({ problemId: input.problemId, objectId: input.incidentId });
+      return { success: true };
     }),
 
     updateIncident: os.updateIncident.handler(async ({ input, context }) => {

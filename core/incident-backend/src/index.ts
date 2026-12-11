@@ -22,7 +22,10 @@ import {
   incidentTarget,
   incidentAlertType,
   INCIDENT_UPDATED,
+  incidentLifecycleChangedHook,
 } from "@checkstack/incident-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { wireIncidentProblems } from "./problems";
 import {
   createBackendPlugin,
   coreServices,
@@ -229,6 +232,23 @@ export default createBackendPlugin({
           onLinksChanged: () => incidentRegistration.linksChanged(),
         });
         incidentCache = cache;
+
+        // Problems: the `incident.incident` link type (linked problems, their
+        // lifecycle on the timeline as internal updates) and the incident
+        // suppression mute source. See ./problems.ts.
+        const { links: problemLinks, mute: incidentMute } = wireIncidentProblems({
+          problems: env.getExtensionPoint(problemsExtensionPoint),
+          service,
+          onTimelineChanged: async ({ incidentId, systemIds }) => {
+            await cache.invalidateForMutation({ incidentId, systemIds });
+            await signalService.broadcast(INCIDENT_UPDATED, {
+              incidentId,
+              systemIds,
+              action: "updated",
+            });
+          },
+        });
+
         const router = createRouter({
           service,
           signalService,
@@ -239,6 +259,7 @@ export default createBackendPlugin({
           logger,
           cache,
           getIncidentEntity: () => incidentEntity,
+          problemLinks,
         });
         rpc.registerRouter(router, incidentContract);
 
@@ -324,6 +345,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Incident Backend initialized.");
+        return { incidentMute };
       },
       // Subscribe to catalog system deletion (clean up incident
       // associations). Follows of systems and groups are owned by
@@ -332,6 +354,8 @@ export default createBackendPlugin({
         database,
         logger,
         advisoryLock,
+        eventBus,
+        initResult,
       }) => {
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
@@ -358,6 +382,21 @@ export default createBackendPlugin({
             workerGroup: "incident-system-cleanup",
           },
         });
+
+        // Ask the incident mute again whenever an incident changes (resolved,
+        // suppression switched off, systems removed, deleted): problems it
+        // silenced and no longer covers send one "still open". The lifecycle
+        // hook fires on EVERY incident mutation, from the API and from
+        // automations; `work-queue` = once per cluster. The problems sweep
+        // catches anything this misses.
+        await eventBus.subscribe(
+          pluginMetadata.pluginId,
+          incidentLifecycleChangedHook,
+          async ({ incidentId }) => {
+            await initResult.incidentMute.ended({ muteId: incidentId });
+          },
+          { mode: "work-queue", workerGroup: "incident-problem-mutes" },
+        );
 
         logger.debug("✅ Incident Backend afterPluginsReady complete.");
       },

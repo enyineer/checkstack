@@ -1,4 +1,4 @@
-import { eq, and, or, inArray, ne, isNotNull, ilike, desc, count } from "drizzle-orm";
+import { eq, and, or, inArray, ne, isNotNull, ilike, asc, desc, count } from "drizzle-orm";
 import { incidentsOpenedCounter } from "./usage-counter";
 import {
   readScopeSql,
@@ -1138,6 +1138,19 @@ export class IncidentService {
    * An incident is considered "active" if its status is NOT "resolved".
    */
   async hasActiveIncidentWithSuppression(systemId: string): Promise<boolean> {
+    return (await this.findSuppressingIncident(systemId)) !== null;
+  }
+
+  /**
+   * The active (not resolved) incident with notification suppression that
+   * covers `systemId`, oldest first, or null. This is the incident mute source
+   * of the problems platform: problems that open while it answers are silent
+   * for their whole life, and it is asked again when the incident changes.
+   * Reads the shared tables, so every pod gives the same answer.
+   */
+  async findSuppressingIncident(
+    systemId: string,
+  ): Promise<{ id: string; number: number; title: string } | null> {
     // Get incident IDs for this system
     const systemIncidents = await this.db
       .select({ incidentId: incidentSystems.incidentId })
@@ -1145,11 +1158,11 @@ export class IncidentService {
       .where(eq(incidentSystems.systemId, systemId));
 
     const ids = systemIncidents.map((r) => r.incidentId);
-    if (ids.length === 0) return false;
+    if (ids.length === 0) return null;
 
-    // Check if any of these incidents are active (not resolved) with suppressNotifications enabled
+    // Active (not resolved) incidents of this system with suppressNotifications enabled
     const [match] = await this.db
-      .select({ id: incidents.id })
+      .select({ id: incidents.id, number: incidents.number, title: incidents.title })
       .from(incidents)
       .where(
         and(
@@ -1158,9 +1171,52 @@ export class IncidentService {
           eq(incidents.suppressNotifications, true),
         ),
       )
+      .orderBy(asc(incidents.createdAt), asc(incidents.id))
       .limit(1);
 
-    return !!match;
+    return match ?? null;
+  }
+
+  /**
+   * Append an INTERNAL update for a linked problem's lifecycle event. Never
+   * notifies followers and never changes the status. `sourceKey` (the problem
+   * outbox's idempotency key) makes a redelivered event a no-op. Returns the
+   * incident's systems when an update was added (for cache invalidation), or
+   * null when the incident is gone or the event was already recorded.
+   */
+  async addProblemEventUpdate({
+    incidentId,
+    message,
+    sourceKey,
+  }: {
+    incidentId: string;
+    message: string;
+    sourceKey: string;
+  }): Promise<{ systemIds: string[] } | null> {
+    return this.db.transaction(async (tx) => {
+      const [incident] = await tx
+        .select({ id: incidents.id })
+        .from(incidents)
+        .where(eq(incidents.id, incidentId));
+      if (!incident) return null;
+      const inserted = await tx
+        .insert(incidentUpdates)
+        .values({
+          id: generateId(),
+          incidentId,
+          message,
+          visibility: "internal",
+          sourceKey,
+        })
+        .onConflictDoNothing()
+        .returning({ id: incidentUpdates.id });
+      if (inserted.length === 0) return null;
+      const systems = await tx
+        .select({ systemId: incidentSystems.systemId })
+        .from(incidentSystems)
+        .where(eq(incidentSystems.incidentId, incidentId));
+      return { systemIds: systems.map((row) => row.systemId) };
+    });
   }
 
   /**
