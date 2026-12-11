@@ -19,6 +19,7 @@ const row: ProblemRow = {
   // Stored before summaries were plain text.
   summary: "**Test** used up the error budget of its 99.9% objective.",
   openedAt: at,
+  backfilled: false,
   lastBadAt: at,
   recoveringSince: null,
   closeAt: null,

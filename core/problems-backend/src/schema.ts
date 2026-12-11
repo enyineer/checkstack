@@ -44,6 +44,13 @@ export const problems = pgTable(
     title: text("title").notNull(),
     summary: text("summary"),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
+    /**
+     * The condition was already present when this problem opened (it predates
+     * problem tracking, e.g. a check that was failing before the upgrade), so
+     * `opened_at` is when it was FIRST SEEN, not when it started. Existing rows
+     * default to false (they opened on a real start).
+     */
+    backfilled: boolean("backfilled").notNull().default(false),
     lastBadAt: timestamp("last_bad_at", { withTimezone: true }).notNull(),
     recoveringSince: timestamp("recovering_since", { withTimezone: true }),
     /** When it closes unless something bad arrives first. */

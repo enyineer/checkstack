@@ -161,7 +161,26 @@ register(env) {
 
 A call before `init` is a wiring smell, so waiting is bounded. At most 100 calls wait at once and each waits at most 5 minutes; a call past either bound is rejected with an error naming the kind (for example when `registerOn` is never called). `registerOn` logs a warning with the number of calls that waited and an error with the number that were rejected. Pass `{ maxPending, waitMs }` as the third argument of `deferProblemKind` to change the bounds.
 
-`report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored. The rest of the handle:
+`report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored.
+
+### Conditions that were already going on
+
+A problem's `openedAt` is the `observedAt` of the report that opened it. When your source knows the condition was already present before that observation, for example a check that was already failing before problems were tracked (the first run after an upgrade), pass `alreadyOngoing: true`. A problem that report opens is stored with `backfilled: true`, and every surface calls its open time "First seen" instead of "Opened", because the real start is earlier and unknown. The flag is ignored when the report continues or reopens an existing problem, so it is safe to pass on every bad report whose previous state was already bad:
+
+```ts
+await checks.report({
+  key,
+  condition: "bad",
+  severity: "error",
+  title,
+  evidence,
+  observedAt: run.at,
+  // The check was failing before this run: a problem opened now only marks when it was first seen.
+  alreadyOngoing: previousStatus === "unhealthy" || previousStatus === "degraded",
+});
+```
+
+The health-check source does exactly this. The rest of the handle:
 
 ```ts
 interface ProblemKindHandle<TKey, TEvidence> {
@@ -422,13 +441,13 @@ The problems platform cannot import automation-backend (automation depends on pr
 
 ## Read API and AI
 
-The `problems` contract (`/api/problems/v1`) has `listProblems`, `getProblemCounts`, `getProblem`, `listProblemKinds`, `listLinkedProblems` and the retention settings. Every read applies each kind's gate before pagination; a problem the caller cannot read is `NOT_FOUND`. The procedures are exposed as AI tools, and the `problems` guidance section explains when to use them.
+The `problems` contract (`/api/problems/v1`) has `listProblems`, `getProblemCounts`, `getProblem`, `listProblemKinds`, `listLinkedProblems` and the retention settings. Every read applies each kind's gate before pagination; a problem the caller cannot read is `NOT_FOUND`. The procedures are exposed as AI tools, and the `problems` guidance section explains when to use them. Every problem in a read carries `backfilled`: when it is `true`, `openedAt` is when the problem was first seen, and the guidance tells agents to say "first seen" rather than "opened".
 
 ## Storage and retention
 
 | Table | Contents |
 | --- | --- |
-| `problems` | One row per problem thread (current state, evidence, windows, flap count). A unique partial index allows one active problem per kind and key. |
+| `problems` | One row per problem thread (current state, evidence, windows, flap count, and `backfilled` for a problem whose condition predates tracking). A unique partial index allows one active problem per kind and key. |
 | `problem_events` | The timeline. |
 | `problem_outbox` | Messages waiting for the dispatcher, written in the same transaction as the state change. Claimed with `FOR UPDATE SKIP LOCKED`, one message per problem at a time, retried with backoff and given up after 10 attempts. |
 | `problem_links` | Links to other objects. |

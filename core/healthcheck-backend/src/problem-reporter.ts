@@ -68,6 +68,22 @@ export function planHealthProblemReport({
   return "clear-if-active";
 }
 
+/**
+ * Pure. A bad report whose check was ALREADY failing before this run: if it
+ * opens a problem (none was tracked, e.g. the check was failing before the
+ * upgrade that added problems), the problem is marked backfilled and shows
+ * its open time as "First seen", since the failure really started earlier.
+ */
+export function healthProblemAlreadyOngoing({
+  previous,
+  next,
+}: {
+  previous: SystemHealthStatus | undefined;
+  next: HealthCheckStatus;
+}): boolean {
+  return next !== "healthy" && (previous === "degraded" || previous === "unhealthy");
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -272,6 +288,9 @@ export async function reportHealthCheckProblem({
       ...(evidence.failure ? { summary: evidence.failure } : {}),
       evidence,
       observedAt: runAt,
+      ...(healthProblemAlreadyOngoing({ previous: previousCheckStatus, next: checkStatus })
+        ? { alreadyOngoing: true }
+        : {}),
       ...(assignment
         ? {
             recoveryMs: healthCheckRecoveryMs({

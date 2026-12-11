@@ -253,6 +253,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
                 recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs,
               }),
               flapLookbackMs: input.flapLookbackMs ?? kind.flap.lookbackMs,
+              ...(input.alreadyOngoing === undefined ? {} : { alreadyOngoing: input.alreadyOngoing }),
             },
             kind: { clear: kind.recovery.clear, notifyOnDeescalate: kind.notifyOnDeescalate },
             ...(input.sourceEventId === undefined ? {} : { sourceEventId: input.sourceEventId }),

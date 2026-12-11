@@ -8,6 +8,7 @@ import {
 import {
   buildHealthProblemEvidence,
   collectorEvidence,
+  healthProblemAlreadyOngoing,
   planHealthProblemReport,
   reportHealthCheckProblem,
   type HealthProblemHandle,
@@ -62,6 +63,20 @@ describe("planHealthProblemReport", () => {
   it("only clears an already healthy check when a problem is still active", () => {
     expect(planHealthProblemReport({ previous: "healthy", next: "healthy" })).toBe("clear-if-active");
     expect(planHealthProblemReport({ previous: "unknown", next: "healthy" })).toBe("clear-if-active");
+  });
+});
+
+describe("healthProblemAlreadyOngoing", () => {
+  it("is true for a failing run of a check that was already failing (a problem it opens predates tracking)", () => {
+    expect(healthProblemAlreadyOngoing({ previous: "unhealthy", next: "unhealthy" })).toBe(true);
+    expect(healthProblemAlreadyOngoing({ previous: "degraded", next: "unhealthy" })).toBe(true);
+  });
+
+  it("is false when the failure starts with this run, or the run passed", () => {
+    expect(healthProblemAlreadyOngoing({ previous: "healthy", next: "unhealthy" })).toBe(false);
+    expect(healthProblemAlreadyOngoing({ previous: undefined, next: "degraded" })).toBe(false);
+    expect(healthProblemAlreadyOngoing({ previous: "unknown", next: "unhealthy" })).toBe(false);
+    expect(healthProblemAlreadyOngoing({ previous: "unhealthy", next: "healthy" })).toBe(false);
   });
 });
 
@@ -185,6 +200,36 @@ describe("reportHealthCheckProblem", () => {
       ...baseRun,
     });
     expect(reports[0]).toMatchObject({ severity: "warning", recoveryMs: 600_000 });
+  });
+
+  it("marks the report alreadyOngoing when the check was already failing before this run", async () => {
+    const { handle, reports } = fakeHandle();
+    await reportHealthCheckProblem({
+      db: fakeDb([{ intervalSeconds: 60, recoverySeconds: null }]),
+      logger: silentLogger,
+      handle,
+      key,
+      previousCheckStatus: "unhealthy",
+      checkStatus: "unhealthy",
+      environmentName: "prod",
+      ...baseRun,
+    });
+    expect(reports[0]).toMatchObject({ condition: "bad", alreadyOngoing: true });
+  });
+
+  it("does not mark a failure that starts with this run", async () => {
+    const { handle, reports } = fakeHandle();
+    await reportHealthCheckProblem({
+      db: fakeDb([{ intervalSeconds: 60, recoverySeconds: null }]),
+      logger: silentLogger,
+      handle,
+      key,
+      previousCheckStatus: "healthy",
+      checkStatus: "unhealthy",
+      environmentName: "prod",
+      ...baseRun,
+    });
+    expect(reports[0]?.alreadyOngoing).toBeUndefined();
   });
 
   it("does not touch the problems store for a check that stayed healthy with nothing open", async () => {

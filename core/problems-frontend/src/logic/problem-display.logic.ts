@@ -1,11 +1,12 @@
-import type {
-  ProblemEventType,
-  ProblemSeverity,
-  ProblemSummary,
+import {
+  problemOpenedVerb,
+  type ProblemEventType,
+  type ProblemSeverity,
+  type ProblemSummary,
 } from "@checkstack/problems-common";
 
 // Shared with every frontend that lists problems.
-export { problemStateLabel, problemStateStatus } from "@checkstack/problems-common";
+export { problemOpenedVerb, problemStateLabel, problemStateStatus } from "@checkstack/problems-common";
 
 const SEVERITY_LABELS: Record<ProblemSeverity, string> = {
   info: "Info",
@@ -33,8 +34,47 @@ const EVENT_LABELS: Record<ProblemEventType, string> = {
   unlinked: "Unlinked",
 };
 
-export function problemEventLabel({ type }: { type: ProblemEventType }): string {
+/**
+ * The timeline label of an event. The "opened" event of a backfilled problem
+ * (the condition already existed when Checkstack first saw it) reads "First
+ * seen": it is not when the trouble started.
+ */
+export function problemEventLabel({
+  type,
+  backfilled = false,
+}: {
+  type: ProblemEventType;
+  backfilled?: boolean;
+}): string {
+  if (type === "opened" && backfilled) return "First seen";
   return EVENT_LABELS[type];
+}
+
+/** How every surface words a problem's `openedAt`. */
+export interface ProblemOpenedWording {
+  /** Inline, lowercase: "opened 5 min ago" / "first seen 5 min ago". */
+  verb: "opened" | "first seen";
+  /** The duration row: a backfilled problem lasted at least that long. */
+  durationLabel: "Duration" | "Duration (at least)";
+  /** The heading of the evidence frozen at open. */
+  evidenceAtOpenTitle: "When it opened" | "When first seen";
+}
+
+/**
+ * A backfilled problem's `openedAt` is the FIRST OBSERVATION of a condition
+ * that already existed (e.g. a check that was failing before the upgrade), so
+ * calling it "opened" would claim a start time nobody knows. Absent (older
+ * payloads) means not backfilled.
+ */
+export function problemOpenedWording({
+  problem,
+}: {
+  problem: Pick<ProblemSummary, "backfilled">;
+}): ProblemOpenedWording {
+  const verb = problemOpenedVerb({ problem });
+  return verb === "first seen"
+    ? { verb, durationLabel: "Duration (at least)", evidenceAtOpenTitle: "When first seen" }
+    : { verb, durationLabel: "Duration", evidenceAtOpenTitle: "When it opened" };
 }
 
 /** "3 times" / "once". */

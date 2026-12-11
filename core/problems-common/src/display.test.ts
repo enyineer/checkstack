@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { plainProblemSummary } from "./display";
+import { plainProblemSummary, problemOpenedVerb } from "./display";
+
+describe("problemOpenedVerb", () => {
+  it("says first seen for a backfilled problem and opened otherwise", () => {
+    expect(problemOpenedVerb({ problem: { backfilled: true } })).toBe("first seen");
+    expect(problemOpenedVerb({ problem: { backfilled: false } })).toBe("opened");
+    expect(problemOpenedVerb({ problem: {} })).toBe("opened");
+  });
+});
 
 describe("plainProblemSummary", () => {
   it("strips inline markdown a kind copied from its notification body", () => {

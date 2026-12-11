@@ -5,6 +5,7 @@ import {
   problemEventLabel,
   problemFlappingLine,
   problemLifecycleLine,
+  problemOpenedWording,
   problemRecoveryLine,
   problemStateLabel,
   problemStateStatus,
@@ -102,5 +103,25 @@ describe("problem display", () => {
     ).toBe(
       "Came back 4 times since 04:38. It closes after 30m without failing; nobody is notified about each return.",
     );
+  });
+
+  it("labels a backfilled problem's open time First seen, a normal one Opened", () => {
+    expect(problemOpenedWording({ problem: { backfilled: true } })).toEqual({
+      verb: "first seen",
+      durationLabel: "Duration (at least)",
+      evidenceAtOpenTitle: "When first seen",
+    });
+    for (const backfilled of [false, undefined]) {
+      expect(problemOpenedWording({ problem: { backfilled } })).toEqual({
+        verb: "opened",
+        durationLabel: "Duration",
+        evidenceAtOpenTitle: "When it opened",
+      });
+    }
+    expect(problemEventLabel({ type: "opened", backfilled: true })).toBe("First seen");
+    expect(problemEventLabel({ type: "opened", backfilled: false })).toBe("Opened");
+    expect(problemEventLabel({ type: "opened" })).toBe("Opened");
+    // Only the opening event changes.
+    expect(problemEventLabel({ type: "closed", backfilled: true })).toBe("Closed");
   });
 });

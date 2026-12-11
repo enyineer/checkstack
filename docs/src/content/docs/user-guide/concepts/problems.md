@@ -26,6 +26,10 @@ So a check that keeps failing and recovering for hours sends four messages in al
 
 A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Suppress notifications**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message.
 
+### First seen
+
+Some problems were already going on when Checkstack first noticed them, for example a check that was already failing when you upgraded to a version that tracks problems. Checkstack cannot know when such a problem really started, so it shows its open time as **First seen** instead of **Opened**: in the problems list, on Home, in the problem's header and timeline, and as a duration of "at least". The AI assistant says "first seen" for these problems too.
+
 ## The problems page
 
 **Problems** (`/problems`, under Incidents in the sidebar) lists every problem you can see. Switch between **Open**, **Closed** and **All**. The environment picker in the top bar narrows the list to that environment; problems not tied to an environment stay in the list and are marked **All environments**.
@@ -54,7 +58,7 @@ A failing health check opens one problem per check, system and environment, afte
 
 ## React to problems with automations
 
-Five automation triggers follow every problem, whatever plugin opened it:
+Five automation triggers follow every problem, whatever plugin opened it. In the automation editor's **Add trigger** dialog they are on the **Outcomes** tab, under **Problems**:
 
 | Trigger | Fires when |
 | --- | --- |
