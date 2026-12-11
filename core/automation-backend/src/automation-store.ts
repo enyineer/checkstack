@@ -22,16 +22,38 @@ import type { LoadedAutomation } from "./dispatch/types";
 
 type Schema = { automations: typeof automations };
 
+/**
+ * A row to create: the contract's create input (without the middleware-only
+ * `teamId`), widened for trusted writers that go through the write service
+ * (`automation-writes.ts`): GitOps may leave the service account unset and
+ * stamps its origin marker.
+ */
+export type AutomationCreateRecord = Omit<CreateAutomationInput, "teamId" | "runAs"> & {
+  runAs: string | null;
+  /** Origin marker of a declaratively-managed automation (e.g. "gitops"). */
+  managedBy?: string;
+};
+
+/**
+ * A partial row update. `undefined` leaves a field unchanged; `null` clears a
+ * nullable field (description, group, run-as, origin marker).
+ */
+export type AutomationUpdateRecord = Omit<UpdateAutomationInput, "runAs" | "description"> & {
+  runAs?: string | null;
+  description?: string | null;
+  managedBy?: string | null;
+};
+
 export interface AutomationStore {
   /**
    * `options.id` lets a caller choose the row id up front (the action-config
    * secret channel keys extracted secrets by it before the row exists).
    */
   create(
-    input: CreateAutomationInput,
+    input: AutomationCreateRecord,
     options?: { id?: string },
   ): Promise<Automation>;
-  update(input: UpdateAutomationInput): Promise<Automation>;
+  update(input: AutomationUpdateRecord): Promise<Automation>;
   delete(id: string): Promise<void>;
   toggle(id: string, enabled: boolean): Promise<Automation>;
   getById(id: string): Promise<Automation | undefined>;
@@ -116,6 +138,7 @@ export function createAutomationStore(
           status: input.status,
           definition: parsedDefinition as unknown as Record<string, unknown>,
           runAsApplicationId: input.runAs,
+          managedBy: input.managedBy ?? null,
         })
         .returning();
       if (!row) throw new Error("create: insert returned no rows");
@@ -134,6 +157,7 @@ export function createAutomationStore(
       if (input.group !== undefined) set.group = input.group ?? null;
       if (input.status !== undefined) set.status = input.status;
       if (input.runAs !== undefined) set.runAsApplicationId = input.runAs;
+      if (input.managedBy !== undefined) set.managedBy = input.managedBy;
       if (input.definition !== undefined) {
         const parsed = AutomationDefinitionSchema.parse(input.definition);
         set.definition = parsed as unknown as Record<string, unknown>;

@@ -11,9 +11,10 @@
  *   - update: the latches of every trigger whose event / target / behavior /
  *     config changed, or that was removed, are dropped.
  *
- * Writes that bypass the store (GitOps reconcile) are covered by the latch
- * fingerprint (a stale latch is treated as absent by the gate) and by the
- * stalled sweeper's backstop.
+ * The router and the GitOps reconcile both write through this store (the
+ * shared write path in `automation-writes.ts`). The latch fingerprint (a stale
+ * latch is treated as absent by the gate) and the stalled sweeper remain the
+ * backstop for anything else.
  */
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { extractErrorMessage } from "@checkstack/common";

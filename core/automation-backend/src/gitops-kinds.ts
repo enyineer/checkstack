@@ -3,35 +3,39 @@
  *
  * Registers `Automation` with the GitOps entity-kind registry so an
  * automation's full `AutomationDefinitionSchema` can be declared in YAML
- * and reconciled into the `automations` table. Mirrors the System kind
- * registration in `catalog-backend`.
+ * and reconciled into an automation. Mirrors the System kind registration in
+ * `catalog-backend`.
+ *
+ * Every write goes through the SAME write path as the RPC router
+ * (`automation-writes.ts`): action-config validation, run-as application
+ * existence, action-config secret extraction, outcome-latch cleanup and
+ * problem removal are identical. This file never touches the database
+ * directly. What stays GitOps-specific: upgrading old definition shapes,
+ * provenance warnings, and the `managed_by = "gitops"` origin marker (a delete
+ * only removes a row still carrying it).
  *
  * Reconcile is upsert-by-name (identity tracked by the GitOps engine via
  * the returned `entityId` + provenance): first sight creates, later
- * sights update in place. Reconciled rows carry `managed_by = "gitops"`
- * so the UI can show them as declaratively managed and lock the editor
- * (the provenance lock is what actually gates the UI; `managed_by` is the
- * origin marker).
+ * sights update in place.
  */
 import type { z } from "zod";
-import { and, eq } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { automationAccess } from "@checkstack/automation-common";
+import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import {
-  AutomationDefinitionSchema,
-  type AutomationDefinition,
-} from "@checkstack/automation-common";
+  CHECKSTACK_API_VERSION,
+  toGitOpsSpec,
+  type EntityKindDefinition,
+  type EntityKindRegistry,
+  type KindSpecIssue,
+} from "@checkstack/gitops-common";
 
-import { toGitOpsSpec } from "@checkstack/gitops-common";
-import { randomUUID } from "node:crypto";
-import { automations } from "./schema";
-import * as schema from "./schema";
 import type { ActionConfigSecrets } from "./action-config-secret-store";
+import type { AutomationWrites } from "./automation-writes";
+import { automationKindDocs } from "./gitops-kind-docs";
 import {
   applyDefinitionUpgrades,
   definitionUpgradeWarning,
 } from "./migration/definition-upgrades";
-
-type Db = SafeDatabase<typeof schema>;
 
 /**
  * GitOps spec for `kind: Automation`: the automation definition itself (the
@@ -49,9 +53,10 @@ export const GITOPS_MANAGED_BY = "gitops";
 
 /**
  * Metadata label carrying the application (service account) id the automation
- * runs as. GitOps is admin/declarative, so this is trusted (no interactive
- * bind-authority check). Absent -> the automation has no service account and
- * will not run until one is set.
+ * runs as. GitOps is admin/declarative, so no interactive bind-authority check
+ * applies, but the application must exist (the shared write path checks it).
+ * Absent -> the automation has no service account and will not run until one
+ * is set.
  */
 export const GITOPS_RUNAS_LABEL = "run-as";
 
@@ -65,14 +70,18 @@ export const GITOPS_RUNAS_LABEL = "run-as";
  */
 export const GITOPS_GROUP_LABEL = "group";
 
+interface EntityMetadata {
+  name: string;
+  title?: string;
+  description?: string;
+  labels?: Record<string, string>;
+}
+
 interface ReconcileArgs {
+  /** The shared automation write path (the router's). */
+  writes: AutomationWrites;
   entity: {
-    metadata: {
-      name: string;
-      title?: string;
-      description?: string;
-      labels?: Record<string, string>;
-    };
+    metadata: EntityMetadata;
     /**
      * The spec as the GitOps engine validated it against `specSchema`
      * (`AutomationDefinitionSchema`): its INPUT shape, before defaults. It is
@@ -83,14 +92,14 @@ interface ReconcileArgs {
   existingEntityId?: string;
   logger: { info: (msg: string) => void };
   /**
-   * Action-config secret channel: inline `secret()` values in the spec are
-   * moved into the internal secret store, the row keeps markers. Optional for
-   * unit tests that exercise only the row mapping.
+   * Finds literal secret values to warn about. Optional for unit tests that
+   * exercise only the row mapping.
    */
-  secrets?: ActionConfigSecrets;
+  secrets?: Pick<ActionConfigSecrets, "findLiterals">;
   /**
    * Record a sync warning on the entity's provenance (GitOps
-   * `context.addWarning`). Used to flag literal secret values in the spec.
+   * `context.addWarning`). Used to flag literal secret values in the spec and
+   * upgraded definition shapes.
    */
   addWarning?: (message: string) => void;
 }
@@ -108,34 +117,34 @@ export function literalSecretWarning(paths: string[]): string {
   );
 }
 
-/**
- * Resolve the grouping label from GitOps metadata. Trims and treats a
- * blank/whitespace value as "no group".
- */
-function resolveGroup(labels?: Record<string, string>): string | null {
-  const raw = labels?.[GITOPS_GROUP_LABEL]?.trim();
+/** A metadata label, trimmed; blank means "not set". */
+function readLabel({
+  labels,
+  key,
+}: {
+  labels?: Record<string, string>;
+  key: string;
+}): string | null {
+  const raw = labels?.[key]?.trim();
   return raw && raw.length > 0 ? raw : null;
 }
 
-/**
- * Resolve the service-account id the automation runs as from GitOps metadata.
- */
-function resolveRunAs(labels?: Record<string, string>): string | null {
-  const raw = labels?.[GITOPS_RUNAS_LABEL]?.trim();
-  return raw && raw.length > 0 ? raw : null;
+/** The display name: `metadata.title`, falling back to `metadata.name`. */
+function displayName(metadata: EntityMetadata): string {
+  return metadata.title ?? metadata.name;
 }
 
 /**
- * Reconcile an `Automation` descriptor into the `automations` table.
- * Pure of the GitOps registry shape so it can be unit-tested directly.
- * Returns the persisted automation id.
+ * Reconcile an `Automation` descriptor through the shared write path.
+ * Returns the persisted automation id. An invalid draft (bad action config,
+ * unknown run-as application) throws, failing the reconcile with the same
+ * message the API would return.
  */
 export async function reconcileAutomation(
-  db: Db,
   args: ReconcileArgs,
 ): Promise<{ entityId: string }> {
-  const { entity, existingEntityId, logger, secrets } = args;
-  const name = entity.metadata.title ?? entity.metadata.name;
+  const { writes, entity, existingEntityId, logger, secrets } = args;
+  const name = displayName(entity.metadata);
   // A stale file must never write an old definition shape back: apply the
   // same upgrades the boot migration applies, and tell the user to update
   // their repository.
@@ -153,8 +162,8 @@ export async function reconcileAutomation(
   // fills defaults like `mode` / `concurrency_scope`).
   const definition = AutomationDefinitionSchema.parse(upgraded.definition);
   const description = entity.metadata.description ?? definition.description;
-  const group = resolveGroup(entity.metadata.labels);
-  const runAs = resolveRunAs(entity.metadata.labels);
+  const group = readLabel({ labels: entity.metadata.labels, key: GITOPS_GROUP_LABEL });
+  const runAs = readLabel({ labels: entity.metadata.labels, key: GITOPS_RUNAS_LABEL });
 
   if (secrets && args.addWarning) {
     const literals = await secrets.findLiterals(definition);
@@ -162,110 +171,135 @@ export async function reconcileAutomation(
   }
 
   if (existingEntityId) {
-    const updateRow = async (): Promise<string | undefined> => {
-      let previous: AutomationDefinition | undefined;
-      let prepared = { definition };
-      if (secrets) {
-        const [stored] = await db
-          .select({ definition: automations.definition })
-          .from(automations)
-          .where(eq(automations.id, existingEntityId));
-        if (!stored) return undefined;
-        const parsed = AutomationDefinitionSchema.safeParse(stored.definition);
-        previous = parsed.success ? parsed.data : undefined;
-        prepared = await secrets.prepare({
-          automationId: existingEntityId,
-          definition,
-          stored: previous,
-        });
-      }
-      const [row] = await db
-        .update(automations)
-        .set({
-          name,
-          description: description ?? null,
-          group,
-          definition: prepared.definition as unknown as Record<string, unknown>,
-          runAsApplicationId: runAs,
-          managedBy: GITOPS_MANAGED_BY,
-          updatedAt: new Date(),
-        })
-        .where(eq(automations.id, existingEntityId))
-        .returning({ id: automations.id });
-      if (row && secrets && previous) {
-        await secrets.prune({
-          automationId: existingEntityId,
-          previous,
-          next: prepared.definition,
-        });
-      }
-      return row?.id;
-    };
-    const updatedId = secrets
-      ? await secrets.withLock(existingEntityId, updateRow)
-      : await updateRow();
-    if (updatedId) {
-      logger.info(`GitOps: updated Automation "${name}" (id: ${updatedId})`);
-      return { entityId: updatedId };
+    const updated = await writes.update({
+      input: {
+        id: existingEntityId,
+        name,
+        description: description ?? null,
+        group,
+        definition,
+        runAs,
+        managedBy: GITOPS_MANAGED_BY,
+      },
+    });
+    if (updated) {
+      logger.info(`GitOps: updated Automation "${name}" (id: ${updated.id})`);
+      return { entityId: updated.id };
     }
-    // Row vanished (manual delete between syncs) - fall through to insert.
+    // Row vanished (manual delete between syncs) - fall through to create.
   }
 
-  const newId = randomUUID();
-  const prepared = secrets
-    ? await secrets.prepare({ automationId: newId, definition, stored: undefined })
-    : { definition };
-  const [created] = await db
-    .insert(automations)
-    .values({
-      id: newId,
+  const created = await writes.create({
+    input: {
       name,
-      description: description ?? null,
-      group,
+      description,
+      group: group ?? undefined,
       status: "enabled",
-      definition: prepared.definition as unknown as Record<string, unknown>,
-      runAsApplicationId: runAs,
+      definition,
+      runAs,
       managedBy: GITOPS_MANAGED_BY,
-    })
-    .returning({ id: automations.id });
-  if (!created) throw new Error("reconcileAutomation: insert returned no rows");
+    },
+  });
   logger.info(`GitOps: created Automation "${name}" (id: ${created.id})`);
   return { entityId: created.id };
 }
 
 /**
- * Delete a GitOps-managed automation. Idempotent + guarded: only deletes
- * rows still tagged `managed_by = "gitops"` so a row an operator took
- * over manually (clearing the marker) is left alone.
+ * Delete a GitOps-managed automation through the shared write path. Idempotent
+ * and guarded: only deletes a row still tagged `managed_by = "gitops"`, so a
+ * row an operator took over manually (clearing the marker) is left alone.
  */
-export async function deleteAutomationEntity(
-  db: Db,
-  args: {
-    entityId?: string;
-    logger: { info: (msg: string) => void };
-    /** Deletes the automation's extracted action-config secrets too. */
-    secrets?: ActionConfigSecrets;
-  },
-): Promise<void> {
-  const { entityId, secrets } = args;
+export async function deleteAutomationEntity({
+  writes,
+  entityId,
+  logger,
+}: {
+  writes: AutomationWrites;
+  entityId?: string;
+  logger: { info: (msg: string) => void };
+}): Promise<void> {
   if (!entityId) return;
-  const managed = and(
-    eq(automations.id, entityId),
-    eq(automations.managedBy, GITOPS_MANAGED_BY),
+  const deleted = await writes.delete({
+    id: entityId,
+    onlyIfManagedBy: GITOPS_MANAGED_BY,
+  });
+  if (deleted) logger.info(`GitOps: deleted Automation (id: ${entityId})`);
+}
+
+/**
+ * Semantic checks of an `Automation` manifest, by the SAME rules the write
+ * path enforces, so the manifest validator and a real sync agree. Runs on an
+ * unvalidated spec too: a spec the definition schema rejects reports nothing
+ * here (the schema errors already cover it).
+ */
+export async function validateAutomationEntity({
+  writes,
+  entity,
+  existingEntityId,
+}: {
+  writes: AutomationWrites;
+  entity: { metadata: EntityMetadata; spec?: Record<string, unknown> };
+  existingEntityId?: string;
+}): Promise<KindSpecIssue[]> {
+  const parsed = AutomationDefinitionSchema.safeParse(
+    applyDefinitionUpgrades(entity.spec ?? {}).definition,
   );
-  const deleteRow = async (): Promise<void> => {
-    if (secrets) {
-      const [stored] = await db
-        .select({ definition: automations.definition })
-        .from(automations)
-        .where(managed);
-      const parsed = AutomationDefinitionSchema.safeParse(stored?.definition);
-      if (stored && parsed.success) {
-        await secrets.deleteAll({ automationId: entityId, definition: parsed.data });
-      }
-    }
-    await db.delete(automations).where(managed);
+  if (!parsed.success) return [];
+  const issues = await writes.collectIssues({
+    definition: parsed.data,
+    runAs: readLabel({ labels: entity.metadata.labels, key: GITOPS_RUNAS_LABEL }),
+    existingId: existingEntityId,
+  });
+  return issues.map((issue) =>
+    issue.path[0] === "runAs"
+      ? {
+          message: issue.message,
+          fix: `Set metadata.labels.${GITOPS_RUNAS_LABEL} to the id of an existing application, or remove the label.`,
+        }
+      : { path: issue.path.join("."), message: issue.message },
+  );
+}
+
+/** The `Automation` kind, writing through the router's write path. */
+export function buildAutomationKind({
+  getWrites,
+  secrets,
+}: {
+  /** Lazy accessor: the write path is built in init, used at reconcile time. */
+  getWrites: () => AutomationWrites;
+  secrets?: Pick<ActionConfigSecrets, "findLiterals">;
+}): EntityKindDefinition<z.input<typeof AutomationDefinitionSchema>> {
+  return {
+    apiVersion: CHECKSTACK_API_VERSION,
+    kind: "Automation",
+    specSchema: automationSpec.specSchema,
+    readAccess: automationAccess.read,
+    docs: automationKindDocs,
+    validate: ({ entity, existingEntityId }) =>
+      validateAutomationEntity({ writes: getWrites(), entity, existingEntityId }),
+    reconcile: ({ entity, existingEntityId, context }) =>
+      reconcileAutomation({
+        writes: getWrites(),
+        entity,
+        existingEntityId,
+        logger: context.logger,
+        secrets,
+        addWarning: context.addWarning,
+      }),
+    delete: ({ entityId, context }) =>
+      deleteAutomationEntity({
+        writes: getWrites(),
+        entityId,
+        logger: context.logger,
+      }),
   };
-  await (secrets ? secrets.withLock(entityId, deleteRow) : deleteRow());
-  args.logger.info(`GitOps: deleted Automation (id: ${args.entityId})`);
+}
+
+export function registerAutomationGitOpsKind({
+  kindRegistry,
+  ...deps
+}: Parameters<typeof buildAutomationKind>[0] & {
+  kindRegistry: EntityKindRegistry;
+}): void {
+  kindRegistry.register(buildAutomationKind(deps));
 }

@@ -99,7 +99,7 @@ export function createSloObjectiveWrites({
 
     update: async ({ input }) => {
       const objective = await service.updateObjective({ input });
-      if (!objective) return undefined;
+      if (!objective) return;
       await reconcileAndAnnounce(objective);
       return objective;
     },

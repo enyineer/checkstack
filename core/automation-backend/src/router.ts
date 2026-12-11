@@ -47,7 +47,6 @@ import {
   render,
   TemplateError,
 } from "@checkstack/template-engine";
-import { ZodError } from "zod";
 
 import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
@@ -59,13 +58,14 @@ import {
   type ConnectionDirectory,
 } from "./template-requirements";
 import type { AutomationStore } from "./automation-store";
+import {
+  AutomationWriteError,
+  type AutomationWrites,
+  type RunAsApplication,
+} from "./automation-writes";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
-import {
-  collectActionConfigIssues,
-  collectDefinitionIssues,
-  formatDefinitionIssues,
-} from "./validate-definition";
+import { collectDefinitionIssues } from "./validate-definition";
 import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
@@ -73,7 +73,6 @@ import {
 import { runScriptTest } from "./script-test";
 import { runStepTest } from "./step-test";
 import type { ActionConfigSecrets } from "./action-config-secret-store";
-import { ActionSecretError } from "./action-config-secrets";
 import { assertAutomationDestinationSecretsAllowed } from "./destination-secret-access";
 import { explainRun } from "./explain/explain-run";
 import { resolveRunSubject } from "./dispatch/run-subject";
@@ -92,7 +91,6 @@ import {
   groupRunsByAutomation,
 } from "./system-runs.logic";
 import {
-  definitionsEqual,
   resolveAutomationSecretReferenceAccess,
   resolveRunAsToRecheck,
 } from "./write-access";
@@ -117,6 +115,11 @@ import {
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
   automationStore: AutomationStore;
+  /**
+   * The shared automation write path (see `automation-writes.ts`), the SAME
+   * instance the GitOps `Automation` kind writes through.
+   */
+  writes: AutomationWrites;
   triggerRegistry: TriggerRegistry;
   actionRegistry: ActionRegistry;
   artifactTypeRegistry: ArtifactTypeRegistry;
@@ -244,6 +247,49 @@ function assertSecretReferencesAllowed({
   }
 }
 
+/** Map a shared write-path rejection to the RPC error surface. */
+async function rpcWrite<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof AutomationWriteError) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: error.message,
+        ...(error.issues.length > 0 ? { data: { issues: error.issues } } : {}),
+      });
+    }
+    throw error;
+  }
+}
+
+/**
+ * Enforce bind authority: the caller may only set an automation's `runAs`
+ * to an application whose access rules are a SUBSET of the caller's, so a
+ * user can never grant an automation more authority than they hold.
+ */
+function assertBindable({
+  application,
+  context,
+}: {
+  application: RunAsApplication;
+  context: RpcContext;
+}): void {
+  const callerRules =
+    context.user && "accessRules" in context.user
+      ? (context.user.accessRules ?? [])
+      : [];
+  if (
+    !isApplicationBindable({
+      appAccessRules: application.accessRules,
+      callerAccessRules: callerRules,
+    })
+  ) {
+    throw new ORPCError("FORBIDDEN", {
+      message: `You are not allowed to run an automation as "${application.name}": it holds access rules you do not have.`,
+    });
+  }
+}
+
 export function createAutomationRouter(deps: RouterDeps) {
   const {
     db,
@@ -258,6 +304,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     connectionDirectory,
     actionConfigSecrets,
     targets,
+    writes,
   } = deps;
   const redact = <T extends { definition: Automation["definition"] }>(
     automation: T,
@@ -268,41 +315,12 @@ export function createAutomationRouter(deps: RouterDeps) {
 
   const os = implementContract(automationContract);
 
-  /**
-   * Reject a definition whose step configs break their action's schema, with
-   * every issue at once. The editor already refuses to save these; without
-   * this an API / SDK / MCP caller could persist one (validateDefinition
-   * reported it, create / update stored it anyway).
-   */
-  async function assertActionConfigsValid(definition: {
-    actions: Parameters<typeof collectActionConfigIssues>[0]["actions"];
-  }): Promise<void> {
-    const issues = await collectActionConfigIssues({
-      actions: definition.actions,
-      actionRegistry,
-    });
-    if (issues.length > 0) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `Invalid automation definition: ${formatDefinitionIssues(issues)}`,
-        data: { issues },
-      });
-    }
-  }
-
-  /**
-   * Enforce bind authority: the caller may only set an automation's `runAs`
-   * to an application whose access rules are a SUBSET of the caller's, so a
-   * user can never grant an automation more authority than they hold.
-   */
+  /** {@link assertBindable} for an account id the write path did not resolve. */
   async function assertCanBindRunAs(
     runAs: string,
     context: RpcContext,
     options: { allowMissing?: boolean } = {},
   ): Promise<void> {
-    const callerRules =
-      context.user && "accessRules" in context.user
-        ? (context.user.accessRules ?? [])
-        : [];
     const enriched = await deps.authClient.enrichApplicationPrincipal({
       applicationId: runAs,
     });
@@ -315,16 +333,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         message: `Service account "${runAs}" does not exist.`,
       });
     }
-    if (
-      !isApplicationBindable({
-        appAccessRules: enriched.accessRules,
-        callerAccessRules: callerRules,
-      })
-    ) {
-      throw new ORPCError("FORBIDDEN", {
-        message: `You are not allowed to run an automation as "${enriched.name}": it holds access rules you do not have.`,
-      });
-    }
+    assertBindable({ application: enriched, context });
   }
 
   /** One run (scoped to its automation), its steps and artifacts. */
@@ -568,119 +577,97 @@ export function createAutomationRouter(deps: RouterDeps) {
       return redact(automation);
     }),
 
+    // Writes go through the shared write path (also used by the GitOps
+    // `Automation` kind): action-config validation, run-as existence and the
+    // decorated store's side effects are identical. Only the caller-specific
+    // checks (bind authority, secret references, target readability - all
+    // relative to the calling user) and the RPC error mapping live here.
     createAutomation: os.createAutomation.handler(async ({ input, context }) => {
       // Destructure `teamId` out: it is consumed by `autoAuthMiddleware` for
-      // owning-team grant wiring and must NOT be forwarded to the store (the
-      // store's `CreateAutomationInput` type does not include it, and passing
-      // it would cause a strict-object Drizzle insert to fail or silently
-      // insert an unknown column).
+      // owning-team grant wiring and must NOT be forwarded to the store.
       const { teamId: _teamId, ...storeInput } = input;
-      await assertActionConfigsValid(storeInput.definition);
-      await assertCanBindRunAs(storeInput.runAs, context);
-      assertSecretReferencesAllowed({
-        context,
-        previous: undefined,
-        next: storeInput.definition,
-      });
-      // Save-time target RLAC: every outcome target id must exist and be
-      // readable by the caller (handler-enforced, see accessNote).
-      await assertTargetsReadable({
-        definition: storeInput.definition,
-        providers: targets?.targetRegistry,
-        reader: targets ? await targets.readerFor(context.user) : undefined,
-      });
-      let created: Automation;
-      try {
-        created = await automationStore.create(storeInput);
-      } catch (error) {
-        if (error instanceof ZodError) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: `Invalid automation definition: ${error.message}`,
-          });
-        }
-        if (error instanceof ActionSecretError) {
-          throw new ORPCError("BAD_REQUEST", { message: error.message });
-        }
-        throw error;
-      }
+      const created = await rpcWrite(() =>
+        writes.create({
+          input: storeInput,
+          authorize: async ({ runAsApplication }) => {
+            if (runAsApplication) assertBindable({ application: runAsApplication, context });
+            assertSecretReferencesAllowed({
+              context,
+              previous: undefined,
+              next: storeInput.definition,
+            });
+            // Save-time target RLAC: every outcome target id must exist and be
+            // readable by the caller (handler-enforced, see accessNote).
+            await assertTargetsReadable({
+              definition: storeInput.definition,
+              providers: targets?.targetRegistry,
+              reader: targets ? await targets.readerFor(context.user) : undefined,
+            });
+          },
+        }),
+      );
       logger.info(`Created automation "${created.name}" (${created.id})`);
       return redact(created);
     }),
 
     updateAutomation: os.updateAutomation.handler(async ({ input, context }) => {
-      const existing = await automationStore.getById(input.id);
-      if (!existing) {
+      const updated = await rpcWrite(() =>
+        writes.update({
+          input,
+          authorize: async ({ existing, definitionChanged, runAsApplication }) => {
+            // Bind authority: an explicit runAs is always checked; a definition
+            // change re-checks the EXISTING runAs so a caller who could not bind
+            // that account cannot rewrite what it runs (confused deputy).
+            const recheck = resolveRunAsToRecheck({
+              user: context.user,
+              inputRunAs: input.runAs,
+              existingRunAs: existing.runAs,
+              definitionChanged,
+            });
+            if (recheck.kind === "explicit" && runAsApplication) {
+              assertBindable({ application: runAsApplication, context });
+            } else if (recheck.kind === "existing") {
+              await assertCanBindRunAs(recheck.runAs, context, {
+                allowMissing: true,
+              });
+            }
+            if (input.definition === undefined) return;
+            assertSecretReferencesAllowed({
+              context,
+              previous: existing.definition,
+              next: input.definition,
+            });
+            // A kept step secret must not follow a changed destination.
+            assertAutomationDestinationSecretsAllowed({
+              user: context.user,
+              stored: existing.definition,
+              incoming: input.definition,
+              getActionSchema: (id) => actionRegistry.getAction(id)?.config.schema,
+            });
+            // Save-time target RLAC on a changed definition; ids already stored
+            // that have since been deleted are tolerated.
+            if (definitionChanged) {
+              await assertTargetsReadable({
+                definition: input.definition,
+                previous: existing.definition,
+                providers: targets?.targetRegistry,
+                reader: targets ? await targets.readerFor(context.user) : undefined,
+              });
+            }
+          },
+        }),
+      );
+      if (!updated) {
         throw notFound("Automation", { id: input.id });
-      }
-      // Bind authority: an explicit runAs is always checked; a definition
-      // change re-checks the EXISTING runAs so a caller who could not bind
-      // that account cannot rewrite what it runs (confused deputy).
-      const definitionChanged =
-        input.definition !== undefined &&
-        !definitionsEqual({ a: input.definition, b: existing.definition });
-      const recheck = resolveRunAsToRecheck({
-        user: context.user,
-        inputRunAs: input.runAs,
-        existingRunAs: existing.runAs,
-        definitionChanged,
-      });
-      if (recheck.kind === "explicit") {
-        await assertCanBindRunAs(recheck.runAs, context);
-      } else if (recheck.kind === "existing") {
-        await assertCanBindRunAs(recheck.runAs, context, {
-          allowMissing: true,
-        });
-      }
-      if (input.definition !== undefined) {
-        // Only a changed definition is re-checked: a stored config that went
-        // stale must not block a rename or a run-as change.
-        if (definitionChanged) await assertActionConfigsValid(input.definition);
-        assertSecretReferencesAllowed({
-          context,
-          previous: existing.definition,
-          next: input.definition,
-        });
-        // A kept step secret must not follow a changed destination.
-        assertAutomationDestinationSecretsAllowed({
-          user: context.user,
-          stored: existing.definition,
-          incoming: input.definition,
-          getActionSchema: (id) => actionRegistry.getAction(id)?.config.schema,
-        });
-        // Save-time target RLAC on a changed definition; ids already stored
-        // that have since been deleted are tolerated.
-        if (definitionChanged) {
-          await assertTargetsReadable({
-            definition: input.definition,
-            previous: existing.definition,
-            providers: targets?.targetRegistry,
-            reader: targets ? await targets.readerFor(context.user) : undefined,
-          });
-        }
-      }
-      let updated: Automation;
-      try {
-        updated = await automationStore.update(input);
-      } catch (error) {
-        if (error instanceof ZodError) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: `Invalid automation definition: ${error.message}`,
-          });
-        }
-        if (error instanceof ActionSecretError) {
-          throw new ORPCError("BAD_REQUEST", { message: error.message });
-        }
-        throw error;
       }
       return redact(updated);
     }),
 
     deleteAutomation: os.deleteAutomation.handler(async ({ input }) => {
-      const existing = await automationStore.getById(input.id);
-      if (!existing) {
+      const deleted = await writes.delete({ id: input.id });
+      if (!deleted) {
         throw notFound("Automation", { id: input.id });
       }
-      await automationStore.delete(input.id);
       logger.info(`Deleted automation ${input.id}`);
       return { success: true };
     }),

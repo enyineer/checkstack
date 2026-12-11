@@ -5,6 +5,10 @@ import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 
 import { reconcileAutomation } from "../gitops-kinds";
 import {
+  createRecordingAutomationStore,
+  createTestWrites,
+} from "../automation-writes.test-fakes";
+import {
   applyDefinitionUpgrades,
   DEFINITION_UPGRADES,
   runDefinitionUpgradeMigration,
@@ -37,24 +41,18 @@ function bootDb(rows: Array<{ id: string; definition: Definition; managedBy?: st
   return { db, written };
 }
 
-/** Fake db for a GitOps reconcile that creates the row. */
-function insertDb() {
-  const values = mock((_input: Record<string, unknown>) => ({
-    returning: mock(() => Promise.resolve([{ id: "auto-1" }])),
-  }));
-  return { db: { insert: mock(() => ({ values })) }, values };
-}
-
+/** A GitOps reconcile that creates the row through the shared write path. */
 async function reconcile(spec: Definition) {
-  const { db, values } = insertDb();
+  const store = createRecordingAutomationStore();
   const warnings: string[] = [];
-  await reconcileAutomation(db as never, {
+  const { entityId } = await reconcileAutomation({
+    writes: createTestWrites({ automationStore: store }),
     entity: { metadata: { name: "from-repo", title: "From repo" }, spec: spec as never },
     logger: { info: () => {} },
     addWarning: (message) => warnings.push(message),
   });
-  const inserted = values.mock.calls[0]?.[0] as unknown as { definition: Definition };
-  return { stored: inserted.definition, warnings };
+  const stored = store.rows.get(entityId)?.definition as unknown as Definition;
+  return { stored, warnings };
 }
 
 describe("definition upgrade registry", () => {
