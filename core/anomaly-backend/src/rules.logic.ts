@@ -65,6 +65,42 @@ export const DEFAULT_ANOMALY_SETTINGS: AnomalySettings = {
  * configuration id (the parent-scope post-filter strips the ones the caller
  * cannot read).
  */
+/**
+ * Narrow the system-attached inputs of {@link buildAnomalyRules} to the
+ * systems the caller can read (`readable`; `undefined` = no restriction):
+ * per-system exceptions of unreadable systems are dropped and open anomaly
+ * counts are summed over readable systems only.
+ */
+export function scopeAnomalyRuleSystemParts<
+  A extends { systemId: string },
+>({
+  assignments,
+  activeRows,
+  readable,
+}: {
+  assignments: ReadonlyArray<A>;
+  activeRows: ReadonlyArray<{
+    configurationId: string;
+    systemId: string;
+    count: number;
+  }>;
+  readable: ReadonlySet<string> | undefined;
+}): { assignments: A[]; activeCounts: Map<string, number> } {
+  const visible = (systemId: string) => !readable || readable.has(systemId);
+  const activeCounts = new Map<string, number>();
+  for (const row of activeRows) {
+    if (!visible(row.systemId)) continue;
+    activeCounts.set(
+      row.configurationId,
+      (activeCounts.get(row.configurationId) ?? 0) + row.count,
+    );
+  }
+  return {
+    assignments: assignments.filter((row) => visible(row.systemId)),
+    activeCounts,
+  };
+}
+
 export function buildAnomalyRules({
   templates,
   assignments,

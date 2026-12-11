@@ -308,4 +308,61 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
       }
     }
   });
+
+  it("no procedure checks a SYSTEM id against a non-system resource type (repo-wide)", () => {
+    // Bug class (dependency.listSystemDependencies / getWarningsForSystem, the
+    // system hub's old `rule` mode): a per-system read keyed by `systemId` but
+    // authorized with `{ by: "id" }` on the feature's own type. No grant is
+    // ever keyed by a system id on another type, so team members of the system
+    // get a 403 and a global reader bypasses the system's privacy. The correct
+    // modes are `parent` (one system) / `parentRecord` (a map keyed by system)
+    // on `catalog.system`. Structural: any id/record/bulk gate whose id input
+    // is a system id must be on catalog.system itself.
+    const SYSTEM_ID_FIELDS = new Set(["systemId", "systemIds"]);
+    const bad: string[] = [];
+    let systemKeyedInputs = 0;
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        if ([...SYSTEM_ID_FIELDS].some((f) => inputFieldNames(proc).has(f))) {
+          systemKeyedInputs++;
+        }
+        const meta = procMeta(proc);
+        const ia = meta?.instanceAccess;
+        const rule = meta?.access?.[0];
+        if (!ia || !rule) continue;
+        const ruleType = `${rule.pluginId}.${rule.resource}`;
+        if (ruleType === "catalog.system") continue;
+        const inputKeys = inputFieldNames(proc);
+        const keyedBySystem =
+          (ia.by === "id" && SYSTEM_ID_FIELDS.has(ia.param ?? "")) ||
+          (ia.by === "bulk" && SYSTEM_ID_FIELDS.has(ia.idsParam ?? "")) ||
+          (ia.by === "record" &&
+            [...SYSTEM_ID_FIELDS].some((field) => inputKeys.has(field)));
+        if (keyedBySystem) {
+          bad.push(
+            `${file} :: ${name} -> { by: "${ia.by}" } on ${ruleType} keyed by a system id; use parent/parentRecord on catalog.system`,
+          );
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    // Input detection works (guards against a vacuous pass).
+    expect(systemKeyedInputs).toBeGreaterThan(20);
+  });
 });
+
+/** Top-level field names of a procedure's (zod object) input, if any. */
+function inputFieldNames(proc: unknown): Set<string> {
+  if (!isRecord(proc)) return new Set();
+  const orpc = proc["~orpc"];
+  if (!isRecord(orpc)) return new Set();
+  let schema: unknown = orpc.inputSchema;
+  // Unwrap `.optional()` / `.nullable()` wrappers to the object.
+  for (let depth = 0; depth < 4 && isRecord(schema); depth++) {
+    const shape = schema["shape"];
+    if (isRecord(shape)) return new Set(Object.keys(shape));
+    const def = schema["def"] ?? schema["_def"];
+    schema = isRecord(def) ? def["innerType"] : undefined;
+  }
+  return new Set();
+}

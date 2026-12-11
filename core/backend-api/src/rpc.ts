@@ -12,6 +12,7 @@ import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
 import {
   type AccessLevel,
+  type AccessRule,
   type InstanceAccess,
   type InstanceAccessMode,
   type ObjectAccessAction,
@@ -1495,6 +1496,36 @@ async function resolveListReadScope({
     // SECURITY: Fail-Closed - hide everything when the scope cannot be resolved.
     return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
   }
+}
+
+/**
+ * The caller's READ scope over `rule`'s resource type, for a handler whose
+ * procedure is NOT `listFilter` (e.g. a `{ by: "type" }` editor picker that a
+ * creator-only manager may open) but that still must not list objects the
+ * caller cannot read. Same decision as `listFilter`; a service caller reads
+ * everything. Fails CLOSED (empty scope) on an auth error.
+ */
+export async function resolveCallerReadScope({
+  context,
+  rule,
+}: {
+  context: Pick<RpcContext, "user" | "auth">;
+  rule: AccessRule;
+}): Promise<ReadScope> {
+  const { user, auth } = context;
+  if (user?.type === "service") return UNRESTRICTED_READ_SCOPE;
+  const { scope } = await resolveListReadScope({
+    auth,
+    rule: {
+      qualifiedId: rule.qualifiedId,
+      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
+      level: rule.level,
+    },
+    userId: user?.id,
+    userType: user?.type,
+    userAccessRules: user?.accessRules ?? [],
+  });
+  return scope;
 }
 
 /**

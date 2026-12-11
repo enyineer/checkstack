@@ -9,6 +9,7 @@ import {
 import type { AnomalyRouterCache } from "./router-cache";
 import {
   assertAnomalySystemReadable,
+  resolveAnomalyRuleSystemScope,
   resolveAnomalySystemScope,
 } from "./read-access";
 
@@ -108,10 +109,20 @@ export function createRouter(
       );
     }),
 
-    listAnomalyRules: os.listAnomalyRules.handler(async () =>
+    listAnomalyRules: os.listAnomalyRules.handler(async ({ context }) =>
       // Not cached: config writes are rare and the read is three small
       // set-based queries; the parent-scope post-filter runs per caller.
-      ({ rules: await service.listAnomalyRules() }),
+      ({
+        rules: await service.listAnomalyRules({
+          // Exceptions and open counts only for systems the caller can read.
+          readableSystems: (systemIds) =>
+            resolveAnomalyRuleSystemScope({
+              user: context.user,
+              auth: context.auth,
+              systemIds,
+            }),
+        }),
+      }),
     ),
 
     getAnomalyBaselines: os.getAnomalyBaselines.handler(

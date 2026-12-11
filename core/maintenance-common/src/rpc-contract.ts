@@ -160,6 +160,10 @@ export const maintenanceContract = {
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
+    accessNote: {
+      summary:
+        "Team-private maintenances attached to the system are omitted unless the caller can read them (same verdict as the per-id read).",
+    },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(MaintenanceWithSystemsSchema)),
@@ -178,6 +182,10 @@ export const maintenanceContract = {
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "maintenances" },
+    accessNote: {
+      summary:
+        "Team-private maintenances attached to a readable system are omitted unless the caller can read them (same verdict as the per-id read).",
+    },
   })
     .route({ method: "POST" })
     .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))

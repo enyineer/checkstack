@@ -73,7 +73,8 @@ export interface TracestreamService extends TraceMultiStreamReads {
     scope?: ReadScope;
   }): Promise<ListStreamSummariesResult>;
   getStream(input: { id: string }): Promise<TraceStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   searchTraces(input: SearchTraces): Promise<SearchTracesResult>;
   getTrace(input: GetTrace): Promise<GetTraceResult>;
@@ -241,8 +242,8 @@ export function createTracestreamService({
       return getStreamOrThrow(id);
     },
 
-    async listStreamsForPicker() {
-      return storage.streams.listForPicker();
+    async listStreamsForPicker({ scope }) {
+      return storage.streams.listForPicker({ scope });
     },
 
     async searchTraces(input) {

@@ -56,6 +56,30 @@ export async function resolveAnomalySystemScope({
   return scoped;
 }
 
+/**
+ * The systems among `systemIds` whose anomaly-rule parts (per-system
+ * exceptions, open anomaly counts) `listAnomalyRules` may show the caller, or
+ * `undefined` for "no restriction" (a service, or every system readable).
+ * Fails CLOSED like {@link resolveAnomalySystemScope}.
+ */
+export async function resolveAnomalyRuleSystemScope({
+  user,
+  auth,
+  systemIds,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  systemIds: string[];
+}): Promise<ReadonlySet<string> | undefined> {
+  const scoped = await resolveAnomalySystemScope({
+    user,
+    auth,
+    requested: undefined,
+    listAllSystemIds: async () => systemIds,
+  });
+  return scoped === undefined ? undefined : new Set(scoped);
+}
+
 /** Throws FORBIDDEN unless the caller may read `systemId`. */
 export async function assertAnomalySystemReadable({
   user,

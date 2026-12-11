@@ -193,6 +193,10 @@ export const incidentContract = {
     // incidents FOR that system. Access follows "can you read that system"
     // (catalog.system / read), not incident-level grants.
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
+    accessNote: {
+      summary:
+        "Team-private incidents attached to the system are omitted unless the caller can read them (same verdict as the per-id read).",
+    },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(IncidentWithSystemsSchema)),
@@ -213,6 +217,10 @@ export const incidentContract = {
     // visibility — the validator post-filters the record to only the system ids
     // the caller can read.
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "incidents" },
+    accessNote: {
+      summary:
+        "Team-private incidents attached to a readable system are omitted unless the caller can read them (same verdict as the per-id read).",
+    },
   })
     .route({ method: "POST" })
     .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))

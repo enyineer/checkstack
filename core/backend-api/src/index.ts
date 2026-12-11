@@ -35,6 +35,7 @@ export {
   isServiceAllowedByScope,
   CORRELATION_ID_HEADER,
   readScopeOf,
+  resolveCallerReadScope,
   baseContractBuilder,
   implementContract,
   zod,

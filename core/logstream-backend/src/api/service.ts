@@ -130,7 +130,8 @@ export interface LogstreamService extends LogMultiStreamReads {
     scope?: ReadScope;
   }): Promise<{ summaries: LogStreamSummary[] }>;
   getStream(input: { id: string }): Promise<LogStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   searchEvents(input: SearchEvents): Promise<SearchEventsResult>;
   findEventsByTraceId(
@@ -530,10 +531,11 @@ export function createLogstreamService({
       return mapStreamRow(await getStreamRowOrThrow(id));
     },
 
-    async listStreamsForPicker() {
+    async listStreamsForPicker({ scope }) {
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)
+        .where(readScopeSql({ scope, column: logStreams.id }))
         .orderBy(logStreams.name);
       return rows.map((r) => ({ id: r.id, name: r.name }));
     },

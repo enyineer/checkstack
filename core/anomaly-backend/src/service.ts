@@ -35,6 +35,7 @@ import type {
 } from "@checkstack/anomaly-common";
 import {
   buildAnomalyRules,
+  scopeAnomalyRuleSystemParts,
   decodeAnomalyCursor,
   encodeAnomalyCursor,
   foldAnomalyCounts,
@@ -314,14 +315,27 @@ export class AnomalyService {
    * The anomaly rules of every health check that has stored settings, a
    * per-system exception or an open anomaly, keyed by configuration id. Three
    * set-based reads (no per-check queries).
+   *
+   * `readableSystems` narrows the system-attached parts (exceptions and open
+   * anomaly counts) to the systems the caller can read; `undefined` from it
+   * means "no restriction". A check listed only because of an unreadable
+   * system's exception or anomaly is omitted, so neither a private system's
+   * id nor its anomaly count leaks.
    */
-  async listAnomalyRules(): Promise<Record<string, AnomalyRule>> {
-    const [templateRows, assignmentRows, activeRows] = await Promise.all([
+  async listAnomalyRules({
+    readableSystems,
+  }: {
+    readableSystems: (
+      systemIds: string[],
+    ) => Promise<ReadonlySet<string> | undefined>;
+  }): Promise<Record<string, AnomalyRule>> {
+    const [templateRows, allAssignmentRows, allActiveRows] = await Promise.all([
       this.db.select().from(schema.anomalyConfigurations),
       this.db.select().from(schema.anomalyAssignments),
       this.db
         .select({
           configurationId: schema.anomalies.configurationId,
+          systemId: schema.anomalies.systemId,
           count: count(),
         })
         .from(schema.anomalies)
@@ -331,8 +345,23 @@ export class AnomalyService {
             isNull(schema.anomalies.suppressedAt),
           ),
         )
-        .groupBy(schema.anomalies.configurationId),
+        .groupBy(schema.anomalies.configurationId, schema.anomalies.systemId),
     ]);
+    const readable = await readableSystems([
+      ...new Set([
+        ...allAssignmentRows.map((row) => row.systemId),
+        ...allActiveRows.map((row) => row.systemId),
+      ]),
+    ]);
+    const { assignments: assignmentRows, activeCounts } =
+      scopeAnomalyRuleSystemParts({
+        assignments: allAssignmentRows,
+        activeRows: allActiveRows.map((row) => ({
+          ...row,
+          count: Number(row.count),
+        })),
+        readable,
+      });
     const templates = await Promise.all(
       templateRows.map(async (row) => {
         const parsed = await anomalySettingsConfig.parseRecord(
@@ -356,9 +385,7 @@ export class AnomalyService {
     return buildAnomalyRules({
       templates,
       assignments,
-      activeCounts: new Map(
-        activeRows.map((row) => [row.configurationId, Number(row.count)]),
-      ),
+      activeCounts,
     });
   }
 
