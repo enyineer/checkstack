@@ -26,6 +26,17 @@ export function editableUnits({
   return DURATION_STORAGE_UNITS.slice(floor);
 }
 
+/** `value` as an editable unit of the storage, or undefined when it is not one. */
+export function editableUnitOf({
+  value,
+  storedAs,
+}: {
+  value: string;
+  storedAs: DurationStorage;
+}): DurationStorageUnit | undefined {
+  return editableUnits({ storedAs }).find((unit) => unit === value);
+}
+
 /** The smallest editable unit of a storage. */
 export function smallestUnit({ storedAs }: { storedAs: DurationStorage }): DurationStorageUnit {
   return storedAs === "object" ? "s" : storedAs;

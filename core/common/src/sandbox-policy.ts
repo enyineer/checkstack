@@ -34,8 +34,7 @@ import { withConfigMeta } from "./zod-config";
 export const onUnavailableSchema = field.enum(["degrade", "fail"], {
   label: "When a layer can't be enforced",
   description:
-    "degrade = drop this layer to the portable subset and surface a downgrade; " +
-    "fail = refuse to run when the layer can't be enforced.",
+    "What happens when this host cannot enforce the layer: degrade to the portable subset, or refuse to run.",
   labels: {
     degrade: {
       label: "Degrade",
@@ -160,9 +159,7 @@ export const networkPolicySchema = z
       .enum(["unrestricted", "deny", "allowlist"], {
         label: "Network egress",
         description:
-          "unrestricted = current behavior. " +
-          "deny = no egress (loopback only). " +
-          "allowlist = only the listed destinations are reachable.",
+          "Which destinations scripts may reach: any, none (loopback only), or only the listed ones.",
         labels: {
           unrestricted: { label: "Unrestricted", description: "Scripts reach any destination." },
           deny: { label: "Deny", description: "No egress (loopback only)." },
