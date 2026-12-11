@@ -751,6 +751,34 @@ export const accountLinkIntent = pgTable(
   }),
 );
 
+// The browser that made an external sign-in which became a link request
+// ("Waiting for approval"). Its secret travels only in an HttpOnly cookie, so
+// only that browser can ask for a code to the existing account's confirmed
+// channel and enter it (account linking case (d)). Only the SHA-256 of the
+// token is stored. `challengeId` is the open verification challenge of THIS
+// browser; the code itself is never stored here.
+export const accountLinkFlow = pgTable(
+  "auth_account_link_flows",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    requestId: text("request_id")
+      .notNull()
+      .references(() => accountLinkRequest.id, { onDelete: "cascade" }),
+    /** Open `coreServices.verification` challenge (purpose `auth.link-identity`). */
+    challengeId: text("challenge_id"),
+    /** Channel the open code went to (a `LinkCodeChannel` id). */
+    channelId: text("channel_id"),
+    createdAt: timestamp("created_at").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    requestIdx: index("auth_account_link_flows_request_idx").on(t.requestId),
+    expiresAtIdx: index("auth_account_link_flows_expires_at_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
 // Durable audit trail for identity changes an administrator (or the
 // break-glass CLI) made: marking an email verified, approving or denying a
 // link request, linking a sign-in method. Append-only.

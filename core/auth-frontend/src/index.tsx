@@ -16,6 +16,7 @@ import {
 } from "./components/LoginPage";
 import { RegisterPage } from "./components/RegisterPage";
 import { AuthErrorPage } from "./components/AuthErrorPage";
+import { LinkRequestNotMePage } from "./components/LinkRequestNotMePage";
 import { ForgotPasswordPage } from "./components/ForgotPasswordPage";
 import { ResetPasswordPage } from "./components/ResetPasswordPage";
 import { ChangePasswordPage } from "./components/ChangePasswordPage";
@@ -285,6 +286,15 @@ export const authPlugin = createFrontendPlugin({
       gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <OAuthConsentPage />,
+    },
+    {
+      // "This wasn't me" from a link code message. Public so a signed-out
+      // owner sees a sign-in button that returns here; the page shows the
+      // request only to the account it targets.
+      route: authRoutes.routes.linkRequestNotMe,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
+      element: <LinkRequestNotMePage />,
     },
   ],
   // The old tabbed auth settings page split into two settings pages; the

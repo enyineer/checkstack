@@ -28,7 +28,7 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 | Procedure | Purpose |
 |-----------|---------|
 | `getOwnStrategyConfig` | Returns `{ config, enabled }` for the calling strategy. Your plugin MUST refuse to log anyone in when `enabled` is `false`. |
-| `upsertExternalUser` | Resolve or create the user for an external identity. It never links by email: an unknown identity whose email belongs to an existing user becomes an admin-approved link request and the call fails with `FORBIDDEN`. Pass `linkIntent` (from a Connect) to link the identity to the signed-in user, and `emailIsPlaceholder: true` when you synthesized the email. Returns `{ userId, created, linked }`. |
+| `upsertExternalUser` | Resolve or create the user for an external identity. It never links by email: an unknown identity whose email belongs to an existing user becomes a link request. Returns `{ outcome: "signed-in", userId, created, linked }`, or `{ outcome: "link-pending", linkFlowToken }` for a pending request (answer with `linkPendingResponse`, below); a denied request fails with `FORBIDDEN`. Pass `linkIntent` (from a Connect) to link the identity to the signed-in user, and `emailIsPlaceholder: true` when you synthesized the email. |
 | `createSession` | Mint a session (cookies) for a resolved user id. |
 | `findUserByEmail` | Look up a user id by email. |
 | `checkLoginThrottle` / `recordLoginFailure` | Shared per-subject failed-login throttle for strategies that verify passwords themselves. |
@@ -49,7 +49,7 @@ if (!(await verifyPassword(username, password))) {
   return redirectToAuthError("Invalid username or password");
 }
 
-const { userId } = await authClient.upsertExternalUser({
+const result = await authClient.upsertExternalUser({
   email,
   name,
   providerId: "custom",
@@ -59,9 +59,26 @@ const { userId } = await authClient.upsertExternalUser({
   linkIntent: body.linkIntent,
 });
 
+// The email belongs to an existing user: send the browser to the waiting
+// page with the HttpOnly link-flow cookie, so the owner can approve with a
+// code. Never create a session here.
+if (result.outcome === "link-pending") {
+  return linkPendingResponse({
+    linkFlowToken: result.linkFlowToken,
+    baseUrl: process.env.BASE_URL,
+  });
+}
+const { userId } = result;
+
 // A Connect links the identity to the signed-in user; keep their session.
 if (body.linkIntent) return Response.json({ success: true, linked: true });
 ```
+
+`linkPendingResponse` is exported by `@checkstack/auth-backend`. It answers
+with a 302 to `/auth/error?error=link_request_pending` and sets the
+`checkstack_link_flow` cookie (HttpOnly, `Path=/api/auth`, 30 minutes). A
+`form` flow that answers with JSON must still set that cookie on its response
+for the waiting page to offer **Send me a code**.
 
 ## Supporting Connect
 

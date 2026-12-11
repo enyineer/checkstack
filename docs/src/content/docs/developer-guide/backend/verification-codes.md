@@ -120,7 +120,9 @@ interface VerificationService {
 
 - **Chat accounts behind Acknowledge buttons.** An unlinked click on a button in Slack, Discord or Telegram replies (only to the clicker) with a link and a code bound to the Checkstack user the alert was sent to. That user signs in, enters the code, and the chat account is linked (purpose `notification.chat-link`). See [Digests, threads and interactions](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/).
 
+- **Approving an account link request.** When a new external sign-in matches an existing user's email, the owner of that account can approve it themselves with a code (purpose `auth.link-identity`, subject = the link request id, `userId` = the existing user). The code goes only to a channel that account confirmed before: its verified, non-placeholder email, or a linked chat identity. Channels come from `linkCodeChannelExtensionPoint` (auth-backend), which notification-backend contributes to, so auth never imports notification code. The code is only accepted in the browser holding the HttpOnly `checkstack_link_flow` cookie set by the sign-in that created the request. See [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/#approve-it-yourself-with-a-code).
+
 ## When not to use it
 
 - **Domain ownership.** Custom-domain checks use DNS TXT records, a different mechanism.
-- **Account linking.** A sign-in method is linked by signing in with it, never by a code sent to an email.
+- **Sending a code to an address you were just given.** A code proves control of a channel only when the channel was confirmed before. Account linking never sends a code to an email an identity provider asserted.

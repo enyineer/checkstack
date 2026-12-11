@@ -64,6 +64,11 @@ import {
   strategyMetaConfig,
 } from "./meta-config";
 import { createSocialLinkingHooks } from "./social-account-linking";
+import { createLinkByCodeService } from "./link-by-code";
+import {
+  createLinkCodeChannelRegistry,
+  linkCodeChannelExtensionPoint,
+} from "./link-code-channels";
 import {
   narrowedPrincipalFromSession,
   introspectOpaqueToken,
@@ -210,6 +215,13 @@ export default createBackendPlugin({
 
     env.registerAccessRules(flattenAccessRules(authAccess));
     env.registerCapabilities(Object.values(authCapabilities));
+
+    // Delivery of link codes ("Send me a code" on the waiting page) to a
+    // user's confirmed channels, contributed by notification-backend.
+    const linkCodeChannels = createLinkCodeChannelRegistry();
+    env.registerExtensionPoint(linkCodeChannelExtensionPoint, () => ({
+      register: (provider) => linkCodeChannels.register(provider),
+    }));
 
     env.registerExtensionPoint(authStrategyExtensionPoint, () => ({
       register: (s) => {
@@ -469,6 +481,7 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         contractRegistry: coreServices.contractRegistry,
         advisoryLock: coreServices.advisoryLock,
+        verification: coreServices.verification,
       },
       init: async ({ clients,
         database,
@@ -481,6 +494,7 @@ export default createBackendPlugin({
         cacheManager,
         contractRegistry,
         advisoryLock,
+        verification,
       }) => {
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
@@ -610,6 +624,7 @@ export default createBackendPlugin({
         const socialLinking = createSocialLinkingHooks({
           db: database,
           logger,
+          baseUrl: process.env.BASE_URL,
         });
 
         // Function to initialize/reinitialize better-auth
@@ -1048,6 +1063,15 @@ export default createBackendPlugin({
             // The caller's own browser session id (never the cookie-cached
             // copy), so "sign out everywhere" can keep it and the list can
             // mark it current. Undefined for bearer / service callers.
+            linkByCode: createLinkByCodeService({
+              db: database as SafeDatabase<typeof schema>,
+              verification,
+              channels: linkCodeChannels,
+              providerName: (providerId) =>
+                strategies.find((s) => s.id === providerId)?.displayName ??
+                providerId,
+              baseUrl: process.env.BASE_URL,
+            }),
             resolveCurrentSessionId: async (headers) => {
               if (!auth || !headers) return;
               const current = await auth.api.getSession({
@@ -1439,6 +1463,17 @@ export {
   parseTrustedProxyHops,
   TRUSTED_PROXY_HOPS_ENV,
 } from "./client-ip";
+
+// Account linking case (d): a strategy answers `link-pending` with this, and
+// the delivery side contributes the confirmed-channel provider.
+export { linkPendingResponse } from "./link-by-code";
+export {
+  linkCodeChannelExtensionPoint,
+  type LinkCodeChannelExtensionPoint,
+  type LinkCodeChannelProvider,
+  type LinkCodeDeliveryResult,
+  type LinkCodeMessage,
+} from "./link-code-channels";
 
 // Re-export hooks for cross-plugin communication
 export { authHooks } from "./hooks";

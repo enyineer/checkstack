@@ -38,6 +38,9 @@ const NEW_SETTINGS_PAGE =
 export const ADDED_ROUTES: Readonly<Record<string, string>> = {
   "announcement.manageSection": SECTION_ROUTE,
   "auth.apiTokensSection": SECTION_ROUTE,
+  // "This wasn't me" linked from an account-linking code message.
+  "auth.linkRequestNotMe":
+    "A new page: block a sign-in that asked to connect to your account (/auth/link-requests/:requestId/not-me).",
   // An automation's Artifacts tab (the records its steps produced).
   "automation.artifacts": "A new page added after the refactor: an automation's Artifacts tab.",
   // Settings > Organization > Automations (run retention).

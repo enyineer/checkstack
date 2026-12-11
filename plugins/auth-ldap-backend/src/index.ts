@@ -11,6 +11,7 @@ import {
 import { pluginMetadata } from "./plugin-metadata";
 import {
   authStrategyExtensionPoint,
+  linkPendingResponse,
   redirectToAuthError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
@@ -583,7 +584,10 @@ export default createBackendPlugin({
           username: string;
           ldapAttributes: Record<string, unknown>;
           linkIntent: string | undefined;
-        }): Promise<{ userId: string; email: string; name: string }> => {
+        }): Promise<
+          | { outcome: "signed-in"; userId: string; email: string; name: string }
+          | { outcome: "link-pending"; linkFlowToken: string }
+        > => {
           // Extract user info from LDAP attributes
           const mapping = ldapConfig.attributeMapping;
           const directoryEmail = ldapAttributes[mapping.email] as
@@ -668,7 +672,7 @@ export default createBackendPlugin({
           // Use RPC to upsert user (handles registration check, user/account creation)
           const hashedPassword = await hashPassword(crypto.randomUUID()); // Random password, won't be used
 
-          const { userId, created } = await authClient.upsertExternalUser({
+          const result = await authClient.upsertExternalUser({
             email,
             name,
             providerId: "ldap",
@@ -681,13 +685,18 @@ export default createBackendPlugin({
             emailIsPlaceholder,
           });
 
-          if (created) {
+          // Unknown identity, email of an existing user: waiting for approval.
+          if (result.outcome === "link-pending") {
+            return { outcome: "link-pending" as const, linkFlowToken: result.linkFlowToken };
+          }
+
+          if (result.created) {
             logger.info(`Created new user from LDAP: ${email}`);
           } else if (ldapConfig.autoUpdateUsers) {
             logger.debug(`Updated LDAP user: ${email}`);
           }
 
-          return { userId, email, name };
+          return { outcome: "signed-in" as const, userId: result.userId, email, name };
         };
 
         // Register custom HTTP handler for LDAP login
@@ -739,12 +748,21 @@ export default createBackendPlugin({
             }
 
             // Sync user to database
-            const { userId, email, name } = await syncUser({
+            const synced = await syncUser({
               ldapConfig,
               username,
               ldapAttributes: authResult.userAttributes,
               linkIntent,
             });
+            // A link request: send the browser to the waiting page with its
+            // link-flow cookie so the account owner can approve with a code.
+            if (synced.outcome === "link-pending") {
+              logger.info(
+                `LDAP account ${username} matches an existing account by email; waiting for approval.`,
+              );
+              return linkPendingResponse({ linkFlowToken: synced.linkFlowToken });
+            }
+            const { userId, email, name } = synced;
 
             // Connect: the directory account is now linked to the signed-in
             // user. Keep their current session; do not mint another.

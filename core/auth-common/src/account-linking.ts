@@ -14,7 +14,10 @@ import { ResourceIdSchema } from "@checkstack/common";
  *   intent),
  * - (b) an administrator approved a link request, or
  * - (c) the target user was created by an administrator and has never signed
- *   in (the admin vouched for the address).
+ *   in (the admin vouched for the address), or
+ * - (d) the owner of the existing account approved the request with a code
+ *   sent to a channel that account had already confirmed (a verified email or
+ *   a linked chat account), from the browser that made the sign-in.
  */
 
 /** Synthetic email domain the LDAP strategy uses when the directory has no mail attribute. */
@@ -91,6 +94,10 @@ export const IdentityAuditActionSchema = z.enum([
   "linked-invited-user",
   /** Break-glass CLI turned password login back on. */
   "password-login-re-enabled",
+  /** The account owner approved a link request with a code sent to a confirmed channel. */
+  "link-request-approved-by-owner",
+  /** The account owner said "This wasn't me": the request is denied. */
+  "link-request-reported-not-me",
 ]);
 export type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 
@@ -113,3 +120,127 @@ export const LinkedSignInMethodSchema = z.object({
   linkedAt: z.coerce.date(),
 });
 export type LinkedSignInMethod = z.infer<typeof LinkedSignInMethodSchema>;
+
+// ---------------------------------------------------------------------------
+// Approve a link request yourself with a code ("Send me a code")
+// ---------------------------------------------------------------------------
+
+/**
+ * `coreServices.verification` purpose of a link code. The subject is the link
+ * request id and the code is bound to the EXISTING user the request targets.
+ */
+export const LINK_CODE_PURPOSE = "auth.link-identity";
+
+/**
+ * HttpOnly cookie that ties a pending link request to the browser that made
+ * the external sign-in. Only that browser can ask for a code and enter it.
+ */
+export const LINK_FLOW_COOKIE = "checkstack_link_flow";
+
+/** How long the browser that made the sign-in can finish it with a code. */
+export const LINK_FLOW_TTL_MS = 30 * 60 * 1000;
+
+/** Lifetime of one link code. */
+export const LINK_CODE_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * A channel the existing account confirmed before this request: a verified
+ * email address (never a placeholder) or a linked chat account. The label is
+ * masked: the browser asking for the code may be an attacker.
+ */
+export const LinkCodeChannelSchema = z.object({
+  id: z.string().min(1).max(300),
+  kind: z.enum(["email", "chat"]),
+  label: z.string(),
+});
+export type LinkCodeChannel = z.infer<typeof LinkCodeChannelSchema>;
+
+/** What the waiting page of the browser that made the sign-in may show. */
+export const PendingLinkSchema = z.discriminatedUnion("status", [
+  /** No pending sign-in in this browser (no cookie, expired, or decided). */
+  z.object({ status: z.literal("none") }),
+  z.object({
+    status: z.literal("pending"),
+    /** Display name of the sign-in method (e.g. "SAML SSO"). */
+    providerName: z.string(),
+    /** The identity the sign-in asserted (account id, name, email). */
+    assertedIdentity: z.string(),
+    /** Confirmed channels a code can go to. Empty: only an administrator can approve. */
+    channels: z.array(LinkCodeChannelSchema),
+    /** The open code of this browser, if one was sent. */
+    codeSent: z
+      .object({ channelId: z.string(), expiresAt: z.coerce.date() })
+      .nullable(),
+  }),
+]);
+export type PendingLink = z.infer<typeof PendingLinkSchema>;
+
+export const SendLinkCodeResultSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), expiresAt: z.coerce.date() }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum([
+      /** No pending sign-in in this browser. */
+      "no-pending-link",
+      /** The channel is not a confirmed channel of the account. */
+      "unknown-channel",
+      "rate-limited",
+      "delivery-failed",
+    ]),
+    retryAfterMs: z.number().int().nonnegative().optional(),
+  }),
+]);
+export type SendLinkCodeResult = z.infer<typeof SendLinkCodeResultSchema>;
+
+export const ConfirmLinkCodeResultSchema = z.discriminatedUnion("ok", [
+  /** Linked and signed in: the browser now holds a session. */
+  z.object({ ok: z.literal(true) }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum([
+      "no-pending-link",
+      /** No code was sent in this browser, or it was replaced or used. */
+      "no-code",
+      "wrong",
+      "expired",
+      "locked",
+      /** The external account was linked to another user meanwhile. */
+      "identity-owned-by-other-user",
+    ]),
+    attemptsLeft: z.number().int().nonnegative().optional(),
+  }),
+]);
+export type ConfirmLinkCodeResult = z.infer<typeof ConfirmLinkCodeResultSchema>;
+
+/** A link request as the account it targets sees it ("This wasn't me"). */
+export const MyLinkRequestSchema = z.object({
+  id: ResourceIdSchema,
+  providerName: z.string(),
+  assertedIdentity: z.string(),
+  status: LinkRequestStatusSchema,
+  createdAt: z.coerce.date(),
+  expired: z.boolean(),
+});
+export type MyLinkRequest = z.infer<typeof MyLinkRequestSchema>;
+
+/**
+ * How a link request names who is asking, e.g. `"jdoe" (Jane Doe, jane@acme.com)`.
+ * Shown to the account owner in the code message and on "This wasn't me".
+ */
+export function describeAssertedIdentity({
+  accountId,
+  assertedName,
+  assertedEmail,
+}: {
+  accountId: string;
+  assertedName: string | null | undefined;
+  assertedEmail: string;
+}): string {
+  const extras = [assertedName?.trim(), assertedEmail.trim()].filter(
+    (part): part is string => !!part && part !== accountId,
+  );
+  const unique = [...new Set(extras)];
+  return unique.length > 0
+    ? `"${accountId}" (${unique.join(", ")})`
+    : `"${accountId}"`;
+}

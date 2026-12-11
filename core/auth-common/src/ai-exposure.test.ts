@@ -43,6 +43,10 @@ const EXCLUDED = [
   "createPersonalAccessToken",
   // Connect is a browser flow through the identity provider.
   "createLinkIntent",
+  // "This wasn't me" is the account owner's own judgement about a sign-in
+  // attempt; an agent must neither read nor decide it for them.
+  "getMyLinkRequest",
+  "reportLinkRequestNotMe",
 ];
 
 const EFFECTS: Record<string, string> = {

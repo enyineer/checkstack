@@ -307,6 +307,8 @@ Database migrations are managed with Drizzle and are append-only. `bun run gener
 
 `upsertExternalUser` no longer takes `linkExistingAccountsByEmail` and never links an identity to an existing user by email: it creates an admin-approved link request and fails with `FORBIDDEN`. To let users connect your strategy from their profile, set `supportsLinkIntent: true` on the `AuthStrategy`, accept a `linkIntent` (query parameter for a redirect flow, body field for a form flow), pass it to `upsertExternalUser`, and skip creating a session when it is present. Pass `emailIsPlaceholder: true` when you synthesize an email. See [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/#supporting-connect).
 
+The output of `upsertExternalUser` is a union on `outcome`: `"signed-in"` (with `userId`, `created`, `linked`) or `"link-pending"` (with `linkFlowToken`). A pending link request no longer throws. Answer it with `linkPendingResponse({ linkFlowToken, baseUrl })` from `@checkstack/auth-backend`, which redirects to the waiting page with the link-flow cookie so the account owner can approve with a code, and never create a session for it. A denied request still fails with `FORBIDDEN`.
+
 ## Frontend registration
 
 A frontend plugin is `createFrontendPlugin` with a list of routes, each with a lazy `load` and ONE `gate`:

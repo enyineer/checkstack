@@ -20,6 +20,16 @@ const mockAuth: any = {
   },
 };
 
+/** Narrow an upsertExternalUser result to a sign-in (fails the test otherwise). */
+function signedIn<T extends { outcome: string }>(
+  result: T,
+): Extract<T, { outcome: "signed-in" }> {
+  if (result.outcome !== "signed-in") {
+    throw new Error(`expected a sign-in, got ${result.outcome}`);
+  }
+  return result as Extract<T, { outcome: "signed-in" }>;
+}
+
 describe("Auth Router", () => {
   const mockUser = {
     type: "user" as const,
@@ -416,8 +426,8 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(true);
-    expect(result.userId).toBeDefined();
+    expect(signedIn(result).created).toBe(true);
+    expect(signedIn(result).userId).toBeDefined();
     expect(mockDb.transaction).toHaveBeenCalled();
 
     const accountValues = insertedValues.find(
@@ -426,7 +436,7 @@ describe("Auth Router", () => {
     expect(accountValues).toMatchObject({
       issuer: "local:ldap",
       accountId: "ldapuser",
-      userId: result.userId,
+      userId: signedIn(result).userId,
     });
   });
 
@@ -462,8 +472,8 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(false);
-    expect(result.userId).toBe("existing-user-id");
+    expect(signedIn(result).created).toBe(false);
+    expect(signedIn(result).userId).toBe("existing-user-id");
     expect(mockDb.update).toHaveBeenCalled();
   });
 
@@ -564,7 +574,7 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(true);
+    expect(signedIn(result).created).toBe(true);
     expect(mockDb.insert).toHaveBeenCalled();
   });
 
@@ -611,8 +621,8 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(false);
-    expect(result.userId).toBe("existing-user-id");
+    expect(signedIn(result).created).toBe(false);
+    expect(signedIn(result).userId).toBe("existing-user-id");
     // New role should be added (insert called)
     expect(mockDb.insert).toHaveBeenCalled();
   });
@@ -656,8 +666,8 @@ describe("Auth Router", () => {
     );
 
     // Should still succeed even with all invalid roles
-    expect(result.created).toBe(true);
-    expect(result.userId).toBeDefined();
+    expect(signedIn(result).created).toBe(true);
+    expect(signedIn(result).userId).toBeDefined();
   });
 
   it("upsertExternalUser does not sync roles when syncRoles not provided", async () => {
@@ -694,7 +704,7 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(true);
+    expect(signedIn(result).created).toBe(true);
     // Transaction should be called for user creation, but no role sync
     expect(mockDb.transaction).toHaveBeenCalled();
   });
@@ -751,7 +761,7 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(false);
+    expect(signedIn(result).created).toBe(false);
     // Delete should be called to remove the managed role
     expect(mockDb.delete).toHaveBeenCalled();
   });
@@ -811,7 +821,7 @@ describe("Auth Router", () => {
       { context },
     );
 
-    expect(result.created).toBe(false);
+    expect(signedIn(result).created).toBe(false);
     // Insert should be called to add new role
     expect(mockDb.insert).toHaveBeenCalled();
     // Delete should be called to remove old-managed-role (but NOT admin-role)
@@ -1447,13 +1457,22 @@ describe("Auth Router", () => {
       selectOnce([{ id: "victim-user", invitedPending: false }]); // email match
       selectOnce([]); // no existing link request
 
-      await expect(
-        call(router.upsertExternalUser, baseInput, { context }),
-      ).rejects.toThrow("waiting for administrator approval");
-      // No account row for the victim: only the request was written.
+      const result = await call(router.upsertExternalUser, baseInput, {
+        context,
+      });
+      // No session for anyone: the strategy gets a browser-flow token so the
+      // OWNER of the existing account can approve with a code.
+      expect(result.outcome).toBe("link-pending");
+      if (result.outcome !== "link-pending") throw new Error("unreachable");
+      expect(result.linkFlowToken.length).toBeGreaterThan(20);
+      // No account row for the victim: only the request (and its flow).
       expect(inserted.some((v) => v.providerId === "saml" && "userId" in v)).toBe(
         false,
       );
+      // Only a hash of the flow token is stored.
+      const flowRow = inserted.find((v) => "tokenHash" in v);
+      expect(flowRow).toBeDefined();
+      expect(flowRow?.tokenHash).not.toBe(result.linkFlowToken);
       expect(inserted[0]).toMatchObject({
         providerId: "saml",
         accountId: "attacker-nameid",
@@ -1470,6 +1489,7 @@ describe("Auth Router", () => {
         context,
       });
       expect(result).toEqual({
+        outcome: "signed-in",
         userId: "bound-user",
         created: false,
         linked: false,
@@ -1495,6 +1515,7 @@ describe("Auth Router", () => {
         context,
       });
       expect(result).toEqual({
+        outcome: "signed-in",
         userId: "invited-user",
         created: false,
         linked: true,

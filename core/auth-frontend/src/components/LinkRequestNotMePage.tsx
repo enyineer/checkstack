@@ -1,0 +1,140 @@
+import React, { useState } from "react";
+import { Link, useParams } from "react-router";
+import { ShieldAlert, LogIn } from "lucide-react";
+import {
+  AuthApi,
+  authRoutes,
+  signInPathReturningTo,
+} from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
+import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@checkstack/ui";
+import { authApiRef } from "../api";
+import { notMeOutcomeText } from "./link-by-code.logic";
+
+/**
+ * "This wasn't me": a link code message links here. The owner of the existing
+ * account signs in with the method they already use and denies the request,
+ * which also invalidates the code. Only the account the request targets can
+ * see or report it.
+ */
+export const LinkRequestNotMePage: React.FC = () => {
+  const { requestId = "" } = useParams();
+  const authApi = useApi(authApiRef);
+  const { data: session, isPending: sessionLoading } = authApi.useSession();
+  const signedIn = !!session?.user;
+
+  const authClient = usePluginClient(AuthApi);
+  const { data: request, error: loadError, isLoading } =
+    authClient.getMyLinkRequest.useQuery(
+      { requestId },
+      { enabled: signedIn && requestId !== "" },
+    );
+  const reportMutation = authClient.reportLinkRequestNotMe.useMutation();
+  const [result, setResult] = useState<string | undefined>();
+
+  const here = resolveRoute(authRoutes.routes.linkRequestNotMe, { requestId });
+
+  const body = (): React.ReactNode => {
+    if (sessionLoading || (signedIn && isLoading)) return null;
+    if (!signedIn) {
+      return (
+        <p className="text-sm text-muted-foreground">
+          Sign in with the method you already use to block this request.
+        </p>
+      );
+    }
+    if (loadError || !request) {
+      return (
+        <Alert variant="error">
+          <AlertDescription>
+            This request does not exist or belongs to a different account.
+            Make sure you are signed in as the account the message was sent to.
+          </AlertDescription>
+        </Alert>
+      );
+    }
+    if (result) {
+      return (
+        <Alert variant="success">
+          <AlertDescription>{result}</AlertDescription>
+        </Alert>
+      );
+    }
+    return (
+      <div className="space-y-2 text-sm">
+        <p>
+          Someone signing in with <strong>{request.providerName}</strong> as{" "}
+          <strong>{request.assertedIdentity}</strong> asked to connect to your
+          account.
+        </p>
+        {request.status === "pending" ? (
+          <p className="text-muted-foreground">
+            Blocking denies the request, makes any code that was sent useless
+            and records the report in the identity audit log for your
+            administrators.
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            {notMeOutcomeText({ outcome: request.status === "denied" ? "already-denied" : "not-pending" })}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const canReport =
+    signedIn && !!request && request.status === "pending" && !result;
+
+  return (
+    <div className="min-h-[80vh] flex items-center justify-center">
+      <Card className="w-full max-w-md">
+        <CardHeader className="flex flex-col space-y-1 items-center">
+          <ShieldAlert className="h-6 w-6 text-warning" />
+          <CardTitle>This wasn't me</CardTitle>
+          <CardDescription>
+            Block a sign-in that tried to connect to your account
+          </CardDescription>
+        </CardHeader>
+        <CardContent>{body()}</CardContent>
+        <CardFooter className="flex gap-2 justify-center">
+          {!signedIn && !sessionLoading && (
+            <Link to={signInPathReturningTo({ returnPath: here })}>
+              <Button variant="primary">
+                <LogIn className="mr-2 h-4 w-4" />
+                Sign in
+              </Button>
+            </Link>
+          )}
+          {canReport && (
+            <Button
+              variant="destructive"
+              disabled={reportMutation.isPending}
+              onClick={() =>
+                reportMutation.mutate(
+                  { requestId },
+                  {
+                    onSuccess: ({ outcome }) =>
+                      setResult(notMeOutcomeText({ outcome })),
+                  },
+                )
+              }
+            >
+              Block this sign-in
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
+    </div>
+  );
+};

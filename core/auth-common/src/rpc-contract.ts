@@ -16,9 +16,13 @@ import { registrationSettings } from "./registration-settings";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   AccountLinkRequestSchema,
+  ConfirmLinkCodeResultSchema,
   IdentityAuditEventSchema,
   LinkedSignInMethodSchema,
   LinkRequestStatusSchema,
+  MyLinkRequestSchema,
+  PendingLinkSchema,
+  SendLinkCodeResultSchema,
 } from "./account-linking";
 import {
   ExplainAccessInputSchema,
@@ -164,12 +168,27 @@ const UpsertExternalUserInputSchema = z.object({
   emailIsPlaceholder: z.boolean().optional(),
 });
 
-const UpsertExternalUserOutputSchema = z.object({
-  userId: ResourceIdSchema,
-  created: z.boolean(),
-  /** The identity was bound to the user in this call (Connect or admin invite). */
-  linked: z.boolean(),
-});
+const UpsertExternalUserOutputSchema = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("signed-in"),
+    userId: ResourceIdSchema,
+    created: z.boolean(),
+    /** The identity was bound to the user in this call (Connect or admin invite). */
+    linked: z.boolean(),
+  }),
+  /**
+   * The identity is unknown and its email matches an existing user: a link
+   * request waits for approval. The strategy must NOT create a session; it
+   * answers with `linkPendingResponse({ linkFlowToken })` from
+   * `@checkstack/auth-backend`, which sets the link-flow cookie on the browser
+   * so the owner of the existing account can approve with a code.
+   */
+  z.object({
+    outcome: z.literal("link-pending"),
+    /** Secret of the browser flow; travels only in an HttpOnly cookie. Never log it. */
+    linkFlowToken: z.string().min(1),
+  }),
+]);
 
 const CreateSessionInputSchema = z.object({
   userId: ResourceIdSchema,
@@ -1182,6 +1201,127 @@ export const authContract = {
     )
     .output(z.object({ events: z.array(IdentityAuditEventSchema) })),
 
+  // --------------------------------------------------------------------------
+  // Approve a link request yourself with a code (browser flow of the waiting
+  // page). The pending sign-in is identified by an HttpOnly cookie that only
+  // the browser that made the external sign-in holds; nothing in the input
+  // names a request, a user or an address. These three are anonymous (the
+  // person is not signed in yet), so they carry no AI exposure: an agent can
+  // never hold the cookie, and the code is for the account owner alone.
+  // --------------------------------------------------------------------------
+
+  getPendingLinkByCode: proc({
+    docs: {
+      summary: "Show the pending sign-in of this browser (waiting page)",
+      description:
+        "Reads the link-flow cookie the external sign-in set and returns the sign-in method, the identity it asserted and the confirmed channels of the existing account a code can be sent to (masked). Returns `none` without the cookie or once the request is decided or expired.",
+      idempotent: true,
+    },
+    operationType: "query",
+    userType: "anonymous",
+    access: [],
+  }).output(PendingLinkSchema),
+
+  sendLinkCode: proc({
+    docs: {
+      summary: "Send a 6-digit code to a confirmed channel of the existing account",
+      description:
+        "Issues a verification code bound to the existing user the link request targets and delivers it to one of that account's confirmed channels (a verified email or a linked chat account), never to an address supplied by the new sign-in. The message names who is signing in, says not to share the code and links to the This wasn't me page.",
+      sideEffects: [
+        "Issues a code through coreServices.verification (purpose `auth.link-identity`), replacing an earlier code of this request.",
+        "Delivers one message to the chosen channel.",
+      ],
+      notes: [
+        "Rate limits come from the verification service: 5 codes per account and 3 per request per hour.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "anonymous",
+    access: [],
+  })
+    .input(
+      z.object({
+        channelId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Channel id from getPendingLinkByCode."),
+      }),
+    )
+    .output(SendLinkCodeResultSchema),
+
+  confirmLinkCode: proc({
+    docs: {
+      summary: "Enter the code: link the sign-in to the existing account and sign in",
+      description:
+        "Confirms the code sent by sendLinkCode for the pending sign-in of this browser. A correct code connects the external identity to the existing account, marks the request approved by its owner, writes an identity audit event and signs the browser in.",
+      sideEffects: [
+        "Creates the account link and marks the link request approved (decided by `owner`).",
+        "Appends a `link-request-approved-by-owner` identity audit event.",
+        "Creates a session and sets its cookies; clears the link-flow cookie.",
+      ],
+      notes: [
+        "Wrong codes, expiry and the guess lock come from the verification service.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "anonymous",
+    access: [],
+  })
+    .input(
+      z.object({
+        code: z.string().min(1).max(32).describe("The 6-digit code."),
+      }),
+    )
+    .output(ConfirmLinkCodeResultSchema),
+
+  getMyLinkRequest: proc({
+    docs: {
+      summary: "Show a link request that targets the caller's own account",
+      description:
+        "Used by the This wasn't me page a link code message links to. Only the account the request targets can read it; any other caller gets NOT_FOUND.",
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Part of the This wasn't me page a code message links to; the owner reviews and reports it in the browser.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  })
+    .input(z.object({ requestId: ResourceIdSchema }))
+    .output(MyLinkRequestSchema),
+
+  reportLinkRequestNotMe: proc({
+    docs: {
+      summary: "This wasn't me: deny a link request that targets your account",
+      description:
+        "Denies a pending link request for the caller's own account, invalidates every pending browser flow of it (so an open code can no longer be entered) and records the report in the identity audit log. The same identity cannot re-open the request until it expires. Any other caller gets NOT_FOUND.",
+      sideEffects: [
+        "Marks the request denied (decided by the caller).",
+        "Deletes the pending browser flows of the request.",
+        "Appends a `link-request-reported-not-me` identity audit event.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Security report the account owner makes from a code message in the browser; an agent must not decide it on their behalf.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(z.object({ requestId: ResourceIdSchema }))
+    .output(
+      z.object({
+        outcome: z.enum(["denied", "already-denied", "not-pending"]),
+      }),
+    ),
+
   // ==========================================================================
   // STRATEGY MANAGEMENT (userType: "user" with access)
   // ==========================================================================
@@ -1371,11 +1511,11 @@ export const authContract = {
   upsertExternalUser: proc({
     docs: {
       summary: "Create or update a user from an external identity provider (auth strategies only)",
-      description: "Called by SSO and directory strategies after a successful external sign-in to create the user or refresh its profile. An unknown identity whose email matches an existing user is never linked by email: it creates an admin-approved link request and fails with FORBIDDEN, unless a link intent (Connect) is presented or the user is an admin invite that never signed in.",
+      description: "Called by SSO and directory strategies after a successful external sign-in to create the user or refresh its profile. An unknown identity whose email matches an existing user is never linked by email: it creates a link request and returns `outcome: link-pending` with a browser-flow token (the account owner approves with a code, or an administrator approves), unless a link intent (Connect) is presented or the user is an admin invite that never signed in.",
       sideEffects: [
         "Creates the user or updates the existing profile.",
         "Marks the stored email verified when the IdP asserted exactly that address (never for placeholders).",
-        "Records a link request (FORBIDDEN) for an unknown identity matching an existing user's email.",
+        "Records a link request and a pending browser flow (`link-pending`) for an unknown identity matching an existing user's email.",
       ],
       idempotent: true,
     },
