@@ -81,7 +81,8 @@ function scenario() {
   const router = createRouter({
     service,
     warningService: new WarningEvaluationService(),
-    signalService: { broadcast: mock(async () => {}) } as never,
+    // Read-only procedures under test never reach the write lifecycle.
+    lifecycle: {} as never,
     catalogClient: {
       listSystems: mock(async () => ({
         systems: Object.entries(NAMES).map(([id, name]) => ({ id, name })),

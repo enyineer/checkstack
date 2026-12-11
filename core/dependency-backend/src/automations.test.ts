@@ -17,6 +17,7 @@ import {
   dependencyUpdatedTrigger,
 } from "./automations";
 import type { DependencyService } from "./services/dependency-service";
+import { createDependencyLifecycle } from "./services/dependency-lifecycle";
 
 const logger = createMockLogger() as Logger;
 
@@ -166,6 +167,31 @@ function makeService(args: {
   };
 }
 
+/** The actions over the REAL shared write path, backed by the fake service. */
+function actionsOver({
+  service,
+  emitHook,
+  getDependencyEntity = () => undefined,
+}: {
+  service: DependencyService;
+  emitHook: (hook: unknown, payload: unknown) => Promise<void>;
+  getDependencyEntity?: Parameters<
+    typeof createDependencyLifecycle
+  >[0]["getDependencyEntity"];
+}) {
+  return createDependencyActions({
+    service,
+    emitHook: emitHook as never,
+    lifecycle: createDependencyLifecycle({
+      service,
+      signalService: { broadcast: async () => {} },
+      auth: undefined,
+      logger,
+      getDependencyEntity,
+    }),
+  });
+}
+
 describe("dependency.create", () => {
   it("creates an edge, fires dependencyCreated, and emits an artifact", async () => {
     const service = makeService({
@@ -199,11 +225,7 @@ describe("dependency.create", () => {
           return next;
         },
       }) as never;
-    const [create] = createDependencyActions({
-      service,
-      emitHook: emitHook as never,
-      getDependencyEntity,
-    });
+    const [create] = actionsOver({ service, emitHook, getDependencyEntity });
 
     const result = await create!.execute({
       ...ctxBase,
@@ -248,7 +270,7 @@ describe("dependency.create", () => {
       },
     });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
-    const [create] = createDependencyActions({ service, emitHook: emitHook as never });
+    const [create] = actionsOver({ service, emitHook });
 
     const result = await create!.execute({
       ...ctxBase,
@@ -293,11 +315,7 @@ describe("dependency.remove", () => {
           removeCalls.push(input.id);
         },
       }) as never;
-    const [, remove] = createDependencyActions({
-      service,
-      emitHook: emitHook as never,
-      getDependencyEntity,
-    });
+    const [, remove] = actionsOver({ service, emitHook, getDependencyEntity });
 
     const result = await remove!.execute({
       ...ctxBase,
@@ -319,7 +337,7 @@ describe("dependency.remove", () => {
   it("returns failure if the dependency does not exist", async () => {
     const service = makeService({ existingForRemove: undefined });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
-    const [, remove] = createDependencyActions({ service, emitHook: emitHook as never });
+    const [, remove] = actionsOver({ service, emitHook });
 
     const result = await remove!.execute({
       ...ctxBase,
@@ -346,7 +364,7 @@ describe("dependency.remove", () => {
       deleteResult: false,
     });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
-    const [, remove] = createDependencyActions({ service, emitHook: emitHook as never });
+    const [, remove] = actionsOver({ service, emitHook });
 
     const result = await remove!.execute({
       ...ctxBase,
@@ -384,10 +402,7 @@ function dryRunDeps(args: {
   const rpcClient = stubRpcClient({
     forPlugin: () => ({ getSystem }),
   });
-  const actions = createDependencyActions({
-    service,
-    emitHook: (async () => {}) as never,
-  });
+  const actions = actionsOver({ service, emitHook: async () => {} });
   return { actions, createDependency, deleteDependency, rpcClient };
 }
 

@@ -36,6 +36,7 @@ import { createSchemasHandler } from "./schemas-handler";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildGitopsGuidance } from "./ai/guidance";
 import { createSyncWorker, scheduleExistingProviders } from "./sync/sync-worker";
+import { createSyncLocks } from "./sync/sync-locks";
 import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
 import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
@@ -165,6 +166,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         queueManager: coreServices.queueManager,
         secrets: coreServices.secrets,
+        advisoryLock: coreServices.advisoryLock,
       },
       init: async ({
         clients: { auth: authClient },
@@ -281,6 +283,7 @@ export default createBackendPlugin({
         secrets,
         emitHook,
         onHook,
+        advisoryLock,
       }) => {
         const { resolver: secretResolver } = secrets;
         // A rotated or deleted secret changes what entities referencing it
@@ -334,6 +337,7 @@ export default createBackendPlugin({
             kindRegistry,
             providerTypes,
             secretStore,
+            locks: createSyncLocks({ advisoryLock }),
             onSyncOutcome: createGitopsSyncProblemReporter({
               handle: syncProblems,
               loadProvider: async (providerId) => {

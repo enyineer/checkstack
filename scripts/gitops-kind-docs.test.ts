@@ -5,7 +5,7 @@ import { createEntityKindRegistry, validateKindDocs } from "../core/gitops-backe
 import { validateManifest } from "../core/gitops-backend/src/manifest/validate-manifest";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src";
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src";
-import { automationSpec } from "../core/automation-backend/src/gitops-kinds";
+import { buildAutomationKind } from "../core/automation-backend/src/gitops-kinds";
 import { CHECKSTACK_API_VERSION } from "../core/gitops-common/src";
 import {
   environmentKindStatic,
@@ -14,7 +14,6 @@ import {
   systemGroupsExtensionStatic,
   systemKindStatic,
 } from "../core/catalog-backend/src/catalog-gitops-kinds";
-import { automationKindDocs } from "../core/automation-backend/src/gitops-kind-docs";
 import { registerHealthcheckGitOpsKinds } from "../core/healthcheck-backend/src/healthcheck-gitops-kinds";
 import { registerSloGitOpsKinds } from "../core/slo-backend/src/slo-gitops-kinds";
 import { registerSatelliteGitOpsKinds } from "../core/satellite-backend/src/satellite-gitops-kinds";
@@ -81,18 +80,6 @@ function buildRegistry() {
     { ...systemEnvironmentsExtensionStatic, reconcile: async () => {} },
     catalogMetadata,
   );
-  kindRegistry.register(
-    {
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Automation",
-      specSchema: automationSpec.specSchema,
-      docs: automationKindDocs,
-      reconcile: noop,
-      delete: noDelete,
-    },
-    automationMetadata,
-  );
-
   const healthCheckRegistry = new CoreHealthCheckRegistry();
   healthCheckRegistry.registerWithOwner(new HttpHealthCheckStrategy(), httpMetadata);
   const collectorRegistry = new CoreCollectorRegistry();
@@ -111,22 +98,28 @@ function buildRegistry() {
     getCatalogClient: unused,
     getStatusCache: unused,
   } as never);
+  // The real Automation kind, minus its semantic check (it needs the live
+  // write path, which validates action configs against installed actions).
+  const { validate: _automationValidate, ...automationKind } = buildAutomationKind({
+    getWrites: unused,
+  });
+  kindRegistry.register(automationKind, automationMetadata);
   registerSloGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: sloMetadata }),
-    getService: unused,
-    listAssignedCheckIds: unused,
+    getWrites: unused,
   });
   registerSatelliteGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: satelliteMetadata }),
-    getService: unused,
+    getLifecycle: unused,
   });
   registerDependencyGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: dependencyMetadata }),
     getService: unused,
+    getLifecycle: unused,
   });
   registerAnomalyGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: anomalyMetadata }),
-    getService: unused,
+    getConfigWriter: unused,
   });
   return kindRegistry;
 }
@@ -145,6 +138,14 @@ describe("GitOps kind documentation", () => {
       "Satellite",
       "System",
     ]);
+    // Every kind names the read rule of its object, so the provenance
+    // procedures can show a row only to callers who can read the object (M2).
+    for (const definition of kindRegistry.getKinds()) {
+      expect({ kind: definition.kind, readAccess: definition.readAccess?.level }).toEqual({
+        kind: definition.kind,
+        readAccess: "read",
+      });
+    }
     for (const description of descriptions) {
       expect(description.documented).toBe(true);
       expect(description.plugin?.title).toBeTruthy();

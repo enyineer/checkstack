@@ -42,6 +42,7 @@ import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
 import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter } from "./router";
+import { createAutomationWrites } from "./automation-writes";
 import { makeDispatchDeps } from "./dispatch/test-fixtures";
 
 const migrationsFolder = resolve(
@@ -128,11 +129,22 @@ describe.skipIf(!isIntegrationEnabled())(
       );
 
       const { deps: dispatchDeps } = makeDispatchDeps();
+      const actionRegistry = createActionRegistry();
+      // Only used by the runAs bind-authority check, which the run handlers
+      // never invoke; the same minimal stub the unit test uses.
+      const authClient = mockClient(AuthApi, {
+        enrichApplicationPrincipal: async () => null,
+      });
       router = createAutomationRouter({
         db,
         automationStore: unusedStore,
+        writes: createAutomationWrites({
+          automationStore: unusedStore,
+          actionRegistry,
+          authClient,
+        }),
         triggerRegistry: createTriggerRegistry(),
-        actionRegistry: createActionRegistry(),
+        actionRegistry,
         artifactTypeRegistry: createArtifactTypeRegistry(),
         templateRegistry: createAutomationTemplateRegistry(),
         connectionDirectory: {
@@ -142,11 +154,7 @@ describe.skipIf(!isIntegrationEnabled())(
         dispatchDeps,
         signalService: createMockSignalService(),
         logger: dispatchDeps.logger,
-        // Only used by the runAs bind-authority check, which the run handlers
-        // never invoke; the same minimal stub the unit test uses.
-        authClient: mockClient(AuthApi, {
-          enrichApplicationPrincipal: async () => null,
-        }),
+        authClient,
       });
     });
 

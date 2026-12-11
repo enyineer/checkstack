@@ -11,26 +11,19 @@ import {
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import {
-  healthCheckContract,
-  HEALTHCHECK_CONFIG_CHANGED,
-} from "@checkstack/healthcheck-common";
+import { healthCheckContract } from "@checkstack/healthcheck-common";
 import type { StrategyCategory } from "@checkstack/healthcheck-common";
 import { type SignalService } from "@checkstack/signal-common";
+import { describeActor } from "./config-change-log";
 import {
-  buildConfigDiff,
-  describeActor,
-  MAX_CHANGE_ENTRIES,
-  recordConfigChange,
-} from "./config-change-log";
-import { buildSecretChanges } from "./config-secret-diff";
-import type { ConfigChangeAction, ConfigChangeEntry } from "./schema";
+  createHealthCheckMutations,
+  type MutationActor,
+} from "./config-mutations";
 import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
 import { HealthCheckService } from "./service";
-import { runWithDuplicateGuard } from "./duplicate-guard";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import {
   canReadRunScope,
@@ -57,7 +50,6 @@ import {
   type StatusRunFilter,
 } from "./status-run-access";
 import { runCollectorScriptTest } from "./collector-script-test";
-import { healthCheckHooks } from "./hooks";
 import {
   rateLimitKeyOf,
   runTestNow,
@@ -92,6 +84,12 @@ import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common"
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
+
+/** The change-log actor of an API write. */
+const apiActor = (user: RpcContext["user"]): MutationActor => ({
+  source: "api",
+  name: describeActor({ user, source: "api" }),
+});
 
 export const createHealthCheckRouter = (opts: {
   database: SafeDatabase<typeof schema>;
@@ -145,6 +143,12 @@ export const createHealthCheckRouter = (opts: {
    * per-user rate limiter on the shared cache. Optional for tests; without it
    * `testNow` answers that testing is unavailable.
    */
+  /**
+   * Test seam: a pre-built service in place of the one constructed from
+   * `database`. The GitOps parity test drives the router and the GitOps kinds
+   * against the SAME in-memory service; production never passes it.
+   */
+  service?: HealthCheckService;
   testNow?: {
     deps: Omit<TestNowDeps, "registry" | "collectorRegistry" | "logger">;
     rateLimiter: TestNowRateLimiter;
@@ -165,55 +169,35 @@ export const createHealthCheckRouter = (opts: {
     incidentHealthOverrideReader,
   } = opts;
   // Create service instance once - shared across all handlers
-  const service = new HealthCheckService(
+  const service =
+    opts.service ??
+    new HealthCheckService(
+      database,
+      registry,
+      collectorRegistry,
+      settings,
+      catalogClient,
+      opts.configSecrets,
+    );
+
+  /**
+   * The ONE write path shared with the GitOps kinds (see config-mutations.ts):
+   * every config / assignment write below goes through it, so the side
+   * effects (change log, cache, jobs, rollup recompute, hooks, broadcast)
+   * cannot diverge between the API and GitOps.
+   */
+  const mutations = createHealthCheckMutations({
+    service,
     database,
     registry,
     collectorRegistry,
-    settings,
     catalogClient,
-    opts.configSecrets,
-  );
-
-  /**
-   * Append a health-check change-log row (system hub "recent changes").
-   * Best-effort: a failed log write is reported and never fails the mutation.
-   */
-  const logConfigChange = async ({
-    user,
-    configurationId,
-    configurationName,
-    systemId,
-    action,
-    changes,
-  }: {
-    user: RpcContext["user"];
-    configurationId: string;
-    configurationName?: string;
-    systemId?: string;
-    action: ConfigChangeAction;
-    changes?: ConfigChangeEntry[];
-  }) => {
-    const stored = configurationName
-      ? undefined
-      : await service.getConfiguration(configurationId);
-    const name = configurationName ?? stored?.name ?? configurationId;
-    await recordConfigChange({
-      db: database,
-      record: {
-        configurationId,
-        configurationName: name,
-        systemId,
-        action,
-        source: "api",
-        actor: describeActor({ user, source: "api" }),
-        changes,
-      },
-      onError: (error) =>
-        logger.warn(
-          `Failed to record health check change log for ${configurationId}: ${extractErrorMessage(error, "unknown")}`,
-        ),
-    });
-  };
+    cache,
+    getEmitHook,
+    signalService,
+    recomputeSystemRollupHealth,
+    logger,
+  });
 
   /**
    * Fold active incident health overrides into a batch of checks-only system
@@ -255,125 +239,6 @@ export const createHealthCheckRouter = (opts: {
   // Create contract implementer with context type AND auto auth middleware
   const os = implementContract(healthCheckContract);
 
-  /**
-   * Run `write` after the collector duplicate guard (CONFLICT on a duplicate),
-   * atomically under advisory locks. Shared with the GitOps reconciler via
-   * `runWithDuplicateGuard`.
-   */
-  const guardedByDuplicateCheck = async <T,>({
-    strategyConfig,
-    collectors,
-    existingConfigurationId,
-    write,
-  }: {
-    strategyConfig: Record<string, unknown>;
-    collectors:
-      | ReadonlyArray<{
-          id?: string;
-          collectorId: string;
-          config: Record<string, unknown>;
-        }>
-      | undefined;
-    existingConfigurationId?: string;
-    write: () => Promise<T>;
-  }): Promise<T> =>
-    runWithDuplicateGuard({
-      database,
-      collectorRegistry,
-      strategyConfig,
-      collectors,
-      existingConfigurationId,
-      write,
-    });
-
-  /**
-   * Fire the `healthcheck.config.changed` signal so every client's
-   * `[[healthcheck]]` cache refreshes after a config/assignment write (the
-   * executor's run/status signals only fire once a check actually runs).
-   * Best-effort: a signal failure must never fail the mutation.
-   */
-  const broadcastConfigChanged = async (payload: {
-    entity: "configuration" | "assignment";
-    action: "created" | "updated" | "deleted";
-    configurationId?: string;
-    systemId?: string;
-  }) => {
-    try {
-      await signalService?.broadcast(HEALTHCHECK_CONFIG_CHANGED, payload);
-    } catch (error) {
-      logger.warn(
-        `Failed to broadcast healthcheck.config.changed signal: ${extractErrorMessage(error, "unknown")}`,
-      );
-    }
-  };
-
-  /**
-   * Post-assignment side effects shared by `associateSystem` and
-   * `createAndAssign`: invalidate the system cache, schedule the first run when
-   * the assignment is enabled, and emit the `assignmentChanged` hook. Kept in
-   * one place so both entry points stay in lock-step and an enabled assignment
-   * always starts running immediately.
-   */
-  const scheduleAndNotifyAssignment = async (args: {
-    systemId: string;
-    configurationId: string;
-    enabled: boolean;
-    queueManager: RpcContext["queueManager"];
-  }) => {
-    await cache.invalidateSystem(args.systemId);
-
-    // If enabling the health check, reconcile this system's per-env recurring
-    // jobs immediately so it starts probing right away. A system-scoped
-    // reconcile only adds/updates (no orphan cleanup), so it needs no lock.
-    if (args.enabled) {
-      const { reconcileHealthCheckJobs } = await import("./schedule-reconciler");
-      await reconcileHealthCheckJobs({
-        db: database,
-        queueManager: args.queueManager,
-        catalogClient,
-        logger,
-        systemId: args.systemId,
-      });
-    }
-
-    // Recompute the rollup `health` entity for this system NOW. Changing an
-    // assignment's environment set can make a previously-effective env slice
-    // orphaned (env disabled/removed from `environmentIds`): that slice stops
-    // producing runs, so NO per-env health-change event will ever fire for it,
-    // and the event-driven rollup consumer would never recompute the disabled
-    // env's last (unhealthy) status away. `getSystemHealthStatus` now excludes
-    // non-effective slices, so this recompute promptly drops the stale slice
-    // from the persisted entity - closing any SLO downtime it was holding open
-    // and clearing the badge - instead of waiting for its runs to age out of
-    // the window. Best-effort: a recompute failure is logged inside the helper
-    // and never breaks the mutation (the live RPC reads are already correct).
-    if (recomputeSystemRollupHealth) {
-      try {
-        await recomputeSystemRollupHealth(args.systemId);
-      } catch (error) {
-        logger.warn(
-          `Failed to recompute rollup health after assignment change for system ${args.systemId}: ${extractErrorMessage(error, "unknown")}`,
-        );
-      }
-    }
-
-    // Notify subscribers (e.g., satellite-backend) that assignments changed.
-    const emitHook = getEmitHook();
-    if (emitHook) {
-      await emitHook(healthCheckHooks.assignmentChanged, {
-        systemId: args.systemId,
-        configurationId: args.configurationId,
-      });
-    }
-
-    // Refresh every client's Health Checks / assignment views.
-    await broadcastConfigChanged({
-      entity: "assignment",
-      action: "updated",
-      configurationId: args.configurationId,
-      systemId: args.systemId,
-    });
-  };
 
   /**
    * Visibility filter for the public status run reads: the candidate ids are
@@ -524,25 +389,9 @@ export const createHealthCheckRouter = (opts: {
           previous: undefined,
           next: input,
         });
-        const created = await guardedByDuplicateCheck({
-          strategyConfig: input.config,
-          collectors: input.collectors,
-          write: () => service.createConfiguration(input),
-        });
-        await logConfigChange({
-          user: context.user,
-          configurationId: created.id,
-          configurationName: created.name,
-          action: "created",
-        });
-        // A new configuration could be associated with any system later; the
-        // safe move is to drop every per-system status cache so the next read
-        // recomputes from fresh DB state.
-        await cache.invalidateAllSystems();
-        await broadcastConfigChanged({
-          entity: "configuration",
-          action: "created",
-          configurationId: created.id,
+        const created = await mutations.createConfiguration({
+          input,
+          actor: apiActor(context.user),
         });
         // The response goes back to the editor: keep it redacted like reads.
         return service.redactConfiguration(created);
@@ -612,162 +461,49 @@ export const createHealthCheckRouter = (opts: {
                 .schema,
           });
         }
-        // A changed strategy config or collector list is re-checked against
-        // the other checks (never against itself); an edit that touches
-        // neither cannot create a duplicate.
-        const result =
-          stored && (input.body.config || input.body.collectors)
-            ? await guardedByDuplicateCheck({
-                strategyConfig: input.body.config ?? stored.config,
-                collectors: input.body.collectors ?? stored.collectors,
-                existingConfigurationId: input.id,
-                write: () =>
-                  service.updateConfigurationDetailed(input.id, input.body),
-              })
-            : await service.updateConfigurationDetailed(input.id, input.body);
+        const result = await mutations.updateConfiguration({
+          id: input.id,
+          body: input.body,
+          stored,
+          actor: apiActor(context.user),
+          queueManager: context.queueManager,
+          secretDiffIncoming: {
+            config: input.body.config,
+            collectors: input.body.collectors,
+          },
+        });
         if (!result) {
           throw notFound("Configuration");
         }
-        const config = result.configuration;
-        // Diff the REDACTED before/after so no secret value enters the log.
-        const redactedAfter = service.redactConfiguration(config);
-        await logConfigChange({
-          user: context.user,
-          configurationId: config.id,
-          configurationName: config.name,
-          action: "updated",
-          changes: stored
-            ? [
-                ...buildConfigDiff({
-                  before: service.redactConfiguration(stored),
-                  after: redactedAfter,
-                }),
-                // Secret-only edits: reference NAMES and "inline secret
-                // updated" markers, never a value (see config-secret-diff.ts).
-                ...(await buildSecretChanges({
-                  strategySchema: registry.getStrategy(config.strategyId)
-                    ?.config.schema,
-                  getCollectorSchema: (collectorId) =>
-                    collectorRegistry.getCollector(collectorId)?.collector
-                      .config.schema,
-                  before: stored,
-                  after: config,
-                  incoming: {
-                    config: input.body.config,
-                    collectors: input.body.collectors,
-                  },
-                })),
-              ].slice(0, MAX_CHANGE_ENTRIES)
-            : [],
-        });
-        // Configuration update affects every system that has it associated.
-        await cache.invalidateAllSystems();
-        await broadcastConfigChanged({
-          entity: "configuration",
-          action: "updated",
-          configurationId: config.id,
-        });
-        // Changed check-level defaults rewrote the inheriting assignments:
-        // run the same per-system side effects an assignment write runs
-        // (reschedule, status recompute, satellite resync, client refresh).
-        for (const rewrite of result.propagation.rewrites) {
-          await scheduleAndNotifyAssignment({
-            systemId: rewrite.systemId,
-            configurationId: config.id,
-            enabled: rewrite.enabled,
-            queueManager: context.queueManager,
-          });
-        }
         // The response goes back to the editor: keep it redacted like reads.
-        return redactedAfter;
+        return service.redactConfiguration(result.configuration);
       },
     ),
 
     deleteConfiguration: os.deleteConfiguration.handler(
       async ({ input, context }) => {
-      const existing = await service.getConfiguration(input.id);
-      await service.deleteConfiguration(input.id);
-      if (existing) {
-        await logConfigChange({
-          user: context.user,
-          configurationId: input.id,
-          configurationName: existing.name,
-          action: "deleted",
+        await mutations.deleteConfiguration({
+          id: input.id,
+          actor: apiActor(context.user),
         });
-      }
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "deleted",
-        configurationId: input.id,
-      });
-    },
+      },
     ),
 
     pauseConfiguration: os.pauseConfiguration.handler(async ({ input, context }) => {
-      await service.pauseConfiguration(input.id);
-      await logConfigChange({
-        user: context.user,
-        configurationId: input.id,
-        action: "paused",
+      // Recomputes the rollup of every system the check is assigned to, so a
+      // degraded -> healthy edge closes the SLO downtime it held open.
+      await mutations.pauseConfiguration({
+        id: input.id,
+        actor: apiActor(context.user),
       });
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "updated",
-        configurationId: input.id,
-      });
-
-      // Recompute the rollup `health` entity for every system this config
-      // is assigned to (enabled assignments only). Because
-      // `getSystemHealthStatus` now excludes paused configs, the recomputed
-      // rollup may transition degraded → healthy, which emits the
-      // `HEALTH_ENTITY_KIND` "recovered" edge the SLO engine consumes to
-      // close any open downtime event attributed to this check. If the
-      // system stays degraded (other failing checks), no edge fires and
-      // the open event correctly persists. Best-effort: a recompute
-      // failure is logged inside the helper and never breaks the RPC.
-      if (recomputeSystemRollupHealth) {
-        try {
-          const systemIds =
-            await service.getSystemIdsForConfiguration(input.id);
-          await Promise.all(
-            systemIds.map((systemId) =>
-              recomputeSystemRollupHealth(systemId),
-            ),
-          );
-        } catch (error) {
-          logger.warn(
-            `Failed to recompute rollup health after pausing config ${input.id}: ${extractErrorMessage(error, "unknown")}`,
-          );
-        }
-      }
     }),
 
     resumeConfiguration: os.resumeConfiguration.handler(async ({ input, context }) => {
-      await service.resumeConfiguration(input.id);
-      await logConfigChange({
-        user: context.user,
-        configurationId: input.id,
-        action: "resumed",
+      // Intentionally NO rollup recompute on resume (see config-mutations.ts).
+      await mutations.resumeConfiguration({
+        id: input.id,
+        actor: apiActor(context.user),
       });
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "updated",
-        configurationId: input.id,
-      });
-      // Intentionally NO rollup recompute on resume. The check's last
-      // in-window run may have been failing, but we don't know whether the
-      // underlying condition is still present — only a fresh run can tell.
-      // Recomputing now would open a new SLO downtime event based on stale
-      // data and then potentially close it on the next successful run,
-      // fabricating a brief false-positive downtime. Instead, let the
-      // recurring job's next tick drive any degraded transition: if the
-      // check still fails, the new unhealthy run recomputes the rollup and
-      // the SLO engine opens a fresh downtime event (the previous event was
-      // closed on pause, so the idempotent guard in `handleSystemDown`
-      // doesn't suppress it). If the check now passes, no event opens.
     }),
 
     getSystemConfigurations: os.getSystemConfigurations.handler(
@@ -912,30 +648,23 @@ export const createHealthCheckRouter = (opts: {
             "Assigning this health check requires read access to the configuration (globally, or via a team role on it or on a system it is assigned to)",
         });
       }
-      await service.associateSystem({
-        systemId: input.systemId,
-        configurationId: input.body.configurationId,
-        enabled: input.body.enabled,
-        stateThresholds: input.body.stateThresholds,
-        satelliteIds: input.body.satelliteIds,
-        satelliteEnvironmentIds: input.body.satelliteEnvironmentIds,
-        environmentIds: input.body.environmentIds,
-        includeLocal: input.body.includeLocal,
-        notificationPolicy: input.body.notificationPolicy,
-        recoverySeconds: input.body.recoverySeconds,
-        inherit: input.body.inherit,
-      });
-      await logConfigChange({
-        user,
-        configurationId,
-        systemId: input.systemId,
-        action: alreadyAssociated ? "updated" : "assigned",
-      });
-      await scheduleAndNotifyAssignment({
-        systemId: input.systemId,
-        configurationId: input.body.configurationId,
-        enabled: input.body.enabled,
+      await mutations.associateSystem({
+        assignment: {
+          systemId: input.systemId,
+          configurationId: input.body.configurationId,
+          enabled: input.body.enabled,
+          stateThresholds: input.body.stateThresholds,
+          satelliteIds: input.body.satelliteIds,
+          satelliteEnvironmentIds: input.body.satelliteEnvironmentIds,
+          environmentIds: input.body.environmentIds,
+          includeLocal: input.body.includeLocal,
+          notificationPolicy: input.body.notificationPolicy,
+          recoverySeconds: input.body.recoverySeconds,
+          inherit: input.body.inherit,
+        },
+        actor: apiActor(user),
         queueManager: context.queueManager,
+        alreadyAssociated,
       });
     }),
 
@@ -947,41 +676,21 @@ export const createHealthCheckRouter = (opts: {
       });
       // Atomic create + assign in one transaction so the common 1-1 case can
       // never leave a dormant, unassigned check.
-      const configuration = await guardedByDuplicateCheck({
-        strategyConfig: input.configuration.config,
-        collectors: input.configuration.collectors,
-        write: () =>
-          service.createAndAssign({
-            configuration: input.configuration,
-            systemId: input.systemId,
-            enabled: input.enabled,
-            stateThresholds: input.stateThresholds,
-            satelliteIds: input.satelliteIds,
-            satelliteEnvironmentIds: input.satelliteEnvironmentIds,
-            environmentIds: input.environmentIds,
-            includeLocal: input.includeLocal,
-            notificationPolicy: input.notificationPolicy,
-            recoverySeconds: input.recoverySeconds,
-            inherit: input.inherit,
-          }),
-      });
-      await logConfigChange({
-        user: context.user,
-        configurationId: configuration.id,
-        configurationName: configuration.name,
-        action: "created",
-      });
-      await logConfigChange({
-        user: context.user,
-        configurationId: configuration.id,
-        configurationName: configuration.name,
-        systemId: input.systemId,
-        action: "assigned",
-      });
-      await scheduleAndNotifyAssignment({
-        systemId: input.systemId,
-        configurationId: configuration.id,
-        enabled: input.enabled,
+      const configuration = await mutations.createAndAssign({
+        input: {
+          configuration: input.configuration,
+          systemId: input.systemId,
+          enabled: input.enabled,
+          stateThresholds: input.stateThresholds,
+          satelliteIds: input.satelliteIds,
+          satelliteEnvironmentIds: input.satelliteEnvironmentIds,
+          environmentIds: input.environmentIds,
+          includeLocal: input.includeLocal,
+          notificationPolicy: input.notificationPolicy,
+          recoverySeconds: input.recoverySeconds,
+          inherit: input.inherit,
+        },
+        actor: apiActor(context.user),
         queueManager: context.queueManager,
       });
       // The response goes back to the caller (wizard / AI tool): redact it
@@ -990,29 +699,11 @@ export const createHealthCheckRouter = (opts: {
     }),
 
     disassociateSystem: os.disassociateSystem.handler(async ({ input, context }) => {
-      await service.disassociateSystem(input.systemId, input.configurationId);
-      await logConfigChange({
-        user: context.user,
-        configurationId: input.configurationId,
+      await mutations.disassociateSystem({
         systemId: input.systemId,
-        action: "unassigned",
-      });
-      await cache.invalidateSystem(input.systemId);
-
-      // Notify subscribers that assignments changed
-      const emitHook = getEmitHook();
-      if (emitHook) {
-        await emitHook(healthCheckHooks.assignmentChanged, {
-          systemId: input.systemId,
-          configurationId: input.configurationId,
-        });
-      }
-
-      await broadcastConfigChanged({
-        entity: "assignment",
-        action: "deleted",
         configurationId: input.configurationId,
-        systemId: input.systemId,
+        actor: apiActor(context.user),
+        queueManager: context.queueManager,
       });
     }),
 

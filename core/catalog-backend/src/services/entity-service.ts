@@ -130,7 +130,7 @@ export class EntityService {
       .select()
       .from(schema.systems)
       .where(eq(schema.systems.id, id));
-    return result[0];
+    return result.at(0);
   }
 
   /**
@@ -146,7 +146,7 @@ export class EntityService {
       .select()
       .from(schema.systems)
       .where(sql`lower(${schema.systems.name}) = lower(${name})`);
-    return result[0];
+    return result.at(0);
   }
 
   /**
@@ -172,7 +172,7 @@ export class EntityService {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(schema.systems.id, id))
       .returning();
-    return result[0];
+    return result.at(0);
   }
 
   async deleteSystem(id: string) {
@@ -457,7 +457,7 @@ export class EntityService {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(schema.groups.id, id))
       .returning();
-    return result[0];
+    return result.at(0);
   }
 
   async deleteGroup(id: string) {
@@ -676,7 +676,7 @@ export class EntityService {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(schema.environments.id, id))
       .returning();
-    return result[0];
+    return result.at(0);
   }
 
   async deleteEnvironment(id: string) {

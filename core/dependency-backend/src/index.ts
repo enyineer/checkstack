@@ -32,6 +32,7 @@ import { WarningEvaluationService } from "./services/warning-evaluation-service"
 import type { SystemStatus } from "./services/warning-evaluation-service";
 import { buildSystemStatuses } from "./services/fetch-system-statuses";
 import { createRouter } from "./router";
+import { createDependencyLifecycle } from "./services/dependency-lifecycle";
 import {
   createDependencyActions,
   dependencyArtifactType,
@@ -97,12 +98,14 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
+        auth: coreServices.auth,
       },
       init: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient },
         logger,
         database,
         rpc,
         signalService: rawSignalService,
+        auth,
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
         // Declare the dependency-impact alert type: notifyFollowers rejects an
@@ -168,22 +171,34 @@ export default createBackendPlugin({
           note: "Propagation cursor for downstream impact evaluation. Derived per-system state is reachable via the health entity.",
         });
 
+        // The ONE write path for dependency edges, shared by the RPC router,
+        // the GitOps extension and the automation actions so their side
+        // effects (entity triggers, signals, validation, grant release)
+        // cannot diverge.
+        const lifecycle = createDependencyLifecycle({
+          service,
+          signalService,
+          auth,
+          logger,
+          getDependencyEntity: () => dependencyEntity,
+        });
+
         // ─── GitOps Entity Kind Registration ─────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         registerDependencyGitOpsKinds({
           kindRegistry,
           getService: () => service,
+          getLifecycle: () => lifecycle,
         });
         const warningService = new WarningEvaluationService();
 
         const router = createRouter({
           service,
+          lifecycle,
           warningService,
-          signalService,
           catalogClient,
           healthCheckClient,
           logger,
-          getDependencyEntity: () => dependencyEntity,
         });
         rpc.registerRouter(router, dependencyContract);
 
@@ -249,7 +264,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Dependency Backend initialized.");
-        return { dependencyEntity };
+        return { lifecycle };
       },
       afterPluginsReady: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
         database,
@@ -258,7 +273,7 @@ export default createBackendPlugin({
         signalService: rawSignalService,
         initResult,
       }) => {
-        const { dependencyEntity } = initResult;
+        const { lifecycle } = initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const signalService = notifyingSignals(rawSignalService);
         // Bound callback that fires `dependency.impact_propagated`
@@ -288,7 +303,7 @@ export default createBackendPlugin({
         for (const action of createDependencyActions({
           service,
           emitHook,
-          getDependencyEntity: () => dependencyEntity,
+          lifecycle,
         })) {
           automationActions.register(action);
         }

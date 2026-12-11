@@ -68,6 +68,46 @@ describe("automation-store create", () => {
     const inserted = values.mock.calls[0]?.[0] as { group: string | null };
     expect(inserted.group).toBeNull();
   });
+
+  it("persists the origin marker and an unset service account (GitOps)", async () => {
+    const values = mock((_v: Record<string, unknown>) => ({
+      returning: mock(() => Promise.resolve([row({ managedBy: "gitops" })])),
+    }));
+    const db = { insert: mock(() => ({ values })) };
+    const store = createAutomationStore(db as never);
+
+    const result = await store.create({
+      name: "A1",
+      status: "enabled",
+      definition: DEFINITION as never,
+      runAs: null,
+      managedBy: "gitops",
+    });
+
+    const inserted = values.mock.calls[0]?.[0] as {
+      managedBy: string | null;
+      runAsApplicationId: string | null;
+    };
+    expect(inserted.managedBy).toBe("gitops");
+    expect(inserted.runAsApplicationId).toBeNull();
+    expect(result.managedBy).toBe("gitops");
+  });
+
+  it("inserts a null origin marker for an API-created automation", async () => {
+    const values = mock((_v: Record<string, unknown>) => ({
+      returning: mock(() => Promise.resolve([row({})])),
+    }));
+    const db = { insert: mock(() => ({ values })) };
+    const store = createAutomationStore(db as never);
+    await store.create({
+      name: "A1",
+      status: "enabled",
+      definition: DEFINITION as never,
+      runAs: "app-test",
+    });
+    const inserted = values.mock.calls[0]?.[0] as { managedBy: string | null };
+    expect(inserted.managedBy).toBeNull();
+  });
 });
 
 describe("automation-store update set-builder", () => {
@@ -103,6 +143,15 @@ describe("automation-store update set-builder", () => {
     await store.update({ id: "a1", group: null });
     const patch = set.mock.calls[0]?.[0] as { group?: string | null };
     expect(patch.group).toBeNull();
+  });
+
+  it("sets the origin marker only when given", async () => {
+    const { db, set } = updateDb({ managedBy: "gitops" });
+    const store = createAutomationStore(db as never);
+    await store.update({ id: "a1", managedBy: "gitops" });
+    expect((set.mock.calls[0]?.[0] as { managedBy?: string }).managedBy).toBe("gitops");
+    await store.update({ id: "a1", name: "renamed" });
+    expect("managedBy" in (set.mock.calls[1]?.[0] ?? {})).toBe(false);
   });
 
   it("leaves the group untouched when omitted", async () => {

@@ -5,7 +5,9 @@ import {
   timestamp,
   integer,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /** Enum for deletion policy when descriptors disappear from git. */
 export const deletionPolicyEnum = pgEnum("deletion_policy", [
@@ -64,7 +66,25 @@ export const provenance = pgTable("provenance", {
   warnings: text("warnings").array().default([]),
   lastSyncedAt: timestamp("last_synced_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => ({
+  /**
+   * Provenance is scoped by provider: each provider has at most one row per
+   * (kind, name), its own view of that manifest (synced, error, orphaned).
+   */
+  providerKindNameUnique: uniqueIndex("provenance_provider_kind_name_unique").on(
+    t.providerId,
+    t.kind,
+    t.entityName,
+  ),
+  /**
+   * One OWNER per (kind, name) across all providers: only one row may hold a
+   * real object id. A second provider declaring the same name gets a
+   * `pending-` placeholder row with a conflict error, never the object.
+   */
+  ownerKindNameUnique: uniqueIndex("provenance_owner_kind_name_unique")
+    .on(t.kind, t.entityName)
+    .where(sql`${t.entityId} NOT LIKE 'pending-%'`),
+}));
 
 /**
  * Sync history of GitOps-managed entities (append-only, bounded per entity -

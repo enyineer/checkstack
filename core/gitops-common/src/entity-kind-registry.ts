@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Text } from "@checkstack/common";
+import type { AccessRule, Text } from "@checkstack/common";
 import type { EntityEnvelope } from "./entity-envelope";
 import type { KindDocs, KindExtensionDocs } from "./kind-docs";
 
@@ -110,6 +110,17 @@ export interface EntityKindDefinition<TSpec = unknown> {
    * `.describe()`.
    */
   docs?: KindDocs;
+
+  /**
+   * The access rule that guards READING the object this kind manages (for
+   * example `catalogAccess.system.read`), from the owning plugin's `*-common`.
+   * The provenance procedures (`gitops.listProvenance`, `getProvenance`, ...)
+   * show a row only to a caller who can read the underlying object (its global
+   * rule or a team grant). A kind without it fails closed: its provenance is
+   * visible only to holders of `gitops.provider.read`. Every shipped kind
+   * declares it (`scripts/gitops-kind-docs.test.ts` enforces this).
+   */
+  readAccess?: AccessRule;
 
   /**
    * Read-only semantic checks beyond `specSchema` (does the strategy exist, is

@@ -451,6 +451,20 @@ export default createBackendPlugin({
               : heartbeatReader.invalidateSystem(systemId),
         });
 
+        // Recompute and persist one system's rollup `health` entity. Reuses the
+        // COMPUTE-ON-READ service bound to the `health` entity read accessor
+        // (the same db/registry the rollup write in `executeHealthCheckJob`
+        // uses). Shared by the router and GitOps through config-mutations.ts.
+        const recomputeRollup = async (systemId: string) => {
+          await recomputeSystemRollupHealth({
+            systemId,
+            service,
+            getHealthEntity: () => healthEntity,
+            advisoryLock,
+            logger,
+          });
+        };
+
         // ─── GitOps Entity Kind Registration ───────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         registerHealthcheckGitOpsKinds({
@@ -471,6 +485,8 @@ export default createBackendPlugin({
           getCatalogClient: () => catalogClient,
           getCache: () => cache,
           getEmitHook: () => storedEmitHook,
+          getSignalService: () => signalService,
+          recomputeSystemRollupHealth: recomputeRollup,
         });
 
         // Contribute one triage issue per failing check (and environment) to
@@ -631,18 +647,7 @@ export default createBackendPlugin({
               },
             },
           },
-          recomputeSystemRollupHealth: async (systemId) => {
-            await recomputeSystemRollupHealth({
-              systemId,
-              // Reuse the COMPUTE-ON-READ service instance bound to the
-              // `health` entity read accessor — it's the same db/registry
-              // the rollup write inside `executeHealthCheckJob` uses.
-              service,
-              getHealthEntity: () => healthEntity,
-              advisoryLock,
-              logger,
-            });
-          },
+          recomputeSystemRollupHealth: recomputeRollup,
         });
         // The platform notification defaults get / update procedures are
         // served by the platform.

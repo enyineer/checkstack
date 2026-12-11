@@ -3,7 +3,8 @@ import {
   CHECKSTACK_API_VERSION,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import type { SloService } from "./service";
+import { createSloObjectiveWrites, type SloWriteService } from "./objective-writes";
+import { createWriteSideEffectFakes } from "./objective-writes.test-fakes";
 import type { SloObjective } from "@checkstack/slo-common";
 import { sloObjectiveFormSchema } from "@checkstack/slo-common";
 import { buildSloKind, sloSpec } from "./slo-gitops-kinds";
@@ -49,16 +50,19 @@ const stubService = () => {
   const createObjective = mock(async () => created);
   const updateObjective = mock(async () => created);
   const deleteObjective = mock(async () => true);
+  const getObjective = mock(async () => created);
+  const service: SloWriteService = {
+    createObjective,
+    updateObjective,
+    deleteObjective,
+    getObjective,
+  };
   return {
     created,
     createObjective,
     updateObjective,
     deleteObjective,
-    service: {
-      createObjective,
-      updateObjective,
-      deleteObjective,
-    } as unknown as SloService,
+    service,
   };
 };
 
@@ -80,10 +84,12 @@ describe("buildSloKind", () => {
 
   beforeEach(() => {
     stub = stubService();
-    kind = buildSloKind({
-      getService: () => stub.service,
+    const writes = createSloObjectiveWrites({
+      service: stub.service,
+      ...createWriteSideEffectFakes(),
       listAssignedCheckIds: async ({ systemId }) => (systemId === "sys-1" ? ["hc-1"] : []),
     });
+    kind = buildSloKind({ getWrites: () => writes });
   });
 
   it("registers under SLO kind", () => {
@@ -243,6 +249,23 @@ describe("buildSloKind", () => {
         context: buildContext({ resolveEntityRef: async () => undefined }),
       }),
     ).rejects.toThrow(/Cannot resolve system ref "nope"/);
+  });
+
+  it("re-creates the objective when the tracked one no longer exists", async () => {
+    stub.updateObjective.mockImplementationOnce(async () => undefined as never);
+    const result = await kind.reconcile({
+      entity: mkEntity("payments", {
+        systemRef: { kind: "System", name: "payments-api" },
+        target: 99.9,
+        windowDays: 30,
+      }),
+      existingEntityId: "slo-gone",
+      context: buildContext({
+        resolveEntityRef: refResolver({ "payments-api": "sys-1" }),
+      }),
+    });
+    expect(stub.createObjective).toHaveBeenCalledTimes(1);
+    expect(result.entityId).toBe("slo-1");
   });
 
   it("delegates delete to the service", async () => {

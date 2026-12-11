@@ -15,6 +15,7 @@ import {
 import { collectProviderActions } from "./action-config-secrets";
 import type { AutomationStore } from "./automation-store";
 import { literalSecretWarning, reconcileAutomation } from "./gitops-kinds";
+import { createTestWrites } from "./automation-writes.test-fakes";
 
 const hookSchema = z.object({
   url: z.string(),
@@ -225,18 +226,10 @@ describe("GitOps literal secret warning", () => {
   });
 
   it("reconcileAutomation warns on a literal and still applies it", async () => {
-    const { secrets, internal } = setup();
-    const values: Array<Record<string, unknown>> = [];
-    const db = {
-      insert: () => ({
-        values: (row: Record<string, unknown>) => {
-          values.push(row);
-          return { returning: async () => [{ id: row.id as string }] };
-        },
-      }),
-    };
+    const { secrets, internal, inner, store } = setup();
     const warnings: string[] = [];
-    const result = await reconcileAutomation(db as never, {
+    const result = await reconcileAutomation({
+      writes: createTestWrites({ automationStore: store }),
       entity: {
         metadata: { name: "hook" },
         spec: definition("plain-token"),
@@ -249,22 +242,16 @@ describe("GitOps literal secret warning", () => {
     expect(warnings[0]).toContain("${{ secrets.<name> }}");
     // Applied: the literal moved into the internal store, the row has a marker.
     expect([...internal.values.values()]).toEqual(["plain-token"]);
-    const stored = AutomationDefinitionSchema.parse(values[0]?.definition);
-    expect(String(tokenOf(stored))).toStartWith("__autosecret__:");
-    expect(result.entityId).toBe(values[0]?.id as string);
+    const stored = inner.rows.get(result.entityId);
+    expect(stored).toBeDefined();
+    expect(String(tokenOf(stored!.definition))).toStartWith("__autosecret__:");
   });
 
   it("reconcileAutomation does not warn for a secret reference", async () => {
-    const { secrets } = setup();
-    const db = {
-      insert: () => ({
-        values: (row: Record<string, unknown>) => ({
-          returning: async () => [{ id: row.id as string }],
-        }),
-      }),
-    };
+    const { secrets, store } = setup();
     const warnings: string[] = [];
-    await reconcileAutomation(db as never, {
+    await reconcileAutomation({
+      writes: createTestWrites({ automationStore: store }),
       entity: { metadata: { name: "hook" }, spec: definition("${{ secrets.HOOK }}") },
       logger: { info: () => {} },
       secrets,

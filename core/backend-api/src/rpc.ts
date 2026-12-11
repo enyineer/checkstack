@@ -39,8 +39,7 @@ import {
   type PluginMetadata,
 } from "@checkstack/common";
 import type { Hook } from "./hooks";
-import { releaseDeletedGrants } from "./release-grants";
-import { emitProcedureSignals } from "./procedure-emits";
+import { runDeclaredEffects } from "./declared-effects";
 import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
 import type { Signal } from "@checkstack/signal-common";
 
@@ -265,24 +264,16 @@ export const autoAuthMiddleware = os.middleware(
               });
             }
             const result = await rawNext(...args);
-            if (deletes) {
-              await releaseDeletedGrants({
-                deletes,
-                input,
-                output: result.output,
-                auth: context.auth,
-                logger: context.logger,
-              });
-            }
-            if (emits) {
-              await emitProcedureSignals({
-                emits,
-                input,
-                output: result.output,
-                broadcast: context.broadcastSignal,
-                logger: context.logger,
-              });
-            }
+            // The same routine an internal caller of a shared write runs
+            // (`runDeclaredProcedureEffects`), so the two cannot diverge.
+            await runDeclaredEffects({
+              declared: { deletes, emits },
+              input,
+              output: result.output,
+              broadcast: context.broadcastSignal,
+              auth: context.auth,
+              logger: context.logger,
+            });
             return result;
           }) as unknown as typeof rawNext
         : rawNext;
@@ -1446,6 +1437,40 @@ export function readScopeOf({
 }
 
 /**
+ * The caller's read scope over the objects ONE access rule guards, for a
+ * handler that must filter by several resource types at once (and so cannot
+ * declare one `listFilter` rule), e.g. GitOps provenance spanning systems,
+ * health checks and SLOs, or a `{ by: "type" }` editor picker that a
+ * creator-only manager may open but that must not list unreadable objects.
+ * Same verdict as the `listFilter` middleware: a
+ * service caller reads everything, an anonymous caller without the anonymous
+ * role's rule reads nothing, otherwise the global rule plus team grants.
+ * FAILS CLOSED on an auth-service error.
+ */
+export async function resolveCallerReadScope({
+  context,
+  rule,
+}: {
+  context: Pick<RpcContext, "auth" | "user">;
+  rule: Pick<AccessRule, "qualifiedId" | "pluginId" | "resource" | "level">;
+}): Promise<ReadScope> {
+  const user = context.user;
+  if (user?.type === "service") return UNRESTRICTED_READ_SCOPE;
+  const resolved = await resolveListReadScope({
+    auth: context.auth,
+    rule: {
+      qualifiedId: rule.qualifiedId,
+      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
+      level: rule.level,
+    },
+    userId: user?.id,
+    userType: user?.type,
+    userAccessRules: user?.accessRules ?? [],
+  });
+  return resolved.scope;
+}
+
+/**
  * Resolve the caller's read scope for one `listFilter` rule.
  *
  * - Anonymous: no global anonymous-role rule => nothing; otherwise every
@@ -1496,36 +1521,6 @@ async function resolveListReadScope({
     // SECURITY: Fail-Closed - hide everything when the scope cannot be resolved.
     return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
   }
-}
-
-/**
- * The caller's READ scope over `rule`'s resource type, for a handler whose
- * procedure is NOT `listFilter` (e.g. a `{ by: "type" }` editor picker that a
- * creator-only manager may open) but that still must not list objects the
- * caller cannot read. Same decision as `listFilter`; a service caller reads
- * everything. Fails CLOSED (empty scope) on an auth error.
- */
-export async function resolveCallerReadScope({
-  context,
-  rule,
-}: {
-  context: Pick<RpcContext, "user" | "auth">;
-  rule: AccessRule;
-}): Promise<ReadScope> {
-  const { user, auth } = context;
-  if (user?.type === "service") return UNRESTRICTED_READ_SCOPE;
-  const { scope } = await resolveListReadScope({
-    auth,
-    rule: {
-      qualifiedId: rule.qualifiedId,
-      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
-      level: rule.level,
-    },
-    userId: user?.id,
-    userType: user?.type,
-    userAccessRules: user?.accessRules ?? [],
-  });
-  return scope;
 }
 
 /**

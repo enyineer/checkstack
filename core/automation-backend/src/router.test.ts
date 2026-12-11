@@ -49,6 +49,7 @@ import type {
 } from "./action-types";
 import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter, type AutomationRouter } from "./router";
+import { createAutomationWrites } from "./automation-writes";
 import { makeDispatchDeps } from "./dispatch/test-fixtures";
 import { compileOutcomes } from "./outcomes/outcome-compiler";
 import { createChangeDeriverRegistry } from "./entity/change-derivers";
@@ -353,9 +354,22 @@ function makeRouter({
     triggers: triggerRegistry,
   });
 
+  // Trusted client used by the run-as existence and bind-authority checks:
+  // returns a service account whose access rules are a subset of the caller's
+  // (the mock RPC context has no access rules), so binding `runAs` is allowed.
+  const authClient = mockClient(AuthApi, {
+    enrichApplicationPrincipal: async ({ applicationId }) => ({
+      id: applicationId,
+      name: applicationId,
+      roles: [],
+      teamIds: [],
+      accessRules: appAccessRules,
+    }),
+  });
   const router = createAutomationRouter({
     db: db as never,
     automationStore,
+    writes: createAutomationWrites({ automationStore, actionRegistry, authClient }),
     triggerRegistry,
     actionRegistry,
     artifactTypeRegistry,
@@ -367,9 +381,6 @@ function makeRouter({
     dispatchDeps,
     signalService,
     logger: dispatchDeps.logger,
-    // Trusted client used only by the bind-authority check: returns a
-    // service account whose access rules are a subset of the caller's (the
-    // mock RPC context has no access rules), so binding `runAs` is allowed.
     targets: targets
       ? {
           outcomeRegistry: targets.outcomeRegistry,
@@ -377,15 +388,7 @@ function makeRouter({
           readerFor: async () => fakeReader,
         }
       : undefined,
-    authClient: mockClient(AuthApi, {
-      enrichApplicationPrincipal: async ({ applicationId }) => ({
-        id: applicationId,
-        name: applicationId,
-        roles: [],
-        teamIds: [],
-        accessRules: appAccessRules,
-      }),
-    }),
+    authClient,
   });
 
   const context = createMockRpcContext();

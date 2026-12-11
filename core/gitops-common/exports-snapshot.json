@@ -54,6 +54,7 @@
       "entityEnvelopeSchema": "const",
       "entityMetadataSchema": "const",
       "entityRefSchema": "const",
+      "entityRefTo": "function",
       "extractEntityRefs": "function",
       "extractEntityRefsWithPaths": "function",
       "gitProviderConfigForm": "function",

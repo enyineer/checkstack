@@ -124,6 +124,10 @@ A **provider** is the source of the YAML files. Checkstack ships with GitHub and
 
 Multiple providers can coexist in one Checkstack instance; you can have a Payments team repo and a Platform team repo each reconciled independently.
 
+Each object belongs to exactly one provider. If a second repository declares an object with the same kind and name, that document fails to sync with a conflict error that names the repository and file that already manage it. The second repository never changes or deletes the first one's object. Declare each object in one repository, or rename one of them. Two syncs of the same provider never run at the same time, even across several Checkstack instances.
+
+GitOps writes behave exactly like changes made in the UI or the API: the same validation, automation triggers, notifications and cleanup of dependent data apply.
+
 ## Entity references
 
 Use Kubernetes-style structured references to link descriptors together:
@@ -135,6 +139,8 @@ spec:
         kind: Healthcheck
         name: payment-db-check
 ```
+
+A reference must name the kind the field expects: a health check reference where a system is expected is rejected when the file is validated.
 
 The reconciler builds a dependency graph from these refs and visits descriptors in topological order, so by the time `payment-api` is reconciled, `payment-db-check` already exists.
 
@@ -157,6 +163,8 @@ A few honest trade-offs:
 | **Settings > Organization > Secrets** (`/settings/secrets`) | Manage the secrets that `${{ secrets.NAME }}` references resolve to (platform-wide). |
 | **Settings > Organization > GitOps > Sync status** (`/settings/gitops/status`) | See which resources are GitOps-managed and their last sync status. |
 | **Sync now** button | Trigger an immediate reconciliation outside the schedule. |
+
+The sync status and history of an object are shown only to people who can see that object, or who can view the GitOps providers.
 
 Each managed entity also keeps a short sync history: when it was created, updated or deleted from the repository, and which syncs failed. Unchanged resyncs are not recorded. A system's recent changes on its system page include these syncs.
 

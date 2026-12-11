@@ -50,16 +50,12 @@ import {
   ImpactTypeSchema,
 } from "@checkstack/dependency-common";
 
-import type { EntityHandle } from "@checkstack/automation-backend";
 import { dependencyHooks } from "./hooks";
 import type { DependencyService } from "./services/dependency-service";
+import type { DependencyLifecycle } from "./services/dependency-lifecycle";
 import {
   dependencyChangeToPayload,
   dependencyEdgeEntity,
-  removeDependencyEdge,
-  toDependencyEdgeState,
-  writeDependencyEdge,
-  type DependencyEdgeState,
 } from "./dependency-entity";
 
 // ─── Payload schemas — match the hook payloads exactly ─────────────────
@@ -267,10 +263,17 @@ export const dependencyArtifactType = defineArtifactType({
 // ─── Actions ───────────────────────────────────────────────────────────
 
 export interface DependencyActionDeps {
-  service: DependencyService;
+  /** Reads for the dry runs (existence, duplicate and cycle checks). */
+  service: Pick<
+    DependencyService,
+    "getDependencies" | "detectCycle" | "getDependencyById"
+  >;
   emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
-  /** Resolver for the reactive `dependency-edge` entity (§10.5). */
-  getDependencyEntity?: () => EntityHandle<DependencyEdgeState> | undefined;
+  /**
+   * The SAME write path the RPC router and GitOps use, so an automation's
+   * edge change fires the same triggers, signals and grant release.
+   */
+  lifecycle: Pick<DependencyLifecycle, "createDependency" | "deleteDependency">;
 }
 
 /**
@@ -355,26 +358,12 @@ export function createDependencyActions(
     },
     execute: async ({ config, logger }) => {
       try {
-        // Drive the create through the reactive `dependency-edge` entity
-        // (§10.5): the REAL create (with cycle/duplicate validation that may
-        // throw) runs INSIDE `apply`, so `prev` is snapshotted (absent →
-        // null) BEFORE the insert and the deriver fires `dependency.created`.
-        // The id is generated up front so the create's `prev` snapshot reads
-        // the not-yet-existing row as absent.
-        const dependencyId = crypto.randomUUID();
-        let created!: Awaited<
-          ReturnType<typeof deps.service.createDependency>
-        >;
-        await writeDependencyEdge({
-          handle: deps.getDependencyEntity?.(),
-          dependencyId,
-          apply: async () => {
-            created = await deps.service.createDependency(
-              planDependencyCreate({ config }),
-              dependencyId,
-            );
-            return toDependencyEdgeState(created);
-          },
+        // The shared write path: the reactive `dependency-edge` entity write
+        // (fires `dependency.created`), the duplicate / cycle validation that
+        // may throw, and the same signals as the RPC create.
+        const created = await deps.lifecycle.createDependency({
+          input: planDependencyCreate({ config }),
+          caller: "internal",
         });
         logger.info(`Automation created dependency ${created.id}`);
         return {
@@ -437,16 +426,11 @@ export function createDependencyActions(
           error: `Dependency not found: ${config.dependencyId}`,
         };
       }
-      // Drive the delete through the reactive `dependency-edge` entity
-      // tombstone (§10.5); the REAL delete runs INSIDE `apply`, so `prev` is
-      // snapshotted before it and the deriver fires `dependency.deleted`.
-      let removed = false;
-      await removeDependencyEdge({
-        handle: deps.getDependencyEntity?.(),
-        dependencyId: existing.id,
-        apply: async () => {
-          removed = await deps.service.deleteDependency(config.dependencyId);
-        },
+      // The shared write path: the entity tombstone (fires
+      // `dependency.deleted`), the signals and the grant release.
+      const { success: removed } = await deps.lifecycle.deleteDependency({
+        id: existing.id,
+        caller: "internal",
       });
       if (!removed) {
         return {

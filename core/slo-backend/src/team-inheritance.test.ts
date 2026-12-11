@@ -8,6 +8,7 @@ import {
   type ObjectTuple,
 } from "@checkstack/common";
 import { createRouter } from "./router";
+import { createSloObjectiveWrites } from "./objective-writes";
 
 /**
  * Team access inheritance for SLOs, end to end through the REAL router and the
@@ -232,16 +233,23 @@ function build({ world }: { world: World }) {
     reconcileObjective: async () => {},
     computeStatus: async () => STATUS,
   };
+  const cache = {
+    wrapList: async (load: () => Promise<unknown>) => load(),
+    wrapObjective: (_id: string, load: () => Promise<unknown>) => load(),
+    invalidateForMutation: invalidate,
+  };
   const router = createRouter({
     service: service as never,
     engine: engine as never,
-    signalService: { broadcast: mock(async () => {}) } as never,
     rpcClient: {} as never,
-    cache: {
-      wrapList: async (load: () => Promise<unknown>) => load(),
-      wrapObjective: (_id: string, load: () => Promise<unknown>) => load(),
-      invalidateForMutation: invalidate,
-    } as never,
+    cache: cache as never,
+    writes: createSloObjectiveWrites({
+      service: service as never,
+      engine: engine as never,
+      cache,
+      signalService: { broadcast: mock(async () => {}) },
+      listAssignedCheckIds: async () => [],
+    }),
   });
   return { router, rows, invalidate };
 }

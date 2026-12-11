@@ -73,13 +73,11 @@ import {
   createAutomationTaskSource,
   createAutomationTriageSource,
 } from "./triage-source";
-import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { registerAutomationGitOpsKind } from "./gitops-kinds";
 import {
-  automationSpec,
-  reconcileAutomation,
-  deleteAutomationEntity,
-} from "./gitops-kinds";
-import { automationKindDocs } from "./gitops-kind-docs";
+  createAutomationWrites,
+  type AutomationWrites,
+} from "./automation-writes";
 import { registerAutomationGitOpsDocumentation } from "./gitops-docs";
 
 import { createTriggerRegistry } from "./trigger-registry";
@@ -473,32 +471,19 @@ export default createBackendPlugin({
           advisoryLock,
         });
 
-        // GitOps `Automation` kind.
+        // GitOps `Automation` kind. It writes through the SAME write path as
+        // the router (`writesHolder.current`, set below once the decorated
+        // store exists); the accessor is only called at sync time, after init.
+        const writesHolder: { current?: AutomationWrites } = {};
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        kindRegistry.register({
-          apiVersion: CHECKSTACK_API_VERSION,
-          kind: "Automation",
-          specSchema: automationSpec.specSchema,
-          docs: automationKindDocs,
-          reconcile: async ({ entity, existingEntityId, context }) => {
-            return reconcileAutomation(typedDb, {
-              entity,
-              existingEntityId,
-              logger: context.logger,
-              secrets: actionConfigSecrets,
-              addWarning: context.addWarning,
-            });
-          },
-          delete: async ({ entityId, context }) => {
-            await deleteAutomationEntity(typedDb, {
-              entityId,
-              logger: context.logger,
-              secrets: actionConfigSecrets,
-            });
-            // Only when the row is really gone (an operator-owned row is kept).
-            if (entityId && (await loadAutomationName(entityId)) === null) {
-              await deleteProblemsOf(entityId);
+        registerAutomationGitOpsKind({
+          kindRegistry,
+          secrets: actionConfigSecrets,
+          getWrites: () => {
+            if (!writesHolder.current) {
+              throw new Error("Automation write path is not initialized yet");
             }
+            return writesHolder.current;
           },
         });
 
@@ -618,6 +603,14 @@ export default createBackendPlugin({
             await deleteProblemsOf(id);
           },
         };
+        // The ONE automation write path: the router and the GitOps kind both
+        // write through it, so validation and side effects cannot diverge.
+        const automationWrites = createAutomationWrites({
+          automationStore,
+          actionRegistry,
+          authClient: clients.auth,
+        });
+        writesHolder.current = automationWrites;
 
         // Bind the DB-backed transition store to the registry (the extension
         // point impl registered in `register()` forwards through it). Model B:
@@ -805,6 +798,7 @@ export default createBackendPlugin({
         const router = createAutomationRouter({
           db: database,
           automationStore,
+          writes: automationWrites,
           triggerRegistry,
           actionRegistry,
           artifactTypeRegistry,

@@ -92,6 +92,33 @@ describe("toGitOpsSpec", () => {
     expectTypeOf(value.systemId).toEqualTypeOf<string>();
   });
 
+  it("rejects a reference to another kind (the ref kind is enforced)", async () => {
+    const single = spec.specSchema.safeParse({
+      systemRef: { kind: "Healthcheck", name: "api" },
+      target: 99,
+    });
+    expect(single.success).toBe(false);
+    expect(single.error?.issues[0]?.path).toEqual(["systemRef", "kind"]);
+    const list = spec.specSchema.safeParse({
+      systemRef: { kind: "System", name: "api" },
+      peerRefs: [{ kind: "Group", name: "x" }],
+      target: 99,
+    });
+    expect(list.success).toBe(false);
+    // Even an unvalidated spec cannot resolve a ref of the wrong kind.
+    let resolved = false;
+    await expect(
+      spec.toFormValue({
+        spec: { systemRef: { kind: "Healthcheck", name: "api" }, target: 1 },
+        resolveRef: async () => {
+          resolved = true;
+          return "some-id";
+        },
+      }),
+    ).rejects.toThrow(/must reference a System/);
+    expect(resolved).toBe(false);
+  });
+
   it("names an unresolvable reference", async () => {
     await expect(
       spec.toFormValue({

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { field, getConfigMeta, type FormDefinition } from "@checkstack/common";
-import { entityRefSchema, type EntityRef } from "./entity-ref";
+import { entityRefSchema, entityRefTo, type EntityRef } from "./entity-ref";
 
 /**
  * Derive a GitOps kind spec from the SAME schema the editor form, the contract
@@ -92,7 +92,10 @@ export function toGitOpsSpec<
         (multiple
           ? `${label}: a list of { kind: ${ref.kind}, name: <metadata.name> } references.`
           : `${label}: { kind: ${ref.kind}, name: <metadata.name> }.`);
-      const base = multiple ? z.array(entityRefSchema) : entityRefSchema;
+      // The reference's `kind` is a literal: a ref to another kind is a schema
+      // error, never an id of the wrong kind stored in this field.
+      const target = entityRefTo(ref.kind);
+      const base = multiple ? z.array(target) : target;
       schema = (optional ? base.optional() : base).describe(description);
       fields.push({ formKey: key, specKey, ref: { kind: ref.kind, label, multiple } });
     } else {
@@ -154,6 +157,11 @@ export function toGitOpsSpec<
       }
       const resolveOne = async (candidate: unknown): Promise<string> => {
         const parsed = entityRefSchema.parse(candidate);
+        if (entry.ref && parsed.kind !== entry.ref.kind) {
+          throw new Error(
+            `${entry.ref.label} ref "${parsed.name}" has kind ${parsed.kind}; it must reference a ${entry.ref.kind}.`,
+          );
+        }
         const id = await resolveRef(parsed);
         if (id === undefined) {
           throw new Error(

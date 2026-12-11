@@ -37,6 +37,7 @@ import { buildAnomalyProblemDispatch, reportAnomalySuppressionChange } from "./p
 import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { createRouter } from "./router";
 import { createAnomalyRouterCache} from "./router-cache";
+import { createAnomalyConfigWriter } from "./config-writes";
 import {
   anomalyContract,
   anomalyCapabilities,
@@ -177,6 +178,15 @@ export const plugin = createBackendPlugin({
         );
 
         const service = new AnomalyService(typedDb, entityWriter);
+        // The ONE write path for detection settings, shared by the RPC router
+        // and the GitOps anomaly extensions so their side effects (cache
+        // invalidation, declared effects) cannot diverge.
+        const configWriter = createAnomalyConfigWriter({
+          service,
+          cache: cacheForRouter,
+          logger,
+          signalService,
+        });
 
         // Outcome trigger / condition over the `anomaly` entity ("Anomaly
         // detected", "System has an active anomaly").
@@ -192,7 +202,7 @@ export const plugin = createBackendPlugin({
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         registerAnomalyGitOpsKinds({
           kindRegistry,
-          getService: () => service,
+          getConfigWriter: () => configWriter,
         });
 
         // Contribute active anomalies to triage (Home + the AI
@@ -217,6 +227,7 @@ export const plugin = createBackendPlugin({
         );
 
         const router = createRouter(service, logger, cacheForRouter, {
+          configWriter,
           // Suppressing / un-suppressing changes which anomalies are active
           // without a state transition, so announce it explicitly.
           onSuppressionChanged: async ({ systemId, anomalyId, suppressed }) => {

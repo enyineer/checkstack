@@ -7,7 +7,7 @@ import type {
 } from "@checkstack/gitops-common";
 import {
   CHECKSTACK_API_VERSION,
-  entityRefSchema,
+  entityRefTo,
   toGitOpsSpec,
   readLenient,
   readLenientArray,
@@ -22,6 +22,7 @@ import {
   CollectorAssertionsSchema,
   CollectorConfigEntrySchema,
   CreateHealthCheckConfigurationSchema,
+  healthCheckAccess,
   NotificationPolicySchema,
   RecoverySecondsSchema,
   type InheritableAssignmentField,
@@ -30,10 +31,10 @@ import { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import { validateVersionedConfigStrict } from "./validate-configuration";
 import { AssertionSetInputSchema, operatorsForKind } from "@checkstack/common";
+import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
-import { healthCheckHooks } from "./hooks";
-import type { PropagationRewrite } from "./assignment-inheritance";
+import type { SignalService } from "@checkstack/signal-common";
 import {
   resolveOptionalText,
   resolveText,
@@ -41,45 +42,15 @@ import {
 } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type * as schema from "./schema";
-import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import {
-  buildConfigDiff,
-  MAX_CHANGE_ENTRIES,
-  recordConfigChange,
-  type ConfigChangeRecord,
-} from "./config-change-log";
-import { buildSecretChanges } from "./config-secret-diff";
-import { runWithDuplicateGuard } from "./duplicate-guard";
+  createHealthCheckMutations,
+  type MutationActor,
+} from "./config-mutations";
 import {
   healthcheckKindDocs,
   systemHealthchecksExtensionDocs,
 } from "./healthcheck-gitops-docs";
 import { collectConfigurationIssues } from "./validate-configuration";
-
-/**
- * Lazy accessor functions — populated during init(), consumed during reconcile.
- * Safe because reconcile only runs during sync (afterPluginsReady), by which
- * point init() has completed.
- */
-/** Append a GitOps-sourced change-log row (best-effort, see config-change-log). */
-async function logGitOpsChange({
-  deps,
-  record,
-  logger,
-}: {
-  deps: HealthcheckGitOpsKindsDeps;
-  record: Omit<ConfigChangeRecord, "source" | "actor">;
-  logger: ReconcileContext["logger"];
-}): Promise<void> {
-  await recordConfigChange({
-    db: deps.getDb(),
-    record: { ...record, source: "gitops", actor: "GitOps" },
-    onError: (error) =>
-      logger.warn(
-        `GitOps: failed to record health check change log for ${record.configurationId}: ${String(error)}`,
-      ),
-  });
-}
 
 interface HealthcheckGitOpsKindsDeps {
   createService: () => HealthCheckService;
@@ -104,44 +75,107 @@ interface HealthcheckGitOpsKindsDeps {
    * Optional: absent in docs/tests, where nothing is emitted.
    */
   getEmitHook?: () => EmitHookFn | undefined;
+  /** Lazy accessor for the signal service (`healthcheck.config.changed`). */
+  getSignalService?: () => SignalService | undefined;
+  /** Recompute one system's rollup `health` entity (SLO downtimes). */
+  recomputeSystemRollupHealth?: (systemId: string) => Promise<void>;
 }
 
+/** The change-log actor of every GitOps write. */
+const GITOPS_ACTOR: MutationActor = { source: "gitops", name: "GitOps" };
+
 /**
- * Per-system side effects of assignment rows a defaults change rewrote:
- * reschedule the system's per-environment jobs, drop its cached status and
- * tell subscribers (satellites) the assignment changed. Mirrors the router's
- * `scheduleAndNotifyAssignment`.
+ * The shared write path (config-mutations.ts) bound to the GitOps deps. Every
+ * GitOps write goes through it - the same functions the RPC router calls - so
+ * the two can never diverge in their side effects. The deps are lazy accessors
+ * (populated in init, consumed during reconcile, which only runs after init).
  */
-async function applyRewrittenAssignments({
+function gitOpsMutations({
   deps,
-  configurationId,
-  rewrites,
   logger,
 }: {
   deps: HealthcheckGitOpsKindsDeps;
-  configurationId: string;
-  rewrites: ReadonlyArray<PropagationRewrite>;
   logger: ReconcileContext["logger"];
-}): Promise<void> {
-  for (const rewrite of rewrites) {
-    if (rewrite.enabled) {
-      await reconcileHealthCheckJobs({
-        db: deps.getDb(),
-        queueManager: deps.getQueueManager(),
-        catalogClient: deps.getCatalogClient(),
-        logger,
-        systemId: rewrite.systemId,
-      });
-    }
-    await deps.getCache()?.invalidateSystem(rewrite.systemId);
-    const emitHook = deps.getEmitHook?.();
-    if (emitHook) {
-      await emitHook(healthCheckHooks.assignmentChanged, {
-        systemId: rewrite.systemId,
-        configurationId,
-      });
-    }
+}) {
+  return createHealthCheckMutations({
+    service: deps.createService(),
+    database: deps.getDb(),
+    registry: deps.getHealthCheckRegistry(),
+    collectorRegistry: deps.getCollectorRegistry(),
+    catalogClient: deps.getCatalogClient(),
+    cache: deps.getCache(),
+    getEmitHook: () => deps.getEmitHook?.(),
+    signalService: deps.getSignalService?.(),
+    recomputeSystemRollupHealth: deps.recomputeSystemRollupHealth,
+    logger,
+  });
+}
+
+/**
+ * Assign stable, UNIQUE entry ids to the collectors of a GitOps spec. Internal
+ * secrets (and run results) are keyed by the entry id, so two collectors of
+ * the same type must never share one, and an id must survive re-syncs:
+ *
+ * - The k-th collector of a type reuses the id of the k-th STORED entry of that
+ *   type (keeps UI-created UUIDs and ids written by earlier syncs, including
+ *   the legacy `id === collectorId` ones, so their secrets stay attached).
+ * - Otherwise (a new entry, or a stored id already taken - the legacy collision
+ *   where two entries of one type were both stored as `collectorId`) the id is
+ *   derived: `collectorId` for the first of its type, `collectorId#<k+1>` for
+ *   the rest, so a fresh apply yields the same ids every time.
+ */
+export function assignGitOpsCollectorEntryIds<
+  T extends { collectorId: string },
+>({
+  collectors,
+  stored,
+}: {
+  collectors: ReadonlyArray<T>;
+  stored:
+    | ReadonlyArray<Pick<CollectorConfigEntry, "id" | "collectorId">>
+    | undefined;
+}): Array<T & { id: string }> {
+  const storedByType = new Map<string, string[]>();
+  for (const entry of stored ?? []) {
+    const ids = storedByType.get(entry.collectorId) ?? [];
+    ids.push(entry.id);
+    storedByType.set(entry.collectorId, ids);
   }
+  const used = new Set<string>();
+  const occurrences = new Map<string, number>();
+  return collectors.map((collector) => {
+    const occurrence = occurrences.get(collector.collectorId) ?? 0;
+    occurrences.set(collector.collectorId, occurrence + 1);
+    let id = storedByType.get(collector.collectorId)?.[occurrence];
+    if (id === undefined || used.has(id)) {
+      let n = occurrence;
+      do {
+        id = n === 0 ? collector.collectorId : `${collector.collectorId}#${n + 1}`;
+        n += 1;
+      } while (used.has(id));
+    }
+    used.add(id);
+    return { ...collector, id };
+  });
+}
+
+/** Collector entries of a spec, with GitOps entry ids, in the stored shape. */
+function toCollectorEntries({
+  collectors,
+  stored,
+}: {
+  collectors:
+    | ReadonlyArray<Omit<CollectorConfigEntry, "id">>
+    | undefined;
+  stored: CollectorConfigEntry[] | undefined;
+}): CollectorConfigEntry[] | undefined {
+  if (!collectors) return undefined;
+  return assignGitOpsCollectorEntryIds({ collectors, stored }).map((entry) => ({
+    id: entry.id,
+    collectorId: entry.collectorId,
+    config: entry.config,
+    assertions: entry.assertions,
+  }));
 }
 
 // ─── Healthcheck Spec Schema ───────────────────────────────────────────────
@@ -153,8 +187,9 @@ async function applyRewrittenAssignments({
  *
  * - `name` comes from the envelope (`metadata.title` / `metadata.name`),
  * - `strategyId` is authored as `strategy`,
- * - collector entries carry no `id` (the reconcile keeps existing ids by
- *   position), everything else is the contract's collector entry.
+ * - collector entries carry no `id` (the reconcile assigns stable, unique
+ *   ids, see `assignGitOpsCollectorEntryIds`), everything else is the
+ *   contract's collector entry.
  *
  * Strategy `config` values may contain `${{ secrets.NAME }}` templates
  * which are automatically resolved by the reconciliation engine.
@@ -190,7 +225,7 @@ type HealthcheckSpec = z.input<typeof healthcheckSpecSchema>;
 const systemHealthcheckExtensionSchema = z
   .array(
     z.object({
-      ref: entityRefSchema.describe(
+      ref: entityRefTo("Healthcheck").describe(
         "The Healthcheck to assign: { kind: Healthcheck, name: <metadata.name> }.",
       ),
       degradedThreshold: z
@@ -294,6 +329,7 @@ export function buildHealthcheckKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Healthcheck",
     specSchema: healthcheckSpecSchema,
+    readAccess: healthCheckAccess.configuration.read,
     docs: healthcheckKindDocs,
 
     // The same deep check the editor and a sync run: the strategy and every
@@ -338,7 +374,6 @@ export function buildHealthcheckKind(
       existingEntityId?: string;
       context: ReconcileContext;
     }) => {
-      const service = deps.createService();
       const spec = entity.spec;
 
       // Look up strategy using strictly the fully qualified ID
@@ -448,135 +483,61 @@ export function buildHealthcheckKind(
 
       // Create or update configuration
       const displayName = entity.metadata.title ?? entity.metadata.name;
+      const mutations = gitOpsMutations({ deps, logger: context.logger });
 
       if (existingEntityId && !existingEntityId.startsWith("pending-")) {
-        const before = await service.getConfiguration(existingEntityId);
-        const assignmentDefaults = AssignmentDefaultsSchema.parse(
-          spec.assignmentDefaults ?? {},
-        );
-        // Same collector duplicate guard + advisory lock as the router, so a
-        // GitOps apply cannot create the duplicate (e.g. a second alert for one
-        // log pattern) the UI/API refuse.
-        const result = await runWithDuplicateGuard({
-          database: deps.getDb(),
-          collectorRegistry: deps.getCollectorRegistry(),
-          strategyConfig: migratedConfig,
-          collectors: validatedCollectors,
-          existingConfigurationId: existingEntityId,
-          write: () =>
-            service.updateConfigurationDetailed(
-              existingEntityId,
-              {
-                name: displayName,
-                strategyId: spec.strategy,
-                config: migratedConfig,
-                intervalSeconds: spec.intervalSeconds,
-                collectors: validatedCollectors?.map((c) => ({
-                  id: c.collectorId,
-                  collectorId: c.collectorId,
-                  config: c.config,
-                  assertions: c.assertions,
-                })),
-                // Declarative: omitted defaults mean the platform defaults
-                // (an empty object is stored as none).
-                assignmentDefaults,
-              },
-              // GitOps is declarative: the authored YAML is the whole truth, so
-              // an omitted secret field means "not set" and must be removed, not
-              // silently restored from the stored row (keep-existing is UI-only).
-              { mergeSecrets: false },
-            ),
-        });
-        const updated = result?.configuration;
-        // Inheriting assignments rewritten by a defaults change need the same
-        // side effects as an assignment write.
-        if (result) {
-          await applyRewrittenAssignments({
-            deps,
-            configurationId: existingEntityId,
-            rewrites: result.propagation.rewrites,
-            logger: context.logger,
-          });
-        }
-        // Every sync re-applies the YAML: log only a REAL change (diffed on the
-        // redacted shapes, so no secret value enters the log).
-        if (before && updated) {
-          const changes = [
-            ...buildConfigDiff({
-              before: service.redactConfiguration(before),
-              after: service.redactConfiguration(updated),
-            }),
-            // A change that only swaps a `${{ secrets.NAME }}` reference (names
-            // only, never a value).
-            ...(await buildSecretChanges({
-              strategySchema: deps
-                .getHealthCheckRegistry()
-                .getStrategy(updated.strategyId)?.config.schema,
-              getCollectorSchema: (collectorId) =>
-                deps.getCollectorRegistry().getCollector(collectorId)?.collector
-                  .config.schema,
-              before,
-              after: updated,
-            })),
-          ].slice(0, MAX_CHANGE_ENTRIES);
-          if (changes.length > 0) {
-            await logGitOpsChange({
-              deps,
-              logger: context.logger,
-              record: {
-                configurationId: existingEntityId,
-                configurationName: updated.name,
-                action: "updated",
-                changes,
-              },
-            });
-          }
-        }
-        // A config change (thresholds, assertions, interval) can move the
-        // derived status of every system this check is assigned to. Match the
-        // router's `updateConfiguration` handler: drop every system's cached
-        // status (+ broadcast) so no pod serves stale health.
-        await deps.getCache()?.invalidateAllSystems();
-        context.logger.info(
-          `GitOps: updated Healthcheck "${displayName}" (id: ${existingEntityId})`,
-        );
-        return { entityId: existingEntityId };
-      }
-
-      const config = await runWithDuplicateGuard({
-        database: deps.getDb(),
-        collectorRegistry: deps.getCollectorRegistry(),
-        strategyConfig: migratedConfig,
-        collectors: validatedCollectors,
-        write: () =>
-          service.createConfiguration({
+        const stored = await mutations.service.getConfiguration(existingEntityId);
+        const result = await mutations.updateConfiguration({
+          id: existingEntityId,
+          stored,
+          body: {
             name: displayName,
             strategyId: spec.strategy,
             config: migratedConfig,
             intervalSeconds: spec.intervalSeconds,
-            collectors: validatedCollectors?.map((c) => ({
-              id: c.collectorId,
-              collectorId: c.collectorId,
-              config: c.config,
-              assertions: c.assertions,
-            })),
-            assignmentDefaults: spec.assignmentDefaults
-              ? AssignmentDefaultsSchema.parse(spec.assignmentDefaults)
-              : undefined,
+            collectors: toCollectorEntries({
+              collectors: validatedCollectors,
+              stored: stored?.collectors,
+            }),
+            // Declarative: omitted defaults mean the platform defaults
+            // (an empty object is stored as none).
+            assignmentDefaults: AssignmentDefaultsSchema.parse(
+              spec.assignmentDefaults ?? {},
+            ),
+          },
+          actor: GITOPS_ACTOR,
+          queueManager: deps.getQueueManager(),
+          // GitOps is declarative: the authored YAML is the whole truth, so an
+          // omitted secret field means "not set" and must be removed, not
+          // silently restored from the stored row (keep-existing is UI-only).
+          mergeSecrets: false,
+          // Every sync re-applies the YAML: log only a REAL change.
+          logUnchanged: false,
+        });
+        context.logger.info(
+          result
+            ? `GitOps: updated Healthcheck "${displayName}" (id: ${existingEntityId})`
+            : `GitOps: Healthcheck "${displayName}" (id: ${existingEntityId}) no longer exists; nothing updated`,
+        );
+        return { entityId: existingEntityId };
+      }
+
+      const config = await mutations.createConfiguration({
+        input: {
+          name: displayName,
+          strategyId: spec.strategy,
+          config: migratedConfig,
+          intervalSeconds: spec.intervalSeconds,
+          collectors: toCollectorEntries({
+            collectors: validatedCollectors,
+            stored: undefined,
           }),
-      });
-      await logGitOpsChange({
-        deps,
-        logger: context.logger,
-        record: {
-          configurationId: config.id,
-          configurationName: config.name,
-          action: "created",
+          assignmentDefaults: spec.assignmentDefaults
+            ? AssignmentDefaultsSchema.parse(spec.assignmentDefaults)
+            : undefined,
         },
+        actor: GITOPS_ACTOR,
       });
-      // A new configuration could be associated with any system; match the
-      // router's `createConfiguration` handler and drop every cached status.
-      await deps.getCache()?.invalidateAllSystems();
       context.logger.info(
         `GitOps: created Healthcheck "${displayName}" (id: ${config.id})`,
       );
@@ -592,23 +553,10 @@ export function buildHealthcheckKind(
       context: ReconcileContext;
     }) => {
       if (!entityId) return;
-      const service = deps.createService();
-      const existing = await service.getConfiguration(entityId);
-      await service.deleteConfiguration(entityId);
-      if (existing) {
-        await logGitOpsChange({
-          deps,
-          logger: context.logger,
-          record: {
-            configurationId: entityId,
-            configurationName: existing.name,
-            action: "deleted",
-          },
-        });
-      }
-      // Match the router's `deleteConfiguration` handler: drop every cached
-      // status since the removed check could have affected any system's rollup.
-      await deps.getCache()?.invalidateAllSystems();
+      await gitOpsMutations({ deps, logger: context.logger }).deleteConfiguration({
+        id: entityId,
+        actor: GITOPS_ACTOR,
+      });
       context.logger.info(`GitOps: deleted Healthcheck (id: ${entityId})`);
     },
   };
@@ -643,7 +591,9 @@ export function buildSystemHealthcheckExtension(
     }) => {
       if (!extensionSpec || extensionSpec.length === 0) return;
 
-      const service = deps.createService();
+      const mutations = gitOpsMutations({ deps, logger: context.logger });
+      const service = mutations.service;
+      const queueManager = deps.getQueueManager();
 
       // entityId is injected directly from the base reconciler — no provenance lookup needed
       const systemEntityId = entityId;
@@ -706,44 +656,31 @@ export function buildSystemHealthcheckExtension(
           }),
         });
 
-        await service.associateSystem({
-          systemId: systemEntityId,
-          configurationId: configId,
-          enabled: true,
-          stateThresholds,
-          satelliteIds: entry.satelliteIds,
-          includeLocal: entry.includeLocal,
-          notificationPolicy,
-          // null = an explicit Automatic; omitted = the check's default.
-          recoverySeconds: entry.recoverySeconds,
-          inherit,
-        });
-        if (!previouslyAssigned.has(configId)) {
-          await logGitOpsChange({
-            deps,
-            logger: context.logger,
-            record: {
-              configurationId: configId,
-              configurationName: entry.ref.name,
-              systemId: systemEntityId,
-              action: "assigned",
-            },
-          });
-        }
-
-        // Reconcile this system's per-env recurring jobs so the new
-        // association starts probing right away (system-scoped: add/update
-        // only, orphan cleanup is owned by the periodic full reconcile).
-        await reconcileHealthCheckJobs({
-          db: deps.getDb(),
-          queueManager: deps.getQueueManager(),
-          catalogClient: deps.getCatalogClient(),
-          logger: context.logger,
-          systemId: systemEntityId,
+        // The router's write path. A re-applied, unchanged entry records
+        // nothing and runs no side effects (every sync re-applies the YAML;
+        // re-pushing every satellite each sync would be pure noise).
+        await mutations.associateSystem({
+          assignment: {
+            systemId: systemEntityId,
+            configurationId: configId,
+            enabled: true,
+            stateThresholds,
+            satelliteIds: entry.satelliteIds,
+            includeLocal: entry.includeLocal,
+            notificationPolicy,
+            // null = an explicit Automatic; omitted = the check's default.
+            recoverySeconds: entry.recoverySeconds,
+            inherit,
+          },
+          actor: GITOPS_ACTOR,
+          queueManager,
+          alreadyAssociated: previouslyAssigned.has(configId),
+          configurationName: entry.ref.name,
+          onlyWhenChanged: true,
         });
 
         context.logger.info(
-          `GitOps: associated ${entry.ref.kind} "${entry.ref.name}" (${configId}) with System "${entity.metadata.name}" and scheduled execution`,
+          `GitOps: associated ${entry.ref.kind} "${entry.ref.name}" (${configId}) with System "${entity.metadata.name}"`,
         );
       }
 
@@ -752,28 +689,18 @@ export function buildSystemHealthcheckExtension(
         await service.getSystemConfigurations(systemEntityId);
       for (const existing of currentAssociations) {
         if (!desiredConfigIds.has(existing.id)) {
-          await service.disassociateSystem(systemEntityId, existing.id);
-          await logGitOpsChange({
-            deps,
-            logger: context.logger,
-            record: {
-              configurationId: existing.id,
-              configurationName: existing.name,
-              systemId: systemEntityId,
-              action: "unassigned",
-            },
+          await mutations.disassociateSystem({
+            systemId: systemEntityId,
+            configurationId: existing.id,
+            configurationName: existing.name,
+            actor: GITOPS_ACTOR,
+            queueManager,
           });
           context.logger.info(
             `GitOps: removed stale association ${existing.id} from System "${entity.metadata.name}"`,
           );
         }
       }
-
-      // Every association add/remove above changes THIS system's derived
-      // rollup (a check enters/leaves worst-wins), so drop its cached status
-      // (rollup + all env keys) and broadcast — mirroring the router's
-      // associate/disassociate handlers.
-      await deps.getCache()?.invalidateSystem(systemEntityId);
     },
   };
 }

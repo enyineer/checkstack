@@ -17,7 +17,15 @@ import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
-import { eq, and, asc, count, inArray } from "drizzle-orm";
+import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
+import type { AccessRule } from "@checkstack/common";
+import {
+  filterVisibleEntityIds,
+  isProvenanceRowVisible,
+  provenanceVisibilitySql,
+  resolveProvenanceVisibility,
+} from "./provenance-visibility";
+import { isPendingEntityId } from "./sync/provenance-event.logic";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -50,6 +58,15 @@ export const createGitOpsRouter = ({
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
 
+  /** Each registered kind's read rule (registration is complete by now). */
+  const readRules = (): Map<string, AccessRule> => {
+    const rules = new Map<string, AccessRule>();
+    for (const definition of kindRegistry.getKinds()) {
+      if (definition.readAccess) rules.set(definition.kind, definition.readAccess);
+    }
+    return rules;
+  };
+
   type ProviderMeta = {
     type: string;
     baseUrl: string | null;
@@ -79,7 +96,12 @@ export const createGitOpsRouter = ({
     return { ...row, warnings: row.warnings ?? [], sourceUrl };
   };
 
-  const getProvenance = os.getProvenance.handler(async ({ input }) => {
+  const getProvenance = os.getProvenance.handler(async ({ input, context }) => {
+    const visibility = await resolveProvenanceVisibility({
+      context,
+      readRules: readRules(),
+      kinds: [input.kind],
+    });
     const conditions = [eq(schema.provenance.kind, input.kind)];
 
     if (input.entityName) {
@@ -89,11 +111,19 @@ export const createGitOpsRouter = ({
       conditions.push(eq(schema.provenance.entityId, input.entityId));
     }
 
+    // Provenance is provider-scoped: a name another provider also declares
+    // has a conflict row too. The OWNER row (a real object id) comes first.
     const result = await db
       .select()
       .from(schema.provenance)
-      .where(and(...conditions));
-    const row = result[0];
+      .where(and(...conditions))
+      .orderBy(
+        sql`(${schema.provenance.entityId} LIKE 'pending-%')`,
+        asc(schema.provenance.createdAt),
+      );
+    const row = result.find((candidate) =>
+      isProvenanceRowVisible({ visibility, row: candidate }),
+    );
     if (!row) return null;
     const providers = await buildProviderLookup();
     return decorateProvenance(row, providers);
@@ -102,9 +132,15 @@ export const createGitOpsRouter = ({
   /** Hard cap on the bulk lock lookup, see `listSyncedProvenance`. */
   const SYNCED_PROVENANCE_CAP = 5000;
 
-  const listProvenance = os.listProvenance.handler(async ({ input }) => {
+  const listProvenance = os.listProvenance.handler(async ({ input, context }) => {
     const { limit, offset, status, providerId, kind } = input;
+    const visibility = await resolveProvenanceVisibility({
+      context,
+      readRules: readRules(),
+      ...(kind ? { kinds: [kind] } : {}),
+    });
     const conditions = [
+      provenanceVisibilitySql({ visibility }),
       status ? eq(schema.provenance.status, status) : undefined,
       providerId ? eq(schema.provenance.providerId, providerId) : undefined,
       kind ? eq(schema.provenance.kind, kind) : undefined,
@@ -132,8 +168,15 @@ export const createGitOpsRouter = ({
   });
 
   const listSyncedProvenance = os.listSyncedProvenance.handler(
-    async ({ input }) => {
+    async ({ input, context }) => {
+      const visibility = await resolveProvenanceVisibility({
+        context,
+        readRules: readRules(),
+        ...(input.kind ? { kinds: [input.kind] } : {}),
+      });
+      const visible = provenanceVisibilitySql({ visibility });
       const conditions = [eq(schema.provenance.status, "synced")];
+      if (visible) conditions.push(visible);
       if (input.kind) conditions.push(eq(schema.provenance.kind, input.kind));
       const rawRows = await db
         .select()
@@ -323,7 +366,9 @@ export const createGitOpsRouter = ({
         kind: prov.kind,
       });
 
-      if (kindDef?.delete) {
+      // A `pending-` placeholder never created an object: there is nothing for
+      // the kind to delete (and its id is not a valid object id).
+      if (kindDef?.delete && !isPendingEntityId(prov.entityId)) {
         try {
           await kindDef.delete({
             entityName: prov.entityName,
@@ -360,15 +405,28 @@ export const createGitOpsRouter = ({
   );
 
   const listProvenanceEventsHandler = os.listProvenanceEvents.handler(
-    async ({ input }) => ({
-      events: await listProvenanceEvents({
-        db,
+    async ({ input, context }) => {
+      const visibility = await resolveProvenanceVisibility({
+        context,
+        readRules: readRules(),
+        kinds: [input.kind],
+      });
+      const entityIds = filterVisibleEntityIds({
+        visibility,
         kind: input.kind,
         entityIds: input.entityIds,
-        limit: input.limit,
-        before: input.before,
-      }),
-    }),
+      });
+      if (entityIds.length === 0) return { events: [] };
+      return {
+        events: await listProvenanceEvents({
+          db,
+          kind: input.kind,
+          entityIds,
+          limit: input.limit,
+          before: input.before,
+        }),
+      };
+    },
   );
 
   const dismissOrphan = os.dismissOrphan.handler(async ({ input }) => {
@@ -433,7 +491,11 @@ export const createGitOpsRouter = ({
 
   // Read-only: looks at provenance and secret NAMES, writes nothing.
   const validateManifestHandler = os.validateManifest.handler(
-    async ({ input }) => {
+    async ({ input, context }) => {
+      const visibility = await resolveProvenanceVisibility({
+        context,
+        readRules: readRules(),
+      });
       const secretCache = new Map<string, boolean>();
       return validateManifest({
         content: input.content,
@@ -448,6 +510,8 @@ export const createGitOpsRouter = ({
             .where(inArray(schema.provenance.entityName, names));
           return rows
             .filter((row) => wanted.has(`${row.kind}::${row.entityName}`))
+            // Never reveal provenance of an object the caller cannot read.
+            .filter((row) => isProvenanceRowVisible({ visibility, row }))
             .map((row) => ({
               kind: row.kind,
               entityId: row.entityId,
