@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEntityKindRegistry, validateKindDocs } from "../core/gitops-backend/src";
 import { validateManifest } from "../core/gitops-backend/src/manifest/validate-manifest";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src";
@@ -184,5 +186,94 @@ spec:
     expect(paths).toContain("spec.intervalSeconds");
     expect(paths).toContain("spec.config");
     expect(paths).toContain("spec.strategy");
+  });
+});
+
+/**
+ * Backward-compatibility guard for the kinds whose spec is DERIVED from a form
+ * or contract schema (`toGitOpsSpec`). Every example those kinds documented
+ * when the derivation landed is frozen in `fixtures/gitops-kind-examples.json`
+ * and must keep validating (no error, no unknown-field warning), so a form
+ * change can never silently stop accepting YAML that users already committed.
+ * Add new examples with `UPDATE_GITOPS_KIND_EXAMPLES=1 bun run test
+ * scripts/gitops-kind-docs.test.ts` (it only appends); never delete one to make
+ * the guard pass.
+ */
+const FROZEN_EXAMPLES_FILE = join(import.meta.dir, "fixtures", "gitops-kind-examples.json");
+const FROZEN_KINDS = new Set([
+  "SLO",
+  "Healthcheck",
+  "Automation",
+  "Satellite",
+  "System",
+  "Group",
+  "Environment",
+]);
+
+interface FrozenExample {
+  kind: string;
+  source: string;
+  yaml: string;
+}
+
+function currentExamples(kindRegistry: KindRegistry): FrozenExample[] {
+  return kindRegistry.describeKinds().flatMap((description): FrozenExample[] => {
+    if (!FROZEN_KINDS.has(description.kind) || !description.docs) return [];
+    const { kind, docs } = description;
+    return [
+      ...docs.examples.map((example, index) => ({
+        kind,
+        source: `example[${index}]`,
+        yaml: example.yaml,
+      })),
+      { kind, source: "minimal", yaml: docs.minimalExample },
+      ...description.extensions.flatMap((extension) =>
+        extension.docs
+          ? [{ kind, source: `extension:${extension.namespace}`, yaml: extension.docs.example }]
+          : [],
+      ),
+    ];
+  });
+}
+
+describe("GitOps YAML accepted before the form-derived specs", () => {
+  const kindRegistry = buildRegistry();
+
+  it("still validates every frozen example", async () => {
+    if (process.env.UPDATE_GITOPS_KIND_EXAMPLES === "1") {
+      const known = existsSync(FROZEN_EXAMPLES_FILE)
+        ? (JSON.parse(readFileSync(FROZEN_EXAMPLES_FILE, "utf8")) as FrozenExample[])
+        : [];
+      const seen = new Set(known.map((example) => example.yaml));
+      const merged = [
+        ...known,
+        ...currentExamples(kindRegistry).filter((example) => !seen.has(example.yaml)),
+      ];
+      writeFileSync(FROZEN_EXAMPLES_FILE, `${JSON.stringify(merged, null, 2)}\n`);
+    }
+    const frozen = JSON.parse(readFileSync(FROZEN_EXAMPLES_FILE, "utf8")) as FrozenExample[];
+    expect(frozen.length).toBeGreaterThan(10);
+    const failures: string[] = [];
+    for (const example of frozen) {
+      const result = await validateManifest({
+        content: example.yaml,
+        kindRegistry,
+        lookupProvenance: async () => [],
+        secretExists: async () => true,
+      });
+      const issues = [
+        ...result.issues,
+        ...result.documents.flatMap((document) => document.issues),
+      ].filter(
+        (issue) =>
+          // References to documents outside the example resolve at sync time.
+          issue.code !== "reference-unresolved" &&
+          (issue.severity === "error" || issue.code === "unknown-field"),
+      );
+      for (const issue of issues) {
+        failures.push(`${example.kind} ${example.source}: ${issue.code} at ${issue.path}: ${issue.message}`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 });
