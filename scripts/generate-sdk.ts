@@ -42,10 +42,12 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { z } from "zod";
 import {
   contractProcedures,
   deprecationOf,
   loadApiContracts,
+  type LoadedApiContract,
 } from "./lib/api-contracts.ts";
 import { resolveProcedureDocs } from "../core/common/src/index.ts";
 import { _internals } from "../core/ui/src/components/CodeEditor/scriptContext.ts";
@@ -129,49 +131,66 @@ const GENERATED_BANNER =
   "// script-context helper builders.\n";
 
 /**
- * Authoritative plugin manifest. Each entry maps a plugin to:
+ * One entry per served plugin contract:
  *  - `pluginId`: the runtime key the root oRPC router nests under
  *    (`api-router.ts` `rootRpcRouter[pluginId]`), which is the key on the
  *    generated `CheckstackClient`.
  *  - `pkg`: the `-common` package the `*Api` `ClientDefinition` is exported
  *    from.
  *  - `apiExport`: the exported `ClientDefinition` symbol name.
- *
- * Kept explicit (not auto-discovered) so the generated surface is reviewable
- * in a diff and a new plugin is a deliberate one-line addition.
  */
-interface PluginEntry {
+export interface PluginEntry {
   pluginId: string;
   pkg: string;
   apiExport: string;
 }
 
-export const PLUGINS: readonly PluginEntry[] = [
-  { pluginId: "announcement", pkg: "@checkstack/announcement-common", apiExport: "AnnouncementApi" },
-  { pluginId: "anomaly", pkg: "@checkstack/anomaly-common", apiExport: "AnomalyApi" },
-  { pluginId: "api-docs", pkg: "@checkstack/api-docs-common", apiExport: "ApiDocsApi" },
-  { pluginId: "auth", pkg: "@checkstack/auth-common", apiExport: "AuthApi" },
-  { pluginId: "automation", pkg: "@checkstack/automation-common", apiExport: "AutomationApi" },
-  { pluginId: "cache", pkg: "@checkstack/cache-common", apiExport: "CacheApi" },
-  { pluginId: "catalog", pkg: "@checkstack/catalog-common", apiExport: "CatalogApi" },
-  { pluginId: "command", pkg: "@checkstack/command-common", apiExport: "CommandApi" },
-  { pluginId: "dependency", pkg: "@checkstack/dependency-common", apiExport: "DependencyApi" },
-  { pluginId: "gitops", pkg: "@checkstack/gitops-common", apiExport: "GitOpsApi" },
-  { pluginId: "healthcheck", pkg: "@checkstack/healthcheck-common", apiExport: "HealthCheckApi" },
-  { pluginId: "incident", pkg: "@checkstack/incident-common", apiExport: "IncidentApi" },
-  { pluginId: "integration", pkg: "@checkstack/integration-common", apiExport: "IntegrationApi" },
-  { pluginId: "maintenance", pkg: "@checkstack/maintenance-common", apiExport: "MaintenanceApi" },
-  { pluginId: "notification", pkg: "@checkstack/notification-common", apiExport: "NotificationApi" },
-  { pluginId: "pluginmanager", pkg: "@checkstack/pluginmanager-common", apiExport: "PluginManagerApi" },
-  { pluginId: "queue", pkg: "@checkstack/queue-common", apiExport: "QueueApi" },
-  { pluginId: "satellite", pkg: "@checkstack/satellite-common", apiExport: "SatelliteApi" },
-  { pluginId: "script-packages", pkg: "@checkstack/script-packages-common", apiExport: "ScriptPackagesApi" },
-  { pluginId: "secrets", pkg: "@checkstack/secrets-common", apiExport: "SecretsApi" },
-  { pluginId: "slo", pkg: "@checkstack/slo-common", apiExport: "SloApi" },
-  { pluginId: "theme", pkg: "@checkstack/theme-common", apiExport: "ThemeApi" },
-  { pluginId: "tips", pkg: "@checkstack/tips-common", apiExport: "TipsApi" },
-  { pluginId: "triage", pkg: "@checkstack/triage-common", apiExport: "TriageApi" },
-] as const;
+const PackageNameSchema = z.object({ name: z.string() });
+
+/**
+ * Derive the plugin list from the contracts the `*-common` packages export
+ * (the same discovery the API stability snapshots use), so every served
+ * contract is in the SDK and a new plugin needs no hand edit. A plugin that
+ * serves several versions is built against its highest one.
+ */
+export function pluginEntriesFrom({
+  contracts,
+  packageNameOf,
+}: {
+  contracts: readonly LoadedApiContract[];
+  packageNameOf: (file: string) => string;
+}): PluginEntry[] {
+  const highest = new Map<string, LoadedApiContract>();
+  for (const contract of contracts) {
+    const current = highest.get(contract.pluginId);
+    if (!current || contract.version > current.version) {
+      highest.set(contract.pluginId, contract);
+    }
+  }
+  return [...highest.values()]
+    .map((contract) => ({
+      pluginId: contract.pluginId,
+      pkg: packageNameOf(contract.file),
+      apiExport: contract.exportName,
+    }))
+    .toSorted((a, b) => a.pluginId.localeCompare(b.pluginId));
+}
+
+function packageNameOf(file: string): string {
+  // `core/<pkg>/src/index.ts` -> `core/<pkg>/package.json`
+  const pkgJson = path.join(ROOT, path.dirname(path.dirname(file)), "package.json");
+  return PackageNameSchema.parse(JSON.parse(readFileSync(pkgJson, "utf8"))).name;
+}
+
+async function loadPlugins(): Promise<readonly PluginEntry[]> {
+  const { contracts, importErrors } = await loadApiContracts();
+  if (importErrors.length > 0) {
+    throw new Error(`Could not import some *-common packages:\n${importErrors.join("\n")}`);
+  }
+  return pluginEntriesFrom({ contracts, packageNameOf });
+}
+
+export const PLUGINS: readonly PluginEntry[] = await loadPlugins();
 
 const GENERIC_CONFIG = "Record<string, unknown>";
 
@@ -776,19 +795,32 @@ export function readReleaseVersion(): string {
   return pkg.version;
 }
 
+const SdkPackageJsonSchema = z
+  .object({ dependencies: z.record(z.string(), z.string()) })
+  .loose();
+
 /**
- * The committed package.json. Only `version` is stamped; everything else is
- * static and hand-maintained (deps, exports map, scripts). We re-serialize the
- * existing file with the stamped version so a `--check` run is deterministic.
+ * The committed package.json. `version` is stamped and the `*-common`
+ * dependencies are the packages of {@link PLUGINS}; everything else (other
+ * deps, exports map, scripts) is hand-maintained. We re-serialize the existing
+ * file so a `--check` run is deterministic.
  */
 function renderPackageJson({ version }: { version: string }): string {
   const pkgPath = path.join(SDK_DIR, "package.json");
-  const current = JSON.parse(readFileSync(pkgPath, "utf8")) as Record<
-    string,
-    unknown
-  >;
-  current.version = version;
-  return JSON.stringify(current, undefined, 2) + "\n";
+  const raw: unknown = JSON.parse(readFileSync(pkgPath, "utf8"));
+  // Validate, but keep the file's own key order (zod puts declared keys first).
+  const current = z.record(z.string(), z.unknown()).parse(raw);
+  const currentDependencies = SdkPackageJsonSchema.parse(raw).dependencies;
+  const contractPackages = new Set(PLUGINS.map((plugin) => plugin.pkg));
+  const kept = Object.entries(currentDependencies).filter(
+    ([name]) => !/^@checkstack\/.+-common$/.test(name),
+  );
+  const dependencies = Object.fromEntries(
+    [...kept, ...[...contractPackages].map((name) => [name, "workspace:*"] as const)].toSorted(
+      ([a], [b]) => a.localeCompare(b),
+    ),
+  );
+  return JSON.stringify({ ...current, version, dependencies }, undefined, 2) + "\n";
 }
 
 /**

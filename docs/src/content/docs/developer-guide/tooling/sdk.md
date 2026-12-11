@@ -20,10 +20,14 @@ types always match the running backend.
 
 The SDK is emitted by `scripts/generate-sdk.ts`. It reads three inputs:
 
-1. **The 22 per-plugin `*Api` contract definitions** - one `ClientDefinition`
-   per `@checkstack/*-common` package (e.g. `HealthCheckApi` from
-   `@checkstack/healthcheck-common`). `InferClient<typeof XApi>` is applied
-   per plugin to build the `CheckstackClient` interface.
+1. **Every per-plugin `*Api` contract definition** - the `ClientDefinition`
+   each `@checkstack/*-common` package exports (e.g. `HealthCheckApi` from
+   `@checkstack/healthcheck-common`), discovered the same way the API
+   stability snapshots are, so a new plugin needs no edit to the generator. A
+   plugin that serves several versions is built against its highest one.
+   `InferClient<typeof XApi>` is applied per plugin to build the
+   `CheckstackClient` interface, and the `*-common` packages become the SDK's
+   dependencies.
 2. **The script-context helper type builders** - the generic variants of the
    `HealthCheckScriptContext` / `IntegrationScriptContext` blocks from
    `core/ui/src/components/CodeEditor/scriptContext.ts`.
@@ -34,7 +38,7 @@ The generator emits all files under `core/sdk/` and commits them:
 | File | Purpose |
 |---|---|
 | `src/client.ts` | Typed `CheckstackClient` interface + `createCheckstackClient` runtime factory |
-| `src/contracts.ts` | Re-exports all 22 `*Api` `ClientDefinition` objects |
+| `src/contracts.ts` | Re-exports every `*Api` `ClientDefinition` object |
 | `src/healthcheck.ts` | `defineHealthCheck` runtime + `HealthCheckScript{Context,Result}` types |
 | `src/integration.ts` | `defineIntegration` runtime + `IntegrationScript{Context,Result}` types |
 | `generated/index.d.ts` | Root subpath declaration (for `exports."."`) |
@@ -255,6 +259,8 @@ import { defineIntegration } from "@checkstack/sdk/integration";
 
 - The generated SDK files differ from the committed copies (a contract changed
   without a regenerated SDK).
+- A served contract is missing from the client (`scripts/generate-sdk.test.ts`
+  compares the client keys with `api-snapshots/`).
 - A pending changeset names `@checkstack/sdk` directly (which would fight the
   version stamp).
 - The generated SDK surface changed but no pending changeset exists for any

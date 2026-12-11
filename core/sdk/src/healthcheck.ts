@@ -28,7 +28,7 @@ interface HealthCheckScriptResult {
  */
 interface HealthCheckScriptContext {
   /** Strongly-typed collector configuration. */
-  readonly config: undefined;
+  readonly config: Record<string, unknown>;
   /** Metadata about the health check this run is for. */
   readonly check: {
     /** The health check configuration id. */
