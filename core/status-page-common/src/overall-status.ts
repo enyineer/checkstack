@@ -5,6 +5,7 @@ import {
   SystemHealthDtoSchema,
   GroupStatusDtoSchema,
   UptimeDtoSchema,
+  IncidentsDtoSchema,
   BUILTIN_WIDGET_IDS,
   type PublicStatus,
 } from "./widget-types";
@@ -92,6 +93,19 @@ function statusesFromBlock(block: ResolvedBlock): OverallStatus[] {
       // historical bad day. Bars are oldest-first, so the last one is "today".
       const latest = parsed.data.bars.at(-1);
       return latest ? [latest.status] : [];
+    }
+    case BUILTIN_WIDGET_IDS.incidents: {
+      // An OPEN incident shown on the page counts with the status the owning
+      // plugin says it gives its systems, so the banner never reads "All
+      // systems operational" next to an open major incident (even one whose
+      // systems have no health widget on the page). Resolved ones never count.
+      const parsed = IncidentsDtoSchema.safeParse(block.data);
+      if (!parsed.success) return [];
+      return parsed.data.incidents.flatMap((incident) =>
+        incident.resolvedAt === undefined && incident.impact
+          ? [incident.impact]
+          : [],
+      );
     }
     default: {
       return [];

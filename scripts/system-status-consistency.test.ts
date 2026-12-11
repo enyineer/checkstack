@@ -27,6 +27,20 @@ import { resolveBannerStatus } from "../core/catalog-frontend/src/components/sys
 // folding / demotion declarations is caught here too.
 import { CHECK_TRIAGE_KIND } from "../core/healthcheck-backend/src/triage/issue-source.ts";
 import { INCIDENT_TRIAGE_KIND } from "../core/incident-backend/src/triage-source.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { statusKindOrUndefined } from "../core/common/src/index.ts";
+import {
+  BUILTIN_WIDGET_IDS,
+  deriveOverallStatus,
+  statusKindToPublic,
+  type PublicStatus,
+} from "../core/status-page-common/src/index.ts";
+import { resolvePublicSystemStatus } from "../core/healthcheck-backend/src/status-page/rollup.ts";
+import { incidentPublicImpact } from "../core/incident-backend/src/status-page-widget.ts";
+import { incidentSeverityToKind } from "../core/incident-common/src/index.ts";
+
+const REPO_ROOT = join(import.meta.dir, "..");
 
 const SYSTEM = "jellyfin";
 const NOW = new Date("2026-12-11T12:00:00Z");
@@ -152,6 +166,33 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
   };
 }
 
+/**
+ * The public status page: the health widgets resolve each system from the
+ * same triage issues and measured health (`resolvePublicSystemStatus`), so the
+ * public word must be the app's status on the public vocabulary.
+ */
+function statusPageSurface(scenario: Scenario): PublicStatus {
+  const issues = computeSystemIssues({ sources: scenario.sources }).get(SYSTEM) ?? [];
+  const { groups } = buildGroups({
+    issuesBySystem: new Map([[SYSTEM, issues]]),
+    globalFingerprints: new Map(),
+    describe: new Map(),
+    acks: new Map(),
+    snoozes: new Map(),
+    now: NOW,
+    includeSnoozed: true,
+    includeAcknowledged: true,
+  });
+  const group = groups.find((g) => g.systemId === SYSTEM);
+  return resolvePublicSystemStatus({
+    health: HEALTH_KIND[scenario.health],
+    issues: (group?.issues ?? []).map((issue) => ({
+      environmentId: issue.environmentId,
+      status: issue.status,
+    })),
+  });
+}
+
 describe("one system status on every surface", () => {
   for (const scenario of SCENARIOS) {
     it(scenario.name, () => {
@@ -159,8 +200,74 @@ describe("one system status on every surface", () => {
       for (const [surface, status] of Object.entries(statuses)) {
         expect({ surface, status }).toEqual({ surface, status: scenario.expected });
       }
+      // The public status page says the same thing in its own words.
+      expect({ surface: "statusPage", status: statusPageSurface(scenario) }).toEqual({
+        surface: "statusPage",
+        status: statusKindToPublic({ kind: scenario.expected }),
+      });
     });
   }
+
+  it("an open incident on the status page counts with the app's status", () => {
+    // The incidents widget's `impact` (what the page banner rolls up) is the
+    // status the incident gives its systems in triage.
+    for (const severity of ["critical", "major", "minor"] as const) {
+      const kind = statusKindOrUndefined(incidentSeverityToKind({ severity }));
+      expect({ severity, impact: incidentPublicImpact({ severity }) }).toEqual({
+        severity,
+        impact: kind ? statusKindToPublic({ kind }) : undefined,
+      });
+    }
+    // And the page banner never reads operational next to an open major one.
+    const overall = deriveOverallStatus({
+      blocks: [
+        {
+          id: "health",
+          type: BUILTIN_WIDGET_IDS.systemHealth,
+          data: { systems: [{ label: "Checkout", status: "operational" }] },
+        },
+        {
+          id: "incidents",
+          type: BUILTIN_WIDGET_IDS.incidents,
+          data: {
+            incidents: [
+              {
+                id: "inc-12",
+                title: "Checkout errors",
+                status: "investigating",
+                severity: "major",
+                impact: incidentPublicImpact({ severity: "major" }),
+                systems: ["Checkout"],
+                startedAt: NOW.toISOString(),
+                updates: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(overall.status).not.toBe("operational");
+  });
+
+  it("no status-page widget maps raw health onto the public vocabulary", () => {
+    // A widget that reads only the checks (`mapHealthStatus`) ignores open
+    // incidents and maintenances and drifts from the app again.
+    const widgetSources = new Bun.Glob("{core,plugins}/*-backend/src/**/*.ts").scanSync({
+      cwd: REPO_ROOT,
+    });
+    const offenders: string[] = [];
+    const widgetFiles: string[] = [];
+    for (const file of widgetSources) {
+      if (file.endsWith(".test.ts")) continue;
+      const source = readFileSync(join(REPO_ROOT, file), "utf8");
+      if (!source.includes("defineWidgetType(")) continue;
+      widgetFiles.push(file);
+      if (/\bmapHealthStatus\(/.test(source)) offenders.push(file);
+    }
+    // The health widgets are among the scanned files (the scan is not vacuous).
+    expect(widgetFiles).toContain("core/healthcheck-backend/src/status-page/widgets.ts");
+    expect(offenders).toEqual([]);
+  });
 
   it("keeps the failing check listed next to a major incident on Home", () => {
     const issues = computeSystemIssues({

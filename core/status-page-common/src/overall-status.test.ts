@@ -220,3 +220,48 @@ describe("deriveOverallStatus", () => {
     }
   });
 });
+
+describe("deriveOverallStatus - open incidents on the page", () => {
+  function incidentsBlock(
+    incidents: Array<{ impact?: PublicStatus; resolved?: boolean }>,
+  ): ResolvedBlock {
+    return {
+      id: id(),
+      type: BUILTIN_WIDGET_IDS.incidents,
+      data: {
+        incidents: incidents.map((incident, index) => ({
+          id: `i${index}`,
+          title: "Checkout errors",
+          status: incident.resolved ? "resolved" : "investigating",
+          severity: "major",
+          ...(incident.impact ? { impact: incident.impact } : {}),
+          systems: [],
+          startedAt: "2026-12-11T10:00:00Z",
+          ...(incident.resolved ? { resolvedAt: "2026-12-11T11:00:00Z" } : {}),
+          updates: [],
+        })),
+      },
+    };
+  }
+
+  test("an open major incident keeps the banner off 'All systems operational'", () => {
+    const result = deriveOverallStatus({
+      blocks: [
+        systemHealthBlock(["operational"]),
+        incidentsBlock([{ impact: "degraded" }]),
+      ],
+    });
+    expect(result.status).toBe("degraded");
+    expect(result.label).not.toBe("All systems operational");
+  });
+
+  test("a resolved or neutral incident does not count", () => {
+    const result = deriveOverallStatus({
+      blocks: [
+        systemHealthBlock(["operational"]),
+        incidentsBlock([{ impact: "major_outage", resolved: true }, {}]),
+      ],
+    });
+    expect(result.status).toBe("operational");
+  });
+});
