@@ -1,3 +1,4 @@
+import { formatDateTime } from "@checkstack/ui";
 import {
   sampleEventPayload,
   type ExampleScopeResult,
@@ -104,12 +105,12 @@ export function attachExamples({
 
 /** "from last run at 14:02" */
 export function lastRunLabel({ runAt }: { runAt: Date }): string {
-  return `from last run at ${runAt.toLocaleString()}`;
+  return `from last run at ${formatDateTime(runAt)}`;
 }
 
 /** "from run at 14:02" (a run the author picked as example data). */
 export function pickedRunLabel({ runAt }: { runAt: Date }): string {
-  return `from run at ${runAt.toLocaleString()}`;
+  return `from run at ${formatDateTime(runAt)}`;
 }
 
 /** Short suffix shown after an example in `{{` completion: "(last run)". */

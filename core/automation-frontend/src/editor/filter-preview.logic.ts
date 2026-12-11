@@ -1,3 +1,4 @@
+import { formatDateTime } from "@checkstack/ui";
 import { evaluateBoolean, parseCondition } from "@checkstack/template-engine";
 import { extractErrorMessage } from "@checkstack/common";
 import type { ExampleScopeResult } from "@checkstack/automation-common";
@@ -62,7 +63,7 @@ export function filterSampleFor({
     scope.trigger.event === event
   ) {
     const when = scope.runAt
-      ? ` at ${new Date(scope.runAt).toLocaleString()}`
+      ? ` at ${formatDateTime(scope.runAt)}`
       : "";
     return {
       payload: scope.trigger.payload,

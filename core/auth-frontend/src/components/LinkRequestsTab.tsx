@@ -17,6 +17,7 @@ import {
   SegmentedControl,
   StatusPill,
   useConfirm,
+  formatDateTime,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -161,7 +162,7 @@ export const LinkRequestsTab: React.FC = () => {
             {r.expired ? "Expired" : STATUS_PILL[r.status].label}
           </StatusPill>
           <span className="text-xs text-muted-foreground">
-            {new Date(r.updatedAt).toLocaleString()}
+            {formatDateTime(r.updatedAt)}
           </span>
         </div>
       ),
@@ -289,7 +290,7 @@ export const LinkRequestsTab: React.FC = () => {
                     {event.targetUserName ? ` for ${event.targetUserName}` : ""}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {new Date(event.createdAt).toLocaleString()}
+                    {formatDateTime(event.createdAt)}
                   </span>
                 </li>
               ))}

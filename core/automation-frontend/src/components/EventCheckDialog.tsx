@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
   Textarea,
+  formatDateTime,
 } from "@checkstack/ui";
 import { ExplanationItems } from "./ExplanationItems";
 import { OutcomeCheckView } from "./OutcomeCheckView";
@@ -80,7 +81,7 @@ export const EventCheckDialog: React.FC<{
               Checked{" "}
               {subject.kind === "member" ? SOURCE_TEXT.member : SOURCE_TEXT[result.data.source]}
               {result.data.eventAt
-                ? ` from ${new Date(result.data.eventAt).toLocaleString()}`
+                ? ` from ${formatDateTime(result.data.eventAt)}`
                 : ""}
               .
             </p>

@@ -10,6 +10,7 @@ import {
   Label,
   SettingsSection,
   StatusPill,
+  formatDate,
 } from "@checkstack/ui";
 import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import {
@@ -162,7 +163,7 @@ export const SignInMethodsCard: React.FC = () => {
             >
               <span className="text-sm font-medium">{nameOf(providerId)}</span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                Connected {new Date(linkedAt).toLocaleDateString()}
+                Connected {formatDate(linkedAt)}
                 <StatusPill status="up" size="sm">
                   Connected
                 </StatusPill>

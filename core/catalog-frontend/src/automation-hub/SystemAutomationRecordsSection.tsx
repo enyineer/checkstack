@@ -5,7 +5,11 @@ import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { LoadingSpinner, QueryBoundary } from "@checkstack/ui";
+import {
+  LoadingSpinner,
+  QueryBoundary,
+  formatDateTime,
+} from "@checkstack/ui";
 import {
   ArtifactDataView,
   artifactFiltersToParams,
@@ -64,7 +68,7 @@ const RecordGroup: React.FC<{
               <span className="font-medium text-foreground">{record.typeLabel}</span>
               <time
                 dateTime={record.createdAt.toISOString()}
-                title={record.createdAt.toLocaleString()}
+                title={formatDateTime(record.createdAt)}
                 className="text-xs text-muted-foreground numeric"
               >
                 {formatDistanceToNow(record.createdAt, { addSuffix: true })}
