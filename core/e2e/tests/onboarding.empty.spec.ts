@@ -70,11 +70,12 @@ test.describe("Catalog (empty state)", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // The Systems tab (default) starts empty with its CTA.
+    // The Systems tab (default) starts empty; "Add system" lives once, in
+    // the page header.
     await expect(page.getByText("No systems yet")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Add System" }),
-    ).toBeVisible();
+      page.getByRole("link", { name: "Add system", exact: true }),
+    ).toHaveCount(1);
 
     // The Groups tab starts empty too.
     await page.goto("/systems/groups");

@@ -118,7 +118,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", { name: "Create system" }),
@@ -342,7 +342,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: "Add System" }).click();
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
     const systemDialog = page.getByRole("dialog");
     await systemDialog.getByLabel("Name").fill(OFFPAGE_SYSTEM);
     await systemDialog

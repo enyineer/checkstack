@@ -51,13 +51,8 @@ async function createSystem(page: Page, name: string): Promise<void> {
     page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
 
-  // Empty catalog shows "Add your first system"; otherwise "Add System".
-  const addFirst = page.getByRole("button", { name: "Add your first system" });
-  const useFirst = await addFirst.isVisible().catch(() => false);
-  await (useFirst
-    ? addFirst
-    : page.getByRole("button", { name: "Add System" })
-  ).click();
+  // The page header's "Add system" is the one create entry point.
+  await page.getByRole("link", { name: "Add system", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(

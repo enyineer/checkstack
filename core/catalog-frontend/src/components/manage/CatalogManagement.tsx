@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   useApi,
   accessApiRef,
@@ -18,6 +18,11 @@ import {
   useConfirm,
   LoadingSpinner,
   AccessDenied,
+  Alert,
+  AlertContent,
+  AlertDescription,
+  AlertTitle,
+  Button,
 } from "@checkstack/ui";
 import { ExternalLink } from "lucide-react";
 
@@ -41,6 +46,7 @@ const CatalogLearnMore = () => (
   </a>
 );
 import { SystemEditor } from "../SystemEditor";
+import { newSystemNextStepHref } from "../../catalog-entry-points.logic";
 import type { CatalogEditorMode } from "../catalog-clone.logic";
 import { GroupEditor } from "../GroupEditor";
 import { EnvironmentEditor } from "../EnvironmentEditor";
@@ -229,10 +235,14 @@ export const CatalogManagement = ({
   }, [searchParams, canManage, setSearchParams]);
 
   // Mutations
+  // The system created last, for the "add a health check" next step.
+  const [justCreated, setJustCreated] = useState<
+    { id: string; name: string } | undefined
+  >();
   const createSystemMutation = catalogClient.createSystem.useMutation({
-    toast: { ok: "System created successfully" },
-    onSuccess: () => {
+    onSuccess: (created) => {
       setIsSystemEditorOpen(false);
+      setJustCreated({ id: created.id, name: created.name });
     },
     // Error is handled in SystemEditor's catch block (inline for team-create
     // errors, generic toast for everything else). No onError here to avoid
@@ -507,7 +517,9 @@ export const CatalogManagement = ({
 
   return (
     <>
-      {section === "systems" && (
+      {/* With no systems the empty state already explains the catalog: one
+          explanation, not a banner on top of it (UX critic M5). */}
+      {section === "systems" && systems.length > 0 && (
       <TipBanner
         plugin={catalogPluginMetadata}
         id="config.intro"
@@ -534,6 +546,32 @@ export const CatalogManagement = ({
           </>
         }
       />
+      )}
+
+      {/* Follow-through after "Create system" (UX critic M5): the next step
+          is a health check for that system. Its Checks tab offers one. */}
+      {section === "systems" && justCreated && (
+        <Alert variant="success" className="mb-4">
+          <AlertContent>
+            <AlertTitle>{justCreated.name} created</AlertTitle>
+            <AlertDescription>
+              Next, add a health check so its status reflects reality.{" "}
+              <Link
+                to={newSystemNextStepHref({ systemId: justCreated.id })}
+                className="font-medium text-link underline-offset-2 hover:underline"
+              >
+                Add a health check
+              </Link>
+            </AlertDescription>
+          </AlertContent>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setJustCreated(undefined)}
+          >
+            Dismiss
+          </Button>
+        </Alert>
       )}
 
       {hasContent && (
@@ -568,11 +606,6 @@ export const CatalogManagement = ({
           systemEnvMap={systemEnvMap}
           onAddToEnvironment={handleAddSystemEnvironment}
           onRemoveFromEnvironment={handleRemoveSystemEnvironment}
-          onAddSystem={() => {
-            setEditingSystem(undefined);
-            setSystemEditorMode("create");
-            setIsSystemEditorOpen(true);
-          }}
           onEditSystem={(s) => {
             setEditingSystem(s);
             setSystemEditorMode("edit");

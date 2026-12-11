@@ -1,4 +1,9 @@
-import { catalogConfigureHref } from "@checkstack/catalog-common";
+import { resolveRoute } from "@checkstack/common";
+import {
+  catalogConfigureHref,
+  catalogRoutes,
+  SystemTabIds,
+} from "@checkstack/catalog-common";
 
 /**
  * What a "jump into catalog management" link should do:
@@ -48,3 +53,14 @@ export const resolveCatalogEntryActions = ({
     showCreate: canCreateSystem,
   };
 };
+
+/**
+ * Where a freshly created system lands: its Checks tab, whose empty state
+ * offers "Add a health check" pre-filled with the system (UX critic M5).
+ */
+export function newSystemNextStepHref({ systemId }: { systemId: string }): string {
+  return resolveRoute(catalogRoutes.routes.systemTab, {
+    systemId,
+    tab: SystemTabIds.checks,
+  });
+}

@@ -77,10 +77,8 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The shared DB may already contain systems from sibling specs, so the
-    // "Add your first system" empty-state CTA may be absent. Use the
-    // always-present toolbar "Add System" button instead.
-    await page.getByRole("button", { name: "Add System" }).click();
+    // The page header's "Add system" is the one create entry point.
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
