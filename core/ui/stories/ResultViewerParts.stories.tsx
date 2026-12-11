@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import type { ResultEnvelope } from "@checkstack/common";
 import {
   DiffPanel,
+  ItemErrorsPanel,
   RulesPanel,
   StageStepper,
   TimingPanel,
@@ -85,6 +86,16 @@ export const Timing: Story = {
   render: () => (
     <div className="max-w-md">
       <TimingPanel timings={result.timings!} />
+    </div>
+  ),
+};
+
+export const ItemErrors: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <ItemErrorsPanel
+        itemErrors={[{ itemId: "e1", itemLabel: "Inline script", message: "Disk almost full" }]}
+      />
     </div>
   ),
 };

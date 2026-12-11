@@ -72,3 +72,18 @@ function ownHealthBadge({
     label,
   };
 }
+
+/**
+ * Whether a system row says "No health checks" (final UX critique L6: a
+ * check-less system read "No data" with nothing to do about it). Only once
+ * the bulk counts are in, and only for a system with no check assigned.
+ */
+export function showNoChecksHint({
+  countsLoaded,
+  count,
+}: {
+  countsLoaded: boolean;
+  count: number;
+}): boolean {
+  return countsLoaded && count === 0;
+}

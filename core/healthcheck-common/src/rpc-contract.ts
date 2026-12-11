@@ -1310,7 +1310,12 @@ export const healthCheckContract = {
     )
     .output(
       z.object({
-        runs: z.array(HealthCheckRunSchema),
+        runs: z.array(
+          HealthCheckRunSchema.extend({
+            /** The check's name; absent when the check was deleted. */
+            configurationName: z.string().optional(),
+          }),
+        ),
         total: z.number(),
       }),
     ),

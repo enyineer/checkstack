@@ -61,7 +61,8 @@ The parts the viewer reads:
 | `stage` | The stage stepper (DNS, Connect, TLS, Request, Response). The failed step is marked, later steps read "not reached", and `rawError` shows in a monospace block with a copy button. |
 | `rules`, `groups`, `decidedBy` | The rules panel. Failing and erroring rules come first, grouped by All / Any / None, with expected vs actual and its type. The rule in `decidedBy` is marked "decided the verdict". Skipped rules read "skipped: field not present". |
 | `rules[].location` | An in-place highlight on the value at `path` inside section `sectionId`. Clicking the rule jumps to it. |
-| `timings` | A waterfall plus a real `<table>` of the same numbers. |
+| `itemErrors` | One line per check item that failed on its own (`{ itemId, itemLabel?, message }`), above the rules: "Inline script failed: Disk almost full". Health-check runs fill it from each item's collector error, so Test now and stored runs read the same. |
+| `timings` | One list: per phase its name, waterfall bar and duration, then the total. |
 | `sections` | One tab per section with its kind and size ("Body · JSON · 184 KB", "Headers · 12"). |
 
 Section kinds:

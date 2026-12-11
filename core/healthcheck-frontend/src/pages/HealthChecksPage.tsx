@@ -57,6 +57,7 @@ import {
   rollupByCheck,
   type HealthCheckTab,
 } from "./healthChecksIndex.logic";
+import { createHealthCheckGate } from "../create-gate";
 import { healthCheckContract } from "@checkstack/healthcheck-common";
 
 /**
@@ -146,9 +147,9 @@ const HealthChecksPageContent = ({
   const configPlaneReader = canRead || hasConfigCapability;
   const accessLoading =
     readLoading || surfaceLoading || configCapabilityLoading;
-  const { allowed: canManage } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.createConfiguration,
-  );
+  // Create: the global rule, a team creator grant, or MANAGE on a system
+  // (the editor saves through the system-gated `createAndAssign`).
+  const { allowed: canManage } = accessApi.useGateAccess(createHealthCheckGate);
   const scope = useGlobalScope();
 
   const visibleTabs = useMemo(() => {
@@ -438,7 +439,9 @@ const HealthChecksPageContent = ({
               <Tip
                 plugin={healthcheckPluginMetadata}
                 id="create"
-                gate={{ procedure: healthCheckContract.createConfiguration }}
+                // The button is already gated (createHealthCheckGate); the tip shows to
+                // anyone who may use the create surface.
+                gate={{ procedure: healthCheckContract.createAndAssign, surface: true }}
                 title="Health checks bring systems to life"
                 description={
                   <>

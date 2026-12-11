@@ -28,6 +28,14 @@ describe("RuleEditor", () => {
     expect(render({ value: [], readOnly: true })).not.toContain("Add rule");
   });
 
+  it("leaves a new number rule visibly empty, not looking like 'is 0'", () => {
+    // Regression (final UX critique M15): an empty number value showed the
+    // placeholder "0", so a fresh group read as "Status code is 0".
+    const html = render({ value: [{ id: "a", field: "statusCode", operator: "equals" }] });
+    expect(html).toContain('placeholder="number"');
+    expect(html).not.toContain('placeholder="0"');
+  });
+
   it("frames the set as All of, renders groups, and shows Degraded only when set", () => {
     const html = render({
       value: [
@@ -47,6 +55,8 @@ describe("RuleEditor", () => {
     const fresh = render({ value, sample: { values: { statusCode: 503 }, stale: false } });
     expect(fresh).toContain('data-verdict="fail"');
     expect(fresh).toContain("got 503");
+    // Regression (final UX critique L2): no space before the comma ("Fails , got 503").
+    expect(fresh).toMatch(/Fails,<\/span>/);
     expect(fresh).not.toContain("(stale)");
     expect(render({ value, sample: { values: { statusCode: 503 }, stale: true } })).toContain("(stale)");
   });

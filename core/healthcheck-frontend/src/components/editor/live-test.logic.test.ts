@@ -37,7 +37,7 @@ describe("liveTestOutcome", () => {
     expect(outcome.envelope.groups?.[0]).toMatchObject({ groupId: "g", state: "fail", itemId: "e1" });
     expect(outcome.envelope.rules?.map((rule) => rule.ruleId)).toEqual(["m1"]);
     expect(outcome.envelope.decidedBy).toEqual(["g"]);
-    expect(outcome.serverOutcome).toBe("Request completed");
+    expect(outcome.serverOutcome).toBe("Check completed");
     // The sample itself is kept.
     expect(outcome.envelope.sections).toBe(result.sections);
   });
@@ -77,7 +77,7 @@ describe("liveTestOutcome", () => {
     expect(outcome.envelope.rules).toBeUndefined();
     expect(outcome.envelope.verdict).toBe("passed");
     expect(describeLastTest({ outcome, stale: true })).toBe(
-      "Last test: the request completed (sample from before your latest changes).",
+      "Last test: the check completed (sample from before your latest changes).",
     );
   });
 
@@ -86,8 +86,8 @@ describe("liveTestOutcome", () => {
     const outcome = liveTestOutcome({ result: failed, items: [] });
     expect(outcome.envelope).toBe(failed);
     expect(outcome.ran).toBe(false);
-    expect(outcome.serverOutcome).toBe("Request failed: Connection refused");
-    expect(describeLastTest({ outcome, stale: false })).toBe("Last test: the request failed.");
+    expect(outcome.serverOutcome).toBe("Could not run: Connection refused");
+    expect(describeLastTest({ outcome, stale: false })).toBe("Last test: the check could not run.");
   });
 
   it("counts failing rules for the footer", () => {
@@ -96,5 +96,55 @@ describe("liveTestOutcome", () => {
       items: [{ entryId: "e1", label: "Request", assertions: noneOf200, assertable }],
     });
     expect(describeLastTest({ outcome, stale: false })).toBe("Last test: 1 rule fails on its sample.");
+  });
+
+  // Regression (final UX critique H1): a script that returned `success: false`
+  // (or did not compile) showed "Passed / No rules yet" in the test panel.
+  describe("a check item that could not complete", () => {
+    const scriptResult = ({ message }: { message: string }): ResultEnvelope => ({
+      verdict: "failed",
+      summary: `Check failed: ${message}`,
+      sections: [{ kind: "value", id: "s1", label: "TypeScript script", value: { success: false, message } }],
+      itemErrors: [{ itemId: "s1", itemLabel: "TypeScript script", message }],
+    });
+
+    it("fails on the script's own verdict, with its message as the why", () => {
+      const outcome = liveTestOutcome({
+        result: scriptResult({ message: "queue depth 42" }),
+        items: [{ entryId: "s1", label: "TypeScript script", assertions: [], assertable: [] }],
+      });
+      expect(outcome.envelope.verdict).toBe("failed");
+      expect(outcome.envelope.summary).toBe("queue depth 42");
+      expect(outcome.ran).toBe(true);
+      expect(outcome.serverOutcome).toBe("TypeScript script failed: queue depth 42");
+      expect(describeLastTest({ outcome, stale: false })).toBe(
+        "Last test: TypeScript script failed: queue depth 42.",
+      );
+    });
+
+    it("fails on a compile error, and does not grade its rules", () => {
+      const outcome = liveTestOutcome({
+        result: scriptResult({ message: "Unexpected }" }),
+        items: [
+          {
+            entryId: "s1",
+            label: "TypeScript script",
+            assertions: [{ id: "r", field: "success", operator: "isFalse" }],
+            assertable: [{ field: "success", label: "Success", kind: "boolean" }],
+          },
+        ],
+      });
+      expect(outcome.envelope.verdict).toBe("failed");
+      expect(outcome.envelope.summary).toBe("Unexpected }");
+      // A passing-looking rule cannot rescue an item that did not complete.
+      expect(outcome.envelope.rules).toBeUndefined();
+      expect(outcome.failing).toBe(0);
+    });
+
+    it("still fails when the item is no longer in the draft", () => {
+      const outcome = liveTestOutcome({ result: scriptResult({ message: "boom" }), items: [] });
+      expect(outcome.envelope.verdict).toBe("failed");
+      expect(outcome.failedItems.map((item) => item.label)).toEqual(["TypeScript script"]);
+    });
   });
 });

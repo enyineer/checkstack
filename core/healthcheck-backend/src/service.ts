@@ -365,6 +365,27 @@ export class HealthCheckService {
   }
 
   /**
+   * id -> name of the given configurations (one query), so a run list can
+   * name its check instead of showing an id. Unknown ids are absent.
+   */
+  async getConfigurationNames({
+    ids,
+  }: {
+    ids: ReadonlyArray<string>;
+  }): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: healthCheckConfigurations.id,
+        name: healthCheckConfigurations.name,
+      })
+      .from(healthCheckConfigurations)
+      .where(inArray(healthCheckConfigurations.id, unique));
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  /**
    * Resolve the per-environment slices a (system, config) assignment should
    * enqueue for a ONE-OFF run (the `run_now` automation). Returns the list of
    * environment ids to run, or `[null]` (a single env-less run) when the

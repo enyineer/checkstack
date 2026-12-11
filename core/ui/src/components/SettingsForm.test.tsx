@@ -113,4 +113,26 @@ describe("SettingsForm", () => {
     fireEvent.click(getByRole("button", { name: "Discard" }));
     expect(days.value).toBe("14");
   });
+
+  it("autoSave: saves a valid change at once and shows no save bar (UX critique L13)", () => {
+    const onSave = mock((_value: Record<string, unknown>) => {});
+    const { getByRole, queryByRole, container } = render(
+      <SettingsForm
+        settings={retention}
+        value={{ enabled: true, retentionDays: 14 }}
+        onSave={onSave}
+        saveLabel="Save retention"
+        autoSave
+      />,
+    );
+    expect(queryByRole("button", { name: "Save retention" })).toBeNull();
+    fireEvent.click(getByRole("switch"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ enabled: false, retentionDays: 14 });
+    // An invalid change is kept in the form and never saved.
+    const days = container.querySelector('input[type="number"]') as HTMLInputElement;
+    typeInto(days, "999");
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(queryByRole("button", { name: "Discard" })).toBeNull();
+  });
 });

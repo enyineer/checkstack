@@ -26,6 +26,11 @@ export interface SaveFooterProps {
   testToggle?: React.ReactNode;
   /** Stick this far above the bottom (the open test drawer's height). */
   bottomOffset?: string;
+  /**
+   * One row only (the open test drawer below shows the verdict): the save
+   * summary moves behind its toggle so the editor keeps its room.
+   */
+  compact?: boolean;
 }
 
 /**
@@ -48,13 +53,17 @@ export function SaveFooter({
   onJump,
   testToggle,
   bottomOffset,
+  compact = false,
 }: SaveFooterProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
   const failed = results.filter((result) => !result.ok);
   const button = saveButtonState({ mode, dirty, failedCount: failed.length, systemCount });
   return (
     <div
-      className="sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4 py-3"
+      className={cn(
+        "sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4",
+        compact ? "py-2" : "py-3",
+      )}
       style={bottomOffset ? { bottom: bottomOffset } : undefined}
     >
       {results.length > 0 && (
@@ -98,16 +107,16 @@ export function SaveFooter({
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 text-sm">
           {mode === "create" && systemCount === 0 ? (
-            <p className="text-warning">This check will not run until you assign a system.</p>
+            <p className={cn("text-warning", compact && "truncate")}>This check will not run until you assign a system.</p>
           ) : (
             !expanded && (
-              <p className="text-muted-foreground" title={summary[0]}>
+              <p className={cn("text-muted-foreground", compact && "truncate")} title={summary[0]}>
                 {shortenAtWord({ text: summary[0] ?? "", max: 110 })}
               </p>
             )
           )}
-          {verdictLine && <p className="text-xs text-muted-foreground">{verdictLine}</p>}
-          {summary.length > 1 && (
+          {verdictLine && !compact && <p className="text-xs text-muted-foreground">{verdictLine}</p>}
+          {summary.length > 1 && !compact && (
             <button
               type="button"
               className="text-xs text-muted-foreground underline underline-offset-2"

@@ -10,6 +10,7 @@ import {
 } from "@checkstack/frontend-api";
 import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope } from "@checkstack/common";
 import {
+  checkTypeLabel,
   describeHealthCheckDraft,
   describeThresholds,
   healthCheckAccess,
@@ -81,7 +82,7 @@ import { EditorSection, SectionIndex, useActiveSection } from "../components/edi
 import { SaveFooter } from "../components/editor/SaveFooter";
 import {
   DockedTestPanel,
-  TEST_DRAWER_HEIGHT,
+  useTestDrawerSize,
   TestDrawer,
   TestPanel,
   useCodeEditorFocused,
@@ -91,6 +92,7 @@ import { describeLastTest, liveTestOutcome } from "../components/editor/live-tes
 import { TypeChips } from "../components/editor/TypeChips";
 import { useEditorParts } from "../components/editor/editor-parts";
 import { WhereItRunsSection } from "../components/assignments/WhereItRunsSection";
+import { CheckStatusPanel } from "../components/CheckStatusPanel";
 import {
   buildHealthCheckTemplateProperties,
   buildTemplatePreviewContext,
@@ -270,6 +272,11 @@ const HealthCheckEditorPageContent = () => {
   });
   const { form: draft, setForm, data: savedConfig } = editor;
   const strategy = strategies.find((candidate) => candidate.id === draft.strategyId);
+  // The type's ONE display name (the chip the user picked), as the list shows it.
+  const typeLabel = checkTypeLabel({
+    strategy,
+    collectorIds: draft.collectors.map((entry) => entry.collectorId),
+  });
   const {
     collectors: availableCollectors,
     loading: collectorsLoading,
@@ -293,6 +300,11 @@ const HealthCheckEditorPageContent = () => {
   const systemName = React.useCallback(
     (id: string) => systems.find((system) => system.id === id)?.name ?? "Unnamed system",
     [systems],
+  );
+  // The SAVED assignments, named: what the status panel reports on.
+  const savedSystems = React.useMemo(
+    () => serverRows.map((row) => ({ id: row.systemId, name: systemName(row.systemId) })),
+    [serverRows, systemName],
   );
 
   // --- Page state ------------------------------------------------------------------
@@ -340,6 +352,8 @@ const HealthCheckEditorPageContent = () => {
     [],
   );
   const docked = useDockedTestPanel();
+  const drawerSize = useTestDrawerSize();
+  const drawerReserve = drawerOpen && !docked ? `${drawerSize.height}px` : undefined;
   const editorParts = useEditorParts();
 
   // A prefilled system gets its name once the systems list is in.
@@ -930,7 +944,7 @@ const HealthCheckEditorPageContent = () => {
     ? [
         ...describeHealthCheckDraft({
           name: draft.name || "Unnamed check",
-          strategyLabel: strategy?.displayName ?? draft.strategyId ?? "",
+          strategyLabel: typeLabel ?? draft.strategyId ?? "",
           intervalSeconds: draft.intervalSeconds,
           collectors: draft.collectors,
           collectorInfo: (collectorId) => {
@@ -1060,7 +1074,7 @@ const HealthCheckEditorPageContent = () => {
   return (
     <PageLayout
       title={mode === "edit" ? draft.name || "Health check" : "New health check"}
-      subtitle={strategy?.displayName ?? "Choose what to check, where it runs and when it alerts."}
+      subtitle={typeLabel ?? "Choose what to check, where it runs and when it alerts."}
       maxWidth="full"
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -1080,7 +1094,7 @@ const HealthCheckEditorPageContent = () => {
         </div>
       }
     >
-      <div className="space-y-4" style={drawerOpen && !docked ? { paddingBottom: TEST_DRAWER_HEIGHT } : undefined}>
+      <div className="space-y-4" style={drawerReserve ? { paddingBottom: drawerReserve } : undefined}>
         {isLocked && provenance && <GitOpsLockBanner provenance={provenance} />}
         {systemManagerOnly && (
           <Alert variant="info">
@@ -1148,6 +1162,14 @@ const HealthCheckEditorPageContent = () => {
           </Alert>
         )}
 
+        {mode === "edit" && routeConfigId && savedConfig && assignmentsSettled && serverRows.length > 0 && (
+          <CheckStatusPanel
+            configurationId={routeConfigId}
+            systems={savedSystems}
+            paused={savedConfig.paused}
+          />
+        )}
+
         <div className="flex gap-6">
           {typePicked && (
             <SectionIndex
@@ -1168,7 +1190,7 @@ const HealthCheckEditorPageContent = () => {
                 issueCount={issueCounts.what}
                 summary={
                   typePicked
-                    ? `${strategy?.displayName ?? draft.strategyId}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
+                    ? `${typeLabel ?? draft.strategyId}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
                     : "Choose what to check"
                 }
               >
@@ -1199,7 +1221,7 @@ const HealthCheckEditorPageContent = () => {
                 ) : (
                   <p className="text-sm">
                     <span className="text-muted-foreground">Type: </span>
-                    <span className="font-medium">{strategy?.displayName ?? draft.strategyId}</span>
+                    <span className="font-medium">{typeLabel ?? draft.strategyId}</span>
                     {strategy?.description && <span className="text-muted-foreground"> - {strategy.description}</span>}
                   </p>
                 )}
@@ -1419,7 +1441,7 @@ const HealthCheckEditorPageContent = () => {
                 onSave={() => void save()}
                 onDiscard={() => void discard()}
                 onJump={jumpTo}
-                {...(drawerOpen && !docked ? { bottomOffset: TEST_DRAWER_HEIGHT } : {})}
+                {...(drawerReserve ? { bottomOffset: drawerReserve, compact: true } : {})}
                 {...(docked
                   ? {}
                   : {
@@ -1442,7 +1464,7 @@ const HealthCheckEditorPageContent = () => {
       </div>
 
       {!docked && typePicked && (
-        <TestDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+        <TestDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} size={drawerSize}>
           {testPanel}
         </TestDrawer>
       )}

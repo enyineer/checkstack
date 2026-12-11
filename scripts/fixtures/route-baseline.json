@@ -592,6 +592,16 @@
    }
   },
   {
+   "id": "healthcheck.checkRuns",
+   "path": "/health-checks/:configId/runs",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "healthcheck.edit"
+   }
+  },
+  {
    "id": "healthcheck.healthChecks",
    "path": "/settings/health-checks",
    "legacy": [],

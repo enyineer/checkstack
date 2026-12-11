@@ -5,6 +5,8 @@
  * masked (secret values replaced), so the summary carries no secret.
  */
 
+import { collectorErrorOf } from "@checkstack/healthcheck-common";
+
 export const RUN_FAILURE_SUMMARY_MAX = 200;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,7 +47,7 @@ export function summarizeRunFailure({
     if (assertion) return truncate(`Assertion failed: ${assertion}`);
   }
   for (const collector of collectors) {
-    const error = nonEmptyString(collector._collectorError);
+    const error = nonEmptyString(collectorErrorOf(collector));
     if (error) return truncate(error);
   }
 

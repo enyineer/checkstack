@@ -9,6 +9,14 @@ import {
   chapterPromise,
 } from "@checkstack/tips-common";
 import { TourPromptView } from "./TourPromptView";
+
+/**
+ * Bottom-right on wide screens; on phones it sits under the app header
+ * instead, because the bottom is where pages keep their sticky action bars
+ * (the health-check editor's Test / Discard / Save could not be pressed under
+ * it, final UX critique M19).
+ */
+export const TOUR_PROMPT_POSITION = "fixed z-40 inset-x-4 top-16 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:right-4";
 import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
 
@@ -91,7 +99,7 @@ export function TourPrompt(): React.ReactElement | null {
 
   if (!wants || panelOpen || !claimed) return null;
   return (
-    <div className="fixed bottom-4 right-4 z-40">
+    <div className={TOUR_PROMPT_POSITION}>
       <TourPromptView
         items={items}
         onShow={({ chapterId }) => actions.open({ chapterId })}

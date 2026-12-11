@@ -18,7 +18,12 @@ import {
   type ResultVerdict,
   type RuleOutcome,
 } from "@checkstack/common";
-import { captureSectionId, collectorSectionId } from "@checkstack/healthcheck-common";
+import {
+  captureSectionId,
+  collectorSectionId,
+  gradeCheckItem,
+  type CheckItemVerdict,
+} from "@checkstack/healthcheck-common";
 import { isEvaluable } from "../rules/rule-verdict.logic";
 import { toCheckableSet } from "../rules/rule-issues.logic";
 import { isGroupInput, type AssertionItemInput } from "../rules/rule-tree.logic";
@@ -35,10 +40,16 @@ export interface LiveTestItem {
 export interface LiveTestOutcome {
   /** The result with its verdict, rules and groups from the CURRENT rules. */
   envelope: ResultEnvelope;
-  /** What the server reported about running the check ("Request completed"). */
+  /** What the server reported about running the check ("Check completed"). */
   serverOutcome: string;
   /** Whether the check itself ran; when it did not, rules do not apply. */
   ran: boolean;
+  /**
+   * Check items that could not complete (a script returned `success: false`,
+   * threw or did not compile): each fails the test with its own why, graded
+   * by the SAME `gradeCheckItem` as a real run.
+   */
+  failedItems: ReadonlyArray<{ entryId: string; label: string; message: string }>;
   /** Failing / passing top-level rules and groups. */
   failing: number;
   passing: number;
@@ -128,6 +139,11 @@ const SEVERITY_RANK: Record<ResultVerdict, number> = {
   error: 4,
 };
 
+function toResultVerdict(verdict: CheckItemVerdict): ResultVerdict {
+  if (verdict === "healthy") return "passed";
+  return verdict === "degraded" ? "degraded" : "failed";
+}
+
 /** Re-grade the last test's sample with the current rules. */
 export function liveTestOutcome({
   result,
@@ -140,8 +156,9 @@ export function liveTestOutcome({
   if (!ran) {
     return {
       envelope: result,
-      serverOutcome: `Request failed: ${result.summary}`,
+      serverOutcome: `Could not run: ${result.summary}`,
       ran,
+      failedItems: [],
       failing: 0,
       passing: 0,
     };
@@ -151,10 +168,50 @@ export function liveTestOutcome({
   const decidedBy: string[] = [];
   let verdict: ResultVerdict = "passed";
   let firstFailure: string | undefined;
+  const failedItems: Array<{ entryId: string; label: string; message: string }> = [];
+  const itemErrorOf = (entryId: string) => result.itemErrors?.find((entry) => entry.itemId === entryId)?.message;
+  // An item the server reports as failed but the draft no longer lists still
+  // failed the run that produced this sample.
+  for (const error of result.itemErrors ?? []) {
+    if (items.some((item) => item.entryId === error.itemId)) continue;
+    failedItems.push({ entryId: error.itemId, label: error.itemLabel ?? error.itemId, message: error.message });
+    verdict = "failed";
+    firstFailure ??= error.message;
+  }
   for (const item of items) {
-    const values = sampleValuesFor({ result, entryId: item.entryId });
-    if (!values) continue;
-    const set = completeItems({ assertions: item.assertions, assertable: item.assertable });
+    // The ONE item grading, shared with the run executor: an item that could
+    // not complete fails with its own why; its rules are not graded.
+    const grade = gradeCheckItem({
+      collectorError: itemErrorOf(item.entryId),
+      gradeRules: () => {
+        const values = sampleValuesFor({ result, entryId: item.entryId });
+        if (!values) return { verdict: "healthy" as const, graded: undefined };
+        const set = completeItems({ assertions: item.assertions, assertable: item.assertable });
+        const evaluation = evaluateAssertionSet({
+          set,
+          result: values,
+          describeField: (field) => {
+            const found = item.assertable.find((candidate) => candidate.field === field);
+            return found ? { label: found.label, ...(found.unit ? { unit: found.unit } : {}) } : undefined;
+          },
+        });
+        return {
+          verdict: evaluation.verdict,
+          ...(evaluation.summary ? { failureMessage: evaluation.summary } : {}),
+          graded: { set, evaluation },
+        };
+      },
+    });
+    const itemVerdict = toResultVerdict(grade.verdict);
+    if (SEVERITY_RANK[itemVerdict] > SEVERITY_RANK[verdict]) verdict = itemVerdict;
+    if (!grade.rules) {
+      const message = grade.failureMessage ?? "Could not complete";
+      failedItems.push({ entryId: item.entryId, label: item.label, message });
+      firstFailure ??= message;
+      continue;
+    }
+    if (!grade.rules.graded) continue;
+    const { set, evaluation } = grade.rules.graded;
     const sourceById = new Map<string, SourceRule>();
     for (const entry of set) {
       if (!isAssertionGroup(entry)) {
@@ -166,22 +223,11 @@ export function liveTestOutcome({
         sourceById.set(id, { ...(match ? { match } : {}), ...(index === undefined ? {} : { index }) });
       }
     }
-    const evaluation = evaluateAssertionSet({
-      set,
-      result: values,
-      describeField: (field) => {
-        const found = item.assertable.find((candidate) => candidate.field === field);
-        return found ? { label: found.label, ...(found.unit ? { unit: found.unit } : {}) } : undefined;
-      },
-    });
     for (const outcome of evaluation.rules) {
       rules.push(toRuleOutcome({ outcome, source: sourceById.get(outcome.ruleId), result, item }));
     }
     for (const group of evaluation.groups) groups.push({ ...group, itemId: item.entryId });
     decidedBy.push(...evaluation.decidedBy);
-    const itemVerdict: ResultVerdict =
-      evaluation.verdict === "healthy" ? "passed" : evaluation.verdict === "degraded" ? "degraded" : "failed";
-    if (SEVERITY_RANK[itemVerdict] > SEVERITY_RANK[verdict]) verdict = itemVerdict;
     if (!firstFailure && evaluation.summary) firstFailure = evaluation.summary;
   }
   // Count top-level items (a group counts once, by its own verdict).
@@ -193,13 +239,16 @@ export function liveTestOutcome({
     envelope: {
       ...rest,
       verdict,
-      summary: firstFailure ?? (rules.length > 0 ? "All rules pass on this sample" : "No rules yet"),
+      summary:
+        firstFailure ?? (rules.length > 0 ? "All rules pass on this sample" : "Completed. No rules yet: pick a value to add one."),
       ...(rules.length > 0 ? { rules } : {}),
       ...(groups.length > 0 ? { groups } : {}),
       ...(decidedBy.length > 0 ? { decidedBy } : {}),
     },
-    serverOutcome: "Request completed",
+    serverOutcome:
+      failedItems.length > 0 ? `${failedItems[0]!.label} failed: ${failedItems[0]!.message}` : "Check completed",
     ran,
+    failedItems,
     failing,
     passing,
   };
@@ -208,10 +257,12 @@ export function liveTestOutcome({
 /** The footer line about the last test ("Last test: 1 rule fails on its sample."). */
 export function describeLastTest({ outcome, stale }: { outcome: LiveTestOutcome; stale: boolean }): string {
   const tail = stale ? " (sample from before your latest changes)" : "";
-  if (!outcome.ran) return `Last test: the request failed${tail}.`;
+  if (!outcome.ran) return `Last test: the check could not run${tail}.`;
+  const failedItem = outcome.failedItems[0];
+  if (failedItem) return `Last test: ${failedItem.label} failed: ${failedItem.message}${tail}.`;
   if (outcome.failing > 0) {
     return `Last test: ${outcome.failing} rule${outcome.failing === 1 ? "" : "s"} fail${outcome.failing === 1 ? "s" : ""} on its sample${tail}.`;
   }
   if (outcome.passing > 0) return `Last test: every rule passes on its sample${tail}.`;
-  return `Last test: the request completed${tail}.`;
+  return `Last test: the check completed${tail}.`;
 }

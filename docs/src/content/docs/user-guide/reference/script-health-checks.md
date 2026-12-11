@@ -331,9 +331,11 @@ shell editor extends its list with the event-injected vars (`EVENT_ID`,
 once, script included, with the real context of the system and environment
 you pick under **Test as**. It shows:
 
-- **Request completed** when the script ran (a non-zero shell exit code is
-  a completed run), or **Request failed** with the reason when it could not
-  complete (crash or timeout);
+- **Check completed** when the script ran (a non-zero shell exit code is
+  a completed run), **Inline script failed: `<message>`** when an inline
+  script returned `success: false`, threw or did not compile (the run is
+  failed, as a real run records it), or **Could not run** with the reason
+  when it could not complete (crash or timeout);
 - the fields a real run records (`exitCode`, `success`, `message`, `value`,
   `executionTimeMs`, `timedOut`), graded by your current rules;
 - stdout and stderr as separate sections, and the duration.

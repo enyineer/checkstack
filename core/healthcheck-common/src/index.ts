@@ -9,6 +9,8 @@ export * from "./platform-defaults";
 export * from "./notification-defaults-settings";
 export * from "./settings";
 export * from "./zod-health-result";
+export * from "./check-item-grade";
+export * from "./check-type-label";
 export * from "./run-envelope";
 export * from "./result-viewers";
 export * from "./strategy-category";

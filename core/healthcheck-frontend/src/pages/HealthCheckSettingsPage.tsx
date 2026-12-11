@@ -1,5 +1,12 @@
-import { SettingsForm, SettingsPageLayout, SettingsSection } from "@checkstack/ui";
-import { usePluginClient, useSettingsSectionShown } from "@checkstack/frontend-api";
+import {
+  SettingsForm,
+  SettingsPageLayout,
+  SettingsSection,
+} from "@checkstack/ui";
+import {
+  usePluginClient,
+  useSettingsSectionShown,
+} from "@checkstack/frontend-api";
 import {
   builtInHealthCheckDefaults,
   notificationDefaultsSettings,
@@ -13,7 +20,9 @@ import { HealthCheckApi } from "../api";
  * the notification defaults (same audience), because the editor refers to them.
  */
 export function HealthCheckSettingsPage() {
-  const showNotificationDefaults = useSettingsSectionShown("notification-defaults");
+  const showNotificationDefaults = useSettingsSectionShown(
+    "notification-defaults",
+  );
   return (
     <SettingsPageLayout title="Health checks">
       {showNotificationDefaults && <NotificationDefaultsSection />}
@@ -25,14 +34,14 @@ export function HealthCheckSettingsPage() {
 function NotificationDefaultsSection() {
   const client = usePluginClient(HealthCheckApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = client.getPlatformNotificationDefaults.useGatedQuery(
-    undefined,
-    { gcTime: 0 },
-  );
+  const { data: fetched } =
+    client.getPlatformNotificationDefaults.useGatedQuery(undefined, {
+      gcTime: 0,
+    });
   const save = client.setPlatformNotificationDefaults.useGatedMutation({
     toast: {
-      ok: "Notification defaults saved",
-      fail: "Failed to save notification defaults",
+      ok: "Notification default saved",
+      fail: "Failed to save the notification default",
     },
   });
   return (
@@ -42,12 +51,15 @@ function NotificationDefaultsSection() {
       description="Every check uses these unless it sets its own. A check or system with its own settings is unaffected."
     >
       {save.allowed && (
+        // One switch: it saves on change, no separate "Save defaults" step
+        // (final UX critique L13). Label and help come from the schema.
         <SettingsForm
           settings={notificationDefaultsSettings}
           value={fetched}
           onSave={(value) => save.mutate(value)}
           saving={save.isPending}
-          saveLabel="Save defaults"
+          saveLabel="Save"
+          autoSave
         />
       )}
     </SettingsSection>
@@ -68,11 +80,18 @@ function BuiltInDefaultsSection() {
     >
       <dl className="divide-y divide-border">
         {builtInHealthCheckDefaults().map((line) => (
-          <div key={line.id} className="grid gap-1 px-4 py-3 sm:grid-cols-[12rem_1fr]">
-            <dt className="text-sm font-medium text-foreground">{line.label}</dt>
+          <div
+            key={line.id}
+            className="grid gap-1 px-4 py-3 sm:grid-cols-[12rem_1fr]"
+          >
+            <dt className="text-sm font-medium text-foreground">
+              {line.label}
+            </dt>
             <dd className="space-y-0.5">
               <p className="text-sm text-foreground">{line.value}</p>
-              <p className="text-xs text-muted-foreground">{line.whereToChange}</p>
+              <p className="text-xs text-muted-foreground">
+                {line.whereToChange}
+              </p>
             </dd>
           </div>
         ))}

@@ -5,6 +5,8 @@ import {
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  COLLECTOR_ERROR_KEY,
+  gradeCheckItem,
   stripEphemeralFields,
   type CollectorConfigEntry,
 } from "@checkstack/healthcheck-common";
@@ -101,9 +103,27 @@ export function buildCoreCollectionHooks({
     },
     mapResult: ({ entry, registered, collectorResult }) => {
       const collectorError = collectorResult.error;
-      // A collector `error` is a TRANSPORT failure (the probe could not
-      // complete): unhealthy, rules are not evaluated.
-      if (collectorError || !collectorResult.result) {
+      // The ONE item grading (shared with satellite ingest and Test now): a
+      // collector `error` means the probe could not complete - unhealthy,
+      // rules are not evaluated.
+      const grade = gradeCheckItem({
+        collectorError: collectorError || undefined,
+        hasResult: Boolean(collectorResult.result),
+        gradeRules: () => {
+          // The registry erases each collector's TResult generic; a
+          // collector's result is its `result.schema` object, never a
+          // primitive. Rules and capture read it field by field.
+          return postProcessCollectorResult({
+            entry,
+            registered,
+            result: collectorResult.result as Record<string, unknown>,
+            // Filled by `resolveSecretEnv` / `prepareCollectorConfig` (and the
+            // caller's strategy inflation) BEFORE the collector ran.
+            secretValues,
+          });
+        },
+      });
+      if (!grade.rules) {
         const partial = collectorResult.result
           ? stripEphemeralFields(
               collectorResult.result as Record<string, unknown>,
@@ -113,29 +133,19 @@ export function buildCoreCollectionHooks({
         return {
           storageKey: entry.id,
           success: false,
-          verdict: "unhealthy",
-          error: collectorError ?? "Collector returned no result",
+          verdict: grade.verdict,
+          error: grade.failureMessage,
           storedResult: {
             ...partial,
             _collectorId: entry.collectorId,
-            _collectorError: collectorError,
+            [COLLECTOR_ERROR_KEY]: collectorError,
             _transport: describeTransportFailure(
-              new Error(collectorError ?? "no result"),
+              new Error(grade.failureMessage ?? "no result"),
             ),
           },
         };
       }
-      // The registry erases each collector's TResult generic; a collector's
-      // result is its `result.schema` object, never a primitive. Rules and
-      // capture read it field by field.
-      const processed = postProcessCollectorResult({
-        entry,
-        registered,
-        result: collectorResult.result as Record<string, unknown>,
-        // Filled by `resolveSecretEnv` / `prepareCollectorConfig` (and the
-        // caller's strategy inflation) BEFORE the collector ran.
-        secretValues,
-      });
+      const processed = grade.rules;
       if (processed.failureMessage) {
         logger.debug(
           `Collector ${entry.id} rules failed (${processed.verdict}): ${processed.failureMessage}`,
@@ -143,8 +153,8 @@ export function buildCoreCollectionHooks({
       }
       return {
         storageKey: entry.id,
-        success: processed.verdict === "healthy",
-        verdict: processed.verdict,
+        success: grade.verdict === "healthy",
+        verdict: grade.verdict,
         error: processed.failureMessage,
         storedResult: processed.stored,
       };
@@ -160,7 +170,7 @@ export function buildCoreCollectionHooks({
         storedResult: {
           _collectorId: entry.collectorId,
           _assertionFailed: undefined,
-          _collectorError: errorStr,
+          [COLLECTOR_ERROR_KEY]: errorStr,
           _transport: describeTransportFailure(error),
         },
       };

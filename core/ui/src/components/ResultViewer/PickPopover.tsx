@@ -105,6 +105,10 @@ export function PickableValue({
       </PopoverAnchor>
       <PopoverContent
         align="start"
+        // Values near the bottom of a docked or drawer test panel must flip
+        // up instead of opening below the screen edge with "Add rule" cut off.
+        avoidCollisions
+        collisionPadding={12}
         className="w-72 p-3 font-sans"
         aria-label="Add a rule for this value"
         onOpenAutoFocus={(event) => {

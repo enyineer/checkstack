@@ -96,7 +96,7 @@ function describeValue({
     case "notifications": {
       return row.notificationPolicy
         ? row.notificationPolicy.suppressDeEscalations
-          ? "Suppress de-escalations"
+          ? "Only when worse or recovered"
           : "Notify on every change"
         : "Platform defaults";
     }

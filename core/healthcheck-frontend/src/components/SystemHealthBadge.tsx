@@ -7,7 +7,11 @@ import {
 import { HealthCheckApi } from "../api";
 import { StatusBadge } from "@checkstack/ui";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
-import { resolveHealthBadge } from "./systemHealthBadge.logic";
+import { Link } from "react-router";
+import { resolveRoute } from "@checkstack/common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
+import { resolveHealthBadge, showNoChecksHint } from "./systemHealthBadge.logic";
+import { useCatalogSystemHealthCheckDataOptional } from "./CatalogSystemHealthCheckDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
 
@@ -44,6 +48,9 @@ export const SystemHealthBadge: React.FC<Props> = ({
   );
 
   const health = providerData?.health ?? healthData;
+  // On the catalog lists (inside the bulk health-check data boundary) a
+  // system without a check says so, with the way to add one.
+  const checkData = useCatalogSystemHealthCheckDataOptional();
 
   // The badge flags PROBLEM states only (`degraded` / `unhealthy`). `healthy`
   // and `unknown` (unmeasured: no checks, or none have run yet) produce no
@@ -54,6 +61,29 @@ export const SystemHealthBadge: React.FC<Props> = ({
     overrideReason: health?.override?.reason,
     resolvedStatus,
   });
+  if (
+    !badge &&
+    system &&
+    checkData &&
+    showNoChecksHint({ countsLoaded: checkData.countsLoaded, count: checkData.getCount(system.id) })
+  ) {
+    const canAdd = checkData.canManageCapability && checkData.canManageSystem(system.id);
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+        No health checks
+        {canAdd && (
+          <Link
+            className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
+            to={`${resolveRoute(healthcheckRoutes.routes.create, {})}?systemId=${encodeURIComponent(system.id)}`}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`Add a health check to ${system.name}`}
+          >
+            Add check
+          </Link>
+        )}
+      </span>
+    );
+  }
   if (!badge) return <></>;
 
   return (

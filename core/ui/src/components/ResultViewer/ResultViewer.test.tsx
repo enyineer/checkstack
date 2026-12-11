@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { act, fireEvent, render } from "@testing-library/react";
 import type { ResultEnvelope } from "@checkstack/common";
 import { ResultViewer } from "./ResultViewer";
-import { ResultVerdictLine } from "./Panels";
+import { ResultVerdictLine, TimingPanel } from "./Panels";
 import { ResultValue } from "./ResultValue";
 
 // happy-dom has no layout; give scroll containers a size so the virtualizer
@@ -331,5 +331,48 @@ describe("ResultValue with an empty value", () => {
     expect(queryByRole("tree")).toBeNull();
     const group = getByRole("group", { name: "Stored rules" });
     expect(group.textContent).toContain("Empty list");
+  });
+});
+
+// Regression (final UX critique L11): the timing showed bars and then a table
+// of the same numbers.
+describe("TimingPanel", () => {
+  it("shows each phase once, with its bar and duration, and the total", () => {
+    const { container, getAllByText, getByText } = render(
+      <TimingPanel
+        timings={{
+          phases: [
+            { id: "dns", label: "DNS", ms: 1 },
+            { id: "connect", label: "Connect", ms: 10 },
+          ],
+        }}
+      />,
+    );
+    expect(container.querySelector("table")).toBeNull();
+    expect(getAllByText("DNS")).toHaveLength(1);
+    expect(getAllByText("Connect")).toHaveLength(1);
+    expect(getByText("Total")).toBeTruthy();
+    expect(container.querySelectorAll("li")).toHaveLength(2);
+  });
+});
+
+// The run detail's value tiles (which repeated every field) are gone, so the
+// viewer itself names each check item that could not run (final UX critique
+// L11 / H1).
+describe("item errors", () => {
+  it("names each check item that could not run, with its own why", () => {
+    const { getByText, getByLabelText } = render(
+      <ResultViewer
+        result={{
+          verdict: "failed",
+          summary: "Script failed",
+          sections: [],
+          itemErrors: [{ itemId: "e1", itemLabel: "Inline script", message: "Disk almost full" }],
+        }}
+      />,
+    );
+    expect(getByLabelText("Check items that failed")).toBeTruthy();
+    expect(getByText("Inline script failed:")).toBeTruthy();
+    expect(getByText("Disk almost full")).toBeTruthy();
   });
 });

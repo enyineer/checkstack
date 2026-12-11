@@ -5,6 +5,7 @@ import {
   useApi,
   usePluginClient,
   ExtensionSlot,
+  useBreadcrumbLabel,
 } from "@checkstack/frontend-api";
 import {
   healthcheckRoutes,
@@ -16,7 +17,9 @@ import {
   healthCheckTarget,
 } from "@checkstack/healthcheck-common";
 import {
+  CatalogApi,
   catalogResourceTypes,
+  catalogRoutes,
   catalogSystemTarget,
 } from "@checkstack/catalog-common";
 import { followRef } from "@checkstack/notification-common";
@@ -76,6 +79,7 @@ import {
   shouldQueryAggregates,
 } from "../components/runHistoryRows.logic";
 import { getAdjacentRun } from "../components/runHistorySelection.logic";
+import { runHistoryHeading } from "../components/run-subjects.logic";
 
 const HealthCheckHistoryDetailPageContent = () => {
   const { systemId, configurationId, runId } = useParams<{
@@ -87,6 +91,7 @@ const HealthCheckHistoryDetailPageContent = () => {
   const navigate = useNavigate();
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const satelliteClient = usePluginClient(SatelliteApi);
+  const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const isMobile = useIsMobile();
   // Capability-aware: a team-scoped manager of a health check OR of a system
@@ -170,6 +175,18 @@ const HealthCheckHistoryDetailPageContent = () => {
 
   // Sync total from response
   usePaginationSync(pagination, data?.total);
+
+  // Names, never ids, in the heading and the breadcrumbs (final UX critique
+  // H2). The check name also comes with every run, so a system manager who
+  // cannot list checks still reads it.
+  const { data: system } = catalogClient.getSystem.useQuery(
+    { systemId: systemId ?? "" },
+    { enabled: !!systemId },
+  );
+  const checkName = configuration?.name ?? data?.runs[0]?.configurationName;
+  const heading = runHistoryHeading({ checkName, systemName: system?.name });
+  useBreadcrumbLabel({ routeId: catalogRoutes.routes.systemDetail.id, label: system?.name });
+  useBreadcrumbLabel({ routeId: healthcheckRoutes.routes.historyDetail.id, label: checkName });
 
   const pageRuns = useMemo(
     () => (data?.runs ?? []) as HealthCheckRunDetailed[],
@@ -330,11 +347,8 @@ const HealthCheckHistoryDetailPageContent = () => {
 
   return (
     <PageLayout
-      title="Health check run history"
-      subtitle={`System: ${systemId} • Configuration: ${configurationId?.slice(
-        0,
-        8,
-      )}...`}
+      title={heading.title}
+      subtitle={heading.subtitle}
       loading={accessLoading}
       allowed={canManage}
       actions={
@@ -343,13 +357,19 @@ const HealthCheckHistoryDetailPageContent = () => {
             <FollowButton
               target={healthCheckTarget}
               resourceKey={configurationId}
-              label={configuration?.name ?? configurationId}
+              label={checkName ?? "This health check"}
               parents={followParents}
             />
           )}
-          <BackLink onClick={() => navigate(resolveRoute(healthcheckRoutes.routes.history))}>
-            Back to All History
-          </BackLink>
+          {configurationId && (
+            <BackLink
+              onClick={() =>
+                navigate(resolveRoute(healthcheckRoutes.routes.edit, { configId: configurationId }))
+              }
+            >
+              Back to the health check
+            </BackLink>
+          )}
         </div>
       }
     >

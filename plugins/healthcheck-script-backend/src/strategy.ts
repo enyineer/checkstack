@@ -22,6 +22,7 @@ import {
   healthResultNumber,
   healthResultString,
   healthResultSchema,
+  COLLECTOR_ERROR_KEY,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
@@ -151,7 +152,7 @@ const runTransportMetadataSchema = z.object({
     .record(
       z.string(),
       z.object({
-        _collectorError: z.string().nullish(),
+        [COLLECTOR_ERROR_KEY]: z.string().nullish(),
         timedOut: z.boolean().optional(),
       }),
     )
@@ -184,7 +185,7 @@ function classifyRunTransport(metadata: unknown): RunTransportOutcome {
   let hasError = isNonEmptyError(parsed.data.error);
   let hasTimeout = false;
   for (const entry of Object.values(parsed.data.collectors ?? {})) {
-    if (isNonEmptyError(entry._collectorError)) hasError = true;
+    if (isNonEmptyError(entry[COLLECTOR_ERROR_KEY])) hasError = true;
     if (entry.timedOut === true) hasTimeout = true;
   }
 

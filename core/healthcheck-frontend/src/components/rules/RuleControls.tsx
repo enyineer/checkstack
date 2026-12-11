@@ -103,7 +103,7 @@ export function RuleValueInput({
             onChange={(event) => onChange(valueFromInputText({ text: event.target.value, kind }))}
             onBlur={a11y.onBlur}
             disabled={a11y.disabled}
-            placeholder={kind === "pattern" ? "pattern, e.g. ^ok" : numeric ? "0" : "value"}
+            placeholder={kind === "pattern" ? "pattern, e.g. ^ok" : numeric ? "number" : "value"}
             aria-label={label}
             aria-invalid={a11y.invalid || undefined}
             aria-describedby={a11y.describedBy}
@@ -257,8 +257,12 @@ export function VerdictChip({
       data-verdict={verdict.state}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden />
-      <span className="font-medium">{verdict.label}</span>
-      {verdict.detail && <span className="truncate text-muted-foreground">, {verdict.detail}</span>}
+      {/* The comma belongs to the word: the flex gap would put a space before it ("Passes , got 200"). */}
+      <span className="font-medium">
+        {verdict.label}
+        {verdict.detail ? "," : ""}
+      </span>
+      {verdict.detail && <span className="truncate text-muted-foreground">{verdict.detail}</span>}
       {stale && <span className="text-muted-foreground">(stale)</span>}
     </span>
   );

@@ -32,6 +32,7 @@ import {
   listTeamManageableConfigurationIds,
   resolveHistoryScope,
 } from "./history-access";
+import { withConfigurationNames } from "./run-names";
 import {
   canReadConfigurationScope,
   canManageConfigurationByTeam,
@@ -794,16 +795,25 @@ export const createHealthCheckRouter = (opts: {
               "Run history requires health check manage access (globally, or via a team grant on a configuration or system)",
           });
         }
-        if (scope.kind === "all") {
-          return service.getDetailedHistory(input);
-        }
-        return service.getDetailedHistory({
-          ...input,
-          teamScope: {
-            configurationIds: scope.configurationIds,
-            systemIds: scope.systemIds,
-          },
+        const page = await service.getDetailedHistory(
+          scope.kind === "all"
+            ? input
+            : {
+                ...input,
+                teamScope: {
+                  configurationIds: scope.configurationIds,
+                  systemIds: scope.systemIds,
+                },
+              },
+        );
+        // Name each run's check, so the run list never shows a raw id.
+        const names = await service.getConfigurationNames({
+          ids: page.runs.map((run) => run.configurationId),
         });
+        return {
+          ...page,
+          runs: withConfigurationNames({ runs: page.runs, names }),
+        };
       },
     ),
 

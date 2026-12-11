@@ -331,57 +331,70 @@ export function RulesPanel({
   );
 }
 
-/** Waterfall bars plus a real table of the same numbers. */
+/**
+ * The check items that could not run, each with its own why (a script that
+ * returned `success: false`, a refused connection). Shown above the rules,
+ * which were not graded for those items.
+ */
+export function ItemErrorsPanel({ itemErrors }: { itemErrors: NonNullable<ResultEnvelope["itemErrors"]> }) {
+  return (
+    <section aria-label="Check items that failed" className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-1">
+        {itemErrors.map((item) => (
+          <li
+            key={item.itemId}
+            className="flex items-start gap-2 rounded border border-status-down/40 bg-card px-2 py-1.5 text-xs"
+          >
+            <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text" aria-hidden />
+            <span className="min-w-0 break-words">
+              <span className="font-medium text-foreground">{item.itemLabel ?? item.itemId} failed: </span>
+              <span className="text-muted-foreground">{item.message}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * One timing block: per phase its name, waterfall bar and duration, then the
+ * total. (It used to draw the bars and then a table of the same numbers,
+ * final UX critique L11.) A real list, so the numbers stay readable without
+ * the bars.
+ */
 export function TimingPanel({ timings }: { timings: ResultTimings }) {
   const total =
     timings.totalMs ?? timings.phases.reduce((sum, phase) => sum + phase.ms, 0);
   let offset = 0;
   return (
-    <section aria-label="Timing" className="flex flex-col gap-2">
-      <div aria-hidden className="flex flex-col gap-1">
+    <section aria-label="Timing" className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-1" aria-label="Timing by phase">
         {timings.phases.map((phase) => {
           const left = total > 0 ? (offset / total) * 100 : 0;
           const width = total > 0 ? Math.max((phase.ms / total) * 100, 0.5) : 0;
           offset += phase.ms;
           return (
-            <div key={phase.id} className="flex items-center gap-2 text-xs">
+            <li key={phase.id} className="flex items-center gap-2 text-xs">
               <span className="w-20 shrink-0 text-muted-foreground">{phase.label}</span>
-              <div className="relative h-2 flex-1 rounded-sm bg-surface-inset">
+              <div aria-hidden className="relative h-2 min-w-0 flex-1 rounded-sm bg-surface-inset">
                 <div
                   className={cn("absolute h-2 rounded-sm bg-status-info", phase.estimated && "opacity-60")}
                   style={{ left: `${left}%`, width: `${width}%` }}
                 />
               </div>
-            </div>
+              <span className="w-24 shrink-0 text-right font-mono text-foreground">
+                {measuredDuration(phase.ms)}
+                {phase.estimated && <span className="font-sans text-muted-foreground"> (est.)</span>}
+              </span>
+            </li>
           );
         })}
-      </div>
-      <TableScroller label="Timing by phase">
-      <table className="w-full text-left text-xs">
-        <caption className="sr-only">Timing by phase</caption>
-        <thead className="text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-0.5 font-medium">Phase</th>
-            <th scope="col" className="py-0.5 text-right font-medium">Duration</th>
-          </tr>
-        </thead>
-        <tbody>
-          {timings.phases.map((phase) => (
-            <tr key={phase.id} className="border-t border-border">
-              <th scope="row" className="py-0.5 font-normal text-foreground">
-                {phase.label}
-                {phase.estimated && <span className="text-muted-foreground"> (estimated)</span>}
-              </th>
-              <td className="py-0.5 text-right font-mono text-foreground">{measuredDuration(phase.ms)}</td>
-            </tr>
-          ))}
-          <tr className="border-t border-border">
-            <th scope="row" className="py-0.5 font-medium text-foreground">Total</th>
-            <td className="py-0.5 text-right font-mono font-medium text-foreground">{measuredDuration(total)}</td>
-          </tr>
-        </tbody>
-      </table>
-      </TableScroller>
+      </ul>
+      <p className="flex items-center justify-end gap-2 border-t border-border pt-1 text-xs">
+        <span className="font-medium text-foreground">Total</span>
+        <span className="w-24 text-right font-mono font-medium text-foreground">{measuredDuration(total)}</span>
+      </p>
     </section>
   );
 }

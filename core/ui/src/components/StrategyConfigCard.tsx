@@ -247,6 +247,7 @@ export function StrategyConfigCard({
           <div className="flex items-center gap-2">
             {useToggleSwitch ? (
               <Toggle
+aria-label={`Enable ${strategy.displayName}`}
                 checked={localEnabled}
                 disabled={isToggleDisabled}
                 onCheckedChange={(checked) => void handleToggle(checked)}

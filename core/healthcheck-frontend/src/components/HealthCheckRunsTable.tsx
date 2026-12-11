@@ -11,9 +11,14 @@ import {
   cn,
 } from "@checkstack/ui";
 import { formatDistanceToNow, format } from "date-fns";
+import { Link } from "react-router";
 import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
+import { resolveRoute } from "@checkstack/common";
+import { catalogRoutes } from "@checkstack/catalog-common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { HealthStatusPill } from "./HealthStatusPill";
 import { decidingRuleText } from "./run-viewer.logic";
+import { runSubjectLabels } from "./run-subjects.logic";
 import {
   statusToLabel,
   statusToKind,
@@ -91,6 +96,8 @@ export const RunSourceChip: React.FC<{
 export interface HealthCheckRunDetailed {
   id: string;
   configurationId: string;
+  /** The check's name (`getDetailedHistory` names it); absent when deleted. */
+  configurationName?: string;
   systemId: string;
   status: "healthy" | "unhealthy" | "degraded";
   /**
@@ -133,8 +140,16 @@ export interface HealthCheckRunsTableProps {
    * environments exist".
    */
   environmentLabels: EnvironmentLabel[];
-  /** Show System ID and Configuration ID columns with link to detail page */
-  showFilterColumns?: boolean;
+  /**
+   * Show what each run belongs to: the System column (named from
+   * `systemNames`) and, unless `showCheck` is false, the Health check column.
+   * Names only, never ids (final UX critique H2).
+   */
+  subjects?: {
+    systemNames: ReadonlyMap<string, string>;
+    /** False on a page about ONE check, where every row has the same check. */
+    showCheck?: boolean;
+  };
   /** Number of columns for the expanded result row */
   colSpan?: number;
   /**
@@ -180,7 +195,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   loading,
   emptyMessage = "No health check runs found.",
   environmentLabels,
-  showFilterColumns = false,
+  subjects,
   onRowSelect,
   selectedRunId,
   pagination,
@@ -205,24 +220,57 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   // The runs are server-paginated (sortOrder: "desc"), so no column carries a
   // `sortValue` - a client-side sort would only reorder the visible page. The
   // table stays in the order the API returned.
-  const idColumns: DataTableColumn<HealthCheckRunDetailed>[] = showFilterColumns
+  const showCheck = subjects?.showCheck !== false;
+  const subjectColumns: DataTableColumn<HealthCheckRunDetailed>[] = subjects
     ? [
+        ...(showCheck
+          ? [
+              {
+                id: "check",
+                header: "Health check",
+                cellClassName: "max-w-[16rem] truncate text-sm",
+                cell: (run: HealthCheckRunDetailed) => {
+                  const { check } = runSubjectLabels({ run, systemNames: subjects.systemNames });
+                  return run.configurationName ? (
+                    <Link
+                      to={resolveRoute(healthcheckRoutes.routes.edit, { configId: run.configurationId })}
+                      className="font-medium hover:underline"
+                      onClick={(event) => event.stopPropagation()}
+                      title={check}
+                    >
+                      {check}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">{check}</span>
+                  );
+                },
+              },
+            ]
+          : []),
         {
-          id: "systemId",
-          header: "System ID",
-          cellClassName: "font-mono text-xs",
-          cell: (run) => run.systemId,
-        },
-        {
-          id: "configurationId",
-          header: "Configuration ID",
-          cellClassName: "font-mono text-xs",
-          cell: (run) => `${run.configurationId.slice(0, 8)}...`,
+          id: "system",
+          header: "System",
+          cellClassName: "max-w-[14rem] truncate text-sm",
+          cell: (run: HealthCheckRunDetailed) => {
+            const { system } = runSubjectLabels({ run, systemNames: subjects.systemNames });
+            return subjects.systemNames.has(run.systemId) ? (
+              <Link
+                to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: run.systemId })}
+                className="hover:underline"
+                onClick={(event) => event.stopPropagation()}
+                title={system}
+              >
+                {system}
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">{system}</span>
+            );
+          },
         },
       ]
     : [];
 
-  const linkColumn: DataTableColumn<HealthCheckRunDetailed>[] = showFilterColumns
+  const linkColumn: DataTableColumn<HealthCheckRunDetailed>[] = subjects
     ? [
         {
           id: "link",
@@ -268,7 +316,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
         );
       },
     },
-    ...idColumns,
+    ...subjectColumns,
     // The rule (or transport error) that decided a non-passing run, when the
     // list carries results (the manager Runs tab); blank for passing runs.
     ...(runs.some((run) => run.result !== undefined)
@@ -396,9 +444,19 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
                   <RunTimestamp timestamp={run.timestamp} align="end" />
                 </span>
               </div>
-              {showFilterColumns && (
-                <div className="mt-2 break-all pl-2 font-mono text-xs text-muted-foreground">
-                  {run.systemId} / {run.configurationId.slice(0, 8)}...
+              {subjects && (
+                <div className="mt-2 truncate pl-2 text-sm">
+                  {(() => {
+                    const labels = runSubjectLabels({ run, systemNames: subjects.systemNames });
+                    return showCheck ? (
+                      <>
+                        <span className="font-medium">{labels.check}</span>
+                        <span className="text-muted-foreground"> on {labels.system}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">{labels.system}</span>
+                    );
+                  })()}
                 </div>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-2">

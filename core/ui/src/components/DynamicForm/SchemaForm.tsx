@@ -9,11 +9,16 @@ import { FormBody, fieldDomId, type SharedFieldProps } from "./FormBody";
 import { useFormOptionsResolvers } from "./FormHost";
 import { layoutForm } from "./formLayout.logic";
 import { extractDefaults } from "./utils";
-import { omitKeepExistingSecrets, type FieldErrorMap } from "./validation.logic";
+import {
+  omitKeepExistingSecrets,
+  type FieldErrorMap,
+} from "./validation.logic";
 import { validateWithZod, visibleProblems } from "./schemaValidation.logic";
 import { errorSummary, isDirty, mergeProblems } from "./schemaForm.logic";
 
-export interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps {
+export interface SchemaFormProps<
+  S extends z.ZodObject,
+> extends SharedFieldProps {
   /** The form, declared once with `defineForm` in the owning `*-common`. */
   form: FormDefinition<S>;
   value: Record<string, unknown>;
@@ -36,8 +41,11 @@ export interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps
   serverErrors?: FieldErrorMap;
   /** Secret fields stored on the server: blank keeps the stored secret. */
   keepExistingSecretFields?: string[];
-  /** `sticky` keeps the save bar at the bottom of the scroll area (default). */
-  saveBar?: "sticky" | "static";
+  /**
+   * `sticky` keeps the save bar at the bottom of the scroll area (default);
+   * `none` renders no save bar (the caller saves on change).
+   */
+  saveBar?: "sticky" | "static" | "none";
   /** Prefix of field DOM ids. Set it when a page shows two forms. */
   idPrefix?: string;
   /**
@@ -81,12 +89,17 @@ export function SchemaForm<S extends z.ZodObject>({
   optionsResolvers,
   ...shared
 }: SchemaFormProps<S>): React.ReactElement {
-  const jsonSchema = React.useMemo(() => form.toJsonSchema() as JsonSchema, [form]);
+  const jsonSchema = React.useMemo(
+    () => form.toJsonSchema() as JsonSchema,
+    [form],
+  );
   const resolvers = useFormOptionsResolvers(optionsResolvers);
   const [submitted, setSubmitted] = React.useState(false);
   const [submittingOwn, setSubmitting] = React.useState(false);
   const submitting = submittingOwn || saving;
-  const [blurred, setBlurred] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [blurred, setBlurred] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const summaryRef = React.useRef<HTMLDivElement>(null);
   const [baseline] = React.useState(() => initialValue ?? value);
   // Defaults the form fills in are not changes.
@@ -132,12 +145,17 @@ export function SchemaForm<S extends z.ZodObject>({
     ...visibleProblems({ problems, submitted, blurred }),
     ...serverErrors,
   };
-  const fieldOrder = layoutForm({ schema: jsonSchema, values: value }).flatMap((section) => [
-    ...section.fields.map((field) => field.key),
-    ...section.advanced.map((field) => field.key),
-  ]);
+  const fieldOrder = layoutForm({ schema: jsonSchema, values: value }).flatMap(
+    (section) => [
+      ...section.fields.map((field) => field.key),
+      ...section.advanced.map((field) => field.key),
+    ],
+  );
   const summary = submitted
-    ? errorSummary({ problems: mergeProblems({ client: problems, server: serverErrors }), fieldOrder })
+    ? errorSummary({
+        problems: mergeProblems({ client: problems, server: serverErrors }),
+        fieldOrder,
+      })
     : [];
   const dirty = isDirty({
     value: { ...extractDefaults(jsonSchema), ...value },
@@ -171,20 +189,35 @@ export function SchemaForm<S extends z.ZodObject>({
     }
   };
 
-  const formSummary = problems.length === 0 && form.summary ? safeSummary({ form, value }) : undefined;
+  const formSummary =
+    problems.length === 0 && form.summary
+      ? safeSummary({ form, value })
+      : undefined;
 
   return (
-    <form noValidate onSubmit={(event) => void handleSubmit(event)} className={cn("space-y-6", className)}>
+    <form
+      noValidate
+      onSubmit={(event) => void handleSubmit(event)}
+      className={cn("space-y-6", className)}
+    >
       {summary.length > 0 && (
         <div
           ref={summaryRef}
           tabIndex={-1}
           role="alert"
           aria-labelledby={`${idPrefix}-error-summary-title`}
-          className={cn(focusRing, "rounded-md border border-destructive bg-card p-4")}
+          className={cn(
+            focusRing,
+            "rounded-md border border-destructive bg-card p-4",
+          )}
         >
-          <p id={`${idPrefix}-error-summary-title`} className="text-sm font-semibold text-destructive">
-            {summary.length === 1 ? "Fix 1 problem to save" : `Fix ${summary.length} problems to save`}
+          <p
+            id={`${idPrefix}-error-summary-title`}
+            className="text-sm font-semibold text-destructive"
+          >
+            {summary.length === 1
+              ? "Fix 1 problem to save"
+              : `Fix ${summary.length} problems to save`}
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
             {summary.map((item) => (
@@ -218,27 +251,42 @@ export function SchemaForm<S extends z.ZodObject>({
         onFieldBlur={(key) => {
           if (!blurred.has(key)) setBlurred(new Set([...blurred, key]));
         }}
-        onFieldChange={({ key, value: next }) => onChange({ ...value, [key]: next })}
+        onFieldChange={({ key, value: next }) =>
+          onChange({ ...value, [key]: next })
+        }
       />
-      <div
-        className={cn(
-          "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card px-4 py-3",
-          saveBar === "sticky" && "sticky bottom-0 z-10",
-        )}
-      >
-        {formSummary && (
-          <p className="mr-auto min-w-0 truncate text-sm text-muted-foreground">{formSummary}</p>
-        )}
-        {dirty && <span className="text-sm text-muted-foreground">Unsaved changes</span>}
-        {dirty && onDiscard && (
-          <Button type="button" variant="ghost" onClick={onDiscard} disabled={submitting}>
-            Discard
+      {saveBar !== "none" && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card px-4 py-3",
+            saveBar === "sticky" && "sticky bottom-0 z-10",
+          )}
+        >
+          {formSummary && (
+            <p className="mr-auto min-w-0 truncate text-sm text-muted-foreground">
+              {formSummary}
+            </p>
+          )}
+          {dirty && (
+            <span className="text-sm text-muted-foreground">
+              Unsaved changes
+            </span>
+          )}
+          {dirty && onDiscard && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onDiscard}
+              disabled={submitting}
+            >
+              Discard
+            </Button>
+          )}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Saving…" : submitLabel}
           </Button>
-        )}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Saving…" : submitLabel}
-        </Button>
-      </div>
+        </div>
+      )}
     </form>
   );
 }

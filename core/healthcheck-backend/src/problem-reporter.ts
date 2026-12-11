@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import type { ProblemKindHandle } from "@checkstack/problems-backend";
 import {
+  collectorErrorOf,
   CollectorVerdictRecordSchema,
   HEALTH_PROBLEM_TEXT_MAX,
   healthCheckRecoveryMs,
@@ -146,7 +147,7 @@ export function collectorEvidence({
     }
     const legacy = nonEmpty(entry._assertionFailed);
     if (failedAssertions.length === 0 && legacy) failedAssertions.push(legacy);
-    const error = nonEmpty(entry._collectorError);
+    const error = nonEmpty(collectorErrorOf(entry));
     out.push({
       id,
       collectorId: typeof entry._collectorId === "string" ? entry._collectorId : id,

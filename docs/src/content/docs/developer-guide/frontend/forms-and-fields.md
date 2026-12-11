@@ -309,6 +309,8 @@ Every `defineSettings` with a UI is rendered by `SettingsForm` from `@checkstack
 />
 ```
 
+For a set of a few switches, pass `autoSave`: every valid change is saved at once and the form renders no save bar (`SchemaForm` with `saveBar="none"`). An invalid change stays in the form and is not saved. Settings > Health checks uses it for its one notification default.
+
 ## Hand-built forms
 
 Some surfaces stay hand-built (a builder canvas, a dependency graph editor). They use the same pieces:

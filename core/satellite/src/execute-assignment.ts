@@ -11,6 +11,7 @@ import type {
 } from "@checkstack/backend-api";
 import { describeTransportFailure } from "@checkstack/backend-api";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
+import { COLLECTOR_ERROR_KEY } from "@checkstack/healthcheck-common";
 import { buildRunContext } from "./run-context";
 import {
   hasUnresolvedConfigSecrets,
@@ -189,7 +190,7 @@ export async function executeAssignment(
             // `_collectorError` like a local one (the core evaluates assertions
             // on ingest and sets `_assertionFailed` there). Without this the
             // satellite silently dropped the error annotation.
-            _collectorError: collectorResult.error,
+            [COLLECTOR_ERROR_KEY]: collectorResult.error,
             ...(collectorResult.result as Record<string, unknown>),
           },
         }),
