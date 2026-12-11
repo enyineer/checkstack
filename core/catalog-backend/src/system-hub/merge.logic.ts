@@ -3,7 +3,13 @@ import {
   STATUS_RANK,
   worstStatus,
 } from "@checkstack/common";
-import { resolveEnvironmentStatus } from "@checkstack/triage-common";
+import {
+  resolveEnvironmentStatus,
+  resolveSystemStatus,
+} from "@checkstack/triage-common";
+
+/** The contributor whose status slice is the measured check health. */
+const HEALTH_SOURCE_ID = "healthcheck";
 import type {
   SystemActivityItem,
   SystemActivityPage,
@@ -338,8 +344,9 @@ export function mergeActivity({
  * - Source not ok (denied, failed, timed out) or no opinion (`null`): the
  *   contributors stand unchanged and the source is NOT added to the coverage
  *   (it is an optional enhancer, not a source the caller must see).
- * - Otherwise the source owns the banner: contributor status slices are
- *   dropped, but their per-environment statuses are kept (triage groups do
+ * - Otherwise the source owns the banner, combined with the measured check
+ *   health by `resolveSystemStatus` (worst wins, like the Systems list):
+ *   contributor status slices are dropped, but their per-environment statuses are kept (triage groups do
  *   not carry them) and `since` falls back to the earliest contributor slice
  *   that reports the same status.
  */
@@ -388,13 +395,28 @@ export function applyStatusSource({
     }),
   );
 
+  // The ONE system status model (`resolveSystemStatus`, the same call the
+  // Systems list makes): the triage verdict combined with the measured check
+  // health. Triage alone could read better than the checks (an incident that
+  // folded a check), and the page must never show a better status than the
+  // Systems list does for the same system.
+  const measured = okValues(
+    contributed.filter((outcome) => outcome.sourceId === HEALTH_SOURCE_ID),
+  ).flatMap((v) => (v.status ? [v.status.status] : []));
+  const status = resolveSystemStatus({
+    issueStatus: owner.status,
+    healthStatus: worstStatus({ statuses: measured }),
+  });
+  const ownerDecides = status === owner.status;
+
   const fallback = slices
-    .filter((slice) => slice.status === owner.status && slice.since)
+    .filter((slice) => slice.status === status && slice.since)
     .toSorted((a, b) => compareSinceAsc(a.since, b.since))[0];
-  const since = owner.since ?? fallback?.since ?? null;
-  const sinceEnvironmentId = owner.since
-    ? owner.sinceEnvironmentId
-    : (fallback?.sinceEnvironmentId ?? null);
+  const since = (ownerDecides ? owner.since : null) ?? fallback?.since ?? null;
+  const sinceEnvironmentId =
+    ownerDecides && owner.since
+      ? owner.sinceEnvironmentId
+      : (fallback?.sinceEnvironmentId ?? null);
 
   return [
     ...contributed.map((outcome) =>
@@ -407,7 +429,7 @@ export function applyStatusSource({
       outcome: "ok",
       value: {
         status: {
-          status: owner.status,
+          status,
           since,
           sinceEnvironmentId,
           environments,

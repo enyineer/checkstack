@@ -1,4 +1,4 @@
-import { worstStatus, type StatusKind } from "@checkstack/common";
+import { STATUS_RANK, worstStatus, type StatusKind } from "@checkstack/common";
 import {
   SEVERITY_RANK,
   severityToTone,
@@ -154,8 +154,9 @@ export function applyMaintenance({
 /**
  * Rule 2 (incident folding): when a system has an open incident, its check
  * issues fold INTO the worst incident issue (`foldedCount` adds up, unit
- * "alerts"). A check WORSE than the incident is not folded, so a minor
- * (neutral) incident never hides a down check. SLO, anomaly and stream issues
+ * "alerts"). A check WORSE than the incident (by severity or by status) is
+ * not folded, so a minor (neutral) incident never hides a down check and a
+ * major (degraded) incident never turns a down system degraded. SLO, anomaly and stream issues
  * stay separate rows.
  */
 export function foldIntoIncidents({
@@ -171,10 +172,17 @@ export function foldIntoIncidents({
       (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
       a.id.localeCompare(b.id),
   )[0];
+  // A check folds only when the incident is at least as bad by BOTH measures:
+  // severity (urgency) and status (what the system reads as). A down check
+  // must never fold into a major incident that only reads `degraded`, or the
+  // incident would improve the system's status and the failing check would
+  // vanish from Home (the one-system-three-statuses bug).
+  const targetRank = statusRankOf({ status: target.status });
   const folded = issues.filter(
     (i) =>
       i.kind === "check" &&
-      SEVERITY_RANK[i.severity] <= SEVERITY_RANK[target.severity],
+      SEVERITY_RANK[i.severity] <= SEVERITY_RANK[target.severity] &&
+      statusRankOf({ status: i.status }) <= targetRank,
   );
   if (folded.length === 0) return [...issues];
   const foldedIds = new Set(folded.map((i) => i.id));
@@ -188,6 +196,11 @@ export function foldIntoIncidents({
   return issues
     .filter((i) => !foldedIds.has(i.id))
     .map((i) => (i.id === target.id ? merged : i));
+}
+
+/** Rank of an issue status; a neutral (null) status ranks below every kind. */
+function statusRankOf({ status }: { status: StatusKind | null }): number {
+  return status ? STATUS_RANK[status] : -1;
 }
 
 /** Group issues per system, then apply the per-system rules (4, then 2). */

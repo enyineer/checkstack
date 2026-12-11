@@ -1,3 +1,4 @@
+import { worstStatus } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
@@ -163,6 +164,40 @@ describe("foldIntoIncidents (rule 2)", () => {
       ],
     });
     expect(foldIntoIncidents({ issues })).toHaveLength(2);
+  });
+
+  it("keeps a down check next to a major incident that only reads degraded", () => {
+    // Regression (UX critic H5): a Major incident without a health override
+    // reads `degraded`. Folding the `down` check into it turned the system
+    // Degraded on Home and the system page while the Systems list said Down,
+    // and the failing check vanished from Needs attention.
+    const map = computeSystemIssues({
+      sources: [
+        src("healthcheck", "check", [
+          draft({ systemId: "a", dedupeKey: "https", severity: "error" }),
+        ]),
+        src("incident", "incident", [
+          draft({ systemId: "a", dedupeKey: "inc", severity: "error", status: "degraded" }),
+        ]),
+      ],
+    });
+    const issues = map.get("a") ?? [];
+    expect(issues.map((i) => i.kind).toSorted()).toEqual(["check", "incident"]);
+    expect(worstStatus({ statuses: issues.map((i) => i.status) })).toBe("down");
+  });
+
+  it("still folds a degraded check into a degraded major incident", () => {
+    const out = foldIntoIncidents({
+      issues: mergeDrafts({
+        sources: [
+          src("healthcheck", "check", [draft({ systemId: "a", severity: "warn" })]),
+          src("incident", "incident", [
+            draft({ systemId: "a", severity: "error", status: "degraded" }),
+          ]),
+        ],
+      }),
+    });
+    expect(out.map((i) => i.kind)).toEqual(["incident"]);
   });
 });
 
