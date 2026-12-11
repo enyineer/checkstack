@@ -116,7 +116,10 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     kindId: string;
     systemId: string | null;
     environmentId: string | null;
-  }): Promise<MuteRef | null> => (await resolveMute(args))?.mute ?? null;
+  }): Promise<MuteRef | null> => {
+    const resolved = await resolveMute(args);
+    return resolved?.mute ?? null;
+  };
 
   /**
    * Ask the mute sources again about one open problem that a mute silenced.
