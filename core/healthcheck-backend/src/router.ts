@@ -52,6 +52,7 @@ import {
   statusRunFilterAllows,
   type StatusRunFilter,
 } from "./status-run-access";
+import { decideStatusRunScope, resolveStatusRunFacts } from "./status-run-scope";
 import { runCollectorScriptTest } from "./collector-script-test";
 import {
   rateLimitKeyOf,
@@ -244,9 +245,11 @@ export const createHealthCheckRouter = (opts: {
 
 
   /**
-   * Visibility filter for the public status run reads: the candidate ids are
-   * the requested system/configuration, or every one when the read is
-   * cross-cutting.
+   * Authorization + row scope of the cross-cutting status run reads
+   * (`getHistory`, `getRunStats`), ENFORCED HERE (status-run-scope.ts): a
+   * denial is FORBIDDEN, otherwise the OR-ed row clauses the service applies
+   * in SQL (undefined = unrestricted). The candidate ids are the requested
+   * system/configuration, or every one when the read is cross-cutting.
    */
   const resolveStatusRunScope = async ({
     context,
@@ -256,18 +259,28 @@ export const createHealthCheckRouter = (opts: {
     context: RpcContext;
     systemId: string | undefined;
     configurationId: string | undefined;
-  }): Promise<StatusRunFilter> => {
-    if (context.user?.type === "service") return {};
+  }): Promise<StatusRunFilter[] | undefined> => {
+    if (context.user?.type === "service") return undefined;
     const [candidateSystemIds, candidateConfigurationIds] = await Promise.all([
       systemId ? [systemId] : service.getRunSystemIds(),
       configurationId ? [configurationId] : service.getConfigurationIds(),
     ]);
-    return resolveStatusRunFilterForCaller({
-      auth: context.auth,
-      user: context.user,
-      candidateSystemIds,
-      candidateConfigurationIds,
-    });
+    const scope = decideStatusRunScope(
+      await resolveStatusRunFacts({
+        auth: context.auth,
+        user: context.user,
+        requestedSystemId: systemId,
+        candidateSystemIds,
+        candidateConfigurationIds,
+      }),
+    );
+    if (scope.kind === "deny") {
+      throw new ORPCError("FORBIDDEN", {
+        message:
+          "Health check status requires the health check status rule or a team grant on the system or the check",
+      });
+    }
+    return scope.kind === "unrestricted" ? undefined : scope.clauses;
   };
 
   return os.router({
@@ -733,8 +746,7 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     getHistory: os.getHistory.handler(async ({ input, context }) => {
-      // Public status read, but runs of TEAM-PRIVATE systems/configurations
-      // the caller cannot see are filtered out (status-run-access.ts).
+      // Authorized and row-scoped in the handler (status-run-scope.ts).
       const scope = await resolveStatusRunScope({
         context,
         systemId: input.systemId,

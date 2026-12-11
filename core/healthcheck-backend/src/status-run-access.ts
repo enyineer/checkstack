@@ -4,13 +4,11 @@ import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 /**
- * Row scoping for the PUBLIC status run reads (`getHistory`, `getRunStats`).
- *
- * Their contract is `instanceAccess: { global: true }` under the public
- * `healthcheck.status` rule (the inputs are optional, so there is no single id
- * to scope on). Without this filter a caller could read the run timeline of a
- * TEAM-PRIVATE system or configuration they cannot otherwise see. The rule,
- * mirroring the per-system status reads (`parent: catalog.system read`):
+ * Row scoping of one (system, configuration) status slice
+ * (`getAggregatedHistory`, after its `parent: catalog.system` gate). The
+ * cross-cutting reads (`getHistory`, `getRunStats`) are authorized and scoped
+ * by status-run-scope.ts, which applies the same row rule. The rule, mirroring
+ * the per-system status reads (`parent: catalog.system read`):
  *
  * - a run's SYSTEM must be readable by the caller (global `catalog.system`
  *   read/manage, which skips only private systems without a grant, or a team

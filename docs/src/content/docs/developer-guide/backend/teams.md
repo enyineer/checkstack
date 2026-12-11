@@ -786,6 +786,15 @@ fixed delegation - there is no recursive resource hierarchy.
 > Both are enforced by the conformance test in
 > `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`.
 
+A read whose parent id is OPTIONAL (a cross-cutting feed such as health check
+`getHistory` / `getRunStats`) fits no mode: `parent` cannot scope a call
+without the id, and `{ by: "global" }` refuses every team-grant holder. Enforce
+it in the handler instead: with the id, decide like `parent`; without it, deny
+a caller with neither the rule nor any grant, and filter rows in SQL before
+`LIMIT` / `OFFSET`. Keep the decision a pure function with a test per
+principal (`decideStatusRunScope` in `status-run-scope.ts`) and document it
+with an `accessNote`.
+
 #### Paginated lists (`listFilter`)
 
 A list the caller may only partly read must filter BEFORE `LIMIT` / `OFFSET`,

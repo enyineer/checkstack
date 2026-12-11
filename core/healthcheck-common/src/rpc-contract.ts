@@ -231,6 +231,20 @@ export const CollectorScriptTestResultSchema = z.object({
 export const MAX_BULK_SYSTEM_IDS = 1000;
 
 // Health Check RPC Contract using oRPC's contract-first pattern
+/**
+ * The handler-enforced rule of the cross-cutting status run reads
+ * (`getHistory`, `getRunStats`); exactly what `status-run-scope.test.ts` pins.
+ */
+const STATUS_RUN_ACCESS_NOTE = {
+  summary:
+    "requires the healthcheck.status rule globally or a team grant on a system " +
+    "or health check (otherwise 403). With systemId: the status rule or a team " +
+    "grant on that system, and read access to the system. Rows: a status-rule " +
+    "holder sees runs of readable systems whose check is not team-private " +
+    "without a grant; a team-grant holder sees runs of systems they hold a " +
+    "grant on, or of checks they hold a grant on (on a readable system).",
+};
+
 export const healthCheckContract = {
   // ==========================================================================
   // STRATEGY MANAGEMENT (userType: "authenticated" with read access)
@@ -1046,17 +1060,11 @@ export const healthCheckContract = {
       projectResult: projectRunHistoryForModel,
     },
     userType: "public",
-    access: [healthCheckAccess.status],
-    // Both systemId and configurationId are optional — this is a cross-cutting history query
-    // with no guaranteed single resource id to scope on; safe global fallback.
-    instanceAccess: { by: "global" },
-    // Handler-enforced row filter (status-run-access.ts + its test).
-    accessNote: {
-      summary:
-        "runs of a team-private system or configuration are omitted unless the " +
-        "caller holds a team grant on it; a run's system must be readable " +
-        "(global catalog.system read or a team grant).",
-    },
+    // AUTHORIZED IN THE HANDLER (status-run-scope.ts + status-run-scope.test.ts):
+    // systemId is optional, so no declarative mode scopes it, and
+    // `{ by: "global" }` refused every team-grant holder.
+    access: [],
+    accessNote: STATUS_RUN_ACCESS_NOTE,
   })
     .input(
       z.object({
@@ -1108,17 +1116,9 @@ export const healthCheckContract = {
         "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
     },
     userType: "public",
-    access: [healthCheckAccess.status],
-    // Cross-cutting aggregate: systemId/configurationId are optional so it can
-    // summarize broadly; no single guaranteed resource id to scope on.
-    instanceAccess: { by: "global" },
-    // Handler-enforced row filter (status-run-access.ts + its test).
-    accessNote: {
-      summary:
-        "runs of a team-private system or configuration are omitted unless the " +
-        "caller holds a team grant on it; a run's system must be readable " +
-        "(global catalog.system read or a team grant).",
-    },
+    // AUTHORIZED IN THE HANDLER, like getHistory (status-run-scope.ts).
+    access: [],
+    accessNote: STATUS_RUN_ACCESS_NOTE,
   })
     .input(
       z.object({

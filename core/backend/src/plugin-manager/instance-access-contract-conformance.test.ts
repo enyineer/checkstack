@@ -44,6 +44,8 @@ interface InstanceAccess {
   idsParam?: string;
 }
 interface ProcMeta {
+  userType?: string;
+  accessNote?: { summary: string };
   access?: Array<{
     resource: string;
     pluginId: string;
@@ -221,6 +223,37 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
               `${file} :: ${name} (${ia.by} "${param}") checks ${[...namedTypes].join("/")} ids as ${ruleType} grants`,
             );
           }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("the cross-cutting status run reads stay handler-enforced, never `{ by: \"global\" }`", () => {
+    // `{ by: "global" }` refused every team-grant holder without the global
+    // `healthcheck.status` rule. The decision lives in the handler
+    // (status-run-scope.ts, pinned per principal by status-run-scope.test.ts)
+    // and is documented by an accessNote; reverting to a global-only rule
+    // reintroduces the 403.
+    for (const proc of ["getHistory", "getRunStats"]) {
+      const meta = metaOf({ plugin: "healthcheck", proc });
+      expect(meta?.access).toEqual([]);
+      expect(meta?.instanceAccess).toBeUndefined();
+      expect(meta?.accessNote?.summary).toContain("team grant");
+    }
+  });
+
+  it("no `{ by: \"global\" }` procedure is reachable by anonymous visitors on a status rule", () => {
+    // A public status read gated `global` is the exact rlac.md trap: team-grant
+    // holders without the global rule are refused. Scope it (parent /
+    // parentRecord) or enforce it in the handler with an accessNote.
+    const bad: string[] = [];
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        const meta = procMeta(proc);
+        if (meta?.instanceAccess?.by !== "global" || meta.userType !== "public") continue;
+        if ((meta.access ?? []).some((rule) => rule.qualifiedId === "healthcheck.healthcheck.status.read")) {
+          bad.push(`${file} :: ${name}`);
         }
       }
     }
