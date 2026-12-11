@@ -1,6 +1,6 @@
 import { summarizeAttemptCounts } from "./delivery-attempts";
 import { ORPCError } from "@orpc/server";
-import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 import {
   type RpcContext,
   type RealUser,
@@ -23,6 +23,8 @@ import {
   NOTIFICATION_READ,
   notificationRoutes,
   qualifyNotificationUrls,
+  FOLLOW_EVERYTHING,
+  refKey,
 } from "@checkstack/notification-common";
 import {
   resolveOptionalText,
@@ -41,28 +43,24 @@ import {
   getUnreadCount,
   markAsRead,
   deleteNotification,
-  getAllGroups,
-  getEnrichedUserSubscriptions,
-  subscribeToGroup,
-  unsubscribeFromGroup,
 } from "./service";
 import {
-  deriveGroupId,
-  provisionGroupsForResource,
-  provisionGroupsForSpec,
-  resolveInheritedGroupIds,
-  resolveInheritedGroups,
-  teardownGroupsForResource,
-} from "./subscription-engine";
+  computeFollowStates,
+  filterFollowRecipientsByReadAccess,
+  invalidAlertTypeIds,
+  loadAlertTypeSummaries,
+  loadFollowGraph,
+  loadLabels,
+  persistAlertType,
+  resolveFollowRecipients,
+  AlertTypeTargetNotRegisteredError,
+} from "./follow-engine";
 import {
   createStrategyService,
   type StrategyService,
 } from "./strategy-service";
 import {
-  filterRecipientsByReadAccess,
-  filterVisibleGroupIds,
   readPrincipalOf,
-  type GroupResourceIndex,
   type NotificationReadPrincipal,
   type NotificationResourceAccessResolver,
 } from "./resource-access";
@@ -118,11 +116,6 @@ import {
   type AcknowledgeActionRegistry,
 } from "./acknowledge-actions";
 import { extractErrorMessage } from "@checkstack/common";
-import { makeLegacyResolver } from "./legacy-resolver";
-import {
-  persistSubscriptionSpec,
-  SubscriptionTargetNotRegisteredError,
-} from "./subscription-spec-contributions";
 import { z } from "zod";
 
 // Every strategy / layout config schema is an object; the contract returns the
@@ -189,7 +182,7 @@ export interface NotificationRouterDeps {
   /**
    * External-audience sinks (e.g. status-page email subscribers). Read lazily so
    * a plugin can contribute a sink after this router is built. Invoked ONCE per
-   * `notifyForSubscription`, fire-and-forget, alongside the auth-user fan-out.
+   * `notifyFollowers`, fire-and-forget, alongside the auth-user fan-out.
    */
   getAudienceSinks?: () => import("./audience").NotificationAudienceSink[];
   /**
@@ -256,27 +249,6 @@ export const createNotificationRouter = ({
   acknowledgeActions = createAcknowledgeActionRegistry(),
   externalDelivery,
 }: NotificationRouterDeps) => {
-  /** Load the spec/target facts that map a group id to its owning resource. */
-  const loadGroupResourceIndex = async (): Promise<GroupResourceIndex> => {
-    const [specs, targets] = await Promise.all([
-      database
-        .select({
-          ownerPlugin: schema.subscriptionSpecs.ownerPlugin,
-          localId: schema.subscriptionSpecs.localId,
-          targetTypeId: schema.subscriptionSpecs.targetTypeId,
-        })
-        .from(schema.subscriptionSpecs),
-      database
-        .select({
-          targetTypeId: schema.notificationTargets.targetTypeId,
-          legacyGroupIdTemplate:
-            schema.notificationTargets.legacyGroupIdTemplate,
-        })
-        .from(schema.notificationTargets),
-    ]);
-    return { specs, targets };
-  };
-
   const logAccessResolverError = (error: unknown) => {
     logger.error(
       `[notification] resource access resolver failed (failing closed): ${extractErrorMessage(error)}`,
@@ -284,27 +256,30 @@ export const createNotificationRouter = ({
   };
 
   /**
-   * The subset of `groupIds` a request caller may see / subscribe to. Trusted
-   * services see everything; users and applications are filtered by the
-   * owning plugin's read-access resolver.
+   * Whether a request caller may read one resource. Services and ungoverned
+   * target types may; otherwise the owning plugin's resolver decides.
    */
-  const visibleGroupIdsFor = async ({
+  const callerCanRead = async ({
     user,
-    groupIds,
+    targetTypeId,
+    resourceKey,
   }: {
     user: RpcContext["user"];
-    groupIds: string[];
-  }): Promise<Set<string>> => {
+    targetTypeId: string;
+    resourceKey: string;
+  }): Promise<boolean> => {
     const principal = readPrincipalOf(user);
-    if (principal === "service") return new Set(groupIds);
-    if (!principal) return new Set();
-    return filterVisibleGroupIds({
+    if (principal === "service") return true;
+    if (!principal) return false;
+    const resolver = getResourceAccessResolver(targetTypeId);
+    if (!resolver) return true;
+    const readable = await readableResourceKeysFor({
       principal,
-      groupIds,
-      index: await loadGroupResourceIndex(),
-      getResolver: getResourceAccessResolver,
-      onError: logAccessResolverError,
+      targetTypeId,
+      resolver,
+      resourceKeys: [resourceKey],
     });
+    return readable.has(resourceKey);
   };
 
   // Create strategy service for config management
@@ -377,7 +352,7 @@ export const createNotificationRouter = ({
   };
 
   /**
-   * Fan a `notifyForSubscription` out to the registered EXTERNAL-audience sinks
+   * Fan a `notifyFollowers` out to the registered EXTERNAL-audience sinks
    * (e.g. status-page email subscribers) exactly once. Fire-and-forget per sink
    * with contained errors so a sink failure never affects the auth-user path.
    *
@@ -387,15 +362,15 @@ export const createNotificationRouter = ({
    * of catalog membership alongside the widget's live `getGroups`).
    */
   const dispatchToAudienceSinks = async ({
-    spec,
+    ownerPlugin,
     input,
   }: {
-    spec: typeof schema.subscriptionSpecs.$inferSelect;
+    ownerPlugin: string;
     input: {
       title: string;
       body: string;
       importance?: "info" | "warning" | "critical";
-      resourceKeys: string[];
+      about: Array<{ targetTypeId: string; resourceKey: string; parents?: Array<{ targetTypeId: string; resourceKey: string }> }>;
       subjects?: NotificationPayload["subjects"];
       action?: { label: string; url: string };
       originEnvironmentId?: string;
@@ -404,18 +379,26 @@ export const createNotificationRouter = ({
     const sinks = getAudienceSinks();
     if (sinks.length === 0) return;
     // Affected concrete systems: prefer `catalog.system` subjects, else the
-    // spec's resourceKeys (incident/maintenance pass the systemIds as keys).
+    // `catalog.system` resources (or parents) the notification is about.
     const subjectSystemIds = (input.subjects ?? [])
       .filter((s) => s.kind === "catalog.system")
       .map((s) => s.id);
+    const aboutSystemIds = [
+      ...new Set(
+        input.about
+          .flatMap((a) => [a, ...(a.parents ?? [])])
+          .filter((r) => r.targetTypeId === "catalog.system")
+          .map((r) => r.resourceKey),
+      ),
+    ];
     const systemIds =
-      subjectSystemIds.length > 0 ? subjectSystemIds : input.resourceKeys;
+      subjectSystemIds.length > 0 ? subjectSystemIds : aboutSystemIds;
     const event = {
       title: input.title,
       body: input.body,
       importance: input.importance ?? ("info" as const),
       systemIds,
-      sourcePluginId: spec.ownerPlugin,
+      sourcePluginId: ownerPlugin,
       ...(input.originEnvironmentId
         ? { originEnvironmentId: input.originEnvironmentId }
         : {}),
@@ -599,86 +582,128 @@ export const createNotificationRouter = ({
     // GROUP & SUBSCRIPTION ENDPOINTS
     // ==========================================================================
 
-    getGroups: os.getGroups.handler(async ({ context }) => {
-      // userType: "authenticated" - services see every group; users and
-      // applications only groups whose owning resource they can read.
-      const allGroups = await getAllGroups(database);
-      const visible = await visibleGroupIdsFor({
-        user: context.user,
-        groupIds: allGroups.map((g) => g.id),
+    listAlertTypes: os.listAlertTypes.handler(async () =>
+      loadAlertTypeSummaries({ db: database }),
+    ),
+
+    getFollowStates: os.getFollowStates.handler(async ({ input, context }) => {
+      const userId = (context.user as RealUser).id;
+      const alertTypes = await loadAlertTypeSummaries({ db: database });
+      return computeFollowStates({
+        db: database,
+        userId,
+        items: input.items,
+        alertTypes,
       });
-      const groups = allGroups.filter((g) => visible.has(g.id));
-      return groups.map((g) => ({
-        id: g.id,
-        name: g.name,
-        description: g.description,
-        ownerPlugin: g.ownerPlugin,
-        createdAt: g.createdAt,
+    }),
+
+    setFollow: os.setFollow.handler(async ({ input, context }) => {
+      const userId = (context.user as RealUser).id;
+      const everything =
+        input.targetTypeId === FOLLOW_EVERYTHING.targetTypeId &&
+        input.resourceKey === FOLLOW_EVERYTHING.resourceKey;
+      if (!everything) {
+        const [target] = await database
+          .select({ id: schema.notificationTargets.targetTypeId })
+          .from(schema.notificationTargets)
+          .where(eq(schema.notificationTargets.targetTypeId, input.targetTypeId))
+          .limit(1);
+        const readable =
+          target !== undefined &&
+          (await callerCanRead({
+            user: context.user,
+            targetTypeId: input.targetTypeId,
+            resourceKey: input.resourceKey,
+          }));
+        if (!readable) {
+          throw notFound("Resource", {
+            message: `Resource ${input.targetTypeId}/${input.resourceKey} does not exist`,
+          });
+        }
+      }
+      const invalid = invalidAlertTypeIds({
+        alertTypeIds: input.setting.alertTypeIds,
+        targetTypeId: input.targetTypeId,
+        summaries: await loadAlertTypeSummaries({ db: database }),
+      });
+      if (invalid.length > 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `These alert types cannot be followed on ${input.targetTypeId}: ${invalid.join(", ")}`,
+        });
+      }
+      const values = {
+        mode: input.setting.mode,
+        alertTypeIds:
+          input.setting.alertTypeIds === null
+            ? null
+            : [...new Set(input.setting.alertTypeIds)],
+        minImportance: input.setting.minImportance,
+        label: input.label ?? null,
+        updatedAt: new Date(),
+      };
+      await database
+        .insert(schema.notificationFollows)
+        .values({
+          userId,
+          targetTypeId: input.targetTypeId,
+          resourceKey: input.resourceKey,
+          ...values,
+        })
+        .onConflictDoUpdate({
+          target: [
+            schema.notificationFollows.userId,
+            schema.notificationFollows.targetTypeId,
+            schema.notificationFollows.resourceKey,
+          ],
+          set: input.label === undefined ? { ...values, label: undefined } : values,
+        });
+    }),
+
+    unfollow: os.unfollow.handler(async ({ input, context }) => {
+      const userId = (context.user as RealUser).id;
+      await database
+        .delete(schema.notificationFollows)
+        .where(
+          and(
+            eq(schema.notificationFollows.userId, userId),
+            eq(schema.notificationFollows.targetTypeId, input.targetTypeId),
+            eq(schema.notificationFollows.resourceKey, input.resourceKey),
+          ),
+        );
+    }),
+
+    listMyFollows: os.listMyFollows.handler(async ({ context }) => {
+      const userId = (context.user as RealUser).id;
+      const rows = await database
+        .select()
+        .from(schema.notificationFollows)
+        .where(eq(schema.notificationFollows.userId, userId))
+        .orderBy(desc(schema.notificationFollows.updatedAt));
+      const [labels, targets] = await Promise.all([
+        loadLabels({ db: database, nodes: rows }),
+        database
+          .select({
+            targetTypeId: schema.notificationTargets.targetTypeId,
+            resourceKind: schema.notificationTargets.resourceKind,
+          })
+          .from(schema.notificationTargets),
+      ]);
+      const kindOf = new Map(targets.map((t) => [t.targetTypeId, t.resourceKind]));
+      return rows.map((row) => ({
+        targetTypeId: row.targetTypeId,
+        resourceKey: row.resourceKey,
+        mode: row.mode,
+        alertTypeIds: row.alertTypeIds,
+        minImportance: row.minImportance,
+        label:
+          labels.get(refKey(row)) ?? row.label ?? row.resourceKey,
+        targetLabel:
+          row.targetTypeId === FOLLOW_EVERYTHING.targetTypeId
+            ? "Everything"
+            : (kindOf.get(row.targetTypeId) ?? row.targetTypeId),
+        updatedAt: row.updatedAt,
       }));
     }),
-
-    getSubscriptions: os.getSubscriptions.handler(async ({ context }) => {
-      const userId = (context.user as RealUser).id;
-      return cache.wrapSubscriptions(userId, () =>
-        getEnrichedUserSubscriptions(database, userId),
-      );
-    }),
-
-    subscribe: os.subscribe.handler(async ({ input, context }) => {
-      const userId = (context.user as RealUser).id;
-      // A group tied to a resource the caller cannot read is answered exactly
-      // like a missing group, so subscribing cannot probe for private ones.
-      const visible = await visibleGroupIdsFor({
-        user: context.user,
-        groupIds: [input.groupId],
-      });
-      if (!visible.has(input.groupId)) {
-        throw notFound("Notification group", { message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.` });
-      }
-      try {
-        await subscribeToGroup(database, userId, input.groupId);
-      } catch (error) {
-        // Convert group-not-found errors to proper ORPC errors
-        const message = extractErrorMessage(error);
-        if (message.includes("does not exist")) {
-          throw notFound("Notification group", { message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.` });
-        }
-        throw error;
-      }
-      await cache.invalidateSubscriptions(userId);
-    }),
-
-    unsubscribe: os.unsubscribe.handler(async ({ input, context }) => {
-      const userId = (context.user as RealUser).id;
-      await unsubscribeFromGroup(database, userId, input.groupId);
-      await cache.invalidateSubscriptions(userId);
-    }),
-
-    getMySubscriptionStatus: os.getMySubscriptionStatus.handler(
-      async ({ input, context }) => {
-        const userId = (context.user as RealUser).id;
-        if (input.groupIds.length === 0) return {};
-
-        const { eq, and, inArray } = await import("drizzle-orm");
-        const rows = await database
-          .select({ groupId: schema.notificationSubscriptions.groupId })
-          .from(schema.notificationSubscriptions)
-          .where(
-            and(
-              eq(schema.notificationSubscriptions.userId, userId),
-              inArray(
-                schema.notificationSubscriptions.groupId,
-                input.groupIds,
-              ),
-            ),
-          );
-
-        const subscribed = new Set(rows.map((r) => r.groupId));
-        return Object.fromEntries(
-          input.groupIds.map((id) => [id, subscribed.has(id)]),
-        );
-      },
-    ),
 
     // ==========================================================================
     // ADMIN ENDPOINTS
@@ -771,7 +796,6 @@ export const createNotificationRouter = ({
             ownerPlugin: input.ownerPlugin,
             resourceKind: input.resourceKind,
             parentTargetTypeId: input.parentTargetTypeId,
-            legacyGroupIdTemplate: input.legacyGroupIdTemplate,
           })
           .onConflictDoUpdate({
             target: [schema.notificationTargets.targetTypeId],
@@ -779,7 +803,6 @@ export const createNotificationRouter = ({
               ownerPlugin: input.ownerPlugin,
               resourceKind: input.resourceKind,
               parentTargetTypeId: input.parentTargetTypeId,
-              legacyGroupIdTemplate: input.legacyGroupIdTemplate,
             },
           });
         return { success: true };
@@ -793,7 +816,6 @@ export const createNotificationRouter = ({
         ownerPlugin: row.ownerPlugin,
         resourceKind: row.resourceKind,
         parentTargetTypeId: row.parentTargetTypeId ?? undefined,
-        legacyGroupIdTemplate: row.legacyGroupIdTemplate ?? undefined,
       }));
     }),
 
@@ -806,7 +828,7 @@ export const createNotificationRouter = ({
               "upsertNotificationResource is only callable from a service",
           });
         }
-        const target = await assertTargetOwnedBy({
+        await assertTargetOwnedBy({
           db: database,
           targetTypeId: input.targetTypeId,
           callerPluginId: caller.pluginId,
@@ -830,45 +852,6 @@ export const createNotificationRouter = ({
             },
           });
 
-        const [refreshed] = await database
-          .select()
-          .from(schema.notificationResources)
-          .where(
-            and(
-              eq(schema.notificationResources.targetTypeId, input.targetTypeId),
-              eq(
-                schema.notificationResources.resourceKey,
-                input.resource.resourceKey,
-              ),
-            ),
-          )
-          .limit(1);
-        if (refreshed) {
-          await provisionGroupsForResource({
-            db: database,
-            targetTypeId: input.targetTypeId,
-            resource: refreshed,
-          });
-          // Run legacy migration seed for any spec freshly bound to this
-          // resource (idempotent — subscription_migrations gates it).
-          if (target.legacyGroupIdTemplate) {
-            const specs = await database
-              .select()
-              .from(schema.subscriptionSpecs)
-              .where(
-                eq(schema.subscriptionSpecs.targetTypeId, input.targetTypeId),
-              );
-            for (const spec of specs) {
-              await provisionGroupsForSpec({
-                db: database,
-                spec,
-                legacyGroupIdFor: makeLegacyResolver(
-                  target.legacyGroupIdTemplate,
-                ),
-              });
-            }
-          }
-        }
         return { success: true };
       },
     ),
@@ -882,7 +865,7 @@ export const createNotificationRouter = ({
               "upsertNotificationResources is only callable from a service",
           });
         }
-        const target = await assertTargetOwnedBy({
+        await assertTargetOwnedBy({
           db: database,
           targetTypeId: input.targetTypeId,
           callerPluginId: caller.pluginId,
@@ -909,36 +892,6 @@ export const createNotificationRouter = ({
             },
           });
 
-        // Provision groups for every spec already registered against this
-        // target. This is the path catalog hits on platform startup —
-        // each plugin then registers its spec and the spec-side
-        // provisioning loop seeds it from the legacy groups.
-        const specs = await database
-          .select()
-          .from(schema.subscriptionSpecs)
-          .where(eq(schema.subscriptionSpecs.targetTypeId, input.targetTypeId));
-        const refreshed = await database
-          .select()
-          .from(schema.notificationResources)
-          .where(
-            eq(schema.notificationResources.targetTypeId, input.targetTypeId),
-          );
-
-        const legacyResolver = target.legacyGroupIdTemplate
-          ? makeLegacyResolver(target.legacyGroupIdTemplate)
-          : undefined;
-
-        for (const spec of specs) {
-          await provisionGroupsForSpec({
-            db: database,
-            spec,
-            legacyGroupIdFor: legacyResolver,
-          });
-        }
-        // Resources without specs still get tracked (so future spec
-        // registrations can bind), but no groups are created for them
-        // until at least one spec exists.
-        void refreshed;
         return { upserted: input.resources.length };
       },
     ),
@@ -958,11 +911,15 @@ export const createNotificationRouter = ({
           callerPluginId: caller.pluginId,
         });
 
-        const removedGroups = await teardownGroupsForResource({
-          db: database,
-          targetTypeId: input.targetTypeId,
-          resourceKey: input.resourceKey,
-        });
+        const removedFollows = await database
+          .delete(schema.notificationFollows)
+          .where(
+            and(
+              eq(schema.notificationFollows.targetTypeId, input.targetTypeId),
+              eq(schema.notificationFollows.resourceKey, input.resourceKey),
+            ),
+          )
+          .returning({ userId: schema.notificationFollows.userId });
         await database
           .delete(schema.notificationResources)
           .where(
@@ -988,7 +945,7 @@ export const createNotificationRouter = ({
               ),
             ),
           );
-        return { removedGroups };
+        return { removedFollows: removedFollows.length };
       },
     ),
 
@@ -1072,266 +1029,65 @@ export const createNotificationRouter = ({
         },
       ),
 
-    registerSubscriptionSpec: os.registerSubscriptionSpec.handler(
-      async ({ input, context }) => {
-        const caller = context.user as { type: string; pluginId?: string };
-        if (caller.type !== "service" || !caller.pluginId) {
-          throw new ORPCError("FORBIDDEN", {
-            message: "registerSubscriptionSpec is only callable from a service",
-          });
+    registerAlertType: os.registerAlertType.handler(async ({ input, context }) => {
+      const caller = context.user as { type: string; pluginId?: string };
+      if (caller.type !== "service" || caller.pluginId !== input.ownerPlugin) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `Plugin ${caller.pluginId ?? "(unknown)"} cannot register alert type ${input.alertTypeId}`,
+        });
+      }
+      try {
+        await persistAlertType({ db: database, record: input });
+      } catch (error) {
+        if (error instanceof AlertTypeTargetNotRegisteredError) {
+          throw notFound("Notification target", { message: error.message });
         }
-        if (caller.pluginId !== input.ownerPlugin) {
-          throw new ORPCError("FORBIDDEN", {
-            message: `Plugin ${caller.pluginId} cannot register specs owned by ${input.ownerPlugin}`,
-          });
-        }
-
-        try {
-          await persistSubscriptionSpec({ database, input });
-        } catch (error) {
-          if (error instanceof SubscriptionTargetNotRegisteredError) {
-            throw notFound("Notification", { message: error.message });
-          }
-          throw error;
-        }
-        return { success: true };
-      },
-    ),
-
-    listSubscriptionSpecs: os.listSubscriptionSpecs.handler(async () => {
-      const rows = await database.select().from(schema.subscriptionSpecs);
-      return rows.map((row) => ({
-        specId: row.specId,
-        ownerPlugin: row.ownerPlugin,
-        localId: row.localId,
-        targetTypeId: row.targetTypeId,
-        display: {
-          title: row.displayTitle,
-          description: row.displayDescription,
-          iconName: row.displayIconName ?? undefined,
-        },
-      }));
+        throw error;
+      }
+      return { success: true };
     }),
 
-    resolveSubscriptionInheritance:
-      os.resolveSubscriptionInheritance.handler(async ({ input }) => {
-        // Structural read - same answer for every user (per-user subscribed
-        // flags stay in getMySubscriptionStatus). Resolves purely from
-        // durable tables (subscription_specs, notification_resource_parents,
-        // notification_resources), so every pod returns the same result.
-        const specs = await database
-          .select()
-          .from(schema.subscriptionSpecs)
-          .where(
-            eq(schema.subscriptionSpecs.targetTypeId, input.targetTypeId),
-          );
-        if (specs.length === 0) return [];
-
-        const perSpec = await Promise.all(
-          specs.map(async (spec) => ({
-            spec,
-            inherited: await resolveInheritedGroups({
-              db: database,
-              spec,
-              resourceKey: input.resourceKey,
-            }),
-          })),
-        );
-
-        // Batch-load parent display labels for every distinct parent
-        // (targetTypeId, resourceKey) pair referenced by any spec.
-        const seenPair = new Set<string>();
-        const parentTargetTypeIds = new Set<string>();
-        const parentResourceKeys = new Set<string>();
-        for (const { inherited } of perSpec) {
-          for (const g of inherited) {
-            const key = `${g.parentTargetTypeId} ${g.parentResourceKey}`;
-            if (seenPair.has(key)) continue;
-            seenPair.add(key);
-            parentTargetTypeIds.add(g.parentTargetTypeId);
-            parentResourceKeys.add(g.parentResourceKey);
-          }
-        }
-
-        const labelByPair = new Map<string, string>();
-        if (seenPair.size > 0) {
-          const rows = await database
-            .select({
-              targetTypeId: schema.notificationResources.targetTypeId,
-              resourceKey: schema.notificationResources.resourceKey,
-              displayLabel: schema.notificationResources.displayLabel,
-            })
-            .from(schema.notificationResources)
-            .where(
-              and(
-                inArray(
-                  schema.notificationResources.targetTypeId,
-                  [...parentTargetTypeIds],
-                ),
-                inArray(
-                  schema.notificationResources.resourceKey,
-                  [...parentResourceKeys],
-                ),
-              ),
-            );
-          for (const row of rows) {
-            labelByPair.set(
-              `${row.targetTypeId} ${row.resourceKey}`,
-              row.displayLabel,
-            );
-          }
-        }
-
-        return perSpec.map(({ spec, inherited }) => ({
-          specId: spec.specId,
-          groupId: deriveGroupId({
-            ownerPlugin: spec.ownerPlugin,
-            localId: spec.localId,
-            resourceKey: input.resourceKey,
-          }),
-          inheritance: inherited.map((g) => ({
-            groupId: g.groupId,
-            // Fall back to the raw key so a row never renders "undefined"
-            // if the parent resource label is momentarily missing.
-            label:
-              labelByPair.get(
-                `${g.parentTargetTypeId} ${g.parentResourceKey}`,
-              ) ?? g.parentResourceKey,
-          })),
-        }));
-      }),
-
-    notifyForSubscription: os.notifyForSubscription.handler(
+    notifyFollowers: os.notifyFollowers.handler(
       async ({ input, context }) => {
         const caller = context.user as { type: string; pluginId?: string };
 
-        const [spec] = await database
+        const [alertType] = await database
           .select()
-          .from(schema.subscriptionSpecs)
-          .where(eq(schema.subscriptionSpecs.specId, input.specId))
+          .from(schema.alertTypes)
+          .where(eq(schema.alertTypes.alertTypeId, input.alertTypeId))
           .limit(1);
-        if (!spec) {
-          throw notFound("Subscription spec", { message: `Subscription spec ${input.specId} is not registered` });
+        if (!alertType) {
+          throw notFound("Alert type", { message: `Alert type ${input.alertTypeId} is not registered` });
         }
-        // Authorization:
-        // - SERVICE callers are trusted but may dispatch ONLY under their own
-        //   spec (a plugin cannot notify under another plugin's spec).
-        // - USER / APPLICATION callers (e.g. an automation's `runAs` service
-        //   account) are authorized by the `notification.send` access rule,
-        //   enforced by autoAuthMiddleware before this handler runs; the
-        //   spec-ownership rule does not apply to them (they own no specs).
+        // SERVICE callers may dispatch only their own plugin's alert types.
+        // USER / APPLICATION callers (an automation's service account) are
+        // authorized by the `notification.send` rule before this runs.
         if (
           caller.type === "service" &&
-          (!caller.pluginId || spec.ownerPlugin !== caller.pluginId)
+          (!caller.pluginId || alertType.ownerPlugin !== caller.pluginId)
         ) {
           throw new ORPCError("FORBIDDEN", {
-            message: `Plugin ${caller.pluginId ?? "(unknown)"} cannot dispatch under spec ${input.specId} (owned by ${spec.ownerPlugin})`,
+            message: `Plugin ${caller.pluginId ?? "(unknown)"} cannot dispatch alert type ${input.alertTypeId} (owned by ${alertType.ownerPlugin})`,
           });
         }
 
-        // Validate every resourceKey is a known resource of the spec's
-        // target. Unknown keys = drift (resource was never pushed) and
-        // would silently produce zero subscribers.
-        const known = await database
-          .select({ resourceKey: schema.notificationResources.resourceKey })
-          .from(schema.notificationResources)
-          .where(
-            and(
-              eq(
-                schema.notificationResources.targetTypeId,
-                spec.targetTypeId,
-              ),
-              inArray(
-                schema.notificationResources.resourceKey,
-                input.resourceKeys,
-              ),
-            ),
-          );
-        const knownSet = new Set(known.map((k) => k.resourceKey));
-        const missing = input.resourceKeys.filter((k) => !knownSet.has(k));
-        if (missing.length > 0) {
-          throw notFound("Notification resources", { message: `Resources not registered for target ${spec.targetTypeId}: ${missing.join(", ")}` });
-        }
+        // External audiences (e.g. status-page email subscribers) get every
+        // notification, independent of in-app followers.
+        await dispatchToAudienceSinks({ ownerPlugin: alertType.ownerPlugin, input });
 
-        // External-audience fan-out (e.g. status-page email subscribers). Runs
-        // ONCE per notification, independent of the auth-user recipient set below
-        // (so it still fires when there are zero in-app subscribers). Errors are
-        // contained inside the sinks; awaited here for deterministic ordering.
-        await dispatchToAudienceSinks({ spec, input });
-
-        // groupId -> the dispatched resourceKey(s) it delivers for.
-        const resourceKeysByGroupId = new Map<string, Set<string>>();
-        const linkGroup = (groupId: string, rk: string) => {
-          const keys = resourceKeysByGroupId.get(groupId) ?? new Set<string>();
-          keys.add(rk);
-          resourceKeysByGroupId.set(groupId, keys);
-        };
-
-        // Primary group ids — one per resourceKey.
-        const primaryGroupIds = input.resourceKeys.map((rk) => {
-          const groupId = deriveGroupId({
-            ownerPlugin: spec.ownerPlugin,
-            localId: spec.localId,
-            resourceKey: rk,
-          });
-          linkGroup(groupId, rk);
-          return groupId;
+        const reached = await resolveFollowRecipients({
+          db: database,
+          alertTypeId: input.alertTypeId,
+          about: input.about,
+          importance: input.importance ?? "info",
+          excludeUserIds: input.excludeUserIds,
         });
-
-        // Inherited group ids: walk parent edges for each resourceKey,
-        // map parent targets to same-plugin specs.
-        const inheritedGroupIds = new Set<string>();
-        for (const rk of input.resourceKeys) {
-          const parts = await resolveInheritedGroupIds({
-            db: database,
-            spec,
-            resourceKey: rk,
-          });
-          for (const gid of parts) {
-            inheritedGroupIds.add(gid);
-            linkGroup(gid, rk);
-          }
-        }
-
-        const allGroupIds = [...primaryGroupIds, ...inheritedGroupIds];
-
-        // (userId, groupId) is the subscriptions PK, so DISTINCT is a no-op
-        // here; kept for parity with the previous distinct-user read.
-        const subscriptions = await database
-          .selectDistinct({
-            userId: schema.notificationSubscriptions.userId,
-            groupId: schema.notificationSubscriptions.groupId,
-          })
-          .from(schema.notificationSubscriptions)
-          .where(
-            inArray(
-              schema.notificationSubscriptions.groupId,
-              allGroupIds,
-            ),
-          );
-
-        // Which dispatched resource(s) each subscriber is reached through
-        // (its direct group, or a parent group it inherits from), so the
-        // read-access filter below asks about exactly those resources.
-        const excluded = new Set(input.excludeUserIds);
-        const viaResourceKeys = new Map<string, Set<string>>();
-        for (const sub of subscriptions) {
-          if (excluded.has(sub.userId)) continue;
-          const keys = viaResourceKeys.get(sub.userId) ?? new Set<string>();
-          for (const rk of resourceKeysByGroupId.get(sub.groupId) ?? []) {
-            keys.add(rk);
-          }
-          viaResourceKeys.set(sub.userId, keys);
-        }
-
-        // Drop subscribers who can no longer read the resource (e.g. it was
-        // made private, or they subscribed before access was enforced). The
-        // resolver is contributed by the target's owning plugin; ungoverned
-        // targets keep every subscriber.
-        const recipients = await filterRecipientsByReadAccess({
-          targetTypeId: spec.targetTypeId,
-          viaResourceKeys,
-          resolver: getResourceAccessResolver(spec.targetTypeId),
+        // Drop followers who cannot read what the notification is about.
+        const graph = await loadFollowGraph({ db: database, subjects: input.about });
+        const recipients = await filterFollowRecipientsByReadAccess({
+          recipients: reached,
+          graph,
+          resolverFor: (targetTypeId) => getResourceAccessResolver(targetTypeId),
           onError: logAccessResolverError,
         });
 
@@ -1447,7 +1203,7 @@ export const createNotificationRouter = ({
                 qualifiedAction,
                 qualifiedSubjects,
                 rich: {
-                  source: spec.displayTitle,
+                  source: alertType.displayTitle,
                   fields,
                   imageUrl,
                   timestamp: dispatchedAt.toISOString(),

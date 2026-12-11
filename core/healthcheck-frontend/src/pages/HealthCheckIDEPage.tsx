@@ -13,9 +13,11 @@ import {
   healthcheckRoutes,
   healthCheckAccess,
   healthCheckResourceTypes,
+  healthCheckTarget,
   type CollectorConfigEntry,
   DEFAULT_STATE_THRESHOLDS,
 } from "@checkstack/healthcheck-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import {
   CatalogApi,
   catalogAccess,
@@ -714,6 +716,13 @@ const HealthCheckIDEPageContent = () => {
       maxWidth="full"
       actions={
         <div className="flex items-center gap-2">
+          {persistedConfigId && (
+            <FollowButton
+              target={healthCheckTarget}
+              resourceKey={persistedConfigId}
+              label={formState.name || persistedConfigId}
+            />
+          )}
           <SaveBlockersSummary
             issues={validationIssues}
             onNavigate={(nodeId) => setSelectedNode(nodeId)}

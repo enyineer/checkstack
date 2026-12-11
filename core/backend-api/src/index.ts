@@ -88,3 +88,4 @@ export * from "./secrets-service";
 export * from "./settings-service";
 export * from "./settings-router";
 export * from "./migrations-folder";
+export * from "./like-pattern";

@@ -19,7 +19,7 @@ import {
   UserChannelCard,
   type UserDeliveryChannel,
 } from "../components/UserChannelCard";
-import { NotificationSubscriptionsSection } from "../components/NotificationSubscriptionsSection";
+import { FollowingSection } from "../components/FollowingSection";
 import { DeliveryScheduleSection } from "../components/DeliveryScheduleSection";
 import { ChatAccountsSection } from "../components/ChatAccountsSection";
 
@@ -41,13 +41,13 @@ export const NotificationSettingsPage = () => {
           plugin={notificationPluginMetadata}
           id="settings.intro"
           gate={{ open: "Personal settings: every signed-in user may do what it explains." }}
-          title="Two pieces fit together: channels and subscriptions"
-          description="A channel is how you'd like to be reached (Slack DM, email, Telegram, etc.). A subscription is what you want to be reached about (a system group, a specific incident severity). Connect at least one channel, then subscribe from a system, group or incident."
+          title="Two pieces fit together: channels and follows"
+          description="A channel is how you'd like to be reached (Slack DM, email, Telegram, etc.). What you follow decides what you hear about: a system, a group, an incident, or everything of one kind. Connect at least one channel, then use the Follow button wherever something is shown."
         />
         {showChannels && <UserChannelsSection />}
         {showSchedule && <DeliveryScheduleSection />}
         {showChatAccounts && <ChatAccountsSection />}
-        {showSubscriptions && <NotificationSubscriptionsSection />}
+        {showSubscriptions && <FollowingSection />}
       </div>
     </SettingsPageLayout>
   );

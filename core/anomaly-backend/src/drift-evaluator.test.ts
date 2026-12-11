@@ -21,14 +21,13 @@ function createBaseline(overrides: Partial<FieldBaseline> = {}): FieldBaseline {
 function createMockCatalogClient() {
   return {
     getSystem: mock(async () => ({ name: "Test System" })),
-    notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   };
 }
 
-function createMockNotificationClient(subscriberIds: string[] = ["user-1"]) {
+function createMockNotificationClient(followerIds: string[] = ["user-1"]) {
   return {
-    notifyForSubscription: mock(async () => ({
-      notifiedCount: subscriberIds.length,
+    notifyFollowers: mock(async () => ({
+      notifiedCount: followerIds.length,
     })),
   };
 }
@@ -320,7 +319,7 @@ describe("evaluateDrift", () => {
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBe("anomaly");
-      expect(notification.notifyForSubscription).toHaveBeenCalledTimes(1);
+      expect(notification.notifyFollowers).toHaveBeenCalledTimes(1);
       // Two signals: state change + trend detected
       expect(signalService.broadcast).toHaveBeenCalledTimes(2);
     });
@@ -347,7 +346,7 @@ describe("evaluateDrift", () => {
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBeUndefined();
-      expect(notification.notifyForSubscription).not.toHaveBeenCalled();
+      expect(notification.notifyFollowers).not.toHaveBeenCalled();
     });
 
     test("deletes suspicious row when drift goes away before confirmation", async () => {
@@ -409,7 +408,7 @@ describe("evaluateDrift", () => {
         newState: "cleared",
       });
       // A never-confirmed suspicion never notified, so clearing must not either.
-      expect(notificationClient.notifyForSubscription).not.toHaveBeenCalled();
+      expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();
     });
 
     test("invalidates the router cache on every drift row write", async () => {
@@ -484,7 +483,7 @@ describe("evaluateDrift", () => {
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBe("recovered");
-      expect(notification.notifyForSubscription).toHaveBeenCalledTimes(1);
+      expect(notification.notifyFollowers).toHaveBeenCalledTimes(1);
     });
 
     // ─── PART A: drift self-resolution (settled at a new level) ──────────
@@ -522,7 +521,7 @@ describe("evaluateDrift", () => {
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBe("recovered");
-      expect(notification.notifyForSubscription).toHaveBeenCalledTimes(1);
+      expect(notification.notifyFollowers).toHaveBeenCalledTimes(1);
     });
 
     test("accumulates the flat-run counter without resolving prematurely", async () => {

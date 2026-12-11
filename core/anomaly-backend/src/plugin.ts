@@ -1,4 +1,4 @@
-import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
 import {
   createTriageChangeNotifier,
@@ -38,8 +38,7 @@ import { createAnomalyRouterCache} from "./router-cache";
 import {
   anomalyContract,
   anomalyCapabilities,
-  anomalySystemSubscription,
-  anomalyGroupSubscription,
+  anomalyAlertType,
   ANOMALY_STATE_CHANGED,
   pluginMetadata,
 } from "@checkstack/anomaly-common";
@@ -79,12 +78,6 @@ export const plugin = createBackendPlugin({
           }),
         ],
       });
-    // Declared subscription specs feed the plugin loader's
-    // dependency sorter — each spec's target.ownerPlugin becomes an
-    // implicit init-order dep, so anomaly waits for catalog (the
-    // owner of catalogSystemTarget / catalogGroupTarget) before its
-    // own init + afterPluginsReady runs.
-
     env.registerInit({
       clients: { catalog: CatalogApi, healthCheck: HealthCheckApi, notification: NotificationApi },
       schema,
@@ -105,13 +98,11 @@ export const plugin = createBackendPlugin({
           aiGuidance.register(section);
         }
 
-        // Declare the notification subscription specs this plugin owns (the
-        // platform persists them once every target is registered).
-        const subscriptionSpecs = env.getExtensionPoint(
-          notificationSubscriptionExtensionPoint,
-        );
-        subscriptionSpecs.register(anomalySystemSubscription);
-        subscriptionSpecs.register(anomalyGroupSubscription);
+        // Declare the anomaly alert type people can follow (the platform
+        // persists it once every plugin is ready).
+        env
+          .getExtensionPoint(notificationFollowExtensionPoint)
+          .registerAlertType(anomalyAlertType);
 
         logger.debug("Initializing Anomaly Detection Backend...");
         const signalService = notifyingSignals(rawSignalService);
@@ -224,12 +215,6 @@ export const plugin = createBackendPlugin({
         const signalService = notifyingSignals(rawSignalService);
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
-
-        // Register subscription specs against the platform. notification-
-        // backend takes care of provisioning per-resource groups by joining
-        // the spec's target type onto the resource registry catalog already
-        // pushes — anomaly never needs to know about per-system or
-        // per-group lifecycle.
 
         // GitOps spec-schema docs need the collector registry to be
         // populated so we can enumerate per-collector result fields and

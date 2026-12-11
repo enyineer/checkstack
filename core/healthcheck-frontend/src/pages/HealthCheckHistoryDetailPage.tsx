@@ -13,8 +13,14 @@ import {
   HealthCheckApi,
   HealthCheckConfigDetailsSlot,
   DEFAULT_RETENTION_CONFIG,
+  healthCheckTarget,
 } from "@checkstack/healthcheck-common";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
+import {
+  catalogResourceTypes,
+  catalogSystemTarget,
+} from "@checkstack/catalog-common";
+import { followRef } from "@checkstack/notification-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -123,6 +129,12 @@ const HealthCheckHistoryDetailPageContent = () => {
   );
   const configuration = configurations?.configurations.find(
     (c) => c.id === configurationId,
+  );
+  // On this page the check is shown for one system, so the Follow button
+  // reports coverage through that system (and its groups) too.
+  const followParents = useMemo(
+    () => (systemId ? [followRef(catalogSystemTarget, systemId)] : undefined),
+    [systemId],
   );
 
   // Fetch data with useQuery - newest first for table display
@@ -302,9 +314,19 @@ const HealthCheckHistoryDetailPageContent = () => {
       loading={accessLoading}
       allowed={canManage}
       actions={
-        <BackLink onClick={() => navigate(resolveRoute(healthcheckRoutes.routes.history))}>
-          Back to All History
-        </BackLink>
+        <div className="flex items-center gap-2">
+          {configurationId && (
+            <FollowButton
+              target={healthCheckTarget}
+              resourceKey={configurationId}
+              label={configuration?.name ?? configurationId}
+              parents={followParents}
+            />
+          )}
+          <BackLink onClick={() => navigate(resolveRoute(healthcheckRoutes.routes.history))}>
+            Back to All History
+          </BackLink>
+        </div>
       }
     >
       {/* "Who can change this" — filled by auth-frontend; renders nothing when

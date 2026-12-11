@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   SatelliteApi,
+  satelliteTarget,
   type SatelliteWithStatus,
 } from "@checkstack/satellite-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import {
   Dialog,
   DialogContent,
@@ -160,8 +162,18 @@ export const EditSatelliteDialog: React.FC<Props> = ({
               How long this satellite may go without a heartbeat before it is
               reported offline. Raise it for a link known to be flaky; a
               satellite reported offline stops being sent health checks, and
-              notifies anyone subscribed to its connectivity.
+              notifies everyone who follows it.
             </p>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">
+                Your connectivity alerts for this satellite
+              </span>
+              <FollowButton
+                target={satelliteTarget}
+                resourceKey={satellite.id}
+                label={satellite.name}
+              />
+            </div>
           </div>
 
           <div className="grid gap-2 rounded-lg border bg-card p-3">

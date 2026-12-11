@@ -1,11 +1,15 @@
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import { catalogRoutes, createSystemSubject } from "@checkstack/catalog-common";
+import {
+  catalogRoutes,
+  catalogSystemTarget,
+  createSystemSubject,
+} from "@checkstack/catalog-common";
 import type { InferClient } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import {
   anomalyCollapseKey,
-  anomalySystemSubscription,
+  anomalyAlertType,
 } from "@checkstack/anomaly-common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
@@ -41,11 +45,11 @@ export interface DispatchAnomalyNotificationInput {
 }
 
 /**
- * Dispatches anomaly notifications via the platform spec contract.
- * Notification-backend resolves the spec → groupId convention, walks
- * parent catalog groups via stored target edges, and unions
- * subscribers. Anomaly only contributes the recipient-exclusion list
- * (per-field / per-system mutes) before delivery.
+ * Dispatches anomaly notifications to the followers of the system.
+ * Notification-backend walks the follow graph (system -> its catalog groups
+ * -> everything) and applies follows, mutes and importance floors. Anomaly
+ * only contributes the recipient-exclusion list (per-field / per-system
+ * anomaly mutes) before delivery.
  */
 export async function dispatchAnomalyNotification({
   action,
@@ -91,17 +95,17 @@ export async function dispatchAnomalyNotification({
     // Mute exclusions are computed against the candidate set the
     // dispatcher will produce — for that we need to know who *would*
     // be reached. Ask the AnomalyService for everyone muted on this
-    // (system, fieldPath) regardless of subscription state; backend
-    // does the intersection during dispatch (subscribers ∩ excluded).
+    // (system, fieldPath) regardless of follow state; backend
+    // does the intersection during dispatch (followers minus excluded).
     const service = new AnomalyService(db);
     const mutedUserIds = await service.getMutedUserIds({
       systemId,
       fieldPath,
     });
 
-    await notificationClient.notifyForSubscription({
-      specId: anomalySystemSubscription.specId,
-      resourceKeys: [systemId],
+    await notificationClient.notifyFollowers({
+      alertTypeId: anomalyAlertType.alertTypeId,
+      about: [anomalyAlertType.about(catalogSystemTarget, systemId)],
       excludeUserIds: [...mutedUserIds],
       title,
       body: message,

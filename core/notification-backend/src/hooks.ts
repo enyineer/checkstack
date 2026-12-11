@@ -5,7 +5,7 @@ import { z } from "zod";
  * Notification-backend hooks for cross-plugin reaction.
  *
  * Emitted from the shared `dispatchWithAttempt` funnel — so every
- * external delivery (whether triggered by `notifyForSubscription`,
+ * external delivery (whether triggered by `notifyFollowers`,
  * `sendTransactional`, or any future fan-out path) is observable via
  * the same two hooks. Internal-only notifications (those not sent via
  * an external strategy) don't fire these. Both are best-effort: the

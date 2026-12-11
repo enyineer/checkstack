@@ -10,13 +10,11 @@ import { resolveRoute, type AccessRule } from "@checkstack/common";
 import {
   CatalogApi,
   catalogRoutes,
-  catalogSystemTarget,
   safeLinkHref,
   SystemSettingsSectionsSlot,
   type System,
   type SystemSettingsSectionContext,
 } from "@checkstack/catalog-common";
-import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
 import { GitOpsLockBanner } from "@checkstack/gitops-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
@@ -264,21 +262,6 @@ export const SystemSettingsTab: React.FC<{
             system={system}
             canManageSystem={canManageSystem}
           />
-        </SettingsSection>
-      )}
-
-      {session && (
-        <SettingsSection
-          title="Notifications"
-          description="Get notified when this system changes state."
-          action={
-            <NotificationSubscriptionsManager
-              target={catalogSystemTarget}
-              resource={{ systemId: system.id, systemName: system.name }}
-            />
-          }
-        >
-          {null}
         </SettingsSection>
       )}
 

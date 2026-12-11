@@ -25,6 +25,8 @@
     "@checkstack/gitops-common": "workspace:*",
     "@checkstack/gitops-frontend": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/notification-frontend": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",

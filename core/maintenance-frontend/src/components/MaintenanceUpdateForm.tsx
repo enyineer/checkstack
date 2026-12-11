@@ -61,7 +61,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   );
   // Audience for this update. Defaults to `public`; `logged_in` restricts it to
   // signed-in users and `internal` makes it an operator-only note that only
-  // maintenance managers can see and that never broadcasts to subscribers.
+  // maintenance managers can see and that never broadcasts to followers.
   const [visibility, setVisibility] = useState<MaintenanceVisibility>(
     editing?.visibility ?? "public",
   );

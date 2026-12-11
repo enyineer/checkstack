@@ -190,6 +190,66 @@ export const subscriptionSpecs = pgTable(
 );
 
 /**
+ * What each user follows or mutes. One row per (user, resource); the resource
+ * may be any target type, including the implicit root
+ * `notification.everything` / `all`. `alert_type_ids` NULL means every alert
+ * type, including ones registered later. A follow on a parent covers its
+ * children; the decision is `decideFollow` in notification-common.
+ */
+export const notificationFollows = pgTable(
+  "notification_follows",
+  {
+    userId: text("user_id").notNull(),
+    targetTypeId: text("target_type_id").notNull(),
+    resourceKey: text("resource_key").notNull(),
+    mode: text("mode").$type<"follow" | "mute">().notNull(),
+    alertTypeIds: text("alert_type_ids").array(),
+    minImportance: text("min_importance")
+      .$type<"info" | "warning" | "critical">()
+      .notNull()
+      .default("info"),
+    /** Name snapshot for resources with no registered name (e.g. incidents). */
+    label: text("label"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.targetTypeId, t.resourceKey] }),
+    resourceIdx: index("notification_follows_resource_idx").on(
+      t.targetTypeId,
+      t.resourceKey,
+    ),
+  }),
+);
+
+/**
+ * Alert types: the kinds of notification a plugin sends ("Incidents").
+ * Registered by the owning plugin at startup.
+ */
+export const alertTypes = pgTable("notification_alert_types", {
+  alertTypeId: text("alert_type_id").primaryKey(),
+  ownerPlugin: text("owner_plugin").notNull(),
+  localId: text("local_id").notNull(),
+  displayTitle: text("display_title").notNull(),
+  displayDescription: text("display_description").notNull(),
+  displayIconName: text("display_icon_name"),
+  aboutTargetTypeIds: text("about_target_type_ids").array().notNull(),
+  registeredAt: timestamp("registered_at").defaultNow().notNull(),
+});
+
+/**
+ * One row per old subscription spec whose subscribers were turned into
+ * followers of the alert type replacing it, so the conversion runs once
+ * (and only on one pod: the insert claims it inside the same transaction).
+ */
+export const followMigrations = pgTable("notification_follow_migrations", {
+  legacySpecId: text("legacy_spec_id").primaryKey(),
+  alertTypeId: text("alert_type_id").notNull(),
+  migratedFollows: integer("migrated_follows").notNull(),
+  migratedAt: timestamp("migrated_at").defaultNow().notNull(),
+});
+
+/**
  * Tracks which legacy notification groups have already been migrated
  * for a given (spec × resource) pair. Set after the one-shot seeding
  * runs so re-registering a spec doesn't re-seed (which would silently

@@ -1,9 +1,9 @@
 ---
 title: Notifications
-description: How Checkstack delivers in-app and external alerts, who subscribes to what, and how silencing fits in.
+description: How Checkstack delivers in-app and external alerts, how following decides who hears about what, and how silencing fits in.
 ---
 
-Notifications are how Checkstack tells humans that something changed. Every state-change event, incident update, anomaly detection, or maintenance announcement runs through the same fan-out mechanism: identify the event, find the people subscribed to it, and deliver the message in-app and through whichever external channels they have configured. This page explains the model.
+Notifications are how Checkstack tells humans that something changed. Every state-change event, incident update, anomaly detection, or maintenance announcement runs through the same fan-out mechanism: identify the event, find the people who follow it, and deliver the message in-app and through whichever external channels they have configured. This page explains the model.
 
 ## Two delivery surfaces
 
@@ -20,50 +20,76 @@ In-app is always on. External delivery is opt-in per user, per strategy.
 > [!NOTE]
 > When a health check fans out across environments, a change in one environment sends one notification scoped to that environment ("... is unhealthy in environment X"). The overall system rollup describes the same outage, so it is not sent as a second, duplicate notification - you get one notification per affected environment, not one per environment plus a system-wide one. Systems without environments still get the single system-level notification. See [Monitor a service across staging and production](/checkstack/user-guide/guides/monitor-across-environments/).
 
-## Who gets what: subscriptions
+## Who gets what: following
 
-The model is "subscribe by target". A **target** is a resource of a known kind (a system, a group, "globally"). A **subscription** says "this user wants to be notified about events of this kind for this target".
+You decide what you hear about by **following** things. There is one **Follow** button wherever something is shown. You can follow:
 
-Examples:
+- A **system** or a **group** of systems.
+- An **incident**, a **maintenance** window or a **health check**.
+- A **satellite**.
+- The **SLO digest**.
+- **Everything** for one alert type, with the "Follow incidents", "Follow maintenance", "Follow health status", "Follow anomaly detection", "Follow dependency impact" and "Follow satellite connectivity" buttons on the list pages.
 
-- "Notify me about anomalies on the **payments-api** system."
-- "Notify me about incidents touching any system in the **Payments team** group."
-- "Notify me when **any** health check goes unhealthy" (a global subscription).
+### The Follow button
 
-Subscriptions inherit through resource hierarchies where they exist:
+- **One click** follows all alerts about that thing.
+- The **chevron menu** next to it lets you:
+  - Pick the alert types you want: Incidents, Maintenance, Health status, Anomaly detection, Dependency impact, Satellite connectivity, SLO digest. The menu only lists the types that apply to what you are looking at.
+  - Set a minimum importance: **Everything**, **Warnings+** or **Critical**.
+  - **Mute** it, so you stop hearing about it.
+  - **Unfollow** it.
+  - Open **Everything you follow** (your settings page).
 
-- A system that belongs to a group inherits the group's subscriptions. If you subscribe to the "Payments team" group, you receive notifications for every system in it without subscribing system-by-system.
-- New systems added to that group automatically inherit the subscription. No backfill step required.
-- When you open the bell on a system that is already covered by one of its groups, each notification type shows an "Inherited from: `<group>`" hint. You can still "Override here" to add a granular, system-only subscription for that type on top of the inherited group coverage.
+Guests do not see the button.
+
+### Inheritance and mute
+
+- Following a **group** covers every system in it, including systems added later.
+- Following a **system** covers its incidents, maintenance windows and health checks.
+- When something is already covered by a parent you follow, its button shows **Following via `<name>`**, for example "Following via Production".
+- A **mute** on one thing blocks you from hearing about it through anything you follow. Follow a group for incidents and mute one noisy system in it, and you hear about every other system in the group.
+- You only hear about things you can read. You cannot follow something you cannot see.
 
 > [!IMPORTANT]
-> Subscriptions belong to **users**, not to roles or teams. Each user controls their own subscription list under their notification settings.
+> Follows belong to **users**, not to roles or teams. Each user controls their own list under **Settings > Personal > Notifications > Following**.
 
-## Notification targets
+### Where the Follow buttons are
 
-Every event in the platform carries a target type (`catalog.system`, `catalog.group`, `<plugin>.<resource>`). The targets you typically see in the UI are:
+| Page | Where |
+|------|-------|
+| **Systems** | Grouped view: each group header and each system row. Table view: each system row, and each group chip in the Groups column. |
+| **System page** | The page header. |
+| **Manage > Groups** | Each group row. |
+| **Incidents** | The list header ("Follow incidents"), each row, and the incident page header. |
+| **Maintenance** | The list header ("Follow maintenance"), each row, and the maintenance page header. |
+| **Health checks** | The list header ("Follow health status"), each row, the health check editor header, and the history page of a check on a system. |
+| **Anomalies** | The page header ("Follow anomaly detection"). |
+| **Dependency map** | The page header ("Follow dependency impact"). |
+| **SLOs** | The page header (the SLO digest). |
+| **Satellites** | The page header ("Follow satellite connectivity"), each row, and the edit dialog. |
 
-- **Systems**, owned by the catalog plugin.
-- **Groups**, owned by the catalog plugin.
-- **Global** subscriptions, for events that do not belong to any specific resource (rare, mostly used by platform-level signals).
+### Everything you follow
 
-Other plugins can register their own target types, but the catalog-driven ones cover the day-to-day flows.
+**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, grouped by kind, with **Unfollow** or **Unmute** on each row. A **Follow everything** control at the top follows every alert of the types you pick, wherever it happens.
+
+> [!NOTE]
+> Before 1.0 this section was called **Subscriptions** and you subscribed per plugin to a system or group. When you upgrade, every existing subscription becomes a follow automatically. Nobody gains or loses a notification.
 
 ## What kinds of notifications you can receive
 
-The bundled plugins emit these notification families:
+The bundled plugins send these alert types:
 
-| Family | Source | Example |
+| Alert type | Source | Example |
 |--------|--------|---------|
-| Health-state change | `healthcheck-backend` | "Payment API went unhealthy on HTTP-200 check." |
-| Anomaly detected | `anomaly-backend` | "Latency on Payment API drifted above expected range." |
-| Incident lifecycle | `incident-backend` | "Incident opened: Payment API outage. Status: investigating." |
-| Maintenance lifecycle | `maintenance-backend` | "Scheduled maintenance starting in 15 minutes." |
-| Dependency cascade | `dependency-backend` | "Checkout API impacted because Payment DB is unhealthy." |
+| Health status | `healthcheck-backend` | "Payment API went unhealthy on HTTP-200 check." |
+| Anomaly detection | `anomaly-backend` | "Latency on Payment API drifted above expected range." |
+| Incidents | `incident-backend` | "Incident opened: Payment API outage. Status: investigating." |
+| Maintenance | `maintenance-backend` | "Scheduled maintenance starting in 15 minutes." |
+| Dependency impact | `dependency-backend` | "Checkout API impacted because Payment DB is unhealthy." |
 | Satellite connectivity | `satellite-backend` | "Satellite offline: eu-west-1 probe." |
-| SLO digest | `slo-backend` | "Weekly SLO digest: 1 breaching." Subscribe on the SLOs page. |
+| SLO digest | `slo-backend` | "Weekly SLO digest: 1 breaching." Follow it on the SLOs page. |
 
-Each family registers its own subscription specs, so you can subscribe granularly: "incidents only", "anomalies only", "all of the above".
+Pick the ones you want in the Follow menu: "incidents only", "anomalies only", or all of them.
 
 ## External strategies
 
@@ -132,10 +158,10 @@ Roughly, end to end:
                        resolve target -> resource
                                        |
                                        v
-                       walk parent edges (group -> system)
+          walk parents (incident -> system -> group -> everything)
                                        |
                                        v
-              query subscribers for matching subscriptions
+         find followers (a mute on the way blocks; read access required)
                                        |
                                        v
                  +-----------------+   +--------------------+
@@ -148,17 +174,16 @@ Roughly, end to end:
                                        log delivery attempt
 ```
 
-Silencing checks happen before subscriber resolution; if a system is silenced, the executor that fired the event skips notification dispatch entirely.
+Silencing checks happen before followers are resolved; if a system is silenced, the executor that fired the event skips notification dispatch entirely.
 
 ## UI tour
 
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. Updates about the same thing are grouped into one thread with a `+N updates` toggle; the count shows the unread number. |
-| **Settings > Personal > Notifications** (`/settings/notifications`) | Link your delivery channels (Slack, email, ...) and manage what you are subscribed to. |
-| **Settings > Personal > Notifications > Subscriptions** (`/settings/notifications/subscriptions`) | Subscribe to systems, groups, and event families. |
-| **Systems page, Grouped view > bell** | Subscribe directly from the Systems page (`/systems?view=grouped`): a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
-| **System page > Settings tab > Notifications** | Subscribe to all notification families for one system in one click. |
+| **Settings > Personal > Notifications** (`/settings/notifications`) | Link your delivery channels (Slack, email, ...). |
+| **Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) | See everything you follow or muted, unfollow or unmute, and follow everything for some alert types. |
+| **Follow button** (systems, groups, incidents, maintenance, health checks, satellites, list pages) | Follow or mute what you are looking at. See [Where the Follow buttons are](#where-the-follow-buttons-are). |
 | **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`) | Admin setup of which external channels are available, plus the **Retention** section. |
 | **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |
 

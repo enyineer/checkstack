@@ -11,19 +11,25 @@ import {
 import {
   NotificationSchema,
   NotificationThreadSchema,
-  NotificationGroupSchema,
-  EnrichedSubscriptionSchema,
   ListNotificationsInputSchema,
   NotificationSubjectSchema,
   DeliveryAttemptSchema,
   ListDeliveryAttemptsInputSchema,
-  SubscriptionInheritanceSchema,
   DeliveryScheduleSchema,
   ChannelScheduleSchema,
   QuietHoursSchema,
   LinkedChatAccountSchema,
   ChatLinkRequestSchema,
 } from "./schemas";
+import {
+  AlertTypeRecordSchema,
+  AlertTypeSummarySchema,
+  FollowRefSchema,
+  FollowSettingSchema,
+  FollowStateSchema,
+  FollowSubjectSchema,
+  MyFollowSchema,
+} from "./follows";
 
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
@@ -64,37 +70,16 @@ const NotificationSubjectsInput = z
   .min(1)
   .max(500)
   .describe(
-    "Affected entities. Required so every dispatched notification can be cross-referenced with its subscription spec / resource. Renders as chips in-app and as native rich elements per strategy.",
+    "Affected entities. Required so every dispatched notification can be cross-referenced with the resources it is about. Renders as chips in-app and as native rich elements per strategy.",
   );
 
-// ─── Subscription-spec / target contract types ───────────────────────────────
-
-const SubscriptionDisplaySchema = z.object({
-  title: z.string().max(200),
-  description: z.string().max(1000),
-  iconName: z.string().max(100).optional(),
-});
-
-const SubscriptionSpecRecordSchema = z.object({
-  specId: ResourceIdSchema,
-  ownerPlugin: z.string().max(200),
-  localId: ResourceIdSchema,
-  targetTypeId: ResourceIdSchema,
-  display: SubscriptionDisplaySchema,
-});
+// ─── Target contract types ───────────────────────────────
 
 const NotificationTargetRecordSchema = z.object({
   targetTypeId: ResourceIdSchema,
   ownerPlugin: z.string().max(200),
   resourceKind: z.string().max(200),
   parentTargetTypeId: ResourceIdSchema.optional(),
-  legacyGroupIdTemplate: z
-    .string()
-    .max(500)
-    .optional()
-    .describe(
-      "Template like 'catalog.system.{resourceKey}'. Backend substitutes {resourceKey} once per (spec × resource) to seed initial subscribers.",
-    ),
 });
 
 const NotificationResourceSchema = z.object({
@@ -232,110 +217,24 @@ export const notificationContract = {
     .output(z.void()),
 
   // ==========================================================================
-  // GROUP & SUBSCRIPTION ENDPOINTS (userType: "user")
+  // FOLLOWS (what each user hears about)
   // ==========================================================================
 
-  // Get all available notification groups
-  getGroups: proc({
+  listAlertTypes: proc({
     ai: {
       effect: "read",
       description:
-        "List the notification groups the user can see (for example per-system groups) with their ids and names. Use the group id with {{tool:notification.subscribe}} or {{tool:notification.unsubscribe}}.",
+        "List the kinds of notifications (alert types) users can follow, such as incidents, maintenance or health status, and the resource types each can be followed on.",
     },
     userType: "authenticated",
     access: [],
-    accessNote: {
-      summary:
-        "handler-filtered: a user or application only sees groups whose owning " +
-        "resource (e.g. a catalog system or group) it can READ, as decided by the " +
-        "plugin owning that notification target; groups with no owning resource " +
-        "and service callers are unfiltered.",
-    },
-  }).output(z.array(NotificationGroupSchema)),
+  }).output(z.array(AlertTypeSummarySchema)),
 
-  // Get current user's subscriptions with group details
-  getSubscriptions: proc({
+  getFollowStates: proc({
     ai: {
       effect: "read",
       description:
-        "List the current user's notification subscriptions with details of each subscribed group.",
-    },
-    userType: "user",
-    access: [],
-  }).output(z.array(EnrichedSubscriptionSchema)),
-
-  // Subscribe to a notification group
-  subscribe: proc({
-    docs: {
-      summary: "Subscribe the caller to a notification group",
-      sideEffects: [
-        "Adds the subscription and invalidates the caller's cached subscriptions.",
-      ],
-      errors: [
-        { code: "NOT_FOUND", when: "The group does not exist or the caller cannot read the resource it belongs to." },
-      ],
-      idempotent: true,
-    },
-    ai: {
-      effect: "mutate",
-      description:
-        "Subscribe the current user to a notification group so they receive its notifications. Find group ids with {{tool:notification.getGroups}}.",
-    },
-    userType: "user",
-    access: [],
-    accessNote: {
-      summary:
-        "handler-enforced: subscribing to a group tied to a resource the caller " +
-        "cannot READ is answered as NOT_FOUND. Delivery re-checks read access, so " +
-        "a subscriber who loses access stops receiving notifications.",
-    },
-  })
-    .input(
-      z.object({
-        groupId: ResourceIdSchema
-          .describe("Id of the notification group, from notification.getGroups."),
-      }),
-    )
-    .output(z.void()),
-
-  // Unsubscribe from a notification group
-  unsubscribe: proc({
-    docs: {
-      summary: "Unsubscribe the caller from a notification group",
-      sideEffects: [
-        "Removes the subscription and invalidates the caller's cached subscriptions.",
-      ],
-      idempotent: true,
-    },
-    ai: {
-      effect: "mutate",
-      description:
-        "Unsubscribe the current user from a notification group. Find subscribed group ids with {{tool:notification.getSubscriptions}}.",
-    },
-    userType: "user",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: ResourceIdSchema
-          .describe("Id of the notification group, from notification.getGroups."),
-      }),
-    )
-    .output(z.void()),
-
-  /**
-   * Bulk subscription-status lookup for the current user. Used by the
-   * generic `<SubscriptionRow>` component when several specs from
-   * different plugins render against the same resource — each spec's row
-   * needs to know "am I subscribed to this groupId?" but doing N
-   * roundtrips would be wasteful. Pass every candidate groupId in one
-   * call and receive a map back.
-   */
-  getMySubscriptionStatus: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Check in one call whether the current user is subscribed to each of a list of group ids. Returns a map of group id to true or false.",
+        "Check what the current user hears about each of a list of resources (systems, groups, incidents, satellites, or everything): their own follow or mute, and per alert type whether it is followed, muted or off, and through which parent (for example a followed group).",
     },
     userType: "user",
     access: [],
@@ -343,12 +242,78 @@ export const notificationContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        groupIds: z.array(ResourceIdSchema)
+        items: z
+          .array(FollowSubjectSchema)
           .max(500)
-          .describe("Group ids to check."),
+          .describe("Resources to check. Use targetTypeId notification.everything with resourceKey all for the whole instance."),
       }),
     )
-    .output(z.record(z.string(), z.boolean())),
+    .output(z.array(FollowStateSchema)),
+
+  setFollow: proc({
+    docs: {
+      summary: "Follow or mute a resource for the caller",
+      description:
+        "Stores the caller's follow (or mute) on one resource, replacing any earlier one. A follow on a parent covers its children (a group covers its systems, a system covers its incidents); a mute on a child stops that coverage.",
+      sideEffects: ["Stores the setting; the next notification about the resource uses it."],
+      errors: [
+        { code: "NOT_FOUND", when: "The caller cannot read the resource." },
+        { code: "BAD_REQUEST", when: "An alert type is unknown or cannot be followed on this resource type." },
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Follow or mute a resource (a system, group, incident, satellite, or everything) for the current user, optionally only some alert types and only from a minimum importance. Find alert types with {{tool:notification.listAlertTypes}}.",
+    },
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "handler-enforced: following a resource the caller cannot READ is answered " +
+        "as NOT_FOUND. Delivery re-checks read access, so a follower who loses " +
+        "access stops receiving notifications.",
+    },
+  })
+    .input(
+      FollowRefSchema.extend({
+        setting: FollowSettingSchema,
+        label: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("Name shown in your follow list when the resource has no registered name."),
+      }),
+    )
+    .output(z.void()),
+
+  unfollow: proc({
+    docs: {
+      summary: "Remove the caller's follow or mute on a resource",
+      sideEffects: ["Deletes the setting; coverage from parents applies again."],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Remove the current user's own follow or mute on a resource. Follows on its parents (for example its group) still apply. Find follows with {{tool:notification.listMyFollows}}.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .input(FollowRefSchema)
+    .output(z.void()),
+
+  listMyFollows: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List everything the current user follows or has muted, with the alert types and minimum importance of each.",
+    },
+    userType: "user",
+    access: [],
+  }).output(z.array(MyFollowSchema)),
 
   // ==========================================================================
   // ADMIN SETTINGS ENDPOINTS (userType: "user" with admin access)
@@ -405,7 +370,7 @@ export const notificationContract = {
   registerNotificationTarget: proc({
     docs: {
       summary: "Register a kind of resource notifications can be about (service only)",
-      description: "Called by a plugin at startup, for example catalog registering systems and groups as targets. Subscription specs and resources attach to a target type.",
+      description: "Called by a plugin at startup, for example catalog registering systems and groups as targets. Alert types and resources attach to a target type.",
       sideEffects: [
         "Stores or updates the target type record.",
       ],
@@ -441,7 +406,7 @@ export const notificationContract = {
       summary: "Register or refresh one notifiable resource (service only)",
       description: "Called by the owning plugin when a resource appears or is renamed, so users can subscribe to it.",
       sideEffects: [
-        "Stores the resource and provisions its per-spec subscription groups.",
+        "Stores the resource so people can follow it by name.",
       ],
       notes: [
         "Only the plugin that owns the target type may call it.",
@@ -469,7 +434,7 @@ export const notificationContract = {
       summary: "Register or refresh many notifiable resources at once (service only)",
       description: "Bulk form of `upsertNotificationResource` for backfills and syncs.",
       sideEffects: [
-        "Stores the resources and provisions their per-spec subscription groups.",
+        "Stores the resources so people can follow them by name.",
       ],
       notes: [
         "Returns the number upserted.",
@@ -494,10 +459,10 @@ export const notificationContract = {
    */
   removeNotificationResource: proc({
     docs: {
-      summary: "Remove a notifiable resource and its subscription groups (service only)",
+      summary: "Remove a notifiable resource and everyone's follows of it (service only)",
       description: "Called by the owning plugin when a resource is deleted.",
       sideEffects: [
-        "Deletes the resource and tears down its subscription groups.",
+        "Deletes the resource, its parent edges and every follow or mute of it.",
       ],
       notes: [
         "Returns how many groups were removed.",
@@ -516,7 +481,7 @@ export const notificationContract = {
         resourceKey: ResourceIdSchema,
       }),
     )
-    .output(z.object({ removedGroups: z.number() })),
+    .output(z.object({ removedFollows: z.number() })),
 
   /**
    * Replace the full parent set for a child resource. Owners call this
@@ -528,7 +493,7 @@ export const notificationContract = {
    */
   setNotificationResourceParents: proc({
     docs: {
-      summary: "Set a resource's parent edges for subscription inheritance (service only)",
+      summary: "Set a resource's parent edges, so following a parent covers it (service only)",
       description: "Lets subscribers of a parent (for example a catalog group) receive notifications about its children. The child's existing parent edges are deleted and replaced by the list you send.",
       sideEffects: [
         "Replaces the child's parent edges used by the dispatcher.",
@@ -583,18 +548,12 @@ export const notificationContract = {
     )
     .output(z.array(NotificationResourceSchema)),
 
-  /**
-   * Register (or update) a notification subscription spec. Plugins call
-   * this on startup once per spec they own. notification-backend joins
-   * the spec against every existing resource of `targetTypeId` and
-   * provisions per-resource groups. Idempotent.
-   */
-  registerSubscriptionSpec: proc({
+  registerAlertType: proc({
     docs: {
-      summary: "Register a subscribable notification type (service only)",
-      description: "Called by a plugin at startup to declare a notification a user can subscribe to, with its display metadata and target type.",
+      summary: "Register a followable alert type (service only)",
+      description: "Called at startup for each kind of notification a plugin sends. Normally done for you by the notification follow extension point.",
       sideEffects: [
-        "Stores or updates the spec record.",
+        "Stores or updates the alert type; the first time, turns subscribers of the old subscription specs it replaces into followers.",
       ],
       idempotent: true,
     },
@@ -602,104 +561,45 @@ export const notificationContract = {
     userType: "service",
     access: [],
   })
-    .input(SubscriptionSpecRecordSchema)
+    .input(AlertTypeRecordSchema)
     .output(z.object({ success: z.boolean() })),
 
-  /**
-   * Returns every currently-registered spec. Used by the settings UI to
-   * decorate subscription rows with display metadata even for plugins
-   * whose frontend isn't loaded.
-   */
-  listSubscriptionSpecs: proc({
-    ai: {
-      effect: "read",
-      description:
-        "List every registered notification subscription spec with its display title and target type. Use this to see which kinds of notifications users can subscribe to.",
-    },
-    userType: "authenticated",
-    access: [],
-  }).output(z.array(SubscriptionSpecRecordSchema)),
-
-  /**
-   * Resolve the STRUCTURAL subscription-inheritance map for a single
-   * resource of a target type. For every registered spec of the target,
-   * returns the spec's primary group id plus the parent groups that a
-   * subscription would be inherited from (e.g. a system's parent catalog
-   * groups, via `notification_resource_parents`).
-   *
-   * Purely structural (target-graph shape + display labels), so the answer
-   * is the same for every caller; per-user "am I subscribed?" flags stay in
-   * `getMySubscriptionStatus`. The bell component folds the returned parent
-   * group ids into that batch and renders an "Inherited from: <label>" hint
-   * at the resource's row while still allowing a direct, resource-only
-   * subscription.
-   */
-  resolveSubscriptionInheritance: proc({
-    ai: {
-      effect: "read",
-      description:
-        "For one resource of a target type, show which subscription groups apply and which parent groups a subscription is inherited from. Find target types with {{tool:notification.listNotificationTargets}}.",
-    },
-    userType: "authenticated",
-    access: [],
-  })
-    .input(
-      z.object({
-        targetTypeId: ResourceIdSchema.describe("Target type id."),
-        resourceKey: z.string().min(1).max(200).describe("Key of the resource."),
-      }),
-    )
-    .output(SubscriptionInheritanceSchema),
-
-  /**
-   * The sanctioned dispatch path. Caller supplies a registered specId
-   * and one or more resource keys; notification-backend resolves
-   * primary group ids, walks the target's parent chain to compute
-   * inherited group ids (joined against the same plugin's specs whose
-   * target matches the parent target), unions subscribers, applies
-   * `excludeUserIds`, and delivers.
-   *
-   * Enforcement:
-   * - specId must exist and be owned by the calling service plugin.
-   * - resourceKeys must reference resources currently registered for
-   *   the spec's target — backend rejects unknown keys.
-   */
-  notifyForSubscription: proc({
+  notifyFollowers: proc({
     docs: {
-      summary: "Notify everyone subscribed to given resources under a subscription spec",
-      description: "Dispatches one notification to the subscribers of each resource (and of the parents they inherit through), minus `excludeUserIds`, limited to users who can read the resource. Find specs with `notification.listSubscriptionSpecs` and resource keys with `notification.listNotificationResources`.",
+      summary: "Notify everyone who follows what a notification is about",
+      description: "Dispatches one notification of an alert type about one or more resources. Reaches users who follow a resource, any of its parents (stored edges, or the `parents` given with it) or everything, unless a nearer mute or importance floor stops it, limited to users who can read the resource. Find alert types with `notification.listAlertTypes`.",
       sideEffects: [
         "Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients.",
         "Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule.",
-        "Also dispatches to the spec's audience sinks.",
+        "Also dispatches to the registered audience sinks.",
       ],
       notes: [
         "Returns `notifiedCount`; zero recipients is a success.",
-        "A service caller may dispatch only under a spec owned by its own plugin.",
+        "An empty `about` reaches only followers of everything (for instance-wide digests).",
+        "A service caller may dispatch only alert types owned by its own plugin.",
         "A non-service caller (for example an automation running as a service account) needs the notification send access rule.",
       ],
       errors: [
-        { code: "NOT_FOUND", when: "The spec is not registered, or a resource key is not a known resource of its target type." },
+        { code: "NOT_FOUND", when: "The alert type is not registered." },
       ],
       idempotent: false,
     },
     ai: {
       effect: "mutate",
       description:
-        "Send a notification to the subscribers of a registered subscription spec for one or more resources. This notifies real people through their enabled channels. Find spec ids with {{tool:notification.listSubscriptionSpecs}} and resource keys with {{tool:notification.listNotificationResources}}.",
+        "Send a notification of an alert type about one or more resources to everyone who follows them. This notifies real people through their enabled channels. Find alert types with {{tool:notification.listAlertTypes}}.",
     },
     userType: "authenticated",
     access: [notificationAccess.send],
   })
     .input(
       z.object({
-        specId: ResourceIdSchema
-          .describe("Subscription spec id, from notification.listSubscriptionSpecs."),
-        resourceKeys: z
-          .array(z.string().min(1).max(200))
-          .min(1)
+        alertTypeId: ResourceIdSchema
+          .describe("Alert type id, from notification.listAlertTypes."),
+        about: z
+          .array(FollowSubjectSchema)
           .max(1000)
-          .describe("Keys of the resources the notification is about."),
+          .describe("The resources the notification is about."),
         excludeUserIds: z.array(ResourceIdSchema)
           .max(10_000)
           .optional()

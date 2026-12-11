@@ -1,4 +1,4 @@
-import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { incidentsOpenedCounter } from "./usage-counter";
 import * as schema from "./schema";
@@ -19,11 +19,15 @@ import {
   pluginMetadata,
   incidentContract,
   incidentRoutes,
-  incidentSystemSubscription,
-  incidentGroupSubscription,
+  incidentTarget,
+  incidentAlertType,
   INCIDENT_UPDATED,
 } from "@checkstack/incident-common";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  containsPattern,
+} from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerIncidentStatusWidgets } from "./status-page-widget";
 import {
@@ -141,13 +145,13 @@ export default createBackendPlugin({
           incidentArtifactType,
         );
 
-        // Declare the notification subscription specs this plugin owns (the
-        // platform persists them once every target is registered).
-        const subscriptionSpecs = env.getExtensionPoint(
-          notificationSubscriptionExtensionPoint,
-        );
-        subscriptionSpecs.register(incidentSystemSubscription);
-        subscriptionSpecs.register(incidentGroupSubscription);
+        // Make incidents followable and declare the incident alert type (the
+        // platform persists both once every plugin is ready). Followers of a
+        // system or group are covered through the affected systems passed as
+        // parents with each notification.
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(incidentTarget);
+        follows.registerAlertType(incidentAlertType);
 
         logger.debug("🔧 Initializing Incident Backend...");
 
@@ -207,7 +211,7 @@ export default createBackendPlugin({
               const rows = await typedDb
                 .select({ id: schema.incidents.id, title: schema.incidents.title })
                 .from(schema.incidents)
-                .where(ilike(schema.incidents.title, `%${query}%`))
+                .where(ilike(schema.incidents.title, containsPattern(query)))
                 .limit(limit);
               return rows.map((r) => ({ id: r.id, name: r.title }));
             },
@@ -322,9 +326,8 @@ export default createBackendPlugin({
         logger.debug("✅ Incident Backend initialized.");
       },
       // Subscribe to catalog system deletion (clean up incident
-      // associations) + register subscription specs. Per-system /
-      // per-group notification group lifecycle is fully owned by
-      // notification-backend now — incident never touches it.
+      // associations). Follows of systems and groups are owned by
+      // notification-backend; incident never touches them.
       afterPluginsReady: async ({
         database,
         logger,

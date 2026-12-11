@@ -61,7 +61,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
       <div>
         <h3 className="text-sm font-semibold">Notifications</h3>
         <p className="text-xs text-muted-foreground mt-1">
-          Control which health state transitions notify subscribers for this
+          Control which health state transitions notify followers for this
           check.
         </p>
       </div>

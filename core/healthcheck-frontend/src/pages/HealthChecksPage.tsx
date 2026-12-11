@@ -14,8 +14,10 @@ import {
   healthcheckRoutes,
   healthCheckAccess,
   healthCheckResourceTypes,
+  healthStatusAlertType,
   pluginMetadata as healthcheckPluginMetadata,
 } from "@checkstack/healthcheck-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { Tip, TipBanner } from "@checkstack/tips-frontend";
 import {
@@ -419,8 +421,10 @@ const HealthChecksPageContent = ({
       loading={accessLoading}
       allowed={canRead || canManageSurface}
       actions={
-        tab === "checks" ? (
-          <div className="flex gap-2">
+        <div className="flex gap-2">
+          <FollowButton everything alertType={healthStatusAlertType} />
+          {tab === "checks" && (
+          <>
             {canManage && (
               <Button variant="outline" onClick={() => setIsWizardOpen(true)}>
                 <Sparkles className="mr-2 h-4 w-4" /> Quick start
@@ -437,7 +441,7 @@ const HealthChecksPageContent = ({
                     Each check decides what healthy means for your systems: an
                     HTTP endpoint returning 200, a TCP port being open, a
                     Postgres query succeeding. Failed checks change the
-                    system's status, notify subscribers and burn SLO error
+                    system's status, notify followers and burn SLO error
                     budget. They do not open incidents.{" "}
                     <HealthCheckLearnMore />
                   </>
@@ -450,8 +454,9 @@ const HealthChecksPageContent = ({
                 </Button>
               </Tip>
             )}
-          </div>
-        ) : undefined
+          </>
+          )}
+        </div>
       }
     >
       {visibleTabs.size > 1 && (
@@ -492,7 +497,7 @@ const HealthChecksPageContent = ({
           <>
             A health check is a probe that runs on a schedule and decides whether
             one of your systems is healthy. Failing checks change that system's
-            status, notify subscribers and burn SLO error budget, but they do
+            status, notify followers and burn SLO error budget, but they do
             not open incidents. <HealthCheckLearnMore />
           </>
         }

@@ -69,7 +69,7 @@ calls `hasActiveIncidentWithSuppression()` or `hasActiveMaintenanceWithSuppressi
 The following dispatch paths bypass it by design:
 
 - **Direct notification dispatch from other plugins** that call
-  `notificationClient.notifyForSubscription(...)` (or the underlying router)
+  `notificationClient.notifyFollowers(...)` (or the underlying router)
   without first consulting the silencing check. Plugin authors that want
   their dispatches to honour silencing must call the maintenance and incident
   S2S endpoints themselves.
@@ -81,6 +81,11 @@ The following dispatch paths bypass it by design:
 - **Manual or ad-hoc notifications** triggered outside the healthcheck and
   dependency-notification loops (operator-initiated messages, integration
   webhooks, etc.).
+
+A user's own **Mute** (from the Follow menu) is a different mechanism: it is
+part of follow resolution in `notifyFollowers`, applies to that user only, and
+blocks every alert about the muted thing, lifecycle notifications included. See
+[Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
 
 If you create a silencing record and expect a particular channel to fall
 silent but it keeps firing, the dispatcher for that channel almost certainly

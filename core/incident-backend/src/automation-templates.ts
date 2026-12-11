@@ -4,7 +4,7 @@
  * summary of new incidents.
  *
  * Templates are for automations Checkstack does not already do. Incident
- * lifecycle notifications come from the incident notification subscription,
+ * lifecycle notifications reach everyone who follows the incident or a system,
  * so there is no template that only notifies about an incident.
  *
  * The auto-incident templates react to the health-check plugin's outcomes

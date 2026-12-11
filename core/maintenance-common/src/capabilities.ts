@@ -13,7 +13,7 @@ import { catalogCapabilities } from "@checkstack/catalog-common";
  *   updates, close it, add links).
  * - `manage` (edit): SCHEDULE, reschedule and delete maintenances and edit any
  *   update. Scheduling is planning work: a window silences health notifications
- *   and notifies subscribers, so it is an `edit` capability (Editor preset), not
+ *   and notifies followers, so it is an `edit` capability (Editor preset), not
  *   something every on-call Responder gets by default.
  */
 export const maintenanceCapabilities = defineCapabilities(pluginMetadata, {

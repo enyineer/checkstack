@@ -43,7 +43,7 @@ const COPY = {
       "Tune anomaly detection for specific metrics. Each field uses the plugin's tuned defaults until you override it here.",
     notifyLabel: "Send notifications on confirmed anomalies",
     notifyDescription:
-      "Page the assigned subscribers when an anomaly transitions to confirmed.",
+      "Notify the followers of the system when an anomaly transitions to confirmed.",
   },
   assignment: {
     enabledLabel: "Enable assignment exceptions",
@@ -54,7 +54,7 @@ const COPY = {
       "Override anomaly settings for specific metrics on this system. Other systems using the same template are unaffected.",
     notifyLabel: "Send notifications on confirmed anomalies",
     notifyDescription:
-      "Page the assigned subscribers for this system when an anomaly transitions to confirmed.",
+      "Notify the followers of this system when an anomaly transitions to confirmed.",
   },
 } as const;
 

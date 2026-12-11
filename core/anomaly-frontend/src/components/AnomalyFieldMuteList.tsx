@@ -5,10 +5,10 @@ import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api"
 import { AnomalyApi } from "@checkstack/anomaly-common";
 
 /**
- * Sub-controls panel rendered inside the generic SubscriptionRow when a
- * user is reachable for `anomaly.system`. Lists the system's currently
- * tracked anomaly fields with per-field mute toggles. Mutes survive
- * unsubscribe (they're a separate per-(systemId, fieldPath) record).
+ * Detail panel rendered for the anomaly alert type inside a system's Follow
+ * menu (`FollowDetailsSlot`). Lists the system's currently tracked anomaly
+ * fields with per-field mute toggles. Mutes survive unfollowing (they're a
+ * separate per-(systemId, fieldPath) record).
  *
  * The list is built from existing baselines + active anomalies — fields
  * the user has never seen activity on aren't shown to avoid an
@@ -16,9 +16,9 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
  * the inline bell button on each anomaly row in the system widget.
  */
 export const AnomalyFieldMuteList: React.FC<{
-  resource: { systemId: string };
-}> = ({ resource }) => {
-  const { systemId } = resource;
+  /** The followed system's id (the `catalog.system` resource key). */
+  resourceKey: string;
+}> = ({ resourceKey: systemId }) => {
   const anomalyClient = usePluginClient(AnomalyApi);
   // Muting is a per-user preference for logged-in users only; anonymous
   // visitors (e.g. reaching this via a direct link) get no mute controls.
@@ -76,8 +76,8 @@ export const AnomalyFieldMuteList: React.FC<{
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-xs text-muted-foreground">
-          Mute the entire system or just specific fields. Mutes persist
-          across re-subscribes.
+          Mute the entire system or just specific fields. Mutes stay when
+          you unfollow and follow again.
         </span>
         {canMute && (
           <Button

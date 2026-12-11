@@ -26,8 +26,8 @@ incidentCreate: proc({
   docs: {
     summary: "Open a new incident for one or more systems",
     description:
-      "Use this when something is broken for users. Subscribers of the affected systems are notified.",
-    sideEffects: ["Notifies subscribers of the affected systems."],
+      "Use this when something is broken for users. Followers of the affected systems are notified.",
+    sideEffects: ["Notifies followers of the affected systems."],
     notes: ["Resolve it with `resolveIncident` when the impact ends."],
     errors: [{ code: "NOT_FOUND", when: "A listed system does not exist." }],
     idempotent: false,

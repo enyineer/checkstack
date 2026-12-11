@@ -41,8 +41,8 @@
     "healthcheck.config.ide.panel": [
       "anomaly.config-ide.panel"
     ],
-    "notification.subscription-sub-controls": [
-      "anomaly.subscription-sub-controls.system"
+    "notification.follow-details": [
+      "anomaly.follow-details.anomaly-system"
     ],
     "plugin.catalog.browse-data-boundary": [
       "anomaly.catalog.browse-anomaly-data"
@@ -98,9 +98,6 @@
     "notification.subject-kind": [
       "catalog.subject-kind.group",
       "catalog.subject-kind.system"
-    ],
-    "plugin.catalog.browse-data-boundary": [
-      "catalog.browse-subscription-status"
     ],
     "plugin.catalog.system-actions": [
       "catalog.system-scope-to-team"

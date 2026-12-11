@@ -3,6 +3,7 @@ import {
   coreServices,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
+  containsPattern,
 } from "@checkstack/backend-api";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
 import { statusPageHooks } from "./hooks";
@@ -143,7 +144,7 @@ export default createBackendPlugin({
         rpc.registerRouter(router, statusPageContract);
 
         // Contribute an EXTERNAL-audience sink so every notification funnelled
-        // through notification-backend's `notifyForSubscription` (incident /
+        // through notification-backend's `notifyFollowers` (incident /
         // maintenance / health) also reaches this page's email subscribers -
         // scoped AT SEND TIME to the systems each page currently surfaces
         // (the privacy boundary). The domain plugins stay unchanged; the
@@ -233,7 +234,7 @@ export default createBackendPlugin({
               const rows = await db
                 .select({ id: statusPages.id, name: statusPages.title })
                 .from(statusPages)
-                .where(ilike(statusPages.title, `%${query}%`))
+                .where(ilike(statusPages.title, containsPattern(query)))
                 .limit(limit);
               return rows;
             },

@@ -690,10 +690,10 @@
     "healthcheck_listSystemChecks": {
       "effect": "read"
     },
-    "healthcheck_notifySystemGroupSubscribers": {
+    "healthcheck_notifySystemFollowers": {
       "effect": "mutate"
     },
-    "healthcheck_notifySystemSubscribers": {
+    "healthcheck_notifySystemGroupFollowers": {
       "effect": "mutate"
     },
     "healthcheck_pauseConfiguration": {
@@ -1068,13 +1068,10 @@
     "notification_getDeliveryStrategies": {
       "effect": "read"
     },
-    "notification_getGroups": {
+    "notification_getFollowStates": {
       "effect": "read"
     },
     "notification_getMyDeliverySchedule": {
-      "effect": "read"
-    },
-    "notification_getMySubscriptionStatus": {
       "effect": "read"
     },
     "notification_getNotifications": {
@@ -1086,16 +1083,19 @@
     "notification_getRetentionSettings": {
       "effect": "read"
     },
-    "notification_getSubscriptions": {
-      "effect": "read"
-    },
     "notification_getUnreadCount": {
       "effect": "read"
     },
     "notification_getUserDeliveryChannels": {
       "effect": "read"
     },
+    "notification_listAlertTypes": {
+      "effect": "read"
+    },
     "notification_listMyChatAccounts": {
+      "effect": "read"
+    },
+    "notification_listMyFollows": {
       "effect": "read"
     },
     "notification_listNotificationResources": {
@@ -1104,22 +1104,19 @@
     "notification_listNotificationTargets": {
       "effect": "read"
     },
-    "notification_listSubscriptionSpecs": {
-      "effect": "read"
-    },
     "notification_markAsRead": {
       "effect": "mutate"
     },
-    "notification_notifyForSubscription": {
+    "notification_notifyFollowers": {
       "effect": "mutate"
-    },
-    "notification_resolveSubscriptionInheritance": {
-      "effect": "read"
     },
     "notification_sendTestNotification": {
       "effect": "mutate"
     },
     "notification_sendTransactional": {
+      "effect": "mutate"
+    },
+    "notification_setFollow": {
       "effect": "mutate"
     },
     "notification_setMyDeliverySchedule": {
@@ -1131,7 +1128,7 @@
     "notification_setUserDeliveryPreference": {
       "effect": "mutate"
     },
-    "notification_subscribe": {
+    "notification_unfollow": {
       "effect": "mutate"
     },
     "notification_unlinkDeliveryChannel": {
@@ -1139,9 +1136,6 @@
     },
     "notification_unlinkMyChatAccount": {
       "effect": "destructive"
-    },
-    "notification_unsubscribe": {
-      "effect": "mutate"
     },
     "notification_updateDeliveryStrategy": {
       "effect": "mutate"
@@ -1904,31 +1898,29 @@
     "notification.deleteNotificationThread": "notification_deleteNotificationThread",
     "notification.getDeliveryAttempts": "notification_getDeliveryAttempts",
     "notification.getDeliveryStrategies": "notification_getDeliveryStrategies",
-    "notification.getGroups": "notification_getGroups",
+    "notification.getFollowStates": "notification_getFollowStates",
     "notification.getMyDeliverySchedule": "notification_getMyDeliverySchedule",
-    "notification.getMySubscriptionStatus": "notification_getMySubscriptionStatus",
     "notification.getNotifications": "notification_getNotifications",
     "notification.getNotificationThreads": "notification_getNotificationThreads",
     "notification.getRetentionSettings": "notification_getRetentionSettings",
-    "notification.getSubscriptions": "notification_getSubscriptions",
     "notification.getUnreadCount": "notification_getUnreadCount",
     "notification.getUserDeliveryChannels": "notification_getUserDeliveryChannels",
+    "notification.listAlertTypes": "notification_listAlertTypes",
     "notification.listMyChatAccounts": "notification_listMyChatAccounts",
+    "notification.listMyFollows": "notification_listMyFollows",
     "notification.listNotificationResources": "notification_listNotificationResources",
     "notification.listNotificationTargets": "notification_listNotificationTargets",
-    "notification.listSubscriptionSpecs": "notification_listSubscriptionSpecs",
     "notification.markAsRead": "notification_markAsRead",
-    "notification.notifyForSubscription": "notification_notifyForSubscription",
-    "notification.resolveSubscriptionInheritance": "notification_resolveSubscriptionInheritance",
+    "notification.notifyFollowers": "notification_notifyFollowers",
     "notification.sendTestNotification": "notification_sendTestNotification",
     "notification.sendTransactional": "notification_sendTransactional",
+    "notification.setFollow": "notification_setFollow",
     "notification.setMyDeliverySchedule": "notification_setMyDeliverySchedule",
     "notification.setRetentionSettings": "notification_setRetentionSettings",
     "notification.setUserDeliveryPreference": "notification_setUserDeliveryPreference",
-    "notification.subscribe": "notification_subscribe",
+    "notification.unfollow": "notification_unfollow",
     "notification.unlinkDeliveryChannel": "notification_unlinkDeliveryChannel",
     "notification.unlinkMyChatAccount": "notification_unlinkMyChatAccount",
-    "notification.unsubscribe": "notification_unsubscribe",
     "notification.updateDeliveryStrategy": "notification_updateDeliveryStrategy",
     "pluginmanager.install": "pluginmanager_install",
     "pluginmanager.list": "pluginmanager_list",

@@ -142,7 +142,7 @@ The bell in the top bar opens your notifications; the full inbox is at `/notific
 
 ### Your notification settings
 
-**Settings > Personal > Notifications** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and your subscriptions. Each available channel type comes from an installed `notification-*` plugin.
+**Settings > Personal > Notifications** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and the **Following** section, which lists everything you follow or muted. You follow things with the **Follow** button on their pages. Each available channel type comes from an installed `notification-*` plugin.
 
 ### Delivery attempts
 

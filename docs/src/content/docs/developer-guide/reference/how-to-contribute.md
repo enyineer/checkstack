@@ -55,9 +55,11 @@ Catalog pages: [backend-api](/checkstack/developer-guide/reference/extension-cat
 | Contribute | Extension point or slot | Import from | Guide |
 | --- | --- | --- | --- |
 | A notification channel (email, chat, push) | `notification.strategy`, `notificationStrategyExtensionPoint` (backend) | `@checkstack/notification-backend` | [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/) |
-| A notification subscription spec your plugin owns | `notification.subscription`, `notificationSubscriptionExtensionPoint` (backend) | `@checkstack/notification-backend` | [Notification subscriptions](/checkstack/developer-guide/backend/notifications/subscriptions/) |
+| Followable targets and alert types your plugin owns | `notification.follow`, `notificationFollowExtensionPoint` (backend) | `@checkstack/notification-backend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
+| A Follow button on your pages | `FollowButton`, `FollowStatesProvider` (components) | `@checkstack/notification-frontend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
+| Extra controls in the Follow menu for one alert type | `notification.follow-details`, `FollowDetailsSlot` (frontend) | `@checkstack/notification-frontend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
 | An acknowledge button on a notification | `notification.acknowledgeAction`, `notificationAcknowledgeActionExtensionPoint` (backend) | `@checkstack/backend-api` | [Digests, threads and interactions](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/) |
-| Who may receive notifications about your resource type | `notification.resourceAccess`, `notificationResourceAccessExtensionPoint` (backend) | `@checkstack/notification-backend` | [Notification subscriptions](/checkstack/developer-guide/backend/notifications/subscriptions/) |
+| Who may receive notifications about your resource type | `notification.resourceAccess`, `notificationResourceAccessExtensionPoint` (backend) | `@checkstack/notification-backend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
 | An integration provider (deliver events to an external system) | `integration.provider`, `integrationProviderExtensionPoint` (backend) | `@checkstack/integration-backend` | [Integration providers](/checkstack/developer-guide/backend/integrations/providers/), [Integration events](/checkstack/developer-guide/backend/integrations/events/) |
 
 Catalog pages: [notification](/checkstack/developer-guide/reference/extension-catalog/notification/), [integration](/checkstack/developer-guide/reference/extension-catalog/integration/).

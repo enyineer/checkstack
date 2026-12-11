@@ -39,14 +39,13 @@ function createMockCache(baselineMap: Map<string, FieldBaseline> = new Map()): C
 function createMockCatalogClient() {
   return {
     getSystem: mock(async () => ({ name: "Test System" })),
-    notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   };
 }
 
-function createMockNotificationClient(subscriberIds: string[] = ["user-1"]) {
+function createMockNotificationClient(followerIds: string[] = ["user-1"]) {
   return {
-    notifyForSubscription: mock(async () => ({
-      notifiedCount: subscriberIds.length,
+    notifyFollowers: mock(async () => ({
+      notifiedCount: followerIds.length,
     })),
   };
 }
@@ -485,12 +484,12 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(db._updateCalls.length).toBe(1);
     expect(db._updateCalls[0]).toMatchObject({ state: "anomaly" });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
-    const notifArgs = (notificationClient.notifyForSubscription as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
+    const notifArgs = (notificationClient.notifyFollowers as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
     const notifPayload = notifArgs[0] as Record<string, unknown>;
     expect(notifPayload).toMatchObject({
-      specId: "anomaly.system",
-      resourceKeys: [systemId],
+      alertTypeId: "anomaly.anomalies",
+      about: [{ targetTypeId: "catalog.system", resourceKey: systemId }],
       importance: "warning",
     });
     expect(notifPayload.title).toContain("Anomaly Detected");
@@ -529,12 +528,12 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(db._updateCalls.length).toBe(1);
     expect(db._updateCalls[0]).toMatchObject({ state: "recovered" });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
-    const notifArgs = (notificationClient.notifyForSubscription as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
+    const notifArgs = (notificationClient.notifyFollowers as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
     const notifPayload = notifArgs[0] as Record<string, unknown>;
     expect(notifPayload).toMatchObject({
-      specId: "anomaly.system",
-      resourceKeys: [systemId],
+      alertTypeId: "anomaly.anomalies",
+      about: [{ targetTypeId: "catalog.system", resourceKey: systemId }],
       importance: "info",
     });
     expect(notifPayload.title).toContain("Recovered");
@@ -646,7 +645,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       notificationClient: notificationClient as never,
     });
 
-    expect(notificationClient.notifyForSubscription).not.toHaveBeenCalled();
+    expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();
   });
 
   // ─── Config disabled ──────────────────────────────────────────────────
@@ -926,7 +925,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
 
     // Should update observed value but not send another notification
     expect(db._updateCalls.length).toBe(1);
-    expect(notificationClient.notifyForSubscription).not.toHaveBeenCalled();
+    expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();
   });
 
   // ─── Signal emission (F8) ─────────────────────────────────────────────
@@ -1066,7 +1065,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(db._updateCalls.length).toBe(1);
     expect(db._updateCalls[0]).toMatchObject({ state: "recovered" });
     // Recovery notification is dispatched.
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
   });
 
   test("does not self-resolve while the window is still filling", async () => {
@@ -1196,7 +1195,6 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       getSystem: mock(async () => {
         throw new Error("catalog unreachable");
       }),
-      notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
     };
     const logger = createMockLogger();
     const db = createMockDb({
@@ -1484,7 +1482,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     });
 
     const notifArgs = (
-      notificationClient.notifyForSubscription as Mock<
+      notificationClient.notifyFollowers as Mock<
         (...args: unknown[]) => unknown
       >
     ).mock.calls[0] as unknown[];
@@ -1577,7 +1575,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     });
 
     const notifArgs = (
-      notificationClient.notifyForSubscription as Mock<
+      notificationClient.notifyFollowers as Mock<
         (...args: unknown[]) => unknown
       >
     ).mock.calls[0] as unknown[];

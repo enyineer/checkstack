@@ -1,0 +1,279 @@
+---
+title: "Follows and alert types"
+description: "How users choose what they hear about, and how a plugin makes its notifications followable: targets, alert types, dispatch and the Follow button."
+---
+
+Users decide what they hear about by **following** things: a system, a group,
+an incident, a health check, a satellite, or everything. A plugin makes its
+notifications followable by declaring what they are about; the notification
+platform decides who receives each one. This page shows the plugin side.
+
+## The model
+
+- A **target type** is a kind of thing people can follow, such as
+  `catalog.system` or `incident.incident`. Its resources have a key and a
+  label, and may have parents (a system belongs to groups).
+- An **alert type** is a kind of notification a plugin sends, such as
+  `incident.incidents` or `healthcheck.health`. It is **about** one or more
+  target types.
+- A **follow** is one row per user and resource: `follow` or `mute`, which
+  alert types (all, or a list), and a minimum importance
+  (`info`, `warning`, `critical`). The implicit resource
+  `notification.everything` is the parent of every top-level resource, so
+  "follow everything" is an ordinary follow.
+
+When a plugin sends an alert about a resource, the platform walks every path
+from the resource up to everything. On each path the nearest setting that
+covers the alert type decides: a mute blocks, a follow below its importance
+floor blocks, any other follow delivers. A user receives the alert when any
+path delivers. Settings that do not cover the alert type are skipped, so a
+user can follow a group for incidents and still mute one system.
+
+```ts
+// core/notification-common/src/follows.ts
+export function decideFollow(args: {
+  subject: FollowSubject;
+  graph: FollowGraph;
+  settingOf: (ref: FollowRef) => FollowSetting | undefined;
+  alertTypeId: string;
+  importance?: FollowImportance;
+}): { result: "deliver" | "blocked"; at: FollowRef } | { result: "none" };
+```
+
+The Follow button shows the same decision, computed on the server by
+`getFollowStates`, so a system in a followed group shows "Following via
+Production" without the client knowing about groups.
+
+## Define a target
+
+Put the target in your `*-common` package. The key and label functions type
+the resource, and `localId` becomes part of the target's type, so passing the
+wrong target to an alert type is a compile error.
+
+```ts
+// incident-common/src/notifications.ts
+export const incidentTarget = defineNotificationTarget({
+  pluginMetadata,
+  localId: "incident", // targetTypeId: "incident.incident"
+  resourceKind: "incident",
+  keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
+  labelOf: ({ title }: { incidentId: string; title: string }) => title,
+  // The type of its parents. An incident's systems are passed per alert.
+  parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+});
+```
+
+Long-lived resources with stable parents (systems in groups) are kept in the
+platform's resource registry by their owner:
+
+```ts
+await notificationClient.upsertNotificationResource({
+  targetTypeId: catalogSystemTarget.targetTypeId,
+  resource: { resourceKey: system.id, displayLabel: system.name },
+});
+await notificationClient.setNotificationResourceParents({
+  childTargetTypeId: catalogSystemTarget.targetTypeId,
+  childResourceKey: system.id,
+  parents: groupIds.map((id) => ({
+    parentTargetTypeId: catalogGroupTarget.targetTypeId,
+    parentResourceKey: id,
+  })),
+});
+// On delete: also removes everyone's follows of the resource.
+await notificationClient.removeNotificationResource({
+  targetTypeId: catalogSystemTarget.targetTypeId,
+  resourceKey: system.id,
+});
+```
+
+Short-lived resources (an incident, a check run against a system) do not need
+stored edges: pass their parents inline with each alert and Follow button.
+
+## Define an alert type
+
+```ts
+// incident-common/src/notifications.ts
+const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
+
+export const incidentAlertType = defineAlertType({
+  localId: "incidents", // alertTypeId: "incident.incidents"
+  about: [incidentTarget],
+  display: {
+    title: "Incidents",
+    description: "Incidents reported, updated and resolved.",
+    iconName: "AlertTriangle",
+  },
+});
+```
+
+An alert type is followable on the targets it is about, their ancestor types
+(an incident's systems and their groups) and everything.
+
+## Register both in the backend
+
+```ts
+// incident-backend/src/index.ts
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+
+register(env) {
+  const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+  follows.registerTarget(incidentTarget);
+  follows.registerAlertType(incidentAlertType);
+}
+```
+
+Registration is buffered and stored once every plugin is ready, targets
+first. A plugin can only register its own targets and alert types.
+
+## Dispatch
+
+```ts
+await notificationClient.notifyFollowers({
+  alertTypeId: incidentAlertType.alertTypeId,
+  about: [
+    incidentAlertType.about(incidentTarget, incident.id, {
+      parents: incident.systemIds.map((id) => followRef(catalogSystemTarget, id)),
+    }),
+  ],
+  title: `Incident: ${incident.title}`,
+  body: message,
+  importance: "critical",
+  action: { label: "Open incident", url: incidentUrl },
+});
+```
+
+`about` lists what the alert is about. Followers of the incident, of any of
+its systems, of those systems' groups, and of everything receive it, unless a
+mute on the way blocks them. Inline `parents` replace the stored edges of
+that resource for this alert. An empty `about` reaches only followers of
+everything. `about(...)` only accepts a target the alert type is about:
+
+```ts
+// @ts-expect-error - incidentAlertType is not about satellites
+incidentAlertType.about(satelliteTarget, "s1");
+```
+
+## Read access
+
+A user only receives an alert about something they can read. The plugin that
+owns a target type contributes a resolver for it:
+
+```ts
+import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
+
+env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+  {
+    targetTypeIds: ["my-plugin.widget"],
+    async filterReadable({ principals, resourceKeys }) {
+      const readable = new Map<string, Set<string>>();
+      for (const p of principals) {
+        readable.set(p.userId, new Set(await readableWidgets(p, resourceKeys)));
+      }
+      return readable;
+    },
+  },
+  pluginMetadata,
+);
+```
+
+A resource whose type has no resolver is judged by its parents: an incident
+is readable when one of its systems is. A resource with no governed type
+above it is readable by everyone signed in. Resolver errors fail closed.
+`setFollow` applies the same check, so nobody can follow what they cannot see.
+
+### External audiences
+
+Status page email subscribers are not users. notification-backend calls each
+`notificationAudienceExtensionPoint` sink once per `notifyFollowers` with the
+affected system ids, taken from the `catalog.system` subjects and parents of
+the alert. See
+[Status pages](/checkstack/developer-guide/architecture/status-pages/#anonymous-email-subscriptions).
+
+## Frontend
+
+Put the Follow button wherever the thing is shown, not only in the catalog:
+
+```tsx
+import { FollowButton, FollowStatesProvider } from "@checkstack/notification-frontend";
+
+// A page header
+<FollowButton
+  target={incidentTarget}
+  resourceKey={incident.id}
+  label={incident.title}
+  parents={incident.systemIds.map((id) => followRef(catalogSystemTarget, id))}
+/>
+
+// A list page: follow one alert type everywhere
+<FollowButton everything alertType={incidentAlertType} />
+
+// Table rows: icon only, one request for the whole table
+const items = useMemo(() => systems.map((s) => followRef(catalogSystemTarget, s.id)), [systems]);
+<FollowStatesProvider items={items}>
+  {systems.map((s) => (
+    <FollowButton key={s.id} compact target={catalogSystemTarget} resourceKey={s.id} label={s.name} />
+  ))}
+</FollowStatesProvider>
+```
+
+The button renders nothing for guests. Its menu lists the alert types
+followable on the resource, the importance floor and Mute. Settings >
+Notifications > Following lists everything a user follows.
+
+### Extra controls in the menu
+
+A plugin can add controls for one alert type on one target type, shown in the
+Follow menu while that alert type is on. Anomaly detection uses this for its
+per-metric mute list:
+
+```ts
+ext.metadata(FollowDetailsSlot, {
+  id: "follow-details.anomaly-system",
+  metadata: followDetails({
+    alertType: anomalyAlertType,
+    target: catalogSystemTarget,
+    component: AnomalyFieldMuteList, // receives { resourceKey }
+  }),
+}),
+```
+
+## Upgrading from subscriptions
+
+Before 1.0 users subscribed to notification groups per plugin and resource
+(`incident.system.<id>`). An alert type that replaces such specs names them:
+
+```ts
+defineAlertType({
+  localId: "incidents",
+  about: [incidentTarget],
+  display: { title: "Incidents" },
+  replacesSpecLocalIds: ["system", "group"],
+});
+```
+
+When it is first registered, the platform converts every subscriber of
+`incident.system.<id>` and `incident.group.<id>` into a follow of that system
+or group for this alert type, once (recorded in
+`notification_follow_migrations`). Nobody gains or loses a notification.
+
+## Existing targets and alert types
+
+| Target | Owner | Parent type |
+|---|---|---|
+| `catalog.system` | catalog | `catalog.group` |
+| `catalog.group` | catalog | - |
+| `incident.incident` | incident | `catalog.system` |
+| `maintenance.maintenance` | maintenance | `catalog.system` |
+| `healthcheck.check` | healthcheck | `catalog.system` |
+| `satellite.satellite` | satellite | - |
+| `slo.digest` | slo | - |
+
+| Alert type | About | Replaces |
+|---|---|---|
+| `incident.incidents` | incident | `incident.system`, `incident.group` |
+| `maintenance.maintenance` | maintenance | `maintenance.system`, `maintenance.group` |
+| `healthcheck.health` | system, health check | `healthcheck.system`, `healthcheck.group` |
+| `anomaly.anomalies` | system | `anomaly.system`, `anomaly.group` |
+| `dependency.impact` | system | `dependency.system`, `dependency.group` |
+| `satellite.connectivity` | satellite | `satellite.connection` |
+| `slo.digest` | SLO digest | `slo.digest` |

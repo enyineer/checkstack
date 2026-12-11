@@ -76,7 +76,7 @@ export * from "./plugin-metadata";
 export { satelliteRoutes } from "./routes";
 export {
   satelliteTarget,
-  satelliteConnectionSubscription,
+  satelliteAlertType,
   satelliteCollapseKey,
   createSatelliteSubject,
   type SatelliteResource,

@@ -26,8 +26,14 @@ import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
   CatalogApi,
   catalogAccess,
+  catalogGroupTarget,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
+import { followRef } from "@checkstack/notification-common";
 import {
   Plus,
   LayoutGrid,
@@ -217,6 +223,12 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     </div>
   );
 
+  // Every row's Follow button reads its state from ONE request.
+  const followItems = useMemo(
+    () => groups.map((group) => followRef(catalogGroupTarget, group.id)),
+    [groups],
+  );
+
   const columns: DataTableColumn<Group>[] = [
     {
       id: "select",
@@ -318,7 +330,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
           steps={[
             "Click “Add Group” and give it a meaningful name.",
             "Add systems to the group from here or the Systems tab.",
-            "Subscribe to the group to alert your team on rolled-up incidents.",
+            "Follow the group to hear about incidents and health changes on any of its systems.",
           ]}
           actions={
             canCreateGroup ? (
@@ -380,6 +392,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
         </div>
       )}
 
+      <FollowStatesProvider items={followItems}>
       <DataTable
         data={groups}
         columns={columns}
@@ -460,6 +473,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
           );
         }}
       />
+      </FollowStatesProvider>
     </div>
   );
 }
@@ -606,6 +620,14 @@ function GroupActions({
   const lockTitle = isLocked ? "Managed by GitOps" : undefined;
   return (
     <RowActions>
+      {/* Follow the group: covers every system in it (server-side). Hidden for
+          guests; state comes from the tab's FollowStatesProvider. */}
+      <FollowButton
+        target={catalogGroupTarget}
+        resourceKey={group.id}
+        label={group.name}
+        compact
+      />
       {/* Managing the group's owning team is a teams-admin action (self-gated),
           independent of managing the group itself - so it can appear even for a
           team admin who doesn't own this group. */}

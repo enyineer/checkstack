@@ -17,6 +17,12 @@
       "path": "../gitops-frontend"
     },
     {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../notification-frontend"
+    },
+    {
       "path": "../satellite-common"
     },
     {

@@ -5,7 +5,8 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { AnomalyApi } from "@checkstack/anomaly-common";
+import { AnomalyApi, anomalyAlertType } from "@checkstack/anomaly-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
@@ -131,6 +132,7 @@ const AnomaliesPageContent: React.FC = () => {
     <PageLayout
       title="Anomalies"
       subtitle="Health check results that left their learned baseline"
+      actions={<FollowButton everything alertType={anomalyAlertType} />}
     >
       {systemId && (
         <div className="flex items-center gap-2 text-sm">

@@ -10,9 +10,9 @@ import {
   createHealthcheckTestScriptTool,
 } from "./healthcheck-script-tools";
 import {
-  createNotifySystemSubscribersTool,
-  createNotifySystemGroupSubscribersTool,
-} from "./notify-subscribers";
+  createNotifySystemFollowersTool,
+  createNotifySystemGroupFollowersTool,
+} from "./notify-followers";
 
 export { buildHealthcheckGuidance } from "./guidance";
 
@@ -49,7 +49,7 @@ export function buildHealthcheckAiTools(): RegisteredAiTool[] {
     createHealthcheckGetCapabilitySchemaTool(),
     createHealthcheckGetScriptContextTool(),
     createHealthcheckTestScriptTool(),
-    createNotifySystemSubscribersTool(),
-    createNotifySystemGroupSubscribersTool(),
+    createNotifySystemFollowersTool(),
+    createNotifySystemGroupFollowersTool(),
   ];
 }

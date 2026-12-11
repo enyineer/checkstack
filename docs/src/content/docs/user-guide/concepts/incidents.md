@@ -106,6 +106,10 @@ Where a system reads worse because of an incident, the health badge explains why
 on hover (for example, "Unhealthy - forced by incident: License server
 revoked"), so the override is never a mystery.
 
+## Who is notified
+
+People hear about a incident when they follow it, one of its affected systems, a group those systems belong to, or every incident (the **Follow incidents** button in the **Incidents** list header), and have not muted it. Use the **Follow** button on a row of the list or in the incident page header to follow one incident on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
+
 ## Suppress notifications
 
 Active incidents carry a **suppress notifications** toggle. When enabled, the platform silences a defined set of notifications for the systems attached to that incident, for the lifetime of the active incident.

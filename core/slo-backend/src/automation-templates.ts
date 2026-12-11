@@ -3,7 +3,7 @@
  * gallery.
  *
  * Templates are for automations Checkstack does not already do. No
- * notification subscription alerts on ONE objective's error budget (the
+ * notification alert type covers ONE objective's error budget (the
  * weekly digest is a cross-objective summary, and triage only lists at-risk
  * objectives in the UI), so a per-objective low-budget warning is new.
  */

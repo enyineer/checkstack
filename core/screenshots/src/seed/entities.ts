@@ -451,12 +451,14 @@ async function seedNotifications({
         })
         .catch(() => {});
     }
-    const groups = await client.notification.getGroups().catch(() => []);
-    for (const group of groups.slice(0, 3)) {
-      await client.notification
-        .subscribe({ groupId: group.id })
-        .catch(() => {});
-    }
+    // Follow incidents everywhere, so the Follow buttons show a followed state.
+    await client.notification
+      .setFollow({
+        targetTypeId: "notification.everything",
+        resourceKey: "all",
+        setting: { mode: "follow", alertTypeIds: null, minImportance: "info" },
+      })
+      .catch(() => {});
   } catch {
     // Notification wiring is decorative for screenshots; never fail the seed.
   }

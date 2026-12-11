@@ -573,7 +573,7 @@ async function notifyStateChange(props: {
     // Content (title/body/subjects/collapseKey) is built by a pure, unit-tested
     // helper so the wording - which now NAMES the failing check and pushes a
     // `healthcheck.healthcheck` subject - can be verified without the executor.
-    await notificationClient.notifyForSubscription(
+    await notificationClient.notifyFollowers(
       buildHealthTransitionNotification({
         transition,
         systemId,
@@ -586,7 +586,7 @@ async function notifyStateChange(props: {
       }),
     );
     logger.debug(
-      `Notified subscribers: ${previousStatus} → ${newStatus} for system ${systemId}`,
+      `Notified followers: ${previousStatus} → ${newStatus} for system ${systemId}`,
     );
     return true;
   } catch (error) {
@@ -594,7 +594,7 @@ async function notifyStateChange(props: {
     // delivery that threw did NOT inform the user, so report `false` and let
     // the caller's rollup fallback still fire.
     logger.warn(
-      `Failed to notify subscribers for health state change on system ${systemId}:`,
+      `Failed to notify followers for health state change on system ${systemId}:`,
       error,
     );
     return false;

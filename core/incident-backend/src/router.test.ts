@@ -3,6 +3,8 @@ import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
+import { incidentAlertType, incidentTarget } from "@checkstack/incident-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 /**
  * Bulk-action authorization + per-id partial-success tests for the incident
@@ -100,7 +102,9 @@ function buildRouter() {
   const invalidateForMutation = mock(async () => {});
   const broadcast = mock(async () => {});
   const emit = mock(async () => {});
-  const notifyForSubscription = mock(async () => {});
+  const notifyFollowers = mock(async () => {});
+  const removeNotificationResource = mock(async () => ({ removedFollows: 0 }));
+  const upsertNotificationResource = mock(async () => ({ success: true }));
   const getSystem = mock(async () => undefined);
   const getUserById = mock(async () => undefined);
 
@@ -116,7 +120,11 @@ function buildRouter() {
     catalogClient: { getSystem } as unknown as Parameters<
       typeof createRouter
     >[0]["catalogClient"],
-    notificationClient: { notifyForSubscription } as unknown as Parameters<
+    notificationClient: {
+      notifyFollowers,
+      removeNotificationResource,
+      upsertNotificationResource,
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["notificationClient"],
     authClient: { getUserById } as unknown as Parameters<
@@ -141,7 +149,9 @@ function buildRouter() {
     findExistingIncidentIds,
     emit,
     invalidateForMutation,
-    notifyForSubscription,
+    notifyFollowers,
+    removeNotificationResource,
+    upsertNotificationResource,
   };
 }
 
@@ -186,6 +196,23 @@ describe("incident router bulkDeleteIncidents", () => {
     expect(deletedIds).toContain("inc-ok");
   });
 
+  it("removes the follows of each deleted incident, and only those", async () => {
+    const { router, removeNotificationResource } = buildRouter();
+    const ctx = teamScopedContext(["inc-ok", "inc-missing", "inc-throw"]);
+
+    await call(
+      router.bulkDeleteIncidents,
+      { ids: ["inc-ok", "inc-missing", "inc-throw", "inc-forbidden"] },
+      { context: ctx },
+    );
+
+    expect(removeNotificationResource).toHaveBeenCalledTimes(1);
+    expect(removeNotificationResource).toHaveBeenCalledWith({
+      targetTypeId: incidentTarget.targetTypeId,
+      resourceKey: "inc-ok",
+    });
+  });
+
   it("reports every id forbidden when the caller has no grants at all", async () => {
     const { router, deleteIncident } = buildRouter();
     const ctx = teamScopedContext([]); // no grants
@@ -202,8 +229,29 @@ describe("incident router bulkDeleteIncidents", () => {
 });
 
 describe("incident router resolveIncident notification", () => {
-  it("carries the resolution note into the subscriber notification body", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+  it("notifies followers of the incident with its affected systems as parents", async () => {
+    const { router, notifyFollowers } = buildRouter();
+    const ctx = teamScopedContext(["inc-ok"]);
+
+    await call(router.resolveIncident, { id: "inc-ok" }, { context: ctx });
+
+    const payload = (
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
+    )?.[0] as { alertTypeId?: string; about?: unknown } | undefined;
+    expect(payload?.alertTypeId).toBe(incidentAlertType.alertTypeId);
+    expect(payload?.about).toEqual([
+      {
+        targetTypeId: incidentTarget.targetTypeId,
+        resourceKey: "inc-ok",
+        parents: [
+          { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "sys-1" },
+        ],
+      },
+    ]);
+  });
+
+  it("carries the resolution note into the follower notification body", async () => {
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["inc-ok"]);
 
     await call(
@@ -212,12 +260,12 @@ describe("incident router resolveIncident notification", () => {
       { context: ctx },
     );
 
-    expect(notifyForSubscription).toHaveBeenCalledTimes(1);
+    expect(notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     expect(payload?.body).toContain("has been resolved");
-    // The operator's resolution note must reach subscribers, not be dropped.
+    // The operator's resolution note must reach followers, not be dropped.
     expect(payload?.body).toContain("Root cause fixed and services restored");
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   SLO_DIGEST_RESOURCE,
   sloAccess,
-  sloDigestSubscription,
+  sloDigestAlertType,
   sloDigestTarget,
 } from "@checkstack/slo-common";
 import {
@@ -66,13 +66,13 @@ describe("buildSloDigestNotification", () => {
 });
 
 describe("deliverSloDigest", () => {
-  test("dispatches to the SLO digest subscription's single resource", async () => {
+  test("dispatches the digest alert type about the single All SLOs resource", async () => {
     const calls: unknown[] = [];
     let asked: string[] = [];
     await deliverSloDigest({
       digest,
       notificationClient: {
-        notifyForSubscription: async (input) => {
+        notifyFollowers: async (input) => {
           calls.push(input);
           return undefined as never;
         },
@@ -85,8 +85,10 @@ describe("deliverSloDigest", () => {
     expect(asked.toSorted()).toEqual(["sys-a", "sys-b", "sys-c"]);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
-      specId: sloDigestSubscription.specId,
-      resourceKeys: [SLO_DIGEST_RESOURCE.key],
+      alertTypeId: sloDigestAlertType.alertTypeId,
+      about: [
+        { targetTypeId: sloDigestTarget.targetTypeId, resourceKey: SLO_DIGEST_RESOURCE.key },
+      ],
       title: "Weekly SLO digest: 1 breaching",
       subjects: [{ id: SLO_DIGEST_RESOURCE.key, name: SLO_DIGEST_RESOURCE.label }],
     });

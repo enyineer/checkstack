@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { healthStatusAlertType } from "@checkstack/healthcheck-common";
 import { buildHealthTransitionNotification } from "./health-notification-content";
 
 describe("buildHealthTransitionNotification", () => {
@@ -107,5 +108,26 @@ describe("buildHealthTransitionNotification", () => {
     const subjects = payload.subjects ?? [];
     expect(subjects).toHaveLength(1);
     expect(subjects[0]).toMatchObject({ kind: "catalog.system" });
+  });
+
+  it("is dispatched about the CHECK, with the system as its parent for this event", () => {
+    for (const transition of ["escalation", "recovery"] as const) {
+      const payload = buildHealthTransitionNotification({
+        ...base,
+        newStatus: transition === "recovery" ? "healthy" : "unhealthy",
+        transition,
+      });
+      expect(payload.alertTypeId).toBe(healthStatusAlertType.alertTypeId);
+      expect(payload.alertTypeId).toBe("healthcheck.health");
+      // Followers of the check hear it on every system; followers of the
+      // system (or its groups) hear it for this system only.
+      expect(payload.about).toEqual([
+        {
+          targetTypeId: "healthcheck.check",
+          resourceKey: "cfg-9",
+          parents: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }],
+        },
+      ]);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import {
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
-  createSubscriptionFactory,
+  createAlertTypeFactory,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
@@ -24,31 +24,27 @@ export const SLO_DIGEST_RESOURCE: SloDigestResource = {
 
 /**
  * The "SLO digest" target type. slo-backend registers it and its single
- * resource on boot; the SLO page mounts the subscription manager for it.
+ * resource on boot; the SLO page shows its Follow button.
  */
-export const sloDigestTarget = defineNotificationTarget<SloDigestResource>({
+export const sloDigestTarget = defineNotificationTarget({
   pluginMetadata,
   localId: "digest",
   resourceKind: "slo-digest",
-  keyOf: ({ key }) => key,
+  keyOf: ({ key }: SloDigestResource) => key,
   labelOf: ({ label }) => label,
 });
 
-const { defineSubscription } = createSubscriptionFactory(pluginMetadata);
+const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
 
-/**
- * The weekly SLO digest, delivered through the notification service so it
- * honours each subscriber's channels, quiet hours and digest schedule.
- */
-export const sloDigestSubscription = defineSubscription({
+export const sloDigestAlertType = defineAlertType({
   localId: "digest",
-  target: sloDigestTarget,
+  about: [sloDigestTarget],
   display: {
     title: "SLO digest",
-    description:
-      "A weekly summary of every SLO: how many are healthy, at risk or breaching, and the best and worst performers.",
+    description: "A weekly summary of every SLO.",
     iconName: "Target",
   },
+  replacesSpecLocalIds: ["digest"],
 });
 
 /** Collapse key for the digest: each week's digest replaces the previous one. */

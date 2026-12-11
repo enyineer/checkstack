@@ -12,7 +12,7 @@ export type WeeklyDigestPayload =
  * Core logic for the weekly SLO digest.
  * Computes status for all objectives, categorizes them, emits the digest hook
  * (automations react to it) and hands it to `deliver`, which sends it to the
- * "SLO digest" notification subscribers. A delivery failure is logged and
+ * "SLO digest" followers. A delivery failure is logged and
  * never fails the job: the hook has already been emitted.
  */
 export async function runWeeklyDigest(deps: {

@@ -62,7 +62,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   );
   // Audience for this update. Defaults to `public`; `logged_in` restricts it to
   // signed-in users and `internal` makes it an operator-only note that only
-  // incident managers can see and that never broadcasts to subscribers.
+  // incident managers can see and that never broadcasts to followers.
   const [visibility, setVisibility] = useState<IncidentVisibility>(
     editing?.visibility ?? "public",
   );

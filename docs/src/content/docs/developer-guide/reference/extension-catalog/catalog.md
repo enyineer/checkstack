@@ -246,7 +246,7 @@ createSlotExtension(SystemRailSectionsSlot, {
 
 ### `plugin.catalog.system-settings-sections`
 
-Sections of the hub's Settings tab (ownership and access, assistant memory, notification subscription, GitOps provenance, ...).
+Sections of the hub's Settings tab (ownership and access, assistant memory, notification follows, GitOps provenance, ...).
 
 - Export: `SystemSettingsSectionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`

@@ -10,9 +10,9 @@ A template is a validated [`AutomationDefinition`](/checkstack/developer-guide/b
 ## What a template is for
 
 > [!IMPORTANT]
-> Templates are for automations Checkstack does not already do. For notifications, use notification subscriptions.
+> Templates are for automations Checkstack does not already do. For notifications, use follows.
 
-Checkstack already notifies people through notification subscriptions: health-state changes, the incident and maintenance lifecycle, anomalies, dependency cascades and satellite connectivity. A template that only sends a notification on one of those events duplicates a subscription, with a worse experience (a fixed recipient, no delivery preferences, no quiet hours). Before you add a template, check that no built-in behaviour already covers it: notification subscriptions, maintenance notification suppression, the built-in auto-incident behaviour.
+Checkstack already notifies people who follow things: health-state changes, the incident and maintenance lifecycle, anomalies, dependency cascades and satellite connectivity. A template that only sends a notification on one of those events duplicates a follow, with a worse experience (a fixed recipient, no delivery preferences, no quiet hours). Before you add a template, check that no built-in behaviour already covers it: follows, maintenance notification suppression, the built-in auto-incident behaviour.
 
 A good template does something with an action: opens or resolves an incident, puts a system into maintenance, runs a health check, writes to the catalog or an external tool, or adds what only an automation can (an AI classification or summary). A notification is fine as one step of such a flow.
 

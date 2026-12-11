@@ -1,6 +1,6 @@
 ---
 title: "Silence alerts during an incident"
-description: "Suppress notification noise for a system using incident suppression, scheduled maintenance, or per-subscription mute, and understand what each option covers."
+description: "Suppress notification noise for a system using incident suppression, scheduled maintenance, or a personal mute, and understand what each option covers."
 ---
 
 When something is broken, the last thing on-call needs is twenty pages of duplicate alerts. Checkstack offers a small, intentional set of silencing tools. This guide walks through the three ways to silence, when to reach for each, and exactly what they suppress versus leave running. For the engineering contract behind silencing, see [Alert silencing (developer)](/checkstack/developer-guide/architecture/alert-silencing/).
@@ -16,7 +16,7 @@ There are three options for silencing today:
 
 1. **Incident with suppress-notifications flag** - silence reactively, when something is already broken.
 2. **Maintenance window with suppress-notifications flag** - silence proactively, for a planned, scheduled disruption.
-3. **Per-subscription mute** - silence a single channel without affecting anything else.
+3. **Personal mute** - stop hearing about one thing yourself, without affecting anyone else.
 
 ## 1. Silence with an incident suppress flag
 
@@ -36,7 +36,7 @@ What is silenced:
 
 What is NOT silenced:
 
-- The incident's own update timeline. Status updates and notes you post are intentionally always sent. Subscribers see your progress.
+- The incident's own update timeline. Status updates and notes you post are intentionally always sent. Followers see your progress.
 - Notifications about resources that are not attached to the incident.
 
 The full operator walkthrough is [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).
@@ -59,13 +59,17 @@ What is NOT silenced: the maintenance's own update timeline, and resources not a
 
 The full operator walkthrough is [Schedule a maintenance window](/checkstack/user-guide/guides/schedule-maintenance/).
 
-## 3. Mute a single subscription
+## 3. Mute or narrow what you follow
 
-The two flags above silence at the system level, for everyone subscribed. If only one person's pager is being noisy:
+The two flags above silence at the system level, for everyone who follows it. If only you are getting too much:
 
-1. Open **Settings > Personal > Notifications** (`/settings/notifications`) and choose the **Subscriptions** tab.
-2. Find the subscription that is firing too much.
-3. Click **Unsubscribe**. If the subscription has a **Details** button, open it first to narrow what it notifies you about instead.
+1. Open the page of the noisy thing (a system, a health check, an incident, ...) and click the chevron next to its **Follow** button.
+2. Pick one:
+   - **Mute** stops you hearing about it at all, even through a group or "everything" you follow. You keep hearing about everything else you follow.
+   - Turn off alert types you do not need, or raise the minimum importance to **Warnings+** or **Critical**.
+   - **Unfollow** removes a follow you set on this thing. If the button says **Following via `<name>`**, the follow is on a parent: mute here, or change the follow on the parent.
+
+**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, with **Unfollow** and **Unmute** on each row.
 
 This is per-user; it does not affect anyone else's deliveries on the same system.
 
@@ -75,7 +79,7 @@ This is per-user; it does not affect anyone else's deliveries on the same system
 |-----------|-----|
 | Something is broken right now and we are reporting it. | Incident with suppress flag. |
 | Planned maintenance is scheduled. | Maintenance window with suppress flag. |
-| My personal subscription is firing for a non-issue. | Per-subscription mute. |
+| Something I follow is firing for a non-issue. | Mute it, or narrow the alert types and importance in its Follow menu. |
 | A specific health check is genuinely too noisy (always). | Tune the check's state thresholds instead of silencing. |
 
 ## What silencing does NOT cover

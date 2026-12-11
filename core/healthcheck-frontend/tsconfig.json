@@ -42,6 +42,12 @@
       "path": "../maintenance-common"
     },
     {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../notification-frontend"
+    },
+    {
       "path": "../satellite-common"
     },
     {

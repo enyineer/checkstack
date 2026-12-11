@@ -64,14 +64,13 @@ function catalogTargetAccess(targetTypeId: string):
 
 /**
  * Catalog's contribution to notification-backend's resource read-access
- * extension point: who may READ a catalog system / group, so notification
- * groups tied to them are only listed to, subscribable by, and delivered to
- * readers. Applies the SAME decision the catalog's own read endpoints use: the
+ * extension point: who may READ a catalog system / group, so the follows of
+ * them are only listed to, settable by, and delivered to readers. Applies the SAME decision the catalog's own read endpoints use: the
  * global read rule (or manage, which implies read) as `hasGlobalAccess`, then
  * auth's team/instance grants (including private resources) via
  * `listAccessibleObjectIds`.
  *
- * At dispatch fan-out only the subscriber ids are known, so global-rule holders
+ * At dispatch fan-out only the follower ids are known, so global-rule holders
  * are looked up in ONE batched `filterUsersByAccessRule` call per rule.
  */
 export function createCatalogNotificationAccessResolver({

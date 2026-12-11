@@ -1,4 +1,4 @@
-import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
@@ -24,6 +24,7 @@ import {
 } from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";
+import { createSatelliteFollowResourceSync } from "./follow-resource-sync";
 import { createSatelliteLivenessCache } from "./liveness-cache";
 import { HeartbeatMonitor } from "./heartbeat-monitor";
 import { SatelliteWsHandler } from "./satellite-ws-handler";
@@ -42,16 +43,13 @@ import {
   type SatelliteConnectionState,
 } from "./entity";
 import { satelliteTriggers } from "./automations";
-import {
-  buildSatelliteConnectionNotification,
-} from "./connection-notifications";
+import { buildSatelliteConnectionDispatch } from "./connection-notifications";
 import {
   NotificationApi,
   targetToRegistration,
 } from "@checkstack/notification-common";
 import {
-  createSatelliteSubject,
-  satelliteConnectionSubscription,
+  satelliteAlertType,
   satelliteTarget,
 } from "@checkstack/satellite-common";
 import {
@@ -101,12 +99,12 @@ export default createBackendPlugin({
         secrets: coreServices.secrets,
       },
       init: async ({ logger, database, rpc, signalService, cacheManager }) => {
-        // Declare the connectivity subscription spec: notifyForSubscription
-        // rejects a spec no plugin registered, so without this every
-        // connected / offline notification was dropped.
-        env
-          .getExtensionPoint(notificationSubscriptionExtensionPoint)
-          .register(satelliteConnectionSubscription);
+        // Declare the followable satellite target and the connectivity alert
+        // type: notifyFollowers rejects an alert type no plugin registered, so
+        // without this every connected / offline notification is dropped.
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(satelliteTarget);
+        follows.registerAlertType(satelliteAlertType);
         // ─── Automation Platform: reactive connection entity ─────────────
         // Satellite connection state is the `satellite-connection` entity
         // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and
@@ -273,24 +271,14 @@ export default createBackendPlugin({
               // Best-effort: a failed recovery notice must never surface as a
               // failed connection.
               try {
-                const notification = buildSatelliteConnectionNotification({
-                  event: "connected",
-                  satelliteId,
-                  name: before.name,
-                  region: before.region,
-                });
-                await notificationClient.notifyForSubscription({
-                  specId: satelliteConnectionSubscription.specId,
-                  resourceKeys: [satelliteId],
-                  subjects: [
-                    createSatelliteSubject({
-                      id: satelliteId,
-                      name: before.name,
-                      url: resolveRoute(satelliteRoutes.routes.list),
-                    }),
-                  ],
-                  ...notification,
-                });
+                await notificationClient.notifyFollowers(
+                  buildSatelliteConnectionDispatch({
+                    event: "connected",
+                    satelliteId,
+                    name: before.name,
+                    region: before.region,
+                  }),
+                );
               } catch (error) {
                 logger.debug(
                   `Failed to notify satellite recovery for ${satelliteId}: ${String(error)}`,
@@ -373,10 +361,14 @@ export default createBackendPlugin({
         });
         logger.debug("✅ Satellite WebSocket endpoint registered at /api/ws/satellite");
 
-        // Register the satellite notification target + seed its resources, so a
-        // user can subscribe to a specific satellite's connectivity. Best-effort
-        // and never fatal: a satellite that cannot be subscribed to is far less
-        // bad than a satellite plugin that refuses to boot.
+        // Register the satellite notification target (idempotent; also on the
+        // follow extension point) + seed its resources, so a user can follow a
+        // specific satellite's connectivity. Best-effort and never fatal: a
+        // satellite that cannot be followed is far less bad than a satellite
+        // plugin that refuses to boot.
+        service.setFollowResourceSync(
+          createSatelliteFollowResourceSync({ notificationClient, logger }),
+        );
         try {
           await notificationClient.registerNotificationTarget(
             targetToRegistration(satelliteTarget),
@@ -431,24 +423,14 @@ export default createBackendPlugin({
             // must not miss: the checks it runs simply stop producing results,
             // so without this the failure is visible only as a flat graph.
             notifyOffline: async ({ satelliteId, name, region }) => {
-              const notification = buildSatelliteConnectionNotification({
-                event: "heartbeat_lost",
-                satelliteId,
-                name,
-                region,
-              });
-              await notificationClient.notifyForSubscription({
-                specId: satelliteConnectionSubscription.specId,
-                resourceKeys: [satelliteId],
-                subjects: [
-                  createSatelliteSubject({
-                    id: satelliteId,
-                    name,
-                    url: resolveRoute(satelliteRoutes.routes.list),
-                  }),
-                ],
-                ...notification,
-              });
+              await notificationClient.notifyFollowers(
+                buildSatelliteConnectionDispatch({
+                  event: "heartbeat_lost",
+                  satelliteId,
+                  name,
+                  region,
+                }),
+              );
             },
           },
         );

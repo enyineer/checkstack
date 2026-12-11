@@ -1,7 +1,7 @@
 import {
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
-  createSubscriptionFactory,
+  createAlertTypeFactory,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
@@ -28,11 +28,11 @@ export const satelliteCollapseKey = createCollapseKeyBuilder(
  * satellite-backend registers them on boot and keeps them current on
  * create/rename/delete.
  */
-export const satelliteTarget = defineNotificationTarget<SatelliteResource>({
+export const satelliteTarget = defineNotificationTarget({
   pluginMetadata,
   localId: "satellite",
   resourceKind: "satellite",
-  keyOf: ({ satelliteId }) => satelliteId,
+  keyOf: ({ satelliteId }: SatelliteResource) => satelliteId,
   labelOf: ({ satelliteName }) => satelliteName,
 });
 
@@ -45,27 +45,15 @@ export const createSatelliteSubject = createSubjectKindBuilder(
   "satellite",
 );
 
-const { defineSubscription } = createSubscriptionFactory(pluginMetadata);
+const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
 
-/**
- * Connectivity notifications for one satellite.
- *
- * A satellite going offline is the single most consequential thing that can
- * happen to it and was previously invisible: the checks it executes simply
- * stop producing runs, so an operator learns about it only by noticing that a
- * graph went flat. Subscribing here surfaces the transition directly.
- *
- * How long a satellite must be silent before this fires is per-satellite
- * (`offlineThresholdMs`), so a link known to be flaky can be given more grace
- * without making every other satellite equally slow to report.
- */
-export const satelliteConnectionSubscription = defineSubscription({
-  localId: "connection",
-  target: satelliteTarget,
+export const satelliteAlertType = defineAlertType({
+  localId: "connectivity",
+  about: [satelliteTarget],
   display: {
     title: "Satellite connectivity",
-    description:
-      "This satellite losing its connection to the core, and recovering it.",
+    description: "A satellite disconnecting or reconnecting.",
     iconName: "SatelliteDish",
   },
+  replacesSpecLocalIds: ["connection"],
 });

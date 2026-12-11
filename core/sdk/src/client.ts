@@ -775,7 +775,7 @@ export interface CheckstackClient {
     addSystemLink: InferClient<typeof CatalogApi>["addSystemLink"];
     /**
      * Add a system to a group.
-     * Side effects: Adds the membership; the group's subscribers now inherit the system's notifications. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Adds the membership; the group's followers now hear about the system. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
      */
     addSystemToGroup: InferClient<typeof CatalogApi>["addSystemToGroup"];
     /**
@@ -785,12 +785,12 @@ export interface CheckstackClient {
     createEnvironment: InferClient<typeof CatalogApi>["createEnvironment"];
     /**
      * Create a group for organizing systems.
-     * Side effects: Creates the group and writes an owning-team grant for the creator's team. Fires the group created trigger for automations. Registers the group as a notification resource, so subscribing to a group covers its member systems. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Creates the group and writes an owning-team grant for the creator's team. Fires the group created trigger for automations. Registers the group as a notification resource, so following a group covers its member systems. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
      */
     createGroup: InferClient<typeof CatalogApi>["createGroup"];
     /**
      * Create a system in the catalog.
-     * Side effects: Creates the system and writes an owning-team grant for the creator's team (the optional `teamId`). Fires the catalog created trigger for automations. Registers the system as a notification resource so users can subscribe to it, and links it to its groups' subscribers. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Creates the system and writes an owning-team grant for the creator's team (the optional `teamId`). Fires the catalog created trigger for automations. Registers the system as a notification resource so users can follow it, and links it to its groups so their followers are covered. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
      */
     createSystem: InferClient<typeof CatalogApi>["createSystem"];
     /**
@@ -876,7 +876,7 @@ export interface CheckstackClient {
     removeSystemContact: InferClient<typeof CatalogApi>["removeSystemContact"];
     /**
      * Remove a system from a group.
-     * Side effects: Removes the membership; the group's subscribers stop inheriting the system's notifications. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Removes the membership; the group's followers stop hearing about the system. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
      */
     removeSystemFromGroup: InferClient<typeof CatalogApi>["removeSystemFromGroup"];
     /**
@@ -1233,7 +1233,7 @@ export interface CheckstackClient {
     addLink: InferClient<typeof IncidentApi>["addLink"];
     /**
      * Post a status update on an incident, optionally changing its status.
-     * Side effects: Appends the update to the incident timeline and, with `statusChange`, moves the incident to that status. Fires the incident updated trigger, or the resolved trigger on a transition to resolved. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook. Notifies subscribers with the update message: "resolved" when it moves to resolved, "reopened" when it leaves resolved, otherwise "updated".
+     * Side effects: Appends the update to the incident timeline and, with `statusChange`, moves the incident to that status. Fires the incident updated trigger, or the resolved trigger on a transition to resolved. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook. Notifies followers with the update message: "resolved" when it moves to resolved, "reopened" when it leaves resolved, otherwise "updated".
      */
     addUpdate: InferClient<typeof IncidentApi>["addUpdate"];
     /**
@@ -1243,12 +1243,12 @@ export interface CheckstackClient {
     bulkDeleteIncidents: InferClient<typeof IncidentApi>["bulkDeleteIncidents"];
     /**
      * Resolve several incidents at once with an optional shared message.
-     * Side effects: Each resolved incident has the same effects as `resolveIncident`, including subscriber notifications.
+     * Side effects: Each resolved incident has the same effects as `resolveIncident`, including follower notifications.
      */
     bulkResolveIncidents: InferClient<typeof IncidentApi>["bulkResolveIncidents"];
     /**
      * Report a new incident on one or more systems.
-     * Side effects: Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team. Fires the incident created trigger for automations. Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies subscribers of every affected system and their parent groups with the title, severity and initial message.
+     * Side effects: Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team. Fires the incident created trigger for automations. Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies everyone who follows the incident, an affected system, one of their groups or all incidents, with the title, severity and initial message.
      */
     createIncident: InferClient<typeof IncidentApi>["createIncident"];
     /**
@@ -1301,7 +1301,7 @@ export interface CheckstackClient {
     removeLink: InferClient<typeof IncidentApi>["removeLink"];
     /**
      * Resolve an incident, optionally with a closing message.
-     * Side effects: Sets the status to resolved and fires the incident resolved trigger. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook. Notifies subscribers of the affected systems that the incident is resolved, including the message.
+     * Side effects: Sets the status to resolved and fires the incident resolved trigger. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook. Notifies followers of the incident and its affected systems that the incident is resolved, including the message.
      */
     resolveIncident: InferClient<typeof IncidentApi>["resolveIncident"];
     /**
@@ -1310,7 +1310,7 @@ export interface CheckstackClient {
     resolveIncidentRefs: InferClient<typeof IncidentApi>["resolveIncidentRefs"];
     /**
      * Change an incident's title, severity, status, systems or health override.
-     * Side effects: Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved). Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies subscribers of the affected systems that the incident was updated.
+     * Side effects: Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved). Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies followers of the incident and its affected systems that the incident was updated.
      */
     updateIncident: InferClient<typeof IncidentApi>["updateIncident"];
     /**
@@ -1380,12 +1380,12 @@ export interface CheckstackClient {
     addLink: InferClient<typeof MaintenanceApi>["addLink"];
     /**
      * Post a status update on a maintenance, optionally changing its status.
-     * Side effects: Appends the update and, with `statusChange`, moves the maintenance to that status. Fires the maintenance updated trigger. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies subscribers: "started" when it moves to in progress, "completed" when it completes, otherwise "updated".
+     * Side effects: Appends the update and, with `statusChange`, moves the maintenance to that status. Fires the maintenance updated trigger. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies followers: "started" when it moves to in progress, "completed" when it completes, otherwise "updated".
      */
     addUpdate: InferClient<typeof MaintenanceApi>["addUpdate"];
     /**
      * Close several maintenances at once with an optional shared message.
-     * Side effects: Each closed maintenance has the same effects as `closeMaintenance`, including subscriber notifications.
+     * Side effects: Each closed maintenance has the same effects as `closeMaintenance`, including follower notifications.
      */
     bulkCloseMaintenances: InferClient<typeof MaintenanceApi>["bulkCloseMaintenances"];
     /**
@@ -1395,12 +1395,12 @@ export interface CheckstackClient {
     bulkDeleteMaintenances: InferClient<typeof MaintenanceApi>["bulkDeleteMaintenances"];
     /**
      * Close a maintenance early, optionally with a closing message.
-     * Side effects: Sets the status to completed; the reactive maintenance entity change fires for automations. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies subscribers of the affected systems that the maintenance is completed, including the message.
+     * Side effects: Sets the status to completed; the reactive maintenance entity change fires for automations. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies followers of the maintenance and its affected systems that the maintenance is completed, including the message.
      */
     closeMaintenance: InferClient<typeof MaintenanceApi>["closeMaintenance"];
     /**
      * Schedule a maintenance window on one or more systems.
-     * Side effects: Creates the maintenance and writes an owning-team grant for the creator's team. Fires the maintenance created trigger for automations. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies subscribers of every affected system and their parent groups with the title, description and window.
+     * Side effects: Creates the maintenance and writes an owning-team grant for the creator's team. Fires the maintenance created trigger for automations. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies everyone who follows the maintenance, an affected system, one of their groups or all maintenance, with the title, description and window.
      */
     createMaintenance: InferClient<typeof MaintenanceApi>["createMaintenance"];
     /**
@@ -1470,7 +1470,7 @@ export interface CheckstackClient {
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getGroups" | "getMyDeliverySchedule" | "getMySubscriptionStatus" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getSubscriptions" | "getUnreadCount" | "getUserDeliveryChannels" | "listMyChatAccounts" | "listNotificationResources" | "listNotificationTargets" | "listSubscriptionSpecs" | "markAsRead" | "notifyForSubscription" | "registerNotificationTarget" | "registerSubscriptionSpec" | "removeNotificationResource" | "resolveSubscriptionInheritance" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "subscribe" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "unsubscribe" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getUnreadCount" | "getUserDeliveryChannels" | "listAlertTypes" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "unfollow" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
     /**
      * Bind a chat account to the signed-in user from a link request.
      * Side effects: Links the chat identity to the caller so notifications and chat commands reach them.
@@ -1504,17 +1504,13 @@ export interface CheckstackClient {
      */
     getDeliveryStrategies: InferClient<typeof NotificationApi>["getDeliveryStrategies"];
     /**
-     * List the notification groups the user can see (for example per-system groups) with their ids and names.
+     * Check what the current user hears about each of a list of resources (systems, groups, incidents, satellites, or everything): their own follow or mute, and per alert type whether it is followed,….
      */
-    getGroups: InferClient<typeof NotificationApi>["getGroups"];
+    getFollowStates: InferClient<typeof NotificationApi>["getFollowStates"];
     /**
      * Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held….
      */
     getMyDeliverySchedule: InferClient<typeof NotificationApi>["getMyDeliverySchedule"];
-    /**
-     * Check in one call whether the current user is subscribed to each of a list of group ids.
-     */
-    getMySubscriptionStatus: InferClient<typeof NotificationApi>["getMySubscriptionStatus"];
     /**
      * List the current user's in-app notification inbox as collapsed threads (related updates such as one incident's timeline grouped together), newest thread first, with the update count and unread count….
      */
@@ -1528,10 +1524,6 @@ export interface CheckstackClient {
      */
     getRetentionSettings: InferClient<typeof NotificationApi>["getRetentionSettings"];
     /**
-     * List the current user's notification subscriptions with details of each subscribed group.
-     */
-    getSubscriptions: InferClient<typeof NotificationApi>["getSubscriptions"];
-    /**
      * Get how many unread in-app notifications the current user has.
      */
     getUnreadCount: InferClient<typeof NotificationApi>["getUnreadCount"];
@@ -1540,9 +1532,17 @@ export interface CheckstackClient {
      */
     getUserDeliveryChannels: InferClient<typeof NotificationApi>["getUserDeliveryChannels"];
     /**
+     * List the kinds of notifications (alert types) users can follow, such as incidents, maintenance or health status, and the resource types each can be followed on.
+     */
+    listAlertTypes: InferClient<typeof NotificationApi>["listAlertTypes"];
+    /**
      * List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.
      */
     listMyChatAccounts: InferClient<typeof NotificationApi>["listMyChatAccounts"];
+    /**
+     * List everything the current user follows or has muted, with the alert types and minimum importance of each.
+     */
+    listMyFollows: InferClient<typeof NotificationApi>["listMyFollows"];
     /**
      * List the known resources of one notification target type with their keys and labels.
      */
@@ -1552,38 +1552,30 @@ export interface CheckstackClient {
      */
     listNotificationTargets: InferClient<typeof NotificationApi>["listNotificationTargets"];
     /**
-     * List every registered notification subscription spec with its display title and target type.
-     */
-    listSubscriptionSpecs: InferClient<typeof NotificationApi>["listSubscriptionSpecs"];
-    /**
      * Mark one notification or a whole thread as read.
      * Side effects: Updates read state, invalidates the caller's notification caches and sends a realtime read signal to their open clients.
      */
     markAsRead: InferClient<typeof NotificationApi>["markAsRead"];
     /**
-     * Notify everyone subscribed to given resources under a subscription spec.
-     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the spec's audience sinks.
+     * Notify everyone who follows what a notification is about.
+     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the registered audience sinks.
      */
-    notifyForSubscription: InferClient<typeof NotificationApi>["notifyForSubscription"];
+    notifyFollowers: InferClient<typeof NotificationApi>["notifyFollowers"];
+    /**
+     * Register a followable alert type (service only).
+     * Side effects: Stores or updates the alert type; the first time, turns subscribers of the old subscription specs it replaces into followers.
+     */
+    registerAlertType: InferClient<typeof NotificationApi>["registerAlertType"];
     /**
      * Register a kind of resource notifications can be about (service only).
      * Side effects: Stores or updates the target type record.
      */
     registerNotificationTarget: InferClient<typeof NotificationApi>["registerNotificationTarget"];
     /**
-     * Register a subscribable notification type (service only).
-     * Side effects: Stores or updates the spec record.
-     */
-    registerSubscriptionSpec: InferClient<typeof NotificationApi>["registerSubscriptionSpec"];
-    /**
-     * Remove a notifiable resource and its subscription groups (service only).
-     * Side effects: Deletes the resource and tears down its subscription groups.
+     * Remove a notifiable resource and everyone's follows of it (service only).
+     * Side effects: Deletes the resource, its parent edges and every follow or mute of it.
      */
     removeNotificationResource: InferClient<typeof NotificationApi>["removeNotificationResource"];
-    /**
-     * For one resource of a target type, show which subscription groups apply and which parent groups a subscription is inherited from.
-     */
-    resolveSubscriptionInheritance: InferClient<typeof NotificationApi>["resolveSubscriptionInheritance"];
     /**
      * Send an email to a raw address with no account (service only).
      * Side effects: Sends the message through each enabled email delivery channel.
@@ -1600,12 +1592,17 @@ export interface CheckstackClient {
      */
     sendTransactional: InferClient<typeof NotificationApi>["sendTransactional"];
     /**
+     * Follow or mute a resource for the caller.
+     * Side effects: Stores the setting; the next notification about the resource uses it.
+     */
+    setFollow: InferClient<typeof NotificationApi>["setFollow"];
+    /**
      * Change the current user's quiet hours and/or the delivery mode of channels.
      * Side effects: Writes data.
      */
     setMyDeliverySchedule: InferClient<typeof NotificationApi>["setMyDeliverySchedule"];
     /**
-     * Set a resource's parent edges for subscription inheritance (service only).
+     * Set a resource's parent edges, so following a parent covers it (service only).
      * Side effects: Replaces the child's parent edges used by the dispatcher.
      */
     setNotificationResourceParents: InferClient<typeof NotificationApi>["setNotificationResourceParents"];
@@ -1620,10 +1617,10 @@ export interface CheckstackClient {
      */
     setUserDeliveryPreference: InferClient<typeof NotificationApi>["setUserDeliveryPreference"];
     /**
-     * Subscribe the caller to a notification group.
-     * Side effects: Adds the subscription and invalidates the caller's cached subscriptions.
+     * Remove the caller's follow or mute on a resource.
+     * Side effects: Deletes the setting; coverage from parents applies again.
      */
-    subscribe: InferClient<typeof NotificationApi>["subscribe"];
+    unfollow: InferClient<typeof NotificationApi>["unfollow"];
     /**
      * Unlink an OAuth-connected delivery channel for the current user.
      * Side effects: Removes or irreversibly changes stored data.
@@ -1635,23 +1632,18 @@ export interface CheckstackClient {
      */
     unlinkMyChatAccount: InferClient<typeof NotificationApi>["unlinkMyChatAccount"];
     /**
-     * Unsubscribe the caller from a notification group.
-     * Side effects: Removes the subscription and invalidates the caller's cached subscriptions.
-     */
-    unsubscribe: InferClient<typeof NotificationApi>["unsubscribe"];
-    /**
      * Enable or disable a delivery strategy and update its configuration.
      * Side effects: Writes data.
      */
     updateDeliveryStrategy: InferClient<typeof NotificationApi>["updateDeliveryStrategy"];
     /**
      * Register or refresh one notifiable resource (service only).
-     * Side effects: Stores the resource and provisions its per-spec subscription groups.
+     * Side effects: Stores the resource so people can follow it by name.
      */
     upsertNotificationResource: InferClient<typeof NotificationApi>["upsertNotificationResource"];
     /**
      * Register or refresh many notifiable resources at once (service only).
-     * Side effects: Stores the resources and provisions their per-spec subscription groups.
+     * Side effects: Stores the resources so people can follow them by name.
      */
     upsertNotificationResources: InferClient<typeof NotificationApi>["upsertNotificationResources"];
   };

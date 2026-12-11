@@ -278,7 +278,7 @@ export const maintenanceContract = {
         "Creates the maintenance and writes an owning-team grant for the creator's team.",
         "Fires the maintenance created trigger for automations.",
         "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
-        "Notifies subscribers of every affected system and their parent groups with the title, description and window.",
+        "Notifies everyone who follows the maintenance, an affected system, one of their groups or all maintenance, with the title, description and window.",
       ],
       notes: [
         "You need manage on each referenced system, or a create-capability grant on maintenances.",
@@ -370,10 +370,10 @@ export const maintenanceContract = {
         "Appends the update and, with `statusChange`, moves the maintenance to that status.",
         "Fires the maintenance updated trigger.",
         "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
-        "Notifies subscribers: \"started\" when it moves to in progress, \"completed\" when it completes, otherwise \"updated\".",
+        "Notifies followers: \"started\" when it moves to in progress, \"completed\" when it completes, otherwise \"updated\".",
       ],
       notes: [
-        "An update with visibility `internal` never reaches subscribers.",
+        "An update with visibility `internal` never reaches followers.",
       ],
       idempotent: false,
     },
@@ -472,7 +472,7 @@ export const maintenanceContract = {
       sideEffects: [
         "Sets the status to completed; the reactive maintenance entity change fires for automations.",
         "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
-        "Notifies subscribers of the affected systems that the maintenance is completed, including the message.",
+        "Notifies followers of the maintenance and its affected systems that the maintenance is completed, including the message.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No maintenance has this id." },
@@ -667,7 +667,7 @@ export const maintenanceContract = {
     docs: {
       summary: "Close several maintenances at once with an optional shared message",
       sideEffects: [
-        "Each closed maintenance has the same effects as `closeMaintenance`, including subscriber notifications.",
+        "Each closed maintenance has the same effects as `closeMaintenance`, including follower notifications.",
       ],
       notes: [
         "Only maintenances you can manage are closed; others are reported per id as forbidden.",

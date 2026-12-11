@@ -3,26 +3,21 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "BulkSubscriptionStatusContextValue": "interface",
-      "BulkSubscriptionStatusProvider": "function",
-      "BulkSubscriptionStatusProviderProps": "interface",
+      "FollowButton": "function",
+      "FollowButtonProps": "type",
+      "FollowDetailsComponent": "type",
+      "FollowDetailsMetadata": "interface",
+      "FollowDetailsSlot": "const",
+      "FollowStatesProvider": "function",
       "NotificationSubjects": "function",
-      "NotificationSubscriptionsManager": "function",
-      "NotificationSubscriptionsManagerProps": "interface",
-      "ResolvedInheritance": "interface",
       "SubjectKindMetadata": "interface",
       "SubjectKindRenderer": "interface",
       "SubjectKindSlot": "const",
-      "SubscriptionRow": "function",
-      "SubscriptionRowProps": "interface",
-      "SubscriptionSubControlsComponent": "type",
-      "SubscriptionSubControlsMetadata": "interface",
-      "SubscriptionSubControlsSlot": "const",
+      "followDetails": "function",
       "notificationPlugin": "const",
-      "subscriptionSubControls": "function",
-      "useBulkSubscriptionStatusOptional": "function",
-      "useSubjectKindRenderer": "function",
-      "useSubscriptionSubControls": "function"
+      "useFollowDetails": "function",
+      "useFollowState": "function",
+      "useSubjectKindRenderer": "function"
     }
   },
   "patterns": []

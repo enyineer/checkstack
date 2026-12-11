@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 import { and, asc, gte, ilike, inArray, lt, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { StreamMetricName } from "@checkstack/metricstream-common";
@@ -40,11 +41,6 @@ export interface MetricMultiStreamReads {
     total: number;
     byStream: { streamId: string; count: number }[];
   }>;
-}
-
-/** Escape LIKE metacharacters so a name filter matches literally. */
-function escapeLike(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 export function createMetricMultiStreamReads({
@@ -108,7 +104,7 @@ export function createMetricMultiStreamReads({
       // The `(stream_id, name)` primary key serves `stream_id = ANY(...)`.
       const conditions = [inArray(metricNames.streamId, streamIds)];
       if (query) {
-        conditions.push(ilike(metricNames.name, `%${escapeLike(query)}%`));
+        conditions.push(ilike(metricNames.name, containsPattern(query)));
       }
       const rows = await db
         .select()

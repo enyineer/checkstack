@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 import type {
   SafeDatabase,
   Logger,
@@ -141,7 +142,7 @@ export function registerApi({
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)
-        .where(ilike(logStreams.name, `%${query}%`))
+        .where(ilike(logStreams.name, containsPattern(query)))
         .limit(limit);
       return rows;
     },

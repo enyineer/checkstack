@@ -3,8 +3,8 @@
  * template gallery.
  *
  * Templates are for automations Checkstack does not already do. Maintenance
- * start/end notifications come from the maintenance notification
- * subscription, so there is no template for them. What Checkstack does NOT do
+ * start/end notifications reach everyone who follows the maintenance or a
+ * system, so there is no template for them. What Checkstack does NOT do
  * on its own is carry a window over to the systems that depend on the one in
  * maintenance: their own health alerts still fire and their status pages show
  * an outage while the upstream is down on purpose.

@@ -195,10 +195,9 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
       catalogClient: {
         getSystem: mock(async () => ({ id: "system-1", name: "api-01" })),
         resolveSystemEnvironments: mock(async () => []),
-        notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
       } as unknown as WorkerDeps["catalogClient"],
       notificationClient: {
-        notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+        notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
       } as unknown as WorkerDeps["notificationClient"],
       maintenanceClient: {
         hasActiveMaintenanceWithSuppression: mock(async () => ({

@@ -74,7 +74,6 @@ const createMockCollectorRegistry = () => ({
 
 // Helper to create mock catalog client for notification delegation
 const createMockCatalogClient = () => ({
-  notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   // Other methods not used in queue-executor
   getEntities: mock(async () => ({ systems: [], groups: [] })),
   listSystems: mock(async () => ({ systems: [] })),
@@ -202,7 +201,7 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: { notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
+        notificationClient: { notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["notificationClient"],
         maintenanceClient: mockMaintenanceClient as unknown as Parameters<
@@ -309,7 +308,7 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: { notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
+        notificationClient: { notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["notificationClient"],
         maintenanceClient: mockMaintenanceClient as unknown as Parameters<
@@ -431,7 +430,7 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
         notificationClient: {
-          notifyForSubscription: (input: unknown) => {
+          notifyFollowers: (input: unknown) => {
             opts.onNotify?.(input);
             return Promise.resolve({ notifiedCount: 0 });
           },
@@ -722,7 +721,7 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
         notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
         } as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["notificationClient"],
@@ -925,7 +924,7 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
         notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
         } as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["notificationClient"],
@@ -1124,7 +1123,7 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
         notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
         } as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["notificationClient"],
@@ -1535,7 +1534,7 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
         notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
         } as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["notificationClient"],
@@ -1744,7 +1743,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
         typeof setupHealthCheckWorker
       >[0]["catalogClient"],
       notificationClient: {
-        notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+        notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
       } as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["notificationClient"],
@@ -1953,7 +1952,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
         typeof setupHealthCheckWorker
       >[0]["catalogClient"],
       notificationClient: {
-        notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
+        notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
       } as unknown as Parameters<typeof setupHealthCheckWorker>[0]["notificationClient"],
       maintenanceClient: mockMaintenanceClient as unknown as Parameters<
         typeof setupHealthCheckWorker

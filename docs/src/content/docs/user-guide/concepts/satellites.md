@@ -163,7 +163,7 @@ Degraded, not unhealthy: the target may be perfectly fine, and what actually fai
 Checks also surface how old their last run is. When a check has been silent for five intervals (and at least ten minutes), its **last run** stat is highlighted and labelled stale, so an ageing status is visible even when no run was recorded to explain it. A paused check is never stale, and neither is a retired slice - one whose environment was removed from the system, or whose satellite was unassigned - because it stopped on purpose.
 
 > [!NOTE]
-> These degraded runs do **not** send a notification each. One satellite going offline degrades every check assigned to it at once, so alerting per check would bury the actual cause under its own symptoms. The satellite's **Satellite connectivity** subscription reports the offline satellite once; the degraded runs are still recorded, so the dashboard and the check's history stay accurate.
+> These degraded runs do **not** send a notification each. One satellite going offline degrades every check assigned to it at once, so alerting per check would bury the actual cause under its own symptoms. The satellite's **Satellite connectivity** alert reports the offline satellite once; the degraded runs are still recorded, so the dashboard and the check's history stay accurate.
 
 The satellites list in **Settings > Platform > Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
 
@@ -180,9 +180,9 @@ The value is a property of the link, not of the platform. Raising it for one fla
 
 A satellite going quiet is consequential and easy to miss: the checks it executes simply stop producing runs, so the systems it probes keep displaying their last known status.
 
-Subscribe to it directly. Under **Notification settings**, each satellite offers a **Satellite connectivity** subscription that notifies you when it stops heartbeating (a warning) and when it comes back (informational). Notifications are collapsed per satellite, so a flapping link replaces its own previous notice instead of stacking one per transition.
+Follow it directly. Use the **Follow** button on a satellite's row or in its edit dialog, or **Follow satellite connectivity** in the **Satellites** page header for every satellite. The **Satellite connectivity** alert notifies you when it stops heartbeating (a warning) and when it comes back (informational). Notifications are collapsed per satellite, so a flapping link replaces its own previous notice instead of stacking one per transition.
 
-If you want different routing or richer conditions, the same transitions are also available as automation triggers - `satellite.connected`, `satellite.disconnected`, and `satellite.heartbeat_lost` - which you can wire to any automation action. Use a subscription for "tell me", and an automation for "do something".
+If you want different routing or richer conditions, the same transitions are also available as automation triggers - `satellite.connected`, `satellite.disconnected`, and `satellite.heartbeat_lost` - which you can wire to any automation action. Use a follow for "tell me", and an automation for "do something".
 
 ## Tags
 

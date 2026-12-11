@@ -34,7 +34,7 @@ For the worked example:
 
 While the maintenance is `in_progress` (between the start and end times), the affected systems are likely to flip into `degraded` or `unhealthy`. Each flip would normally fire a notification.
 
-Tick **Suppress notifications** if you do not want subscribers to receive a separate alert for every flip during the window.
+Tick **Suppress notifications** if you do not want followers to receive a separate alert for every flip during the window.
 
 > [!NOTE]
 > Suppression kicks in only when the maintenance is `in_progress`. Maintenances in `scheduled` (waiting to start) or `completed` (already ended) do not silence anything. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
@@ -77,7 +77,7 @@ Typical timeline for the backup window example:
 3. Update with status `monitoring`: "Backup completed at 02:42. Watching for slow queries on the warm cache."
 4. (Auto-transition to `completed` at 04:00 UTC, or post a manual `completed` update earlier if you finished ahead of schedule.)
 
-Each update is its own timeline entry. Subscribers receive a notification for each one (unless suppression is on, in which case only the maintenance's own updates are still sent - see step 3).
+Each update is its own timeline entry. Followers (people who follow the maintenance, one of its systems, a group those systems belong to, or every maintenance) receive a notification for each one (unless suppression is on, in which case only the maintenance's own updates are still sent - see step 3).
 
 ## 7. Cancel or extend
 

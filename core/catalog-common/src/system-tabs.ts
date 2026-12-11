@@ -269,7 +269,7 @@ export interface SystemSettingsSectionContext {
 
 /**
  * Sections of the hub's Settings tab (ownership and access, assistant memory,
- * notification subscription, GitOps provenance, ...).
+ * notification follows, GitOps provenance, ...).
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,

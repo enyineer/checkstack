@@ -22,7 +22,7 @@ export interface SatelliteHeartbeatEntitySink {
 }
 
 /**
- * Notifies subscribers that a satellite lost its heartbeat.
+ * Notifies followers that a satellite lost its heartbeat.
  *
  * Called from the same guarded branch as the entity mirror, so it inherits the
  * monitor's idempotency: the durable `lastConnectionEvent` flip means the
@@ -125,7 +125,7 @@ export class HeartbeatMonitor {
         });
       }
 
-      // Tell subscribers BEFORE mirroring: the mirror is what makes this branch
+      // Tell followers BEFORE mirroring: the mirror is what makes this branch
       // unreachable again, so notifying after it would be lost if the mirror
       // succeeded and the process died before the notification went out.
       // Notification failure must never block the entity edge, hence the catch.
@@ -138,7 +138,7 @@ export class HeartbeatMonitor {
           });
         } catch (error) {
           this.logger.error(
-            `Failed to notify subscribers that satellite ${row.name} went offline:`,
+            `Failed to notify followers that satellite ${row.name} went offline:`,
             error,
           );
         }

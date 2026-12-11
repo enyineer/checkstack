@@ -6,7 +6,12 @@ import type {
   RpcClient,
   EventBus,
 } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
+import {
+  readScopeSql,
+  withScopedTransaction,
+  notFound,
+  containsPattern,
+} from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
@@ -536,7 +541,7 @@ export function createLogstreamService({
     async searchEvents(input) {
       const conditions = [eq(logEvents.streamId, input.streamId)];
       if (input.text) {
-        conditions.push(ilike(logEvents.body, `%${escapeLikePattern(input.text)}%`));
+        conditions.push(ilike(logEvents.body, containsPattern(input.text)));
       }
       if (input.severityBands && input.severityBands.length > 0) {
         conditions.push(inArray(logEvents.band, input.severityBands));
@@ -934,7 +939,6 @@ export function createLogstreamService({
       db,
       storage,
       mapEventRow,
-      escapeLikePattern,
       now,
     }),
   };
@@ -943,15 +947,6 @@ export function createLogstreamService({
 // =============================================================================
 // PURE HELPERS (unit-tested in service.test.ts)
 // =============================================================================
-
-/**
- * Escape LIKE/ILIKE metacharacters so a search term is matched literally
- * (Postgres uses `\` as the default ILIKE escape). Prevents a user's `%` / `_`
- * from turning into a wildcard.
- */
-export function escapeLikePattern(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 /**
  * Assemble the streams-list summaries from the batched grouped reads. Pure so

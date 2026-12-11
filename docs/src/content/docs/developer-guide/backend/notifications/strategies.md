@@ -204,14 +204,14 @@ the strategy's own `config` schema; there is no caller-chosen type parameter.
 
 ## Notification Bulking and Subjects
 
-A single backend event often affects many entities (e.g., an incident affecting three systems, a maintenance covering multiple services, a shared healthcheck failing across systems). Without coordination, each affected entity yields one notification per subscribed user - the same message arriving 3× in the bell and 3× by email.
+A single backend event often affects many entities (e.g., an incident affecting three systems, a maintenance covering multiple services, a shared healthcheck failing across systems). Without coordination, each affected entity yields one notification per follower - the same message arriving 3× in the bell and 3× by email.
 
 The notification system supports two complementary forms of de-duplication:
 
 1. **Subject bulking** - one notification per recipient that lists every affected entity as a structured `subjects` array.
 2. **Collapse keys** - multiple notifications sharing a `collapseKey` collapse into one card on the recipient's bell, with a `+N updates` chevron that expands to a chronological timeline.
 
-Both are optional fields on every `notify*` RPC and on the `NotificationPayload` delivered to strategies.
+Both are optional fields on `notifyFollowers` and on the `NotificationPayload` delivered to strategies.
 
 ### NotificationSubject
 
@@ -282,20 +282,22 @@ The builders bind the plugin id at module load, so renaming a plugin updates eve
 | `@checkstack/healthcheck-common` | `systemHealthCollapseKey(systemId)` | `"healthcheck.system-health.<sys>"` |
 | `@checkstack/dependency-common` | `dependencyUpstreamCollapseKey(upstreamId)` | `"dependency.upstream.<id>"` |
 
-### Catalog RPC: `notifyManySystemSubscribers`
+### Dispatching about many systems: `notifyFollowers`
 
-For events that affect **multiple systems at once**, route through the new `notifyManySystemSubscribers` procedure on `catalog-common`. It deduplicates subscribers across all referenced systems (and their groups) and emits a single notification per recipient.
+For events that affect **multiple systems at once**, send ONE `notifyFollowers` call whose `about` lists every affected resource. The platform resolves the followers of all of them (and of their parents) and emits a single notification per recipient. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) for targets, alert types and `about`.
 
 ```typescript
-import { catalogClient } from "...";
 import {
   catalogRoutes,
+  catalogSystemTarget,
   createSystemSubject,
 } from "@checkstack/catalog-common";
 import {
-  incidentRoutes,
+  incidentAlertType,
   incidentCollapseKey,
+  incidentTarget,
 } from "@checkstack/incident-common";
+import { followRef } from "@checkstack/notification-common";
 import { resolveRoute } from "@checkstack/common";
 
 const subjects = affectedSystemIds.map((systemId) =>
@@ -306,19 +308,21 @@ const subjects = affectedSystemIds.map((systemId) =>
   }),
 );
 
-await catalogClient.notifyManySystemSubscribers({
-  systemIds: affectedSystemIds,
+await notificationClient.notifyFollowers({
+  alertTypeId: incidentAlertType.alertTypeId,
+  about: [
+    incidentAlertType.about(incidentTarget, incidentId, {
+      parents: affectedSystemIds.map((id) => followRef(catalogSystemTarget, id)),
+    }),
+  ],
   title: `Incident reported: ${incidentTitle}`,
   body: `Incident **"${incidentTitle}"** has been reported.`,
   importance: "warning",
   action: { label: "View incident", url: incidentDetailPath },
-  includeGroupSubscribers: true,
   collapseKey: incidentCollapseKey(incidentId),
   subjects,
 });
 ```
-
-The single-system `notifySystemSubscribers` and the lower-level `notifyUsers` / `notifyGroups` procedures all accept `collapseKey` and `subjects` too - use them when fan-out happens elsewhere.
 
 ### Strategy obligation: render subjects natively
 
@@ -412,7 +416,7 @@ optional structured content. Every field is optional, so existing senders keep w
 | `timestamp` | ISO time of the event; defaults to the dispatch time |
 | `imageUrl` | An http(s) image or chart, rendered inline where the channel supports it |
 
-`notifyForSubscription` accepts `fields` and `imageUrl` and fills `source` and `timestamp`
+`notifyFollowers` accepts `fields` and `imageUrl` and fills `source` and `timestamp`
 itself. Strategies do not parse these by hand: call `toRichNotification` from
 `@checkstack/notification-backend`, which validates and bounds everything once
 (only http(s) links survive, subjects and fields are capped, severity and emoji are

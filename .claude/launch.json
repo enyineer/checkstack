@@ -1,0 +1,95 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "storybook",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "core/ui",
+        "storybook",
+        "--no-open"
+      ],
+      "port": 6006
+    },
+    {
+      "name": "pr-backend",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "/private/tmp/claude-501/s/689765543726/scratchpad/pr-head/core/backend",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "pr-frontend",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "/private/tmp/claude-501/s/689765543726/scratchpad/pr-head/core/frontend",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "wt-backend",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "/Users/nicoenking/Development/Projects/node/checkstack/.claude/worktrees/checkstack-design-navigation-2c2c1a/core/backend",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "wt-frontend",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "/Users/nicoenking/Development/Projects/node/checkstack/.claude/worktrees/checkstack-design-navigation-2c2c1a/core/frontend",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "wt-backend-alt",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "/Users/nicoenking/Development/Projects/node/checkstack/.claude/worktrees/checkstack-design-navigation-2c2c1a/core/backend",
+        "dev"
+      ],
+      "port": 3101,
+      "env": {
+        "PORT": "3101",
+        "BASE_URL": "http://localhost:5273",
+        "INTERNAL_URL": "http://localhost:3101"
+      }
+    },
+    {
+      "name": "wt-frontend-alt",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": [
+        "run",
+        "--cwd",
+        "/Users/nicoenking/Development/Projects/node/checkstack/.claude/worktrees/checkstack-design-navigation-2c2c1a/core/frontend",
+        "dev",
+        "--",
+        "--port",
+        "5273",
+        "--strictPort"
+      ],
+      "port": 5273,
+      "env": {
+        "CHECKSTACK_DEV_BACKEND_URL": "http://localhost:3101"
+      }
+    }
+  ]
+}

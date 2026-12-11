@@ -10,7 +10,7 @@ export * from "./update-message";
 export * from "./subject-render";
 export * from "./notification-urls";
 export * from "./targets";
-export * from "./subscriptions";
+export * from "./follows";
 export { notificationRoutes } from "./routes";
 export * from "./status-kind";
 export * from "./settings";

@@ -6,6 +6,7 @@ import {
   coreServices,
   runOnce,
   type SafeDatabase,
+  containsPattern,
 } from "@checkstack/backend-api";
 import {
   automationAccess,
@@ -476,7 +477,7 @@ export default createBackendPlugin({
                 name: schema.automations.name,
               })
               .from(schema.automations)
-              .where(ilike(schema.automations.name, `%${query}%`))
+              .where(ilike(schema.automations.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },

@@ -270,7 +270,7 @@ export const incidentContract = {
         "Fires the incident created trigger for automations.",
         "Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients.",
         "Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes.",
-        "Notifies subscribers of every affected system and their parent groups with the title, severity and initial message.",
+        "Notifies everyone who follows the incident, an affected system, one of their groups or all incidents, with the title, severity and initial message.",
       ],
       notes: [
         "You need manage on each referenced system, or a create-capability grant on incidents.",
@@ -310,11 +310,11 @@ export const incidentContract = {
         "Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved).",
         "Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients.",
         "Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes.",
-        "Notifies subscribers of the affected systems that the incident was updated.",
+        "Notifies followers of the incident and its affected systems that the incident was updated.",
       ],
       notes: [
         "Systems newly added via `systemIds` need manage on each added system unless you hold the global manage rule.",
-        "Repeating the call sends the subscriber notification again.",
+        "Repeating the call sends the follower notification again.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No incident has this id." },
@@ -364,10 +364,10 @@ export const incidentContract = {
         "Appends the update to the incident timeline and, with `statusChange`, moves the incident to that status.",
         "Fires the incident updated trigger, or the resolved trigger on a transition to resolved.",
         "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.",
-        "Notifies subscribers with the update message: \"resolved\" when it moves to resolved, \"reopened\" when it leaves resolved, otherwise \"updated\".",
+        "Notifies followers with the update message: \"resolved\" when it moves to resolved, \"reopened\" when it leaves resolved, otherwise \"updated\".",
       ],
       notes: [
-        "An update with visibility `internal` never reaches subscribers.",
+        "An update with visibility `internal` never reaches followers.",
       ],
       idempotent: false,
     },
@@ -471,7 +471,7 @@ export const incidentContract = {
       sideEffects: [
         "Sets the status to resolved and fires the incident resolved trigger.",
         "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.",
-        "Notifies subscribers of the affected systems that the incident is resolved, including the message.",
+        "Notifies followers of the incident and its affected systems that the incident is resolved, including the message.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No incident has this id." },
@@ -502,7 +502,7 @@ export const incidentContract = {
         "Stores the link and invalidates the incident caches.",
       ],
       notes: [
-        "No subscriber notification and no realtime signal.",
+        "No follower notification and no realtime signal.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No incident has this id." },
@@ -673,7 +673,7 @@ export const incidentContract = {
     docs: {
       summary: "Resolve several incidents at once with an optional shared message",
       sideEffects: [
-        "Each resolved incident has the same effects as `resolveIncident`, including subscriber notifications.",
+        "Each resolved incident has the same effects as `resolveIncident`, including follower notifications.",
       ],
       notes: [
         "Only incidents you can manage are resolved; others are reported per id as forbidden.",

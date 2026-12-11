@@ -15,16 +15,17 @@ import {
 import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
+  catalogSystemTarget,
 } from "@checkstack/catalog-common";
 import {
-  SubscriptionSubControlsSlot,
-  subscriptionSubControls,
+  FollowDetailsSlot,
+  followDetails,
 } from "@checkstack/notification-frontend";
 import {
   anomalyAccess,
   pluginMetadata,
   anomalyRoutes,
-  anomalySystemSubscription,
+  anomalyAlertType,
 } from "@checkstack/anomaly-common";
 import { SystemAnomalyBadge } from "./components/SystemAnomalyBadge";
 import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomalyDataFiller";
@@ -137,14 +138,13 @@ export const plugin = createFrontendPlugin({
         );
       },
     }),
-    // Sub-control panel for the per-system anomaly subscription: the
-    // notification dialog renders the per-field mute list inline below the row
-    // when the user expands it. The dialog itself is driven by the backend
-    // spec registry.
-    ext.metadata(SubscriptionSubControlsSlot, {
-      id: "subscription-sub-controls.system",
-      metadata: subscriptionSubControls({
-        spec: anomalySystemSubscription,
+    // Per-metric mute list shown for the anomaly alert type inside a
+    // system's Follow menu.
+    ext.metadata(FollowDetailsSlot, {
+      id: "follow-details.anomaly-system",
+      metadata: followDetails({
+        alertType: anomalyAlertType,
+        target: catalogSystemTarget,
         component: AnomalyFieldMuteList,
       }),
     }),

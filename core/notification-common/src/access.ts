@@ -10,9 +10,9 @@ export const notificationAccess = {
    */
   admin: defineAccessRule(pluginMetadata, { resource: "notification", level: "manage", description: "Configure notification settings and send broadcasts" }),
   /**
-   * Send transactional notifications and notify subscribers. Granted to
+   * Send transactional notifications and notify followers. Granted to
    * service-account identities (e.g. an automation's `runAs`) so they can
-   * call `sendTransactional` / `notifyForSubscription` without the broad
+   * call `sendTransactional` / `notifyFollowers` without the broad
    * `admin` capability. Trusted backend services bypass access checks and do
    * not need this rule.
    *
@@ -20,5 +20,5 @@ export const notificationAccess = {
    * `notification.send.manage`, a verb hidden in the resource name), so
    * `notification.notification.manage` implies it.
    */
-  send: defineAccessRule(pluginMetadata, { resource: "notification", level: "operate", description: "Send transactional notifications and notify subscribers" }),
+  send: defineAccessRule(pluginMetadata, { resource: "notification", level: "operate", description: "Send transactional notifications and notify followers" }),
 };

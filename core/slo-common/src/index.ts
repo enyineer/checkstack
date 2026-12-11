@@ -77,7 +77,7 @@ export * from "./tour";
 export {
   SLO_DIGEST_RESOURCE,
   sloDigestTarget,
-  sloDigestSubscription,
+  sloDigestAlertType,
   sloDigestCollapseKey,
   createSloDigestSubject,
   type SloDigestResource,

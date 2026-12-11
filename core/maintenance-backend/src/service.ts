@@ -11,7 +11,11 @@ import {
   ilike,
   count,
 } from "drizzle-orm";
-import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import {
+  readScopeSql,
+  withScopedTransaction,
+  containsPattern,
+} from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import type {
   SafeDatabase,
@@ -75,11 +79,6 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
-/** Escape `%`, `_` and `\\` so a user-typed term matches literally in ILIKE. */
-function escapeLikePattern({ value }: { value: string }): string {
-  return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 /** Filters shared by the maintenance list and its id-only twin. */
 export interface MaintenanceListFilters {
   status?: MaintenanceStatus;
@@ -109,7 +108,7 @@ function buildMaintenanceListFilter({
   const titleFilter = queryTerm
     ? ilike(
         maintenances.title,
-        `%${escapeLikePattern({ value: queryTerm })}%`,
+        containsPattern(queryTerm),
       )
     : undefined;
   return { statusFilter, titleFilter };
@@ -1016,16 +1015,6 @@ export class MaintenanceService {
         ),
       );
     return existing.maintenanceId;
-  }
-
-  /**
-   * Get unique subscriber user IDs for a maintenance's systems
-   * Uses the notification system to get subscribers and deduplicate
-   */
-  async getSystemSubscribers(_systemIds: string[]): Promise<Set<string>> {
-    // This will be implemented with notification integration
-    // For now, return empty set
-    return new Set();
   }
 
   /**

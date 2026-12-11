@@ -27,7 +27,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `plugin.catalog.system-bulk-actions` (`@checkstack/catalog-common`): Slot for adding BULK actions to the catalog systems management list, rendered in the multi-select action bar.
 - `plugin.catalog.system-overview-cards` (`@checkstack/catalog-common`): Overview summary cards (heartbeat strips, SLO rulers, compact open-incident lists).
 - `plugin.catalog.system-rail-sections` (`@checkstack/catalog-common`): Extra right-rail sections (e.g. a future on-call integration).
-- `plugin.catalog.system-settings-sections` (`@checkstack/catalog-common`): Sections of the hub's Settings tab (ownership and access, assistant memory, notification subscription, GitOps provenance, ...).
+- `plugin.catalog.system-settings-sections` (`@checkstack/catalog-common`): Sections of the hub's Settings tab (ownership and access, assistant memory, notification follows, GitOps provenance, ...).
 - `plugin.catalog.system-state-badges` (`@checkstack/catalog-common`): Slot for displaying system state badges.
 - `plugin.catalog.system-tab-sections` (`@checkstack/catalog-common`): A section a second plugin adds to another plugin's (or a container) tab.
 - `plugin.catalog.system-tabs` (`@checkstack/catalog-common`): One tab of the system hub: the component is the tab body.
@@ -84,8 +84,8 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [notification](/checkstack/developer-guide/reference/extension-catalog/notification/)
 
+- `notification.follow-details` (`@checkstack/notification-frontend`): Extra controls for one alert type inside the Follow menu of one target type (anomaly's per-metric mute list on a system).
 - `notification.subject-kind` (`@checkstack/notification-frontend`): Notification subject kinds contributed by the plugins that emit them.
-- `notification.subscription-sub-controls` (`@checkstack/notification-frontend`): Sub-control panels for subscription rows.
 
 ### [status-page](/checkstack/developer-guide/reference/extension-catalog/status-page/)
 
@@ -171,9 +171,9 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [notification](/checkstack/developer-guide/reference/extension-catalog/notification/)
 
 - `notification.audience` (`@checkstack/notification-backend`): Register an audience sink that receives the resolved audience of a notification.
+- `notification.follow` (`@checkstack/notification-backend`): Make a plugin's resources followable and its notifications reach their followers.
 - `notification.resourceAccess` (`@checkstack/notification-backend`): Register a resolver that decides who may receive or subscribe to notifications about a plugin's resource type.
 - `notification.strategy` (`@checkstack/notification-backend`): Register a notification delivery strategy (email, chat, push, ...).
-- `notification.subscription` (`@checkstack/notification-backend`): Declare a notification subscription spec the plugin owns, once from its init.
 
 ### [satellite](/checkstack/developer-guide/reference/extension-catalog/satellite/)
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   usePluginClient,
   accessApiRef,
@@ -8,8 +8,15 @@ import {
 import {
   SatelliteApi,
   satelliteAccess,
+  satelliteAlertType,
+  satelliteTarget,
   pluginMetadata as satellitePluginMetadata,
 } from "@checkstack/satellite-common";
+import { followRef } from "@checkstack/notification-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
 import { Tip } from "@checkstack/tips-frontend";
 import type { SatelliteWithStatus } from "@checkstack/satellite-common";
 import {
@@ -85,7 +92,12 @@ const SatelliteListPageContent: React.FC = () => {
     if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };
 
-  const satelliteList = satellites?.satellites ?? [];
+  const satelliteList = useMemo(() => satellites?.satellites ?? [], [satellites]);
+  // Every row's Follow button reads its state from ONE request.
+  const followItems = useMemo(
+    () => satelliteList.map((sat) => followRef(satelliteTarget, sat.id)),
+    [satelliteList],
+  );
 
   const baseColumns: DataTableColumn<SatelliteWithStatus>[] = [
     {
@@ -159,6 +171,20 @@ const SatelliteListPageContent: React.FC = () => {
       searchValue: (sat) => sat.capabilities.join(" "),
       cell: (sat) => <CapabilityBadges capabilities={sat.capabilities} />,
     },
+    {
+      // Following is personal, so every reader gets it (not only managers).
+      id: "follow",
+      header: <span className="sr-only">Follow</span>,
+      width: "3rem",
+      cell: (sat) => (
+        <FollowButton
+          target={satelliteTarget}
+          resourceKey={sat.id}
+          label={sat.name}
+          compact
+        />
+      ),
+    },
   ];
   const actionsColumn: DataTableColumn<SatelliteWithStatus> = {
       id: "actions",
@@ -224,7 +250,13 @@ const SatelliteListPageContent: React.FC = () => {
       description="Manage distributed satellite nodes for remote health check execution"
       loading={accessLoading}
       allowed={canRead}
-      actions={canManage ? createAction : undefined}
+      actions={
+        <div className="flex items-center gap-2">
+          {/* Connectivity of every satellite, including ones added later. */}
+          <FollowButton everything alertType={satelliteAlertType} />
+          {canManage && createAction}
+        </div>
+      }
       emptyStateOwnsActions={listIsEmpty && canManage}
     >
       <SettingsSection
@@ -258,7 +290,7 @@ const SatelliteListPageContent: React.FC = () => {
             />}
             isEmpty={() => satelliteList.length === 0}
           >
-            {() => (<DataTable
+            {() => (<FollowStatesProvider items={followItems}><DataTable
               data={satelliteList}
               columns={columns}
               getRowId={(sat) => sat.id}
@@ -281,7 +313,7 @@ const SatelliteListPageContent: React.FC = () => {
                   onDelete={canManage ? (sat) => void handleDelete(sat) : undefined}
                 />
               )}
-            />)}
+            /></FollowStatesProvider>)}
           </QueryBoundary>
         </div>
       </SettingsSection>

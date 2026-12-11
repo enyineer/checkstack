@@ -1,5 +1,9 @@
 import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
-import { withScopedTransaction, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  withScopedTransaction,
+  type SafeDatabase,
+  containsPattern,
+} from "@checkstack/backend-api";
 import {
   normalizeTraceId,
   type LogPattern,
@@ -90,7 +94,6 @@ export function createLogMultiStreamReads({
   db,
   storage,
   mapEventRow,
-  escapeLikePattern,
   now,
 }: {
   db: SafeDatabase<typeof schema>;
@@ -102,7 +105,6 @@ export function createLogMultiStreamReads({
   mapEventRow: (
     row: typeof logEvents.$inferSelect,
   ) => SearchEventsResult["events"][number];
-  escapeLikePattern: (text: string) => string;
   now: () => Date;
 }): LogMultiStreamReads {
   return {
@@ -139,7 +141,7 @@ export function createLogMultiStreamReads({
       ];
       if (input.text) {
         conditions.push(
-          ilike(logEvents.body, `%${escapeLikePattern(input.text)}%`),
+          ilike(logEvents.body, containsPattern(input.text)),
         );
       }
       if (input.severityBands && input.severityBands.length > 0) {

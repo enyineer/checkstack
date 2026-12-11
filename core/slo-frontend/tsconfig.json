@@ -30,6 +30,9 @@
       "path": "../healthcheck-common"
     },
     {
+      "path": "../notification-common"
+    },
+    {
       "path": "../notification-frontend"
     },
     {

@@ -119,7 +119,7 @@ export type DigestDeliveryOutcome =
   | { outcome: "failed"; error: string };
 
 /**
- * The external-channel delivery orchestration of `notifyForSubscription`:
+ * The external-channel delivery orchestration of `notifyFollowers`:
  * schedule (quiet hours / digest hold), thread replies and interactive buttons,
  * then the actual `strategy.send`. One instance per backend; all state is in
  * Postgres through the injected stores, so every pod decides the same way.

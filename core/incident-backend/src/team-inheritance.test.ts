@@ -320,7 +320,7 @@ function build({ world }: { world: World }) {
     signalService: { broadcast: mock(async () => {}) } as never,
     eventBus: { emit: mock(async () => {}) } as never,
     catalogClient: { getSystem: mock(async () => undefined) } as never,
-    notificationClient: { notifyForSubscription: mock(async () => {}) } as never,
+    notificationClient: { notifyFollowers: mock(async () => {}) } as never,
     authClient: { getUserById: async () => undefined } as never,
     logger: createMockRpcContext().logger,
     cache: {

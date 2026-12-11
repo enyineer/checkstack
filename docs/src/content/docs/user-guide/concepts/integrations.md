@@ -11,9 +11,9 @@ Both integrations and [Notifications](/checkstack/user-guide/concepts/notificati
 
 | | Notifications | Integrations |
 |---|---|---|
-| Audience | Individual users who subscribed | A channel, ticket queue, or external system |
+| Audience | Individual users who follow the affected thing | A channel, ticket queue, or external system |
 | Configured by | Each user, in their settings | An admin, once, for the whole org |
-| Driven by | Per-user subscriptions to targets | Admin-managed connections plus [automation](/checkstack/user-guide/concepts/automations/) actions |
+| Driven by | Per-user follows of systems, groups, incidents, ... | Admin-managed connections plus [automation](/checkstack/user-guide/concepts/automations/) actions |
 | Typical use | "Send my Slack DM when my system is unhealthy" | "Open a Jira ticket when any incident opens" |
 | Examples | Slack DM, SMTP, Telegram | Jira project, Teams channel, custom webhook |
 

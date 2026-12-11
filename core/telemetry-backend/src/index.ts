@@ -4,6 +4,7 @@ import {
   createServiceRef,
   runOnce,
   type SafeDatabase,
+  containsPattern,
 } from "@checkstack/backend-api";
 import {
   secretReferenceExtensionPoint,
@@ -219,7 +220,7 @@ export default createBackendPlugin({
             const rows = await db
               .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
               .from(schema.telemetrySources)
-              .where(ilike(schema.telemetrySources.name, `%${query}%`))
+              .where(ilike(schema.telemetrySources.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },

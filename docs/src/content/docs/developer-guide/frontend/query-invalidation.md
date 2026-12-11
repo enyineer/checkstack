@@ -50,7 +50,7 @@ invalidate B yourself:
 ```ts
 const queryClient = useQueryClient();
 
-const subscribe = notificationClient.subscribe.useMutation({
+const setFollow = notificationClient.setFollow.useMutation({
   onSuccess: () => {
     void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
   },

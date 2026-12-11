@@ -55,6 +55,8 @@ export interface SystemsTableRow {
   status: StatusKind;
   /** Names of the groups the system belongs to, in group order. */
   groupNames: string[];
+  /** The groups the system belongs to, in group order (same order as `groupNames`). */
+  groups: Array<{ id: string; name: string }>;
 }
 
 /**
@@ -105,13 +107,13 @@ export function buildSystemsTableRows({
   statuses: CatalogHealthStatuses | undefined;
   verdicts?: SystemVerdicts | undefined;
 }): SystemsTableRow[] {
-  const groupsBySystem = new Map<string, string[]>();
+  const groupsBySystem = new Map<string, Array<{ id: string; name: string }>>();
   const orderedGroups = groups.toSorted((a, b) => a.sortOrder - b.sortOrder);
   for (const group of orderedGroups) {
     for (const systemId of group.systemIds) {
-      const names = groupsBySystem.get(systemId) ?? [];
-      names.push(group.name);
-      groupsBySystem.set(systemId, names);
+      const memberOf = groupsBySystem.get(systemId) ?? [];
+      memberOf.push({ id: group.id, name: group.name });
+      groupsBySystem.set(systemId, memberOf);
     }
   }
   return systems
@@ -122,7 +124,8 @@ export function buildSystemsTableRows({
           issueStatus: verdicts?.get(system.id) ?? null,
           healthStatus: catalogHealthToStatus(statuses?.[system.id]),
         }),
-        groupNames: groupsBySystem.get(system.id) ?? [],
+        groups: groupsBySystem.get(system.id) ?? [],
+        groupNames: (groupsBySystem.get(system.id) ?? []).map((g) => g.name),
       }),
     )
     .toSorted(

@@ -26,6 +26,7 @@ import {
 import {
   createBackendPlugin,
   coreServices,
+  containsPattern,
 } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
 import {
@@ -90,12 +91,12 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import {
+  notificationFollowExtensionPoint,
   notificationResourceAccessExtensionPoint,
-  notificationSubscriptionExtensionPoint,
 } from "@checkstack/notification-backend";
 import {
   SLO_DIGEST_RESOURCE,
-  sloDigestSubscription,
+  sloDigestAlertType,
   sloDigestTarget,
 } from "@checkstack/slo-common";
 import {
@@ -258,12 +259,12 @@ export default createBackendPlugin({
           automationTemplates.register(template);
         }
 
-        // The weekly digest is delivered through the "SLO digest"
-        // subscription; only global SLO readers may subscribe to and
-        // receive it (it names systems across every objective).
-        env
-          .getExtensionPoint(notificationSubscriptionExtensionPoint)
-          .register(sloDigestSubscription);
+        // The weekly digest is the "SLO digest" alert type about the single
+        // "All SLOs" resource; only global SLO readers may follow and receive
+        // it (it names systems across every objective).
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(sloDigestTarget);
+        follows.registerAlertType(sloDigestAlertType);
         env
           .getExtensionPoint(notificationResourceAccessExtensionPoint)
           .register(createSloDigestAccessResolver({ authClient }));
@@ -385,7 +386,7 @@ export default createBackendPlugin({
                 name: schema.sloObjectives.systemId,
               })
               .from(schema.sloObjectives)
-              .where(ilike(schema.sloObjectives.systemId, `%${query}%`))
+              .where(ilike(schema.sloObjectives.systemId, containsPattern(query)))
               .limit(limit);
             return rows;
           },
@@ -834,8 +835,10 @@ export default createBackendPlugin({
         });
 
         // The "SLO digest" notification target and its single resource, so a
-        // user can subscribe to the digest. Best-effort: a digest nobody can
-        // subscribe to is far less bad than an SLO plugin that will not boot.
+        // user can follow the digest (also registered on the follow extension
+        // point; this idempotent call keeps the resource upsert below from
+        // racing that flush). Best-effort: a digest nobody can follow is far
+        // less bad than an SLO plugin that will not boot.
         try {
           await notificationClient.registerNotificationTarget(
             targetToRegistration(sloDigestTarget),

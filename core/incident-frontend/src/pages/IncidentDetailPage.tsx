@@ -18,11 +18,13 @@ import {
   incidentResourceTypes,
   IncidentDetailsSlot,
   IncidentVisibilityEnum,
+  incidentTarget,
 } from "@checkstack/incident-common";
 import {
   CatalogApi,
   catalogResourceTypes,
   catalogRoutes,
+  catalogSystemTarget,
   SystemTabIds,
   readFromSystemParam,
   safeLinkHref,
@@ -41,6 +43,8 @@ import {
   resolveSystemLabel,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
+import { followRef } from "@checkstack/notification-common";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
   Calendar,
@@ -202,20 +206,30 @@ const IncidentDetailPageContent: React.FC = () => {
       loading={false}
       allowed={true}
       actions={
-        sourceSystemId ? (
-          <BackLink
-            onClick={() =>
-              navigate(
-                resolveRoute(catalogRoutes.routes.systemTab, {
-                  systemId: sourceSystemId,
-                  tab: SystemTabIds.incidents,
-                }),
-              )
-            }
-          >
-            Back to system
-          </BackLink>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton
+            target={incidentTarget}
+            resourceKey={incident.id}
+            label={incident.title}
+            parents={incident.systemIds.map((id) =>
+              followRef(catalogSystemTarget, id),
+            )}
+          />
+          {sourceSystemId && (
+            <BackLink
+              onClick={() =>
+                navigate(
+                  resolveRoute(catalogRoutes.routes.systemTab, {
+                    systemId: sourceSystemId,
+                    tab: SystemTabIds.incidents,
+                  }),
+                )
+              }
+            >
+              Back to system
+            </BackLink>
+          )}
+        </div>
       }
     >
       <div className="space-y-6">

@@ -44,6 +44,10 @@ Status transitions are automated. A background job evaluates every minute and fl
 > [!NOTE]
 > Maintenances are one-off windows. Checkstack does not bake in a "this maintenance recurs every Sunday at 02:00" concept. If you need recurring downtime windows, drive them from your own scheduler or [GitOps](/checkstack/user-guide/concepts/gitops/) pipeline that creates a new maintenance each time.
 
+## Who is notified
+
+People hear about a maintenance window when they follow it, one of its affected systems, a group those systems belong to, or every maintenance (the **Follow maintenance** button in the **Maintenance** list header), and have not muted it. Use the **Follow** button on a row of the list or in the maintenance page header to follow one maintenance window on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
+
 ## Suppress notifications
 
 Like incidents, maintenances have a **suppress notifications** toggle. The behaviour is intentionally similar, with one important difference: the toggle is only active while the maintenance is `in_progress`. A scheduled maintenance does not pre-arm suppression; the silencing kicks in only when the window opens, and lifts the moment it closes.
@@ -56,7 +60,7 @@ When `in_progress` and `suppressNotifications = true`:
 Notifications about the maintenance itself (started, ending soon, completed) are still delivered. Operators want to know that a window opened and closed even if everything else is silenced.
 
 > [!TIP]
-> The typical pattern: create the maintenance in `scheduled` state in advance, with Suppress notifications enabled. Subscribers see the announcement immediately. When the start time is reached, the maintenance moves to `in_progress` and the silencing engages automatically. At end time, it moves to `completed` and notifications resume.
+> The typical pattern: create the maintenance in `scheduled` state in advance, with Suppress notifications enabled. Followers see the announcement immediately. When the start time is reached, the maintenance moves to `in_progress` and the silencing engages automatically. At end time, it moves to `completed` and notifications resume.
 
 ## Interaction with health checks
 

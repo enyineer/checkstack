@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { buildSatelliteConnectionNotification } from "./connection-notifications";
+import {
+  satelliteAlertType,
+  satelliteTarget,
+} from "@checkstack/satellite-common";
+import {
+  buildSatelliteConnectionDispatch,
+  buildSatelliteConnectionNotification,
+} from "./connection-notifications";
 
 const base = { satelliteId: "sat-1", name: "edge-eu", region: "eu-west-1" };
 
@@ -89,5 +96,25 @@ describe("buildSatelliteConnectionNotification", () => {
       expect(action.url.length).toBeGreaterThan(0);
       expect(action.label.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("buildSatelliteConnectionDispatch", () => {
+  test("is the connectivity alert type about exactly this satellite", () => {
+    const dispatch = buildSatelliteConnectionDispatch({ ...base, event: "heartbeat_lost" });
+
+    expect(dispatch.alertTypeId).toBe(satelliteAlertType.alertTypeId);
+    expect(dispatch.about).toEqual([
+      { targetTypeId: satelliteTarget.targetTypeId, resourceKey: "sat-1" },
+    ]);
+    expect(dispatch.subjects).toHaveLength(1);
+    expect(dispatch.subjects[0]).toMatchObject({ id: "sat-1", name: "edge-eu" });
+  });
+
+  test("carries the edge's notification unchanged", () => {
+    const dispatch = buildSatelliteConnectionDispatch({ ...base, event: "connected" });
+    const notification = buildSatelliteConnectionNotification({ ...base, event: "connected" });
+
+    expect(dispatch).toMatchObject(notification);
   });
 });

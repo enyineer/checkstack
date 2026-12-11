@@ -42,7 +42,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Signals**. Stream setup: **Settings > Organization > Telemetry** |
 | Automation: Automations | **Automations** |
 | Settings: Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
-| Settings: Notification settings, Subscriptions | **Settings > Personal > Notifications** |
+| Settings: Notification settings, Subscriptions | **Settings > Personal > Notifications** (Subscriptions is now the **Following** section) |
 | Settings: Secrets | **Settings > Organization > Secrets** |
 | Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
 | Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
@@ -128,7 +128,7 @@ Published status pages keep their public addresses (`/statuspage/view/<slug>` an
 /auth/change-password                                       ->  /settings/profile/password
 /notification                                               ->  /notifications (your inbox)
 /notification/settings                                      ->  /settings/notifications
-/notification/subscriptions                                 ->  /settings/notifications/subscriptions
+/notification/subscriptions                                 ->  /settings/notifications/subscriptions (Following)
 /notification/delivery-attempts                             ->  /settings/notification-routing/attempts
 /auth/settings                                              ->  /settings/access
 /auth/settings?tab=users (also roles, applications, teams)  ->  /settings/access/users (and so on)

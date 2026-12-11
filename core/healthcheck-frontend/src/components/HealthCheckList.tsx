@@ -5,8 +5,14 @@ import {
   HealthCheckStrategyDto,
   healthCheckAccess,
   healthCheckResourceTypes,
+  healthCheckTarget,
   healthcheckRoutes,
 } from "@checkstack/healthcheck-common";
+import { followRef } from "@checkstack/notification-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
 import { STATUS_RANK, STATUS_WORD, resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import {
@@ -98,6 +104,13 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   // One bulk provenance query for every row; `getLock` is a plain lookup safe
   // to call from column cell renderers (which cannot call hooks).
   const { getLock } = useProvenanceLocks();
+
+  // One follow-state request for every row's Follow button (rows read it from
+  // the provider instead of each fetching their own).
+  const followItems = React.useMemo(
+    () => configurations.map((c) => followRef(healthCheckTarget, c.id)),
+    [configurations],
+  );
 
   const getStrategyName = (id: string) => {
     return strategies.find((s) => s.id === id)?.displayName || id;
@@ -196,6 +209,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   ];
 
   return (
+    <FollowStatesProvider items={followItems}>
     <DataTable
       data={configurations}
       columns={columns}
@@ -229,6 +243,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         />
       )}
     />
+    </FollowStatesProvider>
   );
 };
 
@@ -389,6 +404,12 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
   canOperate,
 }) => (
   <RowActions>
+    <FollowButton
+      target={healthCheckTarget}
+      resourceKey={config.id}
+      label={config.name}
+      compact
+    />
     {canOperate &&
       onPause &&
       onResume &&

@@ -7,6 +7,37 @@ Slots and extension points owned by `@checkstack/notification-backend`, `@checks
 
 ## Frontend slots
 
+### `notification.follow-details`
+
+Extra controls for one alert type inside the Follow menu of one target type (anomaly's per-metric mute list on a system). Contribute with `followDetails`:
+
+- Export: `FollowDetailsSlot` from `@checkstack/notification-frontend`
+- Defined in: `core/notification-frontend/src/components/follow/followDetails.ts`
+- Context: `undefined`
+- Metadata: `FollowDetailsMetadata`
+
+Metadata (`FollowDetailsMetadata`):
+
+```ts
+alertTypeId: string;
+targetTypeId: string;
+component: FollowDetailsComponent;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { FollowDetailsSlot } from "@checkstack/notification-frontend";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(FollowDetailsSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* FollowDetailsMetadata */ },
+});
+```
+
 ### `notification.subject-kind`
 
 Notification subject kinds contributed by the plugins that emit them. A metadata-only slot (nothing is rendered): the chips read `label` and `icon`.
@@ -37,38 +68,6 @@ createSlotExtension(SubjectKindSlot, {
 });
 ```
 
-### `notification.subscription-sub-controls`
-
-Sub-control panels for subscription rows. A metadata-only slot: the row looks the panel up by spec id and renders it. Build the metadata with `subscriptionSubControls` so the panel is checked against the spec's resource type.
-
-- Export: `SubscriptionSubControlsSlot` from `@checkstack/notification-frontend`
-- Defined in: `core/notification-frontend/src/components/SubscriptionSubControls.ts`
-- Context: `undefined`
-- Metadata: `SubscriptionSubControlsMetadata`
-
-Metadata (`SubscriptionSubControlsMetadata`):
-
-```ts
-/** The subscription spec the panel belongs to. */
-specId: string;
-/** The panel, rendered inside the spec's row when the user expands it. */
-component: SubscriptionSubControlsComponent<unknown>;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { SubscriptionSubControlsSlot } from "@checkstack/notification-frontend";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SubscriptionSubControlsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* SubscriptionSubControlsMetadata */ },
-});
-```
-
 ## Backend extension points
 
 ### `notification.audience`
@@ -92,6 +91,30 @@ import { notificationAudienceExtensionPoint } from "@checkstack/notification-bac
 
 // in createBackendPlugin({ register(env) { ... } })
 env.getExtensionPoint(notificationAudienceExtensionPoint).register(/* sink: NotificationAudienceSink */);
+```
+
+### `notification.follow`
+
+Make a plugin's resources followable and its notifications reach their followers.
+
+- Export: `notificationFollowExtensionPoint` from `@checkstack/notification-backend`
+- Defined in: `core/notification-backend/src/follow-contributions.ts`
+- Interface: `NotificationFollowExtensionPoint`
+
+Interface (`NotificationFollowExtensionPoint`):
+
+```ts
+registerTarget(target: AnyNotificationTarget): void;
+registerAlertType(alertType: AlertType): void;
+```
+
+Usage:
+
+```ts
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+
+// in createBackendPlugin({ register(env) { ... } })
+env.getExtensionPoint(notificationFollowExtensionPoint).registerTarget(/* target: AnyNotificationTarget */);
 ```
 
 ### `notification.resourceAccess`
@@ -139,27 +162,4 @@ import { notificationStrategyExtensionPoint } from "@checkstack/notification-bac
 
 // in createBackendPlugin({ register(env) { ... } })
 env.getExtensionPoint(notificationStrategyExtensionPoint).register(/* strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig> */);
-```
-
-### `notification.subscription`
-
-Declare a notification subscription spec the plugin owns, once from its init.
-
-- Export: `notificationSubscriptionExtensionPoint` from `@checkstack/notification-backend`
-- Defined in: `core/notification-backend/src/subscription-spec-contributions.ts`
-- Interface: `NotificationSubscriptionExtensionPoint`
-
-Interface (`NotificationSubscriptionExtensionPoint`):
-
-```ts
-register<TResource>(spec: NotificationSubscriptionSpec<TResource>): void;
-```
-
-Usage:
-
-```ts
-import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
-
-// in createBackendPlugin({ register(env) { ... } })
-env.getExtensionPoint(notificationSubscriptionExtensionPoint).register(/* spec: NotificationSubscriptionSpec<TResource> */);
 ```

@@ -702,7 +702,7 @@ export const createCatalogRouter = ({
       await entityService.addSystemToGroup(input);
       await cache.invalidateTopology();
       // Push refreshed parent edges so notification-backend's dispatcher
-      // walks the new membership when computing inherited subscribers.
+      // walks the new membership: a follow on the group now covers the system.
       await refreshSystemParents(input.systemId);
       await broadcastChanged({
         entity: "membership",

@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -367,11 +368,10 @@ export class DashboardService {
     query: string;
     limit: number;
   }): Promise<Array<{ id: string; name: string }>> {
-    const escaped = query.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
     return this.db
       .select({ id: dashboards.id, name: dashboards.title })
       .from(dashboards)
-      .where(ilike(dashboards.title, `%${escaped}%`))
+      .where(ilike(dashboards.title, containsPattern(query)))
       .orderBy(dashboards.title)
       .limit(limit);
   }

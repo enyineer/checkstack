@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 import type {
   Logger,
   RpcService,
@@ -103,7 +104,7 @@ export function registerApi({
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
-        .where(ilike(metricStreams.name, `%${query}%`))
+        .where(ilike(metricStreams.name, containsPattern(query)))
         .limit(limit);
       return rows;
     },

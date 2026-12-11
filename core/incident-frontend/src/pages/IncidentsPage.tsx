@@ -18,7 +18,14 @@ import {
   IncidentSeverityEnum,
   IncidentStatusEnum,
   pluginMetadata as incidentPluginMetadata,
+  incidentAlertType,
+  incidentFollowSubject,
+  incidentTarget,
 } from "@checkstack/incident-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
 import { Tip, TipBanner } from "@checkstack/tips-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
@@ -393,6 +400,33 @@ const IncidentsPageContent: React.FC = () => {
   const detailHref = (incident: IncidentWithSystems) =>
     resolveRoute(incidentRoutes.routes.detail, { incidentId: incident.id });
 
+  // One getFollowStates request for every row's Follow button.
+  const followItems = useMemo(
+    () =>
+      incidents.map((incident) =>
+        incidentFollowSubject({
+          incidentId: incident.id,
+          systemIds: incident.systemIds,
+        }),
+      ),
+    [incidents],
+  );
+
+  const followButton = (incident: IncidentWithSystems) => (
+    <FollowButton
+      target={incidentTarget}
+      resourceKey={incident.id}
+      label={incident.title}
+      parents={
+        incidentFollowSubject({
+          incidentId: incident.id,
+          systemIds: incident.systemIds,
+        }).parents
+      }
+      compact
+    />
+  );
+
   const rowActions = (incident: IncidentWithSystems) =>
     canAccess(incident.id) ? (
       <RowActions>
@@ -507,16 +541,17 @@ const IncidentsPageContent: React.FC = () => {
       cell: (incident) =>
         formatDistanceToNow(new Date(incident.createdAt), { addSuffix: true }),
     },
-    ...(canManageAny
-      ? [
-          {
-            id: "actions",
-            header: "",
-            width: "8rem",
-            cell: rowActions,
-          },
-        ]
-      : []),
+    {
+      id: "actions",
+      header: "",
+      width: canManageAny ? "10rem" : "3rem",
+      cell: (incident: IncidentWithSystems) => (
+        <div className="flex items-center justify-end gap-1">
+          {followButton(incident)}
+          {rowActions(incident)}
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -524,30 +559,33 @@ const IncidentsPageContent: React.FC = () => {
       title="Incidents"
       subtitle="Open and recent incidents affecting your systems"
       actions={
-        canCreate ? (
-          <Tip
-            plugin={incidentPluginMetadata}
-            id="report"
-            gate={{ procedure: incidentContract.createIncident }}
-            title="Incidents are deliberate, not automatic"
-            description={
-              <>
-                Incidents in Checkstack are events you open by hand for real,
-                user-visible problems. They are not created from failing health
-                checks. Report one for an outage you detected so it shows on the
-                status page and subscribers get notified.{" "}
-                <IncidentLearnMore />
-              </>
-            }
-            side="bottom"
-            align="end"
-          >
-            <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              Report incident
-            </Button>
-          </Tip>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton everything alertType={incidentAlertType} />
+          {canCreate && (
+            <Tip
+              plugin={incidentPluginMetadata}
+              id="report"
+              gate={{ procedure: incidentContract.createIncident }}
+              title="Incidents are deliberate, not automatic"
+              description={
+                <>
+                  Incidents in Checkstack are events you open by hand for real,
+                  user-visible problems. They are not created from failing health
+                  checks. Report one for an outage you detected so it shows on the
+                  status page and its followers get notified.{" "}
+                  <IncidentLearnMore />
+                </>
+              }
+              side="bottom"
+              align="end"
+            >
+              <Button onClick={handleCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                Report incident
+              </Button>
+            </Tip>
+          )}
+        </div>
       }
     >
       {canCreate && (
@@ -561,7 +599,7 @@ const IncidentsPageContent: React.FC = () => {
               An incident is a manual record of a real, user-visible outage. You
               open it by hand - Checkstack never creates one from a failed
               health check - so it surfaces on the status page and reaches
-              subscribers. <IncidentLearnMore />
+              its followers. <IncidentLearnMore />
             </>
           }
         />
@@ -646,119 +684,122 @@ const IncidentsPageContent: React.FC = () => {
             </div>
           )}
 
-          <DataTable
-            data={incidents}
-            columns={columns}
-            getRowId={(incident) => incident.id}
-            filters={filters.state}
-            onFiltersChange={filters.setState}
-            onClearFilters={filters.clear}
-            // "Show resolved" WIDENS the list (rows the endpoint excludes by
-            // default), so it is not a facet; it sits beside the filters.
-            filterExtras={
-              <label className="flex items-center gap-2 whitespace-nowrap text-sm">
-                <Checkbox
-                  checked={showResolved}
-                  onCheckedChange={(checked) => setShowResolved(checked === true)}
-                />
-                Show resolved
-              </label>
-            }
-            searchPlaceholder="Search incidents..."
-            getRowProps={(incident) => ({
-              selected: selectedIds.has(incident.id),
-              className: "hover:bg-surface-inset",
-            })}
-            // The list arrives already narrowed by the server, so an empty
-            // `data` means either "none exist" or "none match". Suppressing
-            // `emptyState` while a filter is active is what tells them apart.
-            emptyState={
-              filters.active || systemFilter ? undefined : (
+          <FollowStatesProvider items={followItems}>
+            <DataTable
+              data={incidents}
+              columns={columns}
+              getRowId={(incident) => incident.id}
+              filters={filters.state}
+              onFiltersChange={filters.setState}
+              onClearFilters={filters.clear}
+              // "Show resolved" WIDENS the list (rows the endpoint excludes by
+              // default), so it is not a facet; it sits beside the filters.
+              filterExtras={
+                <label className="flex items-center gap-2 whitespace-nowrap text-sm">
+                  <Checkbox
+                    checked={showResolved}
+                    onCheckedChange={(checked) => setShowResolved(checked === true)}
+                  />
+                  Show resolved
+                </label>
+              }
+              searchPlaceholder="Search incidents..."
+              getRowProps={(incident) => ({
+                selected: selectedIds.has(incident.id),
+                className: "hover:bg-surface-inset",
+              })}
+              // The list arrives already narrowed by the server, so an empty
+              // `data` means either "none exist" or "none match". Suppressing
+              // `emptyState` while a filter is active is what tells them apart.
+              emptyState={
+                filters.active || systemFilter ? undefined : (
+                  <EmptyState
+                    icon={<AlertTriangle className="size-10" />}
+                    title={showResolved ? "No incidents" : "No open incidents"}
+                    description={
+                      canCreate
+                        ? "Incidents record real, user-visible problems. Checkstack does not open them from failed health checks, because not every failed check is an outage. Report one by hand when something is actually broken."
+                        : "Nothing is being reported right now."
+                    }
+                    actions={
+                      canCreate ? (
+                        <Button variant="outline" onClick={handleCreate}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Report incident manually
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                )
+              }
+              noResultsState={
                 <EmptyState
                   icon={<AlertTriangle className="size-10" />}
-                  title={showResolved ? "No incidents" : "No open incidents"}
-                  description={
-                    canCreate
-                      ? "Incidents record real, user-visible problems. Checkstack does not open them from failed health checks, because not every failed check is an outage. Report one by hand when something is actually broken."
-                      : "Nothing is being reported right now."
-                  }
+                  title="No incidents match your filters"
+                  description="Resolved incidents are hidden unless you ask for them."
                   actions={
-                    canCreate ? (
-                      <Button variant="outline" onClick={handleCreate}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        Report incident manually
-                      </Button>
-                    ) : undefined
+                    <Button variant="outline" onClick={filters.clear}>
+                      Clear filters
+                    </Button>
                   }
                 />
-              )
-            }
-            noResultsState={
-              <EmptyState
-                icon={<AlertTriangle className="size-10" />}
-                title="No incidents match your filters"
-                description="Resolved incidents are hidden unless you ask for them."
-                actions={
-                  <Button variant="outline" onClick={filters.clear}>
-                    Clear filters
-                  </Button>
-                }
-              />
-            }
-            renderMobileCard={(incident) => {
-              const displayId = incidentDisplayId({ incident });
-              return (
-                <div
-                  data-state={
-                    selectedIds.has(incident.id) ? "selected" : undefined
-                  }
-                  className="rounded-md border border-border bg-card p-3 data-[state=selected]:border-primary"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {canAccess(incident.id) && (
-                        <Checkbox
-                          checked={selectedIds.has(incident.id)}
-                          onCheckedChange={() => toggleOne(incident.id)}
-                          aria-label={`Select incident ${incident.title}`}
-                        />
-                      )}
-                      <Link
-                        to={detailHref(incident)}
-                        className="min-w-0 truncate font-medium text-foreground hover:underline"
-                      >
-                        {displayId && (
-                          <span className="mr-2 font-mono text-muted-foreground">
-                            {displayId}
-                          </span>
+              }
+              renderMobileCard={(incident) => {
+                const displayId = incidentDisplayId({ incident });
+                return (
+                  <div
+                    data-state={
+                      selectedIds.has(incident.id) ? "selected" : undefined
+                    }
+                    className="rounded-md border border-border bg-card p-3 data-[state=selected]:border-primary"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {canAccess(incident.id) && (
+                          <Checkbox
+                            checked={selectedIds.has(incident.id)}
+                            onCheckedChange={() => toggleOne(incident.id)}
+                            aria-label={`Select incident ${incident.title}`}
+                          />
                         )}
-                        {incident.title}
-                      </Link>
+                        <Link
+                          to={detailHref(incident)}
+                          className="min-w-0 truncate font-medium text-foreground hover:underline"
+                        >
+                          {displayId && (
+                            <span className="mr-2 font-mono text-muted-foreground">
+                              {displayId}
+                            </span>
+                          )}
+                          {incident.title}
+                        </Link>
+                      </div>
+                      <span className="shrink-0 text-sm">
+                        {presentIncidentStatus(incident.status).label}
+                      </span>
                     </div>
-                    <span className="shrink-0 text-sm">
-                      {presentIncidentStatus(incident.status).label}
-                    </span>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                      <SeverityCell severity={incident.severity} />
+                      <span className="numeric text-xs text-muted-foreground">
+                        {formatDistanceToNow(new Date(incident.createdAt), {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    </div>
+                    {incident.systemIds.length > 0 && (
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">
+                        {getSystemNames(incident.systemIds)}
+                      </p>
+                    )}
+                    <div className="mt-3 flex items-center gap-1">
+                      {followButton(incident)}
+                      {rowActions(incident)}
+                    </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                    <SeverityCell severity={incident.severity} />
-                    <span className="numeric text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(incident.createdAt), {
-                        addSuffix: true,
-                      })}
-                    </span>
-                  </div>
-                  {incident.systemIds.length > 0 && (
-                    <p className="mt-1 font-mono text-xs text-muted-foreground">
-                      {getSystemNames(incident.systemIds)}
-                    </p>
-                  )}
-                  {canAccess(incident.id) && (
-                    <div className="mt-3">{rowActions(incident)}</div>
-                  )}
-                </div>
-              );
-            }}
-          />
+                );
+              }}
+            />
+          </FollowStatesProvider>
         </>
         )}
       </QueryBoundary>

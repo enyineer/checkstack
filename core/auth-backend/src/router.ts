@@ -11,6 +11,7 @@ import {
   implementContract,
   coreHooks,
   notFound,
+  containsPattern,
 } from "@checkstack/backend-api";
 import {
   authContract,
@@ -481,7 +482,7 @@ export const createAuthRouter = (
 
   const getUsers = os.getUsers.handler(async ({ input }) => {
     const q = input?.query?.trim();
-    const pattern = q ? `%${q}%` : undefined;
+    const pattern = q ? containsPattern(q) : undefined;
     const baseQuery = internalDb.select().from(schema.user);
     const filtered = pattern
       ? baseQuery.where(
@@ -550,7 +551,7 @@ export const createAuthRouter = (
 
     const q = input.query.trim();
     if (q.length === 0) return [];
-    const pattern = `%${q}%`;
+    const pattern = containsPattern(q);
     const rows = await internalDb
       .select({
         id: schema.user.id,

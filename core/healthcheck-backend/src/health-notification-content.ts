@@ -1,19 +1,50 @@
 import { resolveRoute, type InferClient } from "@checkstack/common";
-import { catalogRoutes, createSystemSubject } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
+import {
+  catalogRoutes,
+  catalogSystemTarget,
+  createSystemSubject,
+} from "@checkstack/catalog-common";
+import {
+  followRef,
+  type FollowSubject,
+  type NotificationApi,
+} from "@checkstack/notification-common";
 import {
   createHealthcheckSubject,
   healthcheckRoutes,
   systemHealthCollapseKey,
-  healthcheckSystemSubscription,
+  healthCheckTarget,
+  healthStatusAlertType,
   type HealthCheckStatus,
 } from "@checkstack/healthcheck-common";
 import type { TransitionKind } from "./notification-policy";
 
-/** The subset of `notifyForSubscription`'s input this builder produces. */
-type NotifyForSubscriptionInput = Parameters<
-  InferClient<typeof NotificationApi>["notifyForSubscription"]
+/** The `notifyFollowers` input this builder produces. */
+export type NotifyFollowersInput = Parameters<
+  InferClient<typeof NotificationApi>["notifyFollowers"]
 >[0];
+
+/**
+ * Who a health transition driven by check `configurationId` on system
+ * `systemId` is about: the CHECK, with the system it ran against as its parent
+ * for this event. So followers of the check hear it on every system, while
+ * followers of the system (or of a group containing it, or of everything) hear
+ * it for this system only. A mute on the check silences it even for system
+ * followers.
+ */
+export function healthCheckTransitionAbout({
+  systemId,
+  configurationId,
+}: {
+  systemId: string;
+  configurationId: string;
+}): FollowSubject[] {
+  return [
+    healthStatusAlertType.about(healthCheckTarget, configurationId, {
+      parents: [followRef(catalogSystemTarget, systemId)],
+    }),
+  ];
+}
 
 /**
  * Inputs to {@link buildHealthTransitionNotification}. Pure data only - the
@@ -48,7 +79,7 @@ export interface HealthTransitionNotificationInput {
  */
 export function buildHealthTransitionNotification(
   input: HealthTransitionNotificationInput,
-): NotifyForSubscriptionInput {
+): NotifyFollowersInput {
   const {
     transition,
     systemId,
@@ -100,8 +131,11 @@ export function buildHealthTransitionNotification(
     transition === "recovery" ? "View system" : "View failing checks";
 
   return {
-    specId: healthcheckSystemSubscription.specId,
-    resourceKeys: [systemId],
+    alertTypeId: healthStatusAlertType.alertTypeId,
+    // Every transition here is driven by one check's run (recovery included:
+    // that check's run is what brought the system back), so it is about the
+    // check, parented to this system for this event.
+    about: healthCheckTransitionAbout({ systemId, configurationId }),
     title,
     body,
     importance,

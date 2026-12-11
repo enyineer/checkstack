@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 import { eq, and, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import * as schema from "../schema";
 import {
@@ -83,8 +84,7 @@ export function nameContains({
 }): SQL | undefined {
   const trimmed = query?.trim();
   if (!trimmed) return undefined;
-  const escaped = trimmed.replaceAll(/[%\\_]/g, (c) => `\\${c}`);
-  return sql`${column} ILIKE ${`%${escaped}%`} ESCAPE '\\'`;
+  return sql`${column} ILIKE ${containsPattern(trimmed)} ESCAPE '\\'`;
 }
 
 /** Upper bound used when a name search is given without an explicit limit. */

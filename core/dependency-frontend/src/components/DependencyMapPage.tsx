@@ -28,9 +28,11 @@ import {
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   DependencyApi,
+  dependencyAlertType,
   type Dependency,
   type NodePosition,
 } from "@checkstack/dependency-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import {
   Button,
   Badge,
@@ -830,6 +832,7 @@ const DependencyMapPageContent = () => {
       title="Dependency map"
       subtitle="Interactive topology view of system dependencies. Drag nodes to rearrange; positions auto-save."
       fillHeight
+      actions={<FollowButton everything alertType={dependencyAlertType} />}
     >
       <ReactFlowProvider>
         <DependencyMapContent />

@@ -808,7 +808,7 @@ export class AnomalyService {
    *
    * `candidateUserIds` is optional — when omitted, returns every user
    * that ever muted this (system, field). The notification backend
-   * intersects against actual subscribers anyway, so a broader exclude
+   * intersects against actual followers anyway, so a broader exclude
    * set is harmless.
    */
   async getMutedUserIds({

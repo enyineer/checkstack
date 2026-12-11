@@ -1,6 +1,4 @@
-import {
-  notificationSubscriptionExtensionPoint,
-} from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import { setLinksChangedHook } from "./links-changed";
 import {
   dashboardBlockExtensionPoint,
@@ -29,8 +27,8 @@ import {
   pluginMetadata,
   healthCheckContract,
   healthcheckRoutes,
-  healthcheckSystemSubscription,
-  healthcheckGroupSubscription,
+  healthCheckTarget,
+  healthStatusAlertType,
   healthMetricsDataSourceSpec,
   healthStatusDataSourceSpec,
   SYSTEM_STATUS_CHANGED,
@@ -65,6 +63,7 @@ import {
   coreServices,
   type EmitHookFn,
   type SafeDatabase,
+  containsPattern,
 } from "@checkstack/backend-api";
 import {
   automationActionExtensionPoint,
@@ -226,13 +225,11 @@ export default createBackendPlugin({
           .register(assignmentArtifactType);
 
 
-        // Declare the notification subscription specs this plugin owns (the
-        // platform persists them once every target is registered).
-        const subscriptionSpecs = env.getExtensionPoint(
-          notificationSubscriptionExtensionPoint,
-        );
-        subscriptionSpecs.register(healthcheckSystemSubscription);
-        subscriptionSpecs.register(healthcheckGroupSubscription);
+        // Make health checks followable and declare the health-status alert
+        // type (the platform persists both once every plugin is ready).
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(healthCheckTarget);
+        follows.registerAlertType(healthStatusAlertType);
 
         usageMetrics.register({ kind: "size",
             key: "health_checks",
@@ -332,7 +329,7 @@ export default createBackendPlugin({
                 name: schema.healthCheckConfigurations.name,
               })
               .from(schema.healthCheckConfigurations)
-              .where(ilike(schema.healthCheckConfigurations.name, `%${query}%`))
+              .where(ilike(schema.healthCheckConfigurations.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },

@@ -78,6 +78,13 @@
       "when": 1796437792502,
       "tag": "0010_robust_wildside",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796956392584,
+      "tag": "0011_follow_tool_renames",
+      "breakpoints": true
     }
   ]
 }

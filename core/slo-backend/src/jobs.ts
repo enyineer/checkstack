@@ -3,7 +3,7 @@ import type { JobSpec } from "@checkstack/backend-api";
 /**
  * Weekly SLO digest: every Monday 09:00 UTC, summarizes the previous week and
  * emits the `slo.weekly.digest` hook (automations) and sends it to the "SLO
- * digest" notification subscribers.
+ * digest" followers.
  *
  * Persisted strings are pinned: they predate the naming convention. Pinned by
  * `scripts/persisted-ids.test.ts`.

@@ -43,7 +43,7 @@ export interface SystemsFanoutEvent {
   /** Concrete affected catalog system ids. */
   systemIds: string[];
   /**
-   * The notification's SOURCE plugin id (the subscription spec's `ownerPlugin`),
+   * The notification's SOURCE plugin id (the alert type's `ownerPlugin`),
    * mapped to a subscriber category to honor each subscriber's category scope.
    */
   sourcePluginId: string;

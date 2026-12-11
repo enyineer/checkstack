@@ -23,6 +23,8 @@ import {
   QueryBoundary,
 } from "@checkstack/ui";
 import { Layers } from "lucide-react";
+import { FollowStatesProvider } from "@checkstack/notification-frontend";
+import { catalogFollowRefs } from "../browse/catalogFollows.logic";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
 import { useCatalogEntryActions } from "../../hooks/useCatalogEntryActions";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
@@ -109,6 +111,12 @@ const SystemsBrowse: React.FC<{
   const healthEnabled = statusesWithVerdicts !== null;
   const systemIds = useMemo(() => systems.map((s) => s.id), [systems]);
   const groupIds = useMemo(() => groups.map((g) => g.id), [groups]);
+  // Every Follow button on the page (system rows, group headers, the table's
+  // group chips) reads its state from ONE request.
+  const followRefs = useMemo(
+    () => catalogFollowRefs({ systemIds, groupIds }),
+    [systemIds, groupIds],
+  );
   const state = useMemo(
     () => ({ ...browse.applied, ...browse.view }),
     [browse.applied, browse.view],
@@ -213,6 +221,7 @@ const SystemsBrowse: React.FC<{
         ) : (
           // Provider plugins wrap the list in their bulk-data providers, so the
           // per-row badges read bulk data instead of fetching one by one.
+          <FollowStatesProvider items={followRefs}>
           <CatalogBrowseDataBoundary systemIds={systemIds} groupIds={groupIds}>
             {view === "table" ? (
               <SystemsTable
@@ -233,6 +242,7 @@ const SystemsBrowse: React.FC<{
               </div>
             )}
           </CatalogBrowseDataBoundary>
+          </FollowStatesProvider>
         )}
         <SystemPreviewDrawer
           system={previewSystem}

@@ -1,10 +1,10 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
 
 /**
- * External-audience fan-out for `notifyForSubscription`.
+ * External-audience fan-out for `notifyFollowers`.
  *
  * Every notification source (incident, maintenance, health) funnels through
- * `notifyForSubscription`, which fans a notification out to the subscribed AUTH
+ * `notifyFollowers`, which fans a notification out to the following AUTH
  * USERS. Some audiences are NOT auth users though - e.g. anonymous status-page
  * email subscribers. Rather than have each domain plugin know about those
  * audiences, notification-backend (platform) DEFINES this extension point and an
@@ -30,7 +30,7 @@ export interface NotificationAudienceEvent {
    * expands catalog groups (which would be a second, drift-prone source).
    */
   systemIds: string[];
-  /** The subscription spec's owning plugin (incident / maintenance / healthcheck). */
+  /** The alert type's owning plugin (incident / maintenance / healthcheck). */
   sourcePluginId: string;
   /**
    * The catalog ENVIRONMENT id an env-scoped change (a per-environment health

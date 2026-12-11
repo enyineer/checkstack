@@ -2,13 +2,17 @@ import type { Logger } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import { catalogRoutes, createSystemSubject } from "@checkstack/catalog-common";
+import {
+  catalogRoutes,
+  catalogSystemTarget,
+  createSystemSubject,
+} from "@checkstack/catalog-common";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { IncidentApi } from "@checkstack/incident-common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import {
   dependencyUpstreamCollapseKey,
-  dependencySystemSubscription,
+  dependencyAlertType,
 } from "@checkstack/dependency-common";
 import type { DerivedState } from "@checkstack/dependency-common";
 import { DEPENDENCY_WARNINGS_CHANGED } from "@checkstack/dependency-common";
@@ -168,15 +172,14 @@ export function formatSystemImpactLine(entry: SystemNotificationEntry): string {
 
 /**
  * Evaluate downstream systems for dependency-driven state changes
- * and notify subscribers when the derived state transitions.
+ * and notify followers when the derived state transitions.
  *
  * This is the Sidecar Notification Orchestration function.
  * It runs when an upstream system's health status changes.
  *
- * Notification deduplication: Instead of sending one notification per
- * downstream system (which floods users subscribed to groups), we resolve
- * all affected subscribers and send one personalized notification per user
- * listing only the systems they are subscribed to.
+ * Notification deduplication: one notification per impacted downstream
+ * system, collapsed on the upstream system, so a user who follows several
+ * downstreams (or a group containing them) sees one card per upstream event.
  */
 export async function evaluateAndNotifyDownstream({
   changedSystemId,
@@ -450,12 +453,12 @@ export async function evaluateAndNotifyDownstream({
 }
 
 /**
- * Dispatch one notification per impacted downstream system using the
- * platform spec contract. Subscribers to each downstream system (and its
- * parent catalog groups, resolved server-side via stored target edges)
+ * Dispatch one notification per impacted downstream system to its
+ * followers. Followers of each downstream system (and of its parent catalog
+ * groups, or of everything, resolved server-side via the follow graph)
  * receive a notification describing the upstream impact. Multi-system
  * dispatches collapse on the *upstream* changedSystemId so a recipient
- * subscribed to several downstreams sees one card per upstream event,
+ * following several downstreams sees one card per upstream event,
  * not one per downstream.
  */
 async function sendBatchedNotifications({
@@ -500,9 +503,9 @@ async function sendBatchedNotifications({
       : resolveWorstImportance([entry]);
 
     try {
-      await notificationClient.notifyForSubscription({
-        specId: dependencySystemSubscription.specId,
-        resourceKeys: [entry.systemId],
+      await notificationClient.notifyFollowers({
+        alertTypeId: dependencyAlertType.alertTypeId,
+        about: [dependencyAlertType.about(catalogSystemTarget, entry.systemId)],
         title,
         body,
         importance,

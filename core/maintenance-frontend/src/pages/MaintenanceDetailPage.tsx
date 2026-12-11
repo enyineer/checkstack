@@ -22,10 +22,12 @@ import {
   maintenanceResourceTypes,
   MaintenanceDetailsSlot,
   MaintenanceVisibilityEnum,
+  maintenanceTarget,
 } from "@checkstack/maintenance-common";
 import {
   catalogResourceTypes,
   catalogRoutes,
+  catalogSystemTarget,
   SystemTabIds,
   CatalogApi,
   safeLinkHref,
@@ -49,6 +51,8 @@ import {
   resolveSystemLabel,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
+import { followRef } from "@checkstack/notification-common";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
   Calendar,
@@ -203,20 +207,30 @@ const MaintenanceDetailPageContent: React.FC = () => {
       loading={false}
       allowed={true}
       actions={
-        sourceSystemId ? (
-          <BackLink
-            onClick={() =>
-              navigate(
-                resolveRoute(catalogRoutes.routes.systemTab, {
-                  systemId: sourceSystemId,
-                  tab: SystemTabIds.incidents,
-                }),
-              )
-            }
-          >
-            Back to system
-          </BackLink>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton
+            target={maintenanceTarget}
+            resourceKey={maintenance.id}
+            label={maintenance.title}
+            parents={maintenance.systemIds.map((id) =>
+              followRef(catalogSystemTarget, id),
+            )}
+          />
+          {sourceSystemId && (
+            <BackLink
+              onClick={() =>
+                navigate(
+                  resolveRoute(catalogRoutes.routes.systemTab, {
+                    systemId: sourceSystemId,
+                    tab: SystemTabIds.incidents,
+                  }),
+                )
+              }
+            >
+              Back to system
+            </BackLink>
+          )}
+        </div>
       }
     >
       <div className="space-y-6">

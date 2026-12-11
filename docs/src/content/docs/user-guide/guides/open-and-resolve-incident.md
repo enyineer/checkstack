@@ -3,7 +3,7 @@ title: "Open and resolve an incident"
 description: "Manually open an incident, attach affected systems, post status updates, transition through the lifecycle states, and resolve it."
 ---
 
-Incidents in Checkstack are hand-reported events: a human decides that something is wrong, opens an incident with the affected systems, and posts updates until it is resolved. Checkstack does NOT auto-open incidents from failing health checks. Failing checks flip the system status, burn SLO error budget, and notify subscribers, but the incident timeline is yours to author.
+Incidents in Checkstack are hand-reported events: a human decides that something is wrong, opens an incident with the affected systems, and posts updates until it is resolved. Checkstack does NOT auto-open incidents from failing health checks. Failing checks flip the system status, burn SLO error budget, and notify followers, but the incident timeline is yours to author.
 
 This walkthrough takes you through one full incident: open it, attach systems, suppress notification noise from the affected systems, transition through investigating, identified, fixing, monitoring, and finally resolved.
 
@@ -32,7 +32,7 @@ While the incident is open, health-state changes on the affected systems will ke
 In the incident editor, tick **Suppress notifications** if:
 
 - The affected systems are likely to keep flipping during the incident, and
-- You do not want each flip to go out to subscribers as a separate alert.
+- You do not want each flip to go out to followers as a separate alert.
 
 > [!NOTE]
 > Suppression applies to health-state-change notifications and dependency-cascade notifications for the affected systems. It does NOT suppress the incident's own update timeline - status changes and notes you post are intentionally always sent so on-call channels see your progress. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
@@ -75,7 +75,10 @@ A representative timeline:
 4. **Monitoring**: "Hotfix deployed at 14:31. Error rate dropped to zero. Watching for the next 15 minutes."
 5. **Resolved**: "Clean for 20 minutes. Closing this out."
 
-Each status update is its own entry in the timeline; subscribers receive a notification for each one (unless their subscription is set to only the digest).
+Each status update is its own entry in the timeline; followers receive a notification for each one (on an external channel set to a digest, they arrive bundled in the digest instead).
+
+> [!TIP]
+> Who are the followers? Anyone who follows the incident itself, one of its affected systems, a group those systems belong to, or every incident (the **Follow incidents** button on the Incidents list), and has not muted it. Use the **Follow** button in the incident page header to follow just this one incident.
 
 ## 6. Attach links
 

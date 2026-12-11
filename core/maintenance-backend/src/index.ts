@@ -1,4 +1,4 @@
-import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
@@ -19,12 +19,16 @@ import {
   maintenanceContract,
   maintenanceRoutes,
   MaintenanceApi,
-  maintenanceSystemSubscription,
-  maintenanceGroupSubscription,
+  maintenanceTarget,
+  maintenanceAlertType,
   MAINTENANCE_UPDATED,
 } from "@checkstack/maintenance-common";
 
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  containsPattern,
+} from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
 import { inArray, ilike } from "drizzle-orm";
@@ -168,13 +172,13 @@ export default createBackendPlugin({
         artifactTypes.register(maintenanceArtifactType);
         artifactTypes.register(clearedWindowsArtifactType);
 
-        // Declare the notification subscription specs this plugin owns (the
-        // platform persists them once every target is registered).
-        const subscriptionSpecs = env.getExtensionPoint(
-          notificationSubscriptionExtensionPoint,
-        );
-        subscriptionSpecs.register(maintenanceSystemSubscription);
-        subscriptionSpecs.register(maintenanceGroupSubscription);
+        // Make maintenance windows followable and declare the maintenance
+        // alert type (the platform persists both once every plugin is ready).
+        // Followers of a system or group are covered through the affected
+        // systems passed as parents with each notification.
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(maintenanceTarget);
+        follows.registerAlertType(maintenanceAlertType);
 
         logger.debug("🔧 Initializing Maintenance Backend...");
 
@@ -230,7 +234,7 @@ export default createBackendPlugin({
               const rows = await typedDb
                 .select({ id: schema.maintenances.id, title: schema.maintenances.title })
                 .from(schema.maintenances)
-                .where(ilike(schema.maintenances.title, `%${query}%`))
+                .where(ilike(schema.maintenances.title, containsPattern(query)))
                 .limit(limit);
               return rows.map((r) => ({ id: r.id, name: r.title }));
             },
@@ -364,10 +368,6 @@ export default createBackendPlugin({
         })) {
           automationActions.register(action);
         }
-
-        // Notification subscription specs. Per-resource group lifecycle
-        // is platform-managed by notification-backend — maintenance just
-        // declares the specs.
 
         // Starts and completes maintenance windows at their scheduled time.
         env.registerJob({

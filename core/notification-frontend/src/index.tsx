@@ -27,28 +27,15 @@ export {
   type SubjectKindRenderer,
 } from "./components/SubjectKinds";
 export { NotificationSubjects } from "./components/NotificationSubjects";
+export { FollowButton, type FollowButtonProps } from "./components/follow/FollowButton";
+export { FollowStatesProvider, useFollowState } from "./components/follow/FollowStates";
 export {
-  SubscriptionRow,
-  type SubscriptionRowProps,
-  type ResolvedInheritance,
-} from "./components/SubscriptionRow";
-export {
-  NotificationSubscriptionsManager,
-  type NotificationSubscriptionsManagerProps,
-} from "./components/NotificationSubscriptionsManager";
-export {
-  SubscriptionSubControlsSlot,
-  subscriptionSubControls,
-  useSubscriptionSubControls,
-  type SubscriptionSubControlsComponent,
-  type SubscriptionSubControlsMetadata,
-} from "./components/SubscriptionSubControls";
-export {
-  BulkSubscriptionStatusProvider,
-  useBulkSubscriptionStatusOptional,
-  type BulkSubscriptionStatusContextValue,
-  type BulkSubscriptionStatusProviderProps,
-} from "./components/BulkSubscriptionStatusProvider";
+  FollowDetailsSlot,
+  followDetails,
+  useFollowDetails,
+  type FollowDetailsComponent,
+  type FollowDetailsMetadata,
+} from "./components/follow/followDetails";
 
 
 const loadPreferences = () =>

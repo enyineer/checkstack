@@ -16,7 +16,14 @@ import {
   maintenanceStatusToKind,
   MaintenanceStatusEnum,
   pluginMetadata as maintenancePluginMetadata,
+  maintenanceAlertType,
+  maintenanceFollowSubject,
+  maintenanceTarget,
 } from "@checkstack/maintenance-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
 import { Tip } from "@checkstack/tips-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
@@ -325,6 +332,33 @@ const MaintenancesPageContent: React.FC = () => {
       maintenanceId: maintenance.id,
     });
 
+  // One getFollowStates request for every row's Follow button.
+  const followItems = useMemo(
+    () =>
+      maintenances.map((maintenance) =>
+        maintenanceFollowSubject({
+          maintenanceId: maintenance.id,
+          systemIds: maintenance.systemIds,
+        }),
+      ),
+    [maintenances],
+  );
+
+  const followButton = (maintenance: MaintenanceWithSystems) => (
+    <FollowButton
+      target={maintenanceTarget}
+      resourceKey={maintenance.id}
+      label={maintenance.title}
+      parents={
+        maintenanceFollowSubject({
+          maintenanceId: maintenance.id,
+          systemIds: maintenance.systemIds,
+        }).parents
+      }
+      compact
+    />
+  );
+
   const rowActions = (maintenance: MaintenanceWithSystems) =>
     canAccess(maintenance.id) ? (
       <RowActions>
@@ -427,16 +461,17 @@ const MaintenancesPageContent: React.FC = () => {
         </div>
       ),
     },
-    ...(canManageAny
-      ? [
-          {
-            id: "actions",
-            header: "",
-            width: "8rem",
-            cell: rowActions,
-          },
-        ]
-      : []),
+    {
+      id: "actions",
+      header: "",
+      width: canManageAny ? "10rem" : "3rem",
+      cell: (maintenance: MaintenanceWithSystems) => (
+        <div className="flex items-center justify-end gap-1">
+          {followButton(maintenance)}
+          {rowActions(maintenance)}
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -444,22 +479,25 @@ const MaintenancesPageContent: React.FC = () => {
       title="Maintenance"
       subtitle="Planned windows when systems are expected to be down or degraded"
       actions={
-        canCreate ? (
-          <Tip
-            plugin={maintenancePluginMetadata}
-            id="windows.create"
-            gate={{ procedure: maintenanceContract.createMaintenance }}
-            title="Tell Checkstack about expected downtime"
-            description="A maintenance window marks a period where you expect a system to be partly or fully unavailable. Checkstack shows the system as under maintenance on the status page, holds back notifications and can exclude the window from SLO error budgets."
-            side="bottom"
-            align="end"
-          >
-            <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create maintenance
-            </Button>
-          </Tip>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton everything alertType={maintenanceAlertType} />
+          {canCreate && (
+            <Tip
+              plugin={maintenancePluginMetadata}
+              id="windows.create"
+              gate={{ procedure: maintenanceContract.createMaintenance }}
+              title="Tell Checkstack about expected downtime"
+              description="A maintenance window marks a period where you expect a system to be partly or fully unavailable. Checkstack shows the system as under maintenance on the status page, holds back notifications and can exclude the window from SLO error budgets."
+              side="bottom"
+              align="end"
+            >
+              <Button onClick={handleCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                Create maintenance
+              </Button>
+            </Tip>
+          )}
+        </div>
       }
     >
       {systemFilter && (
@@ -541,112 +579,115 @@ const MaintenancesPageContent: React.FC = () => {
             </div>
           )}
 
-          <DataTable
-            data={maintenances}
-            columns={columns}
-            getRowId={(maintenance) => maintenance.id}
-            filters={filters.state}
-            onFiltersChange={filters.setState}
-            onClearFilters={filters.clear}
-            filterExtras={
-              <label className="flex items-center gap-2 whitespace-nowrap text-sm">
-                <Checkbox
-                  checked={showCompleted}
-                  onCheckedChange={(checked) =>
-                    setShowCompleted(checked === true)
-                  }
-                />
-                Show completed
-              </label>
-            }
-            searchPlaceholder="Search maintenance..."
-            getRowProps={(maintenance) => ({
-              selected: selectedIds.has(maintenance.id),
-              className: "hover:bg-surface-inset",
-            })}
-            // The list arrives already narrowed by the server, so an empty
-            // `data` means either "none exist" or "none match". Suppressing
-            // `emptyState` while a filter is active tells them apart.
-            emptyState={
-              filters.active || systemFilter ? undefined : (
+          <FollowStatesProvider items={followItems}>
+            <DataTable
+              data={maintenances}
+              columns={columns}
+              getRowId={(maintenance) => maintenance.id}
+              filters={filters.state}
+              onFiltersChange={filters.setState}
+              onClearFilters={filters.clear}
+              filterExtras={
+                <label className="flex items-center gap-2 whitespace-nowrap text-sm">
+                  <Checkbox
+                    checked={showCompleted}
+                    onCheckedChange={(checked) =>
+                      setShowCompleted(checked === true)
+                    }
+                  />
+                  Show completed
+                </label>
+              }
+              searchPlaceholder="Search maintenance..."
+              getRowProps={(maintenance) => ({
+                selected: selectedIds.has(maintenance.id),
+                className: "hover:bg-surface-inset",
+              })}
+              // The list arrives already narrowed by the server, so an empty
+              // `data` means either "none exist" or "none match". Suppressing
+              // `emptyState` while a filter is active tells them apart.
+              emptyState={
+                filters.active || systemFilter ? undefined : (
+                  <EmptyState
+                    icon={<Wrench className="size-10" />}
+                    title="No planned maintenance"
+                    description={
+                      canCreate
+                        ? "A maintenance window tells Checkstack a system is expected to be down or degraded for a set period. Checks still run, the status page shows the system as under maintenance, and notifications about it are held back."
+                        : "No maintenance is planned right now."
+                    }
+                    actions={
+                      canCreate ? (
+                        <Button variant="outline" onClick={handleCreate}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Schedule maintenance
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                )
+              }
+              noResultsState={
                 <EmptyState
                   icon={<Wrench className="size-10" />}
-                  title="No planned maintenance"
-                  description={
-                    canCreate
-                      ? "A maintenance window tells Checkstack a system is expected to be down or degraded for a set period. Checks still run, the status page shows the system as under maintenance, and notifications about it are held back."
-                      : "No maintenance is planned right now."
-                  }
+                  title="No maintenance matches your filters"
+                  description="Completed windows are hidden unless you ask for them."
                   actions={
-                    canCreate ? (
-                      <Button variant="outline" onClick={handleCreate}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        Schedule maintenance
-                      </Button>
-                    ) : undefined
+                    <Button variant="outline" onClick={filters.clear}>
+                      Clear filters
+                    </Button>
                   }
                 />
-              )
-            }
-            noResultsState={
-              <EmptyState
-                icon={<Wrench className="size-10" />}
-                title="No maintenance matches your filters"
-                description="Completed windows are hidden unless you ask for them."
-                actions={
-                  <Button variant="outline" onClick={filters.clear}>
-                    Clear filters
-                  </Button>
-                }
-              />
-            }
-            renderMobileCard={(maintenance) => (
-              <div
-                data-state={
-                  selectedIds.has(maintenance.id) ? "selected" : undefined
-                }
-                className="rounded-md border border-border bg-card p-3 data-[state=selected]:border-primary"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {canAccess(maintenance.id) && (
-                      <Checkbox
-                        checked={selectedIds.has(maintenance.id)}
-                        onCheckedChange={() => toggleOne(maintenance.id)}
-                        aria-label={`Select maintenance ${maintenance.title}`}
-                      />
-                    )}
-                    <Link
-                      to={detailHref(maintenance)}
-                      className="min-w-0 truncate font-medium text-foreground hover:underline"
-                    >
-                      {maintenance.title}
-                    </Link>
+              }
+              renderMobileCard={(maintenance) => (
+                <div
+                  data-state={
+                    selectedIds.has(maintenance.id) ? "selected" : undefined
+                  }
+                  className="rounded-md border border-border bg-card p-3 data-[state=selected]:border-primary"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {canAccess(maintenance.id) && (
+                        <Checkbox
+                          checked={selectedIds.has(maintenance.id)}
+                          onCheckedChange={() => toggleOne(maintenance.id)}
+                          aria-label={`Select maintenance ${maintenance.title}`}
+                        />
+                      )}
+                      <Link
+                        to={detailHref(maintenance)}
+                        className="min-w-0 truncate font-medium text-foreground hover:underline"
+                      >
+                        {maintenance.title}
+                      </Link>
+                    </div>
+                    <span className="shrink-0 text-sm">
+                      <StatusCell status={maintenance.status} />
+                    </span>
                   </div>
-                  <span className="shrink-0 text-sm">
-                    <StatusCell status={maintenance.status} />
-                  </span>
-                </div>
-                <p className="numeric mt-2 text-sm">
-                  {formatWindowRange(maintenance)}
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    {formatWindowDuration(windowLengthMs(maintenance))}
-                  </span>
-                </p>
-                {maintenance.systemIds.length > 0 && (
-                  <p className="mt-1 font-mono text-xs text-muted-foreground">
-                    {summarizeSystemNames({
-                      systemIds: maintenance.systemIds,
-                      systems,
-                    })}
+                  <p className="numeric mt-2 text-sm">
+                    {formatWindowRange(maintenance)}
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      {formatWindowDuration(windowLengthMs(maintenance))}
+                    </span>
                   </p>
-                )}
-                {canAccess(maintenance.id) && (
-                  <div className="mt-3">{rowActions(maintenance)}</div>
-                )}
-              </div>
-            )}
-          />
+                  {maintenance.systemIds.length > 0 && (
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">
+                      {summarizeSystemNames({
+                        systemIds: maintenance.systemIds,
+                        systems,
+                      })}
+                    </p>
+                  )}
+                  <div className="mt-3 flex items-center gap-1">
+                    {followButton(maintenance)}
+                    {rowActions(maintenance)}
+                  </div>
+                </div>
+              )}
+            />
+          </FollowStatesProvider>
         </>
         )}
       </QueryBoundary>

@@ -1,6 +1,10 @@
 import React from "react";
 import { RowActions, RowAction, formatRelativeTime } from "@checkstack/ui";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
+import {
+  satelliteTarget,
+  type SatelliteWithStatus,
+} from "@checkstack/satellite-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { KeyRound, MapPin, Pencil, Trash2 } from "lucide-react";
 import { GitOpsSourceBadge } from "@checkstack/gitops-frontend";
 import type { ProvenanceLock } from "@checkstack/gitops-frontend";
@@ -48,7 +52,15 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
             </p>
           </div>
         </div>
-        <SatelliteStatusBadge status={satellite.status} />
+        <div className="flex shrink-0 items-center gap-1">
+          <SatelliteStatusBadge status={satellite.status} />
+          <FollowButton
+            target={satelliteTarget}
+            resourceKey={satellite.id}
+            label={satellite.name}
+            compact
+          />
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

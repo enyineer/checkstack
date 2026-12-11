@@ -468,15 +468,15 @@ Anomaly notifications are dispatched through the shared notification sidecar ([c
 | `recovered` | `info` (Good news) |
 | `drift_recovered` | `info` |
 
-### 8.1 Subscription model
+### 8.1 Follow model
 
-Anomaly notifications target a dedicated per-system notification group, namespaced as `anomaly.system.<systemId>`, instead of the shared `catalog.system.<systemId>` group. This separation lets users opt out of anomaly noise without losing incident or healthcheck alerts for the same system. The groups are created lazily on the catalog `systemCreated` hook and torn down on `systemDeleted`. On first deploy, existing subscribers of each `catalog.system.<id>` group are seeded onto the new anomaly group via a one-time bootstrap migration so no one silently stops getting alerts.
+Anomaly notifications use their own alert type, `anomaly.anomalies`, about the system (`catalog.system`). Users who follow the system (or one of its groups, or everything) for anomaly detection receive them, so a user can opt out of anomaly noise without losing incident or health alerts for the same system. The alert type replaces the pre-1.0 `anomaly.system` and `anomaly.group` subscription specs: on first registration every subscriber of those groups became a follow of the same system or group for `anomaly.anomalies`. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
 
 ### 8.2 Per-field and per-system mute
 
-The `anomaly_notification_mutes` table holds user-scoped mutes. A row's existence means that user has muted notifications for that `(systemId, fieldPath)` pair. An empty `fieldPath` represents a system-wide mute. The dispatcher consults this table after fetching subscribers and filters out muted users before it sends the notifications.
+The `anomaly_notification_mutes` table holds user-scoped mutes. A row's existence means that user has muted notifications for that `(systemId, fieldPath)` pair. An empty `fieldPath` represents a system-wide mute. The dispatcher reads the muted users from this table and passes them as `excludeUserIds` to `notifyFollowers`, so the follow engine never delivers to them.
 
-The anomaly list on each system page's **Anomalies** tab exposes a bell icon on every anomaly row (per-field mute) plus a `Mute all` toggle in the card header (per-system mute). Mutes are user-scoped and persist across sessions.
+The anomaly list on each system page's **Anomalies** tab exposes a bell icon on every anomaly row (per-field mute) plus a `Mute all` toggle in the card header (per-system mute). The system's Follow menu shows the same mutes while the Anomaly detection alert type is on, contributed through `FollowDetailsSlot` (`AnomalyFieldMuteList`). Mutes are user-scoped, persist across sessions and stay when you unfollow.
 
 > [!NOTE]
 > A mute only silences notifications - the anomaly row stays active and visible. To hide a row from the active feed entirely, use [global suppression](#56-global-suppression) (the eye-off icon on a confirmed anomaly row), which is per-row rather than per-user.

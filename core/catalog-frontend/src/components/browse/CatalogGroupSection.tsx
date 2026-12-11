@@ -1,9 +1,7 @@
 import React from "react";
 import { StatusBadge, cn, usePerformance } from "@checkstack/ui";
 import { ChevronDown, FolderTree, Layers } from "lucide-react";
-import { useApi } from "@checkstack/frontend-api";
-import { authApiRef } from "@checkstack/auth-frontend/api";
-import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { catalogGroupTarget } from "@checkstack/catalog-common";
 import type { GroupSection } from "./filterEntities.logic";
 import type { GroupHealthRollup } from "./healthRollup.logic";
@@ -77,16 +75,11 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
   onToggle,
 }) => {
   const { isLowPower } = usePerformance();
-  const authApi = useApi(authApiRef);
-  const { data: session } = authApi.useSession();
   const Icon = section.isUngrouped ? Layers : FolderTree;
 
-  // Read the session once per section (not once per row). Signed-in users get
-  // a per-system bell on every row; the group-level bell additionally
-  // requires a real group (the synthetic "Ungrouped" bucket has no group
-  // resource to subscribe to).
-  const hasSession = !!session;
-  const canSubscribeGroup = !section.isUngrouped && hasSession;
+  // Follow buttons hide themselves for guests. The group-level button needs a
+  // real group: the synthetic "Ungrouped" bucket has nothing to follow.
+  const canFollowGroup = !section.isUngrouped;
 
   return (
     <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border bg-card">
@@ -123,12 +116,13 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
             </span>
           </span>
         </button>
-        {canSubscribeGroup && (
+        {canFollowGroup && (
           <div className="shrink-0 pr-2 pl-1">
-            <NotificationSubscriptionsManager
+            <FollowButton
               target={catalogGroupTarget}
-              resource={{ groupId: section.id, groupName: section.name }}
-              triggerClassName="h-8 w-8"
+              resourceKey={section.id}
+              label={section.name}
+              compact
             />
           </div>
         )}
@@ -151,7 +145,6 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
                 key={system.id}
                 system={system}
                 density={density}
-                canSubscribe={hasSession}
               />
             ))
           )}

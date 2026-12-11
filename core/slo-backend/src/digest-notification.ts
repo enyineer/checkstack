@@ -9,14 +9,14 @@ import {
   SLO_DIGEST_RESOURCE,
   createSloDigestSubject,
   sloAccess,
+  sloDigestAlertType,
   sloDigestCollapseKey,
-  sloDigestSubscription,
   sloDigestTarget,
   sloRoutes,
 } from "@checkstack/slo-common";
 import type { WeeklyDigestPayload } from "./weekly-digest";
 
-/** The notification the weekly SLO digest sends to its subscribers. */
+/** The notification the weekly SLO digest sends to its followers. */
 export interface SloDigestNotification {
   title: string;
   body: string;
@@ -37,7 +37,7 @@ function percent(value: number): string {
  * an id without a name is shown as is.
  *
  * Importance is `warning` while any objective breaches, so a quiet-hours
- * subscriber still gets a bad week through the normal rules, never `critical`:
+ * follower still gets a bad week through the normal rules, never `critical`:
  * a weekly summary must not bypass quiet hours.
  */
 export function buildSloDigestNotification({
@@ -100,9 +100,9 @@ export function digestSystemIds({ digest }: { digest: WeeklyDigestPayload }): st
 }
 
 /**
- * Send the digest to the subscribers of the "SLO digest" subscription. The
- * notification service decides who receives it (subscription, read access)
- * and how (channels, quiet hours, digest schedule).
+ * Send the digest to everyone who follows the "All SLOs" digest resource (or
+ * everything). The notification service decides who receives it (follows,
+ * mutes, read access) and how (channels, quiet hours, digest schedule).
  */
 export async function deliverSloDigest({
   digest,
@@ -110,13 +110,13 @@ export async function deliverSloDigest({
   resolveSystemNames,
 }: {
   digest: WeeklyDigestPayload;
-  notificationClient: Pick<InferClient<typeof NotificationApi>, "notifyForSubscription">;
+  notificationClient: Pick<InferClient<typeof NotificationApi>, "notifyFollowers">;
   resolveSystemNames: (systemIds: string[]) => Promise<Map<string, string>>;
 }): Promise<void> {
   const systemNames = await resolveSystemNames(digestSystemIds({ digest }));
-  await notificationClient.notifyForSubscription({
-    specId: sloDigestSubscription.specId,
-    resourceKeys: [SLO_DIGEST_RESOURCE.key],
+  await notificationClient.notifyFollowers({
+    alertTypeId: sloDigestAlertType.alertTypeId,
+    about: [sloDigestAlertType.about(sloDigestTarget, SLO_DIGEST_RESOURCE.key)],
     subjects: [
       createSloDigestSubject({
         id: SLO_DIGEST_RESOURCE.key,
@@ -135,7 +135,7 @@ export type SloDigestAuthClient = Pick<
 >;
 
 /**
- * Who may read (subscribe to and receive) the SLO digest: holders of the
+ * Who may read (follow and receive) the SLO digest: holders of the
  * GLOBAL SLO read rule, or the manage rule that implies it. The digest
  * summarizes every objective and names systems, so a team-scoped reader who
  * only sees some SLOs does not get it.

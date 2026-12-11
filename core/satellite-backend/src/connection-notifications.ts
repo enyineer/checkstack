@@ -1,10 +1,13 @@
 import { resolveRoute } from "@checkstack/common";
 import {
+  createSatelliteSubject,
+  satelliteAlertType,
   satelliteCollapseKey,
   satelliteRoutes,
+  satelliteTarget,
 } from "@checkstack/satellite-common";
 
-/** The connection edges worth telling a subscriber about. */
+/** The connection edges worth telling a follower about. */
 export type NotifiableConnectionEvent =
   | "connected"
   | "disconnected"
@@ -85,4 +88,34 @@ export function buildSatelliteConnectionNotification({
       };
     }
   }
+}
+
+/**
+ * The `notifyFollowers` input for a satellite connection edge: the
+ * connectivity alert type about this one satellite, so it reaches followers
+ * of the satellite or of everything (unless they muted the satellite).
+ */
+export function buildSatelliteConnectionDispatch({
+  event,
+  satelliteId,
+  name,
+  region,
+}: {
+  event: NotifiableConnectionEvent;
+  satelliteId: string;
+  name: string;
+  region: string;
+}) {
+  return {
+    alertTypeId: satelliteAlertType.alertTypeId,
+    about: [satelliteAlertType.about(satelliteTarget, satelliteId)],
+    subjects: [
+      createSatelliteSubject({
+        id: satelliteId,
+        name,
+        url: resolveRoute(satelliteRoutes.routes.list),
+      }),
+    ],
+    ...buildSatelliteConnectionNotification({ event, satelliteId, name, region }),
+  };
 }

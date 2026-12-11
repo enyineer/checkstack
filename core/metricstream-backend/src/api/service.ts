@@ -5,7 +5,9 @@ import type {
   Logger,
   RpcClient,
 } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction, notFound,
+  containsPattern,
+} from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
@@ -461,7 +463,7 @@ export function createMetricstreamService({
       ];
       if (query) {
         conditions.push(
-          sql`(${metricSeries.labels} ->> ${key}) ilike ${`%${escapeLikePattern(query)}%`}`,
+          sql`(${metricSeries.labels} ->> ${key}) ilike ${containsPattern(query)}`,
         );
       }
       const rows = await db
@@ -651,13 +653,6 @@ export function createMetricstreamService({
 // =============================================================================
 // HELPERS
 // =============================================================================
-
-/**
- * Escape LIKE/ILIKE metacharacters so a search term is matched literally.
- */
-export function escapeLikePattern(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 async function deleteStreamGrants({
   rpcClient,

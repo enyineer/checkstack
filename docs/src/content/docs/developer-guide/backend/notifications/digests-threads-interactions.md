@@ -22,7 +22,7 @@ All of it is durable Postgres state in `notification-backend`'s schema, so every
 
 ## Quiet hours and digests
 
-`notifyForSubscription` still inserts the in-app rows immediately. For each external channel `decideDelivery` (a pure function in `delivery-schedule.ts`) returns either `send` or `hold` with a `releaseAt`:
+`notifyFollowers` still inserts the in-app rows immediately. For each external channel `decideDelivery` (a pure function in `delivery-schedule.ts`) returns either `send` or `hold` with a `releaseAt`:
 
 - Quiet hours hold non-critical notifications until the window ends, evaluated in the user's IANA time zone.
 - `hourly` and `daily` channels hold until the next boundary.
@@ -58,7 +58,7 @@ sendDigest: async ({ digest, contact, strategyConfig, userConfig, logger }) => {
 
 ## Threads
 
-A caller opts in by passing `thread: { event }` (`start`, `update` or `resolve`) next to a `collapseKey` on `notifyForSubscription`. The platform looks up the stored root for (collapse key, channel, recipient) and puts it on the payload:
+A caller opts in by passing `thread: { event }` (`start`, `update` or `resolve`) next to a `collapseKey` on `notifyFollowers`. The platform looks up the stored root for (collapse key, channel, recipient) and puts it on the payload:
 
 ```ts
 interface NotificationThreadContext {

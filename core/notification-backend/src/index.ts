@@ -34,10 +34,11 @@ import { createNotificationCache } from "./cache";
 import { createOAuthCallbackHandler } from "./oauth-callback-handler";
 import { createStrategyService } from "./strategy-service";
 import {
-  createSubscriptionSpecContributions,
-  notificationSubscriptionExtensionPoint,
-  persistSubscriptionSpec,
-} from "./subscription-spec-contributions";
+  createFollowContributions,
+  notificationFollowExtensionPoint,
+  persistAlertType,
+  persistTarget,
+} from "./follow-contributions";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -116,9 +117,9 @@ export type { WebhookEgressOptions, WebhookUrlValidation } from "./egress";
 // External-audience fan-out (status-page email subscribers, ...).
 export { notificationAudienceExtensionPoint } from "./audience";
 export {
-  notificationSubscriptionExtensionPoint,
-  type NotificationSubscriptionExtensionPoint,
-} from "./subscription-spec-contributions";
+  notificationFollowExtensionPoint,
+  type NotificationFollowExtensionPoint,
+} from "./follow-contributions";
 export type {
   NotificationAudienceEvent,
   NotificationAudienceSink,
@@ -162,7 +163,7 @@ export default createBackendPlugin({
 
     // External-audience sink registry (e.g. status-page email subscribers). A
     // plugin contributes a sink via `notificationAudienceExtensionPoint`; the
-    // dispatch path invokes them once per `notifyForSubscription`.
+    // dispatch path invokes them once per `notifyFollowers`.
     const audienceRegistry = createNotificationAudienceRegistry();
 
     // What an "Acknowledge" button does, contributed by the owning domain plugin
@@ -197,12 +198,12 @@ export default createBackendPlugin({
       notificationResourceAccessExtensionPoint,
       resourceAccessRegistry.extensionPoint,
     );
-    // Subscription specs other plugins declare (incident, maintenance, ...),
-    // persisted once every plugin has registered its notification target.
-    const subscriptionSpecs = createSubscriptionSpecContributions();
+    // Followable targets and alert types other plugins declare (catalog's
+    // systems, incident's incidents, ...), persisted once every plugin is ready.
+    const follows = createFollowContributions();
     env.registerExtensionPoint(
-      notificationSubscriptionExtensionPoint,
-      subscriptionSpecs.extensionPoint,
+      notificationFollowExtensionPoint,
+      follows.extensionPoint,
     );
 
     env.registerInit({
@@ -481,10 +482,10 @@ export default createBackendPlugin({
             );
             // Delete user notification preferences via ConfigService
             await strategyService.deleteUserPreferences(userId);
-            // Delete subscriptions (has userId reference)
+            // Delete follows and mutes
             await db
-              .delete(schema.notificationSubscriptions)
-              .where(eq(schema.notificationSubscriptions.userId, userId));
+              .delete(schema.notificationFollows)
+              .where(eq(schema.notificationFollows.userId, userId));
             // Delete notifications for this user
             await db
               .delete(schema.notifications)
@@ -510,15 +511,24 @@ export default createBackendPlugin({
           },
         );
 
-        // Persist the subscription specs plugins declared, once every plugin's
-        // own `afterPluginsReady` has run (the targets they point at, e.g.
-        // catalog's systems and groups, are registered by then).
+        // Persist the follow targets and alert types plugins declared, once
+        // every plugin is ready (targets first, so alert types can name them).
         onHook(
           coreHooks.pluginsReady,
           async () => {
-            await subscriptionSpecs.flush({
+            await follows.flush({
               logger,
-              persist: (input) => persistSubscriptionSpec({ database: db, input }),
+              persist: {
+                target: (record) => persistTarget({ database: db, record }),
+                alertType: async (record) => {
+                  const { migratedFollows } = await persistAlertType({ db, record });
+                  if (migratedFollows > 0) {
+                    logger.info(
+                      `Turned ${migratedFollows} subscriptions into follows of ${record.alertTypeId}`,
+                    );
+                  }
+                },
+              },
             });
           },
           { mode: "instance-local" },

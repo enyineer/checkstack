@@ -21,7 +21,11 @@ import {
 } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
-import { notifyAffectedSystems } from "./notifications";
+import {
+  notifyAffectedSystems,
+  removeMaintenanceFollowResource,
+  upsertMaintenanceFollowResource,
+} from "./notifications";
 import type {
   MaintenanceUpdate,
   MaintenanceWithSystems,
@@ -231,6 +235,12 @@ export function createRouter({
       systemIds: maintenance.systemIds,
       action: "closed", // "closed" doubles for delete (historical behaviour).
     });
+    // Everyone's follows and mutes of the deleted maintenance go with it.
+    await removeMaintenanceFollowResource({
+      notificationClient,
+      logger,
+      maintenanceId: id,
+    });
     return "deleted";
   }
 
@@ -400,7 +410,15 @@ export function createRouter({
           action: "created",
         });
 
-        // Send notifications to system subscribers
+        // Keep the follow resource's label current (follow lists show it).
+        await upsertMaintenanceFollowResource({
+          notificationClient,
+          logger,
+          maintenanceId: result.id,
+          title: result.title,
+        });
+
+        // Notify followers of the maintenance, its systems and their groups
         const systemNames = await resolveSystemNames(result.systemIds);
         await notifyAffectedSystems({
           catalogClient,
@@ -480,6 +498,15 @@ export function createRouter({
           action: "updated",
         });
 
+        if (result.title !== exists.title) {
+          await upsertMaintenanceFollowResource({
+            notificationClient,
+            logger,
+            maintenanceId: result.id,
+            title: result.title,
+          });
+        }
+
         return result;
       },
     ),
@@ -533,11 +560,11 @@ export function createRouter({
           action,
         });
 
-        // Notify subscribers on every update EXCEPT an internal-only operator
-        // note: an internal update (Item 3/5) must NEVER reach system
-        // subscribers. A status change picks the matching verb
+        // Notify followers on every update EXCEPT an internal-only operator
+        // note: an internal update (Item 3/5) must NEVER reach
+        // followers. A status change picks the matching verb
         // (started / completed); a message-only update (no status change) still
-        // reaches subscribers as an "updated" notification so the latest update
+        // reaches followers as an "updated" notification so the latest update
         // text is delivered rather than silently swallowed (mirrors incident).
         if (input.visibility !== "internal") {
           const isStatusChange =
@@ -609,7 +636,7 @@ export function createRouter({
       // Drive the edit through the reactive `maintenance` entity: a
       // `statusChange` edit on the LATEST update re-derives the maintenance
       // status (service layer), so `apply` re-reads and returns the post-write
-      // reactive state. Editing an update never re-notifies subscribers.
+      // reactive state. Editing an update never re-notifies followers.
       let updateResult: MaintenanceUpdate | undefined;
       let maintenance: Awaited<ReturnType<typeof service.getMaintenance>>;
       await writeMaintenanceEntity({

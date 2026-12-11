@@ -1,0 +1,368 @@
+/**
+ * Follows: how a user chooses what they hear about.
+ *
+ * A user FOLLOWS a resource (a system, a group, an incident, a satellite, ...)
+ * or the whole instance ("everything"), optionally narrowed to some alert
+ * types and a minimum importance. A follow on a parent covers its children
+ * (a group covers its systems, a system covers its incidents). A MUTE on a
+ * child stops that coverage for paths through the child.
+ *
+ * Plugin-author surface:
+ *   1. `defineNotificationTarget` (targets.ts) - the kind of resource people can
+ *      follow, with its type-level parent (an incident's parent is a system).
+ *   2. `createAlertTypeFactory(pluginMetadata).defineAlertType(...)` - a kind of
+ *      notification the plugin sends, and which targets it is about.
+ *   3. Backend: register both on `notificationFollowExtensionPoint`, then
+ *      dispatch with `notifyFollowers({ alertTypeId, about: [alert.about(...)] })`.
+ *   4. Frontend: `<FollowButton target={...} resourceKey={...} />` wherever the
+ *      resource is shown (`@checkstack/notification-frontend`).
+ *
+ * The decision logic below is pure and shared by dispatch (backend) and the
+ * Follow button (frontend), so "who gets this?" and "what does the button
+ * say?" can never disagree.
+ */
+import { z } from "zod";
+import type { NotificationTarget } from "./targets";
+
+interface PluginMetadataLike {
+  pluginId: string;
+}
+
+/** Any target, whatever its resource shape (only ids are read here). */
+// `keyOf`/`labelOf` are methods (bivariant), so every target is assignable.
+export type AnyNotificationTarget = NotificationTarget<never, string>;
+
+/** The implicit root every top-level resource hangs under: "everything". */
+export const FOLLOW_EVERYTHING = {
+  targetTypeId: "notification.everything",
+  resourceKey: "all",
+} as const;
+
+export const FollowImportanceSchema = z.enum(["info", "warning", "critical"]);
+export type FollowImportance = z.infer<typeof FollowImportanceSchema>;
+
+const IMPORTANCE_RANK: Record<FollowImportance, number> = {
+  info: 0,
+  warning: 1,
+  critical: 2,
+};
+
+export const FollowRefSchema = z.object({
+  targetTypeId: z.string().min(1).max(200).describe("Target type id, e.g. catalog.system."),
+  resourceKey: z.string().min(1).max(200).describe("Key of the resource within its target type."),
+});
+export type FollowRef = z.infer<typeof FollowRefSchema>;
+
+/**
+ * A resource a notification (or a Follow button) is about. `parents` names the
+ * resources it belongs to for THIS event when they are not stored edges - e.g.
+ * an incident's affected systems, or the system a health check ran against.
+ * When given, they are used instead of the stored parent edges of the resource.
+ */
+export const FollowSubjectSchema = FollowRefSchema.extend({
+  parents: z
+    .array(FollowRefSchema)
+    .max(200)
+    .optional()
+    .describe("The resources this one belongs to for this event (replaces stored parent edges)."),
+});
+export type FollowSubject = z.infer<typeof FollowSubjectSchema>;
+
+export const FollowModeSchema = z.enum(["follow", "mute"]);
+export type FollowMode = z.infer<typeof FollowModeSchema>;
+
+/** One stored follow or mute of one user on one resource. */
+export const FollowSettingSchema = z.object({
+  mode: FollowModeSchema,
+  /** Alert types covered; null = all, including ones added later. */
+  alertTypeIds: z.array(z.string().min(1).max(200)).max(100).nullable(),
+  /** Follows only: the least important notification still delivered. */
+  minImportance: FollowImportanceSchema,
+});
+export type FollowSetting = z.infer<typeof FollowSettingSchema>;
+
+export const AlertTypeRecordSchema = z.object({
+  alertTypeId: z.string().min(1).max(200),
+  ownerPlugin: z.string().min(1).max(200),
+  localId: z.string().min(1).max(200),
+  title: z.string().min(1).max(200),
+  description: z.string().max(1000),
+  iconName: z.string().max(100).optional(),
+  /** Target types this alert type's notifications are about. */
+  aboutTargetTypeIds: z.array(z.string().min(1).max(200)).max(50),
+  /** Old subscription-spec local ids whose subscribers become followers. */
+  replacesSpecLocalIds: z.array(z.string().min(1).max(200)).max(50).optional(),
+});
+export type AlertTypeRecord = z.infer<typeof AlertTypeRecordSchema>;
+
+/** An alert type plus the target types a user can follow it on. */
+export const AlertTypeSummarySchema = AlertTypeRecordSchema.extend({
+  followableOn: z.array(z.string()),
+});
+export type AlertTypeSummary = z.infer<typeof AlertTypeSummarySchema>;
+
+export const FollowViaSchema = FollowRefSchema.extend({ label: z.string() });
+
+/** What one user hears about one resource, per alert type. */
+export const FollowStateSchema = FollowRefSchema.extend({
+  /** The user's own setting on this exact resource, if any. */
+  direct: FollowSettingSchema.nullable(),
+  alertTypes: z.array(
+    z.object({
+      alertTypeId: z.string(),
+      state: z.enum(["following", "muted", "off"]),
+      /** Where the deciding follow or mute lives, when not on this resource. */
+      via: FollowViaSchema.optional(),
+    }),
+  ),
+});
+export type FollowState = z.infer<typeof FollowStateSchema>;
+
+export const MyFollowSchema = FollowRefSchema.extend(FollowSettingSchema.shape).extend({
+  label: z.string(),
+  targetLabel: z.string(),
+  updatedAt: z.date(),
+});
+export type MyFollow = z.infer<typeof MyFollowSchema>;
+
+// ---------------------------------------------------------------------------
+// Alert type definitions
+// ---------------------------------------------------------------------------
+
+export interface AlertTypeDisplay {
+  title: string;
+  description: string;
+  iconName?: string;
+}
+
+/**
+ * A kind of notification a plugin sends ("Incidents", "Health status").
+ * `TAbout` is the tuple of targets it may be about, so `about()` only accepts
+ * one of those targets (a compile error otherwise).
+ */
+export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> {
+  readonly alertTypeId: string;
+  readonly ownerPlugin: string;
+  readonly localId: string;
+  readonly display: AlertTypeDisplay;
+  readonly aboutTargets: readonly TAbout[];
+  readonly replacesSpecLocalIds?: readonly string[];
+  /** Build a dispatch subject; `parents` replaces stored parent edges. */
+  about(
+    target: TAbout,
+    resourceKey: string,
+    options?: { parents?: readonly FollowRef[] },
+  ): FollowSubject;
+}
+
+export interface AlertTypeInput<TAbout extends AnyNotificationTarget> {
+  localId: string;
+  display: AlertTypeDisplay;
+  /** The targets this alert type's notifications are about. */
+  about: readonly TAbout[];
+  /**
+   * Local ids of this plugin's old subscription specs. Their subscribers are
+   * turned into followers of this alert type once, at registration.
+   */
+  replacesSpecLocalIds?: readonly string[];
+}
+
+export function createAlertTypeFactory(pluginMetadata: PluginMetadataLike) {
+  const pluginId = pluginMetadata.pluginId;
+  function defineAlertType<TAbout extends AnyNotificationTarget>(
+    input: AlertTypeInput<TAbout>,
+  ): AlertType<TAbout> {
+    if (input.localId.includes(".")) {
+      throw new Error(
+        `Alert type localId must not contain '.', got ${JSON.stringify(input.localId)}`,
+      );
+    }
+    return {
+      alertTypeId: `${pluginId}.${input.localId}`,
+      ownerPlugin: pluginId,
+      localId: input.localId,
+      display: input.display,
+      aboutTargets: input.about,
+      replacesSpecLocalIds: input.replacesSpecLocalIds,
+      about: (target, resourceKey, options) => ({
+        targetTypeId: target.targetTypeId,
+        resourceKey,
+        ...(options?.parents ? { parents: [...options.parents] } : {}),
+      }),
+    };
+  }
+  return { defineAlertType };
+}
+
+export function alertTypeToRecord(alertType: AlertType): AlertTypeRecord {
+  return {
+    alertTypeId: alertType.alertTypeId,
+    ownerPlugin: alertType.ownerPlugin,
+    localId: alertType.localId,
+    title: alertType.display.title,
+    description: alertType.display.description,
+    iconName: alertType.display.iconName,
+    aboutTargetTypeIds: alertType.aboutTargets.map((t) => t.targetTypeId),
+    replacesSpecLocalIds: alertType.replacesSpecLocalIds
+      ? [...alertType.replacesSpecLocalIds]
+      : undefined,
+  };
+}
+
+/** A typed reference to one resource of a target. */
+export function followRef<TResource>(
+  target: NotificationTarget<TResource>,
+  resourceKey: string,
+): FollowRef {
+  return { targetTypeId: target.targetTypeId, resourceKey };
+}
+
+// ---------------------------------------------------------------------------
+// Pure decision logic (shared by dispatch and the Follow button)
+// ---------------------------------------------------------------------------
+
+export function refKey(ref: FollowRef): string {
+  return `${ref.targetTypeId}\u0000${ref.resourceKey}`;
+}
+
+export function isEverything(ref: FollowRef): boolean {
+  return (
+    ref.targetTypeId === FOLLOW_EVERYTHING.targetTypeId &&
+    ref.resourceKey === FOLLOW_EVERYTHING.resourceKey
+  );
+}
+
+export function coversAlertType({
+  setting,
+  alertTypeId,
+}: {
+  setting: Pick<FollowSetting, "alertTypeIds">;
+  alertTypeId: string;
+}): boolean {
+  return setting.alertTypeIds === null || setting.alertTypeIds.includes(alertTypeId);
+}
+
+export function meetsImportance({
+  importance,
+  minImportance,
+}: {
+  importance: FollowImportance;
+  minImportance: FollowImportance;
+}): boolean {
+  return IMPORTANCE_RANK[importance] >= IMPORTANCE_RANK[minImportance];
+}
+
+/**
+ * The parent graph a decision walks. `parentsOf` returns a node's parents;
+ * a node with none hangs under "everything" (which has no parents).
+ */
+export interface FollowGraph {
+  parentsOf(ref: FollowRef): readonly FollowRef[];
+}
+
+export type FollowDecision =
+  | { result: "deliver"; at: FollowRef }
+  | { result: "blocked"; at: FollowRef }
+  | { result: "none" };
+
+const MAX_DEPTH = 8;
+
+/**
+ * Decide, for ONE user, ONE alert type and ONE subject, whether a
+ * notification reaches them. Walks every path from the subject up to
+ * "everything"; on each path the NEAREST setting covering the alert type
+ * decides it (a mute or a follow below the importance floor blocks the
+ * path, a follow delivers). Settings that do not cover the alert type are
+ * transparent. Delivers when ANY path delivers.
+ */
+export function decideFollow({
+  subject,
+  graph,
+  settingOf,
+  alertTypeId,
+  importance,
+}: {
+  subject: FollowRef;
+  graph: FollowGraph;
+  settingOf: (ref: FollowRef) => FollowSetting | undefined;
+  alertTypeId: string;
+  /** Omit to ignore importance (the Follow button shows coverage). */
+  importance?: FollowImportance;
+}): FollowDecision {
+  const memo = new Map<string, FollowDecision>();
+  const visit = (node: FollowRef, depth: number): FollowDecision => {
+    const key = refKey(node);
+    const known = memo.get(key);
+    if (known) return known;
+    memo.set(key, { result: "none" }); // cycle guard
+    const setting = settingOf(node);
+    let decision: FollowDecision = { result: "none" };
+    if (setting && coversAlertType({ setting, alertTypeId })) {
+      const delivers =
+        setting.mode === "follow" &&
+        (importance === undefined ||
+          meetsImportance({ importance, minImportance: setting.minImportance }));
+      decision = { result: delivers ? "deliver" : "blocked", at: node };
+    } else if (!isEverything(node) && depth < MAX_DEPTH) {
+      const parents = graph.parentsOf(node);
+      const next = parents.length > 0 ? parents : [FOLLOW_EVERYTHING];
+      let blocked: FollowDecision | undefined;
+      for (const parent of next) {
+        const sub = visit(parent, depth + 1);
+        if (sub.result === "deliver") {
+          decision = sub;
+          break;
+        }
+        if (sub.result === "blocked" && !blocked) blocked = sub;
+      }
+      if (decision.result === "none" && blocked) decision = blocked;
+    }
+    memo.set(key, decision);
+    return decision;
+  };
+  return visit(subject, 0);
+}
+
+/**
+ * Every node reachable upward from the subjects (subjects included, plus
+ * "everything"), for loading the settings a decision may read.
+ */
+export function followClosure({
+  subjects,
+  graph,
+}: {
+  subjects: readonly FollowRef[];
+  graph: FollowGraph;
+}): FollowRef[] {
+  const seen = new Map<string, FollowRef>();
+  let frontier: FollowRef[] = [...subjects];
+  for (let depth = 0; depth <= MAX_DEPTH && frontier.length > 0; depth++) {
+    const next: FollowRef[] = [];
+    for (const node of frontier) {
+      const key = refKey(node);
+      if (seen.has(key)) continue;
+      seen.set(key, node);
+      next.push(...graph.parentsOf(node));
+    }
+    frontier = next;
+  }
+  seen.set(refKey(FOLLOW_EVERYTHING), FOLLOW_EVERYTHING);
+  return [...seen.values()];
+}
+
+/** The Follow button's summary of a resource's state. */
+export type FollowButtonStatus =
+  | { kind: "following" }
+  | { kind: "muted" }
+  | { kind: "inherited"; via: FollowRef & { label: string } }
+  | { kind: "off" };
+
+export function followButtonStatus({ state }: { state: FollowState }): FollowButtonStatus {
+  if (state.direct?.mode === "follow") return { kind: "following" };
+  // A mute of some alert types still lets the rest through a parent: the
+  // resource is muted only when nothing reaches the user.
+  const inherited = state.alertTypes.find((t) => t.state === "following" && t.via);
+  if (inherited?.via) return { kind: "inherited", via: inherited.via };
+  if (state.direct?.mode === "mute") return { kind: "muted" };
+  return { kind: "off" };
+}

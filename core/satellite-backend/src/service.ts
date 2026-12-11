@@ -29,10 +29,27 @@ const DECOY_TOKEN_HASH =
   "$2b$10$C5yFDCdJ9bpPgF8MIqBKMO1IrYwobQF5oAiHKmrr8lmCV6bfNbgUW";
 
 /**
+ * Keeps the notification platform's satellite resources in step with the
+ * table, so follows show the current name and a deleted satellite's follows
+ * are removed. Wired once the notification client is available; failures are
+ * reported, never thrown (a satellite write must not fail on it).
+ */
+export interface SatelliteFollowResourceSync {
+  upsert: (props: { id: string; name: string }) => Promise<void>;
+  remove: (props: { id: string }) => Promise<void>;
+}
+
+/**
  * Service for managing satellite records.
  */
 export class SatelliteService {
+  private followSync: SatelliteFollowResourceSync | undefined;
+
   constructor(private db: Db) {}
+
+  setFollowResourceSync(sync: SatelliteFollowResourceSync): void {
+    this.followSync = sync;
+  }
 
   /**
    * Create a new satellite.
@@ -83,6 +100,7 @@ export class SatelliteService {
       status: "offline",
     };
 
+    await this.followSync?.upsert({ id: satellite.id, name: satellite.name });
     return { satellite, plaintextToken };
   }
 
@@ -91,6 +109,7 @@ export class SatelliteService {
    */
   async deleteSatellite(id: string): Promise<void> {
     await this.db.delete(satellites).where(eq(satellites.id, id));
+    await this.followSync?.remove({ id });
   }
 
   /**
@@ -123,6 +142,9 @@ export class SatelliteService {
       .set(updates)
       .where(eq(satellites.id, props.id))
       .returning();
+    if (row && props.name !== undefined) {
+      await this.followSync?.upsert({ id: row.id, name: row.name });
+    }
     return row ? this.toSatelliteWithStatus(row) : undefined;
   }
 

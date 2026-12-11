@@ -1,6 +1,10 @@
 import { eq, and, or, inArray, ne, isNotNull, ilike, desc, count } from "drizzle-orm";
 import { incidentsOpenedCounter } from "./usage-counter";
-import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import {
+  readScopeSql,
+  withScopedTransaction,
+  containsPattern,
+} from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
   SafeDatabase,
@@ -71,11 +75,6 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
-/** Escape `%`, `_` and `\\` so a user-typed term matches literally in ILIKE. */
-function escapeLikePattern({ value }: { value: string }): string {
-  return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 /** Filters of the incident list. */
 export interface IncidentListFilters {
   status?: IncidentStatus;
@@ -103,7 +102,7 @@ function buildIncidentListFilter({
     ? incidentNumberFromSearch(queryTerm)
     : undefined;
   const titleMatch = queryTerm
-    ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
+    ? ilike(incidents.title, containsPattern(queryTerm))
     : undefined;
   const titleFilter =
     searchNumber === undefined

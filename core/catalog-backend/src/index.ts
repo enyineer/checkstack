@@ -2,6 +2,7 @@ import {
   createBackendPlugin,
   type EmitHookFn,
   type SafeDatabase,
+  containsPattern,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
 import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
@@ -80,7 +81,10 @@ import {
   extractErrorMessage } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { searchCatalogSystems } from "./system-search";
-import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
+import {
+  notificationFollowExtensionPoint,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/notification-backend";
 import { createCatalogNotificationAccessResolver } from "./notification-access";
 import { EntityService } from "./services/entity-service";
 import { registerCatalogGitOpsKinds } from "./catalog-gitops-register";
@@ -105,9 +109,6 @@ export let db: SafeDatabase<typeof schema> | undefined;
 let storedEmitHook: EmitHookFn | undefined;
 
 /** Escape LIKE wildcards so user input matches literally inside an ILIKE pattern. */
-const escapeLike = (value: string): string =>
-  value.replaceAll("\\", "\\\\").replaceAll("%", String.raw`\%`).replaceAll("_", String.raw`\_`);
-
 // Export hooks for other plugins to subscribe to
 export { catalogHooks } from "./hooks";
 
@@ -282,7 +283,7 @@ export default createBackendPlugin({
             const rows = await typedDb
               .select({ id: schema.systems.id, name: schema.systems.name })
               .from(schema.systems)
-              .where(ilike(schema.systems.name, `%${query}%`))
+              .where(ilike(schema.systems.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },
@@ -304,7 +305,7 @@ export default createBackendPlugin({
             const rows = await typedDb
               .select({ id: schema.groups.id, name: schema.groups.name })
               .from(schema.groups)
-              .where(ilike(schema.groups.name, `%${query}%`))
+              .where(ilike(schema.groups.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },
@@ -329,7 +330,7 @@ export default createBackendPlugin({
                 name: schema.environments.name,
               })
               .from(schema.environments)
-              .where(ilike(schema.environments.name, `%${query}%`))
+              .where(ilike(schema.environments.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },
@@ -358,7 +359,7 @@ export default createBackendPlugin({
                   inArray(schema.systems.id, systemIds),
                   query === ""
                     ? undefined
-                    : ilike(schema.systems.name, `%${escapeLike(query)}%`),
+                    : ilike(schema.systems.name, containsPattern(query)),
                 );
                 const [systems, [counted]] = await Promise.all([
                   typedDb
@@ -462,8 +463,15 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(catalogRouter, catalogContract);
 
-        // Who may READ a catalog system / group, for notification groups tied
-        // to them (listing, subscribing, and dispatch fan-out).
+        // Catalog owns the "system" and "group" follow targets: users follow
+        // a group (covering its systems) or a single system. The notification
+        // platform persists both once every plugin is ready.
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(catalogGroupTarget);
+        follows.registerTarget(catalogSystemTarget);
+
+        // Who may READ a catalog system / group, for the follows and
+        // notifications about them (listing, following, and dispatch fan-out).
         env
           .getExtensionPoint(notificationResourceAccessExtensionPoint)
           .register(
@@ -566,10 +574,11 @@ export default createBackendPlugin({
         });
 
         // Catalog owns the platform's "system" and "group" notification
-        // target types. Register both target types, then push the
-        // current set of resources + parent edges to notification-
-        // backend in one shot. Per-resource notification group
-        // provisioning happens server-side from this signal.
+        // target types. Register both target types (again, idempotently, so
+        // the resource upserts below never race the follow extension point's
+        // flush), then push the current set of resources + parent edges
+        // (system -> group) to notification-backend in one shot. The parent
+        // edges are what let a follow on a group cover its systems.
         await bootstrapNotificationTargets(typedDb, notificationClient, logger);
 
         // Register automation actions. The `update_metadata` action mirrors

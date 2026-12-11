@@ -1,6 +1,6 @@
 ---
 title: "Wire up Slack notifications"
-description: "Install the Slack notification plugin, create a Slack incoming webhook, subscribe to a system, and confirm delivery."
+description: "Install the Slack notification plugin, create a Slack incoming webhook, follow a system, and confirm delivery."
 ---
 
 This walkthrough connects Checkstack to a Slack workspace so users receive notifications when system health changes or an incident is updated. Slack delivery uses incoming webhooks, so every user provides their own webhook URL; there is no admin-level Slack credential to manage.
@@ -35,19 +35,18 @@ Each user configures their own webhook from their notification settings:
 
 Checkstack validates that the URL is well-formed and stores it encrypted at rest.
 
-## 4. Subscribe to a system
+## 4. Follow a system
 
-Slack is a delivery channel, not a subscription: once your webhook is saved, every notification you are subscribed to can reach it. A channel stays quiet until you subscribe to something:
+Slack is a delivery channel, not a follow: once your webhook is saved, every notification about something you follow can reach it. A channel stays quiet until you follow something:
 
 1. Open the system you want notifications for from **Systems**.
-2. Switch to its **Settings** tab (`/systems/<id>/settings`). In the **Notifications** section, click the bell button (**Manage notifications for <system>**). A dialog titled **Notifications for <system>** opens.
-3. Click **Subscribe to all** to opt in to every notification type, or use the **Subscribe** button on a single row to pick only some. The rows are the types that apply to a system: **Health status**, **Incidents**, **Maintenance**, **Anomaly detection** and **Dependency impact**, plus any a plugin adds.
-4. Click **Done**.
+2. Click **Follow** in the page header to follow every alert type for the system.
+3. To pick only some, click the chevron next to the button and choose the alert types that apply to a system: **Health status**, **Incidents**, **Maintenance**, **Anomaly detection** and **Dependency impact**, plus any a plugin adds. You can also set a minimum importance (**Everything**, **Warnings+** or **Critical**).
 
-Subscriptions save as you toggle them; there is no separate save step. There is no channel choice in the dialog: Slack and your other configured channels receive every notification you subscribe to.
+Follows save as you click; there is no separate save step. There is no channel choice in the menu: Slack and your other configured channels receive every notification you follow.
 
 > [!TIP]
-> Subscribe to a group instead of a system to hear about every system in it, including ones added later. For a single noisy health check, tune the check's own notification settings rather than the whole system.
+> Follow a group instead of a system (from the group header on the **Systems** page) to hear about every system in it, including ones added later. To silence one noisy system in a followed group, open its Follow menu and click **Mute**.
 
 ## 5. Test delivery
 
@@ -68,7 +67,7 @@ If nothing arrives:
 Once delivery works, prune false-positive noise:
 
 - Adjust the system's state thresholds so it does not flip on a single failed run.
-- Subscribe only to the notification types you need (for example Incidents but not Health Status). The Slack message colour and emoji are driven by importance (`info`, `warning`, `critical`).
+- Follow only the alert types you need (for example Incidents but not Health status), or raise the minimum importance in the Follow menu. The Slack message colour and emoji are driven by importance (`info`, `warning`, `critical`).
 - During known disruptions, set a suppress-notifications flag. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 ## See also

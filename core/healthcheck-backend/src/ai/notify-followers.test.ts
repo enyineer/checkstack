@@ -1,13 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
+import { healthStatusAlertType } from "@checkstack/healthcheck-common";
+import type { FollowSubject } from "@checkstack/notification-common";
 import {
-  healthcheckSystemSubscription,
-  healthcheckGroupSubscription,
-} from "@checkstack/healthcheck-common";
-import {
-  createNotifySystemSubscribersTool,
-  createNotifySystemGroupSubscribersTool,
-} from "./notify-subscribers";
+  createNotifySystemFollowersTool,
+  createNotifySystemGroupFollowersTool,
+} from "./notify-followers";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
@@ -21,15 +19,15 @@ const principal: AuthUser = {
 function makeRpcClient() {
   const notifyMock = mock(async (_input: unknown) => ({ notifiedCount: 3 }));
   const rpcClient = stubRpcClient({
-    forPlugin: () => ({ notifyForSubscription: notifyMock }),
+    forPlugin: () => ({ notifyFollowers: notifyMock }),
   });
   return { rpcClient, notifyMock };
 }
 
-describe("notify-subscriber tools", () => {
-  it("system tool: metadata + dispatches under the system spec", async () => {
-    const tool = createNotifySystemSubscribersTool();
-    expect(tool.name).toBe("healthcheck.notifySystemSubscribers");
+describe("notify-follower tools", () => {
+  it("system tool: metadata + dispatches the health alert type about the system", async () => {
+    const tool = createNotifySystemFollowersTool();
+    expect(tool.name).toBe("healthcheck.notifySystemFollowers");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual([
       "notification.notification.operate",
@@ -53,13 +51,15 @@ describe("notify-subscriber tools", () => {
 
     expect(result).toEqual({ notifiedCount: 3 });
     const call = notifyMock.mock.calls[0]![0] as {
-      specId: string;
-      resourceKeys: string[];
+      alertTypeId: string;
+      about: FollowSubject[];
       subjects: Array<{ kind: string; id: string; name: string }>;
       action?: { label: string; url: string };
     };
-    expect(call.specId).toBe(healthcheckSystemSubscription.specId);
-    expect(call.resourceKeys).toEqual(["sys-1"]);
+    expect(call.alertTypeId).toBe(healthStatusAlertType.alertTypeId);
+    expect(call.about).toEqual([
+      { targetTypeId: "catalog.system", resourceKey: "sys-1" },
+    ]);
     expect(call.subjects[0]).toMatchObject({
       kind: "catalog.system",
       id: "sys-1",
@@ -69,7 +69,7 @@ describe("notify-subscriber tools", () => {
   });
 
   it("system tool: dryRun summarizes without sending", async () => {
-    const tool = createNotifySystemSubscribersTool();
+    const tool = createNotifySystemFollowersTool();
     const { rpcClient, notifyMock } = makeRpcClient();
     const preview = await tool.dryRun!({
       input: {
@@ -84,9 +84,9 @@ describe("notify-subscriber tools", () => {
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
-  it("group tool: dispatches under the group spec with a group subject", async () => {
-    const tool = createNotifySystemGroupSubscribersTool();
-    expect(tool.name).toBe("healthcheck.notifySystemGroupSubscribers");
+  it("group tool: dispatches about the group itself with a group subject", async () => {
+    const tool = createNotifySystemGroupFollowersTool();
+    expect(tool.name).toBe("healthcheck.notifySystemGroupFollowers");
     const { rpcClient, notifyMock } = makeRpcClient();
     await tool.execute({
       input: {
@@ -99,12 +99,14 @@ describe("notify-subscriber tools", () => {
       rpcClient,
     });
     const call = notifyMock.mock.calls[0]![0] as {
-      specId: string;
-      resourceKeys: string[];
+      alertTypeId: string;
+      about: FollowSubject[];
       subjects: Array<{ kind: string; id: string }>;
     };
-    expect(call.specId).toBe(healthcheckGroupSubscription.specId);
-    expect(call.resourceKeys).toEqual(["grp-1"]);
+    expect(call.alertTypeId).toBe(healthStatusAlertType.alertTypeId);
+    expect(call.about).toEqual([
+      { targetTypeId: "catalog.group", resourceKey: "grp-1" },
+    ]);
     expect(call.subjects[0]).toMatchObject({ kind: "catalog.group", id: "grp-1" });
   });
 });

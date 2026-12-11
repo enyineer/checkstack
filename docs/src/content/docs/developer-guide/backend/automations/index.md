@@ -101,14 +101,16 @@ tools auto-apply through the service account's own client.
   the `aiAgentRunnerRef` service; `automation-backend` (which already depends on
   ai-backend) drives it. The runner resolves the allowed tools for the run's
   principal and executes them through the run's `rpcClient`.
-- **Notifying subscribers**: the health-check plugin contributes
-  `healthcheck.notifySystemSubscribers` / `notifySystemGroupSubscribers` tools
-  (and the chat assistant can use them too). They call
-  `notification.notifyForSubscription`, gated by the `notification.send` access
+- **Notifying followers**: the health-check plugin contributes
+  `healthcheck.notifySystemFollowers` / `notifySystemGroupFollowers` tools
+  (and the chat assistant can use them too). The system variant reaches people
+  who follow the system, one of its groups or everything; the group variant
+  reaches people who follow the group itself or everything. They call
+  `notification.notifyFollowers`, gated by the `notification.send` access
   rule, so the service account must hold it.
 
 Example: a "system degraded" trigger -> an `ai_analyze` action that reads the
-incident/system state, opens an incident, notifies the system's subscribers, and
+incident/system state, opens an incident, notifies the system's followers, and
 emits a `severity` field a following action branches on.
 
 The agent is offered the service account's read + mutate tools - both

@@ -46,13 +46,13 @@ flowchart LR
 ```
 
 The chain is linear, but notice the dotted edge: a health check that flips
-state notifies subscribers **directly**. It does not open an incident on its
+state notifies the people who follow it **directly**. It does not open an incident on its
 own. Incidents are the separate, human-driven record described below.
 
 - A **System** is the unit of "thing you monitor". It has a name, optional description, contacts, groups, and links.
 - A **Health check** is a scheduled probe attached to one or more Systems. Each run produces a result (healthy, degraded, or unhealthy) plus strategy-specific metrics.
 - An **Incident** is a manual record of a real-world disruption. Operators open it, attach the affected Systems, post updates as they investigate, and resolve it. **Checkstack does not auto-open incidents from failing checks.**
-- A **Notification** is the delivery channel. In-app notifications appear in the bell icon for subscribed users; external notifications go to Slack, email, and so on via plugins.
+- A **Notification** is the delivery channel. In-app notifications appear in the bell icon for users who follow the affected thing (see [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following)); external notifications go to Slack, email, and so on via plugins.
 
 Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) next to see how the catalog is organised, then [Health checks](/checkstack/user-guide/concepts/health-checks/) to learn how probes are configured.
 

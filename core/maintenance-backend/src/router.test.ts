@@ -3,6 +3,11 @@ import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
+import {
+  maintenanceAlertType,
+  maintenanceTarget,
+} from "@checkstack/maintenance-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 /**
  * Bulk-action authorization + per-id partial-success tests for the maintenance
@@ -100,7 +105,8 @@ function buildRouter() {
 
   const broadcast = mock(async () => {});
   const invalidateForMutation = mock(async () => {});
-  const notifyForSubscription = mock(async () => {});
+  const notifyFollowers = mock(async () => {});
+  const removeNotificationResource = mock(async () => ({ removedFollows: 0 }));
 
   const router = createRouter({
     service,
@@ -111,7 +117,8 @@ function buildRouter() {
       getSystem: mock(async () => undefined),
     } as unknown as Parameters<typeof createRouter>[0]["catalogClient"],
     notificationClient: {
-      notifyForSubscription,
+      notifyFollowers,
+      removeNotificationResource,
     } as unknown as Parameters<typeof createRouter>[0]["notificationClient"],
     authClient: {
       getUserById: mock(async () => undefined),
@@ -129,7 +136,8 @@ function buildRouter() {
     closeMaintenance,
     addUpdate,
     findExistingMaintenanceIds,
-    notifyForSubscription,
+    notifyFollowers,
+    removeNotificationResource,
   };
 }
 
@@ -171,6 +179,23 @@ describe("maintenance router bulkDeleteMaintenances", () => {
     expect(deletedIds).not.toContain("m-forbidden");
     expect(deletedIds).toContain("m-ok");
   });
+
+  it("removes the follows of each deleted maintenance, and only those", async () => {
+    const { router, removeNotificationResource } = buildRouter();
+    const ctx = teamScopedContext(["m-ok", "m-missing", "m-throw"]);
+
+    await call(
+      router.bulkDeleteMaintenances,
+      { ids: ["m-ok", "m-missing", "m-throw", "m-forbidden"] },
+      { context: ctx },
+    );
+
+    expect(removeNotificationResource).toHaveBeenCalledTimes(1);
+    expect(removeNotificationResource).toHaveBeenCalledWith({
+      targetTypeId: maintenanceTarget.targetTypeId,
+      resourceKey: "m-ok",
+    });
+  });
 });
 
 describe("maintenance router bulkCloseMaintenances (mass resolve == complete)", () => {
@@ -200,8 +225,33 @@ describe("maintenance router bulkCloseMaintenances (mass resolve == complete)", 
 });
 
 describe("maintenance router addUpdate notification", () => {
-  it("carries the latest update text into the subscriber notification body", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+  it("notifies followers of the maintenance with its affected systems as parents", async () => {
+    const { router, notifyFollowers } = buildRouter();
+    const ctx = teamScopedContext(["m-ok"]);
+
+    await call(
+      router.addUpdate,
+      { maintenanceId: "m-ok", message: "Started", visibility: "public" },
+      { context: ctx },
+    );
+
+    const payload = (
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
+    )?.[0] as { alertTypeId?: string; about?: unknown } | undefined;
+    expect(payload?.alertTypeId).toBe(maintenanceAlertType.alertTypeId);
+    expect(payload?.about).toEqual([
+      {
+        targetTypeId: maintenanceTarget.targetTypeId,
+        resourceKey: "m-ok",
+        parents: [
+          { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "sys-1" },
+        ],
+      },
+    ]);
+  });
+
+  it("carries the latest update text into the follower notification body", async () => {
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["m-ok"]);
 
     await call(
@@ -215,17 +265,17 @@ describe("maintenance router addUpdate notification", () => {
     );
 
     // A message-only (no status change) PUBLIC update still notifies, mirroring
-    // the incident router, so the latest update text reaches subscribers.
-    expect(notifyForSubscription).toHaveBeenCalledTimes(1);
+    // the incident router, so the latest update text reaches followers.
+    expect(notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     expect(payload?.body).toContain("has been updated");
     expect(payload?.body).toContain("\n\nPatch applied, verifying replicas");
   });
 
   it("carries the update text as markdown, unescaped (the reported bug)", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["m-ok"]);
 
     await call(
@@ -239,7 +289,7 @@ describe("maintenance router addUpdate notification", () => {
     );
 
     const payload = (
-      notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     // The markdown reaches the body intact so downstream renderers turn it into
     // a real link/emphasis - it is no longer escaped to raw text. Active-content
@@ -250,8 +300,8 @@ describe("maintenance router addUpdate notification", () => {
     expect(payload?.body).not.toContain("\\[the page\\]");
   });
 
-  it("does NOT notify subscribers (and never leaks text) for an internal-only update", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+  it("does NOT notify followers (and never leaks text) for an internal-only update", async () => {
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["m-ok"]);
 
     await call(
@@ -264,8 +314,8 @@ describe("maintenance router addUpdate notification", () => {
       { context: ctx },
     );
 
-    // An internal operator note must never reach system subscribers.
-    expect(notifyForSubscription).not.toHaveBeenCalled();
+    // An internal operator note must never reach followers.
+    expect(notifyFollowers).not.toHaveBeenCalled();
   });
 });
 

@@ -222,8 +222,8 @@ export const catalogContract = {
 
   /**
    * Returns the catalog groups a system belongs to. Used by host plugins
-   * (catalog) and emitting plugins (e.g. anomaly) to walk parent
-   * subscriptions and surface inheritance hints. Server-side join — no
+   * (catalog) and emitting plugins (e.g. anomaly) to show which groups
+   * a system is followed through. Server-side join — no
    * client-side filtering of `listGroups()` needed.
    */
   listSystemGroups: proc({
@@ -291,7 +291,7 @@ export const catalogContract = {
       sideEffects: [
         "Creates the system and writes an owning-team grant for the creator's team (the optional `teamId`).",
         "Fires the catalog created trigger for automations.",
-        "Registers the system as a notification resource so users can subscribe to it, and links it to its groups' subscribers.",
+        "Registers the system as a notification resource so users can follow it, and links it to its groups so their followers are covered.",
         "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
       ],
       notes: [
@@ -655,7 +655,7 @@ export const catalogContract = {
       sideEffects: [
         "Creates the group and writes an owning-team grant for the creator's team.",
         "Fires the group created trigger for automations.",
-        "Registers the group as a notification resource, so subscribing to a group covers its member systems.",
+        "Registers the group as a notification resource, so following a group covers its member systems.",
         "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
       ],
       notes: [
@@ -822,7 +822,7 @@ export const catalogContract = {
     docs: {
       summary: "Add a system to a group",
       sideEffects: [
-        "Adds the membership; the group's subscribers now inherit the system's notifications.",
+        "Adds the membership; the group's followers now hear about the system.",
         "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
       ],
       notes: [
@@ -862,7 +862,7 @@ export const catalogContract = {
     docs: {
       summary: "Remove a system from a group",
       sideEffects: [
-        "Removes the membership; the group's subscribers stop inheriting the system's notifications.",
+        "Removes the membership; the group's followers stop hearing about the system.",
         "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
       ],
       notes: [

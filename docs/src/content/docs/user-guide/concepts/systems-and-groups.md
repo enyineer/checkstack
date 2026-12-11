@@ -60,7 +60,7 @@ A **Group** is a flat label that bundles related systems together. Use groups to
 Groups are flat. Checkstack does not nest groups inside other groups today. A system can belong to multiple groups, so you can cross-cut by team and by tier at the same time.
 
 > [!NOTE]
-> Subscribing to notifications for a group automatically catches every system in that group. When the catalog adds or removes a system from the group, group subscribers update instantly without you re-subscribing per system.
+> Following a group (the **Follow** button on its header on the **Systems** page) automatically covers every system in that group. When a system is added to or removed from the group, people who follow the group hear about it instantly without following each system. To stop hearing about one system in a followed group, **Mute** it from its own Follow button. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
 Groups are managed on **Systems > Groups** (`/systems/groups`). You can drag systems between groups, edit a group (the row's **Edit** action opens the group editor), and delete them when they become empty. The page carries the same toolbar as the browse view, so you can search and filter the systems and groups lists while you arrange them.
 

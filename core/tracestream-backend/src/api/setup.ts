@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 /**
  * API SEAM. This is a COMPILING STUB filled by the API-router wave (task #22):
  * the oRPC router for stream CRUD, source tokens, trace search, `getTrace`
@@ -110,7 +111,7 @@ export function registerApi({
         const rows = await db
           .select({ id: traceStreams.id, name: traceStreams.name })
           .from(traceStreams)
-          .where(ilike(traceStreams.name, `%${query}%`))
+          .where(ilike(traceStreams.name, containsPattern(query)))
           .limit(limit);
         return rows;
       },

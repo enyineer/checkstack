@@ -69,6 +69,16 @@ describe("buildSystemsTableRows", () => {
     ]);
   });
 
+  it("carries each row's group ids (for the group Follow buttons) in group order", () => {
+    const rows = buildSystemsTableRows({ systems, groups, statuses: undefined });
+    const api = rows.find((row) => row.system.id === "a");
+    expect(api?.groups).toEqual([
+      { id: "g1", name: "First" },
+      { id: "g2", name: "Second" },
+    ]);
+    expect(rows.find((row) => row.system.id === "b")?.groups).toEqual([]);
+  });
+
   it("orders by name when no health source reported", () => {
     const rows = buildSystemsTableRows({ systems: systems.toReversed(), groups: [], statuses: undefined });
     expect(rows.map((row) => row.system.name)).toEqual([

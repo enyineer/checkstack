@@ -24,7 +24,11 @@ import {
 } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
-import { notifyAffectedSystems } from "./notifications";
+import {
+  notifyAffectedSystems,
+  removeIncidentFollowResource,
+  upsertIncidentFollowResource,
+} from "./notifications";
 import type {
   IncidentUpdate,
   IncidentWithSystems,
@@ -241,6 +245,12 @@ export function createRouter({
       systemIds: incident.systemIds,
       action: "deleted",
     });
+    // Everyone's follows and mutes of the deleted incident go with it.
+    await removeIncidentFollowResource({
+      notificationClient,
+      logger,
+      incidentId: id,
+    });
     return "deleted";
   }
 
@@ -435,7 +445,15 @@ export function createRouter({
         action: "created",
       });
 
-      // Send notifications to system subscribers
+      // Keep the follow resource's label current (follow lists show it).
+      await upsertIncidentFollowResource({
+        notificationClient,
+        logger,
+        incidentId: result.id,
+        title: result.title,
+      });
+
+      // Notify followers of the incident, its systems and their groups
       const systemNames = await resolveSystemNames(result.systemIds);
       await notifyAffectedSystems({
         catalogClient,
@@ -509,7 +527,16 @@ export function createRouter({
         action: "updated",
       });
 
-      // Send notifications to system subscribers
+      if (result.title !== exists.title) {
+        await upsertIncidentFollowResource({
+          notificationClient,
+          logger,
+          incidentId: result.id,
+          title: result.title,
+        });
+      }
+
+      // Notify followers of the incident, its systems and their groups
       const systemNames = await resolveSystemNames(result.systemIds);
       await notifyAffectedSystems({
         catalogClient,
@@ -572,11 +599,11 @@ export function createRouter({
           action: "updated",
         });
 
-        // Notify subscribers on every update EXCEPT an internal-only operator
-        // note: an internal update (Item 3/5) must NEVER reach system
-        // subscribers. A status change picks the matching verb
+        // Notify followers on every update EXCEPT an internal-only operator
+        // note: an internal update (Item 3/5) must NEVER reach
+        // followers. A status change picks the matching verb
         // (resolved / reopened); a message-only update (no status change) still
-        // reaches subscribers as an "updated" notification so the latest update
+        // reaches followers as an "updated" notification so the latest update
         // text is delivered rather than silently swallowed.
         if (input.visibility !== "internal") {
           const isStatusChange =
@@ -645,7 +672,7 @@ export function createRouter({
       // edit on the LATEST update re-derives the incident status (service
       // layer), so `apply` re-reads and returns the post-write reactive state
       // and the deriver fires the right change event. Editing an update never
-      // re-notifies subscribers (only status transitions via addUpdate do).
+      // re-notifies followers (only status transitions via addUpdate do).
       let updateResult: IncidentUpdate | undefined;
       let incident: Awaited<ReturnType<typeof service.getIncident>>;
       await writeIncidentEntity({

@@ -7,7 +7,7 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import { SloApi } from "../api";
-import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
 import {
   SLO_DIGEST_RESOURCE,
   sloAccess,
@@ -73,8 +73,8 @@ const SlosPageContent: React.FC = () => {
     SloApi.contract.createObjective,
   );
   // The weekly digest names every objective, so only global SLO readers may
-  // subscribe to it (the backend enforces the same rule).
-  const { allowed: canSubscribeToDigest } = accessApi.useGateAccess({
+  // follow it (the backend enforces the same rule).
+  const { allowed: canFollowDigest } = accessApi.useGateAccess({
     anyRule: [sloAccess.slo.read, sloAccess.slo.manage],
   });
 
@@ -251,12 +251,13 @@ const SlosPageContent: React.FC = () => {
       title="SLOs"
       subtitle="Reliability targets and how much error budget each has left"
       actions={
-        canCreate || canSubscribeToDigest ? (
+        canCreate || canFollowDigest ? (
           <div className="flex items-center gap-2">
-            {canSubscribeToDigest && (
-              <NotificationSubscriptionsManager
+            {canFollowDigest && (
+              <FollowButton
                 target={sloDigestTarget}
-                resource={SLO_DIGEST_RESOURCE}
+                resourceKey={SLO_DIGEST_RESOURCE.key}
+                label="SLO digest"
               />
             )}
             {canCreate && (

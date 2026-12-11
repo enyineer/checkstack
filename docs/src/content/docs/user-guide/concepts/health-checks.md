@@ -354,7 +354,7 @@ A simplified view of one run:
                           [state evaluator] applies thresholds
                                        |
                                        v
-                       state transition? -> notify subscribers
+                       state transition? -> notify followers
                                        |
                                        v
                           [aggregation] rolls into hourly bucket

@@ -11,7 +11,6 @@ import {
 } from "@checkstack/logstream-common";
 import {
   createLogstreamService,
-  escapeLikePattern,
   nextCursorFor,
   assembleStreamSummaries,
 } from "./service";
@@ -106,14 +105,6 @@ function recordingSourceLifecycle(): {
 // =============================================================================
 // Pure helpers
 // =============================================================================
-
-describe("escapeLikePattern", () => {
-  it("escapes LIKE metacharacters so the term matches literally", () => {
-    expect(escapeLikePattern("100%_done")).toBe("100\\%\\_done");
-    expect(escapeLikePattern("a\\b")).toBe("a\\\\b");
-    expect(escapeLikePattern("plain text")).toBe("plain text");
-  });
-});
 
 describe("nextCursorFor", () => {
   const evt = (id: string, ts: string) =>

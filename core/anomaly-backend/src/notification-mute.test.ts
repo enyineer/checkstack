@@ -1,4 +1,5 @@
 import { describe, test, expect, mock } from "bun:test";
+import { anomalyAlertType } from "@checkstack/anomaly-common";
 import { dispatchAnomalyNotification } from "./notification";
 
 /**
@@ -16,17 +17,17 @@ function createMockCatalogClient() {
   };
 }
 
-function createMockNotificationClient(subscriberIds: string[]) {
-  // The new dispatch goes through notifyForSubscription. This mock
+function createMockNotificationClient(followerIds: string[]) {
+  // The dispatch goes through notifyFollowers. This mock
   // simulates the server-side resolution by emitting a synthetic
   // "userIds passed to notify" surface that tests assert on. Includes
   // simulated mute filtering since the dispatcher applies excludeUserIds.
   return {
-    notifyForSubscription: mock(async (input: {
+    notifyFollowers: mock(async (input: {
       excludeUserIds?: string[];
     }) => {
       const excluded = new Set(input.excludeUserIds ?? []);
-      const recipients = subscriberIds.filter((id) => !excluded.has(id));
+      const recipients = followerIds.filter((id) => !excluded.has(id));
       return { notifiedCount: recipients.length, recipients };
     }),
   };
@@ -56,7 +57,7 @@ const baseInput = {
 };
 
 describe("dispatchAnomalyNotification — mute filtering", () => {
-  test("notifies all subscribers when none have muted the field", async () => {
+  test("notifies all followers when none have muted the field", async () => {
     const catalogClient = createMockCatalogClient();
     const notificationClient = createMockNotificationClient([
       "alice",
@@ -74,12 +75,19 @@ describe("dispatchAnomalyNotification — mute filtering", () => {
       logger: baseInput.logger as never,
     });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notificationClient.notifyForSubscription.mock.calls[0] as unknown[]
-    )[0] as { excludeUserIds?: string[]; resourceKeys: string[] };
+      notificationClient.notifyFollowers.mock.calls[0] as unknown[]
+    )[0] as {
+      excludeUserIds?: string[];
+      alertTypeId: string;
+      about: Array<{ targetTypeId: string; resourceKey: string }>;
+    };
     expect(payload.excludeUserIds ?? []).toEqual([]);
-    expect(payload.resourceKeys).toEqual(["sys-1"]);
+    expect(payload.alertTypeId).toBe(anomalyAlertType.alertTypeId);
+    expect(payload.about).toEqual([
+      { targetTypeId: "catalog.system", resourceKey: "sys-1" },
+    ]);
   });
 
   test("excludes users who muted the specific field", async () => {
@@ -100,9 +108,9 @@ describe("dispatchAnomalyNotification — mute filtering", () => {
       logger: baseInput.logger as never,
     });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notificationClient.notifyForSubscription.mock.calls[0] as unknown[]
+      notificationClient.notifyFollowers.mock.calls[0] as unknown[]
     )[0] as { excludeUserIds?: string[] };
     expect(payload.excludeUserIds ?? []).toEqual(["bob"]);
   });
@@ -121,14 +129,14 @@ describe("dispatchAnomalyNotification — mute filtering", () => {
       logger: baseInput.logger as never,
     });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notificationClient.notifyForSubscription.mock.calls[0] as unknown[]
+      notificationClient.notifyFollowers.mock.calls[0] as unknown[]
     )[0] as { excludeUserIds?: string[] };
     expect((payload.excludeUserIds ?? []).sort()).toEqual(["alice", "bob"]);
   });
 
-  test("delegates dispatch even when there are no mutes — backend resolves subscribers", async () => {
+  test("delegates dispatch even when there are no mutes - backend resolves followers", async () => {
     const catalogClient = createMockCatalogClient();
     const notificationClient = createMockNotificationClient([]);
     const db = createDbWithMutes([]);
@@ -142,14 +150,19 @@ describe("dispatchAnomalyNotification — mute filtering", () => {
       logger: baseInput.logger as never,
     });
 
-    // Anomaly always delegates to the backend now — subscriber-set
-    // resolution happens server-side. The mock just needs to have been
-    // invoked once with the right specId / resourceKeys.
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
+    // Anomaly always delegates to the backend: follower resolution happens
+    // server-side. The mock just needs to have been invoked once with the
+    // anomaly alert type about the system.
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notificationClient.notifyForSubscription.mock.calls[0] as unknown[]
-    )[0] as { specId: string; resourceKeys: string[] };
-    expect(payload.specId).toBe("anomaly.system");
-    expect(payload.resourceKeys).toEqual(["sys-1"]);
+      notificationClient.notifyFollowers.mock.calls[0] as unknown[]
+    )[0] as {
+      alertTypeId: string;
+      about: Array<{ targetTypeId: string; resourceKey: string }>;
+    };
+    expect(payload.alertTypeId).toBe("anomaly.anomalies");
+    expect(payload.about).toEqual([
+      { targetTypeId: "catalog.system", resourceKey: "sys-1" },
+    ]);
   });
 });

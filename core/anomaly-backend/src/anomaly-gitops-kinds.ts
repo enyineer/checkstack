@@ -52,7 +52,7 @@ const healthcheckAnomalyExtensionSchema = AnomalySettingsSchema.extend({
     "How far back the baseline of normal behaviour looks, for example 7d (default 7d).",
   ),
   notify: AnomalySettingsSchema.shape.notify.describe(
-    "Notify subscribers when an anomaly is confirmed (default true).",
+    "Notify the system's followers when an anomaly is confirmed (default true).",
   ),
   fieldOverrides: AnomalySettingsSchema.shape.fieldOverrides.describe(
     "Per result field overrides, keyed by the field name (for example responseTimeMs).",
