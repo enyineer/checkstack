@@ -11,6 +11,15 @@ import { z } from "zod";
 export const JIRA_STATUS_CATEGORIES = ["new", "indeterminate", "done"] as const;
 export type JiraStatusCategory = (typeof JIRA_STATUS_CATEGORIES)[number];
 
+/** What Jira's UI calls each status category (the picker labels). */
+export const JIRA_STATUS_CATEGORY_LABELS: Readonly<
+  Record<JiraStatusCategory, { label: string; description: string }>
+> = {
+  new: { label: "To do", description: "new: work that has not started" },
+  indeterminate: { label: "In progress", description: "indeterminate: work under way" },
+  done: { label: "Done", description: "done: closed or resolved" },
+};
+
 export const issueSnapshotSchema = z.object({
   issueId: z.string().describe("Jira's internal numeric issue id"),
   issueKey: z.string().describe("Issue key, e.g. OPS-123"),

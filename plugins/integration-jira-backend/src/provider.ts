@@ -11,7 +11,7 @@ import type {
   ConnectionOption,
   GetConnectionOptionsParams,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, field } from "@checkstack/common";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import type { JiraField } from "@checkstack/integration-jira-common";
 import { createJiraClientFromConfig } from "./jira-client";
@@ -59,8 +59,16 @@ export type JiraAuthMode = (typeof JIRA_AUTH_MODES)[number];
  */
 export const JiraConnectionConfigSchema = z
   .object({
-    authMode: z
-      .enum(JIRA_AUTH_MODES)
+    authMode: field
+      .enum(JIRA_AUTH_MODES, {
+        labels: {
+          cloud: { label: "Jira Cloud", description: "Your e-mail and an API token" },
+          datacenter: {
+            label: "Jira Data Center / Server",
+            description: "A personal access token",
+          },
+        },
+      })
       .default("cloud")
       .describe("Authentication mode"),
     baseUrl: configString({}).url().max(2048).describe("Jira base URL"),
