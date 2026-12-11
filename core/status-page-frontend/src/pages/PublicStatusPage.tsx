@@ -26,6 +26,7 @@ import {
   type OverallStatusSummary,
   type OverallStatus,
   publicStatusToKind,
+  hasBannerBlock,
 } from "@checkstack/status-page-common";
 import {
   BlockRenderer,
@@ -445,7 +446,11 @@ export const PublicStatusPageView: React.FC<{
           {!data.theme.logoUrl && (
             <PublicStatusFavicon status={data.overallStatus.status} />
           )}
-          <OverallStatusBanner summary={data.overallStatus} />
+          {/* A banner widget is the page's overall verdict; never show a
+              second one above it. */}
+          {!hasBannerBlock({ blocks: data.blocks }) && (
+            <OverallStatusBanner summary={data.overallStatus} />
+          )}
 
           {data.blocks.length === 0 ? (
             <EmptyState

@@ -114,29 +114,56 @@ function statusesFromBlock(block: ResolvedBlock): OverallStatus[] {
 }
 
 /**
- * Derive the page-wide overall status from the ALREADY-RESOLVED blocks of a
- * published page, worst-status-wins. PURE: it reads only the public DTO `data`
- * the resolver emitted, so it carries no domain dependency and is fully unit
- * testable.
+ * Roll many public statuses up into ONE overall status. The single rule for
+ * every overall verdict on a status page (the page header and the banner
+ * widget), so the two can never disagree:
  *
- * Returns `operational` when every status signal is operational, `maintenance`
- * when the worst signal is a maintenance window, the worst degradation/outage
- * otherwise, and `unknown` only when no widget contributed any status at all
- * (an empty page, or a page of purely content widgets).
+ * - `unknown` is ignored unless nothing else is known;
+ * - some, not all, known statuses `major_outage` gives `partial_outage`;
+ *   all of them gives `major_outage`;
+ * - otherwise the worst status wins (`partial_outage` > `degraded` >
+ *   `maintenance` > `operational`).
+ */
+export function rollupOverallStatus(
+  statuses: readonly OverallStatus[],
+): OverallStatus {
+  const known = statuses.filter((s) => s !== "unknown");
+  if (known.length === 0) return "unknown";
+  const majors = known.filter((s) => s === "major_outage").length;
+  if (majors > 0) {
+    return majors === known.length ? "major_outage" : "partial_outage";
+  }
+  let worst: OverallStatus = known[0];
+  for (const status of known) {
+    if (STATUS_RANK[status] > STATUS_RANK[worst]) worst = status;
+  }
+  return worst;
+}
+
+/** Whether a page shows its own overall verdict in a banner widget. */
+export function hasBannerBlock({ blocks }: { blocks: ResolvedBlock[] }): boolean {
+  return blocks.some((block) => block.type === BUILTIN_WIDGET_IDS.banner);
+}
+
+/**
+ * Derive the page-wide overall status from the ALREADY-RESOLVED blocks of a
+ * published page. PURE: it reads only the public DTO `data` the resolver
+ * emitted, so it carries no domain dependency and is fully unit testable.
+ *
+ * When the page has a banner widget, the banner IS the page's overall verdict
+ * (its author chose which systems it covers): the summary takes the banner's
+ * status, and the public header does not show a second banner. Otherwise every
+ * status signal on the page is rolled up with {@link rollupOverallStatus}.
+ * `unknown` only when no widget contributed any status at all (an empty page,
+ * or a page of purely content widgets).
  */
 export function deriveOverallStatus({
   blocks,
 }: {
   blocks: ResolvedBlock[];
 }): OverallStatusSummary {
-  let worst: OverallStatus | null = null;
-  for (const block of blocks) {
-    for (const status of statusesFromBlock(block)) {
-      if (worst === null || STATUS_RANK[status] > STATUS_RANK[worst]) {
-        worst = status;
-      }
-    }
-  }
-  const status = worst ?? "unknown";
+  const banners = blocks.filter((block) => block.type === BUILTIN_WIDGET_IDS.banner);
+  const source = banners.length > 0 ? banners : blocks;
+  const status = rollupOverallStatus(source.flatMap((block) => statusesFromBlock(block)));
   return { status, label: overallStatusLabel(status) };
 }

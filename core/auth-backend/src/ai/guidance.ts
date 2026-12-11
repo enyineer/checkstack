@@ -65,8 +65,8 @@ export const ACCOUNT_LINKING_INSTRUCTION =
   "account, the asserted email and the target user. Approve or deny with " +
   "{{tool:auth.decideAccountLinkRequests}} ONLY after the operator confirms the external " +
   "account belongs to that person; a matching email is not proof. Users can avoid " +
-  "requests by connecting the method themselves under Settings > Profile > Sign-in " +
-  "methods. Email verification: an address becomes verified when the user signs in " +
+  "requests by connecting the method themselves under Settings > Profile > " +
+  "Sign-in methods. Email verification: an address becomes verified when the user signs in " +
   "through their company identity provider and it asserts exactly that address. An " +
   "administrator who trusts their directory can mark addresses verified with " +
   "{{tool:auth.markEmailVerified}} (find unverified users with {{tool:auth.getUsers}}); " +

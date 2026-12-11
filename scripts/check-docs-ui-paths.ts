@@ -27,9 +27,11 @@ import { IA_LEVEL1, IA_SETTINGS } from "../core/common/src/ia.ts";
 import {
   collectRouteModel,
   extractMentions,
+  extractSourcePhrases,
   formatReport,
   validatePaths,
   validatePhrases,
+  validateSourcePhrases,
   type PathMention,
   type PhraseMention,
   type RouteModel,
@@ -106,7 +108,33 @@ async function main(): Promise<void> {
     labelSourceName,
     routeSourceName,
   });
+  // UI locations stated in source text (API descriptions, AI guidance,
+  // messages): the app tells readers where things are, so the same check runs.
+  const sourcePhrases: PhraseMention[] = [];
+  for (const pattern of ["core/*/src/**/*.{ts,tsx}", "plugins/*/src/**/*.{ts,tsx}"]) {
+    for await (const relative of new Glob(pattern).scan({ cwd: ROOT })) {
+      if (/\.test\.tsx?$|\/generated\//.test(relative)) continue;
+      sourcePhrases.push(
+        ...extractSourcePhrases({
+          file: relative,
+          text: await Bun.file(path.join(ROOT, relative)).text(),
+        }),
+      );
+    }
+  }
+  const sourceProblems = validateSourcePhrases({
+    mentions: sortMentions(sourcePhrases),
+    labels: model.breadcrumbs,
+  });
+  lines.push(
+    `UI locations in source text: ${sourcePhrases.length} found, ${sourceProblems.length} unknown.`,
+  );
+  for (const { mention } of sourceProblems) {
+    lines.push(`  ${mention.file}:${mention.line}  "${mention.raw}" is not a real settings trail`);
+  }
+
   const failed =
+    sourceProblems.length > 0 ||
     pathResult.problems.length > 0 ||
     pathResult.legacyHits.length > 0 ||
     (phraseProblems?.length ?? 0) > 0;

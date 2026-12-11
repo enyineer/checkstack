@@ -1,6 +1,8 @@
 import { describe, test, expect } from "bun:test";
 import {
   deriveOverallStatus,
+  hasBannerBlock,
+  rollupOverallStatus,
   overallStatusLabel,
   OverallStatusSummarySchema,
   type OverallStatus,
@@ -82,16 +84,48 @@ describe("deriveOverallStatus", () => {
     expect(result.label).toBe("All systems operational");
   });
 
-  test("worst-status-wins: major_outage beats everything", () => {
+  test("everything down is a major outage", () => {
     const result = deriveOverallStatus({
       blocks: [
-        systemHealthBlock(["operational", "degraded"]),
-        bannerBlock("partial_outage"),
-        groupBlock("major_outage", ["operational"]),
+        systemHealthBlock(["major_outage", "major_outage"]),
+        groupBlock("major_outage", ["major_outage"]),
       ],
     });
     expect(result.status).toBe("major_outage");
     expect(result.label).toBe("Major outage");
+  });
+
+  test("some systems down is a partial outage", () => {
+    const result = deriveOverallStatus({
+      blocks: [
+        systemHealthBlock(["operational", "degraded"]),
+        groupBlock("major_outage", ["operational"]),
+      ],
+    });
+    expect(result.status).toBe("partial_outage");
+    expect(result.label).toBe("Partial outage");
+  });
+
+  test("a banner widget is the page's verdict: the header never says something else", () => {
+    // The banner covers the customer-facing systems; another block shows a
+    // system that is down. The header follows the banner, so the page never
+    // shows two different overall verdicts.
+    const result = deriveOverallStatus({
+      blocks: [
+        bannerBlock("partial_outage"),
+        systemHealthBlock(["major_outage", "operational"]),
+      ],
+    });
+    expect(result.status).toBe("partial_outage");
+    expect(hasBannerBlock({ blocks: [bannerBlock("operational")] })).toBe(true);
+    expect(hasBannerBlock({ blocks: [systemHealthBlock(["operational"])] })).toBe(false);
+  });
+
+  test("the banner widget and the page header use the same rollup", () => {
+    const statuses = ["major_outage", "operational", "degraded"] as const;
+    expect(
+      deriveOverallStatus({ blocks: [systemHealthBlock([...statuses])] }).status,
+    ).toBe(rollupOverallStatus(statuses));
   });
 
   test("partial_outage beats degraded and maintenance", () => {
@@ -124,9 +158,9 @@ describe("deriveOverallStatus", () => {
 
   test("an active outage outranks a maintenance window", () => {
     const result = deriveOverallStatus({
-      blocks: [bannerBlock("maintenance"), bannerBlock("major_outage")],
+      blocks: [systemHealthBlock(["maintenance", "partial_outage"])],
     });
-    expect(result.status).toBe("major_outage");
+    expect(result.status).toBe("partial_outage");
   });
 
   test("unknown fallback for an empty page", () => {
