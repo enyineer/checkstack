@@ -145,12 +145,10 @@ A dashboard data source spec (`defineDashboardDataSourceSpec`) must declare `req
 `validateCapabilityRegistry({ capabilities })` returns every issue at once, each with a code, the capability id, a message and a fix: duplicate ids, missing title or description, unknown `requires`, cycles, a requirement on a higher level, a rule claimed by two capabilities and a public-safe capability requiring an unsafe one. Every rule must belong to exactly one capability.
 
 ```bash
-bun run check:capabilities               # fails on registry issues only
-bun run check:capabilities --report-only # print everything, always exit 0
-bun run check:capabilities --strict      # also fail on rules in no capability
+bun run check:capabilities
 ```
 
-Until every plugin declares capabilities the default mode warns about unclaimed rules without failing. The check is not in the CI workflows yet.
+The check fails on any registry issue, on a capability rule that no access rule defines, and on an access rule that belongs to no capability. It runs in CI (`pr-checks.yml`) and in `bun run check`.
 
 ## Personal state needs no capability
 

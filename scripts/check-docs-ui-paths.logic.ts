@@ -548,17 +548,15 @@ export function formatReport({
   phraseProblems,
   labelSourceName,
   routeSourceName,
-  strict,
 }: {
   pathResult: PathResult;
   phrases: PhraseMention[];
   phraseProblems: PhraseProblem[] | undefined;
   labelSourceName: string | undefined;
   routeSourceName: string;
-  strict: boolean;
 }): string[] {
   const lines: string[] = [];
-  const mark = strict ? "✗" : "!";
+  const mark = "✗";
   if (pathResult.problems.length > 0) {
     lines.push(
       `${mark} ${pathResult.problems.length} app path(s) in the docs match no route (${routeSourceName}):`,
@@ -597,8 +595,5 @@ export function formatReport({
       ? `UI location phrases: ${phrases.length} found, ${phraseProblems.length} unknown (${labelSourceName}).`
       : `UI location phrases: ${phrases.length} found, not validated (no label source).`,
   );
-  if (!strict && pathResult.problems.length + (phraseProblems?.length ?? 0) > 0) {
-    lines.push("Report-only mode: run with --strict to fail on unknown locations.");
-  }
   return lines;
 }

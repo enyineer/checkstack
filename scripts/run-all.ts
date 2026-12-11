@@ -42,7 +42,7 @@ const GROUPS = {
     "check:ai-surface",
     "check:plugin-pack",
     "check:story-coverage",
-    "check:docs-ui-paths --strict",
+    "check:docs-ui-paths",
   ],
 } as const;
 

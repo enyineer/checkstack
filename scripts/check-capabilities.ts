@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Capability guard (CI, not wired into workflows yet).
+ * Capability guard (CI: `pr-checks.yml` and `bun run check`).
  *
  * Loads every `*-common` package's exported capabilities
  * (`core/*-common/src/capabilities.ts`, `plugins/*-common/src/capabilities.ts`)
@@ -13,17 +13,13 @@
  *   2. Capability rules that no exported access rule defines.
  *   3. Rules that belong to NO capability.
  *
- * Modes (until wave 2 gives every plugin capabilities):
- *   - default:       fails (exit 1) on 1 and 2 only. Unclaimed rules (3) are
- *                    printed as a warning and do not fail.
- *   - --report-only: prints everything and always exits 0.
- *   - --strict:      also fails on unclaimed rules (the end state; switch CI to
- *                    this once every rule belongs to a capability).
+ * Every finding fails (exit 1); there is no report-only or lenient mode.
  *
- * Run: `bun run check:capabilities [--report-only | --strict]`.
+ * Run: `bun run check:capabilities`.
  * Docs: docs/src/content/docs/developer-guide/backend/capabilities.md
  */
 import { Glob } from "bun";
+import { extractErrorMessage } from "../core/common/src/error-utils.ts";
 import { validateGuestPresets } from "../core/auth-common/src/guest-presets.ts";
 import {
   auditCapabilities,
@@ -60,17 +56,13 @@ async function loadModules({
     try {
       modules.push((await import(`../${file}`)) as LoadedModule);
     } catch (error) {
-      errors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
+      errors.push(`${file}: ${extractErrorMessage(error).split("\n")[0]}`);
     }
   }
   return modules;
 }
 
 async function main(): Promise<void> {
-  const args = new Set(process.argv.slice(2));
-  const reportOnly = args.has("--report-only");
-  const strict = args.has("--strict");
-
   const importErrors: string[] = [];
   const capabilityModules = await loadModules({
     globs: CAPABILITY_GLOBS,
@@ -100,14 +92,9 @@ async function main(): Promise<void> {
     }
     process.exit(1);
   }
-  const code = exitCodeFor({ audit, strict, reportOnly });
-  const hasFindings =
-    audit.registryIssues.length > 0 ||
-    audit.unknownRules.length > 0 ||
-    audit.unclaimedRules.length > 0;
-
-  if (hasFindings) {
-    (code === 0 ? console.log : console.error)(formatAudit({ audit }));
+  const code = exitCodeFor({ audit });
+  if (code !== 0) {
+    console.error(formatAudit({ audit }));
   } else {
     console.log(
       `Capabilities are consistent (${audit.capabilityCount} capabilities, ${audit.ruleCount} rules).`,

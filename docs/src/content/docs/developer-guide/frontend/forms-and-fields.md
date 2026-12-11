@@ -339,7 +339,7 @@ export const sloSpec = toGitOpsSpec({
 
 ## Guards
 
-`bun run check:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
+`bun run test:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
 
 | Guard | Fails when |
 | --- | --- |

@@ -48,29 +48,26 @@ describe("collectors", () => {
 describe("auditCapabilities and exit codes", () => {
   const capabilities = Object.values(caps);
 
-  test("clean audit exits 0 in every mode", () => {
+  test("clean audit exits 0", () => {
     const audit = auditCapabilities({
       capabilities,
       ruleIds: ["w.widget.read", "w.widget.manage"],
     });
     expect(audit.unclaimedRules).toEqual([]);
-    for (const mode of [{}, { strict: true }, { reportOnly: true }]) {
-      expect(exitCodeFor({ audit, strict: false, reportOnly: false, ...mode })).toBe(0);
-    }
+    expect(exitCodeFor({ audit })).toBe(0);
   });
 
-  test("unclaimed rules fail only in strict mode", () => {
+  test("unclaimed rules fail", () => {
     const audit = auditCapabilities({
       capabilities,
       ruleIds: ["w.widget.read", "w.widget.manage", "w.gadget.read"],
     });
     expect(audit.unclaimedRules).toEqual(["w.gadget.read"]);
-    expect(exitCodeFor({ audit, strict: false, reportOnly: false })).toBe(0);
-    expect(exitCodeFor({ audit, strict: true, reportOnly: false })).toBe(1);
+    expect(exitCodeFor({ audit })).toBe(1);
     expect(formatAudit({ audit })).toContain("w.gadget.read");
   });
 
-  test("registry issues and unknown rules fail by default, never in report-only", () => {
+  test("registry issues and unknown rules fail", () => {
     const broken = defineCapabilities(
       { pluginId: "b", title: "B" },
       { x: { title: "", description: "d", level: "view", rules: [read] } },
@@ -81,7 +78,6 @@ describe("auditCapabilities and exit codes", () => {
     });
     expect(audit.registryIssues.map((i) => i.code)).toEqual(["missing-title"]);
     expect(audit.unknownRules).toEqual(["w.widget.read"]);
-    expect(exitCodeFor({ audit, strict: false, reportOnly: false })).toBe(1);
-    expect(exitCodeFor({ audit, strict: false, reportOnly: true })).toBe(0);
+    expect(exitCodeFor({ audit })).toBe(1);
   });
 });

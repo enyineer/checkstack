@@ -132,24 +132,15 @@ export function auditCapabilities({
 }
 
 /**
- * Exit code policy. Default: only registry issues (and capability rules that do
- * not exist) fail; rules that belong to no capability are reported but allowed
- * until every plugin declares capabilities (wave 2). `strict` also fails on
- * unclaimed rules; `reportOnly` never fails.
+ * Exit code policy: any finding fails. Registry issues, capability rules that
+ * do not exist, and rules that belong to no capability are all errors.
  */
-export function exitCodeFor({
-  audit,
-  strict,
-  reportOnly,
-}: {
-  audit: CapabilityAudit;
-  strict: boolean;
-  reportOnly: boolean;
-}): 0 | 1 {
-  if (reportOnly) return 0;
-  if (audit.registryIssues.length > 0 || audit.unknownRules.length > 0) return 1;
-  if (strict && audit.unclaimedRules.length > 0) return 1;
-  return 0;
+export function exitCodeFor({ audit }: { audit: CapabilityAudit }): 0 | 1 {
+  return audit.registryIssues.length > 0 ||
+    audit.unknownRules.length > 0 ||
+    audit.unclaimedRules.length > 0
+    ? 1
+    : 0;
 }
 
 export function formatAudit({ audit }: { audit: CapabilityAudit }): string {

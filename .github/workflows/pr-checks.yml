@@ -184,6 +184,25 @@ jobs:
         if: success() || failure()
         run: bun run generate:export-snapshots:check 2>&1 | tee -a "$OUT"
 
+      # Every backend's schema.ts is in step with its drizzle migrations: running
+      # each package's generator must find nothing to do
+      # (.claude/rules/migrations.md). Fix: `bun run migrate:generate`.
+      - name: Migrations are in step with every schema
+        if: success() || failure()
+        run: bun run check:migrations 2>&1 | tee -a "$OUT"
+
+      # Every capability is valid and every access rule belongs to exactly one
+      # capability (developer-guide/backend/capabilities).
+      - name: Capabilities cover every access rule
+        if: success() || failure()
+        run: bun run check:capabilities 2>&1 | tee -a "$OUT"
+
+      # Every procedure input is bounded (string/array max sizes). Production
+      # boot relies on this guard instead of re-auditing every contract.
+      - name: Procedure inputs are bounded
+        if: success() || failure()
+        run: bun run check:input-bounds 2>&1 | tee -a "$OUT"
+
       # RLAC drift guard (.claude/rules/rlac.md): a management route gated on a
       # team-scopable `manage` rule declares a matching `manageCapability`.
       - name: Manage-capability gating matches the backend contract
@@ -252,7 +271,7 @@ jobs:
       # App URL paths named in the docs match a real route.
       - name: Docs name real app locations
         if: success() || failure()
-        run: bun run check:docs-ui-paths --strict 2>&1 | tee -a "$OUT"
+        run: bun run check:docs-ui-paths 2>&1 | tee -a "$OUT"
 
       - name: Upload output
         if: always()
