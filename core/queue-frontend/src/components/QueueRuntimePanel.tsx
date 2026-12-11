@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -43,13 +44,15 @@ const PAGE_SIZE = 25;
 const formatRelative = (date?: Date) =>
   date ? formatRelativeTime(date) : "—";
 
-const formatDuration = (start?: Date, end?: Date) => {
+/** Elapsed job time in the shared compact style ("450ms", "12.3s", "2m 30s"). */
+const jobElapsed = (start?: Date, end?: Date) => {
   if (!start) return "—";
   const finish = end ?? new Date();
-  const ms = finish.getTime() - start.getTime();
-  if (ms < 1000) return `${ms}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${Math.round(ms / 60_000)}m`;
+  return formatDuration({
+    ms: finish.getTime() - start.getTime(),
+    style: "compact",
+    fractional: true,
+  });
 };
 
 const truncateMiddle = (s: string, head = 8, tail = 6) => {
@@ -191,7 +194,7 @@ const JobsTableBody = ({
             header: "Running for",
             sortValue: (job) =>
               job.startedAt ? Date.now() - job.startedAt.getTime() : null,
-            cell: (job) => formatDuration(job.startedAt),
+            cell: (job) => jobElapsed(job.startedAt),
           } satisfies DataTableColumn<JobSummaryDto>,
         ]
       : []),
@@ -214,7 +217,7 @@ const JobsTableBody = ({
               job.startedAt && job.finishedAt
                 ? job.finishedAt.getTime() - job.startedAt.getTime()
                 : null,
-            cell: (job) => formatDuration(job.startedAt, job.finishedAt),
+            cell: (job) => jobElapsed(job.startedAt, job.finishedAt),
           } satisfies DataTableColumn<JobSummaryDto>,
         ]
       : []),
@@ -310,7 +313,7 @@ const JobsTableBody = ({
                   </span>
                 )}
                 {state === "active" && (
-                  <span>Running {formatDuration(job.startedAt)}</span>
+                  <span>Running {jobElapsed(job.startedAt)}</span>
                 )}
                 {showFinished && (
                   <span title={job.finishedAt?.toString()}>
@@ -319,7 +322,7 @@ const JobsTableBody = ({
                 )}
                 {showFinished && (
                   <span>
-                    Took {formatDuration(job.startedAt, job.finishedAt)}
+                    Took {jobElapsed(job.startedAt, job.finishedAt)}
                   </span>
                 )}
               </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import {
   usePluginClient,
@@ -30,7 +30,6 @@ import {
   healthCheckSystemControl,
   selectedSystemId,
 } from "../components/healthCheckFacets";
-import { FirstCheckWizard } from "../components/FirstCheckWizard";
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
 import {
   Button,
@@ -43,8 +42,15 @@ import {
   QueryBoundary,
   type QueryBoundaryQuery,
 } from "@checkstack/ui";
-import { Plus, ExternalLink, Sparkles } from "lucide-react";
-import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { Plus, ExternalLink } from "lucide-react";
+import {
+  APP_DOC_SLUGS,
+  SYSTEM_FILTER_ALIAS_PARAM,
+  docsPath,
+  readSystemFilter,
+  resolveRoute,
+  writeSystemFilter,
+} from "@checkstack/common";
 import {
   countFailingChecks,
   healthCheckTabFromSearch,
@@ -285,13 +291,16 @@ const HealthChecksPageContent = ({
 
   // `?systemId=<id>` is an alias of the canonical `?system=<id>` facet: move it
   // onto the facet so the filter chip shows and can be removed.
+  // eslint-disable-next-line checkstack/no-state-seed-in-effect -- a one-shot URL alias rewrite (returns early once the alias is gone), not form state; nothing the user edits is reset.
   useEffect(() => {
-    const alias = searchParams.get("systemId");
-    if (alias === null) return;
-    const next = new URLSearchParams(searchParams);
-    next.delete("systemId");
-    if (!next.has("system")) next.set("system", alias);
-    setSearchParams(next, { replace: true });
+    if (!searchParams.has(SYSTEM_FILTER_ALIAS_PARAM)) return;
+    setSearchParams(
+      writeSystemFilter({
+        searchParams,
+        systemId: readSystemFilter({ searchParams }),
+      }),
+      { replace: true },
+    );
   }, [searchParams, setSearchParams]);
 
   // Handle ?action=create URL parameter (from command palette)
@@ -408,10 +417,6 @@ const HealthChecksPageContent = ({
     if (confirmed) deleteMutation.mutate({ id });
   };
 
-  // The quick start: a type, its essential fields and an optional system,
-  // then the full editor (or create and start right away).
-  const [isWizardOpen, setIsWizardOpen] = useState(false);
-
   const pausedIds = useMemo(
     () => new Set(configurations.filter((c) => c.paused).map((c) => c.id)),
     [configurations],
@@ -429,17 +434,6 @@ const HealthChecksPageContent = ({
           <FollowButton everything alertType={healthStatusAlertType} />
           {tab === "checks" && (
           <>
-            {canManage && (
-              // The shorter path, kept quiet next to the one primary
-              // "Create check" so the two do not read as duplicates.
-              <Button
-                variant="ghost"
-                onClick={() => setIsWizardOpen(true)}
-                title="The shorter way: pick what to check and the essentials, then open the editor or create and start it"
-              >
-                <Sparkles className="mr-2 h-4 w-4" /> Quick start
-              </Button>
-            )}
             {canManage && (
               <Tip
                 plugin={healthcheckPluginMetadata}
@@ -518,17 +512,12 @@ const HealthChecksPageContent = ({
         empty={
         <ListEmptyState
           resource="health checks"
-          description="Create your first check with the quick start: pick what to check and fill in only the essentials. Then fine-tune it in the editor, or pick a system and create and start it right away."
+          description="Create your first check: pick what to check from the featured types, fill in the essentials, then save it or pick a system and start it right away."
           actions={
             canManage ? (
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setIsWizardOpen(true)}>
-                  <Sparkles className="mr-2 h-4 w-4" /> Create your first check
-                </Button>
-                <Button variant="ghost" onClick={handleCreate}>
-                  Open the full editor
-                </Button>
-              </div>
+              <Button onClick={handleCreate}>
+                <Plus className="mr-2 h-4 w-4" /> Create your first check
+              </Button>
             ) : undefined
           }
         />
@@ -573,7 +562,6 @@ const HealthChecksPageContent = ({
       </QueryBoundary>
       </TabPanel>
 
-      <FirstCheckWizard open={isWizardOpen} onOpenChange={setIsWizardOpen} />
     </PageLayout>
   );
 };

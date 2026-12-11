@@ -23,14 +23,15 @@ const exposable = procedures.filter(
 );
 
 /** Hand-authored tools (registered by the backend plugin) that cover a procedure. */
-const COVERED_BY: Record<string, string> = {};
+const COVERED_BY: Record<string, string> = {
+  createStatusPage: "statuspage.propose",
+  updateStatusPage: "statuspage.propose",
+};
 
 /** Representative effect expectations. */
 const EFFECTS: Record<string, string> = {
   "listStatusPages": "read",
   "getStatusPage": "read",
-  "createStatusPage": "mutate",
-  "updateStatusPage": "mutate",
   "publishStatusPage": "mutate",
   "unpublishStatusPage": "mutate",
   "deleteStatusPage": "destructive",

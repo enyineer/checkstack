@@ -6,9 +6,10 @@ import {
   HEALTHCHECK_SIGNAL_SOURCE_ID,
   type HealthcheckSignalStatuses,
   type SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
-import type {
-  TriageIssueDraft,
-  TriageSeverity,
+import {
+  defineTriageIssueKind,
+  type TriageIssueDraft,
+  type TriageSeverity,
 } from "@checkstack/triage-common";
 import type {
   TriageChangeNotifier,
@@ -19,6 +20,15 @@ import {
   parseCheckDedupeKey,
   type FailingSinceReader,
 } from "./failing-since";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const CHECK_TRIAGE_KIND = defineTriageIssueKind({
+  id: "check",
+  label: "Check",
+  reason: "Failing check",
+});
 
 /**
  * The slice of `HealthCheckService` the source needs: the candidate set for
@@ -85,7 +95,7 @@ export function deriveHealthcheckTriageDrafts({
       });
       const base = {
         systemId,
-        kind: "check" as const,
+        kind: CHECK_TRIAGE_KIND.id,
         title: check.configurationName,
         href,
         accessRule: linkRule,
@@ -162,7 +172,7 @@ export function createHealthcheckTriageSource({
   return {
     sourceId: HEALTHCHECK_SIGNAL_SOURCE_ID,
     title: "Health checks",
-    kind: "check",
+    kind: CHECK_TRIAGE_KIND,
     accessRule: healthCheckAccess.status,
     // Status is system-attached data with no grants of its own: a caller
     // without the global status rule is gated on READ access to the system

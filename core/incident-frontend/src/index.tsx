@@ -15,6 +15,7 @@ import {
   SystemStateBadgesSlot,
 } from "@checkstack/catalog-common";
 import { incidentSystemHubExtensions } from "./system-hub";
+import { incidentsIndexGate } from "./gates";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
 import { incidentMention } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
@@ -43,12 +44,7 @@ export default createFrontendPlugin({
         import("./pages/IncidentsPage").then((m) => ({
           default: m.IncidentsPage,
         })),
-      gate: {
-        any: [
-          { procedure: incidentContract.getIncident },
-          { procedure: incidentContract.getBulkIncidentsForSystems },
-        ],
-      },
+      gate: incidentsIndexGate,
     },
     {
       route: incidentRoutes.routes.detail,

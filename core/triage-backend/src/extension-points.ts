@@ -6,7 +6,7 @@ import type {
 import type {
   TriageGroup,
   TriageIssueDraft,
-  TriageIssueKind,
+  TriageIssueKindDefinition,
   TriageScope,
   WallLinkScope,
   WallLinkView,
@@ -36,8 +36,12 @@ export interface TriageIssueSource {
    * Defaults to a readable form of `sourceId`.
    */
   title?: string;
-  /** Default kind for drafts that do not set their own. */
-  kind: TriageIssueKind;
+  /**
+   * The kind this source reports (from `defineTriageIssueKind`): its words and
+   * how it interacts with other kinds on a system (`demotes`, `absorbs`).
+   * Drafts that do not set their own kind get this one.
+   */
+  kind: TriageIssueKindDefinition;
   /**
    * Global read rule of the source. Holders (and service principals) see every
    * system the source reports; others only what their team grants allow.

@@ -68,4 +68,40 @@ describe("display", () => {
     expect(formatDuration({ ms: 500 })).toBe("500 milliseconds");
     expect(formatDuration({ ms: 0 })).toBe("0 seconds");
   });
+
+  it("writes the compact style for tables and badges", () => {
+    const compact = (ms: number) => formatDuration({ ms, style: "compact" });
+    expect(compact(7_500_000)).toBe("2h 5m");
+    expect(compact(90_000)).toBe("1m 30s");
+    expect(compact(30_000)).toBe("30s");
+    expect(compact(500)).toBe("500ms");
+    expect(compact(0)).toBe("0s");
+    expect(compact(-90_000)).toBe("-1m 30s");
+    expect(compact(Number.NaN)).toBe("");
+    expect(compact(93_784_000)).toBe("1d 2h");
+  });
+
+  it("drops units below `smallest`", () => {
+    expect(formatDuration({ ms: 45_000, style: "compact", smallest: "min" })).toBe("<1m");
+    expect(formatDuration({ ms: 45_000, smallest: "min" })).toBe("under 1 minute");
+    expect(formatDuration({ ms: 0, style: "compact", smallest: "min" })).toBe("0m");
+    expect(formatDuration({ ms: 5_430_000, style: "compact", smallest: "min" })).toBe("1h 30m");
+    expect(formatDuration({ ms: 5_400_000, smallest: "min" })).toBe("1 h 30 min");
+    expect(formatDuration({ ms: 3_630_000, smallest: "min" })).toBe("1 hour");
+  });
+
+  it("limits the parts", () => {
+    expect(formatDuration({ ms: 5_400_000, style: "compact", maxParts: 1 })).toBe("1h");
+    expect(formatDuration({ ms: 5_400_000, maxParts: 1 })).toBe("1 hour");
+  });
+
+  it("shows measured durations with sub-second precision", () => {
+    const measured = (ms: number) =>
+      formatDuration({ ms, style: "compact", fractional: true });
+    expect(measured(312.4)).toBe("312ms");
+    expect(measured(1_449)).toBe("1.4s");
+    expect(measured(59_999)).toBe("59.9s");
+    expect(measured(90_000)).toBe("1m 30s");
+    expect(formatDuration({ ms: 1_449, fractional: true })).toBe("1.4 s");
+  });
 });

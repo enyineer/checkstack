@@ -12,6 +12,7 @@
 export * from "./token/source-token-kit";
 export * from "./auth/ingest-authenticator";
 export * from "./http/body";
+export * from "./http/respond";
 export * from "./rate-limit/rate-limit";
 export * from "./buffer/ingest-buffer";
 export * from "./flush/flush-loop";

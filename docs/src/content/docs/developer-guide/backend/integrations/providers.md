@@ -346,3 +346,7 @@ The Jira plugin is a complete provider with connection migrations, a connection 
 - [`integration-jira-backend/src/provider.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/provider.ts): the provider and `getConnectionOptions`
 - [`integration-jira-backend/src/automations.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/automations.ts): actions that read the connection with `getConnectionForProvider`
 - [`integration-jira-backend/src/jira-client.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/jira-client.ts): the API client the resolvers use
+
+## AI agents
+
+Agents create connections with `integration.createConnection` after reading `integration.listProviders`, which serves each provider's `connectionSchema`. The guidance section `integration.connections` ("Connecting services") lives in ai-backend's platform guidance (`core/ai-backend/src/platform-guidance.ts`) because integration-backend sits below ai-backend. It tells the agent to pick the provider from the live list, reuse a working connection instead of creating a duplicate, test with `integration.testProviderConnection` before saving, and ask the operator to type passwords and API tokens into the connection form themselves.

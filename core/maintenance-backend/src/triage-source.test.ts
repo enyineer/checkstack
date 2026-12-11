@@ -53,7 +53,7 @@ describe("deriveMaintenanceTriageDrafts", () => {
         getActiveMaintenancesBySystem: async () => ({ s: [maintenance({})] }),
       },
     });
-    expect(source.kind).toBe("maintenance");
+    expect(source.kind.id).toBe("maintenance");
     expect(await source.readAll()).toHaveLength(1);
   });
 });

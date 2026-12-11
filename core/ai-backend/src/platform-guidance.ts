@@ -80,9 +80,50 @@ export const USAGE_REPORTING_GUIDANCE: AiGuidanceSection = {
   tools: ["usage-reporting.previewReport"],
 };
 
+/**
+ * Integration providers and connections. integration-backend sits below
+ * ai-backend (ai-backend uses it for its own model providers), so ai-backend
+ * contributes this section for it.
+ */
+export const INTEGRATIONS_GUIDANCE: AiGuidanceSection = {
+  id: "integration.connections",
+  title: "Connecting services",
+  body:
+    "An integration connection holds the site-wide credentials for one external " +
+    "service (Jira, Teams, a webhook endpoint and so on); automations and " +
+    "notifications use it by connectionId. To add one, discover, test, then " +
+    "create. 1) {{tool:integration.listProviders}} lists the providers this " +
+    "instance has. Use a provider whose hasConnectionSchema is true; its " +
+    "connectionSchema is the config as JSON Schema and documentation explains " +
+    "the setup on the provider side. Check what already exists with " +
+    "{{tool:integration.listConnections}} for that provider and reuse a " +
+    "working connection rather than creating a duplicate. 2) Try the config " +
+    "with {{tool:integration.testProviderConnection}} (nothing is saved) and fix " +
+    "it until it passes. 3) Create it with {{tool:integration.createConnection}} " +
+    "(providerId, a name people recognise, config); the config is validated " +
+    "against the provider schema and every field issue comes back with its " +
+    "path. Credentials are never returned: reads show a redacted configPreview. " +
+    "Ask the operator to type passwords and API tokens into the connection form " +
+    "themselves rather than pasting them into chat. To check a saved connection " +
+    "use {{tool:integration.testConnection}}; to change it use " +
+    "{{tool:integration.updateConnection}} (an omitted secret field keeps its " +
+    "stored value). For a field with dynamic choices (a Jira project or issue " +
+    "type), resolve the valid values with " +
+    "{{tool:integration.resolveConnectionOptions}} instead of guessing. To find " +
+    "the connectionId an automation action needs, use " +
+    "{{tool:integration.listConnectionSummaries}}. " +
+    "{{tool:integration.deleteConnection}} breaks every automation that uses the " +
+    "connection, so confirm with the operator first.",
+  tools: [
+    "integration.createConnection",
+    "integration.listProviders",
+  ],
+};
+
 export const PLATFORM_GUIDANCE_SECTIONS: readonly AiGuidanceSection[] = [
   SETTINGS_GUIDANCE,
   SECRETS_GUIDANCE,
   USAGE_REPORTING_GUIDANCE,
+  INTEGRATIONS_GUIDANCE,
   EXTENDING_GUIDANCE,
 ];

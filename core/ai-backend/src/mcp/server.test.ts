@@ -433,7 +433,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     const { json } = await rpc({ handler, method: "initialize" });
     const text: string = json.result.instructions;
     expect(text).toContain("## Task guides");
-    expect(text).toContain("`incident.guide`: Incident guide");
+    expect(text).toContain("- incident.guide: Incident guide");
     expect(text).toContain("ai_getGuidance");
     expect(text).not.toContain("Use incident tools.");
   });
@@ -992,7 +992,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         extraTools: [readTool("ai_findTools", "incident.incident.read")],
       });
       const init = await rpc({ handler, method: "initialize" });
-      expect(init.json.result.instructions).toContain("`platform.working-rules`");
+      expect(init.json.result.instructions).toContain("- platform.working-rules:");
       const { json } = await rpc({
         handler,
         method: "tools/call",

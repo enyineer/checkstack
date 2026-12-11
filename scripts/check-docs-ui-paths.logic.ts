@@ -74,6 +74,12 @@ export interface PathMention {
   /** The path as written (without query / hash). */
   path: string;
   raw: string;
+  /**
+   * The sentence around the path says it redirects ("old links redirect",
+   * "`/a` redirects to `/b`"): a legacy path there documents the redirect on
+   * purpose and is valid. Anywhere else a legacy path is a stale link.
+   */
+  documentsRedirect?: boolean;
 }
 
 export interface PhraseMention {
@@ -93,6 +99,15 @@ const APP_URL =
  */
 const BOLD_PHRASE = /\*\*([^*\n]{1,200})\*\*/g;
 const PHRASE_SEPARATOR = /\s(?:->|>|→|›)\s/;
+
+/** The text of the line holding `index`. */
+function lineTextAt({ text, index }: { text: string; index: number }): string {
+  const start = text.lastIndexOf("\n", index - 1) + 1;
+  const end = text.indexOf("\n", index);
+  return text.slice(start, end === -1 ? undefined : end);
+}
+
+const REDIRECT_WORDING = /\bredirect/i;
 
 function lineOf({ text, index }: { text: string; index: number }): number {
   let line = 1;
@@ -134,6 +149,7 @@ export function extractMentions({
       line: lineOf({ text: scanned, index: match.index }),
       path: normalizePath(raw),
       raw,
+      documentsRedirect: REDIRECT_WORDING.test(lineTextAt({ text: scanned, index: match.index })),
     });
   }
   for (const match of scanned.matchAll(APP_URL)) {
@@ -144,6 +160,7 @@ export function extractMentions({
       line: lineOf({ text: scanned, index: match.index }),
       path: normalizePath(raw),
       raw: match[0],
+      documentsRedirect: REDIRECT_WORDING.test(lineTextAt({ text: scanned, index: match.index })),
     });
   }
   for (const match of scanned.matchAll(BOLD_PHRASE)) {
@@ -237,8 +254,14 @@ export interface LegacyHit {
 export interface PathResult {
   checked: number;
   problems: PathProblem[];
-  /** Mentions of an old URL that still redirects (valid, but worth updating). */
+  /**
+   * Mentions of an old URL used as a link (a failure: point at the canonical
+   * URL). A mention in a sentence that documents the redirect is counted in
+   * `documentedRedirects` instead.
+   */
   legacyHits: LegacyHit[];
+  /** Old URLs named on purpose, in a sentence that says they redirect. */
+  documentedRedirects: number;
 }
 
 export function validatePaths({
@@ -253,6 +276,7 @@ export function validatePaths({
   const mounts = appMounts({ patterns, legacy });
   const problems: PathProblem[] = [];
   const legacyHits: LegacyHit[] = [];
+  let documentedRedirects = 0;
   let checked = 0;
   for (const mention of mentions) {
     const segments = splitSegments(mention.path);
@@ -269,7 +293,8 @@ export function validatePaths({
       pathMatchesPattern({ path: mention.path, pattern: candidate.path }),
     );
     if (entry) {
-      legacyHits.push({ mention, entry });
+      if (mention.documentsRedirect) documentedRedirects++;
+      else legacyHits.push({ mention, entry });
       continue;
     }
     const suggestions = patterns
@@ -279,7 +304,7 @@ export function validatePaths({
       .slice(0, 8);
     problems.push({ mention, suggestions });
   }
-  return { checked, problems, legacyHits };
+  return { checked, problems, legacyHits, documentedRedirects };
 }
 
 export interface PhraseProblem {
@@ -580,7 +605,7 @@ export function formatReport({
   }
   if (pathResult.legacyHits.length > 0) {
     lines.push(
-      `i ${pathResult.legacyHits.length} app path(s) in the docs are legacy URLs that still redirect (valid, update when convenient):`,
+      `${mark} ${pathResult.legacyHits.length} app path(s) in the docs are legacy URLs (link the canonical URL; name an old URL only in a sentence that says it redirects):`,
     );
     for (const { mention, entry } of pathResult.legacyHits) {
       lines.push(
@@ -590,7 +615,7 @@ export function formatReport({
     lines.push("");
   }
   lines.push(
-    `App paths: ${pathResult.checked} checked against ${routeSourceName}, ${pathResult.problems.length} unknown, ${pathResult.legacyHits.length} legacy.`,
+    `App paths: ${pathResult.checked} checked against ${routeSourceName}, ${pathResult.problems.length} unknown, ${pathResult.legacyHits.length} legacy, ${pathResult.documentedRedirects} documented redirect(s).`,
     phraseProblems
       ? `UI location phrases: ${phrases.length} found, ${phraseProblems.length} unknown (${labelSourceName}).`
       : `UI location phrases: ${phrases.length} found, not validated (no label source).`,

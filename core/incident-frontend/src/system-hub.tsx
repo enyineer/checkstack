@@ -4,7 +4,7 @@ import {
   extensionScope,
   useApi,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import {
   SystemActionsSlot,
   SystemOverviewCardsSlot,
@@ -14,7 +14,12 @@ import {
   type SystemSituation,
   type System,
 } from "@checkstack/catalog-common";
-import { pluginMetadata, incidentAccess, incidentRoutes } from "@checkstack/incident-common";
+import {
+  pluginMetadata,
+  incidentContract,
+  incidentRoutes,
+} from "@checkstack/incident-common";
+import { incidentsIndexGate } from "./gates";
 import { IncidentApi } from "./api";
 import {
   incidentsTabState,
@@ -105,9 +110,9 @@ export const incidentSystemHubExtensions = [
         default: m.SystemIncidentsTab,
       })),
     globalLink: ({ systemId }) => ({
-      href: `${resolveRoute(incidentRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
+      href: systemFilterHref({ route: incidentRoutes.routes.overview, systemId }),
       label: "All incidents",
-      accessRule: incidentAccess.incident.read,
+      gate: incidentsIndexGate,
     }),
   }),
   ext.slot(SystemOverviewCardsSlot, {
@@ -120,7 +125,7 @@ export const incidentSystemHubExtensions = [
       tabId: SystemTabIds.incidents,
       order: 30,
       width: "half",
-      readAccess: incidentAccess.incident.read,
+      readGate: { procedure: incidentContract.getIncidentsForSystem },
     },
   }),
   ext.metadata(SystemActionsSlot, {

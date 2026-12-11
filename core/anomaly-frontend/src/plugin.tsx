@@ -20,7 +20,6 @@ import {
   followDetails,
 } from "@checkstack/notification-frontend";
 import {
-  anomalyAccess,
   pluginMetadata,
   anomalyRoutes,
   anomalyAlertType,
@@ -29,6 +28,7 @@ import {
 import { SystemAnomalyBadge } from "./components/SystemAnomalyBadge";
 import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomalyDataFiller";
 import { anomalySystemHubExtensions } from "./system-hub";
+import { anomaliesIndexGate } from "./gates";
 import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
 import { RelativeChangeField } from "./components/RelativeChangeField";
@@ -48,7 +48,7 @@ export const plugin = createFrontendPlugin({
         })),
       // The feed read is a default rule (not team-scoped); the Rules tab is
       // additionally gated per health check by its own procedure.
-      gate: { anyRule: [anomalyAccess.feed.read] },
+      gate: anomaliesIndexGate,
     },
   ],
   tour: { contribution: anomalyTourContribution },

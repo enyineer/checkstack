@@ -47,7 +47,7 @@ export default createFrontendPlugin({
         id: "assistant",
         label: "Assistant",
         shortcut: "mod+j",
-        accessRule: aiAccess.chatUse,
+        gate: { anyRule: [aiAccess.chatUse] },
       },
       load: () =>
         import("./components/AssistantPanel").then((m) => ({

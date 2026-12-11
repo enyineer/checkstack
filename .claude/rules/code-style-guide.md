@@ -40,4 +40,4 @@ calls for queries in the same plugin. For mutations that affect a
 via `useInitOnceForKey`) MUST set `gcTime: 0` on the loader query —
 otherwise stale-while-revalidate races the one-shot init and reopened
 editors show pre-mutation data. Full rationale: see
-`docs/src/content/docs/frontend/query-invalidation.md`.
+`docs/src/content/docs/developer-guide/frontend/query-invalidation.md`.

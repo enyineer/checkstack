@@ -24,6 +24,7 @@
 import { eq } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 
+import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import * as schema from "../schema";
 import {
   CLEAR_SYSTEM_ACTION,
@@ -256,9 +257,21 @@ export async function runDefinitionUpgradeMigration({
   for (const row of rows) {
     const outcome = applyDefinitionUpgrades(row.definition, upgrades);
     if (outcome.applied.length === 0) continue;
+    // The column holds an AutomationDefinition: write the upgraded JSON only
+    // once it validates. A row that still fails stays as it was (it already
+    // failed to load before the upgrade), so nothing is lost.
+    const upgraded = AutomationDefinitionSchema.safeParse(outcome.definition);
+    if (!upgraded.success) {
+      logger.info(
+        `definition upgrade skipped on automation ${row.id} (${row.name}): the upgraded definition does not validate (${upgraded.error.issues
+          .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+          .join("; ")})`,
+      );
+      continue;
+    }
     await db
       .update(schema.automations)
-      .set({ definition: outcome.definition, updatedAt: new Date() })
+      .set({ definition: upgraded.data, updatedAt: new Date() })
       .where(eq(schema.automations.id, row.id));
     migrated += 1;
     for (const entry of outcome.applied) {

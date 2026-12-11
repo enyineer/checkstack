@@ -79,7 +79,7 @@ export function useSystemHubTabs({
             <HubStateProbe
               key={`${systemKey}:tab:${extension.id}`}
               reportKey={keyOf("tab", metadata.id)}
-              readAccess={metadata.readAccess}
+              readGate={metadata.readGate}
               useState={metadata.useTabState}
               input={input}
               onReport={report}
@@ -91,7 +91,7 @@ export function useSystemHubTabs({
             <HubStateProbe
               key={`${systemKey}:section:${extension.id}`}
               reportKey={keyOf("section", extension.id)}
-              readAccess={extension.metadata.readAccess}
+              readGate={extension.metadata.readGate}
               useState={extension.metadata.useSectionState}
               input={input}
               onReport={report}

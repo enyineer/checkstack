@@ -19,13 +19,15 @@ function recordingSink(): NotificationAudienceSink & { events: NotificationAudie
   const events: NotificationAudienceEvent[] = [];
   return {
     events,
+    resourceType: "catalog.system",
     deliver: async (event) => {
       events.push(event);
     },
-  } as NotificationAudienceSink & { events: NotificationAudienceEvent[] };
+  };
 }
 
-const event = { title: "Down" } as unknown as NotificationAudienceEvent;
+const event = { title: "Down", body: "", importance: "info" as const, sourcePluginId: "x" };
+const affected = { about: [] };
 
 describe("deliverToAudienceSinksOnce", () => {
   it("a retried dispatch with the same idempotency key reaches no sink twice, on any pod", async () => {
@@ -35,6 +37,7 @@ describe("deliverToAudienceSinksOnce", () => {
     const podA = await deliverToAudienceSinksOnce({
       sinks: [sink],
       event,
+      affected,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -42,6 +45,7 @@ describe("deliverToAudienceSinksOnce", () => {
     const podB = await deliverToAudienceSinksOnce({
       sinks: [sink],
       event,
+      affected,
       idempotencyKey: "evt-1",
       claims,
       logger,
@@ -55,7 +59,7 @@ describe("deliverToAudienceSinksOnce", () => {
     const sink = recordingSink();
     const logger = createMockLogger();
     for (const idempotencyKey of ["a", "b", undefined, undefined]) {
-      await deliverToAudienceSinksOnce({ sinks: [sink], event, idempotencyKey, claims, logger });
+      await deliverToAudienceSinksOnce({ sinks: [sink], event, affected, idempotencyKey, claims, logger });
     }
     expect(sink.events).toHaveLength(4);
   });
@@ -65,6 +69,7 @@ describe("deliverToAudienceSinksOnce", () => {
     const result = await deliverToAudienceSinksOnce({
       sinks: [sink],
       event,
+      affected,
       idempotencyKey: "k",
       claims: {
         claim: async () => {
@@ -87,6 +92,7 @@ describe("deliverToAudienceSinksOnce", () => {
     await deliverToAudienceSinksOnce({
       sinks: [bad, good],
       event,
+      affected,
       idempotencyKey: "k",
       claims: sharedClaims(),
       logger: createMockLogger(),
@@ -99,6 +105,7 @@ describe("deliverToAudienceSinksOnce", () => {
     await deliverToAudienceSinksOnce({
       sinks: [],
       event,
+      affected,
       idempotencyKey: "k",
       claims: {
         claim: async () => {

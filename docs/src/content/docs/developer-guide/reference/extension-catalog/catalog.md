@@ -190,7 +190,8 @@ Metadata (`SystemOverviewCardMetadata`):
 tabId: SystemTabId;
 order: number;
 width: "full" | "half";
-readAccess?: AccessRule;
+/** Read gate of the card, usually `{ procedure }` of the query it renders. A team grant on the SYSTEM also opens it (see `useHubReadAccess`). */
+readGate?: Gate;
 ```
 
 Usage:
@@ -251,7 +252,7 @@ Sections of the hub's Settings tab (ownership and access, assistant memory, noti
 - Export: `SystemSettingsSectionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`
 - Context: `SystemSettingsSectionContext`
-- Metadata: `{ order: number; title: string; readAccess?: AccessRule }`
+- Metadata: `{ order: number; title: string; readGate?: Gate }`
 
 Context (`SystemSettingsSectionContext`):
 
@@ -266,7 +267,7 @@ Metadata:
 ```ts
 order: number;
 title: string;
-readAccess?: AccessRule;
+readGate?: Gate;
 ```
 
 Usage:
@@ -279,7 +280,7 @@ import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
 createSlotExtension(SystemSettingsSectionsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: SystemSettingsSectionContext
-  metadata: { /* { order: number; title: string; readAccess?: AccessRule } */ },
+  metadata: { /* { order: number; title: string; readGate?: Gate } */ },
 });
 ```
 
@@ -339,7 +340,7 @@ Metadata (`SystemTabSectionMetadata`):
 tabId: SystemTabId;
 order: number;
 title?: string;
-readAccess?: AccessRule;
+readGate?: Gate;
 /** Same contract as `useTabState`; counts are summed into the tab badge. */
 useSectionState: (input: SystemTabStateInput) => SystemTabState;
 ```

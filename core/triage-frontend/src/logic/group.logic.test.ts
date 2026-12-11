@@ -25,6 +25,8 @@ const issue = (overrides: Partial<TriageIssue> = {}): TriageIssue => ({
   environmentId: null,
   source: "healthcheck",
   kind: "check",
+  kindLabel: "Check",
+  kindReason: "Failing check",
   severity: "error",
   tone: "error",
   status: "down",
@@ -140,11 +142,11 @@ describe("issueFoldText", () => {
 });
 
 describe("primaryAction", () => {
-  it("opens the incident when the group has one", () => {
+  it("opens the issue whose kind declares a primary action (an incident)", () => {
     expect(
       primaryAction({
         group: group({
-          issues: [issue(), issue({ kind: "incident", href: "/incident/i1" })],
+          issues: [issue(), issue({ kind: "incident", primaryActionLabel: "Open incident", href: "/incident/i1" })],
         }),
       }),
     ).toEqual({ label: "Open incident", href: "/incident/i1" });

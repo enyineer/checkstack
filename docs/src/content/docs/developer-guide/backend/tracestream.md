@@ -112,3 +112,7 @@ for the full picture including the HTTP probe's traceparent emission.
 ## Telemetry sink
 
 tracestream registers the `traces` sink with the telemetry platform: normalized spans emitted by a telemetry source enter the exact same ingest pipeline (policy, caps, buckets) as the push endpoints, and bind-time authorization is answered by the stream's own access rules. With the sink in place, `traces` bindings are accepted in the sources UI and the trace stream's Sources tab embeds the platform's sources section.
+
+## AI agents
+
+tracestream-backend contributes the guidance section `tracestream.traces` ("Working with traces", `core/tracestream-backend/src/ai-guidance.ts`). It names the chain for setting up a stream (`tracestream.createStream`, then a telemetry source or the push endpoint, then system links) and for investigating (`tracestream.searchTraces`, `tracestream.findTraceById`, `tracestream.serviceStats`, and `logstream.findEventsByTraceId` to join logs by trace id).

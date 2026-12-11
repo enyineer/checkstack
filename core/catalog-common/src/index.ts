@@ -39,3 +39,4 @@ export { isSafeLinkUrl, linkUrlSchema, safeLinkHref } from "./link-url";
 export * from "./from-system";
 export * from "./tour";
 export { catalogMessages } from "./messages";
+export { catalogEnvironmentExists } from "./environment-exists";

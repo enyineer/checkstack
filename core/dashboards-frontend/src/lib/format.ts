@@ -64,7 +64,12 @@ function scaled({
   return `${fixed({ value: v, decimals: decimals ?? autoDecimals(v) })}${steps[i]}`;
 }
 
-function formatDuration({
+/**
+ * A numeric metric value in a time unit, with the chart's decimals (axis and
+ * value labels: "1.25 s", "830 µs"). Not a human duration: human durations use
+ * the shared `formatDuration` from `@checkstack/common`.
+ */
+function formatTimeUnitValue({
   ms,
   decimals,
 }: {
@@ -110,10 +115,10 @@ export function formatValue({
       return `${fixed({ value, decimals: decimals ?? (Math.abs(value) >= 99 ? 2 : 1) })}%`;
     }
     case "ms": {
-      return formatDuration({ ms: value, decimals });
+      return formatTimeUnitValue({ ms: value, decimals });
     }
     case "s": {
-      return formatDuration({ ms: value * 1000, decimals });
+      return formatTimeUnitValue({ ms: value * 1000, decimals });
     }
     case "bytes": {
       return scaled({

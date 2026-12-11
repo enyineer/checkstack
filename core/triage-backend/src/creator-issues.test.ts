@@ -7,6 +7,7 @@ import { createCreatorIssueReader } from "./creator-issues";
 import type { SystemAccessResolver } from "./gate";
 import { createTriageRegistry } from "./registry";
 import { createTriageService, type TriageSourceCache } from "./service";
+import { testKind } from "./kinds.test-utils";
 
 /**
  * The wall's health panel reads the system verdict through the link CREATOR's
@@ -37,7 +38,7 @@ function serviceWith({ teamGrants }: { teamGrants: string[] }) {
   registry.addSource(
     {
       sourceId: "healthcheck",
-      kind: "check",
+      kind: testKind("check"),
       accessRule: checkRule,
       readAll: async () => [],
     },
@@ -46,7 +47,7 @@ function serviceWith({ teamGrants }: { teamGrants: string[] }) {
   registry.addSource(
     {
       sourceId: "incident",
-      kind: "incident",
+      kind: testKind("incident"),
       accessRule: incidentRule,
       readAll: async () => drafts("Checkout outage"),
     },

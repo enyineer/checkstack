@@ -78,6 +78,14 @@ import { createGetBuildingBlocksTool } from "../core/dashboards-backend/src/ai/b
 import { createDashboardsProposeTool } from "../core/dashboards-backend/src/ai/propose-tool.ts";
 import { createInspectDashboardTool } from "../core/dashboards-backend/src/ai/inspect-tool.ts";
 import { buildDashboardsGuidance } from "../core/dashboards-backend/src/ai/guidance.ts";
+import { pluginMetadata as statusPageMetadata } from "../core/status-page-common/src/plugin-metadata.ts";
+import { createWidgetTypeRegistry } from "../core/status-page-backend/src/widget-registry.ts";
+import { createStatusPageProposeTool } from "../core/status-page-backend/src/ai/propose-tool.ts";
+import { buildStatusPageGuidance } from "../core/status-page-backend/src/ai/guidance.ts";
+import { pluginMetadata as telemetryMetadata } from "../core/telemetry-common/src/plugin-metadata.ts";
+import { buildTelemetryGuidance } from "../core/telemetry-backend/src/ai-guidance.ts";
+import { pluginMetadata as tracestreamMetadata } from "../core/tracestream-common/src/plugin-metadata.ts";
+import { buildTracestreamGuidance } from "../core/tracestream-backend/src/ai-guidance.ts";
 import { buildCatalogGuidance } from "../core/catalog-backend/src/ai/guidance.ts";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src/plugin-metadata.ts";
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src/plugin-metadata.ts";
@@ -197,6 +205,9 @@ const HAND_AUTHORED_SOURCES = new Set([
   "gitops-backend",
   "api-docs-backend",
   "tips-backend",
+  "status-page-backend",
+  "telemetry-backend",
+  "tracestream-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -353,6 +364,15 @@ function registerHandAuthored({
     ],
     metadata: dashboardsMetadata,
   });
+  registerTools({
+    tools: [
+      createStatusPageProposeTool({
+        registry: createWidgetTypeRegistry(),
+        isSlugTaken: async () => false,
+      }),
+    ],
+    metadata: statusPageMetadata,
+  });
 
   // Guidance owned by the plugins.
   for (const [sections, metadata] of [
@@ -371,6 +391,9 @@ function registerHandAuthored({
     [buildGitopsGuidance(), gitopsMetadata],
     [buildApiDocsGuidance(), apiDocsMetadata],
     [buildTourGuidance(), tipsMetadata],
+    [buildStatusPageGuidance(), statusPageMetadata],
+    [buildTelemetryGuidance(), telemetryMetadata],
+    [buildTracestreamGuidance(), tracestreamMetadata],
   ] as const) {
     for (const section of sections) {
       try {

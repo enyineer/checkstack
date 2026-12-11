@@ -1,4 +1,5 @@
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
+import { toRecord } from "@checkstack/common";
 import {
   AutomationApi,
   UpdateAutomationInputSchema,
@@ -73,8 +74,8 @@ export function createAutomationUpdateTool(): RegisteredAiTool<
     // the selector, not a change).
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
-    const existingRecord = existing as unknown as Record<string, unknown>;
-    const inputRecord = input as unknown as Record<string, unknown>;
+    const existingRecord = toRecord(existing);
+    const inputRecord = toRecord(input);
     const diff: AiFieldDiff[] = [];
     for (const key of Object.keys(inputRecord)) {
       if (key === "id") continue;

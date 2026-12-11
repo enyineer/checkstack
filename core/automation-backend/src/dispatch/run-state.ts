@@ -8,6 +8,7 @@
  * trigger subscriber).
  */
 import { automationRunsCounter } from "../usage-counter";
+import { toRecord } from "@checkstack/common";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -363,11 +364,8 @@ export function createRunStore(
           contextKey: input.contextKey,
           filterTemplate: input.filterTemplate,
           timeoutAt: input.timeoutAt,
-          // Serialisation boundary: UntilWaitConfig is a plain JSON object
-          // but its `condition` union isn't structurally a Record, so cast.
-          waitConfig: input.waitConfig
-            ? (input.waitConfig as unknown as Record<string, unknown>)
-            : undefined,
+          // Serialisation boundary: UntilWaitConfig is a plain JSON object.
+          waitConfig: input.waitConfig ? toRecord(input.waitConfig) : undefined,
         })
         .returning({ id: automationWaitLocks.id });
       if (!row) throw new Error("createWaitLock: insert returned no rows");
@@ -389,7 +387,7 @@ export function createRunStore(
             filterTemplate: null,
             timeoutAt: input.timeoutAt,
             // Serialisation boundary — see createWaitLock.
-            waitConfig: input.waitConfig as unknown as Record<string, unknown>,
+            waitConfig: toRecord(input.waitConfig),
           })
           .returning({ id: automationWaitLocks.id });
         if (!row) {

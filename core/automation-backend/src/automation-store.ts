@@ -136,7 +136,7 @@ export function createAutomationStore(
           description: input.description ?? null,
           group: input.group ?? null,
           status: input.status,
-          definition: parsedDefinition as unknown as Record<string, unknown>,
+          definition: parsedDefinition,
           runAsApplicationId: input.runAs,
           managedBy: input.managedBy ?? null,
         })
@@ -160,7 +160,7 @@ export function createAutomationStore(
       if (input.managedBy !== undefined) set.managedBy = input.managedBy;
       if (input.definition !== undefined) {
         const parsed = AutomationDefinitionSchema.parse(input.definition);
-        set.definition = parsed as unknown as Record<string, unknown>;
+        set.definition = parsed;
       }
 
       const [row] = await db
@@ -308,7 +308,7 @@ export function createAutomationStore(
       for (const row of rows) {
         const parsed = AutomationDefinitionSchema.safeParse(row.definition);
         if (parsed.success) {
-          result.push(mapToLoaded({ ...row, definition: parsed.data as unknown as Record<string, unknown> }));
+          result.push(mapToLoaded({ ...row, definition: parsed.data }));
         }
       }
       return result;

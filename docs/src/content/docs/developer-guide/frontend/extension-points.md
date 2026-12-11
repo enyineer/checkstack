@@ -422,8 +422,8 @@ const ext = extensionScope(pluginMetadata);
 ext.slot(HomeSectionSlot, {
   id: "home.on-call",
   // Lower `order` comes first; leave room between sections.
-  // `accessRule` (optional) hides the section from visitors who lack it.
-  metadata: { id: "on-call", order: 50, accessRule: myAccess.rota.read },
+  // `gate` (optional) hides the section from visitors who do not pass it.
+  metadata: { id: "on-call", order: 50, gate: { anyRule: [myAccess.rota.read] } },
   load: () => import("./OnCallSection").then((m) => ({ default: m.OnCallSection })),
 });
 ```
@@ -904,7 +904,7 @@ export interface SystemSettingsSectionContext {
 
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  { order: number; title: string; readAccess?: AccessRule }
+  { order: number; title: string; readGate?: Gate }
 >("plugin.catalog.system-settings-sections");
 ```
 
@@ -932,7 +932,7 @@ register/unregister events:
 import { useSlotExtensions } from "@checkstack/frontend-api";
 
 const sections = useSlotExtensions(SystemSettingsSectionsSlot);
-// sections[i].metadata is typed as { order; title; readAccess? }
+// sections[i].metadata is typed as { order; title; readGate? }
 ```
 
 `<ExtensionSlot slot={…} context={…} />` remains the right tool when the
@@ -1112,7 +1112,7 @@ How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 - **Banner and header.** The status banner reads `catalog.getSystemSituation` and, when the caller may read triage issues (the `triage.issues` rule or a team grant on the system), the triage group's status (so acknowledgement and the banner agree); the read is gated on `useProcedureAccess(triageContract.getIssues)`, so a team member with a grant on the system and no global rules gets the same status. Every `SystemActionsSlot` entry's `useAction` runs in a probe; the highest-`priority` visible, enabled `primary` action becomes the banner button, `menu` actions fill the header overflow menu grouped `respond`, `monitor`, `manage`, `danger`.
 - **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together once every card reported `onLoadingChange(sourceId, false)`. The health check card draws one 96-tick `HeartbeatStrip` per check from ONE `healthcheck.getSystemCheckHeartbeats` read (hatched ticks from `maintenance.getMaintenanceWindowsForRange`); the SLO card shows one card per objective with a `SloScale` error-budget ruler. Rail rows (Depends on, Affected downstream, Recent changes) use `StatusRow` from `@checkstack/ui`: status glyph, truncating label, right-aligned mono meta from `statusMetaText`.
 - **Outage banner.** A bordered box with a 3px status-coloured top rule and a two-column fact grid (Down for, Failing, Response, Reach) built by `buildOutageBanner`, then Acknowledge and the one filled primary action.
-- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readAccess`.
+- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readGate`.
 
 Contributions in the tree, as a reference:
 

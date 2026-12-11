@@ -38,7 +38,7 @@ The new system appears in the Systems table with the status **No data**. It stay
 You land on the health check editor: one page with the sections **What to check**, **Rules**, **Where it runs**, **Alerting** and **More**, a test panel and one **Save**. Nothing is written until you save.
 
 > [!TIP]
-> For a common check you can take a shortcut: click **Quick start** next to **Create check**, pick a type (for example **Website or API**), fill in the few fields it needs (such as the URL) and optionally pick a system. **Continue in editor** opens the editor with that draft filled in. **Create and start** creates the check, assigns it and starts it in one step; it stays disabled, with a hint, until you pick a system.
+> For a common check, start from a featured type at the top of **What to check** (for example **Website or API**): it fills in sensible defaults, so you only add the few fields it needs (such as the URL). Pick a system under **Where it runs** and **Save and start** creates, assigns and starts the check in one step.
 
 ## 4. Pick what to check
 

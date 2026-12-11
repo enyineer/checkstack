@@ -29,7 +29,11 @@ import {
   scriptTransportPlugin,
   type ScriptTransportClient,
 } from "./transport-client";
-import { extractErrorMessage, defineCollectorResult } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  defineCollectorResult,
+  toRecord,
+} from "@checkstack/common";
 import {
   secretEnvMappingSchema,
   maskScriptRunOutput,
@@ -393,7 +397,7 @@ export class InlineScriptCollector implements CollectorStrategy<
     try {
       const raw = await this.executor.execute({
         script: config.script,
-        config: config as unknown as Record<string, unknown>,
+        config: toRecord(config),
         timeoutMs: config.timeout,
         runContext,
         ...(resolutionRoot ? { resolutionRoot } : {}),

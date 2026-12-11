@@ -33,6 +33,7 @@
     "@checkstack/usage-reporting-backend": "workspace:*"
   },
   "devDependencies": {
+    "@checkstack/integration-common": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",

@@ -1,3 +1,4 @@
+import { SYSTEM_FILTER_PARAM } from "@checkstack/common";
 import { z } from "zod";
 import type { HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import {
@@ -35,7 +36,7 @@ import {
 export const HEALTHCHECK_FACET_ID = {
   strategy: "strategy",
   status: "status",
-  system: "system",
+  system: SYSTEM_FILTER_PARAM,
 } as const;
 
 /** Every facet id, for `useDataTableFilters`. */

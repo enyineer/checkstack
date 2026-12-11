@@ -92,9 +92,10 @@ Atkinson has no 600 face, so `font-semibold` maps to 700. Headings are sentence 
 A short value with a space in it ("9 s", "04:21 PM") set in `font-mono` gets a full-cell gap, because a monospace face gives every space one cell and usually has no thin-space glyph. Render such values with `TightText` from `@checkstack/ui`: it sets each gap as a thin space in the proportional font, and the text still copies and reads as the value.
 
 ```tsx
+import { formatDuration } from "@checkstack/common";
 import { TightText } from "@checkstack/ui";
 
-<TightText className="numeric font-mono font-bold" text={formatDuration(ms)} />
+<TightText className="numeric font-mono font-bold" text={formatDuration({ ms, style: "words" })} />
 ```
 
 ## Radius, borders and density
@@ -150,6 +151,22 @@ A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-l
 ## Relative time
 
 Use `formatRelativeTime` (date-fns wording, "5 minutes ago") for static text and `formatCompactAgo({ from, now })` ("8s ago") for labels that tick on a shared `useNow` clock. `FreshnessIndicator` uses the compact helper.
+
+## Durations
+
+Every duration in the app, in notifications and in AI summaries goes through ONE formatter, `formatDuration` from `@checkstack/common`, so the same duration reads the same everywhere. Pick a style, never write a local copy (`scripts/duration-formatters.test.ts` fails on one):
+
+```ts
+import { formatDuration } from "@checkstack/common";
+
+formatDuration({ ms: 90_000 }); // "1 min 30 s" (words: sentences, hints, AI text)
+formatDuration({ ms: 90_000, style: "compact" }); // "1m 30s" (tables, badges, chips)
+formatDuration({ ms: 1_449, style: "compact", fractional: true }); // "1.4s" (latencies, run times)
+formatDuration({ ms: 45_000, style: "compact", smallest: "min" }); // "<1m" (windows)
+formatDuration({ ms: 5_400_000, style: "compact", maxParts: 1 }); // "1h"
+```
+
+A domain wrapper (for example `formatWindowDuration`) may add a domain rule such as "no chip for zero", but it delegates to `formatDuration`.
 
 ## Visual rules
 

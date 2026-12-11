@@ -11,8 +11,12 @@ import {
   type ResultRuleOutcome,
   type ResultVerdict,
   type RuleOperator,
+  formatDuration,
 } from "@checkstack/common";
-import { formatDuration } from "./format.logic";
+
+/** A measured duration in the shared compact style ("312ms", "1.4s"). */
+const measuredDuration = (ms: number): string =>
+  formatDuration({ ms, style: "compact", fractional: true });
 
 export type HighlightVerdict = "fail" | "error" | "pass";
 
@@ -341,7 +345,7 @@ export function verdictSentence({
   subject?: string;
 }): string {
   const failedStep = result.stage?.steps.find((step) => step.status === "failed");
-  const duration = result.durationMs === undefined ? "" : ` in ${formatDuration(result.durationMs)}`;
+  const duration = result.durationMs === undefined ? "" : ` in ${measuredDuration(result.durationMs)}`;
   if (result.verdict === "passed") return `${subject} passed${duration}`;
   if (failedStep) {
     const detail = result.stage?.rawError ?? result.summary;

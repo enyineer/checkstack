@@ -82,6 +82,7 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/integration-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -1624,6 +1625,7 @@
         "@checkstack/telemetry-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1813,6 +1815,7 @@
         "@checkstack/telemetry-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -2097,6 +2100,7 @@
       "name": "@checkstack/problems-frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
@@ -2616,6 +2620,7 @@
       "name": "@checkstack/settings-frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/about-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/command-common": "workspace:*",
@@ -2776,6 +2781,8 @@
       "name": "@checkstack/status-page-backend",
       "version": "0.7.11",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -2846,6 +2853,7 @@
       "name": "@checkstack/telemetry-backend",
       "version": "0.2.11",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -3108,8 +3116,6 @@
         "react-router": "^8.5.1",
       },
       "devDependencies": {
-        "@checkstack/catalog-common": "workspace:*",
-        "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
@@ -3119,12 +3125,14 @@
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.0.0",
       },
     },
     "core/tracestream-backend": {
       "name": "@checkstack/tracestream-backend",
       "version": "0.3.3",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -3150,6 +3158,7 @@
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.1",
         "zod": "^4.2.1",

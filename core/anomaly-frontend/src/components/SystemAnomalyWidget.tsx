@@ -12,7 +12,7 @@ import {
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, systemFilterHref } from "@checkstack/common";
 import {
   DetailCard,
   CardHeader,
@@ -423,7 +423,10 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
               </span>
             )}
             <Link
-              to={`${resolveRoute(anomalyRoutes.routes.index)}?system=${encodeURIComponent(system.id)}`}
+              to={systemFilterHref({
+                route: anomalyRoutes.routes.index,
+                systemId: system.id,
+              })}
               className="text-xs text-link hover:underline"
             >
               View all

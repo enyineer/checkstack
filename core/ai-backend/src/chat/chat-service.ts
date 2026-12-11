@@ -6,6 +6,7 @@ import {
   type ModelMessage,
   type LanguageModelUsage,
 } from "ai";
+import { toRecord } from "@checkstack/common";
 import { formatAlwaysInjectPreamble } from "./memory-preamble";
 import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
 import type {
@@ -930,7 +931,7 @@ export function createChatService({
         const replayMessages: Array<Record<string, unknown>> = [];
         for (const step of steps) {
           for (const m of step.response.messages) {
-            replayMessages.push(m as unknown as Record<string, unknown>);
+            replayMessages.push(toRecord(m));
           }
         }
         // Persist the assistant turn. Secrets never appear here: the model only

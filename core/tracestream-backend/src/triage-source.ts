@@ -1,3 +1,4 @@
+import { defineTriageIssueKind } from "@checkstack/triage-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -16,6 +17,15 @@ import {
 import * as schema from "./schema";
 import { traceStreamSystemLinks } from "./schema";
 import { createSystemLinkStore } from "./storage/postgres/system-links";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const TRACE_TRIAGE_KIND = defineTriageIssueKind({
+  id: "trace",
+  label: "Trace",
+  reason: "Trace alert",
+});
 
 /** Stable triage source id (same as the dashboard signal source). */
 export const TRACESTREAM_TRIAGE_SOURCE_ID = "tracestream";
@@ -53,7 +63,7 @@ export function createTracestreamTriageSourceFromReaders({
   return createLinkedStreamTriageSource({
     sourceId: TRACESTREAM_TRIAGE_SOURCE_ID,
     title: "Trace streams",
-    kind: "trace",
+    kind: TRACE_TRIAGE_KIND,
     accessRule: tracestreamAccess.read,
     resourceType: tracestreamResourceTypes.stream,
     listLinkedSystemIds: readers.listLinkedSystemIds,

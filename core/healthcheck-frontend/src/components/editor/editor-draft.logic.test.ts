@@ -10,7 +10,6 @@ import {
   describeRunCost,
   runCost,
   draftFromConfiguration,
-  draftFromQuickStart,
   emptyDraft,
   persistedDraft,
   runsPerDay,
@@ -150,26 +149,6 @@ describe("draft seeding", () => {
     expect(persistedDraft(draft)).not.toHaveProperty("nameEdited");
   });
 
-  it("seeds a create draft from a quick start with default rules", () => {
-    counter = 0;
-    const draft = draftFromQuickStart({
-      quickStart: {
-        strategyId: "healthcheck-http",
-        templateId: "website",
-        config: { url: "https://x" },
-        collectors: [{ collectorId: "healthcheck-http.request", config: { method: "GET" } }],
-      },
-      collectorDefs: [collector("healthcheck-http.request", [statusRule])],
-      newId,
-    });
-    expect(draft.nameEdited).toBe(false);
-    expect(draft.collectors[0]?.assertions).toEqual([statusRule]);
-    expect(draftFromQuickStart({
-      quickStart: { strategyId: "x", name: " Mine ", config: {}, collectors: [] },
-      collectorDefs: [],
-      newId,
-    })).toMatchObject({ name: "Mine", nameEdited: true });
-  });
 });
 
 describe("deriveCheckName", () => {

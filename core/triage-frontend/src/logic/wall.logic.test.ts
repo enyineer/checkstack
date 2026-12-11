@@ -29,10 +29,10 @@ const tile = (over: Partial<WallTile>): WallTile => ({
 
 describe("formatWallDuration", () => {
   it("rounds down to the largest unit", () => {
-    expect(formatWallDuration({ ms: 20_000 })).toBe("under 1 min");
-    expect(formatWallDuration({ ms: 34 * 60_000 + 59_000 })).toBe("34 min");
-    expect(formatWallDuration({ ms: 2 * 3_600_000 + 5 })).toBe("2 h");
-    expect(formatWallDuration({ ms: 3 * 86_400_000 })).toBe("3 d");
+    expect(formatWallDuration({ ms: 20_000 })).toBe("<1m");
+    expect(formatWallDuration({ ms: 34 * 60_000 + 59_000 })).toBe("34m");
+    expect(formatWallDuration({ ms: 2 * 3_600_000 + 5 })).toBe("2h");
+    expect(formatWallDuration({ ms: 3 * 86_400_000 })).toBe("3d");
   });
 });
 
@@ -48,7 +48,7 @@ describe("tileStateLine", () => {
         }),
         now: NOW,
       }),
-    ).toBe("Down 34 min · via checkout-api");
+    ).toBe("Down 34m · via checkout-api");
   });
 
   it("names the incident after the duration", () => {
@@ -62,7 +62,7 @@ describe("tileStateLine", () => {
         }),
         now: NOW,
       }),
-    ).toBe("Down 34 min · INC-208");
+    ).toBe("Down 34m · INC-208");
   });
 
   it("counts several issues when there is no upstream", () => {
@@ -71,7 +71,7 @@ describe("tileStateLine", () => {
         tile: tile({ status: "degraded", since: "2026-12-08T11:55:00Z", issueCount: 3 }),
         now: NOW,
       }),
-    ).toBe("Degraded 5 min · 3 problems");
+    ).toBe("Degraded 5m · 3 problems");
   });
 
   it("announces upcoming maintenance and plain states", () => {
@@ -80,7 +80,7 @@ describe("tileStateLine", () => {
         tile: tile({ nextMaintenanceAt: "2026-12-08T14:00:00Z" }),
         now: NOW,
       }),
-    ).toBe("Up · Maintenance in 2 h");
+    ).toBe("Up · Maintenance in 2h");
     expect(tileStateLine({ tile: tile({ status: "nodata" }), now: NOW })).toBe("No data");
     expect(
       tileStateLine({ tile: tile({ nextMaintenanceAt: "2026-12-08T11:00:00Z" }), now: NOW }),

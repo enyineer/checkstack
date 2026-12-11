@@ -1,4 +1,4 @@
-import { resolveText, type Text } from "@checkstack/common";
+import { SETTINGS_ROOT_PATH, resolveText, type Text } from "@checkstack/common";
 import type { SearchResult } from "@checkstack/command-common";
 
 /** The route fields the page index reads (structural, for tests). */
@@ -93,7 +93,9 @@ export function sectionRoute({
   sectionId: string;
 }): string {
   const id = encodeURIComponent(sectionId);
-  return path.startsWith("/settings/") ? `${path}/${id}` : `${path}?tab=${id}`;
+  return path.startsWith(`${SETTINGS_ROOT_PATH}/`)
+    ? `${path}/${id}`
+    : `${path}?tab=${id}`;
 }
 
 /**

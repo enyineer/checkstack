@@ -26,9 +26,9 @@ The guide bodies are not inlined. Clients truncate long instructions (Claude Cod
 To write code against the REST API, an agent reads `api-docs.getOverview` (authentication, errors, versioning), finds endpoints with `api-docs.searchEndpoints` and reads one with `api-docs.getEndpoint` (schemas, access, curl, fetch and SDK examples). The `api-docs.building-integrations` guidance describes the chain. See [API reference](/checkstack/developer-guide/tooling/api-reference/).
 
 ## Task guides
-Before you start one of these tasks, read its guide with ai_getGuidance (pass the id as topic). It names the tools to use and the mistakes to avoid.
-- `automation.building`: Building automations
-- `dashboards.building-dashboards`: Building dashboards
+Before one of these tasks, read its guide with ai_getGuidance (the id is the topic): it names the tools and the mistakes to avoid.
+- automation.building: Building automations
+- dashboards.building-dashboards: Building dashboards
 ```
 
 The instructions stay a short index on purpose: some clients cut them off at 4096 characters, so `MCP_INSTRUCTIONS_BUDGET` (3000) keeps headroom, and `instructions.test.ts` asserts it for ten guides on the compact toolset. When you add wording to a generic section, give it a short `compactBody` and keep the full text in `body`. The full text of the shortened sections (finding tools, investigating, ids, plus the date rule) is served as the `platform.working-rules` guide, which the server adds for principals who hold `ai_findTools` or `system_issues`.

@@ -1,5 +1,8 @@
 import { Link } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import {
+  resolveRoute,
+  formatDuration,
+} from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
 import {
@@ -15,7 +18,6 @@ import {
   Button,
   Skeleton,
   StatusBadge,
-  formatDuration,
   formatNumber,
 } from "@checkstack/ui";
 import {
@@ -193,7 +195,11 @@ export function LinkedToPatternPanel({
                 : ""}
             </Link>
             <p className="numeric text-xs text-muted-foreground">
-              {formatDuration(traceMatch.summary.durationMs)} ·{" "}
+              {formatDuration({
+                ms: traceMatch.summary.durationMs,
+                style: "compact",
+                fractional: true,
+              })} ·{" "}
               {formatNumber(traceMatch.summary.spanCount)} spans
               {traceMatch.summary.hasError
                 ? ` · ${traceMatch.summary.errorSpanCount} failing`

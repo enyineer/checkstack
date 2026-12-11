@@ -11,7 +11,6 @@ import {
   metricstreamContract,
   pluginMetadata,
   metricstreamAccess,
-  metricstreamResourceTypes,
   metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
 import { metricstreamOptionsResolverExtensions } from "./health-options-resolvers";
@@ -57,10 +56,7 @@ export default createFrontendPlugin({
         order: 10,
         supportedFilters: METRICS_SIGNALS_FILTERS,
         useTabCount: useMetricsTabCount,
-        access: {
-          accessRule: metricstreamAccess.read,
-          objectType: metricstreamResourceTypes.stream,
-        },
+        gate: { procedure: metricstreamContract.listMetricNamesAcrossStreams },
       },
       load: () =>
         import("./components/signals/MetricsSignalsTab").then((m) => ({

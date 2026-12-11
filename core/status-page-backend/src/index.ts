@@ -36,7 +36,11 @@ import {
 import { registerContentWidgets } from "./content-widgets";
 import { createWidgetConfigValidator } from "./layout-validation";
 import { buildPublicHostApiPaths } from "./public-api-paths";
+import { CATALOG_SYSTEM_TYPE } from "./system-gate";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { createStatusPageProposeTool } from "./ai/propose-tool";
+import { buildStatusPageGuidance } from "./ai/guidance";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 export default createBackendPlugin({
@@ -47,11 +51,12 @@ export default createBackendPlugin({
     // widgets show. Configuration kind: a role on ANY shown system reads the
     // page, changing it needs the Editor role on EVERY shown system, a page
     // that only shows private systems is hidden from global readers without
-    // a team role. `catalog.system` is a literal: this platform package must
-    // not import the catalog (dependencies.md).
+    // a team role. The catalog system type is the one literal in
+    // `system-gate.ts`: this platform package must not import the catalog
+    // (dependencies.md).
     const pageRegistration = env.registerResource(statusPageResource, {
       inherits: {
-        parent: foreignResourceType({ qualified: "catalog.system" }),
+        parent: foreignResourceType({ qualified: CATALOG_SYSTEM_TYPE }),
         kind: "configuration",
       },
     });
@@ -150,6 +155,20 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, statusPageContract);
 
+        // AI parity: agents build and edit pages through `statuspage.propose`
+        // (validated against the live widget registry, confirmed on a card),
+        // guided by the discover -> draft -> propose -> publish playbook.
+        env.getExtensionPoint(aiToolExtensionPoint).register(
+          createStatusPageProposeTool({
+            registry,
+            isSlugTaken: (args) => service.isSlugTaken(args),
+          }),
+        );
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildStatusPageGuidance()) {
+          aiGuidance.register(section);
+        }
+
         // Contribute an EXTERNAL-audience sink so every notification funnelled
         // through notification-backend's `notifyFollowers` (incident /
         // maintenance / health) also reaches this page's email subscribers -
@@ -160,11 +179,12 @@ export default createBackendPlugin({
           .getExtensionPoint(notificationAudienceExtensionPoint)
           .register(
             {
+              resourceType: CATALOG_SYSTEM_TYPE,
               deliver: async (audienceEvent) => {
                 await subscriberService.notifyForSystems({
                   title: audienceEvent.title,
                   body: audienceEvent.body,
-                  systemIds: audienceEvent.systemIds,
+                  systemIds: audienceEvent.resourceIds,
                   sourcePluginId: audienceEvent.sourcePluginId,
                   ...(audienceEvent.originEnvironmentId
                     ? { originEnvironmentId: audienceEvent.originEnvironmentId }

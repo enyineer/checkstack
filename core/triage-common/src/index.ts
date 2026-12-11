@@ -1,6 +1,7 @@
 export * from "./plugin-metadata";
 export * from "./access";
 export * from "./capabilities";
+export * from "./issue-kinds";
 export * from "./schemas";
 export * from "./signals";
 export * from "./ai-projection";

@@ -9,9 +9,8 @@ import {
   type QueryProcedureOutput,
 } from "@checkstack/frontend-api";
 import {
-  resolveProcedureGate,
-  type AccessRule,
   type ClientDefinition,
+  type Gate,
   type ProcedureWithMeta,
 } from "@checkstack/common";
 import type { System } from "./types";
@@ -87,12 +86,20 @@ export interface SystemTabState {
 
 /** "View all in <global index>" link of a tab, pre-filtered to the system. */
 export interface SystemTabGlobalLink {
-  /** Resolved path of the global index, pre-filtered to this system. */
+  /**
+   * Resolved path of the global index, pre-filtered to this system when the
+   * index supports the shared filter (build it with `systemFilterHref`).
+   */
   href: string;
   /** Link text, e.g. "All health checks". */
   label: string;
-  /** Rule needed to open `href`; without it the link renders as text. */
-  accessRule?: AccessRule;
+  /**
+   * Gate of `href`: reuse the TARGET route's own gate, so the link is
+   * clickable for exactly the callers the route admits (team-scoped included).
+   * A caller who fails it sees the label as plain text. Omit it for an
+   * ungated route.
+   */
+  gate?: Gate;
 }
 
 /** Context passed to a tab body and to a tab section. */
@@ -136,8 +143,8 @@ export interface SystemTabMetadataBase {
   order: number;
   /** "end" pins the tab to the right edge (Settings). */
   pinned?: "end";
-  /** Coarse read gate; the tab is hidden without it. */
-  readAccess?: AccessRule;
+  /** Coarse read gate; the tab is hidden for a caller who fails it. */
+  readGate?: Gate;
   /**
    * Shown to a manager of the system even when empty (with an empty-state
    * call to action). Read-only viewers never see an empty tab.
@@ -185,7 +192,7 @@ export interface SystemTabSectionMetadata {
   tabId: SystemTabId;
   order: number;
   title?: string;
-  readAccess?: AccessRule;
+  readGate?: Gate;
   /** Same contract as `useTabState`; counts are summed into the tab badge. */
   useSectionState: (input: SystemTabStateInput) => SystemTabState;
 }
@@ -215,7 +222,11 @@ export interface SystemOverviewCardMetadata {
   tabId: SystemTabId;
   order: number;
   width: "full" | "half";
-  readAccess?: AccessRule;
+  /**
+   * Read gate of the card, usually `{ procedure }` of the query it renders.
+   * A team grant on the SYSTEM also opens it (see `useHubReadAccess`).
+   */
+  readGate?: Gate;
 }
 
 /**
@@ -273,7 +284,7 @@ export interface SystemSettingsSectionContext {
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  { order: number; title: string; readAccess?: AccessRule }
+  { order: number; title: string; readGate?: Gate }
 >("plugin.catalog.system-settings-sections");
 
 /** Extra right-rail sections (e.g. a future on-call integration). */
@@ -410,15 +421,6 @@ export function resolveSystemTabState({
   };
 }
 
-/** The read rule of a contract procedure, derived from its access metadata. Pure. */
-export function systemTabReadAccess({
-  procedure,
-}: {
-  procedure: ProcedureWithMeta;
-}): AccessRule {
-  return resolveProcedureGate({ procedure }).accessRule;
-}
-
 function procedureContract({
   api,
   name,
@@ -506,13 +508,14 @@ function buildStateHook({
   };
 }
 
-function sourceAccess(source: ErasedSource): AccessRule {
-  return systemTabReadAccess({
+/** The read gate of a source: the `{ procedure }` gate of its query. */
+function sourceGate(source: ErasedSource): Gate {
+  return {
     procedure:
       "useData" in source
         ? source.access
         : procedureContract({ api: source.api, name: source.procedure }),
-  });
+  };
 }
 
 type TabBody = NonNullable<Extension<typeof SystemTabsSlot>["load"]>;
@@ -541,7 +544,7 @@ type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
  * });
  * ```
  */
-type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readAccess"> & {
+type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readGate"> & {
   scope: ExtensionScope;
   /** Local extension id (the scope adds the plugin prefix). */
   extensionId: string;
@@ -573,7 +576,7 @@ export function defineSystemTab({
     load,
     metadata: {
       ...metadata,
-      readAccess: sourceAccess(source),
+      readGate: sourceGate(source),
       useTabState: buildStateHook({ source }),
     },
   });
@@ -586,7 +589,7 @@ export function defineSystemTab({
  */
 type SystemTabSectionDeclaration = Omit<
   SystemTabSectionMetadata,
-  "readAccess" | "useSectionState"
+  "readGate" | "useSectionState"
 > & {
   scope: ExtensionScope;
   extensionId: string;
@@ -620,7 +623,7 @@ export function defineSystemTabSection({
     load,
     metadata: {
       ...metadata,
-      readAccess: sourceAccess(source),
+      readGate: sourceGate(source),
       useSectionState: buildStateHook({ source }),
     },
   });

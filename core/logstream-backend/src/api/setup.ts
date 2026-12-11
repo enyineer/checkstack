@@ -7,7 +7,11 @@ import type {
   EventBus,
   ResourceRegistration,
 } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  createEnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
+import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ilike, inArray } from "drizzle-orm";
 import { logstreamContract } from "@checkstack/logstream-common";
@@ -18,7 +22,6 @@ import { createLogstreamService, type IngestCountersReader } from "./service";
 import { createLogstreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
 import { createSystemLinkOperations } from "./system-links";
-import { createCatalogEnvironmentValidator } from "./environment-check";
 import { createPatternReferenceChecker } from "../health/pattern-references";
 import { createCallerPatternAlertFinder } from "../health/pattern-alerts";
 
@@ -96,7 +99,11 @@ export function registerApi({
     // `deletePattern` refuses to orphan a referencing health check; the checker
     // enumerates health-check configs via the sanctioned cross-plugin RPC.
     findReferencingChecks: createPatternReferenceChecker({ rpcClient }),
-    validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
+    validateEnvironment: createEnvironmentValidator({
+      environmentExists: catalogEnvironmentExists({
+        client: rpcClient?.forPlugin(CatalogApi),
+      }),
+    }),
     onLinksChanged,
   });
   const service: typeof baseService = {

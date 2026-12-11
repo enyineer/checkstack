@@ -1,29 +1,21 @@
 import { getDisplayIntlZone } from "@checkstack/ui";
-import type { StatusKind } from "@checkstack/common";
+import {
+  formatDuration,
+  type StatusKind,
+} from "@checkstack/common";
 import { resolveSystemStatus } from "@checkstack/triage-common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
-/** Compact duration: "45 s", "34 min", "2 h 5 min", "3 d 4 h". */
-export function formatDuration(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-  if (seconds < 60) return `${seconds} s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    const rest = minutes % 60;
-    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-  }
-  const days = Math.floor(hours / 24);
-  const restHours = hours % 24;
-  return restHours === 0 ? `${days} d` : `${days} d ${restHours} h`;
+/** An outage length in the shared compact style: "45s", "34m", "2h 5m". */
+function outageDuration(ms: number): string {
+  return formatDuration({ ms: Math.max(0, ms), style: "compact", smallest: "s" });
 }
 
 /** "6 min ago" / "just now". */
 export function formatAgoLong({ from, now }: { from: Date; now: Date }): string {
   const ms = now.getTime() - from.getTime();
   if (ms < 60_000) return "just now";
-  return `${formatDuration(ms)} ago`;
+  return `${outageDuration(ms)} ago`;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -116,7 +108,7 @@ function sinceFact({
   return {
     id: "since",
     label: `${word} for`,
-    lead: formatDuration(now.getTime() - since.getTime()),
+    lead: outageDuration(now.getTime() - since.getTime()),
     text: `since ${formatTime(since)}${where}`,
   };
 }
@@ -218,7 +210,7 @@ export function buildOutageBanner({
 
 /**
  * One fact as a plain line for compact surfaces (the preview drawer):
- * "Down for: 34 min · since 13:48 in production", "Response: INC-208 investigating".
+ * "Down for: 34m · since 13:48 in production", "Response: INC-208 investigating".
  */
 export function bannerFactLine({ fact }: { fact: BannerFact }): string {
   const lead = fact.lead ? `${fact.lead} · ` : "";

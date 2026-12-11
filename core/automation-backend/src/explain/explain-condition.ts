@@ -4,7 +4,7 @@ import {
   type FilterRegistry,
   type TemplateContext,
 } from "@checkstack/template-engine";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, formatDuration } from "@checkstack/common";
 import {
   isSubjectTarget,
   type Condition,
@@ -402,13 +402,13 @@ function explainState({
       ? undefined
       : outcome.requiredMs === null
         ? "an unresolvable duration"
-        : formatDuration(outcome.requiredMs);
+        : heldDuration(outcome.requiredMs);
   const expected =
     dwell === undefined
       ? status
       : `${status} for at least ${requiredText ?? "the configured duration"}`;
   const actual = outcome.found
-    ? `${shorten(describeValue(outcome.actualStatus))} for ${formatDuration(outcome.heldMs ?? 0)}`
+    ? `${shorten(describeValue(outcome.actualStatus))} for ${heldDuration(outcome.heldMs ?? 0)}`
     : "(no health data for this system)";
   let detail: string | undefined;
   switch (outcome.failedOn) {
@@ -465,7 +465,7 @@ function explainOutcome({
   const { match, total, label, outcomeId, snapshot } = inspection;
   const dwell = condition.outcome.for;
   const requiredText =
-    inspection.requiredMs === undefined ? undefined : formatDuration(inspection.requiredMs);
+    inspection.requiredMs === undefined ? undefined : heldDuration(inspection.requiredMs);
   const subjectTarget = isSubjectTarget(condition.outcome.target);
   const scopeText = subjectTarget
     ? match === "all"
@@ -581,8 +581,8 @@ function explainOutcome({
         break;
       }
       case "too-short": {
-        why = `It holds, but only for ${formatDuration(member.heldMs ?? 0)}.`;
-        memberActual = `held for ${formatDuration(member.heldMs ?? 0)}`;
+        why = `It holds, but only for ${heldDuration(member.heldMs ?? 0)}.`;
+        memberActual = `held for ${heldDuration(member.heldMs ?? 0)}`;
         break;
       }
       case "since-unknown": {
@@ -647,23 +647,9 @@ function formatHhmm(minutes: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/** `90_000` -> `1m 30s`; `0` -> `0s`. */
-export function formatDuration(ms: number): string {
-  let seconds = Math.max(0, Math.floor(ms / 1000));
-  const units: Array<[string, number]> = [
-    ["d", 86_400],
-    ["h", 3600],
-    ["m", 60],
-  ];
-  const out: string[] = [];
-  for (const [label, size] of units) {
-    if (seconds >= size) {
-      out.push(`${Math.floor(seconds / size)}${label}`);
-      seconds %= size;
-    }
-  }
-  if (seconds > 0 || out.length === 0) out.push(`${seconds}s`);
-  return out.join(" ");
+/** A held/required time in the shared compact style: `90_000` -> `1m 30s`. */
+function heldDuration(ms: number): string {
+  return formatDuration({ ms: Math.max(0, ms), style: "compact", smallest: "s" });
 }
 
 function shorten(text: string): string {

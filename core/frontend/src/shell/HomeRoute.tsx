@@ -5,9 +5,10 @@ import {
   ExtensionSlot,
   HomeSectionSlot,
   HomeTopSlot,
+  accessApiRef,
+  useApi,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { useAccessRules } from "@checkstack/auth-frontend";
 import { PageSkeleton } from "../components/AppSkeletons";
 import { homeSections } from "./home-sections.logic";
 
@@ -23,7 +24,8 @@ export function HomeRoute({
   pluginsInitializing: boolean;
 }): React.ReactElement {
   const sectionExtensions = useSlotExtensions(HomeSectionSlot);
-  const { accessRules, loading: accessLoading } = useAccessRules();
+  const { principal, loading: accessLoading } =
+    useApi(accessApiRef).useGatePrincipal();
   const sections = useMemo(
     () =>
       homeSections({
@@ -31,15 +33,15 @@ export function HomeRoute({
           extensionId: extension.id,
           id: extension.metadata.id,
           order: extension.metadata.order,
-          accessRule: extension.metadata.accessRule,
+          gate: extension.metadata.gate,
         })),
-        grantedRules: accessRules,
+        principal,
       }),
-    [sectionExtensions, accessRules],
+    [sectionExtensions, principal],
   );
 
-  // Which sections are allowed is unknown until the rules arrive, and the
-  // sections themselves until the plugins have registered.
+  // Which sections are allowed is unknown until the caller's facts arrive,
+  // and the sections themselves until the plugins have registered.
   if (accessLoading) return <PageSkeleton />;
   if (sections.length === 0) {
     if (pluginsInitializing) return <PageSkeleton />;

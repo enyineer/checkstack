@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import { incidentRoutes } from "@checkstack/incident-common";
 import type {
   SystemSituation,
@@ -68,5 +68,9 @@ export function shouldOfferDeclare({
 
 /** Href of the incident editor, pre-scoped to one system. */
 export function declareIncidentHref({ systemId }: { systemId: string }): string {
-  return `${resolveRoute(incidentRoutes.routes.overview)}?action=create&system=${encodeURIComponent(systemId)}`;
+  return systemFilterHref({
+    route: incidentRoutes.routes.overview,
+    systemId,
+    query: { action: "create" },
+  });
 }

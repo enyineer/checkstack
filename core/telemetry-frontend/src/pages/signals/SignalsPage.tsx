@@ -52,7 +52,7 @@ function TabAccessProbe({
   onResult: (args: { id: string; loading: boolean; allowed: boolean }) => void;
 }): null {
   const accessApi = useApi(accessApiRef);
-  const { loading, allowed } = accessApi.useCanAccessType(entry.metadata.access);
+  const { loading, allowed } = accessApi.useGateAccess(entry.metadata.gate);
   useEffect(() => {
     onResult({ id: entry.id, loading, allowed });
   }, [entry.id, loading, allowed, onResult]);

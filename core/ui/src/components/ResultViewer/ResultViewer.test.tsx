@@ -306,7 +306,7 @@ describe("ResultVerdictLine", () => {
     const { getByText } = render(
       <ResultVerdictLine result={{ verdict: "passed", summary: "ok", durationMs: 312 }} />,
     );
-    expect(getByText("Test passed in 312 ms")).toBeTruthy();
+    expect(getByText("Test passed in 312ms")).toBeTruthy();
   });
 
   it("names the failing stage and shows the raw error with a copy button", () => {

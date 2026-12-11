@@ -4,7 +4,6 @@ import {
   bannerFactLine,
   buildOutageBanner,
   formatAgoLong,
-  formatDuration,
   resolveBannerStatus,
 } from "./outageBanner.logic";
 
@@ -65,21 +64,13 @@ function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
   };
 }
 
-describe("formatDuration", () => {
-  it("formats seconds, minutes, hours and days", () => {
-    expect(formatDuration(45_000)).toBe("45 s");
-    expect(formatDuration(34 * 60_000)).toBe("34 min");
-    expect(formatDuration(125 * 60_000)).toBe("2 h 5 min");
-    expect(formatDuration(120 * 60_000)).toBe("2 h");
-    expect(formatDuration(76 * 3_600_000)).toBe("3 d 4 h");
-    expect(formatDuration(-5)).toBe("0 s");
-  });
-  it("says just now under a minute", () => {
+describe("formatAgoLong", () => {
+  it("says just now under a minute and uses the shared compact style after", () => {
     expect(formatAgoLong({ from: new Date(now.getTime() - 10_000), now })).toBe(
       "just now",
     );
     expect(formatAgoLong({ from: new Date(now.getTime() - 360_000), now })).toBe(
-      "6 min ago",
+      "6m ago",
     );
   });
 });
@@ -126,7 +117,7 @@ describe("buildOutageBanner", () => {
         {
           id: "since",
           label: "Down for",
-          lead: "34 min",
+          lead: "34m",
           text: "since 13:48 in production",
         },
         {
@@ -138,7 +129,7 @@ describe("buildOutageBanner", () => {
           id: "response",
           label: "Response",
           link: { text: "INC-208", href: "/incidents/i1" },
-          text: "investigating · updated 6 min ago",
+          text: "investigating · updated 6m ago",
         },
         {
           id: "reach",
@@ -219,9 +210,9 @@ describe("bannerFactLine", () => {
   it("renders label, lead, link and text as one plain line", () => {
     expect(
       bannerFactLine({
-        fact: { id: "since", label: "Down for", lead: "34 min", text: "since 13:48" },
+        fact: { id: "since", label: "Down for", lead: "34m", text: "since 13:48" },
       }),
-    ).toBe("Down for: 34 min · since 13:48");
+    ).toBe("Down for: 34m · since 13:48");
     expect(
       bannerFactLine({
         fact: {

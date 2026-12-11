@@ -113,7 +113,7 @@ describe("outcome sentences", () => {
         targetText: describeTarget(PREVIEW as Parameters<typeof describeTarget>[0]),
         forDuration: { minutes: 5 },
       }),
-    ).toBe("When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 min");
+    ).toBe("When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 minutes");
   });
 
   test("behaviour first / all and exclusions read naturally", () => {
@@ -178,7 +178,7 @@ describe("automation.propose with outcomes", () => {
       rpcClient: client({ validateDefinition }),
     });
     expect(preview.summary).toContain(
-      "When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 min.",
+      "When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 minutes.",
     );
     expect(preview.summary).toContain(
       "Only if no system in group Payments (prod, 14 systems) is in maintenance.",

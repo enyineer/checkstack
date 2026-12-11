@@ -41,7 +41,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
-import { formatDuration } from "./run-duration";
+import { runElapsed } from "./run-duration";
 
 /**
  * Run history for a single automation. Status filter pinned to the top;
@@ -130,7 +130,7 @@ const RunsPageContent: React.FC = () => {
           : undefined,
       cell: (run) => (
         <span className="text-xs text-muted-foreground">
-          {formatDuration(run.startedAt, run.finishedAt)}
+          {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
         </span>
       ),
     },
@@ -270,7 +270,7 @@ const RunsPageContent: React.FC = () => {
                       })}
                     </div>
                     <div>
-                      Duration: {formatDuration(run.startedAt, run.finishedAt)}
+                      Duration: {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
                     </div>
                   </div>
                 </div>

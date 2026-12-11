@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
       "path": "../auth-common"
     },
     {
@@ -90,6 +93,9 @@
     },
     {
       "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

@@ -8,6 +8,7 @@ import { PUBLIC_GATE } from "@checkstack/common";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
 import { WallDashboardPicker } from "./components/WallDashboardPicker";
 import { dashboardsSystemHubExtensions } from "./system-hub";
+import { dashboardsIndexGate } from "./gates";
 import {
   dashboardsContract,
   dashboardsResourceTypes,
@@ -29,7 +30,7 @@ export default createFrontendPlugin({
         import("./pages/DashboardsListPage").then((m) => ({ default: m.DashboardsListPage })),
       // Read-gated (default rule); creating is gated per system in the page.
       // A team that may build dashboards (or manage a system) reaches it too.
-      gate: { any: [{ procedure: dashboardsContract.listDashboards }, { procedure: dashboardsContract.createDashboard }] },
+      gate: dashboardsIndexGate,
     },
     {
       // Ad-hoc query ("Open as query" from Explore > Signals). Read-gated like
@@ -39,7 +40,7 @@ export default createFrontendPlugin({
         import("./pages/ExploreQueryPage").then((m) => ({
           default: m.ExploreQueryPage,
         })),
-      gate: { any: [{ procedure: dashboardsContract.listDashboards }, { procedure: dashboardsContract.createDashboard }] },
+      gate: dashboardsIndexGate,
       scope: { time: true },
     },
     {

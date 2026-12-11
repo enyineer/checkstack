@@ -3,7 +3,7 @@ import {
   extensionScope,
   useApi,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import {
   SystemActionsSlot,
   SystemOverviewCardsSlot,
@@ -13,7 +13,13 @@ import {
   type SystemActionState,
   type SystemSituation,
 } from "@checkstack/catalog-common";
-import { pluginMetadata, SloApi, sloAccess, sloRoutes } from "@checkstack/slo-common";
+import {
+  pluginMetadata,
+  SloApi,
+  sloContract,
+  sloRoutes,
+} from "@checkstack/slo-common";
+import { slosIndexGate } from "./gates";
 import { addSloHref, slosTabState } from "./system-hub.logic";
 
 const ext = extensionScope(pluginMetadata);
@@ -76,9 +82,9 @@ export const sloSystemHubExtensions = [
     },
     load: loadSloPanel,
     globalLink: ({ systemId }) => ({
-      href: `${resolveRoute(sloRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
+      href: systemFilterHref({ route: sloRoutes.routes.overview, systemId }),
       label: "All SLOs",
-      accessRule: sloAccess.slo.read,
+      gate: slosIndexGate,
     }),
   }),
   ext.slot(SystemOverviewCardsSlot, {
@@ -89,7 +95,7 @@ export const sloSystemHubExtensions = [
       order: 20,
       // The SLO cards bring their own two-column grid.
       width: "full",
-      readAccess: sloAccess.slo.read,
+      readGate: { procedure: sloContract.getObjectivesForSystem },
     },
   }),
   addSloAction,

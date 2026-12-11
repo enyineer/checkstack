@@ -635,6 +635,7 @@ export {
 export {
   buildProjectedTool,
   collectContractExposures,
+  deriveTeamGate,
   type AiToolExposure,
   type ProjectedToolSpec,
 } from "./projection";

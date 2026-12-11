@@ -36,9 +36,8 @@
     "@checkstack/test-utils-frontend": "workspace:*",
     "@types/react-dom": "^19.0.0",
     "@testing-library/react": "^16.3.2",
-    "@checkstack/catalog-common": "workspace:*",
     "@storybook/react": "^10.5.9",
-    "@checkstack/healthcheck-common": "workspace:*",
-    "@checkstack/notification-common": "workspace:*"
+    "@checkstack/notification-common": "workspace:*",
+    "zod": "^4.0.0"
   }
 }

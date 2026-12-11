@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
   OfflineThresholdMsSchema,
@@ -16,23 +17,6 @@ export const OFFLINE_THRESHOLD_PRESETS = ["2m", "5m", "15m", "1h", "6h", "24h"] 
 export const OFFLINE_THRESHOLD_MIN = `${HEARTBEAT_INTERVAL_MS / 1000}s`;
 export const OFFLINE_THRESHOLD_MAX = "24h";
 
-/** Human duration for a millisecond span, to one unit. */
-export function formatDuration(ms: number): string {
-  if (ms >= 3_600_000) {
-    const hours = ms / 3_600_000;
-    return `${trimNumber(hours)} hour${hours === 1 ? "" : "s"}`;
-  }
-  if (ms >= 60_000) {
-    const minutes = ms / 60_000;
-    return `${trimNumber(minutes)} minute${minutes === 1 ? "" : "s"}`;
-  }
-  const seconds = ms / 1000;
-  return `${trimNumber(seconds)} second${seconds === 1 ? "" : "s"}`;
-}
-
-function trimNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
 
 /** The fields of the satellite dialogs that can carry an inline error. */
 export interface SatelliteFormErrors {
@@ -68,7 +52,7 @@ export function deriveSatelliteFormErrors({
   } else if (threshold && !threshold.useDefault) {
     const check = OfflineThresholdMsSchema.safeParse(threshold.ms);
     if (!check.success) {
-      errors.offlineThreshold = `Choose between ${formatDuration(HEARTBEAT_INTERVAL_MS)} and 24 hours.`;
+      errors.offlineThreshold = `Choose between ${formatDuration({ ms: HEARTBEAT_INTERVAL_MS })} and 24 hours.`;
     }
   }
   return errors;

@@ -1,43 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import {
-  evaluateGate,
-  qualifyResourceType,
-  resolveProcedureGate,
-  type GatePrincipal,
-} from "@checkstack/common";
-import { systemTabReadAccess } from "@checkstack/catalog-common";
+import { evaluateGate, type Gate, type GatePrincipal } from "@checkstack/common";
+import { SystemTabIds, SystemTabsSlot } from "@checkstack/catalog-common";
 import { DependencyApi, dependencyAccess } from "@checkstack/dependency-common";
+import { dependencySystemHubExtensions } from "./system-hub";
 
 /**
- * The Dependencies tab is keyed by a SYSTEM id, so its query
- * (`listSystemDependencies`) is authorized `parent` on `catalog.system`: the
- * global dependency read rule, or a team grant on the system. (It used to be
- * `{ by: "id" }` on the dependency type with a system id, which 403'd team
- * members of the system and ignored the system's privacy.)
- *
- * The tab itself is gated by the hub's `useHubReadAccess({ rule, systemId })`:
- * the rule derived from the same procedure (global, or a team grant on its
- * type) OR a team grant on THIS system. These tests pin the safety property:
- * the tab gate never hides the tab from a caller the query admits.
+ * The Dependencies tab is gated by the hub's `useHubReadAccess` on the tab's
+ * `readGate`, which `defineSystemTab` derives from the tab's query procedure
+ * (`{ procedure }`), so the tab is visible for exactly the callers the query
+ * itself admits. These tests pin that derivation and the per-caller verdicts.
  */
 const procedure = DependencyApi.contract.listSystemDependencies;
-const rule = systemTabReadAccess({ procedure });
-const featureType = qualifyResourceType(rule.pluginId, rule.resource);
-
-/**
- * What `useHubReadAccess` decides over the same facts. A team grant on the
- * system is modelled as a `catalog.system` team capability.
- */
-function hubVerdict({ principal }: { principal: GatePrincipal }): boolean {
-  const held =
-    principal.accessRules.includes("*") ||
-    principal.accessRules.includes(rule.qualifiedId);
-  return (
-    held ||
-    principal.manageableTypes.has(featureType) ||
-    principal.manageableTypes.has("catalog.system")
-  );
-}
 
 function principal(overrides: Partial<GatePrincipal>): GatePrincipal {
   return {
@@ -50,47 +23,40 @@ function principal(overrides: Partial<GatePrincipal>): GatePrincipal {
   };
 }
 
+function tabGate(): Gate | undefined {
+  const tab = dependencySystemHubExtensions.find(
+    (extension) =>
+      extension.slot.id === SystemTabsSlot.id &&
+      (extension.metadata as { id?: string } | undefined)?.id ===
+        SystemTabIds.dependencies,
+  );
+  return (tab?.metadata as { readGate?: Gate } | undefined)?.readGate;
+}
+
 describe("dependencies tab read gate", () => {
-  it("derives the dependency read rule from the contract and scopes on the system", () => {
-    expect(rule.qualifiedId).toBe(dependencyAccess.dependency.read.qualifiedId);
-    expect(String(featureType)).toBe("dependency.dependency");
-    expect(String(resolveProcedureGate({ procedure }).objectType)).toBe(
-      "catalog.system",
-    );
+  it("is the { procedure } gate of the tab's query", () => {
+    expect(tabGate()).toEqual({ procedure });
   });
 
-  const callers: Array<{ name: string; facts: GatePrincipal; query: boolean }> = [
+  const callers: Array<{ name: string; facts: GatePrincipal; visible: boolean }> = [
     {
       name: "a holder of the global read rule",
       facts: principal({ accessRules: [dependencyAccess.dependency.read.qualifiedId] }),
-      query: true,
+      visible: true,
     },
+    { name: "an admin", facts: principal({ accessRules: ["*"] }), visible: true },
     {
-      name: "an admin",
-      facts: principal({ accessRules: ["*"] }),
-      query: true,
-    },
-    {
-      name: "a team member of the system (no global rule)",
+      name: "a team-scoped user with a team grant on the dependency type",
       facts: principal({
         isInAnyTeam: true,
-        manageableTypes: new Set(["catalog.system"]),
+        manageableTypes: new Set(["dependency.dependency"]),
       }),
-      query: true,
-    },
-    {
-      name: "a team-scoped user whose only grant is on a dependency edge",
-      facts: principal({
-        isInAnyTeam: true,
-        manageableTypes: new Set([String(featureType)]),
-      }),
-      // An edge grant says nothing about which systems' edges you may list.
-      query: false,
+      visible: true,
     },
     {
       name: "a signed-in user with no rule and no grant",
       facts: principal({}),
-      query: false,
+      visible: false,
     },
     {
       name: "a guest holding the anonymous read rule",
@@ -98,19 +64,21 @@ describe("dependencies tab read gate", () => {
         isAuthenticated: false,
         accessRules: [dependencyAccess.dependency.read.qualifiedId],
       }),
-      query: true,
+      visible: true,
     },
     {
       name: "a guest with nothing",
       facts: principal({ isAuthenticated: false }),
-      query: false,
+      visible: false,
     },
   ];
 
-  for (const { name, facts, query } of callers) {
-    it(`${name}: the query gate ${query ? "admits" : "refuses"} and the tab never hides an admitted read`, () => {
-      expect(evaluateGate({ gate: { procedure }, principal: facts })).toBe(query);
-      if (query) expect(hubVerdict({ principal: facts })).toBe(true);
+  for (const { name, facts, visible } of callers) {
+    it(`${name} ${visible ? "sees" : "does not see"} the tab`, () => {
+      const gate = tabGate();
+      expect(gate).toBeDefined();
+      if (!gate) return;
+      expect(evaluateGate({ gate, principal: facts })).toBe(visible);
     });
   }
 });

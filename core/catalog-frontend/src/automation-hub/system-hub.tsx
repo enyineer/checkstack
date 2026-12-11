@@ -1,5 +1,5 @@
 import { extensionScope } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import {
   SystemTabIds,
   defineSystemTab,
@@ -7,10 +7,9 @@ import {
 } from "@checkstack/catalog-common";
 import {
   AutomationApi,
-  automationAccess,
+  automationContract,
   automationRoutes,
 } from "@checkstack/automation-common";
-import { automationsForSystemHref } from "@checkstack/automation-frontend";
 import { automationsTabState, systemRunsQueryInput } from "./system-hub.logic";
 import {
   automationRecordsSectionState,
@@ -46,13 +45,14 @@ export const automationSystemHubExtensions = [
         default: m.SystemAutomationsTab,
       })),
     globalLink: ({ systemId, systemName }) => ({
-      href: automationsForSystemHref({
-        listPath: resolveRoute(automationRoutes.routes.list),
+      href: systemFilterHref({
+        route: automationRoutes.routes.list,
         systemId,
         systemName,
       }),
       label: "View in Automations",
-      accessRule: automationAccess.read,
+      // The Automations list route's own gate.
+      gate: { procedure: automationContract.listAutomations },
     }),
   }),
   // Section probe: the same query (and key) the section body issues.

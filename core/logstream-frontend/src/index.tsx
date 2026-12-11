@@ -12,7 +12,6 @@ import {
   logstreamContract,
   pluginMetadata,
   logstreamAccess,
-  logstreamResourceTypes,
   logstreamSettingsSection,
 } from "@checkstack/logstream-common";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
@@ -58,10 +57,7 @@ export default createFrontendPlugin({
         order: 0,
         supportedFilters: LOGS_SIGNALS_FILTERS,
         useTabCount: useLogsTabCount,
-        access: {
-          accessRule: logstreamAccess.read,
-          objectType: logstreamResourceTypes.stream,
-        },
+        gate: { procedure: logstreamContract.searchEventsAcrossStreams },
       },
       load: () =>
         import("./components/signals/LogsSignalsTab").then((m) => ({

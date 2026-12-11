@@ -1,8 +1,9 @@
 import type { Logger } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
-import type {
-  TriageIssueDraft,
-  TriageSeverity,
+import {
+  defineTriageIssueKind,
+  type TriageIssueDraft,
+  type TriageSeverity,
 } from "@checkstack/triage-common";
 import {
   signalToDraft,
@@ -23,6 +24,15 @@ import type {
   SystemStatus,
   WarningEvaluationService,
 } from "./services/warning-evaluation-service";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const DEPENDENCY_TRIAGE_KIND = defineTriageIssueKind({
+  id: "dependency",
+  label: "Dependency",
+  reason: "Dependency problem",
+});
 
 const STATE_SEVERITY: Record<DependencyWarning["derivedState"], TriageSeverity> =
   {
@@ -54,7 +64,7 @@ export function deriveDependencyTriageDrafts({
         signalToDraft({
           systemId,
           dedupeKey: upstream.systemId,
-          kind: "dependency",
+          kind: DEPENDENCY_TRIAGE_KIND.id,
           severity,
           signal: {
             ...signal,
@@ -204,7 +214,7 @@ export function createDependencyTriageSource({
   return {
     sourceId: DEPENDENCY_SIGNAL_SOURCE_ID,
     title: "Dependency problems",
-    kind: "dependency",
+    kind: DEPENDENCY_TRIAGE_KIND,
     accessRule: dependencyAccess.dependency.read,
     readAll: async () =>
       deriveDependencyTriageDrafts({ warnings: await evaluateGlobalWarnings() }),

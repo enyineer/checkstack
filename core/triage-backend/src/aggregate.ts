@@ -7,7 +7,9 @@ import {
   type TriageGroup,
   type TriageIssue,
   type TriageIssueDraft,
+  OTHER_TRIAGE_ISSUE_KIND,
   type TriageIssueKind,
+  type TriageIssueKindDefinition,
   type TriageSeverity,
 } from "@checkstack/triage-common";
 
@@ -22,8 +24,18 @@ const NO_SINCE = "\uFFFF";
 /** One source's drafts (already gated, or the global set). */
 export interface SourceDrafts {
   sourceId: string;
-  kind: TriageIssueKind;
+  /** The source's own kind (drafts may name another declared kind). */
+  kind: TriageIssueKindDefinition;
   drafts: readonly TriageIssueDraft[];
+}
+
+/** The kinds the given sources declare, by id. */
+export function kindsOf({
+  sources,
+}: {
+  sources: readonly Pick<SourceDrafts, "kind">[];
+}): Map<TriageIssueKind, TriageIssueKindDefinition> {
+  return new Map(sources.map((source) => [source.kind.id, source.kind]));
 }
 
 /** The status a draft without an explicit one stands for. */
@@ -58,19 +70,27 @@ function earliest(a: string | null, b: string | null): string | null {
 
 function toIssue({
   sourceId,
-  kind,
+  kind: sourceKind,
+  kinds,
   draft,
 }: {
   sourceId: string;
-  kind: TriageIssueKind;
+  kind: TriageIssueKindDefinition;
+  kinds: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition>;
   draft: TriageIssueDraft;
 }): TriageIssue {
+  const kind =
+    draft.kind === undefined
+      ? sourceKind
+      : (kinds.get(draft.kind) ?? { ...OTHER_TRIAGE_ISSUE_KIND, id: draft.kind });
   const issue: TriageIssue = {
     id: issueIdOf({ sourceId, systemId: draft.systemId, dedupeKey: draft.dedupeKey }),
     systemId: draft.systemId,
     environmentId: draft.environmentId ?? null,
     source: sourceId,
-    kind: draft.kind ?? kind,
+    kind: kind.id,
+    kindLabel: kind.label,
+    kindReason: kind.reason,
     severity: draft.severity,
     tone: severityToTone({ severity: draft.severity }),
     status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
@@ -81,6 +101,9 @@ function toIssue({
     foldedIssueIds: [],
     expectedDuringMaintenance: false,
   };
+  if (kind.primaryActionLabel !== undefined) {
+    issue.primaryActionLabel = kind.primaryActionLabel;
+  }
   if (draft.detail !== undefined) issue.detail = draft.detail;
   if (draft.href !== undefined) issue.href = draft.href;
   if (draft.reference !== undefined) issue.reference = draft.reference;
@@ -105,9 +128,10 @@ export function mergeDrafts({
   sources: readonly SourceDrafts[];
 }): TriageIssue[] {
   const byId = new Map<string, TriageIssue>();
+  const kinds = kindsOf({ sources });
   for (const { sourceId, kind, drafts } of sources) {
     for (const draft of drafts) {
-      const next = toIssue({ sourceId, kind, draft });
+      const next = toIssue({ sourceId, kind, kinds, draft });
       const existing = byId.get(next.id);
       if (!existing) {
         byId.set(next.id, next);
@@ -128,18 +152,26 @@ export function mergeDrafts({
 }
 
 /**
- * Rule 4 (maintenance): with a maintenance in progress on the system, its
- * check failures are EXPECTED - demoted to `info` / `maintenance`, flagged, and
- * still shown (never hidden).
+ * Rule 4 (expected issues): while an issue of a kind that `demotes` others is
+ * on a system (an in-progress maintenance), issues of the demoted kinds are
+ * EXPECTED - demoted to `info` / `maintenance`, flagged, and still shown
+ * (never hidden). The kinds come from the contributing plugins.
  */
-export function applyMaintenance({
+export function applyDemotions({
   issues,
+  kinds,
 }: {
   issues: readonly TriageIssue[];
+  kinds: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition>;
 }): TriageIssue[] {
-  if (!issues.some((i) => i.kind === "maintenance")) return [...issues];
+  const demoted = new Set(
+    [...new Set(issues.map((issue) => issue.kind))].flatMap(
+      (kind) => kinds.get(kind)?.demotes ?? [],
+    ),
+  );
+  if (demoted.size === 0) return [...issues];
   return issues.map((issue) =>
-    issue.kind === "check"
+    demoted.has(issue.kind)
       ? {
           ...issue,
           severity: "info",
@@ -152,51 +184,62 @@ export function applyMaintenance({
 }
 
 /**
- * Rule 2 (incident folding): when a system has an open incident, its check
- * issues fold INTO the worst incident issue (`foldedCount` adds up, unit
- * "alerts"). A check WORSE than the incident is not folded, so a minor
- * (neutral) incident never hides a down check. SLO, anomaly and stream issues
- * stay separate rows.
+ * Rule 2 (folding): for each kind that `absorbs` others (an open incident
+ * absorbs check failures), issues of the absorbed kinds fold INTO the worst
+ * issue of the absorbing kind (`foldedCount` adds up, unit "alerts"). An issue
+ * WORSE than the target is not folded, so a minor (neutral) incident never
+ * hides a down check. Kinds apply in id order, so the result is stable.
  */
-export function foldIntoIncidents({
+export function applyFolding({
   issues,
+  kinds,
 }: {
   issues: readonly TriageIssue[];
+  kinds: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition>;
 }): TriageIssue[] {
-  const incidents = issues.filter((i) => i.kind === "incident");
-  if (incidents.length === 0) return [...issues];
-  const target = incidents.toSorted(
-    (a, b) =>
-      SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
-      (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
-      a.id.localeCompare(b.id),
-  )[0];
-  const folded = issues.filter(
-    (i) =>
-      i.kind === "check" &&
-      SEVERITY_RANK[i.severity] <= SEVERITY_RANK[target.severity],
-  );
-  if (folded.length === 0) return [...issues];
-  const foldedIds = new Set(folded.map((i) => i.id));
-  const merged: TriageIssue = {
-    ...target,
-    foldedCount:
-      target.foldedCount + folded.reduce((sum, i) => sum + i.foldedCount, 0),
-    foldedUnit: "alerts",
-    foldedIssueIds: [...target.foldedIssueIds, ...folded.map((i) => i.id)],
-  };
-  return issues
-    .filter((i) => !foldedIds.has(i.id))
-    .map((i) => (i.id === target.id ? merged : i));
+  let current = [...issues];
+  const absorbing = [...kinds.values()]
+    .filter((kind) => (kind.absorbs ?? []).length > 0)
+    .toSorted((a, b) => a.id.localeCompare(b.id));
+  for (const kind of absorbing) {
+    const absorbed = new Set(kind.absorbs);
+    const targets = current.filter((i) => i.kind === kind.id);
+    if (targets.length === 0) continue;
+    const target = targets.toSorted(
+      (a, b) =>
+        SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+        (a.since ?? NO_SINCE).localeCompare(b.since ?? NO_SINCE) ||
+        a.id.localeCompare(b.id),
+    )[0];
+    const folded = current.filter(
+      (i) =>
+        absorbed.has(i.kind) &&
+        SEVERITY_RANK[i.severity] <= SEVERITY_RANK[target.severity],
+    );
+    if (folded.length === 0) continue;
+    const foldedIds = new Set(folded.map((i) => i.id));
+    const merged: TriageIssue = {
+      ...target,
+      foldedCount:
+        target.foldedCount + folded.reduce((sum, i) => sum + i.foldedCount, 0),
+      foldedUnit: "alerts",
+      foldedIssueIds: [...target.foldedIssueIds, ...folded.map((i) => i.id)],
+    };
+    current = current
+      .filter((i) => !foldedIds.has(i.id))
+      .map((i) => (i.id === target.id ? merged : i));
+  }
+  return current;
 }
 
-/** Group issues per system, then apply the per-system rules (4, then 2). */
+/** Group issues per system, then apply the per-system rules (4, then 2), driven by the declared kinds. */
 export function computeSystemIssues({
   sources,
 }: {
   sources: readonly SourceDrafts[];
 }): Map<string, TriageIssue[]> {
   const bySystem = new Map<string, TriageIssue[]>();
+  const kinds = kindsOf({ sources });
   for (const issue of mergeDrafts({ sources })) {
     const list = bySystem.get(issue.systemId) ?? [];
     list.push(issue);
@@ -205,7 +248,7 @@ export function computeSystemIssues({
   for (const [systemId, issues] of bySystem) {
     bySystem.set(
       systemId,
-      foldIntoIncidents({ issues: applyMaintenance({ issues }) }),
+      applyFolding({ issues: applyDemotions({ issues, kinds }), kinds }),
     );
   }
   return bySystem;
@@ -305,8 +348,8 @@ export interface SystemIssueSet {
 }
 
 /**
- * Rule 3 (downstream): a system whose ONLY issues are dependency issues caused
- * by upstream systems that are themselves in the list WITH a problem of their
+ * Rule 3 (downstream): a system whose ONLY issues name an upstream cause
+ * (`causedBySystemId`, set by the dependency source) caused by upstream systems that are themselves in the list WITH a problem of their
  * own folds under the first such upstream ("Affected downstream: N"). In a
  * dependency cycle where both sides only have dependency issues, neither is a
  * root, so nothing is hidden.
@@ -318,7 +361,7 @@ export function foldDownstream({
 }): SystemIssueSet[] {
   const isOnlyDependency = (set: SystemIssueSet): boolean =>
     set.issues.length > 0 &&
-    set.issues.every((i) => i.kind === "dependency" && i.causedBySystemId);
+    set.issues.every((i) => i.causedBySystemId);
   const roots = new Set(
     sets.filter((s) => !isOnlyDependency(s)).map((s) => s.systemId),
   );

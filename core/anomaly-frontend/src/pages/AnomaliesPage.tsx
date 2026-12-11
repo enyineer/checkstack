@@ -1,3 +1,4 @@
+import { readSystemFilter, withoutSystemFilter } from "@checkstack/common";
 import React, { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import {
@@ -41,7 +42,7 @@ const AnomaliesPageContent: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = anomaliesTabFromSearch({ search: searchParams });
   const view = detectedViewFromSearch({ search: searchParams });
-  const systemId = searchParams.get("system") ?? undefined;
+  const systemId = readSystemFilter({ searchParams });
 
   const setParam = ({ key, value }: { key: string; value?: string }) => {
     const next = new URLSearchParams(searchParams);
@@ -141,7 +142,11 @@ const AnomaliesPageContent: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setParam({ key: "system" })}
+            onClick={() =>
+              setSearchParams(withoutSystemFilter({ searchParams }), {
+                replace: true,
+              })
+            }
           >
             Show all systems
           </Button>

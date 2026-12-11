@@ -10,6 +10,7 @@ import type {
 import type { StatusPageRow } from "./schema";
 import * as schema from "./schema";
 import { BUILTIN_WIDGET_IDS } from "@checkstack/status-page-common";
+import { field, foreignResourceType } from "@checkstack/common";
 
 /** Minimal chainable fake of the drizzle query used by resolvePublished. */
 function fakeDb(row: StatusPageRow | undefined): SafeDatabase<typeof schema> {
@@ -928,5 +929,32 @@ describe("listWidgetTypes", () => {
       "days",
     ]);
     expect(text?.previewFromConfig).toBe(true);
+  });
+
+  test("serves a complete example and the resource-id fields agents must fill", () => {
+    const configSchema = z.object({
+      systemId: field.resource({
+        type: foreignResourceType({ qualified: "catalog.system" }),
+        action: "manage",
+        label: "System",
+      }),
+      days: z.number().int().default(90),
+    });
+    const svc = service({
+      widgets: [
+        {
+          ...widget({ id: "uptime" }),
+          config: new Versioned({ version: 1, schema: configSchema }),
+        },
+        { ...widget({ id: "text" }), example: { markdown: "Hello" } },
+      ],
+    });
+    const [uptime, text] = svc.listWidgetTypes();
+    expect(uptime?.exampleConfig).toEqual({ systemId: "<catalog.system id>", days: 90 });
+    expect(uptime?.resourceFields).toEqual([
+      { path: "systemId", resourceType: "catalog.system", multiple: false },
+    ]);
+    expect(text?.exampleConfig).toEqual({ markdown: "Hello" });
+    expect(text?.resourceFields).toEqual([]);
   });
 });

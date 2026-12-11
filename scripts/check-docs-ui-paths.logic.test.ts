@@ -249,6 +249,24 @@ describe("validatePaths (legacy)", () => {
     ]);
   });
 
+  it("accepts a legacy path only in a sentence that documents the redirect", () => {
+    const result = validatePaths({
+      patterns: PATTERNS,
+      legacy,
+      mentions: [
+        { ...mention("/incident/config"), documentsRedirect: true },
+        mention("/incident/config"),
+      ],
+    });
+    expect(result.documentedRedirects).toBe(1);
+    expect(result.legacyHits).toHaveLength(1);
+    const extracted = extractMentions({
+      file: "a.md",
+      text: "Old `/incident/config` links redirect.\n\nOpen `/incident/config`.",
+    }).paths.map((found) => found.documentsRedirect);
+    expect(extracted).toEqual([true, false]);
+  });
+
   it("prefers a canonical route over a legacy entry", () => {
     const result = validatePaths({
       patterns: [{ path: "/incident/config", source: "x" }],
@@ -339,6 +357,7 @@ describe("formatReport", () => {
             suggestions: ["/catalog"],
           },
         ],
+        documentedRedirects: 0,
       },
       phrases: [],
       phraseProblems: undefined,

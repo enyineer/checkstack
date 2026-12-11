@@ -50,7 +50,6 @@
       "DataSourceUseQueryDataArgs": "interface",
       "DividerOptions": "type",
       "DividerOptionsSchema": "const",
-      "EXPLORE_QUERY_PATH": "const",
       "ExploreQuerySeed": "type",
       "ExploreQuerySeedSchema": "const",
       "GaugeOptions": "type",

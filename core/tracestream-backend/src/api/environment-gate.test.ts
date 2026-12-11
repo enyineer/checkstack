@@ -1,0 +1,26 @@
+import { describe, it, expect, mock } from "bun:test";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { catalogEnvironmentExists } from "@checkstack/catalog-common";
+import { createEnvironmentValidator } from "@checkstack/telemetry-backend";
+import { createTracestreamService } from "./service";
+
+function validatorWith({ environment }: { environment: { id: string } | null }) {
+  const getEnvironment = mock(async () => environment);
+  return createEnvironmentValidator({
+    environmentExists: catalogEnvironmentExists({ client: { getEnvironment } as never }),
+  });
+}
+
+describe("tracestream environment gate", () => {
+
+  it("createStream refuses an unknown environment before writing", async () => {
+    const service = createTracestreamService({
+      storage: {} as never,
+      logger: createMockLogger(),
+      validateEnvironment: validatorWith({ environment: null }),
+    });
+    await expect(
+      service.createStream({ name: "X", environmentId: "gone" }),
+    ).rejects.toThrow(/Unknown environment/);
+  });
+});

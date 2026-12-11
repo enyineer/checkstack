@@ -1,5 +1,4 @@
-import { z } from "zod";
-import type { QuickStartDraft } from "../components/editor/quick-start-draft";
+import { readSystemFilter } from "@checkstack/common";
 
 /**
  * The health-check editor route param (`configId`) is either a persisted
@@ -15,48 +14,27 @@ export function resolvePersistedConfigId(
   return configId && configId !== "new" ? configId : undefined;
 }
 
-const QuickStartDraftSchema: z.ZodType<QuickStartDraft> = z.object({
-  strategyId: z.string().min(1),
-  templateId: z.string().optional(),
-  name: z.string().optional(),
-  config: z.record(z.string(), z.unknown()),
-  collectors: z.array(
-    z.object({ collectorId: z.string().min(1), config: z.record(z.string(), z.unknown()) }),
-  ),
-  systemId: z.string().optional(),
-});
-
-const QuickStartStateSchema = z.object({ quickStartDraft: QuickStartDraftSchema });
-
 /** What the create route (`/health-checks/new`) starts the editor with. */
 export interface CreatePrefill {
   /** A check type picked elsewhere (`?strategy=`, kept for old links). */
   strategyId?: string;
-  /** A system to assign the new check to (`?systemId=`). */
+  /** A system to assign the new check to (`?system=`, or the legacy `?systemId=`). */
   systemId?: string;
-  /** The quick start's draft (router state `{ quickStartDraft }`). */
-  quickStart?: QuickStartDraft;
 }
 
 /**
- * Read the create route's prefill: router state from the quick start wins,
- * then the query (`?strategy=`, `?systemId=`). Router state is untyped
- * history data, so it is parsed, never trusted.
+ * Read the create route's prefill from the query (`?strategy=`, `?system=`).
+ * Every entry point (the empty list, a system page, onboarding) links here.
  */
 export function resolveCreatePrefill({
   search,
-  state,
 }: {
   search: URLSearchParams;
-  state: unknown;
 }): CreatePrefill {
-  const parsed = QuickStartStateSchema.safeParse(state);
-  const quickStart = parsed.success ? parsed.data.quickStartDraft : undefined;
-  const strategyId = quickStart?.strategyId ?? (search.get("strategy") || undefined);
-  const systemId = quickStart?.systemId ?? (search.get("systemId") || undefined);
+  const strategyId = search.get("strategy") || undefined;
+  const systemId = readSystemFilter({ searchParams: search });
   return {
     ...(strategyId ? { strategyId } : {}),
     ...(systemId ? { systemId } : {}),
-    ...(quickStart ? { quickStart } : {}),
   };
 }

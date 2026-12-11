@@ -13,6 +13,7 @@ import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAcces
 import { healthCheckAccess, healthCheckContract } from "@checkstack/healthcheck-common";
 import type { Gate } from "@checkstack/common";
 import { autoChartExtension } from "./auto-charts/extension";
+import { healthChecksIndexGate } from "./gates";
 import {
   healthMetricsDataSource,
   healthStatusDataSource,
@@ -106,25 +107,13 @@ export default createFrontendPlugin({
         import("./pages/HealthChecksPage").then((m) => ({
           default: m.HealthChecksPage,
         })),
-      // The health check index is a READ surface (D16): a `configuration.read`
-      // holder opens the list (create/edit/pause/delete are gated per action
-      // inside the page). Team-scoped managers reach it too: a grant on a
-      // health check (`updateConfiguration`) or on a SYSTEM
-      // (`getSystemConfigurations`, the system-read-gated call behind the
-      // catalog's per-system "Manage health checks" link, whose filtered view
-      // loads through it).
-      gate: {
-        any: [
-          { anyRule: [healthCheckAccess.configuration.read] },
-          { procedure: healthCheckContract.getSystemConfigurations },
-          { procedure: healthCheckContract.updateConfiguration },
-        ],
-      },
+      // See `healthChecksIndexGate` (shared with the links into the index).
+      gate: healthChecksIndexGate,
     },
     {
       route: healthcheckRoutes.routes.create,
       // The one-page editor for a new check (type chips first; `?strategy=`,
-      // `?systemId=` and the quick start's router state prefill it).
+      // `?system=` prefill it; onboarding and empty states link here).
       load: () =>
         import("./pages/HealthCheckEditorPage").then((m) => ({
           default: m.HealthCheckEditorPage,

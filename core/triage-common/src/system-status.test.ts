@@ -96,9 +96,9 @@ describe("resolveSystemStatus", () => {
 describe("verdictReason", () => {
   const group = {
     issues: [
-      { kind: "slo" as const, title: "Checkout latency", status: "degraded" as const },
-      { kind: "incident" as const, title: "Checkout outage", status: "down" as const },
-      { kind: "incident" as const, title: "Minor note", status: null },
+      { kindReason: "SLO", title: "Checkout latency", status: "degraded" as const },
+      { kindReason: "Open incident", title: "Checkout outage", status: "down" as const },
+      { kindReason: "Open incident", title: "Minor note", status: null },
     ],
   };
 
@@ -115,7 +115,7 @@ describe("verdictReason", () => {
   it("is null without an issue that has a status (only neutral issues, or no group)", () => {
     expect(
       verdictReason({
-        group: { issues: [{ kind: "incident", title: "Minor", status: null }] },
+        group: { issues: [{ kindReason: "Open incident", title: "Minor", status: null }] },
         includeTitle: true,
       }),
     ).toBeNull();

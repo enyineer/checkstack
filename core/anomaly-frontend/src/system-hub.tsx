@@ -1,12 +1,12 @@
 import { extensionScope } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import { SystemTabIds, defineSystemTab } from "@checkstack/catalog-common";
 import {
   AnomalyApi,
-  anomalyAccess,
   anomalyRoutes,
   pluginMetadata,
 } from "@checkstack/anomaly-common";
+import { anomaliesIndexGate } from "./gates";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -34,10 +34,10 @@ export const anomalySystemHubExtensions = [
       import("./components/SystemAnomalyWidget").then((m) => ({
         default: m.SystemAnomalyWidget,
       })),
-    globalLink: () => ({
-      href: resolveRoute(anomalyRoutes.routes.index),
+    globalLink: ({ systemId }) => ({
+      href: systemFilterHref({ route: anomalyRoutes.routes.index, systemId }),
       label: "All anomalies",
-      accessRule: anomalyAccess.feed.read,
+      gate: anomaliesIndexGate,
     }),
   }),
 ];

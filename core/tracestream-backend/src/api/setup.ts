@@ -17,7 +17,11 @@ import type {
   EventBus,
   ResourceRegistration,
 } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  createEnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
+import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ilike, inArray } from "drizzle-orm";
 import {
@@ -30,7 +34,6 @@ import type { Storage } from "../storage";
 import { createTracestreamService } from "./service";
 import { createTracestreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
-import { createCatalogEnvironmentValidator } from "./environment-check";
 
 export interface RegisterApiDeps {
   db: SafeDatabase<typeof schema>;
@@ -84,7 +87,11 @@ export function registerApi({
     logger,
     rpcClient,
     sourceLifecycle,
-    validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
+    validateEnvironment: createEnvironmentValidator({
+      environmentExists: catalogEnvironmentExists({
+        client: rpcClient?.forPlugin(CatalogApi),
+      }),
+    }),
     onLinksChanged,
   });
   const service: typeof baseService = {

@@ -6,7 +6,11 @@ import type {
   SafeDatabase,
   ResourceRegistration,
 } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  createEnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
+import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import { ilike, inArray } from "drizzle-orm";
 import { metricstreamContract } from "@checkstack/metricstream-common";
 import type * as schema from "../schema";
@@ -16,7 +20,6 @@ import { createMetricstreamService } from "./service";
 import { createMetricstreamRouter } from "./router";
 import { createSystemLinksReadableAuthorizer } from "./system-links-auth";
 import { createSystemLinkOperations } from "./system-links";
-import { createCatalogEnvironmentValidator } from "./environment-check";
 
 /**
  * Register the metricstream oRPC router (stream CRUD, tokens, autocomplete +
@@ -64,7 +67,11 @@ export function registerApi({
     logger,
     rpcClient,
     sourceLifecycle,
-    validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
+    validateEnvironment: createEnvironmentValidator({
+      environmentExists: catalogEnvironmentExists({
+        client: rpcClient?.forPlugin(CatalogApi),
+      }),
+    }),
     onLinksChanged,
   });
   const service: typeof baseService = {

@@ -39,7 +39,7 @@ export function SettingsNav({
       <div className="md:hidden">
         <Select
           value={activePageId}
-          onValueChange={(pageId) => navigate(`/settings/${pageId}`)}
+          onValueChange={(pageId) => navigate(resolveSettingsPath({ page: { id: pageId } }))}
         >
           <SelectTrigger aria-label="Settings page">
             <SelectValue placeholder="Choose a settings page" />

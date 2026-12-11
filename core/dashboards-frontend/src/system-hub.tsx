@@ -3,10 +3,10 @@ import { resolveRoute } from "@checkstack/common";
 import { SystemTabIds, defineSystemTab } from "@checkstack/catalog-common";
 import {
   DashboardsApi,
-  dashboardsAccess,
   dashboardsRoutes,
   pluginMetadata,
 } from "@checkstack/dashboards-common";
+import { dashboardsIndexGate } from "./gates";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -33,7 +33,7 @@ export const dashboardsSystemHubExtensions = [
     globalLink: () => ({
       href: resolveRoute(dashboardsRoutes.routes.list),
       label: "All dashboards",
-      accessRule: dashboardsAccess.dashboard.read,
+      gate: dashboardsIndexGate,
     }),
   }),
 ];

@@ -55,8 +55,8 @@ label: string;
 order: number;
 /** Filter keys this tab honours; the chip row offers only these. */
 supportedFilters: readonly SignalsFilterKey[];
-/** Read gate of the tab. The tab shows when the user holds `accessRule` globally OR any team grant on `objectType` (the multi-stream reads are `listFilter` scoped, so a team grant on one stream is enough). */
-access: { accessRule: AccessRule; objectType: ResourceType };
+/** Read gate of the tab: `{ procedure }` of the tab's main multi-stream read. The tab shows when the user holds its rule globally OR any team grant on the stream type (the multi-stream reads are `listFilter` scoped, so a team grant on one stream is enough). */
+gate: Gate;
 /** Optional hook returning the count shown on the tab: what the tab shows in the selected time range (`total`, plus `problems` for the red "1/4" look). It must be ONE cheap, set-based read over the covered streams (a plugin's `count*AcrossStreams`). The shell mounts it for the active tab and, once that count is in, for the others; it passes `enabled: false` for a tab it does not want counted yet, so the hook MUST forward that to its query. Return `undefined` while loading or disabled. */
 useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 ```

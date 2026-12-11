@@ -4,6 +4,7 @@ import {
   defineWidgetEditorPart,
   withWidgetEditorParts,
 } from "./widget-editor-parts";
+import { WidgetResourceFieldSchema } from "./widget-examples";
 
 /**
  * An http(s) URL. Status pages render these as `<a href>` / `<img src>` on a
@@ -389,6 +390,14 @@ export const WidgetTypeDescriptorSchema = z.object({
   configSchema: z.record(z.string(), z.unknown()),
   /** The config a new block starts with: the schema's defaults. */
   defaultConfig: z.record(z.string(), z.unknown()),
+  /**
+   * A complete example config. Resource ids it cannot know are written as
+   * `<resource.type id>` placeholders: replace each with a real id (see
+   * `resourceFields`) before proposing a layout.
+   */
+  exampleConfig: z.record(z.string(), z.unknown()),
+  /** The config fields that hold resource ids, and of which resource type. */
+  resourceFields: z.array(WidgetResourceFieldSchema),
   /**
    * The config IS the public data (content widgets), so the builder previews
    * the block from its config; other widgets show live data only once published.

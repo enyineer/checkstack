@@ -14,7 +14,7 @@
 import { extractIngestToken } from "@checkstack/logstream-common";
 import type { IngestAuthenticator } from "../auth";
 import { PreAuthRateLimiter } from "../rate-limit";
-import { rateLimited, unauthorized } from "./respond";
+import { rateLimited, unauthorized } from "@checkstack/ingest-utils";
 
 export type AuthenticatedSource = { streamId: string; tokenId: string };
 

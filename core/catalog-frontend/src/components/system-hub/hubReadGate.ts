@@ -1,25 +1,6 @@
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
-import {
-  qualifyResourceType,
-  type AccessRule,
-  type ResourceType,
-} from "@checkstack/common";
+import type { Gate } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
-
-/**
- * The qualified resource type a read rule's team grants are keyed on (the same
- * `pluginId.resource` the backend writes grants under).
- */
-export function readRuleObjectType({
-  rule,
-}: {
-  rule: AccessRule;
-}): ResourceType {
-  // The RLAC keying rule (rlac.md): grants are keyed on the access rule's own
-  // `pluginId.resource`, which is by construction the plugin's exported
-  // ResourceType constant. The hub only holds the rule, not that constant.
-  return qualifyResourceType(rule.pluginId, rule.resource) as ResourceType;
-}
 
 interface Verdict {
   allowed: boolean;
@@ -29,7 +10,8 @@ interface Verdict {
 /**
  * Combine the two ways a caller reaches a system-scoped hub read:
  *
- * - the feature's rule (global, or a team grant on the feature's own type);
+ * - the feature's gate (`{ procedure }` of its query: the global rule, or a
+ *   team grant on the feature's own type);
  * - a TEAM grant on THIS system. What is attached to a system (its checks'
  *   status, incidents, SLOs) inherits read from the system, and the backend
  *   authorizes those reads by the parent system. A rule like
@@ -60,22 +42,21 @@ export function hubReadVerdict({
  * The hub's system-scoped reads are authorized per SYSTEM (and the page is only
  * reachable for a readable system), so a caller who reaches the feature through
  * a TEAM (a grant on its resource type, or on this system) must see the tab
- * just like a holder of the global rule. A bare `useAccess(rule)` only honours
- * the global rule and hid those tabs. Pass `systemId` for reads scoped to the
- * system; the per-procedure gate of each query still decides exactly.
+ * just like a holder of the global rule. The gate is evaluated with
+ * `useGateAccess` (the ONE evaluator, team-aware); a bare `useAccess(rule)`
+ * only honoured the global rule and hid those tabs. Pass `systemId` for reads
+ * scoped to the system; the per-procedure gate of each query still decides
+ * exactly.
  */
 export function useHubReadAccess({
-  rule,
+  gate,
   systemId,
 }: {
-  rule: AccessRule;
+  gate: Gate;
   systemId?: string;
 }): Verdict {
   const accessApi = useApi(accessApiRef);
-  const feature = accessApi.useCanAccessType({
-    accessRule: rule,
-    objectType: readRuleObjectType({ rule }),
-  });
+  const feature = accessApi.useGateAccess(gate);
   const system = accessApi.useResourceAccess({
     accessRule: catalogAccess.system.read,
     objectType: catalogResourceTypes.system,

@@ -34,6 +34,8 @@ import {
   type MaintenanceDtoItem,
   type StatusPageSystemReferences,
   widgetConfigDefaults,
+  deriveWidgetExampleConfig,
+  widgetResourceFields,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
@@ -201,13 +203,28 @@ export class StatusPageService {
     return row;
   }
 
-  private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
+  /**
+   * Whether another page (any page but `exceptId`) already uses `slug`. The
+   * create/update conflict check and the AI dry run share it, so a draft is
+   * rejected for exactly the slugs a write would reject.
+   */
+  async isSlugTaken({
+    slug,
+    exceptId,
+  }: {
+    slug: string;
+    exceptId?: string;
+  }): Promise<boolean> {
     const [row] = await this.deps.db
       .select({ id: statusPages.id })
       .from(statusPages)
       .where(eq(statusPages.slug, slug))
       .limit(1);
-    if (row && row.id !== exceptId) {
+    return !!row && row.id !== exceptId;
+  }
+
+  private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
+    if (await this.isSlugTaken({ slug, exceptId })) {
       throw new ORPCError("CONFLICT", {
         message: `The slug "${slug}" is already in use.`,
       });
@@ -648,16 +665,24 @@ export class StatusPageService {
   }
 
   listWidgetTypes(): WidgetTypeDescriptor[] {
-    return this.deps.registry.list().map((w) => ({
-      id: w.qualifiedId,
-      displayName: resolveText(w.label),
-      description: resolveText(w.description),
-      category: w.category,
-      binding: w.binding,
-      configSchema: toInputJsonSchema(w.config.schema),
-      defaultConfig: widgetConfigDefaults(w.config.schema),
-      previewFromConfig: w.previewFromConfig ?? false,
-    }));
+    return this.deps.registry.list().map((w) => {
+      const configSchema = toInputJsonSchema(w.config.schema);
+      return {
+        id: w.qualifiedId,
+        displayName: resolveText(w.label),
+        description: resolveText(w.description),
+        category: w.category,
+        binding: w.binding,
+        configSchema,
+        defaultConfig: widgetConfigDefaults(w.config.schema),
+        exampleConfig: deriveWidgetExampleConfig({
+          configSchema,
+          example: w.example,
+        }),
+        resourceFields: widgetResourceFields(configSchema),
+        previewFromConfig: w.previewFromConfig ?? false,
+      };
+    });
   }
 
   /**

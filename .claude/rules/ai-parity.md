@@ -44,7 +44,7 @@ validate what it cannot see.
 - `bun run check:ai-exposure` - every contract procedure declares `meta.ai`.
 - `bun run check:ai-surface` - the real tool set builds; add a new backend that
   registers hand-authored tools or guidance to `HAND_AUTHORED_SOURCES` in
-  `scripts/check-ai-surface.logic.ts`.
+  `scripts/check-ai-surface.ts`.
 - Test the `dryRun` validation (valid draft, each kind of invalid draft) and the
   discovery tool's output.
 

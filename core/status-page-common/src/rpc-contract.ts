@@ -5,15 +5,10 @@ import { statusPageAccess, statusPageResourceTypes } from "./access";
 import {
   StatusPageSchema,
   StatusPageSummarySchema,
-  StatusPageVisibilitySchema,
-  StatusPageThemeSchema,
-  StatusPageLayoutInputSchema,
-  StatusPageSlugSchema,
   PublishedStatusPageSchema,
   CustomDomainSchema,
   SubscriberEmailSchema,
   StatusPageSubscriberSchema,
-  EmailSubscribersHourlyQuotaSchema,
   StatusPageSystemReferencesSchema,
 } from "./schemas";
 import { SubscriptionCategorySchema } from "./subscription-categories";
@@ -22,8 +17,11 @@ import {
   IncidentDtoItemSchema,
   MaintenanceDtoItemSchema,
 } from "./widget-types";
-
-const TitleSchema = z.string().trim().min(1).max(160);
+import {
+  CreateStatusPageInputSchema,
+  UpdateStatusPageInputSchema,
+} from "./propose";
+import { statusPageAiTools } from "./ai-tools";
 
 export const statusPageContract = {
   // ----- Admin builder (authenticated, team-scoped) -----
@@ -76,14 +74,15 @@ export const statusPageContract = {
       ],
       notes: [
         "The page is not public until you call `publishStatusPage`.",
+        "Agents create pages with `statuspage.propose`, which validates the whole draft first.",
       ],
       idempotent: false,
     },
-    ai: {
-      effect: "mutate",
-      description:
-        "Create a status page with a title and a unique slug, optionally owned by a team and limited to some catalog environments. The page starts unpublished; use {{tool:statuspage.publishStatusPage}} to make it live.",
-    },
+    // Agents create and edit pages through `statuspage.propose`, which
+    // validates the whole draft (every block config against the live widget
+    // registry) first and shows it on a confirm card.
+    ai: { handTool: statusPageAiTools.propose },
+    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     // Create-mode team ownership: middleware resolves the owning team from
@@ -91,15 +90,7 @@ export const statusPageContract = {
     // relation keyed by `statuspage.page` / `response.id` post-handler.
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
-    .input(
-      z.object({
-        title: TitleSchema,
-        slug: StatusPageSlugSchema,
-        teamId: ResourceIdSchema.optional(),
-        // Catalog environment ids to publish; omit/empty = all environments.
-        publishedEnvironmentIds: z.array(ResourceIdSchema).max(200).optional(),
-      }),
-    )
+    .input(CreateStatusPageInputSchema)
     .output(StatusPageSchema),
 
   updateStatusPage: proc({
@@ -110,44 +101,20 @@ export const statusPageContract = {
       ],
       notes: [
         "A page inherits access through every system its widgets show, so without the global manage rule you may only add systems you can manage.",
+        "Agents change pages with `statuspage.propose`, which validates the whole draft first.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No status page has this id." },
       ],
       idempotent: true,
     },
-    ai: {
-      effect: "mutate",
-      description:
-        "Update a status page's title, slug, visibility, theme, draft layout, subscription settings or published environments. The theme's brand colour (`brandColorHsl`) is the page's link colour: it styles links and the focus ring only, never buttons or status colours. Changes to the draft layout go live only after {{tool:statuspage.publishStatusPage}}. Find the id with {{tool:statuspage.listStatusPages}}.",
-    },
+    ai: { handTool: statusPageAiTools.propose },
+    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { by: "id", param: "id" },
   })
-    .input(
-      z.object({
-        id: ResourceIdSchema,
-        title: TitleSchema.optional(),
-        slug: StatusPageSlugSchema.optional(),
-        visibility: StatusPageVisibilitySchema.optional(),
-        theme: StatusPageThemeSchema.optional(),
-        draftLayout: StatusPageLayoutInputSchema.optional(),
-        emailSubscriptionsEnabled: z.boolean().optional(),
-        // Nullable: pass null to reset to the platform default; omit to leave
-        // unchanged. Gated by the same `idParam: "id"` page-manage capability as
-        // every other field on this proc (no new open surface).
-        emailSubscribersHourlyQuota:
-          EmailSubscribersHourlyQuotaSchema.nullable().optional(),
-        // Toggle double-opt-in verification for new subscribers. Same page-manage
-        // gate as every other field on this proc.
-        emailVerificationRequired: z.boolean().optional(),
-        // Catalog environment ids to publish. Pass an array to set the set (empty
-        // array or null both mean "all environments"); omit to leave unchanged.
-        // Same page-manage gate as every other field on this proc.
-        publishedEnvironmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
-      }),
-    )
+    .input(UpdateStatusPageInputSchema)
     .output(StatusPageSchema),
 
   /**
@@ -333,7 +300,7 @@ export const statusPageContract = {
     ai: {
       effect: "read",
       description:
-        "List the widget types available for status page layouts, including their configuration schemas. Use this before editing a page's draft layout.",
+        "List the widget types available for status page layouts on this instance: each type's id, what it shows, its config as JSON Schema (configSchema), its defaults, a complete exampleConfig and the resourceFields that need real ids (for example catalog.system ids from {{tool:catalog.listSystems}}, catalog.group ids from {{tool:catalog.listGroups}}). Call it before drafting a layout for {{tool:statuspage.propose}}.",
     },
     userType: "authenticated",
     access: [statusPageAccess.page.read],

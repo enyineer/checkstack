@@ -6,10 +6,10 @@ import {
 import {
   sloRoutes,
   pluginMetadata,
-  sloAccess,
   sloContract,
 } from "@checkstack/slo-common";
 import { sloSystemHubExtensions } from "./system-hub";
+import { slosIndexGate } from "./gates";
 import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
 import { SloLandingStat } from "./components/SloLandingStat";
@@ -36,7 +36,7 @@ export default createFrontendPlugin({
       // One index for viewing and managing SLOs. Read-gated; create, edit
       // and delete are gated per action on the contract (team-scoped users
       // with a system or SLO grant see them).
-      gate: { anyRule: [sloAccess.slo.read] },
+      gate: slosIndexGate,
     },
     {
       route: sloRoutes.routes.detail,

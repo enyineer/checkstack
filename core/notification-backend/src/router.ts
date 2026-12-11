@@ -443,26 +443,12 @@ export const createNotificationRouter = ({
   }): Promise<void> => {
     const sinks = getAudienceSinks();
     if (sinks.length === 0) return;
-    // Affected concrete systems: prefer `catalog.system` subjects, else the
-    // `catalog.system` resources (or parents) the notification is about.
-    const subjectSystemIds = (input.subjects ?? [])
-      .filter((s) => s.kind === "catalog.system")
-      .map((s) => s.id);
-    const aboutSystemIds = [
-      ...new Set(
-        input.about
-          .flatMap((a) => [a, ...(a.parents ?? [])])
-          .filter((r) => r.targetTypeId === "catalog.system")
-          .map((r) => r.resourceKey),
-      ),
-    ];
-    const systemIds =
-      subjectSystemIds.length > 0 ? subjectSystemIds : aboutSystemIds;
+    // Each sink is scoped by its own resource type; the dispatcher narrows the
+    // subjects / about resources to it, so this platform names no domain type.
     const event = {
       title: input.title,
       body: input.body,
       importance: input.importance ?? ("info" as const),
-      systemIds,
       sourcePluginId: ownerPlugin,
       ...(input.originEnvironmentId
         ? { originEnvironmentId: input.originEnvironmentId }
@@ -472,6 +458,7 @@ export const createNotificationRouter = ({
     await deliverToAudienceSinksOnce({
       sinks,
       event,
+      affected: { subjects: input.subjects, about: input.about },
       idempotencyKey: input.idempotencyKey,
       claims: audienceClaims,
       logger,

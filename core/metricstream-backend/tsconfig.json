@@ -96,6 +96,9 @@
     },
     {
       "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

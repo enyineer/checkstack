@@ -616,19 +616,16 @@
                         "type": "string"
                       },
                       "kind": {
-                        "enum": [
-                          "check",
-                          "incident",
-                          "slo",
-                          "anomaly",
-                          "maintenance",
-                          "dependency",
-                          "log_pattern",
-                          "metric",
-                          "trace",
-                          "automation",
-                          "other"
-                        ],
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                        "type": "string"
+                      },
+                      "kindLabel": {
+                        "type": "string"
+                      },
+                      "kindReason": {
+                        "type": "string"
+                      },
+                      "primaryActionLabel": {
                         "type": "string"
                       },
                       "reference": {
@@ -691,6 +688,8 @@
                       "environmentId",
                       "source",
                       "kind",
+                      "kindLabel",
+                      "kindReason",
                       "severity",
                       "tone",
                       "status",

@@ -1446,9 +1446,6 @@
     "slo_updateObjective": {
       "effect": "mutate"
     },
-    "statuspage_createStatusPage": {
-      "effect": "mutate"
-    },
     "statuspage_deleteStatusPage": {
       "effect": "destructive"
     },
@@ -1479,6 +1476,9 @@
     "statuspage_listWidgetTypes": {
       "effect": "read"
     },
+    "statuspage_propose": {
+      "effect": "mutate"
+    },
     "statuspage_publishStatusPage": {
       "effect": "mutate"
     },
@@ -1489,9 +1489,6 @@
       "effect": "mutate"
     },
     "statuspage_unpublishStatusPage": {
-      "effect": "mutate"
-    },
-    "statuspage_updateStatusPage": {
       "effect": "mutate"
     },
     "statuspage_verifyCustomDomain": {
@@ -2129,7 +2126,7 @@
     "slo.getStreaks": "slo_getStreaks",
     "slo.listObjectives": "slo_listObjectives",
     "slo.updateObjective": "slo_updateObjective",
-    "statuspage.createStatusPage": "statuspage_createStatusPage",
+    "statuspage.createStatusPage": "statuspage_propose",
     "statuspage.deleteStatusPage": "statuspage_deleteStatusPage",
     "statuspage.deleteStatusPageSubscriber": "statuspage_deleteStatusPageSubscriber",
     "statuspage.getPublishedIncident": "statuspage_getPublishedIncident",
@@ -2144,7 +2141,7 @@
     "statuspage.removeCustomDomain": "statuspage_removeCustomDomain",
     "statuspage.setCustomDomain": "statuspage_setCustomDomain",
     "statuspage.unpublishStatusPage": "statuspage_unpublishStatusPage",
-    "statuspage.updateStatusPage": "statuspage_updateStatusPage",
+    "statuspage.updateStatusPage": "statuspage_propose",
     "statuspage.verifyCustomDomain": "statuspage_verifyCustomDomain",
     "telemetry.createSource": "telemetry_createSource",
     "telemetry.deleteSource": "telemetry_deleteSource",

@@ -75,6 +75,18 @@ function eventDetailFromPath(
   return { kind, id: decodeURIComponent(match[2] ?? "") };
 }
 
+/**
+ * The in-memory router path of a public detail page (`/<kind>/:id`). These
+ * are paths of the public status page's own MemoryRouter, not app routes.
+ */
+function detailRoutePath({
+  kind,
+}: {
+  kind: "incident" | "maintenance";
+}): string {
+  return `/${kind}/:id`;
+}
+
 /** Route element for the incident detail page (reads `:id` from the router). */
 const IncidentRoute: React.FC<{
   slug: string;
@@ -218,7 +230,7 @@ function PublicRoot() {
                 <MemoryRouter initialEntries={[initialEntry]}>
                   <Routes>
                     <Route
-                      path="/incident/:id"
+                      path={detailRoutePath({ kind: "incident" })}
                       element={
                         <IncidentRoute
                           slug={slug}
@@ -228,7 +240,7 @@ function PublicRoot() {
                       }
                     />
                     <Route
-                      path="/maintenance/:id"
+                      path={detailRoutePath({ kind: "maintenance" })}
                       element={
                         <MaintenanceRoute
                           slug={slug}

@@ -15,7 +15,11 @@
  * cancels the pending fire even if no explicit inverse event arrived —
  * this is the HA semantic and why Phase 13 is a hard prerequisite.
  */
-import { extractErrorMessage, type Actor } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type Actor,
+  toRecord,
+} from "@checkstack/common";
 import {
   durationToMs,
   type Duration,
@@ -87,7 +91,7 @@ export async function armDwell(args: ArmDwellArgs): Promise<void> {
     contextKey,
     armedStatus,
     payloadSnapshot: args.triggerPayload,
-    actorSnapshot: args.actor as unknown as Record<string, unknown>,
+    actorSnapshot: toRecord(args.actor),
     fireAt,
   });
 

@@ -247,10 +247,7 @@ export async function backfillActionConfigSecrets({
           await db
             .update(automations)
             .set({
-              definition: prepared.definition as unknown as Record<
-                string,
-                unknown
-              >,
+              definition: prepared.definition,
             })
             .where(eq(automations.id, id));
           migratedRows++;

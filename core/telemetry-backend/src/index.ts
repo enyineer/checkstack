@@ -54,6 +54,8 @@ import type { PushTokenVerifier } from "./push-tokens";
 import type { TelemetrySourceLifecycle } from "./service";
 import { backfillPromotedSourceGrants } from "./grant-backfill";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { buildTelemetryGuidance } from "./ai-guidance";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
 
 // The extension points ARE this package's public API: signal-owning plugins
@@ -221,6 +223,9 @@ export default createBackendPlugin({
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(telemetryTourContribution);
+        // How to set up a source well (discover -> pick streams -> test -> create).
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildTelemetryGuidance()) aiGuidance.register(section);
 
         // satellite-backend's capability registry (dependency inversion: telemetry,
         // a DOMAIN platform, CONTRIBUTES its pull handler; satellite-backend never

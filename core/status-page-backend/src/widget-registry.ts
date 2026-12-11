@@ -79,6 +79,13 @@ export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
    */
   previewFromConfig?: boolean;
   /**
+   * OPTIONAL: a complete, valid example config served to agents by
+   * `listWidgetTypes` (`exampleConfig`). Write resource ids as
+   * `resourceIdPlaceholder(type)` strings. Omit it to derive one from the
+   * config schema (its defaults, required fields and resource placeholders).
+   */
+  example?: Record<string, unknown>;
+  /**
    * Validates + defaults the stored config (`RegistryDefinition.config`). Page
    * layouts store a block's config without a version, so it is read as version 1
    * and migrated forward by {@link defineWidgetType} before any handler runs.
@@ -216,6 +223,7 @@ type WidgetTypeMeta = Pick<
   | "binding"
   | "rendererRemote"
   | "previewFromConfig"
+  | "example"
   | "mentionType"
   | "subscriptionCategory"
   | "idNamespace"

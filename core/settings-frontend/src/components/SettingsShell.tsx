@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { SettingsPageContext } from "@checkstack/frontend-api";
 import { AUTH_RETURN_TO_PARAM, authRoutes } from "@checkstack/auth-common";
+import { aboutRoutes } from "@checkstack/about-common";
 import {
   AccessDenied,
   EmptyState,
@@ -23,7 +24,6 @@ import { useSettingsModel } from "../useSettingsModel";
 import { SettingsNav } from "./SettingsNav";
 import { SettingsSearch } from "./SettingsSearch";
 
-const ABOUT_PATH = "/settings/about";
 /** Outline a deep-linked field for this long. */
 const HIGHLIGHT_MS = 1600;
 /** Give a lazily loaded page this long to mount the anchor target. */
@@ -173,7 +173,7 @@ export function SettingsShell({
         <SettingsSearch pages={model.visiblePages} />
         <SettingsNav pages={model.visiblePages} activePageId={activePageId} />
         <Link
-          to={ABOUT_PATH}
+          to={resolveRoute(aboutRoutes.routes.page)}
           className={cn(
             "hidden px-2 text-sm text-link hover:underline md:block",
             focusRing,

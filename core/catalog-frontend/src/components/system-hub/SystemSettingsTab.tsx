@@ -6,7 +6,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { resolveRoute, type AccessRule } from "@checkstack/common";
+import { resolveRoute, type Gate } from "@checkstack/common";
 import {
   CatalogApi,
   catalogRoutes,
@@ -59,12 +59,12 @@ const SettingsSection: React.FC<{
   </section>
 );
 
-/** A `SystemSettingsSectionsSlot` section behind its read rule. */
+/** A `SystemSettingsSectionsSlot` section behind its read gate. */
 const GatedSettingsSection: React.FC<{
-  rule: AccessRule;
+  gate: Gate;
   children: React.ReactNode;
-}> = ({ rule, children }) => {
-  const { allowed, loading } = useHubReadAccess({ rule });
+}> = ({ gate, children }) => {
+  const { allowed, loading } = useHubReadAccess({ gate });
   if (loading || !allowed) return null;
   return <>{children}</>;
 };
@@ -89,9 +89,9 @@ const ContributedSections: React.FC<{ context: SystemSettingsSectionContext }> =
             <ExtensionComponent extension={extension} context={context} />
           </SettingsSection>
         );
-        const rule = extension.metadata?.readAccess;
-        return rule ? (
-          <GatedSettingsSection key={extension.id} rule={rule}>
+        const gate = extension.metadata?.readGate;
+        return gate ? (
+          <GatedSettingsSection key={extension.id} gate={gate}>
             {section}
           </GatedSettingsSection>
         ) : (

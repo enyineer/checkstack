@@ -27,7 +27,7 @@ describe("logstream triage source", () => {
       },
     });
     expect(source.sourceId).toBe(LOGSTREAM_TRIAGE_SOURCE_ID);
-    expect(source.kind).toBe("log_pattern");
+    expect(source.kind.id).toBe("log_pattern");
     expect(source.accessRule.pluginId).toBe("logstream");
     expect(source.accessRule.resource).toBe("stream");
     expect(source.resourceType).toBe("logstream.stream");

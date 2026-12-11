@@ -2,13 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { matchRoutes } from "react-router";
 import { automationRoutes } from "@checkstack/automation-common";
 import {
-  automationsForSystemHref,
   isAutomationTab,
   resolveAutomationTab,
-  systemFilterFromSearch,
-  systemFilterLabelFromSearch,
   visibleAutomationTabs,
-  withoutSystemFilter,
 } from "./automations-index.logic";
 
 describe("visibleAutomationTabs", () => {
@@ -39,66 +35,6 @@ describe("resolveAutomationTab", () => {
 test("isAutomationTab narrows tab ids", () => {
   expect(isAutomationTab("runs")).toBe(true);
   expect(isAutomationTab("nope")).toBe(false);
-});
-
-describe("system filter", () => {
-  test("reads ?system= and the ?systemId= alias, preferring the canonical one", () => {
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("system=s1") }),
-    ).toBe("s1");
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("systemId=s2") }),
-    ).toBe("s2");
-    expect(
-      systemFilterFromSearch({
-        searchParams: new URLSearchParams("systemId=s2&system=s1"),
-      }),
-    ).toBe("s1");
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("system=") }),
-    ).toBeUndefined();
-    expect(
-      systemFilterFromSearch({ searchParams: new URLSearchParams("status=enabled") }),
-    ).toBeUndefined();
-  });
-
-  test("clearing drops both spellings and keeps the rest", () => {
-    const next = withoutSystemFilter({
-      searchParams: new URLSearchParams("system=s1&systemId=s1&status=enabled"),
-    });
-    expect(next.toString()).toBe("status=enabled");
-  });
-
-  test("builds the narrowed list link", () => {
-    expect(
-      automationsForSystemHref({ listPath: "/automations", systemId: "a b" }),
-    ).toBe("/automations?system=a+b");
-  });
-
-  test("carries the system name for the filter chip", () => {
-    const href = automationsForSystemHref({
-      listPath: "/automations",
-      systemId: "s1",
-      systemName: "Checkout API",
-    });
-    expect(href).toBe("/automations?system=s1&systemName=Checkout+API");
-    const searchParams = new URLSearchParams(href.split("?")[1]);
-    expect(systemFilterLabelFromSearch({ searchParams, systemId: "s1" })).toBe(
-      "Checkout API",
-    );
-    expect(
-      withoutSystemFilter({ searchParams }).toString(),
-    ).toBe("");
-  });
-
-  test("falls back to the id without a name", () => {
-    expect(
-      systemFilterLabelFromSearch({
-        searchParams: new URLSearchParams("system=s1"),
-        systemId: "s1",
-      }),
-    ).toBe("s1");
-  });
 });
 
 describe("route order", () => {

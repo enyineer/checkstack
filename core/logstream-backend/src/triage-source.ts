@@ -1,3 +1,4 @@
+import { defineTriageIssueKind } from "@checkstack/triage-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -16,6 +17,15 @@ import {
 import * as schema from "./schema";
 import { logStreamSystemLinks } from "./schema";
 import { createSystemLinkOperations } from "./api/system-links";
+
+/**
+ * The triage issue kind this plugin reports.
+ */
+export const LOG_PATTERN_TRIAGE_KIND = defineTriageIssueKind({
+  id: "log_pattern",
+  label: "Log pattern",
+  reason: "Log alert",
+});
 
 /** Stable triage source id (same as the dashboard signal source). */
 export const LOGSTREAM_TRIAGE_SOURCE_ID = "logstream";
@@ -51,7 +61,7 @@ export function createLogstreamTriageSourceFromReaders({
   return createLinkedStreamTriageSource({
     sourceId: LOGSTREAM_TRIAGE_SOURCE_ID,
     title: "Log streams",
-    kind: "log_pattern",
+    kind: LOG_PATTERN_TRIAGE_KIND,
     accessRule: logstreamAccess.read,
     resourceType: logstreamResourceTypes.stream,
     listLinkedSystemIds: readers.listLinkedSystemIds,

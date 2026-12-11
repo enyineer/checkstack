@@ -103,6 +103,7 @@
       "createScopedSystemAccessResolver": "function",
       "createSystemAccessResolver": "function",
       "default": "const",
+      "deriveTeamGate": "function",
       "enforceSpendCap": "function",
       "enforceToolBudget": "function",
       "executeTool": "function",

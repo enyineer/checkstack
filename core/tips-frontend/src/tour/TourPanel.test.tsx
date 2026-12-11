@@ -5,10 +5,10 @@ import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import {
-  catalogAccess,
-  catalogTourContribution,
-  catalogResourceTypes,
-} from "@checkstack/catalog-common";
+  widgetsAccess,
+  widgetsResourceTypes,
+  widgetsTourContribution,
+} from "../testing/fixture-plugin.test-utils";
 import type { UsableChapter } from "@checkstack/tips-common";
 
 const realFrontendApiModule = { ...realFrontendApi };
@@ -19,7 +19,7 @@ mock.module("@checkstack/frontend-api", () => ({
   usePluginClient: harness.usePluginClient,
 }));
 
-const chapter = catalogTourContribution.chapters[0];
+const chapter = widgetsTourContribution.chapters[0];
 const usable: UsableChapter[] = [{ chapter, level: "edit" }];
 const open = mock();
 const done = mock();
@@ -61,9 +61,9 @@ afterAll(() => {
 
 const { TourPanel } = await import("./TourPanel");
 
-const MANAGE = `${catalogAccess.system.manage.pluginId}.${catalogAccess.system.manage.id}`;
+const MANAGE = `${widgetsAccess.widget.manage.pluginId}.${widgetsAccess.widget.manage.id}`;
 
-function renderPanel({ onClose = () => {}, entry = "/?panel=tour&chapter=catalog.systems" } = {}) {
+function renderPanel({ onClose = () => {}, entry = "/?panel=tour&chapter=widgets.widgets" } = {}) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <TourPanel onClose={onClose} />
@@ -80,15 +80,15 @@ describe("TourPanel", () => {
 
   it("lists the chapters the person can use when no chapter is open", () => {
     const { getByText } = renderPanel({ entry: "/?panel=tour" });
-    fireEvent.click(getByText("Systems"));
-    expect(open).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
+    fireEvent.click(getByText("Widgets"));
+    expect(open).toHaveBeenCalledWith({ chapterId: "widgets.widgets" });
   });
 
   it("shows the steps of the chapter named in the address", () => {
     const { getByText } = renderPanel();
-    expect(getByText("Add a system")).not.toBeNull();
+    expect(getByText("Add a widget")).not.toBeNull();
     // Cumulative: the core steps of the lower level stay for an editor.
-    expect(getByText("Browse systems")).not.toBeNull();
+    expect(getByText("Browse widgets")).not.toBeNull();
   });
 
   it("closes on Escape", () => {
@@ -112,12 +112,12 @@ describe("TourPanel", () => {
   it("marks the chapter done from the footer", () => {
     const { getByText } = renderPanel();
     fireEvent.click(getByText("Mark chapter done"));
-    expect(done).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
+    expect(done).toHaveBeenCalledWith({ chapterId: "widgets.widgets" });
   });
 
-  describe("the 'Add a system' action follows the contract verdict, team grants included", () => {
+  describe("the 'Add a widget' action follows the contract verdict, team grants included", () => {
     const hasAction = (view: ReturnType<typeof renderPanel>) =>
-      view.queryAllByText("Add a system").length > 1;
+      view.queryAllByText("Add a widget").length > 1;
 
     it("global-rule holder: shown", () => {
       harness.hold([MANAGE]);
@@ -130,7 +130,7 @@ describe("TourPanel", () => {
     });
 
     it("team viewer grant only (cannot create): hidden", () => {
-      harness.holdTeam({ types: [catalogResourceTypes.system], canCreate: false });
+      harness.holdTeam({ types: [widgetsResourceTypes.widget], canCreate: false });
       expect(hasAction(renderPanel())).toBe(false);
     });
 

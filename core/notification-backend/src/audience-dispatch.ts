@@ -2,7 +2,12 @@ import { lt } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import * as schema from "./schema";
-import type { NotificationAudienceEvent, NotificationAudienceSink } from "./audience";
+import {
+  affectedResourceIds,
+  type NotificationAffected,
+  type NotificationAudienceEvent,
+  type NotificationAudienceSink,
+} from "./audience";
 
 /** Claims of external-audience fan-outs, one per idempotency key (Postgres). */
 export interface AudienceDispatchClaims {
@@ -44,12 +49,15 @@ export function createAudienceDispatchClaims({
 export async function deliverToAudienceSinksOnce({
   sinks,
   event,
+  affected,
   idempotencyKey,
   claims,
   logger,
 }: {
   sinks: readonly NotificationAudienceSink[];
-  event: NotificationAudienceEvent;
+  /** The event without `resourceIds`; each sink gets the ids of its own type. */
+  event: Omit<NotificationAudienceEvent, "resourceIds">;
+  affected: NotificationAffected;
   idempotencyKey: string | undefined;
   claims: Pick<AudienceDispatchClaims, "claim">;
   logger: Logger;
@@ -71,7 +79,10 @@ export async function deliverToAudienceSinksOnce({
   await Promise.all(
     sinks.map(async (sink) => {
       try {
-        await sink.deliver(event);
+        await sink.deliver({
+          ...event,
+          resourceIds: affectedResourceIds({ resourceType: sink.resourceType, affected }),
+        });
       } catch (error) {
         logger.error("[audience] sink delivery failed:", error);
       }

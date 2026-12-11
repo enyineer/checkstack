@@ -15,6 +15,7 @@ import {
   selectWallSystems,
   viaSystemIdOf,
 } from "./wall";
+import { testKind } from "./kinds.test-utils";
 
 const NOW = new Date("2026-12-08T12:04:00Z");
 
@@ -27,7 +28,7 @@ const issuesOf = (
     sources: [
       {
         sourceId,
-        kind,
+        kind: testKind(kind),
         drafts: drafts.map((d) => ({
           dedupeKey: "k",
           severity: "error",

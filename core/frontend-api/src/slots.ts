@@ -1,6 +1,7 @@
 import type React from "react";
 import type {
   AccessRule,
+  Gate,
   IaNodeId,
   StatusKind,
   Text,
@@ -44,8 +45,8 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * interface InfrastructureTabMetadata {
  *   label: string;
  *   icon: React.ComponentType<{ className?: string }>;
- *   readAccess: AccessRule;
- *   manageAccess: AccessRule;
+ *   // A serializable Gate, never a bare AccessRule (see CreateSlotArgs).
+ *   gate: Gate;
  *   order?: number;
  * }
  * export const InfrastructureTabsSlot = createSlot<
@@ -55,6 +56,10 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  */
 export function createSlot<TContext = undefined, TMetadata = undefined>(
   id: string,
+  ...options: CreateSlotArgs<TContext, TMetadata>
+): SlotDefinition<TContext, TMetadata>;
+export function createSlot<TContext, TMetadata>(
+  id: string,
   options: CreateSlotOptions<TContext> = {},
 ): SlotDefinition<TContext, TMetadata> {
   return {
@@ -62,6 +67,56 @@ export function createSlot<TContext = undefined, TMetadata = undefined>(
     ...(options.contextKey ? { contextKey: options.contextKey } : {}),
   } as SlotDefinition<TContext, TMetadata>;
 }
+
+type IsAnyType<T> = 0 extends 1 & T ? true : false;
+type GuardDepth = readonly unknown[];
+
+/**
+ * True when `T` carries a bare {@link AccessRule} anywhere a consumer could
+ * read it: a property, an array element or the return value of a function
+ * property, a few levels deep. A {@link Gate} is the one allowed carrier of
+ * rules (it is evaluated by `evaluateGate`, team-aware), so the walk stops at
+ * a gate.
+ */
+export type CarriesBareAccessRule<
+  T,
+  Depth extends GuardDepth = [],
+> = Depth["length"] extends 5
+  ? false
+  : IsAnyType<T> extends true
+    ? false
+    : T extends Gate
+      ? false
+      : T extends AccessRule
+        ? true
+        : T extends (...args: never[]) => infer R
+          ? CarriesBareAccessRule<R, [...Depth, 0]>
+          : T extends readonly (infer E)[]
+            ? CarriesBareAccessRule<E, [...Depth, 0]>
+            : T extends object
+              ? true extends {
+                  [K in keyof T]-?: CarriesBareAccessRule<T[K], [...Depth, 0]>;
+                }[keyof T]
+                ? true
+                : false
+              : false;
+
+/**
+ * The arguments after `id` of `createSlot`: slot metadata gates with a
+ * serializable {@link Gate} (`gate?: Gate`, evaluated with `useGateAccess` /
+ * `evaluateGate`), never with a bare `AccessRule`. A bare rule is checked
+ * against global rules only and silently hides the surface from team-scoped
+ * callers the target route admits (`.claude/rules/rlac.md`), so metadata that
+ * carries one turns the arguments into an unsatisfiable error tuple: the
+ * `createSlot` call does not compile.
+ */
+export type CreateSlotArgs<TContext, TMetadata> =
+  true extends CarriesBareAccessRule<TMetadata>
+    ? [
+        slotMetadataError: "Slot metadata must gate with `gate: Gate`, not a bare AccessRule",
+        never,
+      ]
+    : [options?: CreateSlotOptions<TContext>];
 
 /** Options of {@link createSlot}. */
 export interface CreateSlotOptions<TContext> {
@@ -127,11 +182,12 @@ export interface HomeSectionMetadata {
    */
   order?: number;
   /**
-   * The rule a visitor needs to see this section. Sections the visitor lacks
-   * it for are left out, so a guest without the triage rule still gets the
-   * sections they may see. Omit it for a section everyone may see.
+   * The gate a visitor must pass to see this section, evaluated with
+   * `evaluateGate` (team-aware). Sections the visitor fails it for are left
+   * out, so a guest without the triage rule still gets the sections they may
+   * see. Omit it for a section everyone may see.
    */
-  accessRule?: AccessRule;
+  gate?: Gate;
 }
 
 /**
@@ -232,11 +288,11 @@ export interface ShellRightPanelMetadata {
    */
   keepParams?: readonly string[];
   /**
-   * Access rule the panel needs. The shell shows the toggle, registers the
-   * shortcut and mounts the panel only for users who hold it (through the
-   * AccessApi), so nobody gets a button that opens a "no access" screen.
+   * Gate the panel needs. The shell shows the toggle, registers the shortcut
+   * and mounts the panel only for users who pass it (`useGateAccess`), so
+   * nobody gets a button that opens a "no access" screen.
    */
-  accessRule?: AccessRule;
+  gate?: Gate;
 }
 
 /** Context of a {@link ShellRightPanelSlot} extension. */

@@ -26,7 +26,11 @@ import {
 } from "@checkstack/notification-frontend";
 import { Tip } from "@checkstack/tips-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { resolveRoute } from "@checkstack/common";
+import {
+  readSystemFilter,
+  resolveRoute,
+  withoutSystemFilter,
+} from "@checkstack/common";
 import {
   Button,
   LoadingSpinner,
@@ -63,7 +67,6 @@ import {
 import {
   filterBySystem,
   formatWindowRange,
-  systemFilterFromSearch,
 } from "./maintenancesIndex.logic";
 import { maintenanceContract } from "@checkstack/maintenance-common";
 
@@ -123,7 +126,7 @@ const MaintenancesPageContent: React.FC = () => {
   // Completed windows are hidden by default; this WIDENS the list, so it is
   // not a facet.
   const [showCompleted, setShowCompleted] = useState(false);
-  const systemFilter = systemFilterFromSearch({ searchParams });
+  const systemFilter = readSystemFilter({ searchParams });
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState<
@@ -223,14 +226,12 @@ const MaintenancesPageContent: React.FC = () => {
   // optionally carrying ?system= (or the legacy ?systemId=).
   useEffect(() => {
     if (searchParams.get("action") === "create" && canCreate) {
-      const systemId = systemFilterFromSearch({ searchParams });
+      const systemId = readSystemFilter({ searchParams });
       setPresetSystemIds(systemId ? [systemId] : []);
       setEditingMaintenance(undefined);
       setEditorOpen(true);
-      const next = new URLSearchParams(searchParams);
+      const next = withoutSystemFilter({ searchParams });
       next.delete("action");
-      next.delete("systemId");
-      next.delete("system");
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, canCreate, setSearchParams]);
@@ -510,10 +511,9 @@ const MaintenancesPageContent: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete("system");
-              next.delete("systemId");
-              setSearchParams(next, { replace: true });
+              setSearchParams(withoutSystemFilter({ searchParams }), {
+                replace: true,
+              });
             }}
           >
             Show all systems

@@ -23,8 +23,8 @@ Metadata (`HomeSectionMetadata`):
 id: string;
 /** Position on Home (lower first). The triage list is `0`; the pinned dashboards are `100`. Leave room between sections for others. */
 order?: number;
-/** The rule a visitor needs to see this section. Sections the visitor lacks it for are left out, so a guest without the triage rule still gets the sections they may see. Omit it for a section everyone may see. */
-accessRule?: AccessRule;
+/** The gate a visitor must pass to see this section, evaluated with `evaluateGate` (team-aware). Sections the visitor fails it for are left out, so a guest without the triage rule still gets the sections they may see. Omit it for a section everyone may see. */
+gate?: Gate;
 ```
 
 Usage:
@@ -363,8 +363,8 @@ shortcut?: string;
 hideToggle?: boolean;
 /** Other URL params the panel owns (e.g. the tour's `chapter`). The shell keeps an open panel open across navigation and carries these along with `?panel=`, so a link that leaves them out does not reset the panel. */
 keepParams?: readonly string[];
-/** Access rule the panel needs. The shell shows the toggle, registers the shortcut and mounts the panel only for users who hold it (through the AccessApi), so nobody gets a button that opens a "no access" screen. */
-accessRule?: AccessRule;
+/** Gate the panel needs. The shell shows the toggle, registers the shortcut and mounts the panel only for users who pass it (`useGateAccess`), so nobody gets a button that opens a "no access" screen. */
+gate?: Gate;
 ```
 
 Usage:

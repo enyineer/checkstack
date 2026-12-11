@@ -18,7 +18,13 @@ import {
   type SloObjective,
 } from "@checkstack/slo-common";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
-import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
+import {
+  APP_DOC_SLUGS,
+  docsPath,
+  readSystemFilter,
+  withoutSystemFilter,
+  resolveRoute,
+} from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   Button,
@@ -43,7 +49,6 @@ import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
   compareSloRows,
   sloRowView,
-  systemFilterFromSearch,
   type SloRowView,
 } from "./sloIndex.logic";
 
@@ -67,7 +72,7 @@ const SlosPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
-  const systemFilter = systemFilterFromSearch({ searchParams });
+  const systemFilter = readSystemFilter({ searchParams });
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     SloApi.contract.createObjective,
@@ -301,10 +306,9 @@ const SlosPageContent: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete("system");
-              next.delete("systemId");
-              setSearchParams(next, { replace: true });
+              setSearchParams(withoutSystemFilter({ searchParams }), {
+                replace: true,
+              });
             }}
           >
             Show all systems

@@ -22,7 +22,6 @@ export {
   type FormatBytesOptions,
   type FormatPercentOptions,
 } from "./number";
-export { formatDuration } from "./duration";
 export { THIN_SPACE } from "./spacing";
 export {
   formatMetricUnitValue,

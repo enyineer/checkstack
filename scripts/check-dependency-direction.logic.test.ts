@@ -5,6 +5,7 @@ import {
   PLATFORM_PLUGINS,
   findClassificationConflicts,
   findDependencyDirectionViolations,
+  findUnclassifiedPlugins,
   formatDependencyViolations,
   pluginStem,
 } from "./check-dependency-direction.logic.ts";
@@ -94,6 +95,22 @@ describe("classification", () => {
     expect(
       findClassificationConflicts({ platform: ["a", "b"], domain: ["b"] }),
     ).toEqual(["b"]);
+  });
+
+  it("reports a core plugin stem neither list classifies", () => {
+    expect(
+      findUnclassifiedPlugins({ stems: ["a", "b", "c", "c"], platform: ["a"], domain: ["b"] }),
+    ).toEqual(["c"]);
+  });
+
+  it("classifies every plugin under core/", () => {
+    const stems = [...new Bun.Glob("core/*/package.json").scanSync({ cwd: `${import.meta.dir}/..` })]
+      .map((file) => file.split("/")[1] ?? "")
+      .flatMap((dir) => {
+        const stem = pluginStem({ name: `@checkstack/${dir}` });
+        return stem === undefined ? [] : [stem];
+      });
+    expect(findUnclassifiedPlugins({ stems })).toEqual([]);
   });
 
   it("covers the platform plugins named by the dependency rule", () => {

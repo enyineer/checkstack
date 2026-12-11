@@ -41,7 +41,7 @@ import {
 } from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
-import { formatDuration } from "./run-duration";
+import { runElapsed } from "./run-duration";
 import { RunExplanationCard } from "../components/RunExplanationCard";
 import { debugInEditorHref } from "../editor/example-data.logic";
 
@@ -312,7 +312,7 @@ const RunDetailContent: React.FC = () => {
 const RunHeader: React.FC<{
   run: { status: RunStatus; startedAt: Date; finishedAt?: Date };
 }> = ({ run }) => {
-  const duration = formatDuration(run.startedAt, run.finishedAt);
+  const duration = runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt });
 
   return (
     <div className="relative overflow-hidden rounded-md border border-border bg-surface p-4">

@@ -14,3 +14,6 @@ export * from "./slots";
 export * from "./status-kind";
 export * from "./tour";
 export * from "./widget-editor-parts";
+export * from "./widget-examples";
+export * from "./ai-tools";
+export * from "./propose";

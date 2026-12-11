@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { systemFilterHref } from "@checkstack/common";
 import type { SystemTabState } from "@checkstack/catalog-common";
 import { sloRoutes } from "@checkstack/slo-common";
 
@@ -17,5 +17,9 @@ export function slosTabState({
 
 /** Href of the SLO editor, narrowed to one system. */
 export function addSloHref({ systemId }: { systemId: string }): string {
-  return `${resolveRoute(sloRoutes.routes.overview)}?action=create&system=${encodeURIComponent(systemId)}`;
+  return systemFilterHref({
+    route: sloRoutes.routes.overview,
+    systemId,
+    query: { action: "create" },
+  });
 }
