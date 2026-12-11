@@ -5,7 +5,6 @@ import {
   resolveRoute,
   type AccessRule,
   type Gate,
-  type ResourceType,
 } from "@checkstack/common";
 import type { StreamScopeInput } from "./multi-stream";
 import { telemetryRoutes } from "./routes";

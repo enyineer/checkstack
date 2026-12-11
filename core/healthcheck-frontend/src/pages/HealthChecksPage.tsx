@@ -291,6 +291,7 @@ const HealthChecksPageContent = ({
 
   // `?systemId=<id>` is an alias of the canonical `?system=<id>` facet: move it
   // onto the facet so the filter chip shows and can be removed.
+  // eslint-disable-next-line checkstack/no-state-seed-in-effect -- a one-shot URL alias rewrite (returns early once the alias is gone), not form state; nothing the user edits is reset.
   useEffect(() => {
     if (!searchParams.has(SYSTEM_FILTER_ALIAS_PARAM)) return;
     setSearchParams(

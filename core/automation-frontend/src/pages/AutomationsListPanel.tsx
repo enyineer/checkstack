@@ -52,8 +52,6 @@ import {
 } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import {
-} from "./automations-index.logic";
-import {
   filterAutomationsByQuery,
   groupAutomations,
 } from "./automation-grouping";

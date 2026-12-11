@@ -45,7 +45,8 @@ async function collectPackages(): Promise<
   return packages;
 }
 
-const corePackages = (await collectPackages()).filter((pkg) =>
+const allPackages = await collectPackages();
+const corePackages = allPackages.filter((pkg) =>
   pkg.directory.startsWith("core/"),
 );
 const unclassified = findUnclassifiedPlugins({

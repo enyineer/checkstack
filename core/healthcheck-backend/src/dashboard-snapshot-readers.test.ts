@@ -46,6 +46,8 @@ function creatorReader({
             issues: [
               {
                 kind: "incident",
+                kindLabel: "Incident",
+                kindReason: "Open incident",
                 title: "Checkout outage",
                 status: issueStatus,
               },

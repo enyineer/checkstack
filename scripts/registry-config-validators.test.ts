@@ -216,6 +216,11 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("registryConfig markers", () => {
+  // `statuspage.widget-types` is not here: createStatusPage / updateStatusPage
+  // are reached through the hand-authored `statuspage.propose` tool, whose dry
+  // run validates every block config against the live widget registry
+  // (status-page-backend `ai/draft-validation.ts`, pinned by
+  // `ai/propose-tool.test.ts`).
   test("the platform registries are marked on their mutate tools", () => {
     const registries = new Set(
       marked.flatMap(({ fields }) => fields.map(({ hint }) => hint.registry)),
@@ -226,7 +231,6 @@ describe("registryConfig markers", () => {
       "integration.providers",
       "notification.strategies",
       "secrets.backends",
-      "statuspage.widget-types",
       "telemetry.source-types",
     ]);
   });
