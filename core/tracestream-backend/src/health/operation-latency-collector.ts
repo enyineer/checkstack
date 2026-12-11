@@ -10,6 +10,7 @@
  * (transport failure); a zero-span window is a metric assertions decide on.
  */
 
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -42,8 +43,6 @@ import {
 } from "./strategy";
 import { buildOperationLatency } from "./window";
 
-/** Longest evaluation window a health collector accepts (one day). */
-const MAX_WINDOW_SECONDS = 86_400;
 
 export const OPERATION_LATENCY_COLLECTOR_ID = "operation-latency";
 
@@ -76,14 +75,20 @@ const operationLatencyConfigSchema = z.object({
       "Optional operation (span name) to narrow to. Leave empty to aggregate " +
         "every operation of the selected service.",
     ),
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .max(MAX_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type OperationLatencyConfig = z.infer<

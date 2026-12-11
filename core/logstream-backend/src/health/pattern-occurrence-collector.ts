@@ -1,4 +1,4 @@
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
+import { MAX_RESOURCE_ID_CHARS, field } from "@checkstack/common";
 /**
  * `pattern-occurrence` collector: assert on a single Drain pattern's activity
  * within a window - e.g. `occurrenceCount >= 3` for a known error template, or
@@ -47,8 +47,6 @@ import {
 import type { PatternAlertCounter } from "./pattern-alerts";
 import { buildPatternOccurrence } from "./window";
 
-/** Longest evaluation window a health collector accepts (one day). */
-const MAX_WINDOW_SECONDS = 86_400;
 
 export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
 
@@ -72,14 +70,20 @@ const patternOccurrenceConfigSchema = z.object({
         "first matching line. Add the assertion occurrenceCount equals 0 so " +
         "the check turns unhealthy when the message appears.",
     ),
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .max(MAX_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type PatternOccurrenceConfig = z.infer<

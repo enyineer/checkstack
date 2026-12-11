@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -87,15 +88,20 @@ export const k8sEventsConfigSchema = z.object({
     .max(K8S_EVENTS_MAX_PER_PULL_MAX)
     .default(K8S_EVENTS_MAX_PER_PULL_DEFAULT)
     .describe("Maximum events fetched (across pages) in one pull."),
-  lookbackSeconds: z
-    .number()
+  // Stored in seconds (unchanged); edited as a duration. The bounds are
+  // K8S_EVENTS_LOOKBACK_MIN / _MAX.
+  lookbackSeconds: field
+    .duration({
+      label: "Lookback",
+      description:
+        "Client-side time window (seconds) of events to emit each pull. Set slightly above the pull interval.",
+      storedAs: "s",
+      presets: ["1m", "90s", "5m", "15m"],
+      min: "15s",
+      max: "1h",
+    })
     .int()
-    .min(K8S_EVENTS_LOOKBACK_MIN)
-    .max(K8S_EVENTS_LOOKBACK_MAX)
-    .default(K8S_EVENTS_LOOKBACK_DEFAULT)
-    .describe(
-      "Client-side time window (seconds) of events to emit each pull. Set slightly above the pull interval.",
-    ),
+    .default(K8S_EVENTS_LOOKBACK_DEFAULT),
 });
 
 /** Resolved config as handed to the pull driver (secrets already resolved). */

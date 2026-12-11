@@ -620,6 +620,16 @@ export const RATIO_OPERAND_FIELDS = [
 export const RatioOperandFieldSchema = z.enum(RATIO_OPERAND_FIELDS);
 export type RatioOperandField = z.infer<typeof RatioOperandFieldSchema>;
 
+/** How each ratio operand reads in a form. */
+export const RATIO_OPERAND_FIELD_LABELS: Record<RatioOperandField, { label: string; description: string }> = {
+  increase: { label: "Increase", description: "Counter increase over the window (reset-aware)." },
+  ratePerSecond: { label: "Rate per second", description: "Counter increase per second." },
+  lastValue: { label: "Last value", description: "Latest gauge value." },
+  avgValue: { label: "Average", description: "Average gauge value over the window." },
+  maxValue: { label: "Maximum", description: "Highest gauge value over the window." },
+  minValue: { label: "Minimum", description: "Lowest gauge value over the window." },
+};
+
 /**
  * Operands that only mean something for a COUNTER: on a gauge they are always
  * 0, so a ratio over them could never fire. Validation rejects that pairing.
