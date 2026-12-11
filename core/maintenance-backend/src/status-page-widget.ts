@@ -5,10 +5,10 @@ import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-
 import {
   MaintenanceApi,
   MAINTENANCE_MENTION_TYPE,
+  MaintenanceConfigSchema,
 } from "@checkstack/maintenance-common";
 import {
   pluginMetadata as statusPagePluginMetadata,
-  MaintenanceConfigSchema,
   MaintenanceDtoSchema,
   type MaintenanceDtoItem,
   toPublicUpdate,

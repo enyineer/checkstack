@@ -6,10 +6,10 @@ import {
   IncidentApi,
   INCIDENT_MENTION_TYPE,
   incidentSeverityLabel,
+  IncidentsConfigSchema,
 } from "@checkstack/incident-common";
 import {
   pluginMetadata as statusPagePluginMetadata,
-  IncidentsConfigSchema,
   IncidentsDtoSchema,
   type IncidentDtoItem,
   toPublicUpdate,

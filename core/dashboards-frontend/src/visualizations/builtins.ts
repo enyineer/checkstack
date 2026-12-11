@@ -148,6 +148,7 @@ export const builtinVisualizations = [
   defineDashboardVisualization({
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.section),
+    newPanelTitle: "New section",
     icon: Heading,
     order: 8,
     OptionsEditor: lazyEditor((m) => m.SectionOptionsEditor),

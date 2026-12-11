@@ -5,7 +5,12 @@ import {
   ArrayOperators,
   DynamicOperators,
 } from "@checkstack/backend-api";
-import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
+import {
+  assertablePathsOf,
+  assertionFieldProblem,
+  JSONPATH_FIELD_SUFFIX,
+  type CollectorConfigEntry,
+} from "@checkstack/healthcheck-common";
 
 /**
  * Validate the `field`/`operator` of every collector assertion against the
@@ -22,6 +27,11 @@ import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
  *
  * The operator vocabulary is the SAME canonical set the runtime evaluator and
  * the editor's AssertionBuilder use (`@checkstack/backend-api` assertion enums).
+ * The fields are the collector's assertable paths (`assertablePathsOf`): a
+ * result field, or a JSONPath below a declared JSON root (e.g. HTTP `body`).
+ *
+ * Runs in `validateConfiguration` (so the editor, the AI propose dry run and
+ * the GitOps health-check kind all apply it) and in `healthcheck.propose`.
  */
 
 /** A structured validation issue, mirroring `validateConfiguration` errors. */
@@ -52,16 +62,6 @@ const DYNAMIC_OPERATORS: ReadonlySet<string> = new Set<string>(
   DynamicOperators.options,
 );
 
-/** Extract the top-level `properties` record from a JSON-Schema-ish object. */
-function extractProperties(
-  resultSchema: Record<string, unknown> | undefined,
-): Record<string, { type?: unknown }> {
-  if (!resultSchema) return {};
-  const properties = resultSchema.properties;
-  if (typeof properties !== "object" || properties === null) return {};
-  return properties as Record<string, { type?: unknown }>;
-}
-
 /** Sorted, comma-joined operator list for an error message. */
 function listOperators(operators: ReadonlySet<string> | readonly string[]): string {
   return [...operators].toSorted().join(", ");
@@ -86,8 +86,10 @@ export function validateCollectorAssertions({
     const assertions = entry.assertions;
     if (!assertions?.length) continue;
 
-    const properties = extractProperties(resultSchemasById.get(entry.collectorId));
-    const fieldNames = Object.keys(properties);
+    const resultSchema = resultSchemasById.get(entry.collectorId);
+    const paths = assertablePathsOf(resultSchema);
+    // Unknown result schema: the fields cannot be checked (operators still are).
+    const knowsFields = paths.fields.length > 0;
 
     for (const [assertionIndex, assertion] of assertions.entries()) {
       const at: Array<string | number> = [
@@ -97,7 +99,8 @@ export function validateCollectorAssertions({
         assertionIndex,
       ];
       const isJsonPath =
-        typeof assertion.jsonPath === "string" && assertion.jsonPath.length > 0;
+        (typeof assertion.jsonPath === "string" && assertion.jsonPath.length > 0) ||
+        assertion.field.endsWith(JSONPATH_FIELD_SUFFIX);
 
       // Every assertion's operator must be a known operator.
       if (!ALL_OPERATORS.has(assertion.operator)) {
@@ -108,8 +111,22 @@ export function validateCollectorAssertions({
         continue;
       }
 
-      // JSONPath assertions assert against an arbitrary path, not a result-schema
-      // field, so only the operator vocabulary applies (the dynamic set).
+      // The field must be an assertable path: a result field, or a JSON root
+      // for a JSONPath assertion (any JSONPath below that root is allowed).
+      if (knowsFields) {
+        const problem = assertionFieldProblem({
+          field: assertion.field,
+          isJsonPath,
+          paths,
+          collectorId: entry.collectorId,
+        });
+        if (problem) {
+          issues.push({ path: [...at, "field"], message: problem });
+          continue;
+        }
+      }
+
+      // JSONPath assertions compare an extracted value: the dynamic operators.
       if (isJsonPath) {
         if (!DYNAMIC_OPERATORS.has(assertion.operator)) {
           issues.push({
@@ -120,19 +137,8 @@ export function validateCollectorAssertions({
         continue;
       }
 
-      // Field-based assertion: the field must exist in the collector's result
-      // schema (when we know the schema). Empty schema -> skip (cannot validate).
-      if (fieldNames.length > 0 && !fieldNames.includes(assertion.field)) {
-        issues.push({
-          path: [...at, "field"],
-          message: `Unknown assertable field "${assertion.field}" for collector "${entry.collectorId}". Assertable fields: ${fieldNames.join(", ") || "(none)"}. For an arbitrary path, set jsonPath instead.`,
-        });
-        continue;
-      }
-
       // The operator must be valid for the field's JSON type.
-      const prop = properties[assertion.field];
-      const jsonType = prop && typeof prop.type === "string" ? prop.type : undefined;
+      const jsonType = paths.fields.find((f) => f.path === assertion.field)?.type;
       const allowed = jsonType ? OPERATORS_BY_JSON_TYPE[jsonType] : undefined;
       if (allowed && !allowed.includes(assertion.operator)) {
         issues.push({

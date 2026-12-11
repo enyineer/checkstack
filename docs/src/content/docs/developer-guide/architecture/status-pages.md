@@ -150,6 +150,57 @@ env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(latency);
 
 `defineWidgetType` parses the stored block config with `config` (migrations and defaults applied) before each handler runs, so handlers never parse it themselves. A config field the schema does not have, or a `resolvePublic` result that is not a `LatencyDto`, is a compile error. `resolvePublic` may read anything via the trusted `ctx.rpcClient`, but must return only `dtoSchema` fields. The service still validates the result against `dtoSchema` at runtime before it leaves the backend, so an extra field fails closed. A widget that keeps an id in another namespace (the built-ins live under `statuspage.*`) passes `idNamespace` to `defineWidgetType`.
 
+### The config schema is the builder and the agent contract
+
+Declare the config schema in your `*-common` package with `field.*` hints (labels, sections, `field.duration` for a time span, `field.number` for a count, `field.resource` for a system or group id). It is the ONE definition of the widget's settings:
+
+- `listWidgetTypes` serves it as `configSchema` (JSON Schema), with `defaultConfig` (the schema's defaults, `schema.parse({})`) and `previewFromConfig` (set it for a content widget whose `resolvePublic` returns the config).
+- The builder renders it with the shared form (`DynamicForm`), shows problems inline on the block, and seeds a new block with `defaultConfig`. It does not know any widget id.
+- `updateStatusPage` validates every block config against its widget's schema and rejects the layout with every issue at its path (`draftLayout.<i>.config.<field>`, `code: "CONFIG_VALIDATION"`). An unknown widget type is an issue at `draftLayout.<i>.type`.
+- The AI dry run applies the same check: a block's `config` is marked `registryConfig({ registry: statusWidgetConfigRegistry, typeKey: "type" })`, and status-page-backend contributes the validator.
+
+```ts
+// latency-common/src/status-page-widget.ts
+export const LatencyConfigSchema = z.object({
+  systemId: field.resource({ label: "System", type: "catalog.system", action: "manage" }),
+  windowDays: field
+    .duration({ label: "Window", storedAs: "d", min: "1d", max: "30d", integer: true })
+    .default(7),
+});
+```
+
+> [!NOTE]
+> A call that clones the schema (`.int()`, `.min()`, `.describe()`, `.trim()`) after a `field.*` builder drops its hints. Put the constraint in the builder (`integer: true`, `min`, `max`) or wrap a constrained schema with `field.ui(...)`.
+
+#### Bespoke editors: editor parts
+
+When a group of keys needs an editor the shared form cannot draw (the event-feed scope tree of the incidents and maintenance widgets), declare an editor part in the owning `*-common` and attach it to the schema. The builder renders the part for its keys and the shared form for the rest; without a contributed renderer the keys fall back to the shared form.
+
+```ts
+// *-common: the part (its keys and their schema) and the widget schema using it
+export const scopeEditorPart = defineWidgetEditorPart({
+  id: "statuspage.event-feed-scope",
+  schema: EventFeedScopeSchema.pick({ systemIds: true, groupIds: true }),
+});
+export const IncidentsConfigSchema = withWidgetEditorParts(
+  EventFeedConfigSchema.extend(EventFeedScopeSchema.shape),
+  [scopeEditorPart],
+);
+```
+
+```tsx
+// *-frontend: the renderer, typed from the part schema
+extensions: [
+  defineStatusWidgetEditorPart({
+    id: "statuspage.event-feed-scope.editor",
+    part: scopeEditorPart,
+    component: EventFeedScopeEditor, // value: { systemIds, groupIds }
+  }),
+],
+```
+
+Widgets built on the shared event feed use `eventFeedWidgetConfigSchema()` from `@checkstack/status-page-common`, which carries the scope part already.
+
 ### Resolve in bulk, never per item
 
 A widget renders a PUBLIC page, so every RPC a resolver makes is real external DB load. A resolver that already has a list of ids (systems, incidents, maintenances) MUST fetch their data with ONE bulk call keyed by id, never a per-item fan-out. The owning plugins expose bulk-by-id endpoints for exactly this:

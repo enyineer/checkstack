@@ -28,6 +28,8 @@ import type {
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { ValidateConfigurationInput } from "@checkstack/healthcheck-common";
+import { validateCollectorAssertions } from "./ai/assertion-validation";
+import { toJsonSchemaWithChartMeta } from "./schema-utils";
 
 export interface ConfigurationIssue {
   path: Array<string | number>;
@@ -134,6 +136,22 @@ export async function collectConfigurationIssues({
       });
       continue;
     }
+
+    // ── Assertions: assertable fields + operators of this collector ───────
+    issues.push(
+      ...validateCollectorAssertions({
+        collectors: [entry],
+        resultSchemasById: new Map([
+          [
+            entry.collectorId,
+            toJsonSchemaWithChartMeta(matchedCollector.collector.result.schema),
+          ],
+        ]),
+      }).map((issue) => ({
+        path: ["collectors", index, ...issue.path.slice(2)],
+        message: issue.message,
+      })),
+    );
 
     const collectorResult = await validateVersionedConfigStrict({
       config: matchedCollector.collector.config,

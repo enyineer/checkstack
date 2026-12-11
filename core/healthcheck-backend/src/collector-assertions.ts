@@ -6,16 +6,13 @@ import type {
 import {
   computeAssertionKey,
   truncateActual,
+  // An `x-jsonpath` result field `body` is the assertable field `body.$`,
+  // with the actual expression in `assertion.jsonPath`.
+  JSONPATH_FIELD_SUFFIX,
 } from "@checkstack/healthcheck-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { JSONPath } from "jsonpath-plus";
 
-/**
- * Suffix the AssertionBuilder appends to a JSONPath field's path: an
- * `x-jsonpath` result field `body` is offered as the assertable field
- * `body.$`, with the actual expression stored in `assertion.jsonPath`.
- */
-const JSONPATH_FIELD_SUFFIX = ".$";
 
 /** Whether an assertion targets a JSONPath into a field, not the field itself. */
 function isJsonPathAssertion(assertion: CollectorAssertion): boolean {

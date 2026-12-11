@@ -46,6 +46,7 @@ function staticWidget<TDto, TConfig extends TDto>({
     description,
     category: "Content",
     binding: "none",
+    previewFromConfig: true,
     config: new Versioned({ version: 1, schema: configSchema }),
     dtoSchema,
     boundResources: () => [],

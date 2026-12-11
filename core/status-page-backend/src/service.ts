@@ -5,6 +5,7 @@ import {
   extractErrorMessage,
   filterIdsByReadScope,
   resolveText,
+  toInputJsonSchema,
   type ReadScope,
 } from "@checkstack/common";
 import {
@@ -32,6 +33,7 @@ import {
   type IncidentDtoItem,
   type MaintenanceDtoItem,
   type StatusPageSystemReferences,
+  widgetConfigDefaults,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
@@ -46,6 +48,11 @@ import type {
   WidgetTypeRegistry,
 } from "./widget-registry";
 import { resolveSubscribableSystems } from "./scoped-systems";
+import {
+  validateLayoutConfigs,
+  type LayoutBlockInput,
+  type LayoutIssue,
+} from "./layout-validation";
 import {
   buildSystemReferenceIndex,
   changedSystemIds,
@@ -635,6 +642,11 @@ export class StatusPageService {
     return result;
   }
 
+  /** Every problem of a layout's block configs (empty when it is valid). */
+  validateLayout(layout: readonly LayoutBlockInput[]): LayoutIssue[] {
+    return validateLayoutConfigs({ layout, registry: this.deps.registry });
+  }
+
   listWidgetTypes(): WidgetTypeDescriptor[] {
     return this.deps.registry.list().map((w) => ({
       id: w.qualifiedId,
@@ -642,6 +654,9 @@ export class StatusPageService {
       description: resolveText(w.description),
       category: w.category,
       binding: w.binding,
+      configSchema: toInputJsonSchema(w.config.schema),
+      defaultConfig: widgetConfigDefaults(w.config.schema),
+      previewFromConfig: w.previewFromConfig ?? false,
     }));
   }
 

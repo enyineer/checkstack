@@ -221,6 +221,52 @@ describe("validateRegistryConfigs", () => {
   });
 });
 
+describe("configs inside array items (layout blocks)", () => {
+  const LayoutInput = z.object({
+    id: z.string(),
+    draftLayout: z
+      .array(
+        z.object({
+          id: z.string(),
+          type: z.string(),
+          config: registryConfig({ registry: providers, typeKey: "type" }).optional(),
+        }),
+      )
+      .max(10)
+      .optional(),
+  });
+
+  test("collects the marker with an array-items segment", () => {
+    expect(collectRegistryConfigFields({ schema: LayoutInput })).toEqual([
+      {
+        path: ["draftLayout", "*", "config"],
+        hint: { registry: "test.providers", mode: "replace", typeKey: "type" },
+      },
+    ]);
+  });
+
+  test("validates every item against the part its sibling type names", async () => {
+    const issues = await issuesFor(LayoutInput, {
+      id: "p1",
+      draftLayout: [
+        { id: "a", type: "jira.jira", config: validConfig },
+        { id: "b", type: "jira.jira", config: { ...validConfig, email: 5 } },
+        { id: "c", type: "jira.jria", config: {} },
+        { id: "d", type: "jira.jira" },
+      ],
+    });
+    expect(issues.map((issue) => issue.path.join("."))).toEqual([
+      "draftLayout.1.config.email",
+      "draftLayout.2.type",
+    ]);
+    expect(issues[1]?.message).toContain('Unknown test provider "jira.jria"');
+  });
+
+  test("an omitted layout has nothing to check", async () => {
+    expect(await issuesFor(LayoutInput, { id: "p1" })).toEqual([]);
+  });
+});
+
 describe("generated dry run", () => {
   const manage = defineAccessRule(
     { pluginId: "test" },

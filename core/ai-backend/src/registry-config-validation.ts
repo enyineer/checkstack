@@ -14,9 +14,15 @@ import type { ToolValidationIssue } from "./propose-apply/validation-error";
  * BEFORE the user confirms the card, with every issue at once.
  */
 
+/** Path segment standing for "every item" of an array on the way to a config. */
+export const ARRAY_ITEMS = "*";
+
 /** One `registryConfig` field of a procedure input. */
 export interface RegistryConfigField {
-  /** Path of the config value from the input root. */
+  /**
+   * Path of the config value from the input root. An {@link ARRAY_ITEMS}
+   * segment stands for every item of an array (a layout's blocks).
+   */
   path: string[];
   hint: RegistryConfigHint;
 }
@@ -56,6 +62,13 @@ function objectShape(schema: z.ZodType): Record<string, z.ZodType> | undefined {
   return (inner as unknown as z.ZodObject).shape as Record<string, z.ZodType>;
 }
 
+/** The item schema of an array (through wrappers and refinements), if any. */
+function arrayElement(schema: z.ZodType): z.ZodType | undefined {
+  const inner = unwrap(schema);
+  const def = defOf(inner) as { type: string; element?: z.ZodType };
+  return def.type === "array" ? def.element : undefined;
+}
+
 /** Every `registryConfig` field of an input schema (nested objects included). */
 export function collectRegistryConfigFields({
   schema,
@@ -65,6 +78,11 @@ export function collectRegistryConfigFields({
   const fields: RegistryConfigField[] = [];
   const visit = (node: z.ZodType, path: string[], depth: number): void => {
     if (depth > 8) return;
+    const element = arrayElement(node);
+    if (element) {
+      visit(element, [...path, ARRAY_ITEMS], depth + 1);
+      return;
+    }
     const shape = objectShape(node);
     if (!shape) return;
     for (const [key, child] of Object.entries(shape)) {
@@ -91,6 +109,29 @@ function readPath(root: unknown, path: readonly string[]): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The concrete paths a (possibly wildcard) config path names in an input:
+ * every {@link ARRAY_ITEMS} segment becomes each index of the array there.
+ */
+export function expandConfigPaths({
+  input,
+  path,
+}: {
+  input: unknown;
+  path: readonly string[];
+}): string[][] {
+  const star = path.indexOf(ARRAY_ITEMS);
+  if (star === -1) return [[...path]];
+  const items = readPath(input, path.slice(0, star));
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((_item, index) =>
+    expandConfigPaths({
+      input,
+      path: [...path.slice(0, star), String(index), ...path.slice(star + 1)],
+    }),
+  );
 }
 
 /**
@@ -176,7 +217,10 @@ export async function validateRegistryConfigs({
   validators: RegistryConfigValidators;
 }): Promise<ToolValidationIssue[]> {
   const issues: ToolValidationIssue[] = [];
-  for (const { path, hint } of fields) {
+  const concrete = fields.flatMap(({ path, hint }) =>
+    expandConfigPaths({ input, path }).map((expanded) => ({ path: expanded, hint })),
+  );
+  for (const { path, hint } of concrete) {
     const value = readPath(input, path);
     if (value === undefined) continue;
     const validator = validators.get(hint.registry);
@@ -192,7 +236,11 @@ export async function validateRegistryConfigs({
 
     let typeId: string | undefined;
     let typePath: string[] = path;
-    if (hint.typeField !== undefined) {
+    if (hint.typeKey !== undefined) {
+      typePath = [...path.slice(0, -1), hint.typeKey];
+      const raw = readPath(input, typePath);
+      typeId = typeof raw === "string" && raw.length > 0 ? raw : undefined;
+    } else if (hint.typeField !== undefined) {
       typePath = hint.typeField.split(".");
       const raw = readPath(input, typePath);
       typeId = typeof raw === "string" && raw.length > 0 ? raw : undefined;

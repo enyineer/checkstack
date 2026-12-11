@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { field, foreignResourceType } from "@checkstack/common";
+import {
+  defineWidgetEditorPart,
+  withWidgetEditorParts,
+} from "./widget-editor-parts";
 
 /**
  * An http(s) URL. Status pages render these as `<a href>` / `<img src>` on a
@@ -39,66 +44,61 @@ export const PublicStatusSchema = z.enum([
 ]);
 export type PublicStatus = z.infer<typeof PublicStatusSchema>;
 
-/**
- * A bound system with an OPTIONAL public label override. Defaulting to the
- * system's own name risks leaking an internal name (e.g. `prod-db-01.internal`);
- * the override lets operators present a clean public label.
- */
-export const SystemBindingSchema = z.object({
-  systemId: z.string().min(1),
-  label: z.string().trim().max(120).optional(),
-});
-export type SystemBinding = z.infer<typeof SystemBindingSchema>;
-
 // ===========================================================================
 // Config schemas (stored in the layout; admin-edited)
+//
+// Every widget's config is ONE zod schema with `field.*` hints: the builder
+// renders it with the shared field system, `listWidgetTypes` serves it to
+// agents as JSON Schema, the AI dry run and `updateStatusPage` validate a
+// layout against it, and the builder's defaults are `widgetConfigDefaults`.
+// The domain widgets (system health, uptime, incidents, maintenance, ...)
+// declare theirs in their OWNING plugin's `*-common`; the platform keeps only
+// the content widgets and the generic event-feed pieces below.
 // ===========================================================================
 
-export const BannerConfigSchema = z.object({
-  /** Systems whose health rolls up into the overall banner. Empty = no rollup. */
-  systemIds: z.array(z.string().min(1)).default([]),
-  /** Optional title override (else a status-derived label is shown). */
-  title: z.string().trim().max(160).optional(),
-});
-
-export const SystemHealthConfigSchema = z.object({
-  items: z.array(SystemBindingSchema).default([]),
-  /** Show a small uptime % next to each system. */
-  showUptime: z.boolean().default(false),
-});
-
-export const GroupStatusConfigSchema = z.object({
-  groupId: z.string().min(1),
-  label: z.string().trim().max(120).optional(),
-  /**
-   * Collapse the member rows (keeping the group header pill) while every member
-   * is operational. Members are revealed automatically when any member is not
-   * operational (an issue or maintenance), and can always be expanded manually.
-   */
-  collapseWhenHealthy: z.boolean().default(false),
-});
-
-export const UptimeConfigSchema = z.object({
-  systemId: z.string().min(1),
-  label: z.string().trim().max(120).optional(),
-  /** Days of history to show as daily bars (status-page standard is 90). */
-  days: z.number().int().min(1).max(90).default(90),
-});
+const CATALOG_SYSTEM = foreignResourceType({ qualified: "catalog.system" });
+const CATALOG_GROUP = foreignResourceType({ qualified: "catalog.group" });
 
 /**
- * Shared config for the event-feed widgets (incidents, maintenance): whether to
- * show the update timeline + how many, and whether to include recently
- * resolved/completed items within a max age.
+ * Shared display options of the event-feed widgets (incidents, maintenance):
+ * whether to show the update timeline and how many updates, and whether to
+ * include recently resolved / completed items within a max age.
  */
 export const EventFeedConfigSchema = z.object({
   /** Render the per-item update timeline. */
-  showUpdates: z.boolean().default(true),
+  showUpdates: field
+    .boolean({ label: "Show updates", order: 10 })
+    .default(true),
   /** Cap the latest updates shown per item. */
-  maxUpdates: z.number().int().min(1).max(10).default(3),
+  maxUpdates: field
+    .number({
+      label: "Max updates per item",
+      unit: "updates",
+      integer: true,
+      min: 1,
+      max: 10,
+      order: 11,
+      hiddenWhen: { showUpdates: ["false"] },
+    })
+    .default(3),
   /** Include resolved incidents / completed maintenances (not just active). */
-  includePast: z.boolean().default(false),
-  /** Only past items resolved/completed within the last N days. */
-  pastMaxAgeDays: z.number().int().min(1).max(90).default(7),
+  includePast: field
+    .boolean({ label: "Show recently resolved or completed", order: 12 })
+    .default(false),
+  /** Only past items resolved/completed within the last N days (stored in days). */
+  pastMaxAgeDays: field
+    .duration({
+      label: "Max age",
+      description: "Only resolved or completed items younger than this are shown.",
+      storedAs: "d",
+      presets: ["1d", "3d", "7d", "14d", "30d", "90d"],
+      min: "1d",
+      max: "90d",
+      integer: true,
+      order: 13,
+      hiddenWhen: { includePast: ["false"] },
+    })
+    .default(7),
 });
 
 /**
@@ -109,11 +109,35 @@ export const EventFeedConfigSchema = z.object({
  */
 export const EventFeedScopeSchema = z.object({
   /** Explicitly-selected systems. */
-  systemIds: z.array(z.string().min(1)).default([]),
+  systemIds: field
+    .resource({
+      type: CATALOG_SYSTEM,
+      action: "manage",
+      multiple: true,
+      label: "Systems",
+      description: "Systems shown on their own, without their group.",
+    })
+    .default([]),
   /** Catalog groups whose (current) members are included. */
-  groupIds: z.array(z.string().min(1)).default([]),
+  groupIds: field
+    .resource({
+      type: CATALOG_GROUP,
+      action: "read",
+      multiple: true,
+      label: "Groups",
+      description: "Groups whose current members are shown (members added later are included too).",
+    })
+    .default([]),
   /** Systems removed from the resolved scope (e.g. one member of a group). */
-  excludedSystemIds: z.array(z.string().min(1)).default([]),
+  excludedSystemIds: field
+    .resource({
+      type: CATALOG_SYSTEM,
+      action: "read",
+      multiple: true,
+      label: "Excluded systems",
+      description: "Members of a selected group that are left out.",
+    })
+    .default([]),
   /**
    * Optional PUBLIC label override per system id (same mechanism as the system-
    * health widget's per-system `label`). The raw catalog name can leak internal
@@ -123,40 +147,105 @@ export const EventFeedScopeSchema = z.object({
    * catalog name only when there is no override, so naming stays consistent with
    * the rest of the status page.
    */
-  systemLabels: z.record(z.string(), z.string().trim().max(120)).default({}),
-  limit: z.number().int().min(1).max(20).default(5),
+  systemLabels: field
+    .ui(z.record(z.string(), z.string().trim().max(120)), {
+      label: "Public labels",
+      description: "Shown publicly instead of the catalog name, keyed by system id.",
+    })
+    .default({}),
+  limit: field
+    .number({
+      label: "Max items",
+      unit: "items",
+      integer: true,
+      min: 1,
+      max: 20,
+      order: 1,
+    })
+    .default(5),
 });
 
-export const IncidentsConfigSchema = EventFeedConfigSchema.extend(
-  EventFeedScopeSchema.shape,
-);
+/**
+ * The bespoke scope-tree editor of the event-feed widgets: one tri-state tree
+ * over groups and their member systems that edits `systemIds`, `groupIds`,
+ * `excludedSystemIds` and `systemLabels` together. The status-page frontend
+ * contributes its renderer; a widget opts in with
+ * {@link withWidgetEditorParts}.
+ */
+export const eventFeedScopeEditorPart = defineWidgetEditorPart({
+  id: "statuspage.event-feed-scope",
+  schema: EventFeedScopeSchema.pick({
+    systemIds: true,
+    groupIds: true,
+    excludedSystemIds: true,
+    systemLabels: true,
+  }),
+});
 
-export const MaintenanceConfigSchema = EventFeedConfigSchema.extend(
-  EventFeedScopeSchema.shape,
-);
+/**
+ * The full config of an event-feed widget (scope + display options), with the
+ * scope tree editor attached. The incidents and maintenance widgets build their
+ * config from it in their own `*-common`.
+ */
+export function eventFeedWidgetConfigSchema() {
+  return withWidgetEditorParts(
+    EventFeedConfigSchema.extend(EventFeedScopeSchema.shape),
+    [eventFeedScopeEditorPart],
+  );
+}
 
 export const TextConfigSchema = z.object({
   /** Markdown, rendered SANITIZED on the public page (no raw HTML/JS). */
-  markdown: z.string().max(20_000).default(""),
+  markdown: field
+    .textarea({
+      label: "Text",
+      description: "Markdown. Rendered sanitized: no raw HTML or scripts.",
+      placeholder: "Markdown text…",
+      maxLength: 20_000,
+    })
+    .default(""),
 });
 
 export const HeadingConfigSchema = z.object({
-  text: z.string().trim().max(200).default(""),
-  level: z.number().int().min(1).max(3).default(2),
+  text: field
+    .ui(z.string().trim().max(200), { label: "Heading", placeholder: "Heading text" })
+    .default(""),
+  level: field
+    .number({
+      label: "Level",
+      description: "1 is the largest heading, 3 the smallest.",
+      integer: true,
+      min: 1,
+      max: 3,
+    })
+    .default(2),
 });
 
 export const LinkSchema = z.object({
-  label: z.string().trim().min(1).max(120),
-  url: HttpUrlSchema,
+  label: field.ui(z.string().trim().min(1).max(120), {
+    label: "Label",
+    placeholder: "Status history",
+  }),
+  url: field.ui(HttpUrlSchema, { label: "URL", placeholder: "https://…" }),
 });
 export const LinksConfigSchema = z.object({
-  links: z.array(LinkSchema).max(20).default([]),
+  links: field.ui(z.array(LinkSchema).max(20), { label: "Links" }).default([]),
 });
 
 export const ImageConfigSchema = z.object({
-  url: HttpUrlSchema,
-  alt: z.string().trim().max(200).optional(),
-  maxHeight: z.number().int().min(16).max(400).optional(),
+  url: field.ui(HttpUrlSchema, {
+    label: "Image URL",
+    placeholder: "https://…/logo.png",
+  }),
+  alt: field
+    .ui(z.string().trim().max(200), {
+      label: "Alt text",
+      description: "Describes the image for screen readers.",
+    })
+    .optional(),
+  maxHeight: field
+    .number({ label: "Max height", unit: "px", integer: true, min: 16, max: 400, advanced: true })
+    .optional(),
 });
 
 export const DividerConfigSchema = z.object({});
@@ -293,6 +382,19 @@ export const WidgetTypeDescriptorSchema = z.object({
   description: z.string(),
   category: z.string(),
   binding: WidgetBindingKindSchema,
+  /**
+   * The widget's config as JSON Schema (zod input mode, with every `field.*`
+   * hint). The builder renders it with the shared field system; an agent
+   * writes a block's `config` from it.
+   */
+  configSchema: z.record(z.string(), z.unknown()),
+  /** The config a new block starts with: the schema's defaults. */
+  defaultConfig: z.record(z.string(), z.unknown()),
+  /**
+   * The config IS the public data (content widgets), so the builder previews
+   * the block from its config; other widgets show live data only once published.
+   */
+  previewFromConfig: z.boolean(),
 });
 export type WidgetTypeDescriptor = z.infer<typeof WidgetTypeDescriptorSchema>;
 
