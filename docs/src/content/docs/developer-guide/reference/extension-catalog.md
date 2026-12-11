@@ -99,12 +99,12 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [status-page](/checkstack/developer-guide/reference/extension-catalog/status-page/)
 
 - `statuspage.builder.scope-source` (`@checkstack/status-page-common`): Contribution point for the status-page builder's scope pickers.
+- `statuspage.widgetEditorPart` (`@checkstack/status-page-common`): Renderers of widget editor parts.
 - `statuspage.widgetRenderer` (`@checkstack/status-page-common`): Frontend counterpart of the backend `statusWidgetTypeExtensionPoint`.
 
 ### [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/)
 
 - `plugin.telemetry.signals-explorer.tab` (`@checkstack/telemetry-common`): One tab of the Signals explorer.
-- `plugin.telemetry.source-config` (`@checkstack/telemetry-common`): Slot for a source type to replace the schema-driven config form with a bespoke editor.
 
 ### [tips](/checkstack/developer-guide/reference/extension-catalog/tips/)
 
@@ -174,6 +174,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [gitops](/checkstack/developer-guide/reference/extension-catalog/gitops/)
 
 - `gitops.entityKind` (`@checkstack/gitops-backend`): Extension point for the Entity Kind Registry.
+- `gitops.providerType` (`@checkstack/gitops-backend`): Register a repository provider type (its config form and scraper) with GitOps.
 
 ### [integration](/checkstack/developer-guide/reference/extension-catalog/integration/)
 

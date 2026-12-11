@@ -279,8 +279,20 @@ describe("registryConfig", () => {
     });
   });
 
+  it("names the part through a sibling key for configs inside array items", () => {
+    const block = z.object({
+      type: z.string(),
+      config: registryConfig({ registry: providers, typeKey: "type" }),
+    });
+    expect(getRegistryConfigHint(block.shape.config)).toEqual({
+      registry: "test.providers",
+      typeKey: "type",
+      mode: "replace",
+    });
+  });
+
   it("requires a way to find the part", () => {
-    expect(() => registryConfig({ registry: providers })).toThrow(/typeField or objectIdField/);
+    expect(() => registryConfig({ registry: providers })).toThrow(/typeField, objectIdField or typeKey/);
   });
 });
 

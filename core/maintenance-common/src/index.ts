@@ -9,6 +9,7 @@ export {
   type MaintenanceContract,
 } from "./rpc-contract";
 export {
+  MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   MaintenanceVisibilityEnum,
   type MaintenanceVisibility,

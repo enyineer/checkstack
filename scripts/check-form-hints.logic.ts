@@ -11,8 +11,7 @@
  *   `...Interval`, `...Timeout` and so on) without the `x-duration` hint, so
  *   the form shows a bare number instead of the unit-aware duration input.
  *
- * Findings are ids (`<owner>#<path>:<rule>`) so the guard can ratchet against
- * a recorded baseline: new findings fail, fixed ones must leave the baseline.
+ * Findings are stable ids (`<owner>#<path>:<rule>`); the guard is strict.
  */
 
 export type FormHintRule = "label" | "enum-labels" | "duration";
@@ -94,20 +93,4 @@ export function auditFormSchema({
   };
   visit(jsonSchema as JsonNode, "", 0);
   return findings;
-}
-
-/** The ratchet verdict of the current findings against the recorded baseline. */
-export function compareWithBaseline({
-  findings,
-  baseline,
-}: {
-  findings: readonly string[];
-  baseline: readonly string[];
-}): { added: string[]; fixed: string[] } {
-  const current = new Set(findings);
-  const recorded = new Set(baseline);
-  return {
-    added: [...current].filter((id) => !recorded.has(id)).toSorted(),
-    fixed: [...recorded].filter((id) => !current.has(id)).toSorted(),
-  };
 }

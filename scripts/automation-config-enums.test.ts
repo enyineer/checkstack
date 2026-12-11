@@ -43,7 +43,7 @@ const LABELLED: Record<string, string[]> = {
 };
 
 async function buildRegistries() {
-  const captured = await captureRegistrations({ root: join(import.meta.dir, "..") });
+  const captured = await captureRegistrations({ root: join(import.meta.dir, ".."), afterPluginsReady: true });
   const actionRegistry = createActionRegistry();
   const triggerRegistry = createTriggerRegistry();
   for (const { pluginId, definition } of captured.definitions) {

@@ -48,6 +48,7 @@ import {
 } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
+  MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   type MaintenanceStatus,
   maintenanceResourceTypes,
@@ -264,6 +265,7 @@ const addUpdateConfigSchema = z.object({
       "Optionally move the maintenance to this status with the update",
     ),
     {
+      "x-enum-labels": MAINTENANCE_STATUS_LABELS,
       "x-help": {
         summary: "Also move the window to this status. Leave empty to keep the current one.",
         details:
@@ -288,6 +290,7 @@ const setSystemConfigSchema = z.object({
   title: z.string().max(200).optional().describe("Maintenance title (a generic one is used if empty)"),
   description: z.string().max(10_000).optional().describe("What is being done"),
   durationMinutes: configNumber({
+    "x-duration": { storedAs: "min", presets: ["30m", "1h", "4h", "1d"], min: "1m", max: "30d" },
     "x-help": {
       summary: "How long the window lasts, starting now.",
       details:

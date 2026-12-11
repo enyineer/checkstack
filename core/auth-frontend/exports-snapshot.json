@@ -16,6 +16,7 @@
       "MissingAccessNoticeProps": "interface",
       "OwnershipPhrase": "interface",
       "OwnershipPhraseInput": "interface",
+      "PickResourcesSourceArgs": "interface",
       "ResourceManagedBy": "const",
       "ResourceManagedByProps": "interface",
       "ResourceOwnerBadge": "const",
@@ -23,6 +24,8 @@
       "ResourceOwnership": "interface",
       "ScopeToTeamAction": "const",
       "ScopeToTeamActionProps": "interface",
+      "ScopedResourcePicker": "const",
+      "ScopedResourcePickerProps": "type",
       "SessionProvider": "const",
       "TEAM_ROLE_OPTIONS": "const",
       "TeamAccessEditor": "const",
@@ -52,6 +55,8 @@
       "useGatePrincipal": "const",
       "useManageableResources": "function",
       "useManageableTypes": "const",
+      "usePickResourcesSource": "function",
+      "useResourceNames": "function",
       "useResourcesManagedBy": "function"
     },
     "./api": {

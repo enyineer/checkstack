@@ -109,6 +109,11 @@ const notificationSendConfigSchema = z.object({
     .max(10_000)
     .describe("Notification body (supports markdown)"),
   importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
+    "x-enum-labels": {
+      info: { label: "Info" },
+      warning: { label: "Warning" },
+      critical: { label: "Critical", description: "May bypass quiet hours when the user allows it." },
+    },
     "x-help": {
       summary: "How urgent the notification is. Leave empty for info.",
       details:

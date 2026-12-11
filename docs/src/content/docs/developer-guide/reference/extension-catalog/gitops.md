@@ -37,3 +37,27 @@ import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 // (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(entityKindExtensionPoint).register(/* definition: EntityKindDefinition<TSpec> */);
 ```
+
+### `gitops.providerType`
+
+Register a repository provider type (its config form and scraper) with GitOps.
+
+- Export: `gitopsProviderTypeExtensionPoint` from `@checkstack/gitops-backend`
+- Defined in: `core/gitops-backend/src/index.ts`
+- Interface: `GitOpsProviderTypeExtensionPoint`
+
+Interface (`GitOpsProviderTypeExtensionPoint`):
+
+```ts
+registerProviderType(type: GitOpsProviderType): void;
+```
+
+Usage:
+
+```ts
+import { gitopsProviderTypeExtensionPoint } from "@checkstack/gitops-backend";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(gitopsProviderTypeExtensionPoint).registerProviderType(/* type: GitOpsProviderType */);
+```

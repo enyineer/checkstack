@@ -94,6 +94,7 @@ export interface GitOpsProviderTypeExtensionPoint {
   registerProviderType(type: GitOpsProviderType): void;
 }
 
+/** Register a repository provider type (its config form and scraper) with GitOps. */
 export const gitopsProviderTypeExtensionPoint =
   createExtensionPoint<GitOpsProviderTypeExtensionPoint>("gitops.providerType");
 

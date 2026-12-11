@@ -63,8 +63,8 @@
             "type": "string"
           },
           "windowDays": {
-            "exclusiveMinimum": 0,
             "maximum": 3650,
+            "minimum": 1,
             "type": "integer"
           }
         },
@@ -1547,8 +1547,8 @@
             "type": "number"
           },
           "windowDays": {
-            "exclusiveMinimum": 0,
             "maximum": 3650,
+            "minimum": 1,
             "type": "integer"
           }
         },

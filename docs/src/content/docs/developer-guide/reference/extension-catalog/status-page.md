@@ -37,6 +37,51 @@ createSlotExtension(StatusPageScopeSourceSlot, {
 });
 ```
 
+### `statuspage.widgetEditorPart`
+
+Renderers of widget editor parts. The builder looks a widget's declared parts (`withWidgetEditorParts`) up here by id and renders the shared field form for every other config key, so no widget id is special-cased in the builder. Contribute with `defineStatusWidgetEditorPart`.
+
+- Export: `StatusWidgetEditorPartSlot` from `@checkstack/status-page-common`
+- Defined in: `core/status-page-common/src/slots.ts`
+- Context: `StatusWidgetEditorPartProps`
+- Metadata: `StatusWidgetEditorPartMetadata`
+
+Context (`StatusWidgetEditorPartProps`):
+
+```ts
+value: T;
+onChange: (next: T) => void;
+/** Systems and groups the caller may put on the page (the builder's scope options). */
+scope: { systems: StatusPageScopeSystem[]; groups: StatusPageScopeGroup[]; };
+/** Inline errors of the block config, keyed by config path (`systemIds.0`). */
+errors: Readonly<Record<string, string>>;
+/** Prefix for DOM ids, unique per block. */
+idPrefix: string;
+```
+
+Metadata (`StatusWidgetEditorPartMetadata`):
+
+```ts
+/** The part id (`WidgetEditorPart.id`). */
+partId: string;
+/** The config keys the part edits; the shared form skips them. */
+keys: readonly string[];
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { StatusWidgetEditorPartSlot } from "@checkstack/status-page-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(StatusWidgetEditorPartSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: StatusWidgetEditorPartProps
+  metadata: { /* StatusWidgetEditorPartMetadata */ },
+});
+```
+
 ### `statuspage.widgetRenderer`
 
 Frontend counterpart of the backend `statusWidgetTypeExtensionPoint`. A plugin that contributes a widget TYPE on the backend contributes its RENDERER here so its widget actually draws on a status page. The status-page frontend resolves a block's renderer by `widgetTypeId`; built-in renderers are always present, plugin-contributed ones are merged in from this slot.

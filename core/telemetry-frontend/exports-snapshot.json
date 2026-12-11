@@ -3,11 +3,18 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "CreateStreamForm": "function",
+      "CreateStreamFormProps": "interface",
+      "CreateStreamInput": "interface",
       "CreateTelemetrySource": "type",
+      "SampleRateInput": "function",
+      "SampleRateInputProps": "interface",
       "SignalsScopeNotice": "function",
       "SourceBinding": "type",
       "SourceMode": "type",
       "SourceTypeDescriptor": "type",
+      "StreamSettingsSchemaForm": "function",
+      "StreamSettingsSchemaFormProps": "interface",
       "StreamSourcesSection": "function",
       "StreamSourcesSectionProps": "interface",
       "TelemetryApi": "const",
