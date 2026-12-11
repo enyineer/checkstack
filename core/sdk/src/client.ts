@@ -2675,7 +2675,7 @@ export interface CheckstackClient {
      */
     listSystemReferences: InferClient<typeof StatusPageApi>["listSystemReferences"];
     /**
-     * List the widget types available for status page layouts, including their configuration schemas.
+     * List the widget types available for status page layouts on this instance: each type's id, what it shows, its config as JSON Schema (configSchema), its defaults, a complete exampleConfig and the….
      */
     listWidgetTypes: InferClient<typeof StatusPageApi>["listWidgetTypes"];
     /**

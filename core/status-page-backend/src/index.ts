@@ -38,6 +38,9 @@ import { createWidgetConfigValidator } from "./layout-validation";
 import { buildPublicHostApiPaths } from "./public-api-paths";
 import { CATALOG_SYSTEM_TYPE } from "./system-gate";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { createStatusPageProposeTool } from "./ai/propose-tool";
+import { buildStatusPageGuidance } from "./ai/guidance";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 export default createBackendPlugin({
@@ -151,6 +154,20 @@ export default createBackendPlugin({
           internalUrl,
         });
         rpc.registerRouter(router, statusPageContract);
+
+        // AI parity: agents build and edit pages through `statuspage.propose`
+        // (validated against the live widget registry, confirmed on a card),
+        // guided by the discover -> draft -> propose -> publish playbook.
+        env.getExtensionPoint(aiToolExtensionPoint).register(
+          createStatusPageProposeTool({
+            registry,
+            isSlugTaken: (args) => service.isSlugTaken(args),
+          }),
+        );
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildStatusPageGuidance()) {
+          aiGuidance.register(section);
+        }
 
         // Contribute an EXTERNAL-audience sink so every notification funnelled
         // through notification-backend's `notifyFollowers` (incident /

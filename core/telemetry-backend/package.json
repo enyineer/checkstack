@@ -29,6 +29,7 @@
     "generate": "checkstack-migrate-generate"
   },
   "dependencies": {
+    "@checkstack/ai-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",

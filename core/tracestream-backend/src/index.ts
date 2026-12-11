@@ -60,6 +60,8 @@ import { tracestreamPushSourceType } from "./ingest/push-source-type";
 import { registerApi } from "./api/setup";
 import { createTracestreamTelemetrySink } from "./telemetry-sink";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { buildTracestreamGuidance } from "./ai-guidance";
 import { tracestreamTourContribution } from "@checkstack/tracestream-common";
 
 /**
@@ -121,6 +123,9 @@ export default createBackendPlugin({
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(tracestreamTourContribution);
+        // How to set up, investigate and alert on trace streams.
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildTracestreamGuidance()) aiGuidance.register(section);
         // Describe this plugin's dashboard building blocks to AI agents.
         // ... with its wall-screen snapshot reader. SUMMARY ONLY (rates, error
         // ratios, latency, top operations): no trace id or span attribute reaches

@@ -32,10 +32,13 @@ function staticWidget<TDto, TConfig extends TDto>({
   description,
   configSchema,
   dtoSchema,
+  example,
 }: {
   id: string;
   label: string;
   description: string;
+  /** A complete example config, served to agents (and tested to be valid). */
+  example: TConfig & Record<string, unknown>;
   configSchema: z.ZodType<TConfig>;
   /** A content widget's config IS its public DTO, so it must fit this schema. */
   dtoSchema: z.ZodType<TDto>;
@@ -47,6 +50,7 @@ function staticWidget<TDto, TConfig extends TDto>({
     category: "Content",
     binding: "none",
     previewFromConfig: true,
+    example,
     config: new Versioned({ version: 1, schema: configSchema }),
     dtoSchema,
     boundResources: () => [],
@@ -61,6 +65,10 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
       id: "text",
       label: "Text",
       description: "A Markdown text block (rendered sanitized).",
+      example: {
+        markdown:
+          "We post updates here during incidents and planned maintenance. Subscribe to get them by email.",
+      },
       configSchema: TextConfigSchema,
       dtoSchema: TextDtoSchema,
     }),
@@ -68,6 +76,7 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
       id: "heading",
       label: "Heading",
       description: "A section heading.",
+      example: { text: "Services", level: 2 },
       configSchema: HeadingConfigSchema,
       dtoSchema: HeadingDtoSchema,
     }),
@@ -75,6 +84,12 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
       id: "links",
       label: "Links",
       description: "A list of labelled links.",
+      example: {
+        links: [
+          { label: "Support", url: "https://example.com/support" },
+          { label: "Status history", url: "https://example.com/history" },
+        ],
+      },
       configSchema: LinksConfigSchema,
       dtoSchema: LinksDtoSchema,
     }),
@@ -82,6 +97,7 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
       id: "image",
       label: "Image / logo",
       description: "An image (e.g. your logo).",
+      example: { url: "https://example.com/logo.png", alt: "Company logo", maxHeight: 48 },
       configSchema: ImageConfigSchema,
       dtoSchema: ImageDtoSchema,
     }),
@@ -89,6 +105,7 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
       id: "divider",
       label: "Divider",
       description: "A horizontal divider.",
+      example: {},
       configSchema: DividerConfigSchema,
       dtoSchema: DividerDtoSchema,
     }),

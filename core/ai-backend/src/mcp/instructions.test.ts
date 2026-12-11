@@ -85,7 +85,7 @@ describe("working-rules guide", () => {
 
   test("is indexed in the instructions, whose sections stay short", () => {
     const text = worstCase({ guides: 0 });
-    expect(text).toContain(`\`${WORKING_RULES_GUIDE_ID}\``);
+    expect(text).toContain(`- ${WORKING_RULES_GUIDE_ID}:`);
     expect(text).not.toContain("Search before you tell the operator");
     expect(text).toContain("## Finding tools");
   });

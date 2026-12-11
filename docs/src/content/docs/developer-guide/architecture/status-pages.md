@@ -154,10 +154,10 @@ env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(latency);
 
 Declare the config schema in your `*-common` package with `field.*` hints (labels, sections, `field.duration` for a time span, `field.number` for a count, `field.resource` for a system or group id). It is the ONE definition of the widget's settings:
 
-- `listWidgetTypes` serves it as `configSchema` (JSON Schema), with `defaultConfig` (the schema's defaults, `schema.parse({})`) and `previewFromConfig` (set it for a content widget whose `resolvePublic` returns the config).
+- `listWidgetTypes` serves it as `configSchema` (JSON Schema), with `defaultConfig` (the schema's defaults, `schema.parse({})`), `previewFromConfig` (set it for a content widget whose `resolvePublic` returns the config), `exampleConfig` and `resourceFields` (both described below, for agents).
 - The builder renders it with the shared form (`DynamicForm`), shows problems inline on the block, and seeds a new block with `defaultConfig`. It does not know any widget id.
 - `updateStatusPage` validates every block config against its widget's schema and rejects the layout with every issue at its path (`draftLayout.<i>.config.<field>`, `code: "CONFIG_VALIDATION"`). An unknown widget type is an issue at `draftLayout.<i>.type`.
-- The AI dry run applies the same check: a block's `config` is marked `registryConfig({ registry: statusWidgetConfigRegistry, typeKey: "type" })`, and status-page-backend contributes the validator.
+- The AI propose tool (`statuspage.propose`, see [AI agents](#ai-agents-build-pages-with-statuspagepropose)) applies the same check in its dry run, through the same `validateLayoutConfigs`. A block's `config` is also marked `registryConfig({ registry: statusWidgetConfigRegistry, typeKey: "type" })`, and status-page-backend contributes the validator.
 
 ```ts
 // latency-common/src/status-page-widget.ts
@@ -171,6 +171,21 @@ export const LatencyConfigSchema = z.object({
 
 > [!NOTE]
 > A call that clones the schema (`.int()`, `.min()`, `.describe()`, `.trim()`) after a `field.*` builder drops its hints. Put the constraint in the builder (`integer: true`, `min`, `max`) or wrap a constrained schema with `field.ui(...)`.
+
+#### Examples and resource fields for agents
+
+An agent writes a block's `config` from `listWidgetTypes`, so each descriptor also carries:
+
+- `resourceFields`: every config field that holds a resource id, derived from the `field.resource` hints, for example `{ path: "items[].systemId", resourceType: "catalog.system", multiple: false }`. It tells the agent which ids to look up and with which tool.
+- `exampleConfig`: a complete example config. Pass `example` to `defineWidgetType` to declare your own (a test should prove your schema accepts it, as `content-widgets.test.ts` does for the built-ins). Without one, the example is derived from the schema: its defaults, a value for each required field, one row for a list of bound resources, and a `<catalog.system id>` placeholder for each id the platform cannot know. The propose dry run rejects a draft that still contains such a placeholder.
+
+```ts
+const latency = defineWidgetType({
+  id: "latency",
+  // ...
+  example: { systemId: "<catalog.system id>", windowDays: 7 },
+});
+```
 
 #### Bespoke editors: editor parts
 
@@ -425,6 +440,35 @@ const { pages } = await statusPageClient.listSystemReferences({ systemId });
 - **Which layout counts.** A published page reports its published snapshot (what visitors see). An unpublished page reports its draft, with `published: false`. Draft-only edits of a published page are not reported until they are published.
 - **Access.** `authenticated` with `statusPage.page.read`; the `listFilter` read scope keeps only pages the caller can read, so a team-scoped caller never learns about another team's page.
 - **Caching.** The scan builds one page -> component -> systems index, cached on the shared platform cache under `statuspage:system-refs:index` (60 s TTL). Every page create, update, publish, unpublish and delete invalidates that key, and with a distributed cache backend every pod sees the delete at once. The TTL only bounds staleness from changes this plugin does not see (a group gaining a member, a system renamed).
+
+## AI agents: build pages with statuspage.propose
+
+An agent (the chat assistant or an MCP client) creates and edits status pages through one hand-authored tool, `statuspage.propose`, registered by status-page-backend. `createStatusPage` and `updateStatusPage` declare `ai: { handTool: statusPageAiTools.propose }`, so their names resolve to it and no generated create/update tool exists.
+
+The chain is discover, draft, propose:
+
+1. `statuspage.listWidgetTypes` lists the widget types on this instance with `configSchema`, `exampleConfig` and `resourceFields`.
+2. The agent looks up each resource id (systems and groups) with the catalog tools and replaces every `<type id>` placeholder.
+3. `statuspage.propose` takes the whole draft: `title` and `slug` for a new page, or `statusPageId` to edit one, plus any of `description`, `draftLayout`, `publishedEnvironmentIds` and the other page fields.
+
+The dry run validates the WHOLE draft before the user sees a confirm card, and returns every issue at once, each with a `path` and a fix:
+
+- a missing `title` or `slug` on create, and a slug another page already uses;
+- an unknown widget type, a config the widget's schema rejects, and an unreplaced id placeholder (the same `validateLayoutConfigs` rule `updateStatusPage` enforces).
+
+For an edit the preview carries a before -> after `diff` of the page fields and the layout (`draftLayout.<blockId>.config.<field>`, `draftLayout.order`). Apply calls `createStatusPage` / `updateStatusPage` through the user-scoped client, so authorization is identical to the builder: the tool needs the status page manage rule globally or a team grant (`teamGate` derived from `updateStatusPage`). The tool never publishes; `publishStatusPage` stays a separate, deliberate step.
+
+```json
+{
+  "title": "Acme status",
+  "slug": "acme",
+  "draftLayout": [
+    { "id": "banner", "type": "statuspage.status-banner", "config": { "systemIds": ["8c1e..."] } }
+  ]
+}
+```
+
+The guidance section `statuspage.pages` ("Building status pages") describes the chain, best practices and common mistakes; agents read it with `ai_getGuidance`.
 
 ## Phases
 

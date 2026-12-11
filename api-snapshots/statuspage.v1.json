@@ -1171,11 +1171,41 @@
                 "displayName": {
                   "type": "string"
                 },
+                "exampleConfig": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
                 "id": {
                   "type": "string"
                 },
                 "previewFromConfig": {
                   "type": "boolean"
+                },
+                "resourceFields": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "multiple": {
+                        "type": "boolean"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "resourceType": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "resourceType",
+                      "multiple"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -1186,6 +1216,8 @@
                 "binding",
                 "configSchema",
                 "defaultConfig",
+                "exampleConfig",
+                "resourceFields",
                 "previewFromConfig"
               ],
               "type": "object"

@@ -23,6 +23,9 @@
       "path": "../integration-backend"
     },
     {
+      "path": "../integration-common"
+    },
+    {
       "path": "../sdk"
     },
     {

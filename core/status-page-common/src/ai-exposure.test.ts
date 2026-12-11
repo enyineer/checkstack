@@ -23,7 +23,10 @@ const exposable = procedures.filter(
 );
 
 /** Hand-authored tools (registered by the backend plugin) that cover a procedure. */
-const COVERED_BY: Record<string, string> = {};
+const COVERED_BY: Record<string, string> = {
+  createStatusPage: "statuspage.propose",
+  updateStatusPage: "statuspage.propose",
+};
 
 /** Procedures deliberately not exposed, each with a reason. */
 const EXCLUDED: string[] = [
@@ -37,8 +40,6 @@ const EXCLUDED: string[] = [
 const EFFECTS: Record<string, string> = {
   "listStatusPages": "read",
   "getStatusPage": "read",
-  "createStatusPage": "mutate",
-  "updateStatusPage": "mutate",
   "publishStatusPage": "mutate",
   "unpublishStatusPage": "mutate",
   "deleteStatusPage": "destructive",

@@ -136,12 +136,14 @@ export function renderGuidanceIndex({
 }): string {
   if (sections.length === 0) return "";
   const lines = sections.map(
-    (section) => `- \`${section.id}\`: ${section.title}`,
+    // Plain ids (no backticks): the index is the part of the instructions that
+    // grows with every guide, and clients cut them at 4096 characters.
+    (section) => `- ${section.id}: ${section.title}`,
   );
   return (
     "## Task guides\n" +
-    `Before you start one of these tasks, read its guide with ${GET_GUIDANCE_TOOL_NAME} ` +
-    "(pass the id as topic). It names the tools to use and the mistakes to avoid.\n" +
+    `Before one of these tasks, read its guide with ${GET_GUIDANCE_TOOL_NAME} ` +
+    "(the id is the topic): it names the tools and the mistakes to avoid.\n" +
     lines.join("\n")
   );
 }

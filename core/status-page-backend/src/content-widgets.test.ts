@@ -26,6 +26,15 @@ function byId(id: string): RegisteredWidgetType {
   return w;
 }
 
+describe("content widget examples (served to agents as exampleConfig)", () => {
+  test("every content widget declares a complete example that its own schema accepts", () => {
+    for (const widget of registered()) {
+      expect(widget.example).toBeDefined();
+      expect(widget.config.safeValidate(widget.example).success).toBe(true);
+    }
+  });
+});
+
 describe("registerContentWidgets", () => {
   test("registers exactly the five built-in content widgets under the statuspage plugin", () => {
     const ids = registered().map((w) => w.qualifiedId).toSorted();

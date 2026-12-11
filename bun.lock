@@ -82,6 +82,7 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/integration-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -2776,6 +2777,8 @@
       "name": "@checkstack/status-page-backend",
       "version": "0.7.11",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -2846,6 +2849,7 @@
       "name": "@checkstack/telemetry-backend",
       "version": "0.2.11",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -3124,6 +3128,7 @@
       "name": "@checkstack/tracestream-backend",
       "version": "0.3.3",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
