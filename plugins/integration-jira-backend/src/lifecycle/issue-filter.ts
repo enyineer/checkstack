@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { configString } from "@checkstack/backend-api";
+import { field } from "@checkstack/common";
 import { JIRA_RESOLVERS } from "../provider";
 import type { IssueSnapshot } from "./issue-snapshot";
 
@@ -63,8 +64,13 @@ export const issueFilterFields = {
       "Only issues carrying these labels (German Jira UI: Stichwörter). Leave empty to match any labels.",
     )
     .meta({ title: "Labels" }),
-  labelMatch: z
-    .enum(["any", "all"])
+  labelMatch: field
+    .enum(["any", "all"], {
+      labels: {
+        any: { label: "Any label", description: "The issue carries at least one of the labels." },
+        all: { label: "All labels", description: "The issue carries every label." },
+      },
+    })
     .default("any")
     .describe("With several labels: match issues carrying ANY of them, or ALL of them")
     .meta({ title: "Label match" }),

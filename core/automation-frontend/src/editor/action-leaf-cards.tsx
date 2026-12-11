@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { integrationRoutes } from "@checkstack/integration-common";
 import {
+  DurationInput,
   DynamicForm,
   Input,
   Label,
@@ -21,19 +22,21 @@ import {
   type TemplateCompletionProvider,
   type VariableNode,
 } from "@checkstack/ui";
-import type {
-  CloseArtifactInput,
-  ConditionGuardInput,
-  ConditionInput,
-  FindArtifactInput,
-  DelayInput,
-  ProviderAction,
-  SetSubjectInput,
-  StopInput,
-  VariablesInput,
-  WaitForTriggerInput,
-  WaitUntilInput,
+import {
+  AUTOMATION_DURATION_FIELDS,
+  type CloseArtifactInput,
+  type ConditionGuardInput,
+  type ConditionInput,
+  type FindArtifactInput,
+  type DelayInput,
+  type ProviderAction,
+  type SetSubjectInput,
+  type StopInput,
+  type VariablesInput,
+  type WaitForTriggerInput,
+  type WaitUntilInput,
 } from "@checkstack/automation-common";
+import { DELAY_MODE_LABELS, optionsOf, type DelayMode } from "./select-options";
 import { useAutomationRegistry } from "./registry-context";
 import { ItemPicker } from "./ItemPicker";
 import { ConditionEditor } from "./ConditionEditor";
@@ -576,16 +579,20 @@ export const DelayActionBody: React.FC<{
   completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
 }> = ({ value, onChange, completionProvider, disabled }) => {
-  const useTemplate = "template" in value.delay;
+  const delay = value.delay;
+  const mode: DelayMode = "template" in delay ? "template" : "fixed";
+  const baseId = React.useId();
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <HelpLabel helpId="action.delay" subject="Delay">Source</HelpLabel>
+        <HelpLabel helpId="action.delay" subject="Delay" htmlFor={`${baseId}-mode`}>
+          Wait for
+        </HelpLabel>
         <Select
-          value={useTemplate ? "template" : "seconds"}
+          value={mode}
           onValueChange={(next) => {
-            if (next === "seconds") {
+            if (next === "fixed") {
               onChange({ ...value, delay: { seconds: 30 } });
             } else {
               onChange({ ...value, delay: { template: "" } });
@@ -593,20 +600,23 @@ export const DelayActionBody: React.FC<{
           }}
           disabled={disabled}
         >
-          <SelectTrigger className="h-7 w-32 text-xs">
+          <SelectTrigger id={`${baseId}-mode`} className="h-7 w-40 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="seconds">Seconds</SelectItem>
-            <SelectItem value="template">Template</SelectItem>
+            {optionsOf(DELAY_MODE_LABELS).map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
-      {useTemplate ? (
+      {"template" in delay ? (
         <div className="space-y-1">
           <Label className="text-xs">Template (renders to seconds)</Label>
           <TemplateValueInput
-            value={(value.delay as { template: string }).template}
+            value={delay.template}
             onChange={(next) =>
               onChange({ ...value, delay: { template: next } })
             }
@@ -616,22 +626,55 @@ export const DelayActionBody: React.FC<{
           />
         </div>
       ) : (
-        <div className="space-y-1">
-          <Label className="text-xs">Seconds</Label>
-          <Input
-            type="number"
-            min={0}
-            max={86_400}
-            value={(value.delay as { seconds: number }).seconds}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                delay: { seconds: Math.max(0, Number(event.target.value)) },
-              })
-            }
-            disabled={disabled}
-          />
-        </div>
+        <DurationInput
+          {...AUTOMATION_DURATION_FIELDS.delay}
+          value={delay.seconds}
+          onChange={(next: number | undefined) =>
+            onChange({ ...value, delay: { seconds: next ?? 0 } })
+          }
+          unitAriaLabel="Delay unit"
+          disabled={disabled}
+        />
+      )}
+    </div>
+  );
+};
+
+/**
+ * The optional `timeout_seconds` of a wait step: off means wait forever. On,
+ * the unit-aware duration input with the schema's bounds and quick picks.
+ */
+const WaitTimeoutField: React.FC<{
+  value: number | undefined;
+  onChange: (next: number | undefined) => void;
+  disabled?: boolean;
+}> = ({ value, onChange, disabled }) => {
+  const baseId = React.useId();
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <Toggle
+          id={`${baseId}-on`}
+          checked={value !== undefined}
+          onCheckedChange={(checked) => onChange(checked ? 3600 : undefined)}
+          disabled={disabled}
+        />
+        <Label htmlFor={`${baseId}-on`} className="text-xs">
+          Stop waiting after
+        </Label>
+      </div>
+      {value === undefined ? (
+        <p className="text-xs text-muted-foreground">No timeout: the run waits until it resumes.</p>
+      ) : (
+        <DurationInput
+          id={`${baseId}-value`}
+          {...AUTOMATION_DURATION_FIELDS.waitTimeout}
+          value={value}
+          // A cleared value stays visible with its "at least" message.
+          onChange={(next: number | undefined) => onChange(next ?? 0)}
+          unitAriaLabel="Timeout unit"
+          disabled={disabled}
+        />
       )}
     </div>
   );
@@ -688,29 +731,16 @@ export const WaitForTriggerActionBody: React.FC<{
         }
         disabled={disabled}
       />
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label className="text-xs">Timeout (seconds)</Label>
-          <Input
-            type="number"
-            min={1}
-            value={value.wait_for_trigger.timeout_seconds ?? ""}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                wait_for_trigger: {
-                  ...value.wait_for_trigger,
-                  timeout_seconds: event.target.value
-                    ? Number(event.target.value)
-                    : undefined,
-                },
-              })
-            }
-            disabled={disabled}
-            placeholder="No timeout"
-          />
-        </div>
-      </div>
+      <WaitTimeoutField
+        value={value.wait_for_trigger.timeout_seconds}
+        onChange={(timeout_seconds) =>
+          onChange({
+            ...value,
+            wait_for_trigger: { ...value.wait_for_trigger, timeout_seconds },
+          })
+        }
+        disabled={disabled}
+      />
       <div className="space-y-1">
         <Label className="text-xs">Context key (optional)</Label>
         <Input
@@ -784,23 +814,11 @@ export const WaitUntilActionBody: React.FC<{
           bare
         />
       </div>
-      <div className="space-y-1">
-        <Label className="text-xs">Timeout (seconds)</Label>
-        <Input
-          type="number"
-          min={1}
-          value={wu.timeout_seconds ?? ""}
-          onChange={(event) =>
-            patch({
-              timeout_seconds: event.target.value
-                ? Number(event.target.value)
-                : undefined,
-            })
-          }
-          disabled={disabled}
-          placeholder="No timeout"
-        />
-      </div>
+      <WaitTimeoutField
+        value={wu.timeout_seconds}
+        onChange={(timeout_seconds) => patch({ timeout_seconds })}
+        disabled={disabled}
+      />
       <div className="flex items-center justify-between gap-3">
         <Label className="text-xs">
           Continue on timeout (off = fail the run on timeout)

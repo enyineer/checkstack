@@ -52,6 +52,34 @@ export function incidentSeverityLabelOrRaw({ severity }: { severity: string }): 
     : severity;
 }
 
+/**
+ * Option labels for a severity picker (`field.enum(values, { labels })`), so a
+ * form, the automation editor and an AI agent's JSON Schema all show the same
+ * words as every other incident surface.
+ */
+export const INCIDENT_SEVERITY_OPTION_LABELS: Readonly<
+  Record<IncidentSeverity, { label: string; description: string }>
+> = {
+  minor: {
+    label: INCIDENT_SEVERITY_LABEL.minor,
+    description: "No visible impact, or a heads-up for readers.",
+  },
+  major: { label: INCIDENT_SEVERITY_LABEL.major, description: "Part of the service is degraded." },
+  critical: { label: INCIDENT_SEVERITY_LABEL.critical, description: "The service is down for many users." },
+};
+
+/**
+ * The user-facing word for each incident lifecycle status, for status pickers
+ * (`field.enum(values, { labels })`) and any surface that prints a status.
+ */
+export const INCIDENT_STATUS_LABELS: Readonly<Record<IncidentStatus, string>> = {
+  investigating: "Investigating",
+  identified: "Identified",
+  fixing: "Fixing",
+  monitoring: "Monitoring",
+  resolved: "Resolved",
+};
+
 const INCIDENT_STATUS_KIND: Readonly<Record<IncidentStatus, StatusOrNeutral>> = {
   investigating: "neutral",
   identified: "neutral",

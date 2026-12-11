@@ -40,7 +40,9 @@ import {
   issueChangesSchema,
   issueSnapshotSchema,
   JIRA_STATUS_CATEGORIES,
+  JIRA_STATUS_CATEGORY_LABELS,
 } from "./issue-snapshot";
+import { field } from "@checkstack/common";
 import {
   issueFilterConfigSchema,
   issueFilterFields,
@@ -106,18 +108,33 @@ export function buildIssueContextKey({
 // ─── Config schemas ─────────────────────────────────────────────────────
 
 const updatedConfigSchema = issueFilterConfigSchema.extend({
-  changedField: z
-    .enum([
-      "any",
-      "labels",
-      "components",
-      "status",
-      "summary",
-      "priority",
-      "assignee",
-      "issueType",
-      "project",
-    ])
+  changedField: field
+    .enum(
+      [
+        "any",
+        "labels",
+        "components",
+        "status",
+        "summary",
+        "priority",
+        "assignee",
+        "issueType",
+        "project",
+      ],
+      {
+        labels: {
+          any: "Any field",
+          labels: "Labels",
+          components: "Components",
+          status: "Status",
+          summary: "Summary",
+          priority: "Priority",
+          assignee: "Assignee",
+          issueType: "Issue type",
+          project: "Project",
+        },
+      },
+    )
     .default("any")
     .describe("Only fire when this field changed")
     .meta({ title: "Changed field" }),
@@ -125,8 +142,10 @@ const updatedConfigSchema = issueFilterConfigSchema.extend({
 
 const statusChangedConfigSchema = z.object({
   ...issueFilterFields,
-  toStatusCategory: z
-    .enum(["any", ...JIRA_STATUS_CATEGORIES])
+  toStatusCategory: field
+    .enum(["any", ...JIRA_STATUS_CATEGORIES], {
+      labels: { any: "Any status category", ...JIRA_STATUS_CATEGORY_LABELS },
+    })
     .default("any")
     .describe(
       "Only fire when the issue moved INTO this status category (done = closed / resolved)",

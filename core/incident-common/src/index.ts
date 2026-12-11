@@ -17,6 +17,8 @@ export {
   type IncidentContract,
 } from "./rpc-contract";
 export {
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
   IncidentStatusEnum,
   IncidentSeverityEnum,
   IncidentHealthOverrideEnum,

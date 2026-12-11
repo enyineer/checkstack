@@ -29,6 +29,7 @@ import type {
 } from "@checkstack/automation-common";
 import { ConditionEditor } from "./ConditionEditor";
 import { ActionListEditor } from "./ActionListEditor";
+import { REPEAT_MODE_LABELS, optionsOf, type RepeatModeKind } from "./select-options";
 
 /**
  * `choose:` — list of `when` clauses, each gating a nested sequence,
@@ -191,8 +192,6 @@ export const SequenceActionBody: React.FC<{
   </div>
 );
 
-type RepeatModeKind = "count" | "for_each" | "while" | "until";
-
 function repeatModeKind(mode: RepeatMode): RepeatModeKind {
   if ("count" in mode) return "count";
   if ("for_each" in mode) return "for_each";
@@ -240,17 +239,21 @@ export const RepeatActionBody: React.FC<{
         <HelpLabel helpId="action.repeat" subject="Repeat mode">Mode</HelpLabel>
         <Select
           value={kind}
-          onValueChange={(next) => changeKind(next as RepeatModeKind)}
+          onValueChange={(next) => {
+            const option = optionsOf(REPEAT_MODE_LABELS).find((o) => o.value === next);
+            if (option) changeKind(option.value);
+          }}
           disabled={disabled}
         >
-          <SelectTrigger className="h-7 w-32 text-xs">
+          <SelectTrigger className="h-7 w-56 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="count">count</SelectItem>
-            <SelectItem value="for_each">for_each</SelectItem>
-            <SelectItem value="while">while</SelectItem>
-            <SelectItem value="until">until</SelectItem>
+            {optionsOf(REPEAT_MODE_LABELS).map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

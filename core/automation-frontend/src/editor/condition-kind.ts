@@ -19,6 +19,13 @@ export type ConditionKind =
 /** Picker groups, mirroring the structured / logical / advanced split. */
 export type ConditionKindGroup = "Structured" | "Logical" | "Advanced";
 
+/** The picker groups in display order (the raw expression comes last). */
+export const CONDITION_KIND_GROUPS: readonly ConditionKindGroup[] = [
+  "Structured",
+  "Logical",
+  "Advanced",
+];
+
 export interface ConditionKindMeta {
   kind: ConditionKind;
   label: string;
@@ -36,49 +43,49 @@ export interface ConditionKindMeta {
 export const CONDITION_KIND_META: Record<ConditionKind, ConditionKindMeta> = {
   numeric_state: {
     kind: "numeric_state",
-    label: "numeric state",
+    label: "Numeric state",
     description: "Compare a numeric value (path or template) to a threshold.",
     icon: "Gauge",
     group: "Structured",
   },
   time: {
     kind: "time",
-    label: "time of day",
+    label: "Time of day",
     description: "Gate on a time window, weekdays and timezone.",
     icon: "Clock",
     group: "Structured",
   },
   state: {
     kind: "state",
-    label: "system state",
+    label: "System state",
     description: "Require a system's status (with optional dwell).",
     icon: "Activity",
     group: "Structured",
   },
   and: {
     kind: "and",
-    label: "and",
+    label: "All of (and)",
     description: "All child conditions must hold.",
     icon: "Ampersand",
     group: "Logical",
   },
   or: {
     kind: "or",
-    label: "or",
+    label: "Any of (or)",
     description: "At least one child condition must hold.",
     icon: "GitBranch",
     group: "Logical",
   },
   not: {
     kind: "not",
-    label: "not",
+    label: "Not",
     description: "Negate a single child condition.",
     icon: "Ban",
     group: "Logical",
   },
   expr: {
     kind: "expr",
-    label: "expression",
+    label: "Expression",
     description: "Raw boolean expression - the escape hatch.",
     icon: "Braces",
     group: "Advanced",
