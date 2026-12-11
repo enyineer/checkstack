@@ -40,7 +40,7 @@ const Demo = () => {
         </Button>
 
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={() =>
             toastError(
               toast,

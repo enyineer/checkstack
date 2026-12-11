@@ -748,7 +748,7 @@ const AutomationEditContent: React.FC = () => {
                   automationId,
                 })}
               >
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   <HistoryIcon className="mr-1 h-4 w-4" />
                   Runs
                 </Button>
@@ -758,13 +758,13 @@ const AutomationEditContent: React.FC = () => {
                   automationId,
                 })}
               >
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   <Package className="mr-1 h-4 w-4" />
                   Artifacts
                 </Button>
               </Link>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => setEventCheckOpen(true)}
               >
@@ -772,7 +772,7 @@ const AutomationEditContent: React.FC = () => {
               </Button>
               {manualRunMutation.allowed && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={handleManualRun}
                   disabled={manualRunMutation.isPending}
@@ -786,7 +786,7 @@ const AutomationEditContent: React.FC = () => {
           {canManage && (
             <>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   const committed = commitActiveTab() ?? definition;

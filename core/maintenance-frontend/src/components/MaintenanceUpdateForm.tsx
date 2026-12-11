@@ -210,7 +210,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
       <FormError>{saveError}</FormError>
       <div className="flex gap-2 justify-end">
         {onCancel && (
-          <Button variant="outline" size="sm" onClick={onCancel}>
+          <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
         )}

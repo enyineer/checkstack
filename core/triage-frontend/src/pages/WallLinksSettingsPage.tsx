@@ -350,7 +350,7 @@ function CreateWallLinkDialog({
             <Button onClick={() => close(false)}>Done</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={() => close(false)}>
+              <Button variant="secondary" onClick={() => close(false)}>
                 Cancel
               </Button>
               <Button
@@ -416,7 +416,7 @@ function WallLinkTable({
               </TableCell>
               <TableCell>
                 {link.status === "active" && (
-                  <Button variant="outline" size="sm" onClick={() => onRevoke(link)}>
+                  <Button variant="secondary" size="sm" onClick={() => onRevoke(link)}>
                     Revoke
                   </Button>
                 )}

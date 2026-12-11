@@ -175,7 +175,7 @@ const RunsPageContent: React.FC = () => {
           <Link
             to={resolveRoute(automationRoutes.routes.edit, { automationId })}
           >
-            <Button variant="outline" size="sm">
+            <Button variant="secondary" size="sm">
               <ChevronLeft className="mr-1 h-4 w-4" />
               Back to automation
             </Button>
@@ -230,7 +230,7 @@ const RunsPageContent: React.FC = () => {
                   title="No runs match this filter"
                   description="No run of this automation has that outcome."
                   actions={
-                    <Button variant="outline" onClick={filters.clear}>
+                    <Button variant="secondary" onClick={filters.clear}>
                       Clear filter
                     </Button>
                   }

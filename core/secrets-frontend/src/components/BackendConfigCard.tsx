@@ -190,7 +190,7 @@ export const BackendConfigCard: React.FC<{
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={handleTest}
           disabled={test.isPending}
         >

@@ -415,7 +415,7 @@ const TimeBody: React.FC<{
               <Button
                 key={d.value}
                 type="button"
-                variant={active ? "primary" : "outline"}
+                variant={active ? "primary" : "secondary"}
                 size="sm"
                 className="h-7 w-11 text-xs"
                 onClick={() => toggleDay(d.value)}
@@ -543,7 +543,7 @@ const CombinatorList: React.FC<{
     ))}
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       size="sm"
       onClick={() => onChange([...items, ""])}
       className="h-7 text-xs"

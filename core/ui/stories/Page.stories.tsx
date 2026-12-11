@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Activity } from "lucide-react";
 import { Button } from "../src/components/Button";
 import { Page, PageContent, PageHeader } from "../src/components/Page";
 
@@ -17,7 +16,6 @@ export const Default: Story = {
       <PageHeader
         title="Health"
         subtitle="Live system signals across all environments."
-        icon={Activity}
         actions={<Button>New check</Button>}
       />
       <PageContent>
@@ -40,13 +38,12 @@ export const WideToolbar: Story = {
       <PageHeader
         title="AI-built: Payments API"
         subtitle="Dashboard for Payments API"
-        icon={Activity}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm">Add</Button>
-            <Button variant="outline" size="sm">Settings</Button>
-            <Button variant="outline" size="sm">Last 6 hours</Button>
-            <Button variant="outline" size="sm">Refresh</Button>
+            <Button variant="secondary" size="sm">Add</Button>
+            <Button variant="secondary" size="sm">Settings</Button>
+            <Button variant="secondary" size="sm">Last 6 hours</Button>
+            <Button variant="secondary" size="sm">Refresh</Button>
             <Button variant="ghost" size="sm">Discard</Button>
             <Button size="sm">Save</Button>
           </div>

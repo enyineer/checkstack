@@ -332,7 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       />
       <Tooltip content="Dashboard settings">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           aria-label="Settings"
@@ -366,7 +366,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {extraActions}
       {canEdit && (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           onClick={startEditing}

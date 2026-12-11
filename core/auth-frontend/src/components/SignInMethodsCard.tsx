@@ -187,7 +187,7 @@ export const SignInMethodsCard: React.FC = () => {
                 </span>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   disabled={connecting !== undefined}
                   onClick={() => void connect({ id: strategy.id, plan })}
                 >
@@ -227,7 +227,7 @@ export const SignInMethodsCard: React.FC = () => {
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => setFormFor(undefined)}
               >

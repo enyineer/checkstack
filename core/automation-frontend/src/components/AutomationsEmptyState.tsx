@@ -67,7 +67,7 @@ export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             onClick={() => openAssistant({ prompt: ASSISTANT_EXAMPLE_PROMPT })}
           >
             <Sparkles className="mr-1 h-4 w-4" />

@@ -138,7 +138,7 @@ export function WallLinkSystemPicker({
         <span className="flex gap-1.5">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={page === 0}
             onClick={() => setPage((current) => Math.max(0, current - 1))}
@@ -147,7 +147,7 @@ export function WallLinkSystemPicker({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={!result.data?.hasMore}
             onClick={() => setPage((current) => current + 1)}

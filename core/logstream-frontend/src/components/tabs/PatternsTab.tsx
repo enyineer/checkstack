@@ -340,7 +340,7 @@ export function PatternsTab({
   const showHiddenToggle =
     hiddenCount > 0 || showHidden ? (
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         aria-pressed={showHidden}
         onClick={() => setShowHidden((v) => !v)}

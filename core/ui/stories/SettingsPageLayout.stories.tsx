@@ -62,7 +62,7 @@ export const StackedSections: Story = {
         <SettingsSection
           id="density"
           title="Density"
-          actions={<Button variant="outline">Reset</Button>}
+          actions={<Button variant="secondary">Reset</Button>}
         >
           <p className="text-sm text-muted-foreground">Density picker.</p>
         </SettingsSection>

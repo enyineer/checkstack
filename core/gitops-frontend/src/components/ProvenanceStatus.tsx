@@ -83,7 +83,7 @@ const ListPager = ({
       <span>{pager.label}</span>
       <div className="flex gap-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={!pager.canPrevious}
           onClick={() => onOffsetChange(pager.previousOffset)}
@@ -91,7 +91,7 @@ const ListPager = ({
           Previous
         </Button>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={!pager.canNext}
           onClick={() => onOffsetChange(pager.nextOffset)}

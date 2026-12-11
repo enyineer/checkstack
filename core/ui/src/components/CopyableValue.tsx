@@ -105,7 +105,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
         </code>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => void copy()}
           aria-label={`Copy ${label}`}
           className="shrink-0"

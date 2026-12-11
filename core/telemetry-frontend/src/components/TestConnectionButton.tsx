@@ -59,7 +59,7 @@ export function TestConnectionButton({
     <div className="space-y-2">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={disabled || active.isPending}
         onClick={() => {

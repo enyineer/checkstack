@@ -123,7 +123,7 @@ export const ChooseActionBody: React.FC<{
       })}
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() =>
           onChange({

@@ -374,7 +374,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
       <div className="flex items-center gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => setExpanded(true)}
           className="gap-1.5"

@@ -194,7 +194,7 @@ const DetailContent: React.FC = () => {
         ) : (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={markRotated.isPending}
             onClick={() => markRotated.mutate({ name })}
           >
@@ -204,7 +204,7 @@ const DetailContent: React.FC = () => {
         )}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => setPolicyOpen(true)}
         >
           <CalendarClock className="h-4 w-4" />

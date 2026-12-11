@@ -36,7 +36,7 @@ function Demo() {
         {["utc", "Asia/Tokyo", "America/New_York"].map((zone) => (
           <Button
             key={zone}
-            variant={preference === zone ? "default" : "outline"}
+            variant={preference === zone ? "primary" : "secondary"}
             size="sm"
             onClick={() => setTimeZonePreference({ preference: zone })}
           >

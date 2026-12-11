@@ -27,7 +27,7 @@ const Body = ({ items }: { items: string[] }) => (
 
 export const Loading: Story = {
   render: () => (
-    <QueryBoundary
+    <QueryBoundary<string[]>
       query={{ ...settled, data: undefined, isLoading: true }}
       resource="checks"
     >
@@ -38,7 +38,7 @@ export const Loading: Story = {
 
 export const ErrorState: Story = {
   render: () => (
-    <QueryBoundary
+    <QueryBoundary<string[]>
       query={{
         ...settled,
         data: undefined,
@@ -78,7 +78,7 @@ export const WithData: Story = {
 
 export const Disabled: Story = {
   render: () => (
-    <QueryBoundary
+    <QueryBoundary<string[]>
       query={{ ...settled, data: undefined, fetchStatus: "idle" }}
       resource="runs"
       idle={<p className="text-sm text-muted-foreground">Select a run.</p>}

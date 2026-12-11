@@ -493,7 +493,7 @@ export const ProviderConnectionsPage = () => {
           </div>
           <DialogFooter>
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => setCreateDialogOpen(false)}
             >
               Cancel
@@ -538,7 +538,7 @@ export const ProviderConnectionsPage = () => {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+            <Button variant="secondary" onClick={() => setEditDialogOpen(false)}>
               Cancel
             </Button>
             <Button onClick={handleUpdate} disabled={!configValid || saving}>

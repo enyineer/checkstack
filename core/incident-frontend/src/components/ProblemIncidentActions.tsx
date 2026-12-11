@@ -57,7 +57,7 @@ export function ProblemIncidentActions({ problem }: ProblemActionsContext) {
   return (
     <>
       {canLink && (
-        <Button variant="outline" size="sm" onClick={() => setLinkOpen(true)}>
+        <Button variant="secondary" size="sm" onClick={() => setLinkOpen(true)}>
           Link to incident
         </Button>
       )}
@@ -184,7 +184,7 @@ function LinkIncidentDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button

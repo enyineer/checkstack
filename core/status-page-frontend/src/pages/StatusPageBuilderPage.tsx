@@ -834,7 +834,7 @@ export const StatusPageBuilderPage: React.FC = () => {
             </Button>
             {page.published && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => unpublishMutation.mutate({ id })}
                 disabled={busy}
@@ -843,7 +843,7 @@ export const StatusPageBuilderPage: React.FC = () => {
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={save}
               disabled={busy || !dirty}

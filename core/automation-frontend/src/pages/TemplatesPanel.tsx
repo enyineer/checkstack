@@ -69,7 +69,7 @@ export const TemplatesPanel: React.FC = () => {
             </div>
           </div>
         </div>
-        <Button variant="outline" onClick={startBlank}>
+        <Button variant="secondary" onClick={startBlank}>
           Start blank
           <ArrowRight className="ml-1 h-4 w-4" />
         </Button>

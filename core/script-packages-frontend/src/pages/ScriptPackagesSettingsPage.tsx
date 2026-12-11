@@ -434,7 +434,7 @@ const SettingsContent: React.FC = () => {
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={handleAudit}
               disabled={auditMutation.isPending || migrating}
             >
@@ -726,7 +726,7 @@ const SettingsContent: React.FC = () => {
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={handleClearAuthToken}
                       disabled={setRegistryMutation.isPending}
                     >
@@ -959,7 +959,7 @@ const SettingsContent: React.FC = () => {
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={handleGc}
                     disabled={gcMutation.isPending || migrating}
                   >

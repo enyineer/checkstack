@@ -273,7 +273,7 @@ const IncidentDetailPageContent: React.FC = () => {
               </div>
               {canResolve && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={handleResolve}
                   disabled={resolveMutation.isPending}

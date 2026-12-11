@@ -140,7 +140,7 @@ export function AddSecretDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
             >
               Cancel
@@ -199,7 +199,7 @@ export function RotateSecretDialog({
           />
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -261,7 +261,7 @@ export function RotationPolicyDialog({
           {!parsed.ok && <FormError>{parsed.message}</FormError>}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -342,7 +342,7 @@ export function DeleteSecretDialog({
         )}
         {conflictMessage && <FormError>{conflictMessage}</FormError>}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button

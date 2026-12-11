@@ -266,7 +266,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
       {(cursors.length > 0 || nextCursor !== null) && (
         <div className="flex items-center justify-end gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={cursors.length === 0}
             onClick={() => setCursors((stack) => stack.slice(0, -1))}
@@ -274,7 +274,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
             Newer
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={nextCursor === null}
             onClick={() => {

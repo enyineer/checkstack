@@ -38,7 +38,7 @@ export const AddMenu: React.FC<{
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           disabled={disabled}

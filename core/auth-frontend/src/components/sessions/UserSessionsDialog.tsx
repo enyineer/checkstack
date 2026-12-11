@@ -90,7 +90,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
           </DialogHeader>
           <div className="flex justify-end">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => void requestRevokeAll()}
               disabled={

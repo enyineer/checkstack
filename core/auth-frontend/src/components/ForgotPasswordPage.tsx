@@ -63,7 +63,7 @@ export const ForgotPasswordPage = () => {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button
-              variant="outline"
+              variant="secondary"
               className="w-full"
               onClick={() => setSubmitted(false)}
             >

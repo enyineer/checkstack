@@ -223,7 +223,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                   </span>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={!canCreate.allowed || catalog === undefined}
                     onClick={() => open("clone", role)}
@@ -333,7 +333,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                 </span>
                 . Choose what they see in Guest access.
               </p>
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="secondary" size="sm">
                 <Link
                   to={resolveRoute(authRoutes.routes.accessSection, {
                     section: "guests",

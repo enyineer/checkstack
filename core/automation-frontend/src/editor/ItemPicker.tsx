@@ -75,7 +75,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={disabled}
           className={`w-full justify-between font-normal ${className ?? ""}`.trim()}
         >

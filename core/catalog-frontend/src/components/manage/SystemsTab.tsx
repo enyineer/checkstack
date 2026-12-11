@@ -380,7 +380,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
               resource="systems"
               description="No systems match the current search and filters."
               actions={
-                <Button variant="outline" onClick={props.onClearFilters}>
+                <Button variant="secondary" onClick={props.onClearFilters}>
                   Clear filters
                 </Button>
               }

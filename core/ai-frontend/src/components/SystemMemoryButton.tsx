@@ -46,7 +46,7 @@ export function SystemMemoryButton({
   return (
     <div className="border-t border-border/60 pt-4">
       <Button
-        variant="outline"
+        variant="secondary"
         className="w-full justify-start"
         onClick={() => setOpen(true)}
       >

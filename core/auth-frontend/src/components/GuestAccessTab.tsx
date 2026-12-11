@@ -322,7 +322,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => setCustomOpen(false)}
                 >
                   Cancel
@@ -344,7 +344,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               </p>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={!canUpdate.allowed}
                 onClick={openCustom}
@@ -384,7 +384,7 @@ const GuestChoiceCard: React.FC<{
       <Button
         type="button"
         size="sm"
-        variant={current ? "outline" : "primary"}
+        variant={current ? "secondary" : "primary"}
         disabled={disabled}
         onClick={onApply}
         aria-label={`${current ? "In use" : "Apply"}: ${title}`}

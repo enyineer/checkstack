@@ -285,7 +285,7 @@ export const StatusPagesListPage: React.FC = () => {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreating(false)}>
+            <Button variant="secondary" onClick={() => setCreating(false)}>
               Cancel
             </Button>
             <Button

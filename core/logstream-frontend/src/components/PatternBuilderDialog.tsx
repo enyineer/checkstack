@@ -260,7 +260,7 @@ export function PatternBuilderDialog({
           <div className="flex gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >

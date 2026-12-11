@@ -68,7 +68,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       )}
       {onRetry && (
         <div className="mt-6">
-          <Button variant="outline" size="sm" onClick={onRetry}>
+          <Button variant="secondary" size="sm" onClick={onRetry}>
             {retryLabel}
           </Button>
         </div>

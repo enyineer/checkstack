@@ -371,7 +371,7 @@ export function TracesTab({
           <div className="flex justify-center">
             {hasMore ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => void loadOlder()}
                 disabled={loadingOlder}
               >

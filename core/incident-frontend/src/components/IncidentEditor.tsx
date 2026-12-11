@@ -524,7 +524,7 @@ export const IncidentEditor: React.FC<Props> = ({
 
         <FormError>{saveError}</FormError>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={requestClose}>
+          <Button type="button" variant="secondary" onClick={requestClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>

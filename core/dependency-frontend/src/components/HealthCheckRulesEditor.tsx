@@ -157,7 +157,7 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
 
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-7 text-xs"
             onClick={addCell}

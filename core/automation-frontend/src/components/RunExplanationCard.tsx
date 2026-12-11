@@ -45,11 +45,11 @@ export const RunExplanationCard: React.FC<{
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b">
         <CardTitle className="text-base">What happened</CardTitle>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setCheckOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setCheckOpen(true)}>
             Check this event
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={!explanation}
             onClick={() =>

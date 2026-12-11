@@ -147,7 +147,7 @@ export function StreamSystemLinksEditor({
               <Button
                 key={system.id}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="h-7 gap-1 px-2 text-xs"
                 onClick={() => addSystem(system.id)}

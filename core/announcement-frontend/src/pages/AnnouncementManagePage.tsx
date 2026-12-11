@@ -322,7 +322,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
             >
               Cancel
@@ -781,7 +781,7 @@ const AnnouncementManageContent: React.FC = () => {
                 title="No announcements match your filters"
                 description="Nothing in this list matches the current search and filter combination."
                 actions={
-                  <Button variant="outline" onClick={filters.clear}>
+                  <Button variant="secondary" onClick={filters.clear}>
                     Clear filters
                   </Button>
                 }

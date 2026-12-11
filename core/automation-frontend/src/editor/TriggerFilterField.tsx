@@ -734,7 +734,7 @@ const MultiValueInput: React.FC<{
               key={literalKey(option)}
               type="button"
               size="sm"
-              variant={selected ? "primary" : "outline"}
+              variant={selected ? "primary" : "secondary"}
               className="h-7 gap-1 px-2 font-mono text-xs"
               aria-pressed={selected}
               disabled={disabled}

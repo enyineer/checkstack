@@ -391,7 +391,7 @@ export const RoleDialog: React.FC<RoleDialogProps> = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
             >
               Cancel

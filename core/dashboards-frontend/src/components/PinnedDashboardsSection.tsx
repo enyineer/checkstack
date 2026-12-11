@@ -184,7 +184,7 @@ export const PinnedDashboardsSection: React.FC = () => {
             )}
             {home.canSetGlobal && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="gap-1.5"
                 onClick={() => setGlobalOpen(true)}
@@ -228,7 +228,7 @@ export const PinnedDashboardsSection: React.FC = () => {
           ))}
           {editable && canBrowse && canAddPins({ ids }) && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="gap-1.5"
               onClick={() => setPickerOpen(true)}

@@ -91,7 +91,7 @@ export const MySessionsCard: React.FC = () => {
             </CardDescription>
           </div>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => void requestRevokeAll()}
             disabled={others.length === 0 || revokeAllMutation.isPending}

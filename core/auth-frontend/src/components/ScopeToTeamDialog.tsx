@@ -178,7 +178,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={applying}
             >

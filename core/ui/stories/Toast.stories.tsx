@@ -17,10 +17,10 @@ const Demo = () => {
       <Button onClick={() => toast.success("Saved successfully.")}>
         Success
       </Button>
-      <Button variant="outline" onClick={() => toast.info("Reload to see updates.")}>
+      <Button variant="secondary" onClick={() => toast.info("Reload to see updates.")}>
         Info
       </Button>
-      <Button variant="outline" onClick={() => toast.warning("Token expires in 24h.")}>
+      <Button variant="secondary" onClick={() => toast.warning("Token expires in 24h.")}>
         Warning
       </Button>
       <Button variant="destructive" onClick={() => toast.error("Probe failed.")}>

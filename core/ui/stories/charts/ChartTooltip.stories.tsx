@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
 import { ChartTooltip } from "../../src/components/charts";
 
 const meta: Meta<typeof ChartTooltip> = {

@@ -112,7 +112,7 @@ export function ConfirmCardView({
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={applyMutation.isPending}
               onClick={onDecline}
             >

@@ -276,7 +276,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             {canMarkVerified && selectedIds.size > 0 && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 disabled={selectedVerifiable.length === 0}
                 onClick={() => void handleMarkVerified(selectedVerifiable)}
               >

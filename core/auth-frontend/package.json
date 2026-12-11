@@ -33,6 +33,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@storybook/react": "^10.5.9",
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@playwright/test": "^1.60.0",

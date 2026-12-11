@@ -398,7 +398,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           </div>
           <DialogFooter>
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => setEditDialogOpen(false)}
               disabled={formSaving}
             >

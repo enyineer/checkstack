@@ -549,7 +549,7 @@ const MaintenancesPageContent: React.FC = () => {
               {selectedIds.size > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => void handleBulkComplete()}
                     disabled={completableSelected.length === 0}
@@ -558,7 +558,7 @@ const MaintenancesPageContent: React.FC = () => {
                     Complete
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => void handleBulkDelete()}
                     disabled={deletableSelected.length === 0}
@@ -618,7 +618,7 @@ const MaintenancesPageContent: React.FC = () => {
                     }
                     actions={
                       canCreate ? (
-                        <Button variant="outline" onClick={handleCreate}>
+                        <Button variant="secondary" onClick={handleCreate}>
                           <Plus className="mr-2 h-4 w-4" />
                           Schedule maintenance
                         </Button>
@@ -633,7 +633,7 @@ const MaintenancesPageContent: React.FC = () => {
                   title="No maintenance matches your filters"
                   description="Completed windows are hidden unless you ask for them."
                   actions={
-                    <Button variant="outline" onClick={filters.clear}>
+                    <Button variant="secondary" onClick={filters.clear}>
                       Clear filters
                     </Button>
                   }

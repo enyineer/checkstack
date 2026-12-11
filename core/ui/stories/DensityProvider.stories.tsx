@@ -45,13 +45,13 @@ const Demo = () => {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Button
-          variant={density === "comfortable" ? "primary" : "outline"}
+          variant={density === "comfortable" ? "primary" : "secondary"}
           onClick={() => setDensity("comfortable")}
         >
           Comfortable
         </Button>
         <Button
-          variant={density === "compact" ? "primary" : "outline"}
+          variant={density === "compact" ? "primary" : "secondary"}
           onClick={() => setDensity("compact")}
         >
           Compact

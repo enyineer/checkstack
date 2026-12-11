@@ -332,7 +332,7 @@ const SlosPageContent: React.FC = () => {
               description="An SLO turns uptime into a target you hold a system to, such as healthy 99.9% of the time over 30 days. Checkstack tracks the error budget from your health check history."
               actions={
                 canCreate ? (
-                  <Button variant="outline" onClick={openCreate}>
+                  <Button variant="secondary" onClick={openCreate}>
                     <Plus className="mr-2 h-4 w-4" />
                     Create your first SLO
                   </Button>

@@ -49,7 +49,7 @@ export const SaveBlockersSummary: React.FC<SaveBlockersSummaryProps> = ({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           className={
             warning

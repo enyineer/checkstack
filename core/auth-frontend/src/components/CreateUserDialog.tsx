@@ -197,7 +197,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={loading}
             >

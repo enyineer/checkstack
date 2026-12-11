@@ -290,7 +290,7 @@ export function AddSourceDialog({
                 <DialogFooter>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => goTo(0)}
                     disabled={saving}
                   >

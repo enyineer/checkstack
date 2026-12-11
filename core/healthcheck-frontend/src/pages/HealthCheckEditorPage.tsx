@@ -1076,7 +1076,7 @@ const HealthCheckEditorPageContent = () => {
             <FollowButton target={healthCheckTarget} resourceKey={routeConfigId} label={draft.name || routeConfigId} />
           )}
           {routeConfigId && savedConfig && canManageConfigInstance && configPlaneReader && !isLocked && (
-            <Button variant="outline" onClick={() => void togglePaused()} title="Applies now, not with Save">
+            <Button variant="secondary" onClick={() => void togglePaused()} title="Applies now, not with Save">
               {savedConfig.paused ? (
                 <Play className="mr-2 h-4 w-4" aria-hidden />
               ) : (
@@ -1148,7 +1148,7 @@ const HealthCheckEditorPageContent = () => {
               <AlertDescription>It does not run on any system until you resume it.</AlertDescription>
             </AlertContent>
             {canManageConfigInstance && configPlaneReader && !isLocked && (
-              <Button variant="outline" size="sm" className="shrink-0" onClick={() => void togglePaused()}>
+              <Button variant="secondary" size="sm" className="shrink-0" onClick={() => void togglePaused()}>
                 <Play className="mr-2 h-4 w-4" aria-hidden />
                 Resume
               </Button>
@@ -1250,7 +1250,7 @@ const HealthCheckEditorPageContent = () => {
                       {collectorsLoading && <p className="text-sm text-muted-foreground">Loading check items...</p>}
                       {draft.collectors.map((entry) => renderItem({ entry, part: "essential" }))}
                       {!checkReadOnly && strategy && (
-                        <Button variant="outline" onClick={() => setAddItemOpen(true)}>
+                        <Button variant="secondary" onClick={() => setAddItemOpen(true)}>
                           <Plus className="mr-2 h-4 w-4" aria-hidden />
                           Also check
                         </Button>
@@ -1389,7 +1389,7 @@ const HealthCheckEditorPageContent = () => {
                     <div className="space-y-2">
                       <h3 className="text-sm font-semibold">Ownership</h3>
                       {configurationId ? (
-                        <Button variant="outline" onClick={() => setAccessOpen(true)}>
+                        <Button variant="secondary" onClick={() => setAccessOpen(true)}>
                           <Users className="mr-2 h-4 w-4" aria-hidden />
                           Manage access
                         </Button>
@@ -1433,7 +1433,7 @@ const HealthCheckEditorPageContent = () => {
                   : {
                       testToggle: (
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           aria-expanded={drawerOpen}
                           onClick={() => setDrawerOpen((open) => !open)}
                         >

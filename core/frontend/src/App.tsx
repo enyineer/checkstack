@@ -194,7 +194,7 @@ const ErrorFallback: React.FC<{ title: string; description: string }> = ({
           <AlertDescription>{description}</AlertDescription>
         </AlertContent>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => globalThis.location.reload()}
           className="shrink-0"

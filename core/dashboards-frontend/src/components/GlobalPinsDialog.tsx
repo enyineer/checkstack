@@ -100,7 +100,7 @@ export const GlobalPinsDialog: React.FC<{
           )}
           <div>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="gap-1.5"
               disabled={!canAddPins({ ids })}

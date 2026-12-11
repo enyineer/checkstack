@@ -106,7 +106,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
                   className="font-mono text-sm"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
                   onClick={() =>
                     void copyToClipboard(credentials.clientId, "Client ID")
@@ -127,7 +127,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
                   className="font-mono text-sm"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
                   onClick={() =>
                     void copyToClipboard(credentials.token, "Token")
@@ -174,7 +174,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
+          <Button variant="secondary" onClick={handleClose}>
             Cancel
           </Button>
           <Button

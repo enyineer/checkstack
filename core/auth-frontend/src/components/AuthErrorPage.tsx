@@ -88,7 +88,7 @@ export const AuthErrorPage = () => {
             </Button>
           </Link>
           <Link to="/">
-            <Button variant="outline">
+            <Button variant="secondary">
               <Home className="mr-2 h-4 w-4" />
               Go home
             </Button>

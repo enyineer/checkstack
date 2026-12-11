@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
 import { DistributionBar } from "../../src/components/charts";
 import { LowPowerScope } from "./LowPowerScope";
 
