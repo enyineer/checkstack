@@ -1,5 +1,26 @@
 import { z } from "zod";
-import { getConfigMeta } from "./zod-config";
+import { getConfigMeta, type ConfigMeta } from "./zod-config";
+
+/** Field system hints copied verbatim onto the JSON Schema node (see field.ts). */
+const FIELD_HINT_KEYS = [
+  "x-section",
+  "x-advanced",
+  "x-order",
+  "x-placeholder",
+  "x-width",
+  "x-enum-labels",
+  "x-enum-style",
+  "x-unit",
+  "x-multiline",
+  "x-duration",
+  "x-secret-reference",
+  "x-key-value",
+  "x-resource",
+  "x-field-kind",
+  "x-field-options",
+  "x-sections",
+  "x-registry-config",
+] as const satisfies ReadonlyArray<keyof ConfigMeta>;
 
 /**
  * Copy a field's config-registry metadata (`x-secret`, `x-options-resolver`,
@@ -13,6 +34,11 @@ function applyConfigMeta(
 ): void {
   const meta = getConfigMeta(zodField);
   if (meta) {
+    // Field system hints: plain data, copied when set (never `false`).
+    for (const key of FIELD_HINT_KEYS) {
+      const value = meta[key];
+      if (value !== undefined && value !== false) jsonField[key] = value;
+    }
     if (meta["x-secret"]) jsonField["x-secret"] = true;
     if (meta["x-color"]) jsonField["x-color"] = true;
     if (meta["x-hidden"]) jsonField["x-hidden"] = true;
@@ -145,6 +171,9 @@ export function toJsonSchema(
       }
     },
   }) as Record<string, unknown>;
+  // Root-level hints (a form's `x-sections`) live on the schema itself.
+  const rootMeta = getConfigMeta(zodSchema);
+  if (rootMeta?.["x-sections"]) jsonSchema["x-sections"] = rootMeta["x-sections"];
   addSchemaMetadata(zodSchema, jsonSchema);
   return jsonSchema;
 }
