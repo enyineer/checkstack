@@ -183,9 +183,12 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@module-federation/vite": "1.16.15",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.0.0",

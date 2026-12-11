@@ -17,10 +17,7 @@ import { AlertTriangle } from "lucide-react";
 import {
   IA_SETTINGS,
   IaNodes,
-  auditChangeLevelGate,
-  describeWhoCanChange,
   iaNodeLanding,
-  type Gate,
 } from "@checkstack/common";
 import {
   ApiProvider,
@@ -29,7 +26,6 @@ import {
   accessApiRef,
   fetchApiRef,
   rpcApiRef,
-  useApi,
   ExtensionSlot,
   getLazyContribution,
   pluginRegistry,
@@ -54,7 +50,6 @@ import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
 import { CoreRpcApi } from "./apis/rpc-api";
 import {
-  AccessDenied,
   NotFound,
   ToastProvider,
   ConfirmProvider,
@@ -94,6 +89,7 @@ import {
   useRightPanels,
 } from "./shell/RightPanel";
 import { LandingPage } from "./shell/LandingPage";
+import { RouteGuard } from "./shell/RouteGuard";
 import { LegacyRedirectRoute } from "./components/LegacyRedirectRoute";
 import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
 import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
@@ -271,35 +267,6 @@ function GlobalShortcuts() {
   // This component renders nothing - it only registers event listeners
   return <></>;
 }
-
-const RouteGuard: React.FC<{
-  children: React.ReactNode;
-  gate: Gate;
-}> = ({ children, gate }) => {
-  const accessApi = useApi(accessApiRef);
-  // ONE evaluator for every route: the gate is data (rule, procedure, signed
-  // in, team manager, ...), the same value that decides the sidebar entry and
-  // the palette result. `useGateAccess` calls a CONSTANT set of hooks - the
-  // guard is reconciled in place as the URL changes, so branching the hook
-  // calls here would trip the rules of hooks.
-  const { allowed, loading } = accessApi.useGateAccess(gate);
-
-  if (loading) {
-    return <PageSkeleton />;
-  }
-
-  if (!allowed) {
-    // Say who CAN get in, derived from the same gate that just refused them.
-    // Only for change-level gates: a read gate has no "change" to describe.
-    const hint =
-      auditChangeLevelGate({ gate }).length === 0
-        ? describeWhoCanChange({ gate })
-        : undefined;
-    return <AccessDenied hint={hint} />;
-  }
-
-  return <>{children}</>;
-};
 
 /**
  * Inner component that handles plugin lifecycle and reactive routing.

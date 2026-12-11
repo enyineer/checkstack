@@ -135,7 +135,7 @@ describe("definitions that take Text", () => {
       "General",
     ]);
     expect(entries[1]?.breadcrumb).toBe(
-      "Settings / Platform / Widget settings / General",
+      "Settings > Platform > Widget settings > General",
     );
   });
 });

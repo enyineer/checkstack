@@ -236,6 +236,9 @@ export function registerSearchProviderFor({
   }
 }
 
+/** The palette group every registered command is listed under. */
+export const COMMAND_CATEGORY = "Actions";
+
 /**
  * Create a search provider from command definitions.
  */
@@ -250,7 +253,9 @@ function createCommandProvider(
     title: cmd.title,
     subtitle: cmd.subtitle,
     iconName: cmd.iconName,
-    category: capitalize(pluginMetadata.pluginId),
+    // One glossary group for every command, never the plugin id
+    // ("Healthcheck", "Statuspage" read as internals; UX critic M6).
+    category: COMMAND_CATEGORY,
     shortcuts: cmd.shortcuts,
     route: cmd.route,
     requiredAccessRules: cmd.requiredAccessRules?.map((rule) =>
