@@ -1160,7 +1160,6 @@ function actionRunScope(ctx: DispatchContext): ActionRunScope {
     trigger?: {
       id?: unknown;
       event?: unknown;
-      eventId?: unknown;
       actor?: unknown;
       payload?: unknown;
     };
@@ -1169,14 +1168,7 @@ function actionRunScope(ctx: DispatchContext): ActionRunScope {
     repeat?: { index?: unknown; item?: unknown };
   };
   const trigger = scope.trigger;
-  // `event` is canonical; fall back to the legacy `eventId` alias for older
-  // scope snapshots persisted before the rename.
-  const event =
-    typeof trigger?.event === "string"
-      ? trigger.event
-      : typeof trigger?.eventId === "string"
-        ? trigger.eventId
-        : "";
+  const event = typeof trigger?.event === "string" ? trigger.event : "";
   const result: ActionRunScope = {
     trigger: {
       id: typeof trigger?.id === "string" ? trigger.id : "",

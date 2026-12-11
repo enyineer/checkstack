@@ -60,10 +60,6 @@ export function buildInitialScope(args: {
     trigger: {
       id: args.triggerId,
       event: args.triggerEventId,
-      // Back-compat alias for the former internal key. Templates and the
-      // editor use `trigger.event`; `eventId` stays so older saved scope
-      // snapshots / automations referencing it keep resolving.
-      eventId: args.triggerEventId,
       actor: args.actor ?? SYSTEM_ACTOR,
       payload: args.payload,
     },

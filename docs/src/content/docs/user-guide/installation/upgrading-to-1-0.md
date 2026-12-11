@@ -115,6 +115,7 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 - **Ops** Automations are not attached to a system, so team roles on a system do not reach them. They keep the global rules and direct team grants.
 - **Access** New `automation.automation.operate` rule: `manualRun` (Run now) and `cancelRun` no longer need manage. Per-automation run history opens with a team grant on the automation.
 - **Ops** Automation trigger, action and event display names are sentence case ("Create incident", "System created").
+- **Data** The `trigger.eventId` scope alias is removed; use `trigger.event`. Stored automations, waiting runs and in-flight run scopes are rewritten on upgrade. Automations declared in Git are not: change `trigger.eventId` to `trigger.event` in your repository, or the next sync brings the old reference back and it renders empty.
 
 ### cache and queue
 
