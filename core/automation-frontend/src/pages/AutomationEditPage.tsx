@@ -846,7 +846,8 @@ const AutomationEditContent: React.FC = () => {
                 <CardTitle className="text-base">General</CardTitle>
               </CardHeader>
               <CardContent className="divide-y divide-border p-0">
-                <MetadataRow title="General">
+                {/* The card is titled General already: no second heading (UX re-check N8). */}
+                <MetadataRow>
                     <AutomationNameField
                       value={name}
                       onChange={(next) => {
@@ -1186,14 +1187,15 @@ const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
 export const AutomationEditPage = wrapInSuspense(AutomationEditContent);
 
 /** One labelled row of the Metadata card: a heading over a 1/2/3-column grid. */
-const MetadataRow: React.FC<{ title: string; children: React.ReactNode }> = ({
+/** A row of settings; `title` only when the row is one of several in its card. */
+const MetadataRow: React.FC<{ title?: string; children: React.ReactNode }> = ({
   title,
   children,
 }) => (
   <section aria-label={title} className="space-y-3 p-4">
-    <h3 className="text-xs font-medium text-muted-foreground">
-      {title}
-    </h3>
+    {title !== undefined && (
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+    )}
     <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
       {children}
     </div>
