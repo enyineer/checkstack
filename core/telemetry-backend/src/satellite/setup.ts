@@ -17,6 +17,7 @@ import type {
 } from "../extension-points";
 import { createTelemetryPullCapabilityHandler } from "./pull-capability";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
+import type { TelemetrySourceHealthEvent } from "../problems";
 
 export function registerSatellitePullCapability({
   registry,
@@ -26,6 +27,7 @@ export function registerSatellitePullCapability({
   secretStore,
   secretResolver,
   logger,
+  reportHealth,
 }: {
   registry: SatelliteCapabilityRegistry;
   db: SafeDatabase<typeof schema>;
@@ -34,6 +36,8 @@ export function registerSatellitePullCapability({
   secretStore: SourceSecretStore;
   secretResolver: SecretResolverService;
   logger: Logger;
+  /** Source-health edges implied by the satellite-reported counts. */
+  reportHealth?: (event: TelemetrySourceHealthEvent) => Promise<void>;
 }): void {
   registry.register(
     createTelemetryPullCapabilityHandler({
@@ -43,6 +47,7 @@ export function registerSatellitePullCapability({
       secretStore,
       secretResolver,
       logger,
+      ...(reportHealth ? { reportHealth } : {}),
     }),
   );
   logger.debug("telemetry: registered satellite capability (telemetry-pull)");

@@ -49,3 +49,6 @@ export * from "./multi-stream";
 // Signals explorer (/signals/:kind): tab slot + URL filter codec.
 export * from "./signals-explorer";
 export * from "./tour";
+
+// Problems: "Telemetry source failing" kind + its follow target and alert type.
+export * from "./problems";

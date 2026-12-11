@@ -56,6 +56,7 @@ import { isSecretReference } from "@checkstack/secrets-common";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { clampInterval } from "../reconciler";
 import { DEFAULT_PULL_TIMEOUT_MS } from "../runner";
+import type { TelemetrySourceHealthEvent } from "../problems";
 import { createBoundSink } from "../bound-sink";
 import type {
   TelemetrySinkRegistry,
@@ -158,6 +159,7 @@ export function createTelemetryPullCapabilityHandler({
   secretStore,
   secretResolver,
   logger,
+  reportHealth,
   now = () => new Date(),
 }: {
   db: Db;
@@ -170,6 +172,8 @@ export function createTelemetryPullCapabilityHandler({
    * without this, the agent would receive the literal template string. */
   secretResolver: SecretResolverService;
   logger: Logger;
+  /** Source-health edges (the "Telemetry source failing" problem). Best-effort. */
+  reportHealth?: (event: TelemetrySourceHealthEvent) => Promise<void>;
   now?: () => Date;
 }): SatelliteCapabilityHandler {
   /**
@@ -512,6 +516,18 @@ export function createTelemetryPullCapabilityHandler({
         nextFailures: entry.consecutiveFailures,
         error: entry.lastError ?? null,
       });
+      if (reportHealth) {
+        if (entry.consecutiveFailures > previousFailures) {
+          await reportHealth({
+            sourceId: row.id,
+            condition: "failing",
+            consecutiveFailures: entry.consecutiveFailures,
+            error: entry.lastError ?? "pull run failed",
+          });
+        } else if (previousFailures > 0 && entry.consecutiveFailures === 0) {
+          await reportHealth({ sourceId: row.id, condition: "recovered" });
+        }
+      }
     }
   }
 
