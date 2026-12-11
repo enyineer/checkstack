@@ -3,6 +3,7 @@ import {
   pluginMetadata,
   problemsRoutes,
   problemsSettingsPage,
+  problemsTourContribution,
 } from "@checkstack/problems-common";
 
 /**
@@ -12,6 +13,7 @@ import {
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  tour: { contribution: problemsTourContribution },
   routes: [
     {
       route: problemsRoutes.routes.list,

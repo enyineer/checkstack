@@ -81,10 +81,12 @@
       "pluginMetadata": "const",
       "problemRetentionSettings": "const",
       "problemsAccess": "const",
+      "problemsCapabilities": "const",
       "problemsContract": "const",
       "problemsRoutes": "const",
       "problemsSettingsAccess": "const",
       "problemsSettingsPage": "const",
+      "problemsTourContribution": "const",
       "scopeClausesAllow": "function",
       "severityImportance": "function",
       "staticGateFacts": "function"

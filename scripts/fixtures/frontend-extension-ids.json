@@ -393,7 +393,11 @@
     ]
   },
   "pluginmanager": {},
-  "problems": {},
+  "problems": {
+    "tips.tour.chapters": [
+      "problems.tour"
+    ]
+  },
   "queue": {
     "problems.evidence": [
       "problems.evidence.queue.lag"

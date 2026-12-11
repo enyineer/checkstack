@@ -5,6 +5,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import {
   pluginMetadata,
   problemRetentionSettings,
+  problemsCapabilities,
   problemsContract,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
@@ -57,6 +58,7 @@ export default createBackendPlugin({
 
   register(env) {
     const registry = createProblemsRegistry();
+    env.registerCapabilities(Object.values(problemsCapabilities));
     const service = createProblemsService({ registry });
     const systemDeletionSubscribers: Array<
       (listener: (args: { systemId: string }) => Promise<void>) => void
