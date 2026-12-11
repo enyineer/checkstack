@@ -334,7 +334,7 @@ export function RulesPanel({
  */
 export function ItemErrorsPanel({ itemErrors }: { itemErrors: NonNullable<ResultEnvelope["itemErrors"]> }) {
   return (
-    <section aria-label="Check items that could not run" className="flex flex-col gap-1">
+    <section aria-label="Check items that failed" className="flex flex-col gap-1">
       <ul className="flex flex-col gap-1">
         {itemErrors.map((item) => (
           <li
@@ -343,7 +343,7 @@ export function ItemErrorsPanel({ itemErrors }: { itemErrors: NonNullable<Result
           >
             <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text" aria-hidden />
             <span className="min-w-0 break-words">
-              <span className="font-medium text-foreground">{item.itemLabel ?? item.itemId} could not run: </span>
+              <span className="font-medium text-foreground">{item.itemLabel ?? item.itemId} failed: </span>
               <span className="text-muted-foreground">{item.message}</span>
             </span>
           </li>

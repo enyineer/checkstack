@@ -343,8 +343,8 @@ describe("item errors", () => {
         }}
       />,
     );
-    expect(getByLabelText("Check items that could not run")).toBeTruthy();
-    expect(getByText("Inline script could not run:")).toBeTruthy();
+    expect(getByLabelText("Check items that failed")).toBeTruthy();
+    expect(getByText("Inline script failed:")).toBeTruthy();
     expect(getByText("Disk almost full")).toBeTruthy();
   });
 });
