@@ -1,6 +1,6 @@
 ---
 title: "Send a team's alerts to a shared channel"
-description: "Add a Slack, Discord or Telegram channel, a webhook or a shared mailbox to a team, verify it with a code and choose what the team follows."
+description: "Add a Slack, Discord or Telegram channel, a webhook, a shared mailbox or a Backstage group to a team, verify it with a code and choose what the team follows."
 ---
 
 A team channel sends a team's alerts to one shared place, such as the team's Slack channel or its on-call mailbox, instead of to each person. You set it up once as a team manager, and the team follows systems, groups and incidents the way a person does. The channel only ever receives alerts about things the team itself can see.
@@ -8,7 +8,7 @@ A team channel sends a team's alerts to one shared place, such as the team's Sla
 ## Before you start
 
 - You manage the team (Settings > Teams and access > Teams lists your teams), or you hold the notification admin rule.
-- An admin has turned on at least one delivery channel that serves teams under Settings > Notifications. Webhook, Slack, Discord, Telegram and email can serve teams.
+- An admin has turned on at least one delivery channel that serves teams under Settings > Notifications. Webhook, Slack, Discord, Telegram, email and Backstage can serve teams.
 
 ## Add a channel
 
@@ -17,6 +17,8 @@ A team channel sends a team's alerts to one shared place, such as the team's Sla
 3. Choose the type, give the channel a name (for example `#payments-alerts`) and fill in the address. The instructions next to the form say where to find it, for example the incoming webhook URL of a Slack channel.
 4. Click **Add and send code**. Checkstack posts a 6-digit code to the channel.
 5. Type the code in the field under the channel and click **Verify**.
+
+For Backstage, search for the team's group in the picker (it lists the groups of the Backstage catalog) or type its entity ref, for example `group:default/payments`. Backstage delivers each alert, and the code, to the inbox of every member of the group.
 
 The channel receives nothing until it is verified. A Slack team channel needs an address like this:
 

@@ -1,4 +1,5 @@
 import {
+  Versioned,
   createBackendPlugin,
   type NotificationPayload,
   type NotificationStrategy,
@@ -21,14 +22,18 @@ import {
 import {
   ANNOTATION_FIELD,
   BackstageAddressSchema,
+  BackstageTeamAddressSchema,
   DIRECTORY_FIELDS,
   addressFromSubject,
   listCatalogUsers,
   lookupCatalogUser,
   parseEntityRefInput,
+  parseRecipientRef,
+  searchCatalogGroups,
   type BackstageAddress,
+  type BackstageTeamAddress,
 } from "./catalog";
-import { adminInstructions, userInstructions } from "./instructions";
+import { adminInstructions, teamInstructions, userInstructions } from "./instructions";
 
 /** The fixed topic of in-between updates (exclude it from Backstage email). */
 export const UPDATE_TOPIC = "checkstack.update";
@@ -78,7 +83,13 @@ function createBackstageStrategy({
   egress = {},
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<BackstageConfig, undefined, undefined, undefined, BackstageAddress> {
+} = {}): NotificationStrategy<
+  BackstageConfig,
+  undefined,
+  undefined,
+  BackstageTeamAddress,
+  BackstageAddress
+> {
   const catalogArgs = ({
     config,
     logger,
@@ -166,6 +177,17 @@ function createBackstageStrategy({
       },
     },
 
+    // A team channel is a Backstage group: Backstage delivers to every
+    // member's inbox. The picker searches the catalog's groups.
+    team: {
+      address: new Versioned({ version: 1, schema: BackstageTeamAddressSchema }),
+      describe: ({ address }) => address.entityRef,
+      toRecipient: ({ address }) => ({ contact: address.entityRef, userConfig: undefined }),
+      list: async ({ strategyConfig, query, logger }) =>
+        searchCatalogGroups({ ...catalogArgs({ config: strategyConfig, logger }), query }),
+      instructions: teamInstructions,
+    },
+
     adminInstructions,
     userInstructions,
 
@@ -177,9 +199,10 @@ function createBackstageStrategy({
           error: "Backstage is not configured. Please configure baseUrl and token.",
         };
       }
-      const address = parseEntityRefInput({ input: contact });
+      // A person's proven user ref, or a team channel's group ref.
+      const address = parseRecipientRef({ contact });
       if (!address) {
-        return { success: false, error: `Not a Backstage user ref: ${contact}` };
+        return { success: false, error: `Not a Backstage user or group ref: ${contact}` };
       }
 
       // Backstage's notifications plugin takes one description string and one

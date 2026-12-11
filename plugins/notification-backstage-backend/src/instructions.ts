@@ -92,3 +92,7 @@ Connect your Backstage user once. Depending on your Backstage, you can:
 
 Your Backstage user is shown on your Backstage profile page.
 `.trim();
+
+export const teamInstructions = `
+Pick the team's Backstage group (for example \`group:default/payments\`), or type its entity ref. Backstage delivers each alert to the inbox of every member of the group, and the verification code arrives there too: any member can read it back. The picker searches the catalog with the token from the channel setup.
+`.trim();

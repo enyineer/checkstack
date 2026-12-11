@@ -214,3 +214,133 @@ export async function lookupCatalogUser({
   if (!parsed.success) return undefined;
   return toEntry({ entity: parsed.data, fields });
 }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Team destinations: a Backstage group
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * A team channel's address: a Backstage group entity ref,
+ * `group:<namespace>/<name>`. Backstage delivers a notification sent to a group
+ * to every member's inbox. Stored lower-case like user refs.
+ */
+export const BackstageTeamAddressSchema = z.object({
+  entityRef: z
+    .string()
+    .max(512)
+    .regex(/^group:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected group:<namespace>/<name>"),
+});
+export type BackstageTeamAddress = z.infer<typeof BackstageTeamAddressSchema>;
+
+/**
+ * Parse a group ref: `group:default/payments`, `default/payments` or just
+ * `payments` (default namespace). Returns undefined for anything else.
+ */
+export function parseGroupRefInput({
+  input,
+}: {
+  input: string;
+}): BackstageTeamAddress | undefined {
+  const match = /^(?:group:)?(?:([A-Za-z0-9-]+)\/)?([A-Za-z0-9._-]+)$/.exec(input.trim());
+  if (!match) return undefined;
+  const namespace = (match[1] ?? "default").toLowerCase();
+  const name = match[2].toLowerCase();
+  const parsed = BackstageTeamAddressSchema.safeParse({
+    entityRef: `group:${namespace}/${name}`,
+  });
+  return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * The entity ref a `send()` contact names: a group ref (team channel) or a
+ * user ref (a person's proven identity). Anything else is refused.
+ */
+export function parseRecipientRef({
+  contact,
+}: {
+  contact: string;
+}): { entityRef: string } | undefined {
+  return contact.trim().toLowerCase().startsWith("group:")
+    ? parseGroupRefInput({ input: contact })
+    : parseEntityRefInput({ input: contact });
+}
+
+const GroupEntitySchema = z.object({
+  kind: z.string().optional(),
+  metadata: z
+    .object({
+      name: z.string(),
+      namespace: z.string().optional(),
+      title: z.string().optional(),
+    })
+    .passthrough(),
+  spec: z
+    .object({
+      profile: z.object({ displayName: z.string().optional() }).passthrough().optional(),
+    })
+    .passthrough()
+    .optional(),
+});
+
+/** How many groups the team destination picker shows at once. */
+export const GROUP_SEARCH_LIMIT = 20;
+
+/** One pickable Backstage group for a team channel. */
+export interface CatalogGroupOption {
+  address: BackstageTeamAddress;
+  label: string;
+  description?: string;
+}
+
+/**
+ * Catalog groups matching `query` (`GET /api/catalog/entities/by-query`,
+ * `kind=group`, full-text on name and title). An empty query lists the first
+ * groups by name.
+ */
+export async function searchCatalogGroups({
+  baseUrl,
+  token,
+  fetchFn,
+  logger,
+  query,
+}: CatalogClientArgs & { query: string }): Promise<CatalogGroupOption[]> {
+  const url = new URL(`${baseUrl.replace(/\/$/, "")}/api/catalog/entities/by-query`);
+  url.searchParams.set("filter", "kind=group");
+  url.searchParams.set(
+    "fields",
+    "kind,metadata.name,metadata.namespace,metadata.title,spec.profile.displayName",
+  );
+  url.searchParams.set("limit", String(GROUP_SEARCH_LIMIT));
+  url.searchParams.set("orderField", "metadata.name,asc");
+  const term = query.trim();
+  if (term) {
+    url.searchParams.set("fullTextFilterTerm", term);
+    url.searchParams.set(
+      "fullTextFilterFields",
+      "metadata.name,metadata.title,spec.profile.displayName",
+    );
+  }
+  const { body } = await getJson({ url: url.toString(), token, fetchFn });
+  const page = QueryPageSchema.parse(body);
+  const options: CatalogGroupOption[] = [];
+  for (const item of page.items) {
+    const parsed = GroupEntitySchema.safeParse(item);
+    if (!parsed.success) {
+      logger.debug("[backstage] Skipped a catalog item that is not a readable group entity");
+      continue;
+    }
+    const entity = parsed.data;
+    if (entity.kind && entity.kind.toLowerCase() !== "group") continue;
+    const address = parseGroupRefInput({
+      input: `group:${entity.metadata.namespace ?? "default"}/${entity.metadata.name}`,
+    });
+    if (!address) continue;
+    const title = entity.spec?.profile?.displayName ?? entity.metadata.title;
+    options.push({
+      address,
+      label: address.entityRef,
+      ...(title ? { description: title } : {}),
+    });
+  }
+  return options;
+}

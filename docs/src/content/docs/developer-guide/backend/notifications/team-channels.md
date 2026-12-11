@@ -46,7 +46,11 @@ export interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>
 - Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form.
 - During `send()` for a team, `userId` is `team:<teamId>`. Do not look it up as a user.
 
-Webhook, Slack, Discord, Telegram and email serve teams today.
+Webhook, Slack, Discord, Telegram, email and Backstage serve teams today. Backstage is the reference for `list`: its team address is a group entity ref (`group:<namespace>/<name>`) and the picker searches the catalog's groups (`plugins/notification-backstage-backend/src/catalog.ts`).
+
+A strategy can serve both people and teams. Backstage reaches a person at a proven personal address (`personal`, see [Delivery strategies](/checkstack/developer-guide/backend/notifications/strategies/)) and a team at a group, through the same `send()`: the `contact` is a `user:` ref for a person and a `group:` ref for a team. The two address types are separate generics, `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>`.
+
+During team delivery the payload carries `alertType` and `thread.key`, like personal delivery, so channels that group by topic or update one entry in place (Backstage `topic` and `scope`) behave the same for teams.
 
 ## Verification and egress
 
