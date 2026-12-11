@@ -61,6 +61,7 @@ import {
 import type { AutomationStore } from "./automation-store";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
+import { collectTriggerEventIdAliasIssues } from "./migration/trigger-event-id-alias";
 import {
   collectActionConfigIssues,
   collectDefinitionIssues,
