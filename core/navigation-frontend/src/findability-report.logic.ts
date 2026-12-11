@@ -35,9 +35,6 @@ export function formatReachTime(ms: number | null): string {
   return `${(ms / 60_000).toFixed(1)} min`;
 }
 
-/** Retention choices offered on the settings page (days). */
-export const RETENTION_CHOICES: readonly number[] = [7, 30, 90, 180, 365];
-
 /** Report windows offered on the settings page (days). */
 export const REPORT_WINDOWS = ["7", "30", "90"] as const;
 export type ReportWindow = (typeof REPORT_WINDOWS)[number];

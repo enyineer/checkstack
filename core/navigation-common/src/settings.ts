@@ -27,8 +27,8 @@ export const findabilitySettingsPage = defineSettingsPage({
       gate: { procedure: navigationContract.getFindabilitySettings },
       fields: [
         { id: "enabled", label: navigationMessages.collectTelemetry },
-        { id: "record-search-terms", label: navigationMessages.keepSearchTerms },
-        { id: "retention-days", label: navigationMessages.retentionDays },
+        { id: "recordSearchTerms", label: navigationMessages.keepSearchTerms },
+        { id: "retentionDays", label: navigationMessages.retentionDays },
       ],
       aiTools: [
         "navigation.getFindabilitySettings",

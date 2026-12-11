@@ -1,6 +1,7 @@
 import React from "react";
 import type { HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import {
+  DurationInput,
   Input,
   Label,
   DynamicForm,
@@ -131,13 +132,18 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
 
       {/* Interval */}
       <div className="space-y-2">
-        <Label htmlFor="hc-interval">Interval (seconds)</Label>
-        <Input
+        <Label htmlFor="hc-interval">Interval</Label>
+        <DurationInput
           id="hc-interval"
-          type="number"
-          min={1}
+          storedAs="s"
           value={intervalSeconds}
-          onChange={(e) => onIntervalChange(Number(e.target.value))}
+          onChange={(next) =>
+            onIntervalChange(next === undefined ? 0 : Math.round(next))
+          }
+          presets={["30s", "1m", "5m", "15m", "1h"]}
+          min="1s"
+          max="30d"
+          unitAriaLabel="Interval unit"
         />
         {intervalSeconds > 0 && intervalSeconds < 60 && (
           <div className="flex items-center gap-1.5 text-xs text-warning">

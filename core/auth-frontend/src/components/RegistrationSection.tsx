@@ -35,7 +35,6 @@ export function RegistrationSection(): React.ReactElement {
         onSave={(value) => saveMutation.mutate(value)}
         saving={saveMutation.isPending}
         saveLabel="Save registration"
-        variant="outline"
       />
     </SettingsSection>
   );

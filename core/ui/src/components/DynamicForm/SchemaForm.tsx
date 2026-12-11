@@ -40,6 +40,12 @@ export interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps
   saveBar?: "sticky" | "static";
   /** Prefix of field DOM ids. Set it when a page shows two forms. */
   idPrefix?: string;
+  /**
+   * A save the caller runs outside `onSubmit` (a mutation's `isPending`) is
+   * in flight: Save reads "Saving…" and is disabled, as for an awaited
+   * `onSubmit`.
+   */
+  saving?: boolean;
   className?: string;
 }
 
@@ -70,6 +76,7 @@ export function SchemaForm<S extends z.ZodObject>({
   keepExistingSecretFields,
   saveBar = "sticky",
   idPrefix = "field",
+  saving = false,
   className,
   optionsResolvers,
   ...shared
@@ -77,7 +84,8 @@ export function SchemaForm<S extends z.ZodObject>({
   const jsonSchema = React.useMemo(() => form.toJsonSchema() as JsonSchema, [form]);
   const resolvers = useFormOptionsResolvers(optionsResolvers);
   const [submitted, setSubmitted] = React.useState(false);
-  const [submitting, setSubmitting] = React.useState(false);
+  const [submittingOwn, setSubmitting] = React.useState(false);
+  const submitting = submittingOwn || saving;
   const [blurred, setBlurred] = React.useState<ReadonlySet<string>>(() => new Set());
   const summaryRef = React.useRef<HTMLDivElement>(null);
   const [baseline] = React.useState(() => initialValue ?? value);

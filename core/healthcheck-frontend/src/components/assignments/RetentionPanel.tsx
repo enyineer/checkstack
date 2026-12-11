@@ -1,5 +1,6 @@
 import React from "react";
-import { Button, Input, LoadingSpinner } from "@checkstack/ui";
+import type { DurationLiteral } from "@checkstack/common";
+import { Button, DurationInput, LoadingSpinner } from "@checkstack/ui";
 
 export interface RetentionData {
   rawRetentionDays: number;
@@ -39,6 +40,9 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
   const isValidHierarchy =
     data.rawRetentionDays < data.hourlyRetentionDays &&
     data.hourlyRetentionDays < data.dailyRetentionDays;
+  const inBounds = TIERS.every(
+    (tier) => data[tier.field] >= tier.min && data[tier.field] <= tier.max,
+  );
 
   return (
     <div className="p-6 space-y-3">
@@ -62,38 +66,15 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
         </div>
       )}
 
-      {/* Raw Data */}
-      <RetentionTier
-        label="Raw data retention"
-        description="Individual run data before hourly aggregation"
-        value={data.rawRetentionDays}
-        min={1}
-        max={30}
-        onChange={(v) => onFieldChange("rawRetentionDays", v)}
-        disabled={saving || isLocked}
-      />
-
-      {/* Hourly Aggregates */}
-      <RetentionTier
-        label="Hourly aggregates"
-        description="Hourly stats before daily rollup"
-        value={data.hourlyRetentionDays}
-        min={7}
-        max={365}
-        onChange={(v) => onFieldChange("hourlyRetentionDays", v)}
-        disabled={saving || isLocked}
-      />
-
-      {/* Daily Aggregates */}
-      <RetentionTier
-        label="Daily aggregates"
-        description="Long-term storage before deletion"
-        value={data.dailyRetentionDays}
-        min={30}
-        max={1095}
-        onChange={(v) => onFieldChange("dailyRetentionDays", v)}
-        disabled={saving || isLocked}
-      />
+      {TIERS.map((tier) => (
+        <RetentionTier
+          key={tier.field}
+          {...tier}
+          value={data[tier.field]}
+          onChange={(v) => onFieldChange(tier.field, v)}
+          disabled={saving || isLocked}
+        />
+      ))}
 
       {/* Actions */}
       <div className="flex justify-between pt-2 border-t">
@@ -103,12 +84,12 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
           onClick={onReset}
           disabled={saving || isLocked || !data.isCustom}
         >
-          Reset to Defaults
+          Reset to defaults
         </Button>
         <Button
           size="sm"
           onClick={onSave}
-          disabled={saving || isLocked || !isValidHierarchy}
+          disabled={saving || isLocked || !isValidHierarchy || !inBounds}
         >
           {saving ? "Saving..." : "Save retention"}
         </Button>
@@ -118,46 +99,89 @@ export const RetentionPanel: React.FC<RetentionPanelProps> = ({
 };
 
 // =============================================================================
-// RETENTION TIER — Shared sub-component
+// RETENTION TIERS
 // =============================================================================
 
+type RetentionField = "rawRetentionDays" | "hourlyRetentionDays" | "dailyRetentionDays";
+
+/** The tiers, their bounds (as `RetentionConfigSchema` enforces) and quick picks. */
+const TIERS: ReadonlyArray<{
+  field: RetentionField;
+  label: string;
+  description: string;
+  min: number;
+  max: number;
+  presets: readonly DurationLiteral[];
+}> = [
+  {
+    field: "rawRetentionDays",
+    label: "Raw data retention",
+    description: "Individual run data before hourly aggregation",
+    min: 1,
+    max: 30,
+    presets: ["1d", "7d", "14d", "30d"],
+  },
+  {
+    field: "hourlyRetentionDays",
+    label: "Hourly aggregates",
+    description: "Hourly stats before daily rollup",
+    min: 7,
+    max: 365,
+    presets: ["7d", "30d", "90d", "365d"],
+  },
+  {
+    field: "dailyRetentionDays",
+    label: "Daily aggregates",
+    description: "Long-term storage before deletion",
+    min: 30,
+    max: 1095,
+    presets: ["30d", "365d", "730d", "1095d"],
+  },
+];
+
 function RetentionTier({
+  field,
   label,
   description,
   value,
   min,
   max,
+  presets,
   onChange,
   disabled,
 }: {
+  field: RetentionField;
   label: string;
   description: string;
   value: number;
   min: number;
   max: number;
+  presets: readonly DurationLiteral[];
   onChange: (value: number) => void;
   disabled?: boolean;
 }) {
+  const id = `retention-${field}`;
   return (
-    <div className="p-3 rounded-lg border bg-surface-inset">
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="text-sm font-medium">{label}</span>
-          <p className="text-xs text-muted-foreground">{description}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Input
-            type="number"
-            min={min}
-            max={max}
-            value={value}
-            onChange={(e) => onChange(Number(e.target.value))}
-            disabled={disabled}
-            className="h-8 w-20 text-center"
-          />
-          <span className="text-sm text-muted-foreground w-10">days</span>
-        </div>
+    <div className="p-3 rounded-lg border bg-surface-inset space-y-2">
+      <div>
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        <p className="text-xs text-muted-foreground">{description}</p>
       </div>
+      <DurationInput
+        id={id}
+        storedAs="d"
+        value={value}
+        // Days are stored whole; an emptied input keeps the last value.
+        onChange={(next) => {
+          if (next !== undefined) onChange(Math.round(next));
+        }}
+        presets={presets}
+        min={`${min}d`}
+        max={`${max}d`}
+        disabled={disabled}
+      />
     </div>
   );
 }

@@ -95,6 +95,7 @@ export const FormBody: React.FC<FormBodyProps> = ({
       // Prefix the id to prevent DOM clobbering when field names match
       // native DOM properties (e.g. nodeName, tagName).
       id,
+      fieldKey: key,
       label: fieldLabel({ key, propSchema }),
       invalid: Boolean(fieldError),
       errorId,

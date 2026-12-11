@@ -1,4 +1,4 @@
-import type { FieldEnumLabel } from "@checkstack/common";
+import type { DurationStorageUnit, FieldEnumLabel } from "@checkstack/common";
 
 import type { KeyValuePair } from "./KeyValueEditor";
 import type { JsonSchemaProperty } from "./types";
@@ -64,4 +64,71 @@ export function secretReferenceName(value: unknown): string | undefined {
 /** The reference value for a stored secret name. */
 export function secretReference(name: string): string {
   return `\${{ secrets.${name} }}`;
+}
+
+/** Key suffixes that name the unit a time span is stored in. */
+const TIME_KEY_UNITS: ReadonlyArray<readonly [RegExp, DurationStorageUnit]> = [
+  [/(?:Ms|Millis)$/, "ms"],
+  [/(?:Seconds|Secs)$/, "s"],
+  [/(?:Minutes|Mins)$/, "min"],
+  [/Hours$/, "h"],
+  [/Days$/, "d"],
+];
+
+/** A duration the generic renderer infers for a time-keyed number. */
+export interface InferredDuration {
+  storedAs: DurationStorageUnit;
+  min?: string;
+  max?: string;
+}
+
+/**
+ * A plain number whose key names its time unit (`timeoutMs`,
+ * `retentionDays`, `windowMinutes`) is a time span stored in that unit, so
+ * the form edits it with the duration input instead of a raw number, keeping
+ * the stored value as is. Schemas should say so with `field.duration`; this
+ * covers the ones that do not yet. `x-duration: false` opts a field out, and
+ * a declared `x-unit` wins (the author named what the number is).
+ */
+export function inferredDuration({
+  key,
+  propSchema,
+}: {
+  key: string | undefined;
+  propSchema: JsonSchemaProperty;
+}): InferredDuration | undefined {
+  if (key === undefined) return undefined;
+  if (propSchema.type !== "number" && propSchema.type !== "integer") return undefined;
+  if (propSchema["x-duration"] !== undefined || propSchema["x-unit"] !== undefined) {
+    return undefined;
+  }
+  const storedAs = TIME_KEY_UNITS.find(([pattern]) => pattern.test(key))?.[1];
+  if (!storedAs) return undefined;
+  const { minimum, maximum } = propSchema;
+  return {
+    storedAs,
+    ...(minimum !== undefined && minimum > 0 ? { min: `${minimum}${storedAs}` } : {}),
+    ...(maximum !== undefined && maximum >= 0 ? { max: `${maximum}${storedAs}` } : {}),
+  };
+}
+
+/**
+ * The allowed range of a number field in words ("Between 1 and 365."),
+ * shown under the input. The bounds are enforced by the schema and reported
+ * as an inline error, so the input carries no native `min` / `max` that a
+ * browser would enforce with its own, second error message.
+ */
+export function numberRangeHint({
+  propSchema,
+}: {
+  propSchema: JsonSchemaProperty;
+}): string | undefined {
+  const { minimum, maximum } = propSchema;
+  const format = (n: number) => n.toLocaleString("en-US");
+  if (minimum !== undefined && maximum !== undefined) {
+    return `Between ${format(minimum)} and ${format(maximum)}.`;
+  }
+  if (minimum !== undefined) return `At least ${format(minimum)}.`;
+  if (maximum !== undefined) return `At most ${format(maximum)}.`;
+  return undefined;
 }

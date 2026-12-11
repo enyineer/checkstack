@@ -1,39 +1,58 @@
 import React, { useMemo, useState } from "react";
-import { toJsonSchema, type SettingsStoreDefinition } from "@checkstack/common";
-import { Button } from "./Button";
-import { DynamicForm } from "./DynamicForm";
+import {
+  secretFieldNames,
+  toJsonSchema,
+  type FormDefinition,
+  type SettingsStoreDefinition,
+} from "@checkstack/common";
+import type { z } from "zod";
+import { SchemaForm } from "./DynamicForm/SchemaForm";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { useInitOnceForKey } from "../hooks/useInitOnceForKey";
 
 export interface SettingsFormProps {
   /**
-   * The `defineSettings` definition the form edits. The fields, labels, bounds
-   * and secret markers all come from its zod schema, so the form cannot drift
-   * from the stored shape the backend validates.
+   * The `defineSettings` definition the form edits. The fields, labels,
+   * sections, durations, enum labels, bounds and secret markers all come from
+   * its zod schema (declare them with `field.*` and `defineForm` in the owning
+   * `*-common`), so the form cannot drift from the stored shape the backend
+   * and the AI tools validate.
    */
   settings: Pick<SettingsStoreDefinition, "schema" | "default">;
   /** The loaded value (what the get procedure returned); `undefined` while loading. */
   value: Record<string, unknown> | undefined;
-  /** Called with the edited value when the user saves. */
-  onSave: (value: Record<string, unknown>) => void;
+  /**
+   * Called with the parsed value when the person saves a valid form. Return
+   * the mutation's promise (`mutateAsync`) to keep Save busy until it settles.
+   */
+  onSave: (value: Record<string, unknown>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
   saving?: boolean;
   /** Label of the save button, e.g. "Save retention". */
   saveLabel: string;
   /** DOM id of the form wrapper (a `#field-<id>` deep-link target). */
   id?: string;
-  /** Save button variant. */
-  variant?: "primary" | "outline";
+  /** Prefix of the field DOM ids. Set it when a page shows two forms. */
+  idPrefix?: string;
+  /** `static` (default) for a section or dialog; `sticky` for a long page. */
+  saveBar?: "sticky" | "static";
+}
+
+/** The form definition of a settings schema (sections come from `defineForm`). */
+function settingsForm(schema: z.ZodObject): FormDefinition {
+  return { schema, sections: [], toJsonSchema: () => toJsonSchema(schema) };
 }
 
 /**
- * A plain settings form rendered from a `defineSettings` schema: the loaded
- * value seeds the form once (a background refetch never overwrites edits),
- * `DynamicForm` renders the fields and validates them, and the save button is
- * disabled until the value is valid. Use it for a settings section that is one
- * form over one settings set; keep a custom UI for anything richer.
+ * A settings section rendered from a `defineSettings` schema with
+ * `SchemaForm`: the loaded value seeds the form once (a background refetch
+ * never overwrites edits), and saving follows the platform's one error model
+ * (an error summary on submit, inline errors after it, "Unsaved changes" with
+ * Discard). Use it for every section that edits one settings set; a guard
+ * (`scripts/settings-forms.test.ts`) fails when a `defineSettings` has no page
+ * rendering it this way.
  *
- * Secret fields render as password inputs and are never part of the loaded
+ * Secret fields render as write-only inputs and are never part of the loaded
  * value; leaving one blank keeps the stored secret.
  */
 export function SettingsForm({
@@ -43,21 +62,19 @@ export function SettingsForm({
   saving = false,
   saveLabel,
   id,
-  variant = "primary",
+  idPrefix,
+  saveBar = "static",
 }: SettingsFormProps): React.ReactElement {
-  const schema = useMemo(
-    () => toJsonSchema(settings.schema),
-    [settings.schema],
+  const form = useMemo(() => settingsForm(settings.schema), [settings.schema]);
+  const secrets = useMemo(() => secretFieldNames(settings.schema), [settings.schema]);
+  const loaded = useMemo(
+    () => (value ? { ...settings.default, ...value } : undefined),
+    [settings.default, value],
   );
-  const [draft, setDraft] = useState<Record<string, unknown>>({
-    ...settings.default,
-  });
-  const [valid, setValid] = useState(true);
-  useInitOnceForKey(value, value ? "loaded" : undefined, (loaded) =>
-    setDraft({ ...settings.default, ...loaded }),
-  );
+  const [draft, setDraft] = useState<Record<string, unknown> | undefined>();
+  useInitOnceForKey(loaded, loaded ? "loaded" : undefined, (next) => setDraft(next));
 
-  if (!value) {
+  if (!loaded || !draft) {
     return (
       <div className="flex justify-center py-4">
         <LoadingSpinner />
@@ -66,20 +83,22 @@ export function SettingsForm({
   }
 
   return (
-    <div className="space-y-4" id={id}>
-      <DynamicForm
-        schema={schema}
+    <div id={id}>
+      <SchemaForm
+        form={form}
         value={draft}
         onChange={setDraft}
-        onValidChange={setValid}
+        initialValue={loaded}
+        onDiscard={() => setDraft(loaded)}
+        onSubmit={async (parsed) => {
+          await onSave(parsed);
+        }}
+        saving={saving}
+        submitLabel={saveLabel}
+        keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}
+        saveBar={saveBar}
+        idPrefix={idPrefix}
       />
-      <Button
-        variant={variant}
-        onClick={() => onSave(draft)}
-        disabled={saving || !valid}
-      >
-        {saving ? "Saving..." : saveLabel}
-      </Button>
     </div>
   );
 }

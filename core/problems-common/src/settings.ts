@@ -24,7 +24,7 @@ export const problemsSettingsPage = defineSettingsPage({
         "How many days a closed problem is kept before it is deleted. Open, recovering and flapping problems are never deleted.",
       keywords: ["retention", "days", "cleanup"],
       gate: { procedure: problemsContract.setRetentionSettings },
-      fields: [{ id: "retention-days", label: "Retention days" }],
+      fields: [{ id: "retentionDays", label: "Retention days" }],
       aiTools: ["problems.getRetentionSettings", "problems.setRetentionSettings"],
     },
   ],
