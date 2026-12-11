@@ -9,6 +9,8 @@ export interface SecretBackendRegistry {
   register(backend: SecretBackend): void;
   /** All registered backend ids (for the admin backend selector). */
   ids(): string[];
+  /** Every registered backend, in registration order. */
+  list(): SecretBackend[];
   has(id: string): boolean;
   /** Resolve a specific backend by id. Throws if not registered. */
   get(id: string): SecretBackend;
@@ -24,6 +26,10 @@ export function createSecretBackendRegistry(): SecretBackendRegistry {
 
     ids() {
       return [...backends.keys()];
+    },
+
+    list() {
+      return [...backends.values()];
     },
 
     has(id) {

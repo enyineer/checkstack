@@ -12,7 +12,7 @@ export const secretMetadataSchema = z.object({
   description: z.string().nullable(),
   /** Whether a value is currently stored for this secret. */
   hasValue: z.boolean(),
-  /** Backend id that owns this secret (e.g. "local", "vault"). */
+  /** Backend id that owns this secret (e.g. "local"). */
   backend: z.string(),
   createdBy: z.string().nullable(),
   createdAt: z.date(),
@@ -24,7 +24,7 @@ export type SecretMetadata = z.infer<typeof secretMetadataSchema>;
 /**
  * A secret as listed to users: its metadata plus Checkstack's rotation policy
  * and state. `rotatedAt` is Checkstack's own record (see `./rotation.ts`), so
- * for a read-through backend (Vault) it reflects rotations recorded in
+ * for a read-through backend it reflects rotations recorded in
  * Checkstack, not changes made directly in the external store.
  */
 export const secretListItemSchema = secretMetadataSchema.extend({

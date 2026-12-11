@@ -1,28 +1,36 @@
 import type { StatusKind } from "@checkstack/common";
-import type { BackendConfigDto } from "@checkstack/secrets-common";
+import type { BackendConfigDto, SecretsBackendInfo } from "@checkstack/secrets-common";
+
+/** The registered info of the active backend, if it is registered. */
+export const activeBackendInfo = (
+  config: BackendConfigDto | undefined,
+): SecretsBackendInfo | undefined =>
+  config?.backends.find((backend) => backend.id === config.activeBackend);
+
+/** The name people read for a backend id ("Local encrypted store", ...). */
+export const backendLabel = ({
+  config,
+  backendId,
+}: {
+  config: BackendConfigDto | undefined;
+  backendId: string;
+}): string => config?.backends.find((backend) => backend.id === backendId)?.label ?? backendId;
 
 /**
  * Classify the active-backend connection posture into the status model so the
  * header can multi-encode it (hue + dot + label + left accent stripe).
  *
  * - `nodata` while the config is still loading.
- * - `degraded` when Vault is the active backend but is not yet configured
- *   (no address) or its plugin is unavailable.
- * - `up` once a backend is active and, for Vault, has an address set.
+ * - `degraded` when the active backend's plugin is unavailable, or it needs a
+ *   connection config that was never saved.
+ * - `up` otherwise.
  */
 export const classifyBackendPosture = (
   config: BackendConfigDto | undefined,
 ): StatusKind => {
   if (!config) return "nodata";
-
-  const isVault = config.activeBackend === "vault";
-  if (isVault) {
-    const available = config.availableBackends ?? [];
-    const vaultAvailable = available.includes("vault");
-    const hasAddress = (config.vault?.address ?? "").trim().length > 0;
-    if (!vaultAvailable || !hasAddress) return "degraded";
-  }
-
+  const active = activeBackendInfo(config);
+  if (!active || !active.configured) return "degraded";
   return "up";
 };
 
@@ -30,18 +38,13 @@ export const classifyBackendPosture = (
 export interface StorageStatusLine {
   /** Status for the glyph. */
   status: "up" | "degraded" | "down" | "nodata";
-  /** "HashiCorp Vault", "Local encrypted store", ... */
+  /** The backend's label, e.g. "Local encrypted store". */
   backendLabel: string;
   /** "connected", "not configured", "last check failed", "not checked yet". */
   state: string;
   /** "checked 2 minutes ago", or undefined when it was never checked. */
   checked?: string;
 }
-
-const BACKEND_LABELS: Record<string, string> = {
-  local: "Local encrypted store",
-  vault: "HashiCorp Vault",
-};
 
 /**
  * Condense the backend config into the strip's words. `formatAgo` is injected
@@ -57,29 +60,29 @@ export const storageStatusLine = ({
   if (!config) {
     return { status: "nodata", backendLabel: "Loading", state: "loading" };
   }
-  const backendLabel =
-    BACKEND_LABELS[config.activeBackend] ?? config.activeBackend;
+  const label = backendLabel({ config, backendId: config.activeBackend });
   const checked = config.lastCheck
     ? `checked ${formatAgo(config.lastCheck.checkedAt)}`
     : undefined;
   if (classifyBackendPosture(config) === "degraded") {
     return {
       status: "degraded",
-      backendLabel,
+      backendLabel: label,
       state: "not configured",
       checked,
     };
   }
   if (config.lastCheck && !config.lastCheck.ok) {
-    return { status: "down", backendLabel, state: "last check failed", checked };
+    return { status: "down", backendLabel: label, state: "last check failed", checked };
   }
   if (config.lastCheck) {
-    return { status: "up", backendLabel, state: "connected", checked };
+    return { status: "up", backendLabel: label, state: "connected", checked };
   }
-  // The local store needs no connection; a remote one was never tested.
-  return config.activeBackend === "local"
-    ? { status: "up", backendLabel, state: "ready" }
-    : { status: "nodata", backendLabel, state: "not checked yet" };
+  // A backend with nothing to configure needs no connection; a remote one
+  // was never tested.
+  return activeBackendInfo(config)?.configSchema === undefined
+    ? { status: "up", backendLabel: label, state: "ready" }
+    : { status: "nodata", backendLabel: label, state: "not checked yet" };
 };
 
 /** Human label for the writable vs. read-through posture pill. */

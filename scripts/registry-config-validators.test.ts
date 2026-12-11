@@ -165,6 +165,7 @@ describe("registryConfig markers", () => {
       "gitops.providerType",
       "integration.providers",
       "notification.strategies",
+      "secrets.backends",
       "telemetry.source-types",
     ]);
   });

@@ -19,7 +19,7 @@ export const secretsSettingsPage = defineSettingsPage({
   // is never shown. `:name` is the secret name (letters, digits, `_` and `-`).
   subRoutes: [{ path: "/:name", label: "Secret", key: "detail" }],
   keywords: [
-    "vault",
+    "secret store",
     "credentials",
     "token",
     "password",
@@ -58,12 +58,12 @@ export const secretsSettingsPage = defineSettingsPage({
       id: "storage",
       label: "Storage",
       description:
-        "Where secret values are kept (local encrypted store or HashiCorp Vault) and the last connection check.",
-      keywords: ["backend", "hashicorp", "connection"],
+        "Where secret values are kept (the local encrypted store or an external secret store) and the last connection check.",
+      keywords: ["backend", "external store", "connection"],
       gate: { procedure: secretsContract.setBackendConfig },
       fields: [
         { id: "active-backend", label: "Active backend" },
-        { id: "vault-address", label: "Vault address" },
+        { id: "backend-connection", label: "Connection" },
       ],
       aiTools: [
         "secrets.getBackendConfig",

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { type SettingsService, secret } from "@checkstack/backend-api";
 import { defineSettings } from "@checkstack/common";
-import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
 
 /**
  * Persisted backend configuration, stored via the platform settings service
@@ -21,11 +20,16 @@ export const BACKEND_CONFIG_VERSION = 1;
  */
 export const storedBackendConfigSchema = z.object({
   activeBackend: z.string().default("local"),
+  /**
+   * Legacy: an external backend's connection once lived here. It is never
+   * read (each backend plugin now stores its own config); the shape stays so
+   * existing rows round-trip unchanged.
+   */
   vault: z
     .object({
       address: z.string(),
       mount: z.string().default("secret"),
-      authMethod: vaultAuthMethodSchema,
+      authMethod: z.enum(["token", "approle", "oidc"]),
       role: z.string().optional(),
       authMount: z.string().optional(),
       namespace: z.string().optional(),

@@ -92,6 +92,7 @@ function memoryBackend({
   const writes: Array<{ name: string; createdBy?: string }> = [];
   const backend: SecretBackend = {
     id: "local",
+    label: "Local",
     get: async () => undefined,
     list: async () =>
       [...names].map((name) => ({
@@ -633,12 +634,7 @@ describe("secrets router: backend configuration stays global (global: true)", ()
           router.setBackendConfig,
           {
             activeBackend: "local",
-            vault: {
-              address: "https://vault.example",
-              mount: "kv",
-              authMethod: "token",
-              credential: "x",
-            },
+            config: { address: "https://vault.example", credential: "x" },
           },
           { context },
         ),

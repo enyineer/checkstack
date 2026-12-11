@@ -8,6 +8,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  LoadingSpinner,
   StatusGlyph,
   formatRelativeTime,
 } from "@checkstack/ui";
@@ -15,11 +16,11 @@ import { BackendConfigCard } from "./BackendConfigCard";
 import { storageStatusLine } from "./secretsDisplay.logic";
 
 /**
- * The one-line storage status under the page header ("Storage: HashiCorp
- * Vault - connected - checked 2 minutes ago") with a "Change storage" action
+ * The one-line storage status under the page header ("Storage: Local
+ * encrypted store - ready") with a "Change storage" action
  * that opens the backend form (and Test connection) in a drawer. The form
- * mounts only while the drawer is open, so it re-seeds from the saved config
- * each time.
+ * mounts only while the drawer is open and the config has loaded, so it
+ * re-seeds from the saved config each time.
  */
 export const StorageStatusStrip: React.FC<{
   config: BackendConfigDto | undefined;
@@ -50,12 +51,16 @@ export const StorageStatusStrip: React.FC<{
           <SheetHeader>
             <SheetTitle>Change storage</SheetTitle>
             <SheetDescription>
-              Where secret values are kept (local encrypted store or HashiCorp
-              Vault). Test the connection before you rely on it.
+              Where secret values are kept: the local encrypted store or an
+              external secret store. Test the connection before you rely on it.
             </SheetDescription>
           </SheetHeader>
           <SheetBody>
-            <BackendConfigCard config={config} onError={onError} />
+            {config ? (
+              <BackendConfigCard config={config} onError={onError} />
+            ) : (
+              <LoadingSpinner />
+            )}
           </SheetBody>
         </SheetContent>
       </Sheet>

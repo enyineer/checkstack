@@ -1,9 +1,5 @@
-import { extractErrorMessage } from "@checkstack/common";
 import {
-  deriveServerFieldErrors,
-  omitKeepExistingSecrets,
-  parseServerValidationData,
-  validateAgainstJsonSchema,
+  configSaveErrors,
   type FieldErrorMap,
   type JsonSchema,
 } from "@checkstack/ui";
@@ -44,31 +40,8 @@ export function providerKeptSecrets({ provider }: { provider?: EditableProvider 
   return provider?.hasAuthToken ? ["authToken"] : [];
 }
 
-/**
- * Check the form before it is sent. Invalid: every problem keyed by field, so
- * the editor shows them inline (never a silent no-op). Valid: the config to
- * send, with a blank kept token left out (the server keeps the stored one).
- */
-export function prepareProviderConfig({
-  schema,
-  value,
-  keepExistingSecretFields,
-}: {
-  schema: JsonSchema;
-  value: Record<string, unknown>;
-  keepExistingSecretFields: string[];
-}): { ok: true; config: Record<string, unknown> } | { ok: false; errors: FieldErrorMap } {
-  const problems = validateAgainstJsonSchema({ schema, value, keepExistingSecretFields });
-  if (problems.length > 0) {
-    const errors: FieldErrorMap = {};
-    for (const problem of problems) errors[problem.path] ??= problem.message;
-    return { ok: false, errors };
-  }
-  return {
-    ok: true,
-    config: omitKeepExistingSecrets({ schema, value, keepExistingSecretFields }),
-  };
-}
+/** Check the form before it is sent (see `prepareConfigSubmit`). */
+export { prepareConfigSubmit as prepareProviderConfig } from "@checkstack/ui";
 
 /**
  * Map a rejected save onto the form: field issues inline, anything else (an
@@ -81,18 +54,5 @@ export function providerSaveErrors({
   schema: JsonSchema;
   error: unknown;
 }): { fieldErrors: FieldErrorMap; message: string | undefined } {
-  const data = error && typeof error === "object" && "data" in error ? error.data : undefined;
-  const parsed = parseServerValidationData(data);
-  const fallback = extractErrorMessage(error, "Saving the provider failed.");
-  if (!parsed) return { fieldErrors: {}, message: fallback };
-  const { mapped, unmapped } = deriveServerFieldErrors({ issues: parsed.issues, schema });
-  return {
-    fieldErrors: mapped,
-    message:
-      unmapped.length > 0
-        ? unmapped.join(" ")
-        : Object.keys(mapped).length === 0
-          ? fallback
-          : undefined,
-  };
+  return configSaveErrors({ schema, error, fallback: "Saving the provider failed." });
 }

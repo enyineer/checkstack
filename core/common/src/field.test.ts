@@ -14,6 +14,7 @@ import {
   registryConfig,
 } from "./field";
 import { toJsonSchema } from "./schema-utils";
+import { MAX_RESOURCE_ID_CHARS } from "./ids";
 import { getConfigMeta, getSecretId, isSecretSchema } from "./zod-config";
 
 type Json = Record<string, unknown>;
@@ -124,6 +125,10 @@ describe("field helpers serialize their hints into JSON Schema", () => {
     });
     expect(one.safeParse("").success).toBe(false);
     expect(many.parse(["a", "b"])).toEqual(["a", "b"]);
+    // Ids are bounded (check:input-bounds): an oversized id is rejected.
+    const tooLong = "x".repeat(MAX_RESOURCE_ID_CHARS + 1);
+    expect(one.safeParse(tooLong).success).toBe(false);
+    expect(many.safeParse([tooLong]).success).toBe(false);
   });
 
   it("references options resolvers and custom kinds by their typed ids", () => {

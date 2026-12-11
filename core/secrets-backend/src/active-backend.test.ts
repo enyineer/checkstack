@@ -6,6 +6,7 @@ import type { SecretBackend } from "./secret-backend";
 function fakeBackend(id: string, values: Record<string, string>): SecretBackend {
   return {
     id,
+    label: id,
     get: async ({ name }) => values[name],
     list: async () => [],
   };
@@ -76,6 +77,7 @@ describe("createActiveBackendStore", () => {
       let gets = 0;
       registry.register({
         id: "local",
+        label: "Local",
         get: async ({ name }) => {
           gets++;
           return `val-${name}`;

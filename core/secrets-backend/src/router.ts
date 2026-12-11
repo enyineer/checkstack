@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import {
   type Logger,
   type RpcContext,
+  configValidationError,
   implementContract, notFound } from "@checkstack/backend-api";
 import {
   computeSecretRotation,
@@ -12,7 +13,7 @@ import {
   type SecretListItem,
   type SecretMetadata,
   type SecretUsage,
-  type SetBackendConfigInput } from "@checkstack/secrets-common";
+  type SecretsBackendConfigValues } from "@checkstack/secrets-common";
 import {
   extractErrorMessage,
   isRuleGranted,
@@ -23,7 +24,8 @@ import {
   createSecretAdminService,
   type SecretWriteLifecycle,
 } from "./admin-service";
-import { isBackendWritable } from "./secret-backend";
+import { isBackendWritable, type SecretBackend } from "./secret-backend";
+import { parseBackendConfig } from "./backend-config-input";
 import type { SecretPolicyRecord, SecretPolicyStore } from "./policy-store";
 import {
   aggregateSecretUsage,
@@ -179,6 +181,26 @@ export interface SecretsRouterDeps {
     }): Promise<void>;
   };
   now?: () => Date;
+}
+
+/** Validate a submitted config against the backend's form (every issue at once). */
+function parseConfigFor({
+  backend,
+  config,
+}: {
+  backend: SecretBackend;
+  config: Record<string, unknown>;
+}) {
+  if (!backend.config) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Backend "${backend.id}" has nothing to configure.`,
+    });
+  }
+  const parsed = parseBackendConfig({ form: backend.config.form, config });
+  if (!parsed.ok) {
+    throw configValidationError({ what: `${backend.label} config`, issues: parsed.issues });
+  }
+  return { backendConfig: backend.config, ...parsed };
 }
 
 export function createSecretsRouter({
@@ -359,17 +381,36 @@ export function createSecretsRouter({
     const active = backends.has(activeBackend)
       ? backends.get(activeBackend)
       : undefined;
+    // Each backend's stored config, read once: the `configured` flag goes to
+    // everyone, the values only to managers.
+    const stored = new Map<string, SecretsBackendConfigValues | undefined>();
+    for (const backend of backends.list()) {
+      if (backend.config) stored.set(backend.id, await backend.config.load());
+    }
     const dto: BackendConfigDto = {
       activeBackend,
-      availableBackends: backends.ids(),
+      backends: backends.list().map((backend) => ({
+        id: backend.id,
+        label: backend.label,
+        ...(backend.description === undefined ? {} : { description: backend.description }),
+        writable: isBackendWritable({ backend }),
+        configured: backend.config === undefined || stored.get(backend.id) !== undefined,
+        ...(backend.config
+          ? { configSchema: backend.config.form.toJsonSchema() }
+          : {}),
+      })),
       // Capability flag the UI uses to hide write controls for read-through
       // backends. False when the active backend is unresolved/read-only.
       writable: active ? isBackendWritable({ backend: active }) : false,
     };
-    // Connection metadata is manage-only: read-only callers get the active
-    // backend id + capability flags, never the Vault address/mount/role.
-    if (active?.getConfigMeta && canSeeBackendConnectionMeta(context.user)) {
-      dto.vault = await active.getConfigMeta();
+    // Connection values are manage-only: read-only callers get the backend
+    // list + capability flags, never an address/mount/role.
+    if (canSeeBackendConnectionMeta(context.user)) {
+      const configs: NonNullable<BackendConfigDto["configs"]> = {};
+      for (const [id, values] of stored) {
+        if (values) configs[id] = values;
+      }
+      dto.configs = configs;
     }
     const lastCheck = await lastCheckStore?.load();
     if (lastCheck && lastCheck.backend === activeBackend) {
@@ -382,24 +423,29 @@ export function createSecretsRouter({
     return dto;
   });
 
-  const setBackendConfig = os.setBackendConfig.handler(async ({ input }) => {
-    // Configure the target backend (e.g. Vault address/auth/credential)
-    // BEFORE switching to it, so we never activate an unconfigured backend.
-    if (input.vault) {
-      const target = backends.has(input.activeBackend)
-        ? backends.get(input.activeBackend)
-        : undefined;
-      if (!target?.configure) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Backend "${input.activeBackend}" is not configurable.`,
-        });
-      }
-      const vault: NonNullable<SetBackendConfigInput["vault"]> = input.vault;
-      await target.configure(vault);
-    }
-    if (!backends.has(input.activeBackend)) {
+  /** A registered backend, or a BAD_REQUEST naming the available ones. */
+  const requireBackend = (id: string): SecretBackend => {
+    if (!backends.has(id)) {
       throw new ORPCError("BAD_REQUEST", {
-        message: `Backend "${input.activeBackend}" is not registered.`,
+        message: `Backend "${id}" is not registered. Available: ${backends.ids().join(", ")}.`,
+      });
+    }
+    return backends.get(id);
+  };
+
+  const setBackendConfig = os.setBackendConfig.handler(async ({ input }) => {
+    const target = requireBackend(input.activeBackend);
+    // Configure the target backend BEFORE switching to it, so we never
+    // activate an unconfigured backend.
+    if (input.config) {
+      const { backendConfig, values, clearSecrets } = parseConfigFor({
+        backend: target,
+        config: input.config,
+      });
+      await backendConfig.configure({ values, clearSecrets });
+    } else if (target.config && !(await target.config.load())) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `Backend "${target.id}" is not configured yet. Send its config.`,
       });
     }
     await setActiveBackendId(input.activeBackend);
@@ -408,6 +454,20 @@ export function createSecretsRouter({
 
   const testBackend = os.testBackend.handler(async ({ input }) => {
     const id = input.backend ?? (await getActiveBackendId());
+    if (input.config) {
+      // Dry run of a draft: validate, then connect when the backend can.
+      // Nothing is saved and the last check is not recorded.
+      const backend = requireBackend(id);
+      const { backendConfig, values } = parseConfigFor({ backend, config: input.config });
+      if (!backendConfig.testDraft) {
+        return { ok: true, message: "The config is valid. Save it to test the connection." };
+      }
+      try {
+        return await backendConfig.testDraft({ values });
+      } catch (error) {
+        return { ok: false, message: extractErrorMessage(error) };
+      }
+    }
     let result: { ok: boolean; message: string };
     if (backends.has(id)) {
       const backend = backends.get(id);

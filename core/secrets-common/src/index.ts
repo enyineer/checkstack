@@ -46,15 +46,18 @@ export {
   type SecretListItem,
 } from "./metadata";
 export {
-  vaultAuthMethodSchema,
-  vaultConfigMetaSchema,
+  secretsBackendRegistry,
+  secretsBackendInfoSchema,
+  secretsBackendConfigValuesSchema,
   backendConfigDtoSchema,
   setBackendConfigInputSchema,
+  testBackendInputSchema,
   testBackendResultSchema,
-  type VaultAuthMethod,
-  type VaultConfigMeta,
+  type SecretsBackendInfo,
+  type SecretsBackendConfigValues,
   type BackendConfigDto,
   type SetBackendConfigInput,
+  type TestBackendInput,
   type TestBackendResult,
 } from "./backend-config";
 export {
