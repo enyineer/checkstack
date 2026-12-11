@@ -1,20 +1,19 @@
 import { Compass } from "lucide-react";
 import { DropdownMenuItem } from "@checkstack/ui";
-import type { ChapterCardData } from "./view-types";
-
 /**
  * "Open the tour" in the account menu's Help group: one entry that opens the
- * tour panel, which lists the chapters itself. Counts the chapters that are
- * new for the person. Rendered inside the user menu, so it closes the menu.
+ * tour panel, which lists the chapters itself. `newCount` is what is NEW for
+ * the person since their baseline (`computeNewForYou`), never "every chapter
+ * not done yet": on day one nothing is new, so a brand-new user saw "20 new
+ * for you" (UX re-check N7). Rendered inside the user menu, so it closes it.
  */
 export function TourHelpMenuSectionView({
-  chapters,
+  newCount,
   onOpenAll,
 }: {
-  chapters: readonly ChapterCardData[];
+  newCount: number;
   onOpenAll: () => void;
 }): React.ReactElement {
-  const newCount = chapters.filter((chapter) => chapter.state === "new").length;
   return (
     <DropdownMenuItem
       icon={<Compass className="h-4 w-4" />}
