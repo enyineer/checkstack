@@ -112,7 +112,7 @@ const result = healthResultSchema({
 |---|---|---|---|---|
 | `x-anomaly-enabled` | `true` \| `false` | When `x-chart-type` is present | — | `false` opts a chartable field out of detection. |
 | `x-anomaly-direction` | `"higher-is-better"` \| `"lower-is-better"` \| `"deviation"` \| `"dominance"` | When `x-anomaly-enabled: true` | — | What counts as anomalous. See §2.4. |
-| `x-anomaly-sensitivity` | `number` | No | `1.0` | Multiplier on the threshold band. Higher = wider band = fewer alerts. |
+| `x-anomaly-sensitivity` | `0.5` \| `0.7` \| `1` \| `1.5` \| `2` \| `2.5` \| `3` | No | `1` | Multiplier on the threshold band. Higher = wider band = fewer alerts. Typed as `AnomalySensitivityMultiplier`: only the multipliers of the user-facing sensitivity levels compile (see §4). |
 | `x-anomaly-confirmation-window` | `number` | No | `3` | Consecutive runs required before a `suspicious` row escalates to `anomaly`. |
 | `x-anomaly-drift-enabled` | `boolean` | No | `true` | Enable trend drift detection on this field. |
 | `x-anomaly-drift-threshold` | `number` | No | `2` | Sigma multiplier in the drift trigger `\|slope × n\| > N · σ · sensitivity`. |
@@ -292,6 +292,32 @@ The only non-field-level settings on `AnomalySettings` are:
 | `notify` | One notification preference per assignment. | Template + assignment |
 
 There is no global `sensitivity` / `confirmationWindow` / `driftEnabled` / `driftThreshold`. A single global multiplier across heterogeneous fields (ms vs % vs count) is meaningless, and per-field schema defaults already give the plugin author a place to express tuned defaults. If the user needs to adjust a metric, they do it in the field-level UI for that specific field.
+
+### Sensitivity levels
+
+Users and agents set a field's sensitivity as a level, not a number. The stored override (`AnomalyFieldConfig.sensitivity`, version 2 of the settings record) is one of the levels in `ANOMALY_SENSITIVITY_LEVELS` (`@checkstack/anomaly-common`), and the engine turns it into the band multiplier with `sensitivityMultiplier`:
+
+| Level | Multiplier |
+|---|---|
+| `very-high` | 0.5 |
+| `high` | 0.7 |
+| `normal` | 1 |
+| `reduced` | 1.5 |
+| `low` | 2 |
+| `very-low` | 2.5 |
+| `minimal` | 3 |
+
+The schema still accepts a number on input (an older API call or GitOps file) and snaps it to the nearest level with `sensitivityFromMultiplier`. Records stored as version 1 with numeric sensitivities were converted by the `0010_sensitivity_levels` migration and are also migrated on read.
+
+The per-field form the editor renders, the AI tools describe and GitOps validates is one definition: `anomalyFieldConfigForm` in `@checkstack/anomaly-common` (built with `field.*` and `defineForm`). The relative change floor uses the custom field kind `anomaly.relative-change`; the anomaly frontend registers a renderer that edits the stored fraction as a percentage.
+
+```ts
+import { anomalyFieldConfigForm, sensitivityMultiplier } from "@checkstack/anomaly-common";
+
+const override = anomalyFieldConfigForm.schema.parse({ sensitivity: 2, confirmationWindow: 5 });
+// { sensitivity: "low", confirmationWindow: 5 }
+sensitivityMultiplier(override.sensitivity ?? "normal"); // 2
+```
 
 Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x-anomaly-confirmation-window`, and the floor annotations. Operators can always loosen them per field; aggressive defaults generate alert fatigue.
 

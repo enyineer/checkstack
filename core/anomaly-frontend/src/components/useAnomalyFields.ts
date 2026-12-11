@@ -3,21 +3,13 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { useStrategySchemas } from "@checkstack/healthcheck-frontend";
 
-import type { AnomalyDirection } from "@checkstack/anomaly-common";
+import {
+  sensitivityFromMultiplier,
+  type AnomalyDirection,
+} from "@checkstack/anomaly-common";
+import type { AnomalyFieldMeta } from "./fieldOverrideRow.logic";
 
-export type AnomalyFieldMeta = {
-  path: string;
-  type: string;
-  unit?: string;
-  defaultEnabled: boolean;
-  defaultDirection?: AnomalyDirection;
-  defaultSensitivity?: number;
-  defaultConfirmationWindow?: number;
-  defaultDriftEnabled?: boolean;
-  defaultDriftThreshold?: number;
-  defaultMinAbsoluteDelta?: number;
-  defaultMinRelativeDelta?: number;
-};
+export type { AnomalyFieldMeta } from "./fieldOverrideRow.logic";
 
 export function useAnomalyFields(configurationId: string | undefined) {
   const healthCheckClient = usePluginClient(HealthCheckApi);
@@ -56,7 +48,7 @@ export function useAnomalyFields(configurationId: string | undefined) {
               unit: typeof value["x-chart-unit"] === "string" ? value["x-chart-unit"] : undefined,
               defaultEnabled,
               defaultDirection: value["x-anomaly-direction"] as AnomalyDirection | undefined,
-              defaultSensitivity: typeof value["x-anomaly-sensitivity"] === "number" ? value["x-anomaly-sensitivity"] : undefined,
+              defaultSensitivity: typeof value["x-anomaly-sensitivity"] === "number" ? sensitivityFromMultiplier(value["x-anomaly-sensitivity"]) : undefined,
               defaultConfirmationWindow: typeof value["x-anomaly-confirmation-window"] === "number" ? value["x-anomaly-confirmation-window"] : undefined,
               defaultDriftEnabled: typeof value["x-anomaly-drift-enabled"] === "boolean" ? value["x-anomaly-drift-enabled"] : undefined,
               defaultDriftThreshold: typeof value["x-anomaly-drift-threshold"] === "number" ? value["x-anomaly-drift-threshold"] : undefined,

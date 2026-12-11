@@ -250,15 +250,13 @@ spec:
   # …strategy / intervalSeconds / config…
   anomaly:
     enabled: true
-    sensitivity: 1
-    confirmationWindow: 3
     baselineWindow: "7d"
     notify: true
-    driftEnabled: true
-    driftThreshold: 2
     fieldOverrides: # keyed by result field path
-      latencyMs: { sensitivity: 0.5, driftThreshold: 4 }
+      latencyMs: { sensitivity: low, driftThreshold: 4 }
 ```
+
+A field's `sensitivity` is a level, from most to fewest alerts: `very-high`, `high`, `normal`, `reduced`, `low`, `very-low`, `minimal`. Older files that still use a number (the band multiplier, 0.5 to 3) keep working: the number is read as the nearest level.
 
 ### `System.healthchecks` (healthcheck)
 
@@ -330,7 +328,7 @@ spec:
     - healthcheckRef: { kind: Healthcheck, name: payment-db-check }
       enabled: false
       fieldOverrides:
-        latencyMs: { sensitivity: 0.3 }
+        latencyMs: { sensitivity: minimal }
 ```
 
 ### `System.environments` (catalog)

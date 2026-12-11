@@ -27,7 +27,7 @@ spec:
     notify: true
     fieldOverrides:
       responseTimeMs:
-        sensitivity: 2
+        sensitivity: low
         confirmationWindow: 3
         direction: lower-is-better
         minAbsoluteDelta: 50
@@ -35,6 +35,7 @@ spec:
   notes: [
     "Defaults when omitted: `enabled: true`, `baselineWindow: 7d`, `notify: true`.",
     "`direction` is one of `higher-is-better`, `lower-is-better`, `deviation`, `dominance`.",
+    "`sensitivity` is one of `very-high`, `high`, `normal`, `reduced`, `low`, `very-low`, `minimal` (most to fewest alerts). A number (the band multiplier older YAML used, for example `2`) is still accepted and read as the nearest level.",
   ],
 };
 
@@ -56,7 +57,7 @@ spec:
       notify: false
       fieldOverrides:
         responseTimeMs:
-          sensitivity: 3
+          sensitivity: minimal
 `,
   references: [
     {

@@ -108,6 +108,24 @@ describe("buildSystemAnomalyExtension", () => {
     expect(extension.namespace).toBe("anomaly");
   });
 
+  it("accepts a sensitivity level and reads older YAML's multiplier as its level", () => {
+    const parsed = extension.specSchema.parse([
+      {
+        healthcheckRef: { kind: "Healthcheck", name: "hc" },
+        fieldOverrides: { latencyMs: { sensitivity: 3 }, cpu: { sensitivity: "high" } },
+      },
+    ]);
+    expect(parsed?.[0]?.fieldOverrides).toEqual({
+      latencyMs: { sensitivity: "minimal" },
+      cpu: { sensitivity: "high" },
+    });
+    expect(
+      extension.specSchema.safeParse([
+        { healthcheckRef: { kind: "Healthcheck", name: "hc" }, fieldOverrides: { cpu: { sensitivity: "loud" } } },
+      ]).success,
+    ).toBe(false);
+  });
+
   it("resolves each healthcheckRef and writes assignment overrides", async () => {
     const refMap: Record<string, string> = {
       "hc-cpu": "cfg-cpu",
@@ -121,7 +139,7 @@ describe("buildSystemAnomalyExtension", () => {
           healthcheckRef: { kind: "Healthcheck", name: "hc-cpu" },
           enabled: false,
           fieldOverrides: {
-            "cpu.usage": { sensitivity: 0.5 },
+            "cpu.usage": { sensitivity: "very-high" },
           },
         },
         {
@@ -142,7 +160,7 @@ describe("buildSystemAnomalyExtension", () => {
       "cfg-cpu",
       {
         enabled: false,
-        fieldOverrides: { "cpu.usage": { sensitivity: 0.5 } },
+        fieldOverrides: { "cpu.usage": { sensitivity: "very-high" } },
       },
     );
     expect(stub.updateAnomalyAssignmentConfig).toHaveBeenNthCalledWith(

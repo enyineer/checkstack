@@ -1,4 +1,5 @@
 export * from "./schema";
+export * from "./sensitivity";
 export * from "./engine/baseline";
 export * from "./engine/thresholds";
 export * from "./engine/config";
