@@ -6,16 +6,25 @@
  * is kept, and every migrated row reads through the current `Versioned`
  * handlers.
  *
+ * The schema comes from the real migrations (`withTestDb`), so the tables are
+ * exactly what the chain builds. The 0010 data step is data-only and guarded
+ * by `version = 1`, so it is replayed over rows seeded in the pre-0010 (v1)
+ * shape, which is the state an upgraded database is in when 0010 runs.
+ *
  * Gated behind `CHECKSTACK_IT=1`; see `core/test-utils-backend/src/with-test-db.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SQL } from "bun";
-import { isIntegrationEnabled } from "@checkstack/test-utils-backend";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
 import { sensitivityFromMultiplier } from "@checkstack/anomaly-common";
 import { anomalyAssignmentConfig, anomalySettingsConfig } from "./config";
+import * as schema from "./schema";
 import { z } from "zod";
 import type { VersionedRecord } from "@checkstack/common";
 
@@ -28,16 +37,6 @@ const asEnvelope = (config: unknown): VersionedRecord => {
 };
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ?? "postgres://checkstack:checkstack@localhost:5432/checkstack";
-const SCHEMA = `it_anomaly_sensitivity_${crypto.randomUUID().replaceAll("-", "")}`;
-
-/** The pre-0010 shape of the two tables the migration rewrites. */
-const PRE_0010_DDL = [
-  `CREATE TABLE "anomaly_configurations" (configuration_id uuid PRIMARY KEY, config jsonb NOT NULL)`,
-  `CREATE TABLE "anomaly_assignments" (system_id text NOT NULL, configuration_id uuid NOT NULL,
-     config jsonb NOT NULL, CONSTRAINT anomaly_assignments_pk UNIQUE (system_id, configuration_id))`,
-];
 
 const v1 = (data: unknown) => JSON.stringify({ version: 1, data });
 
@@ -55,11 +54,10 @@ const TEMPLATE = {
 };
 
 describe.skipIf(!isIntegrationEnabled())("migration 0010: sensitivity levels (real Postgres)", () => {
-  let admin: SQL;
-  let pool: SQL;
+  let testDb: TestDb<typeof schema>;
 
   const run = async (text: string, params: unknown[] = []): Promise<{ config: unknown }[]> =>
-    (await pool.unsafe(text, params)) as { config: unknown }[];
+    (await testDb.pool.query<{ config: unknown }>(text, params)).rows;
 
   const template = async (id: string) => {
     const result = await run(
@@ -77,12 +75,7 @@ describe.skipIf(!isIntegrationEnabled())("migration 0010: sensitivity levels (re
   };
 
   beforeAll(async () => {
-    admin = new SQL(PG_URL, { max: 1 });
-    await admin.unsafe(`CREATE SCHEMA "${SCHEMA}"`);
-    // One connection, so the search path holds for every statement.
-    pool = new SQL(PG_URL, { max: 1 });
-    await pool.unsafe(`SET search_path TO "${SCHEMA}"`);
-    for (const statement of PRE_0010_DDL) await run(statement);
+    testDb = await withTestDb({ schema, migrationsFolder });
 
     const sliderOverrides = Object.fromEntries(
       SLIDER_VALUES.map((value, index) => [`field${index}`, { sensitivity: value }]),
@@ -144,9 +137,7 @@ describe.skipIf(!isIntegrationEnabled())("migration 0010: sensitivity levels (re
   });
 
   afterAll(async () => {
-    await pool.close();
-    await admin.unsafe(`DROP SCHEMA "${SCHEMA}" CASCADE`);
-    await admin.close();
+    await testDb.dispose();
   });
 
   it("turns template field multipliers into levels and keeps every other setting", async () => {
