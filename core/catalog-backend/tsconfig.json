@@ -53,6 +53,9 @@
       "path": "../notification-common"
     },
     {
+      "path": "../problems-backend"
+    },
+    {
       "path": "../signal-common"
     },
     {

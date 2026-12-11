@@ -250,6 +250,15 @@
       "path": "./core/pluginmanager-frontend"
     },
     {
+      "path": "./core/problems-backend"
+    },
+    {
+      "path": "./core/problems-common"
+    },
+    {
+      "path": "./core/problems-frontend"
+    },
+    {
       "path": "./core/queue-api"
     },
     {

@@ -71,6 +71,7 @@ import {
   triageScopeExtensionPoint,
   triageTasksExtensionPoint,
 } from "@checkstack/triage-backend";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { createOnCallTaskSource } from "./triage-on-call";
 import {
   createTeamsTriageScope,
@@ -149,7 +150,7 @@ export default createBackendPlugin({
     );
     env.registerCapabilities(Object.values(catalogCapabilities));
 
-    // Listeners (triage) told once per cluster when a system is deleted.
+    // Listeners (triage, problems) told once per cluster when a system is deleted.
     const systemDeletedListeners: Array<
       (args: { systemId: string }) => Promise<void>
     > = [];
@@ -342,6 +343,12 @@ export default createBackendPlugin({
         // Triage (Home): the "My teams" scope and the system directory
         // (names, links, owner teams, readable-system count). Triage is a
         // platform plugin and imports no catalog package; we contribute.
+        // Problems: a deleted system's problems go with it. Problems is a
+        // platform plugin and imports no catalog package; we contribute.
+        env.getExtensionPoint(problemsExtensionPoint).provideSystemDeletions((listener) => {
+          systemDeletedListeners.push(listener);
+        });
+
         const triageScopes = env.getExtensionPoint(triageScopeExtensionPoint);
         triageScopes.register(
           createTeamsTriageScope({ authClient }),
@@ -597,7 +604,7 @@ export default createBackendPlugin({
           automationActions.register(action);
         }
 
-        // Tell subscribers (triage) once per cluster when a system is deleted:
+        // Tell subscribers (triage, problems) once per cluster when a system is deleted:
         // the `catalog-system` entity tombstone, delivered work-queue style.
         entityPoint.onEntityChanged({
           kind: CATALOG_SYSTEM_ENTITY_KIND,

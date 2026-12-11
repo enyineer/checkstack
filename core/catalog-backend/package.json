@@ -34,6 +34,7 @@
     "@checkstack/status-page-backend": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",
+    "@checkstack/problems-backend": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/usage-reporting-backend": "workspace:*",
