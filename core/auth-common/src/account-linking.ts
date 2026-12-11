@@ -89,6 +89,8 @@ export const IdentityAuditActionSchema = z.enum([
   "link-request-denied",
   "sign-in-method-connected",
   "linked-invited-user",
+  /** Break-glass CLI turned password login back on. */
+  "password-login-re-enabled",
 ]);
 export type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 

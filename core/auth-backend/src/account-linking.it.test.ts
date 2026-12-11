@@ -36,6 +36,7 @@ import {
   markEmailsVerified,
 } from "./account-linking-store";
 import { createSocialLinkingHooks } from "./social-account-linking";
+import { enablePasswordLogin, runBreakGlass } from "./cli/break-glass";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -526,6 +527,63 @@ describe.skipIf(!isIntegrationEnabled())(
           action: "email-marked-verified",
           targetUserId: a,
           actorId: "admin-1",
+        });
+      });
+    });
+
+    describe("break-glass CLI", () => {
+      it("re-enables password login in the platform config and audits it", async () => {
+        await testDb.pool.query(
+          `CREATE TABLE IF NOT EXISTS plugin_configs (
+             plugin_id text NOT NULL, config_id text NOT NULL,
+             data jsonb NOT NULL, updated_at timestamp NOT NULL DEFAULT now(),
+             PRIMARY KEY (plugin_id, config_id))`,
+        );
+        await testDb.pool.query(
+          `INSERT INTO plugin_configs (plugin_id, config_id, data)
+           VALUES ('auth', 'credential.meta', '{"version":1,"pluginId":"auth","data":{"enabled":false}}')`,
+        );
+        await enablePasswordLogin({
+          pool: testDb.pool,
+          db,
+          configTable: "plugin_configs",
+        });
+        const { rows } = await testDb.pool.query(
+          `SELECT data FROM plugin_configs WHERE plugin_id = 'auth' AND config_id = 'credential.meta'`,
+        );
+        expect(rows[0].data).toEqual({
+          version: 1,
+          pluginId: "auth",
+          data: { enabled: true },
+        });
+        const [event] = await listIdentityAuditEvents({ db, limit: 1 });
+        expect(event).toMatchObject({
+          action: "password-login-re-enabled",
+          actorId: "cli",
+        });
+      });
+
+      it("approves a link request as actor cli", async () => {
+        const admin = await insertUser({ db, email: "admin@example.com" });
+        await login({ db, email: "admin@example.com", accountId: "admin-sso" });
+        const [request] = await listLinkRequests({ db, status: "pending", limit: 10 });
+        const lines: string[] = [];
+        const ok = await runBreakGlass({
+          command: { command: "approve-link", requestId: request.id },
+          pool: testDb.pool,
+          db,
+          print: (line) => lines.push(line),
+        });
+        expect(ok).toBe(true);
+        expect(lines[0]).toContain("approved");
+        expect(await accountsOf({ db, userId: admin })).toEqual([
+          "credential",
+          "saml",
+        ]);
+        const [event] = await listIdentityAuditEvents({ db, limit: 1 });
+        expect(event).toMatchObject({
+          action: "link-request-approved",
+          actorId: "cli",
         });
       });
     });
