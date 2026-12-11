@@ -4,13 +4,15 @@
   "entryPoints": {
     ".": {
       "BackstageConfig": "type",
-      "BackstageUserConfig": "type",
+      "UPDATE_TOPIC": "const",
+      "backstageConfig": "const",
       "backstageConfigSchemaV1": "const",
+      "backstageConfigSchemaV2": "const",
       "backstageStrategy": "const",
       "createBackstageStrategy": "function",
       "default": "const",
       "mapImportanceToSeverity": "function",
-      "userConfigSchemaV1": "const"
+      "topicFor": "function"
     }
   },
   "patterns": []

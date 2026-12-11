@@ -1,9 +1,7 @@
 import {
   createBackendPlugin,
+  type NotificationPayload,
   type NotificationStrategy,
-  Versioned,
-  configString,
-  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -13,99 +11,27 @@ import {
   validateWebhookUrl,
   type WebhookEgressOptions,
 } from "@checkstack/notification-backend";
-import { z } from "zod";
-import { pluginMetadata } from "./plugin-metadata";
 import { extractErrorMessage } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+import {
+  backstageConfig,
+  legacyUserConfigSchema,
+  type BackstageConfig,
+} from "./config";
+import {
+  ANNOTATION_FIELD,
+  BackstageAddressSchema,
+  DIRECTORY_FIELDS,
+  addressFromSubject,
+  listCatalogUsers,
+  lookupCatalogUser,
+  parseEntityRefInput,
+  type BackstageAddress,
+} from "./catalog";
+import { adminInstructions, userInstructions } from "./instructions";
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Admin Configuration Schema
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Backstage configuration schema with versioning support.
- * Admins configure the Backstage instance URL and access token.
- */
-const backstageConfigSchemaV1 = z.object({
-  baseUrl: configString({})
-    .url()
-    .max(2048)
-    .optional()
-    .describe(
-      "Backstage instance base URL (e.g., https://backstage.example.com)",
-    ),
-  token: secret()
-    .max(4096)
-    .optional()
-    .describe("Backstage API access token for external service authentication"),
-  defaultEntityPrefix: configString({})
-    .max(256)
-    .optional()
-    .default("user:default/")
-    .describe("Default entity prefix for user mapping (e.g., user:default/)"),
-});
-
-type BackstageConfig = z.infer<typeof backstageConfigSchemaV1>;
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// User Configuration Schema
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Per-user configuration for Backstage notifications.
- * Users can specify their entity reference in Backstage.
- */
-const userConfigSchemaV1 = z.object({
-  entityRef: configString({})
-    .max(512)
-    .optional()
-    .describe("Your Backstage entity reference (e.g., user:default/john.doe)"),
-});
-
-type BackstageUserConfig = z.infer<typeof userConfigSchemaV1>;
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Instructions
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-const adminInstructions = `
-## Backstage Configuration
-
-Connect Checkstack to your Backstage instance to forward notifications.
-
-### Prerequisites
-
-1. Your Backstage instance must have the **notifications plugin** installed
-2. You need to enable **external access** for the notifications API
-
-### Setup Steps
-
-1. Enable external service access in your Backstage instance
-2. Generate a static access token (see [Backstage docs](https://backstage.io/docs/auth/service-to-service-auth))
-3. Enter your Backstage instance URL (e.g., \`https://backstage.example.com\`)
-4. Paste the access token in the **Token** field
-
-> **Note**: The default entity prefix is used when users don't specify their own entity reference.
-`.trim();
-
-const userInstructions = `
-## Connect to Backstage
-
-Receive Checkstack notifications in your Backstage notification inbox.
-
-### Find Your Entity Reference
-
-Your entity reference is how Backstage identifies you. It typically follows the format:
-- \`user:default/your.username\`
-- \`user:default/your-email\`
-
-You can find this in your Backstage profile or catalog.
-
-> **Tip**: If you leave this blank, the system will try to use your email with the default prefix.
-`.trim();
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Severity Mapping
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+/** The fixed topic of in-between updates (exclude it from Backstage email). */
+export const UPDATE_TOPIC = "checkstack.update";
 
 /**
  * Maps Checkstack importance levels to Backstage severity levels.
@@ -129,9 +55,19 @@ function mapImportanceToSeverity(
   }
 }
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Backstage Strategy Implementation
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+/**
+ * The Backstage `topic` of a message: the alert's own topic for the first
+ * message and the recovery, the fixed {@link UPDATE_TOPIC} in between (so an
+ * email processor can drop updates with `excludedTopics`).
+ */
+export function topicFor({ notification }: { notification: NotificationPayload }): string {
+  if (notification.thread?.event === "update") return UPDATE_TOPIC;
+  return `checkstack.${notification.alertType ?? notification.type}`;
+}
+
+/** Strip the trailing slash of the configured backend URL. */
+const baseOf = (config: BackstageConfig): string | undefined =>
+  config.baseUrl?.replace(/\/$/, "");
 
 /**
  * Build the Backstage strategy. `egress` is a test seam: production passes
@@ -142,127 +78,139 @@ function createBackstageStrategy({
   egress = {},
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<BackstageConfig, BackstageUserConfig, undefined> {
+} = {}): NotificationStrategy<BackstageConfig, undefined, undefined, BackstageAddress> {
+  const catalogArgs = ({
+    config,
+    logger,
+  }: {
+    config: BackstageConfig;
+    logger: Parameters<typeof createWebhookFetch>[0]["logger"];
+  }) => {
+    const baseUrl = baseOf(config);
+    if (!baseUrl || !config.token) {
+      throw new Error("Backstage is not configured: enter the backend URL and token first.");
+    }
+    return {
+      baseUrl,
+      token: config.token,
+      fetchFn: createWebhookFetch({ logger, ...egress }),
+      logger,
+    };
+  };
+
   return {
     id: "backstage",
     label: "Backstage",
     description: "Send notifications to your Backstage developer portal",
     icon: "LayoutDashboard",
 
-    config: new Versioned({
-      version: 1,
-      schema: backstageConfigSchemaV1,
-    }),
+    config: backstageConfig,
 
-    userConfig: new Versioned({
-      version: 1,
-      schema: userConfigSchemaV1,
-    }),
+    // Each person's Backstage user is a proven identity (sign-in, a code sent
+    // to their inbox, or an admin-vouched mapping), never a guess.
+    contactResolution: { type: "identity" },
 
-    // A user without a saved entity ref is still reached through the
-    // email-derived ref in `send`, so the platform must not skip them.
-    contactResolution: {
-      type: "user-config",
-      field: "entityRef",
-      fallbackToEmail: true,
+    personal: {
+      address: BackstageAddressSchema,
+      describe: ({ address }) => address.entityRef,
+      contact: ({ address }) => address.entityRef,
+      parseInput: ({ input }) => parseEntityRefInput({ input }),
+      inputHint: "user:default/jane.doe",
+      login: ({ config }) => {
+        const baseUrl = baseOf(config);
+        if (!baseUrl) return;
+        const client = config.oauthClientId
+          ? {
+              type: "static" as const,
+              clientId: config.oauthClientId,
+              ...(config.oauthClientSecret ? { clientSecret: config.oauthClientSecret } : {}),
+            }
+          : config.useClientIdMetadataDocument
+            ? { type: "metadata-document" as const }
+            : undefined;
+        if (!client) return;
+        return {
+          discoveryUrl: `${baseUrl}/api/auth/.well-known/openid-configuration`,
+          client,
+          scopes: ["openid"],
+          // Backstage issues its own user token as the ID token: audience
+          // `backstage`, no nonce (verified against 1.57 in the smoke test).
+          audiences: [
+            ...(client.type === "static" ? [client.clientId] : []),
+            "backstage",
+          ],
+          nonce: "if-present",
+          toAddress: ({ claims }) => addressFromSubject({ sub: claims.sub }),
+        };
+      },
+      directory: {
+        fields: DIRECTORY_FIELDS,
+        emailField: "spec.profile.email",
+        customField: ANNOTATION_FIELD,
+        list: ({ config, cursor, fields, logger }) =>
+          listCatalogUsers({ ...catalogArgs({ config, logger }), cursor, fields }),
+        lookup: ({ config, address, fields, logger }) =>
+          lookupCatalogUser({ ...catalogArgs({ config, logger }), address, fields }),
+      },
+      legacy: {
+        fromUserConfig: ({ userConfig }) => {
+          const parsed = legacyUserConfigSchema.safeParse(userConfig);
+          const ref = parsed.success ? parsed.data.entityRef?.trim() : undefined;
+          return ref ? parseEntityRefInput({ input: ref }) : undefined;
+        },
+        guess: ({ email, config }) => {
+          const prefix = config.legacyEntityPrefix ?? "user:default/";
+          const local = email.split("@")[0]?.toLowerCase();
+          return local ? parseEntityRefInput({ input: `${prefix}${local}` }) : undefined;
+        },
+      },
     },
 
     adminInstructions,
     userInstructions,
 
-    async send({
-      contact,
-      notification,
-      strategyConfig,
-      userConfig,
-      user,
-      logger,
-    }) {
-      // Validate required admin config
-      if (!strategyConfig.baseUrl || !strategyConfig.token) {
+    async send({ contact, notification, strategyConfig, logger }) {
+      const baseUrl = baseOf(strategyConfig);
+      if (!baseUrl || !strategyConfig.token) {
         return {
           success: false,
-          error:
-            "Backstage is not configured. Please configure baseUrl and token.",
+          error: "Backstage is not configured. Please configure baseUrl and token.",
         };
       }
-
-      // Determine the entity reference
-      let entityRef = userConfig?.entityRef;
-
-      // Fallback: construct from email using default prefix
-      if (!entityRef && user.email) {
-        const prefix = strategyConfig.defaultEntityPrefix ?? "user:default/";
-        // Convert email to entity-safe format (replace @ and . with common patterns)
-        const emailPart = user.email.split("@")[0]?.toLowerCase() ?? "";
-        entityRef = `${prefix}${emailPart}`;
+      const address = parseEntityRefInput({ input: contact });
+      if (!address) {
+        return { success: false, error: `Not a Backstage user ref: ${contact}` };
       }
 
-      // Still no entity ref? Use the contact as-is (might be set by system)
-      if (!entityRef) {
-        entityRef = contact;
-      }
-
-      if (!entityRef) {
-        return {
-          success: false,
-          error: "No Backstage entity reference configured for this user.",
-        };
-      }
-
-      // Build the notification payload. Backstage's notifications plugin only
-      // accepts a single description string and a single link, so the shared
-      // plain-text rendering (body, facts, affected list, severity / source /
-      // time) becomes the description and the safe action link the `link`.
+      // Backstage's notifications plugin takes one description string and one
+      // link, so the shared plain-text rendering becomes the description.
       const rich = toRichNotification({ notification });
-      const description = buildPlainTextMessage({
-        notification,
-        includeLink: false,
-      });
-
+      const description = buildPlainTextMessage({ notification, includeLink: false });
+      const scope = notification.thread?.key;
       const payload = {
-        recipients: {
-          type: "entity" as const,
-          entityRef,
-        },
+        recipients: { type: "entity" as const, entityRef: address.entityRef },
         payload: {
           title: notification.title,
           description,
           ...(rich.link && { link: rich.link.url }),
           severity: mapImportanceToSeverity(notification.importance),
-          ...(notification.type && { topic: notification.type }),
+          topic: topicFor({ notification }),
+          // One inbox entry per thread, updated in place.
+          ...(scope ? { scope } : {}),
         },
       };
 
-      // Send to Backstage
-      const url = `${strategyConfig.baseUrl.replace(
-        /\/$/,
-        "",
-      )}/api/notifications/notifications`;
-
-      // SSRF guard: `baseUrl` is a configured arbitrary host. Reject it up front if
-      // it resolves to an internal/reserved address, and refuse redirects below so
-      // the server cannot 3xx us at an internal host past this pre-flight.
-      const validation = await validateWebhookUrl({
-        url,
-        lookupFn: egress.lookupFn,
-      });
+      const url = `${baseUrl}/api/notifications/notifications`;
+      // SSRF guard: `baseUrl` is a configured arbitrary host. Reject it up
+      // front if it resolves to an internal/reserved address; the pinned
+      // fetch below also refuses redirects.
+      const validation = await validateWebhookUrl({ url, lookupFn: egress.lookupFn });
       if (!validation.ok) {
-        logger?.warn?.(
-          `Blocked Backstage delivery to ${url}: ${validation.error}`,
-        );
+        logger?.warn?.(`Blocked Backstage delivery to ${url}: ${validation.error}`);
         return { success: false, error: validation.error };
       }
 
       try {
-        logger?.debug?.("Sending notification to Backstage", {
-          url,
-          entityRef,
-          title: notification.title,
-        });
-
-        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
-        // any 3xx, so the server cannot redirect us at an internal host.
         const webhookFetch = createWebhookFetch({ logger, ...egress });
         const response = await webhookFetch(url, {
           method: "POST",
@@ -272,55 +220,48 @@ function createBackstageStrategy({
           },
           body: JSON.stringify(payload),
         });
-
         if (!response.ok) {
-          const errorText = await response.text();
-          logger?.error?.("Backstage API error", {
-            status: response.status,
-            error: errorText,
-          });
+          const responseText = await response.text();
+          const errorText = responseText.slice(0, 500);
+          logger?.error?.("Backstage API error", { status: response.status, error: errorText });
           return {
             success: false,
             error: `Backstage API error: ${response.status} - ${errorText}`,
           };
         }
 
-        // Try to extract notification ID from response
+        // The router answers with the created notifications (an array).
         let externalId: string | undefined;
         try {
-          const result = (await response.json()) as { id?: string };
-          externalId = result.id;
+          const result: unknown = await response.json();
+          const first: unknown = Array.isArray(result) ? result[0] : result;
+          if (first && typeof first === "object" && "id" in first && typeof first.id === "string") {
+            externalId = first.id;
+          }
         } catch {
-          // Response might not be JSON, that's ok
+          // Not JSON: the notification was still accepted.
         }
-
-        logger?.info?.("Notification sent to Backstage", {
-          entityRef,
-          externalId,
-        });
 
         return {
           success: true,
           ...(externalId && { externalId }),
+          // A stored root makes the next message of the thread an `update`
+          // (topic checkstack.update); the scope does the in-place update.
+          ...(notification.thread
+            ? { threadRoot: { externalId: externalId ?? scope ?? address.entityRef } }
+            : {}),
         };
       } catch (error) {
         logger?.error?.("Failed to send notification to Backstage", {
           error: extractErrorMessage(error),
         });
-        return {
-          success: false,
-          error: extractErrorMessage(error),
-        };
+        return { success: false, error: extractErrorMessage(error) };
       }
     },
   };
 }
 
 const backstageStrategy = createBackstageStrategy();
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Plugin Definition
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -329,13 +270,9 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {},
       init: async () => {
-        // Get the notification strategy extension point
-        const extensionPoint = env.getExtensionPoint(
-          notificationStrategyExtensionPoint,
-        );
-
-        // Register the Backstage strategy with our plugin metadata
-        extensionPoint.register(backstageStrategy);
+        env
+          .getExtensionPoint(notificationStrategyExtensionPoint)
+          .register(backstageStrategy);
       },
     });
   },
@@ -346,12 +283,12 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
+export { mapImportanceToSeverity, backstageStrategy, createBackstageStrategy };
+
+/** @internal */
 export {
   backstageConfigSchemaV1,
-  userConfigSchemaV1,
-  mapImportanceToSeverity,
-  backstageStrategy,
-  createBackstageStrategy,
-};
-/** @internal */
-export type { BackstageConfig, BackstageUserConfig };
+  backstageConfigSchemaV2,
+  backstageConfig,
+  type BackstageConfig,
+} from "./config";
