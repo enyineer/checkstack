@@ -378,7 +378,7 @@ const SlosPageContent: React.FC = () => {
         open={editorOpen}
         onOpenChange={setEditorOpen}
         objective={editing}
-        systems={systems}
+        initialSystemId={systemFilter}
         onSave={() => setEditorOpen(false)}
       />
     </PageLayout>

@@ -9,6 +9,7 @@ function memoryBackend(): SecretBackend & { store: Map<string, string> } {
   const store = new Map<string, string>();
   return {
     id: "local",
+    label: "Local",
     store,
     get: async ({ name }) => store.get(name),
     set: async ({ name, value }) => {

@@ -6,7 +6,7 @@ import { z } from "zod";
  * `rotateEveryDays` is the policy (null = no policy). `rotatedAt` is
  * Checkstack's OWN record of the last rotation: it is stamped when a value is
  * created or rotated through Checkstack, and, for read-through backends
- * (Vault) whose values change outside Checkstack, when an operator marks the
+ * whose values change outside Checkstack, when an operator marks the
  * secret as rotated. It never comes from the external store.
  */
 export const MAX_ROTATE_EVERY_DAYS = 3650;

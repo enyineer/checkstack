@@ -3,9 +3,9 @@ import {
   CHECKSTACK_API_VERSION,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
+import { CreateSatelliteSchema, type SatelliteWithStatus } from "@checkstack/satellite-common";
 import type { SatelliteService } from "./service";
-import { buildSatelliteKind } from "./satellite-gitops-kinds";
+import { buildSatelliteKind, satelliteSpec } from "./satellite-gitops-kinds";
 
 const noopLogger = {
   debug: () => {},
@@ -239,5 +239,20 @@ describe("buildSatelliteKind", () => {
   it("delete is a no-op without entityId", async () => {
     await kind.delete!({ entityName: "x", context: buildContext() });
     expect(stub.deleteSatellite).not.toHaveBeenCalled();
+  });
+});
+
+describe("Satellite spec is derived from the create contract", () => {
+  it("carries the contract's region with its bounds", () => {
+    expect(Object.keys(satelliteSpec.specSchema.shape)).toEqual(["region"]);
+    expect(satelliteSpec.specSchema.safeParse({ region: "" }).success).toBe(false);
+    expect(satelliteSpec.specSchema.safeParse({ region: "x".repeat(201) }).success).toBe(false);
+    expect(satelliteSpec.specSchema.safeParse({ region: "eu-west-1" }).success).toBe(true);
+  });
+
+  it("names every contract field it leaves to the envelope or the UI", () => {
+    const carried = new Set(satelliteSpec.fields.map((entry) => entry.formKey));
+    const left = Object.keys(CreateSatelliteSchema.shape).filter((key) => !carried.has(key));
+    expect(left.toSorted()).toEqual(["name", "offlineThresholdMs", "tags"]);
   });
 });

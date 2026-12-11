@@ -7,9 +7,6 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 
-/** Enum for GitOps provider types. */
-export const providerTypeEnum = pgEnum("provider_type", ["github", "gitlab"]);
-
 /** Enum for deletion policy when descriptors disappear from git. */
 export const deletionPolicyEnum = pgEnum("deletion_policy", [
   "orphan",
@@ -26,7 +23,8 @@ export const provenanceStatusEnum = pgEnum("provenance_status", [
 /** GitOps provider configurations (GitHub, GitLab, etc.) */
 export const providers = pgTable("providers", {
   id: text("id").primaryKey(),
-  type: providerTypeEnum("type").notNull(),
+  /** Provider type id from the provider-type registry (`github`, `gitlab`, ...). */
+  type: text("type").notNull(),
   target: text("target").notNull(), // "my-org" or "my-org/my-repo"
   pathPattern: text("path_pattern").notNull(), // e.g., ".checkstack/**/*.yaml"
   /** Encrypted auth token (DynamicForm secret field). */

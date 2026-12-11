@@ -3,7 +3,8 @@ import { z } from "zod";
 export const provenanceStatusSchema = z.enum(["synced", "error", "orphaned"]);
 export type ProvenanceStatus = z.infer<typeof provenanceStatusSchema>;
 
-export const deletionPolicySchema = z.enum(["orphan", "auto"]);
+export const DELETION_POLICIES = ["orphan", "auto"] as const;
+export const deletionPolicySchema = z.enum(DELETION_POLICIES);
 export type DeletionPolicy = z.infer<typeof deletionPolicySchema>;
 
 export const provenanceSchema = z.object({

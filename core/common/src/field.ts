@@ -12,6 +12,7 @@ import {
   type DurationStorageUnit,
 } from "./duration";
 import { toJsonSchema } from "./schema-utils";
+import { MAX_RESOURCE_ID_CHARS } from "./ids";
 import type { EditorType } from "./types";
 import {
   configRegistry,
@@ -394,10 +395,13 @@ function resourceSchema(
   const hint = {
     "x-resource": { type, action, ...(multiple ? { multiple: true } : {}) },
   } satisfies ConfigMeta;
+  // Ids are bounded like every other resource id (`ResourceIdSchema`), so a
+  // contract built from the form passes `check:input-bounds`.
+  const id = () => z.string().min(1).max(MAX_RESOURCE_ID_CHARS);
   if (multiple) {
-    return withUi({ schema: z.array(z.string().min(1)), ui: rest, hints: hint });
+    return withUi({ schema: z.array(id()), ui: rest, hints: hint });
   }
-  return withUi({ schema: z.string().min(1), ui: rest, hints: hint });
+  return withUi({ schema: id(), ui: rest, hints: hint });
 }
 
 /**

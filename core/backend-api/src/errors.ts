@@ -43,3 +43,45 @@ export function orThrow<T>(
   }
   return value;
 }
+
+/** One field-scoped problem of a rejected config, as the form maps it. */
+export interface ConfigValidationIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+/**
+ * The error a handler throws when a submitted config fails its schema. The
+ * `data` payload (`{ code: "CONFIG_VALIDATION", issues }`) is what the
+ * frontend's `parseServerValidationData` / `deriveServerFieldErrors` map onto
+ * the form, so every issue shows next to its field. Symbol path segments are
+ * dropped (they cannot cross JSON).
+ *
+ * @example
+ * const result = form.schema.safeParse(input.config);
+ * if (!result.success) throw configValidationError({ what: "provider config", issues: result.error.issues });
+ */
+export function configValidationError({
+  what,
+  issues,
+}: {
+  what: string;
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): ORPCError<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: ConfigValidationIssue[] }> {
+  const mapped = issues.map((issue) => ({
+    path: issue.path.filter(
+      (segment): segment is string | number =>
+        typeof segment === "string" || typeof segment === "number",
+    ),
+    message: issue.message,
+  }));
+  const summary = mapped
+    .map((issue) =>
+      issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+    )
+    .join("; ");
+  return new ORPCError("BAD_REQUEST", {
+    message: `Invalid ${what}: ${summary}`,
+    data: { code: "CONFIG_VALIDATION", issues: mapped },
+  });
+}

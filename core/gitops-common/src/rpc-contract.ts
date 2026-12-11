@@ -4,7 +4,9 @@ import {
   PaginatedResult,
   PaginationInput,
   proc,
+  registryConfig,
 } from "@checkstack/common";
+import { gitopsProviderTypeRegistry, providerTypeInfoSchema } from "./provider-types";
 import { pluginMetadata } from "./plugin-metadata";
 import { gitopsAccess } from "./access";
 import {
@@ -149,12 +151,23 @@ export const gitopsContract = {
   // PROVIDER MANAGEMENT (admin)
   // ═══════════════════════════════════════════════════════════════════════════
 
+  /** The repository provider types this instance supports, with their config forms. */
+  listProviderTypes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the repository provider types (for example GitHub, GitLab) available on this instance, each with the JSON Schema of its config. Read it before {{tool:gitops.createProvider}} to know which fields a provider needs.",
+    },
+    userType: "authenticated",
+    access: [gitopsAccess.provider.read],
+  }).output(z.array(providerTypeInfoSchema)),
+
   /** List all configured providers. */
   listProviders: proc({
     ai: {
       effect: "read",
       description:
-        "List the configured repository sync providers (GitHub or GitLab) with their target, path pattern, sync interval, deletion policy and last sync result.",
+        "List the configured repository sync providers with their type, target, path pattern, sync interval, deletion policy and last sync result.",
     },
     userType: "authenticated",
     access: [gitopsAccess.provider.read],
@@ -162,10 +175,11 @@ export const gitopsContract = {
     z.array(
       z.object({
         id: z.string().max(255).describe("Provider id."),
-        type: z.enum(["github", "gitlab"]).describe("Repository host type."),
+        type: z.string().max(100).describe("Provider type id (for example github)."),
         target: z.string().max(500).describe("Repository, owner/name or project path."),
         pathPattern: z.string().max(1000).describe("Glob of the manifest files to sync."),
         baseUrl: z.string().max(2000).nullable().describe("API base URL for self-hosted instances."),
+        hasAuthToken: z.boolean().describe("Whether an access token is stored (it is never returned)."),
         syncInterval: z.number().int().describe("Seconds between syncs."),
         deletionPolicy: deletionPolicySchema,
         lastSyncAt: z.date().nullable(),
@@ -180,45 +194,24 @@ export const gitopsContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a repository sync provider that reconciles entities from a repository. Optionally accepts an auth token, which is stored and never returned.",
+        "Create a repository sync provider that reconciles entities from a repository. Pick the type and read its config fields with {{tool:gitops.listProviderTypes}}. An access token in the config is stored encrypted and never returned.",
+      preview: {
+        summary: "Add a {input.type} provider for {input.config.target}.",
+      },
     },
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
     .input(
       z.object({
-        type: z.enum(["github", "gitlab"]).describe("Repository host type."),
-        target: z
+        type: z
           .string()
           .min(1)
-          .max(500)
-          .describe("Repository, owner/name for GitHub or project path for GitLab."),
-        pathPattern: z
-          .string()
-          .min(1)
-          .max(1000)
-          .describe("Glob of the manifest files to sync, for example checkstack/**/*.yaml."),
-        baseUrl: z
-          .string()
-          .url()
-          .max(2000)
-          .optional()
-          .describe("API base URL; only for self-hosted GitHub Enterprise or GitLab."),
-        authToken: z
-          .string()
-          .max(4096)
-          .optional()
-          .describe("Access token for the repository. Stored encrypted, never returned."),
-        syncInterval: z
-          .number()
-          .int()
-          .min(60)
-          .max(86_400)
-          .optional()
-          .describe("Seconds between syncs (60 to 86400, default 300)."),
-        deletionPolicy: deletionPolicySchema
-          .optional()
-          .describe("What happens to entities whose file disappears: orphan keeps them, auto deletes them."),
+          .max(100)
+          .describe("Provider type id, as listed by the provider types tool (for example github)."),
+        config: registryConfig({ registry: gitopsProviderTypeRegistry, typeField: "type" }).describe(
+          "The provider's config: the fields of its type's configSchema (target, pathPattern, authToken, syncInterval in seconds, deletionPolicy, baseUrl).",
+        ),
       }),
     )
     .output(z.object({ id: z.string() })),
@@ -228,7 +221,23 @@ export const gitopsContract = {
     ai: {
       effect: "mutate",
       description:
-        "Update a repository sync provider's target, path pattern, base URL, token, interval or deletion policy. Find ids with {{tool:gitops.listProviders}}.",
+        "Replace a repository sync provider's config (target, path pattern, base URL, interval, deletion policy). Send the whole config: an omitted optional field is cleared, except authToken, which is kept when omitted. Find ids with {{tool:gitops.listProviders}} and the fields with {{tool:gitops.listProviderTypes}}.",
+      preview: {
+        summary: "Update the provider for {current.target}.",
+        current: {
+          procedure: "listProviders",
+          args: {},
+          match: { field: "id", input: "id" },
+          notFound: "No provider has this id.",
+        },
+        diff: {
+          target: "config.target",
+          pathPattern: "config.pathPattern",
+          baseUrl: "config.baseUrl",
+          syncInterval: "config.syncInterval",
+          deletionPolicy: "config.deletionPolicy",
+        },
+      },
     },
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
@@ -237,14 +246,13 @@ export const gitopsContract = {
     .input(
       z.object({
         id: ResourceIdSchema.describe("Provider id, from gitops.listProviders."),
-        data: z.object({
-          target: z.string().min(1).max(500).optional().describe("New repository."),
-          pathPattern: z.string().min(1).max(1000).optional().describe("New manifest glob."),
-          baseUrl: z.string().url().max(2000).nullable().optional().describe("New API base URL; null clears it."),
-          authToken: z.string().max(4096).nullable().optional().describe("New access token; null clears it."),
-          syncInterval: z.number().int().min(60).max(86_400).optional().describe("New seconds between syncs."),
-          deletionPolicy: deletionPolicySchema.optional(),
-        }),
+        config: registryConfig({
+          registry: gitopsProviderTypeRegistry,
+          objectIdField: "id",
+          secretsKept: true,
+        }).describe(
+          "The provider's whole config (its type cannot change). Omit authToken to keep the stored token.",
+        ),
       }),
     )
     .output(z.object({ success: z.boolean() })),

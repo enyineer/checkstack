@@ -29,6 +29,13 @@
       "when": 1796684881403,
       "tag": "0003_peaceful_starjammers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796974992300,
+      "tag": "0004_brave_mister_fear",
+      "breakpoints": true
     }
   ]
 }

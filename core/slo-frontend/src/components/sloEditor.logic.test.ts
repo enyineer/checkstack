@@ -1,152 +1,75 @@
 import { describe, expect, test } from "bun:test";
+import { sloObjectiveEditForm, sloObjectiveForm, type SloObjective } from "@checkstack/slo-common";
 import {
-  validateSloForm,
-  deriveSloFieldErrors,
-  isSloFormValid,
+  NEW_SLO_DEFAULTS,
+  sloEditorInitialValue,
+  sloEditorIsDirty,
 } from "./sloEditor.logic";
 
-const VALID = {
-  systemId: "s-1",
-  target: "99.9",
-  windowDays: "30",
-  warningPercent: "50",
-  criticalPercent: "80",
+const objective: SloObjective = {
+  id: "slo-1",
+  systemId: "sys-1",
+  healthCheckConfigurationId: null,
+  target: 99.5,
+  windowDays: 7,
+  dependencyExclusion: "self-only",
+  excludedDependencyIds: ["sys-2"],
+  excludeMaintenanceWindows: true,
+  burnRateThresholds: { warningPercent: 40, criticalPercent: 70, fastBurnMultiplier: 4 },
+  createdAt: new Date(),
+  updatedAt: new Date(),
 };
 
-describe("validateSloForm", () => {
-  test("parses a fully valid form", () => {
-    const result = validateSloForm(VALID);
-    expect(result).toEqual({
-      ok: true,
-      value: {
-        target: 99.9,
-        windowDays: 30,
-        warningPercent: 50,
-        criticalPercent: 80,
-      },
+describe("sloEditorInitialValue", () => {
+  test("a new objective starts at 99.9% over 30 days with the form defaults", () => {
+    expect(sloEditorInitialValue({})).toEqual(NEW_SLO_DEFAULTS);
+    expect(NEW_SLO_DEFAULTS).toMatchObject({
+      target: 99.9,
+      windowDays: 30,
+      dependencyExclusion: "strict",
+      excludeMaintenanceWindows: false,
     });
+    // Only the system is missing, so the form asks for exactly that.
+    const result = sloObjectiveForm.schema.safeParse(sloEditorInitialValue({}));
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["systemId"]);
   });
 
-  test("requires a selected system", () => {
-    const result = validateSloForm({ ...VALID, systemId: "" });
-    expect(result).toEqual({ ok: false, error: "Please select a system" });
+  test("pre-selects the system when given", () => {
+    const value = sloEditorInitialValue({ initialSystemId: "sys-9" });
+    expect(sloObjectiveForm.schema.safeParse(value).success).toBe(true);
   });
 
-  test("rejects a non-numeric target", () => {
-    const result = validateSloForm({ ...VALID, target: "abc" });
-    expect(result).toEqual({
-      ok: false,
-      error: "Target must be between 0 and 100",
+  test("an existing objective seeds every editable field (and stays valid)", () => {
+    const value = sloEditorInitialValue({ objective });
+    expect(value).not.toHaveProperty("systemId");
+    expect(sloObjectiveEditForm.schema.parse(value)).toEqual({
+      target: 99.5,
+      windowDays: 7,
+      dependencyExclusion: "self-only",
+      excludedDependencyIds: ["sys-2"],
+      excludeMaintenanceWindows: true,
+      burnRateThresholds: { warningPercent: 40, criticalPercent: 70, fastBurnMultiplier: 4 },
     });
-  });
-
-  test("rejects targets outside 0..100", () => {
-    expect(validateSloForm({ ...VALID, target: "-1" }).ok).toBe(false);
-    expect(validateSloForm({ ...VALID, target: "100.1" }).ok).toBe(false);
-  });
-
-  test("accepts the inclusive target bounds", () => {
-    expect(validateSloForm({ ...VALID, target: "0" }).ok).toBe(true);
-    expect(validateSloForm({ ...VALID, target: "100" }).ok).toBe(true);
-  });
-
-  test("rejects a window under one day", () => {
-    const result = validateSloForm({ ...VALID, windowDays: "0" });
-    expect(result).toEqual({
-      ok: false,
-      error: "Window must be at least 1 day",
-    });
-  });
-
-  test("rejects a non-numeric window", () => {
-    expect(validateSloForm({ ...VALID, windowDays: "" }).ok).toBe(false);
-  });
-
-  test("window is parsed as an integer (truncating)", () => {
-    const result = validateSloForm({ ...VALID, windowDays: "14.9" });
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value.windowDays).toBe(14);
-  });
-
-  test("system check precedes the target check", () => {
-    const result = validateSloForm({
-      ...VALID,
-      systemId: "",
-      target: "999",
-    });
-    expect(result).toEqual({ ok: false, error: "Please select a system" });
   });
 });
 
-describe("deriveSloFieldErrors", () => {
-  test("returns an empty map for a fully valid form", () => {
-    expect(deriveSloFieldErrors(VALID)).toEqual({});
-  });
-
-  test("reports every invalid field at once (no short-circuit)", () => {
-    const errors = deriveSloFieldErrors({
-      systemId: "",
-      target: "abc",
-      windowDays: "0",
-      warningPercent: "200",
-      criticalPercent: "-5",
-    });
-    expect(errors).toEqual({
-      systemId: "Please select a system",
-      target: "Target must be between 0 and 100",
-      windowDays: "Window must be at least 1 day",
-      warningPercent: "Warning threshold must be between 0 and 100",
-      criticalPercent: "Critical threshold must be between 0 and 100",
-    });
-  });
-
-  test("flags a missing system", () => {
-    expect(deriveSloFieldErrors({ ...VALID, systemId: "" })).toEqual({
-      systemId: "Please select a system",
-    });
-  });
-
-  test("flags an out-of-range or non-numeric target", () => {
-    expect(deriveSloFieldErrors({ ...VALID, target: "100.1" }).target).toBe(
-      "Target must be between 0 and 100",
-    );
-    expect(deriveSloFieldErrors({ ...VALID, target: "abc" }).target).toBe(
-      "Target must be between 0 and 100",
-    );
-  });
-
-  test("accepts inclusive target bounds", () => {
-    expect(deriveSloFieldErrors({ ...VALID, target: "0" }).target).toBeUndefined();
+describe("sloEditorIsDirty", () => {
+  test("ignores key order and undefined entries", () => {
     expect(
-      deriveSloFieldErrors({ ...VALID, target: "100" }).target,
-    ).toBeUndefined();
+      sloEditorIsDirty({
+        value: { windowDays: 30, target: 99.9, extra: undefined },
+        initialValue: { target: 99.9, windowDays: 30 },
+      }),
+    ).toBe(false);
   });
 
-  test("flags a sub-one-day window", () => {
-    expect(deriveSloFieldErrors({ ...VALID, windowDays: "0" }).windowDays).toBe(
-      "Window must be at least 1 day",
-    );
-    expect(deriveSloFieldErrors({ ...VALID, windowDays: "" }).windowDays).toBe(
-      "Window must be at least 1 day",
-    );
-  });
-
-  test("range-checks burn-rate thresholds to [0, 100]", () => {
+  test("sees a changed nested value", () => {
+    const initialValue = sloEditorInitialValue({ objective });
     expect(
-      deriveSloFieldErrors({ ...VALID, warningPercent: "101" }).warningPercent,
-    ).toBe("Warning threshold must be between 0 and 100");
-    expect(
-      deriveSloFieldErrors({ ...VALID, criticalPercent: "-1" }).criticalPercent,
-    ).toBe("Critical threshold must be between 0 and 100");
-    expect(
-      deriveSloFieldErrors({ ...VALID, warningPercent: "0", criticalPercent: "100" }),
-    ).toEqual({});
-  });
-});
-
-describe("isSloFormValid", () => {
-  test("true only when the error map is empty", () => {
-    expect(isSloFormValid({})).toBe(true);
-    expect(isSloFormValid({ systemId: "Please select a system" })).toBe(false);
+      sloEditorIsDirty({
+        value: { ...initialValue, burnRateThresholds: { warningPercent: 41, criticalPercent: 70, fastBurnMultiplier: 4 } },
+        initialValue,
+      }),
+    ).toBe(true);
   });
 });

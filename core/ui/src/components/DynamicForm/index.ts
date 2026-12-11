@@ -60,3 +60,4 @@ export {
   type FieldErrorMap,
   type ServerValidationData,
 } from "./validation.logic";
+export { prepareConfigSubmit, configSaveErrors } from "./configSubmit.logic";

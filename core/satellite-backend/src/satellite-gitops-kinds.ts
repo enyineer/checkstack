@@ -1,6 +1,8 @@
-import { z } from "zod";
+import type { z } from "zod";
+import { CreateSatelliteSchema } from "@checkstack/satellite-common";
 import {
   CHECKSTACK_API_VERSION,
+  toGitOpsSpec,
   type EntityKindDefinition,
   type EntityKindRegistry,
   type ReconcileContext,
@@ -21,12 +23,20 @@ interface SatelliteGitOpsKindsDeps {
 // token is never committed to YAML; operators retrieve and reset tokens via
 // the Satellites page in the UI.
 
-const satelliteSpecSchema = z.object({
-  region: z
-    .string()
-    .min(1)
-    .describe("Region or location label of the satellite, for example eu-west-1."),
+/**
+ * Derived from the create contract (`CreateSatelliteSchema`) so the kind and
+ * the Satellites editor cannot drift. `name` and `tags` come from the
+ * envelope; the offline tolerance is tuned in the UI.
+ */
+export const satelliteSpec = toGitOpsSpec({
+  form: CreateSatelliteSchema,
+  omit: ["name", "tags", "offlineThresholdMs"],
+  describe: {
+    region: "Region or location label of the satellite, for example eu-west-1.",
+  },
 });
+
+const satelliteSpecSchema = satelliteSpec.specSchema;
 
 type SatelliteSpec = z.infer<typeof satelliteSpecSchema>;
 

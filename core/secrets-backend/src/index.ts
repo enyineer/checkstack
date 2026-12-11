@@ -1,4 +1,8 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  configRegistryValidatorExtensionPoint,
+  createBackendPlugin,
+  coreServices,
+} from "@checkstack/backend-api";
 import {
   pluginMetadata,
   secretsResource,
@@ -26,6 +30,7 @@ import {
   type SecretBackend,
 } from "./secret-backend";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
+import { createBackendConfigValidator } from "./backend-config-input";
 import { createSecretResolverService } from "./resolver-service";
 import { createSecretAdminService } from "./admin-service";
 import { createInternalSecretsService } from "./internal-secrets-service";
@@ -212,6 +217,12 @@ export default createBackendPlugin({
           },
           },
         });
+
+        // The AI dry run of setBackendConfig / testBackend validates the
+        // config against the backend's own connection form.
+        env
+          .getExtensionPoint(configRegistryValidatorExtensionPoint)
+          .register(createBackendConfigValidator({ backends }));
 
         const router = createSecretsRouter({
           backends,

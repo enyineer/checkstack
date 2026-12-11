@@ -29,9 +29,18 @@ import {
   GithubIcon as Github,
   GitlabIcon,
 } from "@checkstack/ui";
-import { Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
+import { GitBranch, Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
 import { ProviderEditor } from "./ProviderEditor";
+import type { EditableProvider } from "./providerEditor.logic";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
+
+/** The host's logo for the built-in types, a generic branch for any other. */
+const ProviderTypeIcon = ({ type }: { type: string }) => {
+  const className = "w-5 h-5 text-muted-foreground shrink-0";
+  if (type === "github") return <Github className={className} />;
+  if (type === "gitlab") return <GitlabIcon className={className} />;
+  return <GitBranch className={className} />;
+};
 
 const formatInterval = (seconds: number) => {
   if (seconds < 60) return `${seconds}s`;
@@ -53,36 +62,13 @@ export const ProviderList = () => {
   );
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [editingProvider, setEditingProvider] = useState<{
-    id: string;
-    type: "github" | "gitlab";
-    target: string;
-    pathPattern: string;
-    baseUrl?: string;
-    syncInterval: number;
-    deletionPolicy: "orphan" | "auto";
-  }>();
+  const [editingProvider, setEditingProvider] = useState<EditableProvider>();
   const confirm = useConfirm();
 
   const {
     data: providers,
     isLoading,
   } = client.listProviders.useQuery({});
-
-  const createMutation = client.createProvider.useMutation({
-    toast: { ok: "Provider created successfully", fail: "Failed to create provider" },
-    onSuccess: () => {
-      setIsEditorOpen(false);
-    },
-  });
-
-  const updateMutation = client.updateProvider.useMutation({
-    toast: { ok: "Provider updated successfully", fail: "Failed to update provider" },
-    onSuccess: () => {
-      setIsEditorOpen(false);
-      setEditingProvider(undefined);
-    },
-  });
 
   const deleteMutation = client.deleteProvider.useMutation({
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
@@ -102,36 +88,6 @@ export const ProviderList = () => {
   const syncMutation = client.triggerSync.useGatedMutation({
     toast: { ok: "Sync triggered successfully", fail: "Failed to trigger sync" },
   });
-
-  const handleSave = (data: {
-    type: "github" | "gitlab";
-    target: string;
-    pathPattern: string;
-    baseUrl?: string;
-    authToken?: string | null;
-    syncInterval?: number;
-    deletionPolicy?: "orphan" | "auto";
-  }) => {
-    if (editingProvider) {
-      updateMutation.mutate({
-        id: editingProvider.id,
-        data: {
-          target: data.target,
-          pathPattern: data.pathPattern,
-          baseUrl: data.baseUrl ?? undefined,
-          authToken: data.authToken,
-          syncInterval: data.syncInterval,
-          deletionPolicy: data.deletionPolicy,
-        },
-      });
-    } else {
-      // On create, authToken is always string|undefined (Remove button not shown)
-      createMutation.mutate({
-        ...data,
-        authToken: data.authToken ?? undefined,
-      });
-    }
-  };
 
   const providerRows = (providers ?? []).map((provider) => ({
     provider,
@@ -163,15 +119,7 @@ export const ProviderList = () => {
             icon={Pencil}
             label="Edit provider"
             onClick={() => {
-              setEditingProvider({
-                id: provider.id,
-                type: provider.type,
-                target: provider.target,
-                pathPattern: provider.pathPattern,
-                baseUrl: provider.baseUrl ?? undefined,
-                syncInterval: provider.syncInterval,
-                deletionPolicy: provider.deletionPolicy,
-              });
+              setEditingProvider(provider);
               setIsEditorOpen(true);
             }}
           />
@@ -202,11 +150,7 @@ export const ProviderList = () => {
       searchValue: ({ provider }) => provider.target,
       cell: ({ provider }) => (
         <div className="flex min-w-0 items-center gap-2">
-          {provider.type === "github" ? (
-            <Github className="w-5 h-5 text-muted-foreground shrink-0" />
-          ) : (
-            <GitlabIcon className="w-5 h-5 text-muted-foreground shrink-0" />
-          )}
+          <ProviderTypeIcon type={provider.type} />
           <span className="font-semibold text-foreground truncate">
             {provider.target}
           </span>
@@ -340,11 +284,7 @@ export const ProviderList = () => {
                   <Card className="p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        {provider.type === "github" ? (
-                          <Github className="w-5 h-5 text-muted-foreground shrink-0" />
-                        ) : (
-                          <GitlabIcon className="w-5 h-5 text-muted-foreground shrink-0" />
-                        )}
+                        <ProviderTypeIcon type={provider.type} />
                         <span className="font-semibold text-foreground truncate">
                           {provider.target}
                         </span>
@@ -396,8 +336,7 @@ export const ProviderList = () => {
           setIsEditorOpen(false);
           setEditingProvider(undefined);
         }}
-        onSave={handleSave}
-        initialData={editingProvider}
+        provider={editingProvider}
       />
     </>
   );

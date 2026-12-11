@@ -1,9 +1,7 @@
 import type { SecretBackend } from "@checkstack/secrets-backend";
 import type {
   SecretMetadata,
-  SetBackendConfigInput,
-  BackendConfigDto,
-  VaultAuthMethod,
+  SecretsBackendConfigValues,
 } from "@checkstack/secrets-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -17,8 +15,7 @@ import type { VaultIndexStore } from "./index-store";
 import { VAULT_SECRET_BACKEND_ID } from "./index-store";
 import { createValueCache, type ValueCache } from "./cache";
 
-type VaultMeta = NonNullable<BackendConfigDto["vault"]>;
-type VaultConfigInput = NonNullable<SetBackendConfigInput["vault"]>;
+import { vaultConfigForm } from "./vault-config-form";
 
 /** Default read-through value cache TTL (capped lifetime for rotated values). */
 const DEFAULT_VALUE_TTL_MS = 5 * 60 * 1000;
@@ -87,7 +84,7 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         config: {
           address: config.address,
           mount: config.mount,
-          authMethod: config.authMethod as VaultAuthMethod,
+          authMethod: config.authMethod,
           role: config.role,
           authMount: config.authMount,
           namespace: config.namespace,
@@ -109,8 +106,58 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     return session;
   };
 
+  /** Sign in with a config; reports status only, never a value. */
+  const checkLogin = async (config: StoredVaultConfig) => {
+    try {
+      const draftClient = createVaultClient({
+        config: {
+          address: config.address,
+          mount: config.mount,
+          authMethod: config.authMethod,
+          role: config.role,
+          authMount: config.authMount,
+          namespace: config.namespace,
+          credential: config.credential,
+        },
+        fetchImpl,
+      });
+      await draftClient.login();
+      return { ok: true, message: "Vault authentication succeeded." };
+    } catch (error) {
+      return { ok: false, message: extractErrorMessage(error) };
+    }
+  };
+
+  /** A validated form value merged with the stored credential (kept when omitted). */
+  const mergeConfig = async ({
+    values,
+    clearSecrets = [],
+  }: {
+    values: Record<string, unknown>;
+    clearSecrets?: string[];
+  }): Promise<StoredVaultConfig> => {
+    const { schema } = vaultConfigForm;
+    const parsed = schema.parse(values);
+    const existing = await deps.configStore.load();
+    const credential = clearSecrets.includes("credential")
+      ? undefined
+      : (parsed.credential ?? existing?.credential);
+    return {
+      address: parsed.address,
+      mount: parsed.mount,
+      authMethod: parsed.authMethod,
+      role: parsed.role,
+      authMount: parsed.authMount,
+      namespace: parsed.namespace,
+      credential,
+    };
+  };
+
   return {
     id: VAULT_SECRET_BACKEND_ID,
+    label: "HashiCorp Vault",
+    description:
+      "Read-through: values live in Vault (KV v2) and are indexed here by name. Create and rotate them in Vault.",
 
     async get({ name }): Promise<string | undefined> {
       const cached = valueCache.get(name);
@@ -152,42 +199,39 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
       }
     },
 
-    async configure(input: VaultConfigInput): Promise<void> {
-      const existing = await deps.configStore.load();
-      // Omitting `credential` on update keeps the existing one.
-      const credential =
-        input.credential === undefined
-          ? existing?.credential
-          : input.credential;
-      await deps.configStore.save({
-        address: input.address,
-        mount: input.mount,
-        authMethod: input.authMethod,
-        role: input.role,
-        authMount: input.authMount,
-        namespace: input.namespace,
-        credential,
-      });
-      // Config changed → drop cached client/session/values.
-      client = undefined;
-      clientConfigKey = undefined;
-      session = undefined;
-      valueCache.clear();
-    },
+    config: {
+      form: vaultConfigForm,
 
-    async getConfigMeta(): Promise<VaultMeta | undefined> {
-      const redacted = await deps.configStore.loadRedacted();
-      if (!redacted?.address || !redacted.authMethod) return undefined;
-      const full = await deps.configStore.load();
-      return {
-        address: redacted.address,
-        mount: redacted.mount ?? "secret",
-        authMethod: redacted.authMethod,
-        role: redacted.role,
-        authMount: redacted.authMount,
-        namespace: redacted.namespace,
-        hasCredential: full?.credential !== undefined,
-      };
+      async configure({ values, clearSecrets }): Promise<void> {
+        await deps.configStore.save(await mergeConfig({ values, clearSecrets }));
+        // Config changed → drop cached client/session/values.
+        client = undefined;
+        clientConfigKey = undefined;
+        session = undefined;
+        valueCache.clear();
+      },
+
+      async load(): Promise<SecretsBackendConfigValues | undefined> {
+        const redacted = await deps.configStore.loadRedacted();
+        if (!redacted?.address || !redacted.authMethod) return undefined;
+        const full = await deps.configStore.load();
+        const values: Record<string, unknown> = {
+          address: redacted.address,
+          mount: redacted.mount ?? "secret",
+          authMethod: redacted.authMethod,
+          ...(redacted.role === undefined ? {} : { role: redacted.role }),
+          ...(redacted.authMount === undefined ? {} : { authMount: redacted.authMount }),
+          ...(redacted.namespace === undefined ? {} : { namespace: redacted.namespace }),
+        };
+        return {
+          values,
+          storedSecretFields: full?.credential === undefined ? [] : ["credential"],
+        };
+      },
+
+      async testDraft({ values }) {
+        return checkLogin(await mergeConfig({ values }));
+      },
     },
   };
 }

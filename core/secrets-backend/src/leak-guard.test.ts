@@ -28,6 +28,7 @@ function localBackend(seed: Record<string, string> = {}): SecretBackend {
   const store = new Map<string, string>(Object.entries(seed));
   return {
     id: "local",
+    label: "Local",
     get: async ({ name }) => store.get(name),
     set: async ({ name, value }) => {
       store.set(name, value);
@@ -54,6 +55,7 @@ function vaultBackend(seed: Record<string, string>): SecretBackend {
   const store = new Map<string, string>(Object.entries(seed));
   return {
     id: "vault",
+    label: "External store",
     get: async ({ name }) => store.get(name),
     list: async (): Promise<SecretMetadata[]> =>
       [...store.keys()].map((name) => ({

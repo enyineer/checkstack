@@ -216,14 +216,16 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("registryConfig markers", () => {
-  test("the four platform registries are marked on their mutate tools", () => {
+  test("the platform registries are marked on their mutate tools", () => {
     const registries = new Set(
       marked.flatMap(({ fields }) => fields.map(({ hint }) => hint.registry)),
     );
     expect([...registries].toSorted()).toEqual([
       "auth.strategies",
+      "gitops.providerType",
       "integration.providers",
       "notification.strategies",
+      "secrets.backends",
       "statuspage.widget-types",
       "telemetry.source-types",
     ]);

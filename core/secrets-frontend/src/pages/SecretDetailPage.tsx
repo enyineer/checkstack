@@ -50,11 +50,7 @@ import {
   rotationPolicyLine,
   usageFor,
 } from "../components/secrets.logic";
-
-const BACKEND_LABELS: Record<string, string> = {
-  local: "Local encrypted store",
-  vault: "HashiCorp Vault",
-};
+import { backendLabel } from "../components/secretsDisplay.logic";
 
 function Fact({
   label,
@@ -246,7 +242,7 @@ const DetailContent: React.FC = () => {
             <CardContent>
               <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Fact label="Storage backend">
-                  {BACKEND_LABELS[secret.backend] ?? secret.backend}
+                  {backendLabel({ config: backendQuery.data, backendId: secret.backend })}
                 </Fact>
                 <Fact label="Value">
                   {secret.hasValue ? "Stored (never shown)" : "No value stored"}

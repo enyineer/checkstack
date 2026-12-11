@@ -51,7 +51,7 @@ const DescriptionSchema = z.string().max(10_000);
 const MetadataSchema = z.record(z.string(), z.unknown());
 
 // Input schemas that match the service layer expectations
-const CreateSystemInputSchema = z.object({
+export const CreateSystemInputSchema = z.object({
   name: NameSchema.describe("Display name of the system. Must be unique."),
   description: DescriptionSchema.optional().describe(
     "What the system is and does.",
@@ -84,7 +84,7 @@ const UpdateSystemInputSchema = z.object({
   }),
 });
 
-const CreateGroupInputSchema = z.object({
+export const CreateGroupInputSchema = z.object({
   name: NameSchema.describe("Display name of the group. Must be unique."),
   metadata: MetadataSchema.optional().describe(
     "Free-form key/value metadata attached to the group.",

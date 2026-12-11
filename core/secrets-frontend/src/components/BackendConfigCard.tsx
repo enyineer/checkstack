@@ -1,284 +1,188 @@
-import React from "react";
-import { Plug, KeyRound } from "lucide-react";
+import React, { useState } from "react";
+import { Plug } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { SecretsApi, type BackendConfigDto } from "@checkstack/secrets-common";
 import {
-  SecretsApi,
-  type BackendConfigDto,
-  type VaultAuthMethod,
-} from "@checkstack/secrets-common";
-import {
-  StatusPill,
-  Button,
-  Input,
-  Label,
   Badge,
+  Button,
+  DynamicForm,
+  Label,
   Select,
-  SelectTrigger,
-  SelectValue,
   SelectContent,
   SelectItem,
-  useEditorForm,
+  SelectTrigger,
+  SelectValue,
+  StatusPill,
+  configSaveErrors,
+  listSecretFieldKeys,
+  prepareConfigSubmit,
+  type FieldErrorMap,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
-
-const AUTH_METHODS: { value: VaultAuthMethod; label: string }[] = [
-  { value: "token", label: "Token" },
-  { value: "approle", label: "AppRole" },
-  { value: "oidc", label: "OIDC / JWT" },
-];
-
-interface VaultForm {
-  address: string;
-  mount: string;
-  authMethod: VaultAuthMethod;
-  role: string;
-  authMount: string;
-  namespace: string;
-  credential: string;
-}
-
-function seedVaultForm(config: BackendConfigDto | undefined): VaultForm {
-  const v = config?.vault;
-  return {
-    address: v?.address ?? "",
-    mount: v?.mount ?? "secret",
-    authMethod: v?.authMethod ?? "token",
-    role: v?.role ?? "",
-    authMount: v?.authMount ?? "",
-    namespace: v?.namespace ?? "",
-    credential: "",
-  };
-}
+import { backendEditorSeed, shouldSendConfig } from "./backendConfigCard.logic";
 
 /**
- * Backend selection + Vault connection config. Lets an admin pick the
- * active secret backend and (for Vault) configure address / auth /
- * credential, then test connectivity. Rendered inside the Change storage
- * drawer; the page shows the one-line status strip. The Vault credential is
- * write-only: it is only sent on save and never returned (`hasCredential` shows whether
- * one is stored). No secret value ever appears here.
+ * Secrets storage settings: choose the active backend and, for a backend with
+ * a connection (an external secret store), edit its config. The fields come
+ * from the backend's own form (`getBackendConfig` serves it as JSON Schema),
+ * so the page, the API and the AI tools validate the same way. Credentials
+ * are write-only: blank keeps the stored one. "Test connection" checks the
+ * draft without saving it. Rendered inside the Change storage drawer.
  */
 export const BackendConfigCard: React.FC<{
-  config: BackendConfigDto | undefined;
+  /** The loaded config; the card seeds its form from it once, on mount. */
+  config: BackendConfigDto;
   onError: (message: string | null) => void;
 }> = ({ config, onError }) => {
   const client = usePluginClient(SecretsApi);
-  const setConfig = client.setBackendConfig.useMutation();
+  const setConfig = client.setBackendConfig.useMutation({
+    toast: { ok: "Storage saved" },
+  });
   const test = client.testBackend.useMutation();
 
-  // Seed once per load - `config` is a singleton settings object (no id), so
-  // the default key seeds on first load but not on background refetches while
-  // the admin is mid-edit.
-  const editor = useEditorForm({
-    data: config,
-    toForm: (c) => ({
-      active: c.activeBackend,
-      vault: seedVaultForm(c),
-    }),
-    initial: {
-      active: config?.activeBackend ?? "local",
-      vault: seedVaultForm(config),
-    },
-  });
-  const { active, vault } = editor.form;
-  const setActive = (value: string) => editor.patch({ active: value });
-  const setVault = (next: VaultForm | ((prev: VaultForm) => VaultForm)) =>
-    editor.setForm((previous) => ({
-      ...previous,
-      vault: typeof next === "function" ? next(previous.vault) : next,
-    }));
-  const [testResult, setTestResult] = React.useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
+  const [active, setActive] = useState(config.activeBackend);
+  const seed = backendEditorSeed({ config, backendId: active });
+  const [values, setValues] = useState<Record<string, unknown>>(seed.values);
+  const [dirty, setDirty] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  // Remount the form per backend so its defaults re-seed.
+  const [formKey, setFormKey] = useState(0);
 
-  const available = config?.availableBackends ?? [];
-  const vaultAvailable = available.includes("vault");
-  const isVault = active === "vault";
+  const backend = seed.backend;
+  const schema = backend?.configSchema;
+  const keepExistingSecretFields = seed.keepExistingSecretFields;
 
-  const update = <K extends keyof VaultForm>(key: K, val: VaultForm[K]) =>
-    setVault((prev) => ({ ...prev, [key]: val }));
+  const selectBackend = (next: string) => {
+    setActive(next);
+    setValues(backendEditorSeed({ config, backendId: next }).values);
+    setDirty(false);
+    setFieldErrors({});
+    setSubmitted(false);
+    setTestResult(null);
+    setFormKey((key) => key + 1);
+    onError(null);
+  };
+
+  /** The config to send, or undefined after showing why it is invalid. */
+  const draft = (): Record<string, unknown> | undefined | null => {
+    if (!schema) return undefined;
+    setSubmitted(true);
+    const prepared = prepareConfigSubmit({ schema, value: values, keepExistingSecretFields });
+    if (!prepared.ok) {
+      setFieldErrors(prepared.errors);
+      onError("Fix the highlighted fields.");
+      return null;
+    }
+    setFieldErrors({});
+    return prepared.config;
+  };
+
+  const showFailure = (error: unknown, fallback: string) => {
+    if (!schema) {
+      onError(configSaveErrors({ schema: {}, error, fallback }).message ?? fallback);
+      return;
+    }
+    const { fieldErrors: mapped, message } = configSaveErrors({ schema, error, fallback });
+    setFieldErrors(mapped);
+    onError(message ?? null);
+  };
 
   const handleSave = async () => {
     onError(null);
     setTestResult(null);
+    const send = shouldSendConfig({ backend, configured: backend?.configured ?? false, dirty });
+    const configDraft = send ? draft() : undefined;
+    if (configDraft === null) return;
     try {
       await setConfig.mutateAsync({
         activeBackend: active,
-        ...(isVault
-          ? {
-              vault: {
-                address: vault.address.trim(),
-                mount: vault.mount.trim() || "secret",
-                authMethod: vault.authMethod,
-                role: vault.role.trim() || undefined,
-                authMount: vault.authMount.trim() || undefined,
-                namespace: vault.namespace.trim() || undefined,
-                // Omit the credential when left blank to keep the stored one.
-                ...(vault.credential.length > 0
-                  ? { credential: vault.credential }
-                  : {}),
-              },
-            }
-          : {}),
+        ...(configDraft ? { config: configDraft } : {}),
       });
-      // Don't keep the entered credential in component state.
-      setVault((prev) => ({ ...prev, credential: "" }));
+      // Don't keep an entered credential in component state.
+      setValues((previous) => {
+        const next = { ...previous };
+        for (const key of listSecretFieldKeys(schema ?? {})) delete next[key];
+        return next;
+      });
+      setDirty(false);
     } catch (error) {
-      onError(extractErrorMessage(error));
+      showFailure(error, "Saving the storage settings failed.");
     }
   };
 
   const handleTest = async () => {
     onError(null);
+    // A configurable backend tests the form as it is (a dry run, not saved).
+    const configDraft = draft();
+    if (configDraft === null) return;
     try {
-      const result = await test.mutateAsync({ backend: active });
+      const result = await test.mutateAsync({
+        backend: active,
+        ...(configDraft ? { config: configDraft } : {}),
+      });
       setTestResult(result);
     } catch (error) {
-      setTestResult({ ok: false, message: extractErrorMessage(error) });
+      setTestResult(null);
+      showFailure(error, "The connection test failed.");
     }
   };
 
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex items-center gap-3">
-        <Label htmlFor="active-backend">Active backend</Label>
-        <Select value={active} onValueChange={setActive}>
-          <SelectTrigger id="active-backend" className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {available.map((id) => (
-              <SelectItem key={id} value={id}>
-                {id}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {config?.vault?.hasCredential && (
-          <Badge variant="secondary">credential set</Badge>
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <Label htmlFor="active-backend">Active backend</Label>
+          <Select value={active} onValueChange={selectBackend}>
+            <SelectTrigger id="active-backend" className="w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {config.backends.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {keepExistingSecretFields.length > 0 && (
+            <Badge variant="secondary">credential stored</Badge>
+          )}
+        </div>
+        {backend?.description && (
+          <p className="text-xs text-muted-foreground">{backend.description}</p>
         )}
       </div>
 
-      {isVault && !vaultAvailable && (
-        <p className="text-xs text-destructive">
-          The Vault backend plugin is not installed.
-        </p>
-      )}
-
-      {isVault && vaultAvailable && (
-        <div className="space-y-3 rounded-md border border-border bg-inset p-4">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <KeyRound className="h-3.5 w-3.5" aria-hidden />
-            Vault connection
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="vault-address">Vault address</Label>
-              <Input
-                id="vault-address"
-                placeholder="https://vault.example.com:8200"
-                value={vault.address}
-                onChange={(e) => update("address", e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="vault-mount">KV v2 mount</Label>
-              <Input
-                id="vault-mount"
-                placeholder="secret"
-                value={vault.mount}
-                onChange={(e) => update("mount", e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="vault-auth">Auth method</Label>
-              <Select
-                value={vault.authMethod}
-                onValueChange={(v) =>
-                  update("authMethod", v as VaultAuthMethod)
-                }
-              >
-                <SelectTrigger id="vault-auth">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {AUTH_METHODS.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {vault.authMethod !== "token" && (
-              <div className="space-y-1">
-                <Label htmlFor="vault-role">
-                  {vault.authMethod === "approle" ? "Role ID" : "Role"}
-                </Label>
-                <Input
-                  id="vault-role"
-                  value={vault.role}
-                  onChange={(e) => update("role", e.target.value)}
-                />
-              </div>
-            )}
-            {vault.authMethod !== "token" && (
-              <div className="space-y-1">
-                <Label htmlFor="vault-auth-mount">Auth mount (optional)</Label>
-                <Input
-                  id="vault-auth-mount"
-                  placeholder={
-                    vault.authMethod === "approle" ? "approle" : "jwt"
-                  }
-                  value={vault.authMount}
-                  onChange={(e) => update("authMount", e.target.value)}
-                />
-              </div>
-            )}
-            <div className="space-y-1">
-              <Label htmlFor="vault-namespace">Namespace (optional)</Label>
-              <Input
-                id="vault-namespace"
-                value={vault.namespace}
-                onChange={(e) => update("namespace", e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="vault-credential">
-                {vault.authMethod === "token"
-                  ? "Token"
-                  : vault.authMethod === "approle"
-                    ? "Secret ID"
-                    : "JWT"}
-              </Label>
-              <Input
-                id="vault-credential"
-                type="password"
-                placeholder={
-                  config?.vault?.hasCredential ? "•••••• (unchanged)" : ""
-                }
-                value={vault.credential}
-                onChange={(e) => update("credential", e.target.value)}
-                autoComplete="new-password"
-              />
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            The auth credential is write-only: it is stored encrypted and
-            never displayed or returned. Leave it blank to keep the current
-            one.
-          </p>
+      {schema && (
+        <div id="field-backend-connection" className="rounded-md border border-border bg-surface-inset p-3">
+          <DynamicForm
+            key={`${active}-${formKey}`}
+            schema={schema}
+            value={values}
+            onChange={(next) => {
+              setValues(next);
+              setDirty(true);
+              setTestResult(null);
+              // After a failed attempt, keep the inline errors in step with the edits.
+              if (submitted) {
+                const prepared = prepareConfigSubmit({
+                  schema,
+                  value: next,
+                  keepExistingSecretFields,
+                });
+                setFieldErrors(prepared.ok ? {} : prepared.errors);
+              }
+            }}
+            showInlineErrors
+            fieldErrors={fieldErrors}
+            keepExistingSecretFields={keepExistingSecretFields}
+          />
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          onClick={handleSave}
-          disabled={setConfig.isPending}
-        >
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" onClick={handleSave} disabled={setConfig.isPending}>
           <Plug className="h-4 w-4" />
           {setConfig.isPending ? "Saving…" : "Save backend"}
         </Button>
@@ -292,14 +196,12 @@ export const BackendConfigCard: React.FC<{
           {test.isPending ? "Testing…" : "Test connection"}
         </Button>
         {testResult && (
-          <StatusPill status={testResult.ok ? "up" : "down"}>
-            {testResult.message}
-          </StatusPill>
+          <StatusPill status={testResult.ok ? "up" : "down"}>{testResult.message}</StatusPill>
         )}
       </div>
 
       <p className="text-xs text-muted-foreground">
-        {config?.writable === false ? (
+        {backend?.writable === false ? (
           <>
             This backend is read-through: secret values are managed in the
             external store and only their names are indexed here. Reference a secret with{" "}

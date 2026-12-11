@@ -38,6 +38,8 @@ export function toSecretMetadata(row: SecretRow): SecretMetadata {
 export function createLocalSecretBackend({ db }: { db: Db }): SecretBackend {
   return {
     id: LOCAL_SECRET_BACKEND_ID,
+    label: "Local encrypted store",
+    description: "Secret values are encrypted with the platform master key and kept in the Checkstack database.",
 
     async get({ name }) {
       const rows = await db

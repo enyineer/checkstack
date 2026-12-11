@@ -2,6 +2,7 @@ import { describe, it, expect } from "bun:test";
 import type { SecretMetadata } from "@checkstack/secrets-common";
 import { createVaultBackend } from "./vault-backend";
 import { createVaultFake } from "./vault-fake";
+import { vaultConfigForm } from "./vault-config-form";
 import type { VaultIndexStore, SecretIndexRow } from "./index-store";
 import { toSecretMetadata } from "./index-store";
 import type { VaultConfigStore, StoredVaultConfig } from "./vault-config-store";
@@ -205,8 +206,8 @@ describe("VaultBackend.test", () => {
   });
 });
 
-describe("VaultBackend.configure / getConfigMeta", () => {
-  it("persists config, keeps the credential write-only, and reports hasCredential", async () => {
+describe("VaultBackend config (form, configure, load, testDraft)", () => {
+  it("persists config, keeps the credential write-only, and reports it as stored", async () => {
     const store = fakeConfigStore(undefined);
     const backend = createVaultBackend({
       indexStore: fakeIndexStore([]),
@@ -214,29 +215,27 @@ describe("VaultBackend.configure / getConfigMeta", () => {
       fetchImpl: createVaultFake({ address: ADDRESS }).fetchImpl,
     });
 
-    await backend.configure!({
-      address: ADDRESS,
-      mount: "secret",
-      authMethod: "approle",
-      role: "role-1",
-      credential: "secret-1",
+    await backend.config!.configure({
+      values: {
+        address: ADDRESS,
+        mount: "secret",
+        authMethod: "approle",
+        role: "role-1",
+        credential: "secret-1",
+      },
+      clearSecrets: [],
     });
 
-    const meta = await backend.getConfigMeta!();
-    expect(meta).toEqual({
-      address: ADDRESS,
-      mount: "secret",
-      authMethod: "approle",
-      role: "role-1",
-      authMount: undefined,
-      namespace: undefined,
-      hasCredential: true,
+    const loaded = await backend.config!.load();
+    expect(loaded).toEqual({
+      values: { address: ADDRESS, mount: "secret", authMethod: "approle", role: "role-1" },
+      storedSecretFields: ["credential"],
     });
-    // The metadata must never carry the credential.
-    expect(JSON.stringify(meta)).not.toContain("secret-1");
+    // The loaded config must never carry the credential.
+    expect(JSON.stringify(loaded)).not.toContain("secret-1");
   });
 
-  it("keeps the existing credential when omitted on update", async () => {
+  it("keeps the existing credential when omitted and clears it on request", async () => {
     const store = fakeConfigStore({
       address: ADDRESS,
       mount: "secret",
@@ -248,14 +247,66 @@ describe("VaultBackend.configure / getConfigMeta", () => {
       configStore: store,
       fetchImpl: createVaultFake({ address: ADDRESS }).fetchImpl,
     });
-    await backend.configure!({
-      address: ADDRESS,
-      mount: "kv",
-      authMethod: "token",
-      // no credential -> keep existing
+    await backend.config!.configure({
+      values: { address: ADDRESS, mount: "kv", authMethod: "token" },
+      clearSecrets: [],
     });
-    const stored = await store.load();
-    expect(stored?.credential).toBe("s.keep-me");
-    expect(stored?.mount).toBe("kv");
+    expect((await store.load())?.credential).toBe("s.keep-me");
+    expect((await store.load())?.mount).toBe("kv");
+
+    await backend.config!.configure({
+      values: { address: ADDRESS, mount: "kv", authMethod: "token" },
+      clearSecrets: ["credential"],
+    });
+    expect((await store.load())?.credential).toBeUndefined();
+    expect((await backend.config!.load())?.storedSecretFields).toEqual([]);
+  });
+
+  it("tests a draft without saving it, using the stored credential when omitted", async () => {
+    const store = fakeConfigStore({
+      address: ADDRESS,
+      mount: "secret",
+      authMethod: "token",
+      credential: "s.real-token",
+    });
+    const backend = createVaultBackend({
+      indexStore: fakeIndexStore([]),
+      configStore: store,
+      fetchImpl: createVaultFake({ address: ADDRESS, validToken: "s.real-token" }).fetchImpl,
+    });
+    const kept = await backend.config!.testDraft!({
+      values: { address: ADDRESS, mount: "other", authMethod: "token" },
+    });
+    expect(kept.ok).toBe(true);
+    const wrong = await backend.config!.testDraft!({
+      values: { address: ADDRESS, authMethod: "token", credential: "s.wrong" },
+    });
+    expect(wrong.ok).toBe(false);
+    expect((await store.load())?.mount).toBe("secret");
+  });
+});
+
+describe("vaultConfigForm", () => {
+  it("labels every field, hides the role for token auth and keeps the credential secret", () => {
+    const json = vaultConfigForm.toJsonSchema() as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    for (const [key, property] of Object.entries(json.properties)) {
+      expect({ key, title: typeof property.title }).toEqual({ key, title: "string" });
+    }
+    expect(json.properties.credential?.["x-secret"]).toBe(true);
+    expect(json.properties.role?.["x-hidden-when"]).toEqual({ authMethod: ["token"] });
+    expect(json.properties.authMethod?.["x-enum-labels"]).toBeDefined();
+  });
+
+  it("accepts a valid draft and reports every issue of an invalid one", () => {
+    expect(
+      vaultConfigForm.schema.safeParse({ address: ADDRESS, authMethod: "token" }).success,
+    ).toBe(true);
+    const invalid = vaultConfigForm.schema.safeParse({ address: "nope", authMethod: "kerberos" });
+    expect(invalid.error?.issues.map((issue) => issue.path.join(".")).toSorted()).toEqual([
+      "address",
+      "authMethod",
+    ]);
   });
 });

@@ -14,10 +14,6 @@ export {
   SloAchievementSchema,
   SloAttributionEntrySchema,
   SloStatusSchema,
-  CreateSloObjectiveInputSchema,
-  UpdateSloObjectiveInputSchema,
-  SloWindowDaysSchema,
-  SLO_MAX_WINDOW_DAYS,
   type DependencyExclusionMode,
   type AttributionType,
   type DowntimeSource,
@@ -30,9 +26,21 @@ export {
   type SloAchievement,
   type SloAttributionEntry,
   type SloStatus,
+} from "./schemas";
+export {
+  sloObjectiveForm,
+  sloObjectiveEditForm,
+  sloObjectiveFormSchema,
+  sloObjectiveSummary,
+  SLO_SUMMARY_TEMPLATE,
+  CreateSloObjectiveInputSchema,
+  UpdateSloObjectiveInputSchema,
+  SloWindowDaysSchema,
+  SLO_MAX_WINDOW_DAYS,
+  type SloObjectiveFormValue,
   type CreateSloObjectiveInput,
   type UpdateSloObjectiveInput,
-} from "./schemas";
+} from "./form";
 export * from "./plugin-metadata";
 export { sloRoutes } from "./routes";
 export {
