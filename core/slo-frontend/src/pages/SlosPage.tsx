@@ -78,7 +78,7 @@ const SlosPageContent: React.FC = () => {
     anyRule: [sloAccess.slo.read, sloAccess.slo.manage],
   });
 
-  const objectivesQuery = sloClient.listObjectives.useQuery({});
+  const objectivesQuery = sloClient.listObjectives.useGatedQuery({});
   const systemsQuery = catalogClient.listSystems.useQuery({});
   const objectives = useMemo(
     () => objectivesQuery.data?.objectives ?? [],

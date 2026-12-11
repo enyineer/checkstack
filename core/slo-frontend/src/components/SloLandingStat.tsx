@@ -10,7 +10,7 @@ import { countBreaching } from "../pages/sloIndex.logic";
  */
 export const SloLandingStat: React.FC = () => {
   const client = usePluginClient(SloApi);
-  const { data } = client.listObjectives.useQuery({});
+  const { data } = client.listObjectives.useGatedQuery({});
   if (!data) return <></>;
   const breaching = countBreaching({ objectives: data.objectives });
   return (

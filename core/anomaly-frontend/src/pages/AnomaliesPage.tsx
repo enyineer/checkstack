@@ -50,14 +50,14 @@ const AnomaliesPageContent: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  const countsQuery = anomalyClient.getAnomalyCounts.useQuery(
+  const countsQuery = anomalyClient.getAnomalyCounts.useGatedQuery(
     systemId ? { systemIds: [systemId] } : {},
   );
   // Rules are listed per health check the caller may read; the gate keeps a
   // caller with no health-check access from firing a guaranteed 403.
   const rulesQuery = anomalyClient.listAnomalyRules.useGatedQuery({});
   const systemsQuery = catalogClient.listSystems.useQuery({});
-  const environmentsQuery = catalogClient.listEnvironments.useQuery({});
+  const environmentsQuery = catalogClient.listEnvironments.useGatedQuery({});
   const checksQuery = healthCheckClient.getConfigurations.useGatedQuery({});
 
   const systemNames = useMemo(

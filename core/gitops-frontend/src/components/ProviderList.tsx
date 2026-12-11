@@ -68,7 +68,7 @@ export const ProviderList = () => {
   const {
     data: providers,
     isLoading,
-  } = client.listProviders.useQuery({});
+  } = client.listProviders.useGatedQuery({});
 
   const deleteMutation = client.deleteProvider.useMutation({
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },

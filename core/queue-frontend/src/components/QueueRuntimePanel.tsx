@@ -79,7 +79,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const jobsQuery = queueClient.listJobs.useQuery(
+  const jobsQuery = queueClient.listJobs.useGatedQuery(
     { state, offset, limit: PAGE_SIZE },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
@@ -377,7 +377,7 @@ export const QueueRuntimePanel = () => {
     isLoading,
     error,
     refetch,
-  } = queueClient.getStats.useQuery(undefined, {
+  } = queueClient.getStats.useGatedQuery(undefined, {
     refetchInterval: REFRESH_INTERVAL_MS,
   });
   const [activeSubTab, setActiveSubTab] = useState<JobStateDto>("pending");

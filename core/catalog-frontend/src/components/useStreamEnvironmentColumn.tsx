@@ -23,7 +23,7 @@ export function useStreamEnvironmentColumn<TStream>({
   getEnvironmentId: (stream: TStream) => string | null | undefined;
 }): DataTableColumn<TStream> {
   const client = usePluginClient(CatalogApi);
-  const { data } = client.listEnvironments.useQuery({});
+  const { data } = client.listEnvironments.useGatedQuery({});
   return useMemo(() => {
     const environments = data ?? [];
     return {

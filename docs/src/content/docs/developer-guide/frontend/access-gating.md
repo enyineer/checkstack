@@ -98,6 +98,19 @@ const update = client.updateAutomation.useGatedMutation({
 same `input` and keeps the query disabled until the caller is authorized (no
 guaranteed-403 fetch).
 
+Read a global-only procedure (`instanceAccess: { by: "global" }`, or a rule
+with no instance scoping) with `useGatedQuery`, or gate a plain `useQuery`
+with your own `enabled`. A plain `useQuery` on it fires a 403 for every caller
+without the global rule, such as a team member whose access comes from team
+grants. `scripts/gated-query-usage.test.ts` fails on such a call:
+
+```tsx
+// Fires a 403 for a team member without anomaly.anomaly_feed.read:
+const { data } = client.getAnomalies.useQuery({ state: "anomaly" });
+// Never fires a denied call; `allowed` says whether it may:
+const { data, allowed } = client.getAnomalies.useGatedQuery({ state: "anomaly" });
+```
+
 ## Derive a standalone gate: `useProcedureAccess`
 
 When the gate is not one-to-one with a mutation you own (a page-level decision, a
@@ -116,7 +129,7 @@ dispatches to the right check automatically: `global` -> the global rule;
 `id` -> a per-instance grant on the resolved id; `create` -> create
 capability (incl. global-or-team manage on a `create.parent`); `type` ->
 global-or-any-team-grant of the type; `parent` -> the parent grant;
-`listFilter`/`record`/`bulk` -> open (the server filters); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` stays disabled for a caller the server would answer with FORBIDDEN instead of rendering an error state. Because the
+`record`/`bulk` -> open (the server filters); a `listFilter` call -> the own rule held globally OR any team grant of the type (the server filters the rows, but a caller with neither gets a categorical 403, so the call gate is record-scoped: `resolveCallGate`); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` stays disabled for a caller the server would answer with FORBIDDEN instead of rendering an error state. Because the
 mode is derived, a call site can no longer gate on the wrong thing.
 
 ## Coarse surface gate: `useSurfaceAccess`

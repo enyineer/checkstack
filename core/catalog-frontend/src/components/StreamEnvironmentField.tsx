@@ -40,7 +40,7 @@ export const StreamEnvironmentField: React.FC<StreamEnvironmentFieldProps> = ({
   id = "stream-environment",
 }) => {
   const client = usePluginClient(CatalogApi);
-  const { data } = client.listEnvironments.useQuery({});
+  const { data } = client.listEnvironments.useGatedQuery({});
   const choices = useMemo(
     () =>
       buildEnvironmentChoices({ environments: data ?? [], currentId: value }),

@@ -24,7 +24,7 @@ export const WallLinkEnvironmentPicker: React.FC<
   WallLinkEnvironmentPickerProps
 > = ({ value, onChange, labelledBy }) => {
   const client = usePluginClient(CatalogApi);
-  const { data } = client.listEnvironments.useQuery({});
+  const { data } = client.listEnvironments.useGatedQuery({});
   const environments = useMemo(
     () => (data ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
     [data],

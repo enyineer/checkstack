@@ -7,6 +7,7 @@ import {
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
   planUsableGate,
+  resolveCallGate,
   resolveProcedureGate,
   type AccessRule,
   type Gate,
@@ -222,7 +223,8 @@ export class AuthAccessApi implements AccessApi {
     // The gate the backend will actually enforce, derived (not hand-picked)
     // from the procedure's contract metadata. Pure + synchronous, so it never
     // affects the hook count below.
-    const gate = resolveProcedureGate({ procedure, input });
+    // The CALL gate: a `listFilter` list throws without a readable object.
+    const gate = resolveCallGate({ procedure, input });
 
     // Every hook is called UNCONDITIONALLY (stable hook count across renders); each team-derived query is gated to its own mode
     // via `enabled`, so exactly the relevant one fetches - and only when the

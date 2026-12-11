@@ -69,6 +69,16 @@ export const triagePlugin = createFrontendPlugin({
           default: m.HomeTriagePage,
         })),
     }),
+    // Open problems for a caller without the triage rule (team-scoped
+    // access): the queue above, which embeds the same list, is hidden from them.
+    ext.slot(HomeSectionSlot, {
+      id: "home-open-problems",
+      metadata: { id: "open-problems", order: 1 },
+      load: () =>
+        import("./components/HomeOpenProblems").then((m) => ({
+          default: m.HomeOpenProblemsSection,
+        })),
+    }),
     // Headless: moves this browser's old Home choices to the server once.
     ext.headless({
       id: "shell.home-preferences-sync",

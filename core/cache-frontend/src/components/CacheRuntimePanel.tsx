@@ -65,7 +65,7 @@ const SUB_TABS = [
  */
 export const CacheRuntimePanel = () => {
   const cacheClient = usePluginClient(CacheApi);
-  const { data, isLoading, error } = cacheClient.getRuntimeStats.useQuery(
+  const { data, isLoading, error } = cacheClient.getRuntimeStats.useGatedQuery(
     undefined,
     { refetchInterval: REFRESH_INTERVAL_MS },
   );

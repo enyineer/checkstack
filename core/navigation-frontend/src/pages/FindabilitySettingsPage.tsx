@@ -49,7 +49,7 @@ function CollectionSection(): React.ReactElement {
   const client = usePluginClient(NavigationApi);
   // `gcTime: 0`: the form seeds from this query once, so a reopened page
   // never starts from a pre-save cache entry.
-  const settings = client.getFindabilitySettings.useQuery({}, { gcTime: 0 });
+  const settings = client.getFindabilitySettings.useGatedQuery({}, { gcTime: 0 });
   const update = client.setFindabilitySettings.useMutation({
     toast: { ok: "Findability settings saved", fail: "Could not save the settings" },
   });
@@ -117,7 +117,7 @@ const WINDOW_OPTIONS = REPORT_WINDOWS.map((value) => ({
 function ReportSection(): React.ReactElement {
   const client = usePluginClient(NavigationApi);
   const [reportWindow, setReportWindow] = useState<ReportWindow>("30");
-  const report = client.getFindabilityReport.useQuery({ days: Number(reportWindow) });
+  const report = client.getFindabilityReport.useGatedQuery({ days: Number(reportWindow) });
 
   return (
     <SettingsSection

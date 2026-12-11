@@ -226,7 +226,7 @@ const HealthCheckIDEPageContent = () => {
       { systemId: systemIdFromUrl ?? "" },
       { enabled: !!systemIdFromUrl },
     );
-  const { data: allEnvironments = [] } = catalogClient.listEnvironments.useQuery(
+  const { data: allEnvironments = [] } = catalogClient.listEnvironments.useGatedQuery(
     {},
     { enabled: !systemIdFromUrl },
   );

@@ -49,6 +49,7 @@ export function wireIncidentProblems({
   });
   const mute = problems.registerMuteSource({
     id: "suppression",
+    noun: "incident",
     linkType: incidentProblemLink,
     mutedFor: async ({ systemId }) => {
       // Incident suppression is per system: problems without a system (a

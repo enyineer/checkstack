@@ -46,6 +46,20 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
     expect(notified).toEqual(["opened:sat-1", "recovered:sat-1"]);
   });
 
+  it("stores a markdown summary as plain text, like the real service", async () => {
+    const sim = createInMemoryProblems(fixtureSatelliteKind);
+    await sim.handle.report({
+      key: { satelliteId: "sat-1" },
+      severity: "error",
+      title: "Satellite offline",
+      summary: "**eu-west** stopped sending `heartbeat` messages",
+      evidence: { lastSeenAt: "x" },
+      condition: "bad",
+      observedAt: sim.date(),
+    });
+    expect(sim.problems()[0]!.summary).toBe("eu-west stopped sending heartbeat messages");
+  });
+
   it("failing again inside the recovery time continues silently", async () => {
     const sim = createInMemoryProblems(fixtureSatelliteKind);
     const base = {

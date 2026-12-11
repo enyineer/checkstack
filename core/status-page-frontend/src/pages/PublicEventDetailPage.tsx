@@ -115,7 +115,7 @@ export const PublicIncidentDetailView: React.FC<{
   buildDetailHref?: BuildDetailHref;
 }> = ({ slug, id, backHref, buildDetailHref }) => {
   const client = usePluginClient(StatusPageApi);
-  const { data, isLoading } = client.getPublishedIncident.useQuery({ slug, id });
+  const { data, isLoading } = client.getPublishedIncident.useGatedQuery({ slug, id });
   // Same page scope as the status page itself: a `#` reference in this
   // incident's description or updates links only to another item the SAME page
   // publishes.
@@ -187,7 +187,7 @@ export const PublicMaintenanceDetailView: React.FC<{
   buildDetailHref?: BuildDetailHref;
 }> = ({ slug, id, backHref, buildDetailHref }) => {
   const client = usePluginClient(StatusPageApi);
-  const { data, isLoading } = client.getPublishedMaintenance.useQuery({
+  const { data, isLoading } = client.getPublishedMaintenance.useGatedQuery({
     slug,
     id,
   });

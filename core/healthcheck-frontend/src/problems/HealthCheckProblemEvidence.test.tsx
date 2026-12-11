@@ -12,7 +12,8 @@ describe("healthCheckProblemEvidence", () => {
       evidence: {"checkName": "Login page", "systemName": "Payments API", "environmentName": "prod", "status": "unhealthy", "runStatus": "unhealthy", "runAt": "2026-03-01T12:00:00.000Z", "latencyMs": 231.6, "sourceLabel": "Local", "failure": "statusCode equals 200, got 503", "collectors": [{"id": "c1", "collectorId": "http.request", "ok": false, "error": null, "failedAssertions": ["statusCode equals 200, got 503"]}]},
     });
     expect(empty).toBe(false);
-    expect(text).toContain("When it opened");
+    // The problem page heads each column; the renderer must not repeat it.
+    expect(text).not.toContain("When it opened");
     expect(text).toContain("Login page");
     expect(text).toContain("232 ms");
     expect(text).toContain("Local");

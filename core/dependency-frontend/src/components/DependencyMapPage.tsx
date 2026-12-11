@@ -119,7 +119,7 @@ function DependencyMapContent() {
     data: depsData,
     isLoading: depsLoading,
     refetch: refetchDeps,
-  } = depClient.listDependencies.useQuery();
+  } = depClient.listDependencies.useGatedQuery();
 
   // Saved layout positions are per user, so only signed-in users have any. A
   // guest (Anonymous role holding "View dependencies") gets the automatic

@@ -268,13 +268,13 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   // Fetch only active anomalies — exclude recovered ones.
   // Two queries with React Query deduplication: confirmed anomalies + suspicious.
   const { data: confirmedAnomalies = [], isLoading: loadingConfirmed } =
-    anomalyClient.getAnomalies.useQuery(
+    anomalyClient.getAnomalies.useGatedQuery(
       { systemId: system.id, state: "anomaly", limit: 10 },
       { staleTime: 30_000 },
     );
 
   const { data: suspiciousAnomalies = [], isLoading: loadingSuspicious } =
-    anomalyClient.getAnomalies.useQuery(
+    anomalyClient.getAnomalies.useGatedQuery(
       { systemId: system.id, state: "suspicious", limit: 10 },
       { staleTime: 30_000 },
     );

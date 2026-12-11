@@ -25,7 +25,7 @@ const GatedCard: React.FC<{
   extension: CardExtension;
   context: SystemOverviewCardContext;
 }> = ({ rule, extension, context }) => {
-  const { allowed, loading } = useHubReadAccess({ rule });
+  const { allowed, loading } = useHubReadAccess({ rule, systemId: context.system.id });
   const { onLoadingChange } = context;
   useEffect(() => {
     if (!loading && !allowed) onLoadingChange(extension.id, false);

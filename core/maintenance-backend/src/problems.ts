@@ -22,6 +22,7 @@ export function wireMaintenanceProblems({
 }): ProblemMuteHandle {
   return problems.registerMuteSource({
     id: "window",
+    noun: "maintenance window",
     mutedFor: async ({ systemId }) => {
       // Maintenance is per system: problems without a system are never muted by it.
       if (!systemId) return null;

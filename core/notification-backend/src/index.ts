@@ -194,6 +194,8 @@ import { notificationTourContribution } from "@checkstack/notification-common";
 // Plugin Definition
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+import { publicBaseUrl } from "./public-base-url";
+
 const getBaseUrl = (): string | undefined => process.env.BASE_URL;
 
 export default createBackendPlugin({
@@ -300,8 +302,9 @@ export default createBackendPlugin({
         const dispatchHookSinkRef: { current?: DispatchAttemptHookSink } = {};
 
         const db = database;
-        const baseUrl =
-          process.env.VITE_API_BASE_URL ?? "http://localhost:3000";
+        // The public origin (BASE_URL): OAuth returns, the channel sign-in
+        // callback and client metadata are reached by browsers and providers.
+        const baseUrl = publicBaseUrl({ env: process.env });
 
         // Create strategy service for config management (shared with afterPluginsReady)
         const strategyService = createStrategyService({

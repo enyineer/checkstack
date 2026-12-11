@@ -23,7 +23,7 @@ export const SignedInWall: React.FC = () => {
   const now = useNow({ intervalMs: 10_000 });
 
   const client = usePluginClient(TriageApi);
-  const query = client.getWall.useQuery(
+  const query = client.getWall.useGatedQuery(
     { scope: requested, environmentId: scope.environmentId },
     {
       refetchInterval: refreshMs,

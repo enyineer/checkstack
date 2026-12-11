@@ -1,20 +1,4 @@
 import type { HealthCheckProblemEvidence } from "@checkstack/healthcheck-common";
-import type { ProblemEvidenceMoment } from "@checkstack/problems-common";
-
-/** Heading of one evidence column on the problem page ("then vs now"). */
-export function evidenceHeading({ moment }: { moment: ProblemEvidenceMoment }): string {
-  switch (moment) {
-    case "open": {
-      return "When it opened";
-    }
-    case "close": {
-      return "When it recovered";
-    }
-    default: {
-      return "Latest run";
-    }
-  }
-}
 
 /** One collector row: the transport error first, then failed assertions. */
 export interface EvidenceCollectorRow {

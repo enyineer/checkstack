@@ -16,6 +16,7 @@ import {
   type ProblemKindInfo,
   type ProblemLinkType,
   type ProblemPage,
+  plainProblemSummary,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import { resolveGateFacts } from "./facts";
@@ -26,7 +27,7 @@ import type {
   ProblemLinkTypeRegistration,
   ProblemMuteHandle,
 } from "./extension-point";
-import type { MuteRef } from "./lifecycle";
+import { muteLabel, type MuteRef } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 import {
   problemHref,
@@ -101,7 +102,8 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     for (const { muteKind, source } of registry.muteSources()) {
       const found = await source.mutedFor(args);
       if (!found) continue;
-      const mute = { kind: muteKind, id: found.id };
+      const label = muteLabel({ noun: source.noun, label: found.label });
+      const mute = { kind: muteKind, id: found.id, ...(label ? { label } : {}) };
       return {
         mute,
         link: source.linkType
@@ -244,7 +246,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               condition: input.condition,
               severity: input.severity,
               title: input.title,
-              summary: input.summary ?? null,
+              summary: plainProblemSummary({ summary: input.summary }),
               evidence,
               observedAt: input.observedAt,
               recoveryMs: clampRecoveryMs({

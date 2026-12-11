@@ -1,22 +1,13 @@
 import React, { useEffect, useMemo } from "react";
 import { Link } from "react-router";
-import {
-  accessApiRef,
-  useApi,
-  usePluginClient,
-  type SlotContext,
-} from "@checkstack/frontend-api";
+import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { SystemOverviewCardsSlot } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
   healthcheckRoutes,
 } from "@checkstack/healthcheck-common";
-import {
-  MaintenanceApi,
-  maintenanceAccess,
-  maintenanceResourceTypes,
-} from "@checkstack/maintenance-common";
+import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   HeartbeatAxis,
   HeartbeatStrip,
@@ -65,13 +56,6 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
 }) => {
   const client = usePluginClient(HealthCheckApi);
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const accessApi = useApi(accessApiRef);
-  // Team-aware: maintenance windows are team-scopable, so a team grant opens
-  // the hatch just like the global read rule.
-  const { allowed: maintenanceReadable } = accessApi.useCanAccessType({
-    accessRule: maintenanceAccess.maintenance.read,
-    objectType: maintenanceResourceTypes.maintenance,
-  });
 
   const nowMs = useNow({ intervalMs: WINDOW_TICK_MS }).getTime();
   const { windowStart, windowEnd } = useMemo(() => {
@@ -93,9 +77,11 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
     // Keep the strips on screen while the sliding window refetches.
     { placeholderData: (previous) => previous },
   );
-  const windows = maintenanceClient.getMaintenanceWindowsForRange.useQuery(
+  // Gated on the call itself (a parent-record read: the global rule or a team
+  // grant on a system), so a caller the backend would refuse never asks.
+  const windows = maintenanceClient.getMaintenanceWindowsForRange.useGatedQuery(
     { systemIds: [system.id], from: windowStart, to: windowEnd },
-    { enabled: maintenanceReadable, placeholderData: (previous) => previous },
+    { placeholderData: (previous) => previous },
   );
 
   const isLoading = overview.isLoading || heartbeats.isLoading;

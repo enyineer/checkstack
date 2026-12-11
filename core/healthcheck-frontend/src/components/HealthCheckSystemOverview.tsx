@@ -95,11 +95,21 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // check for an environment that was UNASSIGNED (but still exists) shows the
   // environment's name instead of its raw id. A truly DELETED environment isn't
   // here and falls back to a "Removed environment" label in the row.
-  const { data: allEnvironments = [], isLoading: allEnvsLoading } =
-    catalogClient.listEnvironments.useQuery();
+  // Gated: the full list needs the global environment rule, which a team-only
+  // reader of the system lacks (a guaranteed 403). The system's own
+  // environments still name its live slices for them.
+  const {
+    data: allEnvironments = [],
+    isLoading: allEnvsQueryLoading,
+    accessLoading: allEnvsAccessLoading,
+  } = catalogClient.listEnvironments.useGatedQuery({});
+  const allEnvsLoading = allEnvsAccessLoading || allEnvsQueryLoading;
   const envNameById = React.useMemo(
-    () => new Map(allEnvironments.map((e) => [e.id, e.name])),
-    [allEnvironments],
+    () =>
+      new Map(
+        [...assignedEnvironments, ...allEnvironments].map((e) => [e.id, e.name]),
+      ),
+    [assignedEnvironments, allEnvironments],
   );
 
   // Transform API response to component format. Flatten into one row per

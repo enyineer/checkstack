@@ -544,6 +544,7 @@
   },
   "triage": {
     "core.home-section": [
+      "triage.home-open-problems",
       "triage.home-section"
     ],
     "core.layout.app-status": [

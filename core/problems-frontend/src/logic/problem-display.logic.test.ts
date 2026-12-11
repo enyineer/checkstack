@@ -3,7 +3,9 @@ import {
   flattenEvidence,
   problemDurationMs,
   problemEventLabel,
+  problemFlappingLine,
   problemLifecycleLine,
+  problemRecoveryLine,
   problemStateLabel,
   problemStateStatus,
 } from "./problem-display.logic";
@@ -66,6 +68,39 @@ describe("problem display", () => {
     ).toBe(30 * 60_000);
     expect(problemDurationMs({ problem: { openedAt: at("10:00"), closedAt: null }, now: at("10:10") })).toBe(
       10 * 60_000,
+    );
+  });
+
+  it("words a recovery time of 0 without a healthy wait", () => {
+    const dur = (ms: number) => `${ms / 60_000}m`;
+    expect(problemRecoveryLine({ recoveryMs: 0, formatDuration: dur })).toBe(
+      "Closes as soon as it is reported fixed",
+    );
+    expect(problemRecoveryLine({ recoveryMs: 120_000, formatDuration: dur })).toBe(
+      "2m healthy before it closes",
+    );
+  });
+
+  it("does not promise a future close on a closed flapping problem", () => {
+    const dur = (ms: number) => `${ms / 60_000}m`;
+    const flapped = { flapCount: 1, flapStartedAt: at("04:38") };
+    expect(
+      problemFlappingLine({
+        problem: { ...flapped, state: "closed" },
+        stableMs: 45 * 60_000,
+        formatTime: fmt,
+        formatDuration: dur,
+      }),
+    ).toBe("Came back 1 time since 04:38.");
+    expect(
+      problemFlappingLine({
+        problem: { ...flapped, flapCount: 4, state: "flapping" },
+        stableMs: 30 * 60_000,
+        formatTime: fmt,
+        formatDuration: dur,
+      }),
+    ).toBe(
+      "Came back 4 times since 04:38. It closes after 30m without failing; nobody is notified about each return.",
     );
   });
 });

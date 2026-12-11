@@ -5,7 +5,6 @@ import {
 } from "@checkstack/healthcheck-common";
 import {
   evidenceCollectorRows,
-  evidenceHeading,
   evidenceSubject,
 } from "./problem-evidence.logic";
 
@@ -34,12 +33,6 @@ const evidence: HealthCheckProblemEvidence = {
 describe("health-check problem evidence", () => {
   it("is valid evidence of the kind", () => {
     expect(healthCheckProblem.evidence.safeParse(evidence).success).toBe(true);
-  });
-
-  it("names each moment for the then-vs-now columns", () => {
-    expect(evidenceHeading({ moment: "open" })).toBe("When it opened");
-    expect(evidenceHeading({ moment: "latest" })).toBe("Latest run");
-    expect(evidenceHeading({ moment: "close" })).toBe("When it recovered");
   });
 
   it("lists failing collectors first with their error and failed assertions", () => {

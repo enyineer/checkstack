@@ -18,7 +18,9 @@ const lockKey = ({ kind, entityId }: { kind: string; entityId: string }) =>
 export const useProvenanceLocks = () => {
   const gitopsClient = usePluginClient(GitOpsApi);
 
-  const { data, isLoading } = gitopsClient.listSyncedProvenance.useQuery({});
+  // Gated like `useProvenanceLock`: no rule, no lock lookup (and no 403).
+  const { data, isLoading, accessLoading } =
+    gitopsClient.listSyncedProvenance.useGatedQuery({});
   const provenances = data?.items;
 
   const lockMap = useMemo(() => {
@@ -39,5 +41,5 @@ export const useProvenanceLocks = () => {
     return { isLocked: !!provenance, provenance };
   };
 
-  return { getLock, isLoading };
+  return { getLock, isLoading: accessLoading || isLoading };
 };

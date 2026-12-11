@@ -58,10 +58,10 @@ export const LinkRequestsTab: React.FC = () => {
   const [status, setStatus] = useState<LinkRequestStatus>("pending");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const { data, isLoading } = authClient.listAccountLinkRequests.useQuery({
+  const { data, isLoading } = authClient.listAccountLinkRequests.useGatedQuery({
     status,
   });
-  const { data: audit } = authClient.getIdentityAuditLog.useQuery({
+  const { data: audit } = authClient.getIdentityAuditLog.useGatedQuery({
     limit: 50,
   });
   const decideMutation = authClient.decideAccountLinkRequests.useGatedMutation(

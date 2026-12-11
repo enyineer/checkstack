@@ -32,12 +32,12 @@ export const AnomalyBadgeDataProvider: React.FC<{
   const anomalyClient = usePluginClient(AnomalyApi);
 
   const { data: confirmed = [], isLoading: confirmedLoading } =
-    anomalyClient.getAnomalies.useQuery(
+    anomalyClient.getAnomalies.useGatedQuery(
       { state: "anomaly", limit: 500 },
       { staleTime: 30_000 },
     );
   const { data: suspicious = [], isLoading: suspiciousLoading } =
-    anomalyClient.getAnomalies.useQuery(
+    anomalyClient.getAnomalies.useGatedQuery(
       { state: "suspicious", limit: 500 },
       { staleTime: 30_000 },
     );

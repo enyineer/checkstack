@@ -232,6 +232,20 @@ describe("mergeSituation", () => {
     ]);
     expect(merged.coverage.checkedSources).toEqual(["status-page"]);
   });
+
+  it("lists a page once per label when it shows the system in several widgets", () => {
+    const component = { statusPageId: "p1", statusPageName: "Public", label: "API", published: true };
+    const merged = mergeSituation({
+      ...base,
+      parts: [],
+      statusPages: {
+        sourceId: "status-page",
+        outcome: "ok",
+        value: [component, component, component, { ...component, label: "Checkout" }],
+      },
+    });
+    expect(merged.reach.statusPageComponents.map((c) => c.label)).toEqual(["API", "Checkout"]);
+  });
 });
 
 describe("mergeDownstream", () => {

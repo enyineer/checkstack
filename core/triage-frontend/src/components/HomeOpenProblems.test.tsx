@@ -1,8 +1,11 @@
 import "@checkstack/test-utils-frontend/setup";
-import { describe, expect, it } from "bun:test";
-import { mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
+import { afterEach, describe, expect, it } from "bun:test";
+import { cleanup, mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
+
+afterEach(() => cleanup());
 import { ProblemsApi, type ProblemPage } from "@checkstack/problems-common";
-import { HOME_PROBLEMS_LIMIT, HomeOpenProblems } from "./HomeOpenProblems";
+import { triageAccess } from "@checkstack/triage-common";
+import { HOME_PROBLEMS_LIMIT, HomeOpenProblems, HomeOpenProblemsSection } from "./HomeOpenProblems";
 
 const opened = new Date("2026-01-01T10:00:00Z");
 
@@ -64,5 +67,29 @@ describe("Home open problems", () => {
     const { view, inputs } = await render({ environmentId: "prod" });
     await view.findByText("Background jobs are falling behind");
     expect(inputs[0]).toMatchObject({ environmentId: "prod" });
+  });
+});
+
+describe("Home open problems section (no triage rule)", () => {
+  const problemsApi = () => mockApi(ProblemsApi, { listProblems: async () => page });
+
+  it("shows a caller without the triage rule the problems they can read", async () => {
+    const view = await renderPlugin({
+      ui: <HomeOpenProblemsSection />,
+      as: userPersona({ rules: [] }),
+      apis: [problemsApi()],
+    });
+    expect(await view.findByText("Background jobs are falling behind")).toBeTruthy();
+    expect(view.getByRole("heading", { name: "Open problems" })).toBeTruthy();
+  });
+
+  it("renders nothing for a triage rule holder (the queue already lists them)", async () => {
+    const view = await renderPlugin({
+      ui: <HomeOpenProblemsSection />,
+      as: userPersona({ rules: [triageAccess.issues.qualifiedId] }),
+      apis: [problemsApi()],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(view.queryByRole("heading", { name: "Open problems" })).toBeNull();
   });
 });

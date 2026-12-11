@@ -125,7 +125,7 @@ function OpenEndpoint({
   availability: ReturnType<typeof endpointAvailability> | undefined;
 }) {
   const client = usePluginClient(ApiDocsApi);
-  const { data, isLoading, error } = client.getEndpoint.useQuery({
+  const { data, isLoading, error } = client.getEndpoint.useGatedQuery({
     plugin: endpoint.plugin,
     procedure: endpoint.procedure,
   });
@@ -288,8 +288,8 @@ export function ApiDocsPage() {
   const view: View = params.get("view") === "overview" || (!selectedId && params.get("view") !== "endpoints") ? "overview" : "endpoints";
 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const overviewQuery = client.getOverview.useQuery();
-  const endpointsQuery = client.searchEndpoints.useQuery({ includeInternal: true, limit: 1000 });
+  const overviewQuery = client.getOverview.useGatedQuery();
+  const endpointsQuery = client.searchEndpoints.useGatedQuery({ includeInternal: true, limit: 1000 });
   const { caller } = useCallerAccess();
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
 

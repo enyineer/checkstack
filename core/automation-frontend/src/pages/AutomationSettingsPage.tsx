@@ -28,7 +28,7 @@ export const AutomationSettingsPage = () => {
 function RunRetentionSection() {
   const client = usePluginClient(AutomationApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = client.getRunRetentionSettings.useQuery(
+  const { data: fetched } = client.getRunRetentionSettings.useGatedQuery(
     {},
     { gcTime: 0 },
   );

@@ -451,7 +451,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
       setSystemNames((previous) => new Map([...previous, ...next])),
     [],
   );
-  const { data, isLoading } = client.listWallLinks.useQuery({});
+  const { data, isLoading } = client.listWallLinks.useGatedQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
     toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
   });

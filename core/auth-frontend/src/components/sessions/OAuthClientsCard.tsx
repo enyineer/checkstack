@@ -27,7 +27,7 @@ export const OAuthClientsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
   const confirm = useConfirm();
 
-  const { data, isLoading } = authClient.listOAuthClients.useQuery({});
+  const { data, isLoading } = authClient.listOAuthClients.useGatedQuery({});
 
   const deleteMutation = authClient.deleteOAuthClient.useMutation({
     toast: { ok: "Client deleted", fail: "Failed to delete client" },

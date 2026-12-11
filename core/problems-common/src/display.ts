@@ -32,3 +32,25 @@ export function problemStateStatus({ state }: { state: ProblemState }): StatusOr
     }
   }
 }
+
+/**
+ * A problem's `summary` is plain text: the problem page, the problems list,
+ * Home and the AI tools show it as is. A kind that reuses its notification
+ * body (markdown) would leak `**System**` into every one of them, so the
+ * platform strips inline markdown emphasis and code marks from every
+ * reported summary before it is stored. Notification bodies keep their own
+ * markdown; they are built separately from the evidence.
+ */
+export function plainProblemSummary({
+  summary,
+}: {
+  summary: string | undefined | null;
+}): string | null {
+  if (summary === undefined || summary === null) return null;
+  const plain = summary
+    .replaceAll(/\*\*(.+?)\*\*/g, "$1")
+    .replaceAll(/__(.+?)__/g, "$1")
+    .replaceAll(/`([^`]+)`/g, "$1")
+    .trim();
+  return plain.length > 0 ? plain : null;
+}

@@ -72,7 +72,7 @@ const SatelliteListPageContent: React.FC = () => {
 
   const { getLock } = useProvenanceLocks();
 
-  const satellitesQuery = satelliteClient.listSatellites.useQuery();
+  const satellitesQuery = satelliteClient.listSatellites.useGatedQuery();
   const { data: satellites, isLoading, refetch } = satellitesQuery;
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({

@@ -72,6 +72,45 @@ export function problemLifecycleLine({
   }
 }
 
+/**
+ * The "Recovery time" row. A recovery time of 0 (an automation or a scan
+ * closes it explicitly) has no healthy wait, so "0s healthy before it closes"
+ * would be nonsense.
+ */
+export function problemRecoveryLine({
+  recoveryMs,
+  formatDuration,
+}: {
+  recoveryMs: number;
+  formatDuration: (ms: number) => string;
+}): string {
+  return recoveryMs <= 0
+    ? "Closes as soon as it is reported fixed"
+    : `${formatDuration(recoveryMs)} healthy before it closes`;
+}
+
+/**
+ * The "Flapping" row. Only a problem that is still active can still close
+ * "after N without failing"; on a closed one that future tense is wrong.
+ */
+export function problemFlappingLine({
+  problem,
+  stableMs,
+  formatTime,
+  formatDuration,
+}: {
+  problem: Pick<ProblemSummary, "state" | "flapCount" | "flapStartedAt">;
+  stableMs: number;
+  formatTime: (value: Date) => string;
+  formatDuration: (ms: number) => string;
+}): string {
+  const count = problem.flapCount;
+  const since = problem.flapStartedAt ? ` since ${formatTime(problem.flapStartedAt)}` : "";
+  const cameBack = `Came back ${count} time${count === 1 ? "" : "s"}${since}.`;
+  if (problem.state === "closed") return cameBack;
+  return `${cameBack} It closes after ${formatDuration(stableMs)} without failing; nobody is notified about each return.`;
+}
+
 /** Evidence as label/value rows for kinds without their own renderer. */
 export function flattenEvidence({
   evidence,

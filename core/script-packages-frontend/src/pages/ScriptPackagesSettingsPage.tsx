@@ -93,27 +93,27 @@ const SettingsContent: React.FC = () => {
     ScriptPackagesApi.contract.listPackages,
   );
 
-  const packagesQuery = client.listPackages.useQuery();
+  const packagesQuery = client.listPackages.useGatedQuery();
   const installStateQuery = client.getInstallState.useQuery();
   // gcTime: 0 on the loader queries that seed editable form state via
   // useInitOnceForKey — otherwise stale-while-revalidate can race the
   // one-shot init and reopened editors would show pre-mutation values.
-  const registryQuery = client.getRegistryConfig.useQuery(undefined, {
+  const registryQuery = client.getRegistryConfig.useGatedQuery(undefined, {
     gcTime: 0,
   });
-  const sizeCapQuery = client.getSizeCapConfig.useQuery(undefined, {
+  const sizeCapQuery = client.getSizeCapConfig.useGatedQuery(undefined, {
     gcTime: 0,
   });
-  const storageQuery = client.getStorageConfig.useQuery(undefined, {
+  const storageQuery = client.getStorageConfig.useGatedQuery(undefined, {
     gcTime: 0,
     // Poll while a migration is running so progress + completion show live.
     refetchInterval: (query) =>
       query.state.data?.migrationStatus === "migrating" ? 1500 : false,
   });
-  const backendsQuery = client.listStorageBackends.useQuery();
-  const satellitesQuery = client.listSatelliteSyncState.useQuery();
-  const blobGcQuery = client.getBlobGcState.useQuery();
-  const auditQuery = client.getAuditState.useQuery();
+  const backendsQuery = client.listStorageBackends.useGatedQuery();
+  const satellitesQuery = client.listSatelliteSyncState.useGatedQuery();
+  const blobGcQuery = client.getBlobGcState.useGatedQuery();
+  const auditQuery = client.getAuditState.useGatedQuery();
 
   // Live-refresh the audit findings when a scheduled or on-demand pass
   // completes (the runner broadcasts on completion).

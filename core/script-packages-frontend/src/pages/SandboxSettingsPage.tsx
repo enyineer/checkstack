@@ -43,7 +43,7 @@ const SettingsContent: React.FC = () => {
     data: policy,
     isLoading: policyLoading,
   } = useEditorForm({
-    useLoader: (options) => client.getSandboxPolicy.useQuery(undefined, options),
+    useLoader: (options) => client.getSandboxPolicy.useGatedQuery(undefined, options),
     key: (_policy, { dataUpdatedAt }) => dataUpdatedAt,
     toForm: sandboxPolicyToFormValue,
     initial: DEFAULT_SANDBOX_FORM,
