@@ -109,6 +109,18 @@ function addSchemaMetadata(
     return;
   }
 
+  // Handle a pipe (`z.preprocess(fn, inner)`, `.pipe(...)`): the JSON Schema
+  // describes the side that carries a shape, so its field hints must be read
+  // from there too, or a field under a preprocess loses every `x-*` hint.
+  if (zodSchema instanceof z.ZodPipe) {
+    for (const side of [zodSchema.in, zodSchema.out] as z.ZodTypeAny[]) {
+      if (side instanceof z.ZodTransform) continue;
+      applyConfigMeta(side, jsonSchema);
+      addSchemaMetadata(side, jsonSchema);
+    }
+    return;
+  }
+
   // Handle nullable - unwrap and recurse
   if (zodSchema instanceof z.ZodNullable) {
     const innerSchema = zodSchema.unwrap() as z.ZodTypeAny;

@@ -112,6 +112,10 @@ export function inferredDuration({
   };
 }
 
+function formatBound(n: number): string {
+  return n.toLocaleString("en-US");
+}
+
 /**
  * The allowed range of a number field in words ("Between 1 and 365."),
  * shown under the input. The bounds are enforced by the schema and reported
@@ -124,11 +128,10 @@ export function numberRangeHint({
   propSchema: JsonSchemaProperty;
 }): string | undefined {
   const { minimum, maximum } = propSchema;
-  const format = (n: number) => n.toLocaleString("en-US");
   if (minimum !== undefined && maximum !== undefined) {
-    return `Between ${format(minimum)} and ${format(maximum)}.`;
+    return `Between ${formatBound(minimum)} and ${formatBound(maximum)}.`;
   }
-  if (minimum !== undefined) return `At least ${format(minimum)}.`;
-  if (maximum !== undefined) return `At most ${format(maximum)}.`;
+  if (minimum !== undefined) return `At least ${formatBound(minimum)}.`;
+  if (maximum !== undefined) return `At most ${formatBound(maximum)}.`;
   return undefined;
 }

@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { field } from "@checkstack/common";
 import {
   createBackendPlugin,
   configString,
-  configNumber,
   Versioned,
   type NotificationStrategy,
   type NotificationSendContext,
@@ -26,12 +26,17 @@ import { buildSignatureHeaders } from "./signing";
 
 /** Admin-global config: just the request timeout (no shared credentials). */
 const webhookConfigSchemaV1 = z.object({
-  timeoutSeconds: configNumber({})
-    .int()
-    .min(1)
-    .max(60)
-    .default(10)
-    .describe("Request timeout in seconds"),
+  timeoutSeconds: field
+    .duration({
+      label: "Request timeout",
+      description: "How long to wait for the receiver (stored in seconds)",
+      storedAs: "s",
+      integer: true,
+      presets: ["5s", "10s", "30s", "1m"],
+      min: "1s",
+      max: "1m",
+    })
+    .default(10),
 });
 
 type WebhookConfig = z.infer<typeof webhookConfigSchemaV1>;

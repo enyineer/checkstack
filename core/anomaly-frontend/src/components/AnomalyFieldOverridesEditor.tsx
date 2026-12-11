@@ -790,15 +790,17 @@ function AdvancedControls({
           <div className="flex flex-col space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold text-muted-foreground">
-                Min absolute Δ {fieldMeta.unit ? `(${fieldMeta.unit})` : ""}
+                Minimum absolute change {fieldMeta.unit ? `(${fieldMeta.unit})` : ""}
               </Label>
               <Tooltip content="Anomaly only fires when the value differs from the recent average by at least this amount. Suppresses tiny absolute swings on low-baseline metrics." />
             </div>
+            {/* A change floor, never a time span. A negative value is
+                ignored as you type (the schema is non-negative). */}
             <Input
               type="number"
-              min={0}
               step="any"
               inputMode="decimal"
+              aria-label="Minimum absolute change"
               value={effective.minAbsoluteDelta}
               onChange={(e) => {
                 const raw = e.target.value;
@@ -832,16 +834,16 @@ function AdvancedControls({
           <div className="flex flex-col space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold text-muted-foreground">
-                Min relative Δ (%)
+                Minimum relative change (%)
               </Label>
               <Tooltip content="Anomaly only fires when the proportional change exceeds this percentage of the recent average. Suppresses small proportional changes on high-magnitude metrics." />
             </div>
+            {/* A percentage floor, never a time span. */}
             <Input
               type="number"
-              min={0}
-              max={100}
               step="any"
               inputMode="decimal"
+              aria-label="Minimum relative change in percent"
               value={(effective.minRelativeDelta * 100).toString()}
               onChange={(e) => {
                 const raw = e.target.value;

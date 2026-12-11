@@ -44,7 +44,7 @@ function namedImports(source: string): Map<string, { from: string; imported: str
     for (const raw of match[1].split(",")) {
       const spec = raw.trim().replace(/^type\s+/, "");
       if (spec === "") continue;
-      const [imported, local] = spec.split(/\s+as\s+/).map((part) => part.trim());
+      const [imported, local] = spec.replaceAll(/\s+/g, " ").split(" as ").map((part) => part.trim());
       out.set(local ?? imported, { from, imported });
     }
   }
@@ -54,7 +54,7 @@ function namedImports(source: string): Map<string, { from: string; imported: str
 /** The text of each `<Tag ... />` element (up to its self-closing end). */
 function elements({ source, tag }: { source: string; tag: string }): string[] {
   const out: string[] = [];
-  const pattern = new RegExp(`<${tag}\\b`, "g");
+  const pattern = new RegExp(String.raw`<${tag}\b`, "g");
   for (const match of source.matchAll(pattern)) {
     const start = match.index;
     const end = source.indexOf("/>", start);

@@ -65,7 +65,7 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
           settings={notificationDefaultsSettings}
           value={data}
           onSave={(value) =>
-            setMutation.mutateAsync(notificationDefaultsSettings.schema.parse(value))
+            setMutation.mutateAsync(value)
           }
           saving={setMutation.isPending}
           saveLabel="Save defaults"

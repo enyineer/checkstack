@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -29,10 +30,17 @@ import {
 // ============================================================================
 
 const commandConfigSchema = z.object({
-  command: z
-    .enum(["PING", "INFO", "GET"])
-    .default("PING")
-    .describe("Redis command to execute"),
+  command: field
+    .enum(["PING", "INFO", "GET"], {
+      label: "Command",
+      description: "Redis command to execute",
+      labels: {
+        PING: { label: "PING", description: "Check the server answers" },
+        INFO: { label: "INFO", description: "Read server information" },
+        GET: { label: "GET", description: "Read the value of a key" },
+      },
+    })
+    .default("PING"),
   // Templatable: supports `{{ environment.* }}` so one config covers N
   // environments. Optional and legitimately variable, so there is no non-empty
   // post-render guard - an absent/empty arg is a valid Redis command shape.

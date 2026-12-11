@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import {
   z,
   configString,
@@ -26,35 +27,23 @@ import {
 // ============================================================================
 
 /** Supported SNMP protocol versions. */
-export const snmpVersionSchema = z.enum(["1", "2c", "3"]);
+export const SNMP_VERSIONS = ["1", "2c", "3"] as const;
+export const snmpVersionSchema = z.enum(SNMP_VERSIONS);
 export type SnmpVersion = z.infer<typeof snmpVersionSchema>;
 
 /** SNMPv3 security level. */
-export const snmpSecurityLevelSchema = z.enum([
-  "noAuthNoPriv",
-  "authNoPriv",
-  "authPriv",
-]);
+export const SNMP_SECURITY_LEVELS = ["noAuthNoPriv", "authNoPriv", "authPriv"] as const;
+export const snmpSecurityLevelSchema = z.enum(SNMP_SECURITY_LEVELS);
 export type SnmpSecurityLevel = z.infer<typeof snmpSecurityLevelSchema>;
 
 /** SNMPv3 authentication protocol. */
-export const snmpAuthProtocolSchema = z.enum([
-  "md5",
-  "sha",
-  "sha224",
-  "sha256",
-  "sha384",
-  "sha512",
-]);
+export const SNMP_AUTH_PROTOCOLS = ["md5", "sha", "sha224", "sha256", "sha384", "sha512"] as const;
+export const snmpAuthProtocolSchema = z.enum(SNMP_AUTH_PROTOCOLS);
 export type SnmpAuthProtocol = z.infer<typeof snmpAuthProtocolSchema>;
 
 /** SNMPv3 privacy (encryption) protocol. */
-export const snmpPrivProtocolSchema = z.enum([
-  "des",
-  "aes",
-  "aes256b",
-  "aes256r",
-]);
+export const SNMP_PRIV_PROTOCOLS = ["des", "aes", "aes256b", "aes256r"] as const;
+export const snmpPrivProtocolSchema = z.enum(SNMP_PRIV_PROTOCOLS);
 export type SnmpPrivProtocol = z.infer<typeof snmpPrivProtocolSchema>;
 
 /**
@@ -81,7 +70,13 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .max(65_535)
     .default(161)
     .describe("SNMP UDP port"),
-  version: snmpVersionSchema.default("2c").describe("SNMP protocol version"),
+  version: field
+    .enum(SNMP_VERSIONS, {
+      label: "Version",
+      description: "SNMP protocol version",
+      labels: { "1": "SNMPv1", "2c": "SNMPv2c", "3": "SNMPv3" },
+    })
+    .default("2c"),
   community: secret({ id: "community" })
     .max(MAX_CREDENTIAL_CHARS)
     .default("public")
@@ -90,19 +85,47 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe("SNMPv3 security user name"),
-  v3SecurityLevel: snmpSecurityLevelSchema
-    .default("authPriv")
-    .describe("SNMPv3 security level"),
-  v3AuthProtocol: snmpAuthProtocolSchema
-    .optional()
-    .describe("SNMPv3 authentication protocol"),
+  v3SecurityLevel: field
+    .enum(SNMP_SECURITY_LEVELS, {
+      label: "Security level",
+      description: "SNMPv3 security level",
+      labels: {
+        noAuthNoPriv: { label: "No authentication, no privacy", description: "User name only" },
+        authNoPriv: { label: "Authentication, no privacy", description: "Signed, not encrypted" },
+        authPriv: { label: "Authentication and privacy", description: "Signed and encrypted" },
+      },
+    })
+    .default("authPriv"),
+  v3AuthProtocol: field
+    .enum(SNMP_AUTH_PROTOCOLS, {
+      label: "Authentication protocol",
+      description: "SNMPv3 authentication protocol",
+      labels: {
+        md5: "MD5",
+        sha: "SHA-1",
+        sha224: "SHA-224",
+        sha256: "SHA-256",
+        sha384: "SHA-384",
+        sha512: "SHA-512",
+      },
+    })
+    .optional(),
   v3AuthKey: secret({ id: "v3AuthKey" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("SNMPv3 authentication key / password"),
-  v3PrivProtocol: snmpPrivProtocolSchema
-    .optional()
-    .describe("SNMPv3 privacy protocol"),
+  v3PrivProtocol: field
+    .enum(SNMP_PRIV_PROTOCOLS, {
+      label: "Privacy protocol",
+      description: "SNMPv3 privacy protocol",
+      labels: {
+        des: "DES",
+        aes: "AES-128",
+        aes256b: "AES-256 (Blumenthal)",
+        aes256r: "AES-256 (Reeder)",
+      },
+    })
+    .optional(),
   v3PrivKey: secret({ id: "v3PrivKey" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()

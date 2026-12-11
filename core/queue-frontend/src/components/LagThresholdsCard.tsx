@@ -37,7 +37,7 @@ export function LagThresholdsCard(): React.ReactElement {
           settings={queueLagThresholds}
           value={data?.thresholds}
           onSave={(value) =>
-            save.mutateAsync(queueLagThresholds.schema.parse(value))
+            save.mutateAsync(value)
           }
           saving={save.isPending}
           saveLabel="Save thresholds"

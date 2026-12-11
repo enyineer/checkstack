@@ -71,7 +71,7 @@ The host implements the procedures for you:
 
 ## Render the form from the definition
 
-A section that is a plain form over one settings set needs no hand-written form. `SettingsForm` from `@checkstack/ui` renders the definition's schema with `DynamicForm` (labels and help come from `.describe()`, bounds from `.min()` and `.max()`) and saves the whole value:
+Every settings definition with a UI is rendered by `SettingsForm` from `@checkstack/ui`. It wraps `SchemaForm`, so the definition's schema decides everything: labels, help, sections, units, durations and enum labels come from the `field.*` builders and `defineForm` sections, and bounds come from the schema. It seeds the draft once from the loaded value, lists every problem above the save bar ("Fix 2 problems to save") instead of disabling Save, and offers Discard while there are unsaved changes:
 
 ```tsx
 import { SettingsForm } from "@checkstack/ui";
@@ -83,13 +83,35 @@ const save = client.setRetentionSettings.useMutation();
 <SettingsForm
   settings={retentionSettings}
   value={data}
-  onSave={(value) => save.mutate(value)}
+  onSave={(value) => save.mutateAsync(value)}
   saving={save.isPending}
   saveLabel="Save retention"
 />;
 ```
 
-Keep a custom UI when the page is not a plain form (a wizard, a test-connection flow, derived read-only panels).
+Describe the fields in the schema in the `*-common` package, so the form, the AI assistant and the API docs read the same hints:
+
+```ts
+export const retentionSettingsSchema = z.object({
+  enabled: field.boolean({ label: "Purge old notifications" }).default(false),
+  retentionDays: field
+    .duration({ label: "Keep for", storedAs: "d", integer: true, presets: ["7d", "30d", "90d"], min: "1d", max: "365d" })
+    .default(30),
+});
+```
+
+A plain number whose key names its unit (`timeoutMs`, `retentionDays`, `windowMinutes`) is still edited as a duration in that unit, but say so with `field.duration` so the presets and bounds are yours.
+
+### Deep links to a field
+
+A settings section field id (`fields: [{ id, label }]`) is the schema KEY of the field it points at (`retentionDays`, not `retention-days`). `SettingsForm` renders each field with the DOM id `field-<key>`, so `#field-retentionDays` scrolls to it. A field rendered by hand needs a literal `id="field-<id>"` anchor instead.
+
+### Guards
+
+- `scripts/settings-forms.test.ts` fails when a `defineSettings` declaration is never rendered through `SettingsForm` or `SchemaForm`. A definition without a UI by design (an internal pointer, a sandbox default) goes on its allowlist with a reason.
+- The same file fails when a settings section field id names a `SettingsForm` schema key in kebab case (the deep link would not resolve).
+
+Both run in `bun run check:forms`. Keep a custom UI only around the form (a test-connection button, a derived read-only panel), never instead of it.
 
 ## Read it from a handler
 

@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -37,10 +38,20 @@ const lookupConfigSchema = z.object({
     .describe(
       "Hostname to resolve. Supports templating, e.g. {{ environment.hostname }}",
     ),
-  recordType: z
-    .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS"])
-    .default("A")
-    .describe("DNS record type"),
+  recordType: field
+    .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS"], {
+      label: "Record type",
+      description: "DNS record type",
+      labels: {
+        A: { label: "A", description: "IPv4 address" },
+        AAAA: { label: "AAAA", description: "IPv6 address" },
+        CNAME: { label: "CNAME", description: "Canonical name (alias)" },
+        MX: { label: "MX", description: "Mail exchanger" },
+        TXT: { label: "TXT", description: "Text record" },
+        NS: { label: "NS", description: "Name server" },
+      },
+    })
+    .default("A"),
   // Templatable: an empty render falls back to the system default resolver.
   nameserver: configString({ "x-templatable": true })
     .max(MAX_HOSTNAME_CHARS)

@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -66,10 +67,13 @@ const requestConfigSchema = z.object({
     .describe(
       "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
     ),
-  method: z
-    .enum(["GET", "POST", "PUT", "DELETE", "HEAD"])
-    .default("GET")
-    .describe("HTTP method"),
+  method: field
+    .enum(["GET", "POST", "PUT", "DELETE", "HEAD"], {
+      label: "Method",
+      description: "HTTP method",
+      labels: { GET: "GET", POST: "POST", PUT: "PUT", DELETE: "DELETE", HEAD: "HEAD" },
+    })
+    .default("GET"),
   headers: z
     .array(
       z.object({

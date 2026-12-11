@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineForm, defineSettings, field } from "@checkstack/common";
+import { defineForm, defineSettings, field, withConfigMeta } from "@checkstack/common";
 import { authAccess } from "./access";
 
 /**
@@ -152,26 +152,29 @@ export const mcpOAuthSettingsSchema = z.object({
    * Enforced by a shared-Postgres counter (never in-memory) so the cap holds
    * across all pods.
    */
-  dcrRateLimitMax: field
-    .number({
-      label: "Registrations per IP",
-      description: MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax,
-      integer: true,
-      min: 1,
-      section: "registration",
-    })
-    .default(5),
-  dcrRateLimitWindowSeconds: field
-    .duration({
-      label: "Rate-limit window",
-      description: MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds,
-      storedAs: "s",
-      integer: true,
-      presets: ["1m", "15m", "1h", "1d"],
-      min: "1s",
-      section: "registration",
-    })
-    .default(3600),
+  // `.positive()` (not `min: 1`) keeps the released contract input exactly as
+  // it was; the hints are attached to that schema instead of a builder's.
+  dcrRateLimitMax: withConfigMeta(
+    z
+      .number()
+      .int()
+      .positive()
+      .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax)
+      .meta({ title: "Registrations per IP" }),
+    { "x-section": "registration" },
+  ).default(5),
+  dcrRateLimitWindowSeconds: withConfigMeta(
+    z
+      .number()
+      .int()
+      .positive()
+      .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds)
+      .meta({ title: "Rate-limit window" }),
+    {
+      "x-section": "registration",
+      "x-duration": { storedAs: "s", presets: ["1m", "15m", "1h", "1d"], min: "1s" },
+    },
+  ).default(3600),
   accessTokenTtlSeconds: accessTokenTtlSecondsSchema.default(
     OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
   ),

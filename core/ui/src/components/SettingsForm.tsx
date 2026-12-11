@@ -10,7 +10,7 @@ import { SchemaForm } from "./DynamicForm/SchemaForm";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { useInitOnceForKey } from "../hooks/useInitOnceForKey";
 
-export interface SettingsFormProps {
+export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   /**
    * The `defineSettings` definition the form edits. The fields, labels,
    * sections, durations, enum labels, bounds and secret markers all come from
@@ -18,14 +18,15 @@ export interface SettingsFormProps {
    * `*-common`), so the form cannot drift from the stored shape the backend
    * and the AI tools validate.
    */
-  settings: Pick<SettingsStoreDefinition, "schema" | "default">;
+  settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">;
   /** The loaded value (what the get procedure returned); `undefined` while loading. */
-  value: Record<string, unknown> | undefined;
+  value: Partial<z.input<S>> | undefined;
   /**
-   * Called with the parsed value when the person saves a valid form. Return
-   * the mutation's promise (`mutateAsync`) to keep Save busy until it settles.
+   * Called with the value parsed by the settings schema when the person saves
+   * a valid form, typed from it. Return the mutation's promise (`mutateAsync`)
+   * to keep Save busy until it settles.
    */
-  onSave: (value: Record<string, unknown>) => void | Promise<unknown>;
+  onSave: (value: z.output<S>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
   saving?: boolean;
   /** Label of the save button, e.g. "Save retention". */
@@ -39,7 +40,7 @@ export interface SettingsFormProps {
 }
 
 /** The form definition of a settings schema (sections come from `defineForm`). */
-function settingsForm(schema: z.ZodObject): FormDefinition {
+function settingsForm<S extends z.ZodObject>(schema: S): FormDefinition<S> {
   return { schema, sections: [], toJsonSchema: () => toJsonSchema(schema) };
 }
 
@@ -55,7 +56,7 @@ function settingsForm(schema: z.ZodObject): FormDefinition {
  * Secret fields render as write-only inputs and are never part of the loaded
  * value; leaving one blank keeps the stored secret.
  */
-export function SettingsForm({
+export function SettingsForm<S extends z.ZodObject>({
   settings,
   value,
   onSave,
@@ -64,7 +65,7 @@ export function SettingsForm({
   id,
   idPrefix,
   saveBar = "static",
-}: SettingsFormProps): React.ReactElement {
+}: SettingsFormProps<S>): React.ReactElement {
   const form = useMemo(() => settingsForm(settings.schema), [settings.schema]);
   const secrets = useMemo(() => secretFieldNames(settings.schema), [settings.schema]);
   const loaded = useMemo(
