@@ -26,4 +26,12 @@ export interface SeedRefs {
   dashboardId: string;
   /** Token of the seeded dashboard wall link (goes in the wall URL fragment). */
   wallToken: string;
+  /** Slug of the published public status page. */
+  statusPageSlug: string;
+}
+
+/** What a real satellite agent process needs to connect as a seeded satellite. */
+export interface SatelliteCredentials {
+  clientId: string;
+  token: string;
 }

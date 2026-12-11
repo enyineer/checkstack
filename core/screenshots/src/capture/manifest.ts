@@ -206,6 +206,14 @@ export function buildShots(refs: SeedRefs): Shot[] {
 
     // ── Incidents & maintenance ───────────────────────────────────────────
     { name: "incidents", route: "/incidents" },
+    // The public status page during the active major incident: its banner and
+    // service rows follow the same status rule as the signed-in app.
+    {
+      name: "status-page",
+      route: `/statuspage/view/${refs.statusPageSlug}`,
+      fullPage: true,
+      settleMs: 1200,
+    },
     { name: "incident-detail", route: `/incidents/${refs.incidentId}` },
     { name: "maintenance", route: "/maintenance" },
     {
@@ -237,7 +245,14 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // The in-app feed is seeded with a populated inbox (see
     // seed/notifications-inbox.ts) so it shows real cards, not the empty state.
     { name: "notification-overview", route: "/notifications", settleMs: 1000 },
-    { name: "notification-settings", route: "/settings/notifications" },
+    // The Delivery schedule section: the enabled channels (seeded with fake,
+    // never-contacted endpoints) with their digest modes, and quiet hours.
+    {
+      name: "notification-settings",
+      route: "/settings/notifications/schedule",
+      preActions: dismissTips,
+      settleMs: 800,
+    },
     { name: "integrations", route: "/settings/integrations" },
 
     // ── Wall links ────────────────────────────────────────────────────────
