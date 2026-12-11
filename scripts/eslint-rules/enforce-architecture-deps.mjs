@@ -123,6 +123,7 @@ function getImportedPackage(importSource) {
   return importSource;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const enforceArchitectureDeps = {
   meta: {
     type: "problem",

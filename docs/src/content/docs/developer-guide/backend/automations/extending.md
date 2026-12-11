@@ -292,7 +292,7 @@ To retire or reshape a field, bump the config's `version` and add a
 migration - never silently drop it from the schema, or stored automations
 that still carry the old key will error in the editor with
 `Unrecognized key`. The script plugin's `run_script` / `run_shell` actions
-retired their per-action `sandbox` key (the OS sandbox is now global-only)
+retired their per-action `sandbox` key (the OS sandbox is global-only)
 this way:
 
 ```ts
@@ -306,7 +306,7 @@ type RunScriptConfigV1 = z.input<typeof runScriptConfigSchema> & {
 
 config: new Versioned({
   version: 2,
-  schema: runScriptConfigSchema, // no longer mentions `sandbox`
+  schema: runScriptConfigSchema, // the current shape has no `sandbox`
   migrations: migrationChain<RunScriptConfigV1>({
     examples: [{ script: "echo hello", sandbox: "strict" }],
   }).step({

@@ -25,11 +25,14 @@ import { githubConfigV2 } from "../plugins/auth-github-backend/src/index.ts";
 const ROOT = path.resolve(import.meta.dir, "..");
 const EMAIL_LINKING_KEY = /link\w*by\w*email|email\w*link/i;
 
-/** Old config schemas still declare the field so stored configs can migrate. */
-const LEGACY_SCHEMA_FILES = new Set([
-  "plugins/auth-ldap-backend/src/index.ts",
-  "plugins/auth-saml-backend/src/index.ts",
-]);
+/**
+ * An auth strategy plugin's entry module (`plugins/auth-*-backend/src/index.ts`)
+ * holds its versioned config chain. The OLD versions there still declare
+ * `linkExistingAccountsByEmail` so stored configs migrate (the current version
+ * must not: see the test above). Nowhere else may name the field.
+ */
+const isAuthStrategyConfigModule = (file: string): boolean =>
+  /^plugins\/auth-[\w-]+-backend\/src\/index\.ts$/.test(file);
 
 const keysOf = (schema: z.ZodObject) => Object.keys(schema.shape);
 
@@ -49,13 +52,13 @@ describe("no email-based account linking", () => {
     }
   });
 
-  it("only legacy config schemas mention linkExistingAccountsByEmail", () => {
+  it("only auth strategy config chains mention linkExistingAccountsByEmail", () => {
     const offenders = [
       ...new Glob("{core,plugins}/*/src/**/*.{ts,tsx}").scanSync({ cwd: ROOT }),
     ]
       .filter((file) => !/\.(it\.)?test\.tsx?$/.test(file))
       .filter((file) => !file.includes("/generated/"))
-      .filter((file) => !LEGACY_SCHEMA_FILES.has(file))
+      .filter((file) => !isAuthStrategyConfigModule(file))
       .filter((file) =>
         readFileSync(path.join(ROOT, file), "utf8").includes(
           "linkExistingAccountsByEmail",

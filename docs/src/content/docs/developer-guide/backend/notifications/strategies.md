@@ -83,7 +83,7 @@ const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Ad
     address: z.object({ entityRef: z.string().regex(/^user:[a-z0-9-]+\/[\w.-]+$/) }),
     describe: ({ address }) => address.entityRef,     // shown to people
     contact: ({ address }) => address.entityRef,      // passed to send() as `contact`
-    parseInput: ({ input }) => parseEntityRef({ input }), // manual entry, or undefined
+    parseInput: ({ input }) => parseEntityRefInput({ input }), // manual entry, or undefined
     inputHint: "user:default/jane.doe",
     // Optional: "Sign in with <channel>" (OIDC authorization code + PKCE).
     login: ({ config }) => ({
@@ -105,13 +105,20 @@ const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Ad
     },
     // Optional: what the release before identities stored.
     legacy: {
-      fromUserConfig: ({ userConfig }) => legacyAddressOf({ userConfig }),
-      guess: ({ config, email }) => guessFromEmail({ config, email }),
+      fromUserConfig: ({ userConfig }) => {
+        const parsed = legacyUserConfigSchema.safeParse(userConfig);
+        return parsed.success && parsed.data.entityRef
+          ? parseEntityRefInput({ input: parsed.data.entityRef })
+          : undefined;
+      },
+      guess: ({ email }) => parseEntityRefInput({ input: `user:default/${email.split("@")[0]}` }),
     },
   },
   async send({ contact }) { /* contact is the proven address */ },
 };
 ```
+
+`parseEntityRefInput`, `addressFromSubject`, `listCatalogUsers` and `lookupCatalogUser` are the Backstage plugin's own helpers in [`plugins/notification-backstage-backend/src/catalog.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/notification-backstage-backend/src/catalog.ts); `legacyUserConfigSchema` is the zod schema of the settings the previous release stored. Your strategy supplies the equivalents for its own system.
 
 What the platform does with it:
 
@@ -510,32 +517,36 @@ Notifications use **semantic Markdown content** that strategies convert to their
 ### The Pattern
 
 ```typescript
-// Plugin sending a notification
-import { createSystemSubject } from "@checkstack/catalog-common";
-import { healthProblemCollapseKey } from "@checkstack/healthcheck-common";
+// A backend plugin dispatching to the followers of a system. The client comes
+// from `registerInit({ clients: { notification: NotificationApi } })`.
+import { catalogSystemTarget, createSystemSubject } from "@checkstack/catalog-common";
+import {
+  healthStatusAlertType,
+  healthProblemCollapseKey,
+} from "@checkstack/healthcheck-common";
 
-await notificationApi.notifyUsers({
-  userIds: ["user-1"],
-  notification: {
-    title: "Health check failed",
-    body: "**System:** api-server\n\nThe system is now in **degraded** state.",
-    importance: "critical",
-    action: { label: "View Dashboard", url: "https://..." },
-    // Every message about the same problem collapses into one card.
-    collapseKey: healthProblemCollapseKey("problem-1"),
-    // Renders as a chip in-app and a native rich element per strategy.
-    subjects: [
-      createSystemSubject({
-        id: "api-server",
-        name: "API Server",
-        url: "https://...",
-        status: "degraded",
-      }),
-    ],
-    type: "healthcheck.alert",
-  },
+await notificationClient.notifyFollowers({
+  alertTypeId: healthStatusAlertType.alertTypeId,
+  about: [healthStatusAlertType.about(catalogSystemTarget, systemId)],
+  title: "Health check failed",
+  body: "**System:** api-server\n\nThe system is now in **degraded** state.",
+  importance: "critical",
+  action: { label: "View system", url: systemUrl },
+  // Every message about the same problem collapses into one card.
+  collapseKey: healthProblemCollapseKey(problemId),
+  // Renders as a chip in-app and a native rich element per strategy.
+  subjects: [
+    createSystemSubject({
+      id: systemId,
+      name: "API Server",
+      url: systemUrl,
+      status: "degraded",
+    }),
+  ],
 });
 ```
+
+A service caller may dispatch only alert types its own plugin owns; see [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) for defining one.
 
 ### Conversion Utilities
 
@@ -1008,34 +1019,35 @@ pass-through behaviour.
    - `identity`: The person's active identity for the channel (one batched query per fan-out)
 3. Skip user if contact cannot be resolved
 
-## S2S RPC Endpoints
+## Backend-to-backend sending
 
-Plugins send external notifications via S2S RPC:
+Backends send through the notification RPC client (`NotificationApi` from `@checkstack/notification-common`), declared in `registerInit({ clients: { notification: NotificationApi } })` or reached through `rpcClient.forPlugin(NotificationApi)`. Three procedures deliver through strategies:
+
+- `notifyFollowers` - the normal path: one notification of an alert type to everyone who follows the resources it is about (see [Dispatching about many systems](#dispatching-about-many-systems-notifyfollowers)).
+- `sendTransactional` - a direct message to ONE user through every enabled strategy that can resolve a contact for them. It bypasses follows and creates no in-app inbox entry.
+- `sendRawEmail` - service-only: an email to a raw address with no account (status page subscribers), through every enabled email strategy, with a mandatory unsubscribe link.
 
 ```typescript
-// Send to specific users via specific strategy
-await notificationApi.sendExternal({
-  userIds: ["user-1", "user-2"],
-  strategyId: "notification-smtp.smtp", // optional, defaults to all enabled
+// Transactional message to one user (password reset, sign-in codes, ...)
+await notificationClient.sendTransactional({
+  userId: user.id,
   notification: {
-    title: "Health check failed",
-    description: "System 'api-server' is degraded",
-    importance: "critical",
-    type: "healthcheck.alert",
+    title: "Password reset request",
+    body: "You requested to reset your password. This link expires in 1 hour.",
+    action: { label: "Reset password", url: resetUrl },
   },
 });
 
-// Send transactional message (bypasses user preferences)
-await notificationApi.sendTransactional({
-  userId: "user-1",
-  strategyId: "notification-smtp.smtp",
-  message: {
-    title: "Password Reset",
-    description: "Click the link to reset your password",
-    type: "password-reset",
-  },
+// Email to an address without an account (service callers only)
+await rpcClient.forPlugin(NotificationApi).sendRawEmail({
+  to: "subscriber@example.com",
+  subject: "Incident update: API degraded",
+  body: "The API is degraded. We are investigating.",
+  unsubscribeUrl,
 });
 ```
+
+Both return `deliveredCount` and a per-strategy `results` array; a strategy without a contact or configuration is reported there, not thrown.
 
 ## Best Practices
 
@@ -1130,10 +1142,8 @@ async send(context) {
     await sendEmail(context);
     return { success: true };
   } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Unknown error",
-    };
+    // extractErrorMessage from @checkstack/common
+    return { success: false, error: extractErrorMessage(error) };
   }
 }
 ```

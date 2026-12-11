@@ -108,10 +108,10 @@ A settings section field id (`fields: [{ id, label }]`) is the schema KEY of the
 
 ### Guards
 
-- `scripts/settings-forms.test.ts` fails when a `defineSettings` declaration is never rendered through `SettingsForm` or `SchemaForm`. A definition without a UI by design (an internal pointer, a sandbox default) goes on its allowlist with a reason.
+- `scripts/settings-forms.test.ts` fails when a `defineSettings` declaration in a `*-common` package is never rendered through `SettingsForm` or `SchemaForm`. There are no exemptions: an internal store that no page edits (an active-provider pointer, a sandbox default) is declared in the backend package that owns it, where no frontend can import it.
 - The same file fails when a settings section field id names a `SettingsForm` schema key in kebab case (the deep link would not resolve).
 
-Both run in `bun run check:forms`. Keep a custom UI only around the form (a test-connection button, a derived read-only panel), never instead of it.
+Both run in `bun run test:forms`. Keep a custom UI only around the form (a test-connection button, a derived read-only panel), never instead of it.
 
 ## Read it from a handler
 

@@ -686,17 +686,6 @@ if (frontendDistPath && fs.existsSync(frontendDistPath)) {
     return next();
   });
 
-  // Serve vendor scripts (externalized React, react-router, etc.)
-  app.get("/vendor/*", async (c) => {
-    const vendorPath = c.req.path.replace("/vendor/", "");
-    const filePath = path.join(frontendDistPath, "vendor", vendorPath);
-
-    if (fs.existsSync(filePath)) {
-      return serveFile(c, filePath);
-    }
-    return c.notFound();
-  });
-
   // Serve root-level static files (e.g., /favicon.svg) from the dist directory
   // before the SPA fallback, so they don't get caught by the index.html handler
   app.get("*", async (c, next) => {

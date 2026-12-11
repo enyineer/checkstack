@@ -81,7 +81,7 @@ tick. Instead a debounced consumer owns it (`rollup-consumer.ts`):
 
 Notifications stay owned by the per-environment runs. The consumer never
 notifies, so the system-level notification is **structurally deduplicated** - a
-system going unhealthy across three environments no longer emits three rollup
+system going unhealthy across three environments does not emit three rollup
 notifications.
 
 ## The slow-check bulkhead

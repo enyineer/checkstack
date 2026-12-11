@@ -94,12 +94,10 @@ function auditRoutePlacement({
   route,
   knownRouteIds,
   sentenceCaseAllowlist,
-  configPathAllowlist,
 }: {
   route: AppRoute;
   knownRouteIds: ReadonlySet<string>;
   sentenceCaseAllowlist: readonly string[];
-  configPathAllowlist: ReadonlySet<string>;
 }): IaGap[] {
   const gaps: IaGap[] = [];
   const base = { pluginId: route.pluginId, routeId: route.id };
@@ -144,10 +142,7 @@ function auditRoutePlacement({
   if (violation !== undefined) {
     gaps.push({ ...base, kind: "invalid-mount", message: violation });
   }
-  if (
-    route.fullPath.split("/").includes("config") &&
-    !configPathAllowlist.has(route.id)
-  ) {
+  if (route.fullPath.split("/").includes("config")) {
     gaps.push({
       ...base,
       kind: "orphan-config-path",
@@ -186,19 +181,14 @@ function findCycles({ routes }: { routes: readonly AppRoute[] }): IaGap[] {
 
 /**
  * Audit every plugin's routes. Returns all gaps (empty = clean).
- *
- * @param configPathAllowlist route ids allowed to keep a `config` path
- *   segment until their page is merged into its working view.
  */
 export function auditIaPlacement({
   plugins,
   sentenceCaseAllowlist = DEFAULT_SENTENCE_CASE_ALLOWLIST,
-  configPathAllowlist = [],
   externalRouteIds = [],
 }: {
   plugins: readonly FrontendPlugin[];
   sentenceCaseAllowlist?: readonly string[];
-  configPathAllowlist?: readonly string[];
   /**
    * Route ids registered by plugins OUTSIDE the audited set (the host app,
    * another plugin), so a `parentRoute` naming one is not reported unknown.
@@ -228,14 +218,12 @@ export function auditIaPlacement({
     ...registered.map((route) => route.id),
     ...externalRouteIds,
   ]);
-  const configAllowed = new Set(configPathAllowlist);
   for (const entry of entries) {
     gaps.push(
       ...auditRoutePlacement({
         ...entry,
         knownRouteIds,
         sentenceCaseAllowlist,
-        configPathAllowlist: configAllowed,
       }),
     );
   }

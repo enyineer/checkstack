@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "../../utils";
+import { TableScroller } from "../TableScroller";
 
 /** One legend entry. */
 export interface SeriesLegendItem {
@@ -91,6 +92,7 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
           Show all {items.length} series
         </button>
       )}
+      <TableScroller label="Series">
       <table className="w-full border-separate border-spacing-0">
         {hasValues && (
           <thead>
@@ -163,6 +165,7 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
           })}
         </tbody>
       </table>
+      </TableScroller>
     </div>
   );
 };

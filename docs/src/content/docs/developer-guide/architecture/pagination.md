@@ -49,9 +49,7 @@ const ListNotificationsOutput = PaginatedResult(NotificationSchema);
    layer in the handler.
 4. **No `1-vs-0` indexing confusion.** Offsets are always zero-based.
 
-The page-based shape that previously lived in `integration-common`
-(`{ page, pageSize }`) has been removed; there is no `page` /
-`pageSize` alias on the canonical schema.
+There is no `page` / `pageSize` alias on the canonical schema.
 
 ## Extending with domain extras
 
@@ -87,46 +85,16 @@ next to the procedure that owns them.
   canonical four-field result without also returning `limit` and
   `offset`. The echoed pagination state is part of the contract.
 
-## Status: rollout
+## Adoption
 
 The canonical schema is exported from `@checkstack/common` and is the
 single source of truth for paginated list inputs and outputs across
-every `*-common` package. The deprecated `PaginationInputSchema`,
-`paginatedOutput`, and `PaginatedResponse` symbols have been removed -
-new code must consume the canonical exports above.
+every `*-common` package. For example, `notification.getNotifications`
+takes `PaginationInput.extend({ unreadOnly })` (exported as
+`ListNotificationsInputSchema`) and returns
+`PaginatedResult(NotificationSchema)`.
 
-## Migrated procedures
-
-The following procedures were converted to the canonical
-`{ limit, offset }` input and `{ items, total, limit, offset }` output
-in the v1 pagination sweep:
-
-### `@checkstack/notification-common`
-
-- `getNotifications` - input was the legacy `PaginationInputSchema`
-  (`{ limit, offset, unreadOnly }`) with output
-  `{ notifications, total }`. Now consumes
-  `PaginationInput.extend({ unreadOnly })` (exported as
-  `ListNotificationsInputSchema`) and returns
-  `PaginatedResult(NotificationSchema)`. The output key renamed from
-  `notifications` to `items`.
-
-### `@checkstack/integration-common`
-
-- `listSubscriptions` - input was inline page-based
-  `{ page, pageSize, providerId?, eventType?, enabled? }` with output
-  `{ subscriptions, total }`. Now consumes
-  `PaginationInput.extend({ providerId?, eventType?, enabled? })` and
-  returns `PaginatedResult(WebhookSubscriptionSchema)`. The output key
-  renamed from `subscriptions` to `items`.
-- `getDeliveryLogs` - input was `DeliveryLogQueryInputSchema`
-  (`{ subscriptionId?, eventType?, status?, page, pageSize }`) with
-  output `{ logs, total }`. The schema now extends `PaginationInput`
-  with the same domain filters and returns
-  `PaginatedResult(DeliveryLogSchema)`. The output key renamed from
-  `logs` to `items`.
-
-### Out of scope for v1
+### Lists not on the canonical contract
 
 - `slo-common` `getDowntimeEvents` / `getRecentMilestones` and
   `anomaly-common` `getAnomalies` - bare-`limit` top-N feeds, not
@@ -140,9 +108,8 @@ in the v1 pagination sweep:
 - `healthcheck-common` `getHistory` / `getDetailedHistory` - already
   use `{ limit, offset }` with `total` in the response. Output key is
   `runs` (semantically meaningful) and the input default is
-  `limit=10` rather than the canonical `20`. Migration is deferred to
-  avoid churning every history call site for a contract that is
-  already substantively correct.
+  `limit=10` rather than the canonical `20`. The contract is
+  already substantively correct, so it keeps this shape.
 
 ### Bounded lists in the monitoring plugins (1.0)
 

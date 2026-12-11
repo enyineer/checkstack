@@ -174,7 +174,7 @@ describe("form field references resolve", () => {
   });
 
   test("every options list is a defined ref some frontend contributes", () => {
-    const defined = new Map(listDefinedOptionsResolvers().map((ref) => [ref.id, ref]));
+    const defined = new Set<string>(listDefinedOptionsResolvers().map((ref) => ref.id));
     const problems = references
       .filter((ref) => ref.kind === "resolver-ref" || ref.kind === "resolver-literal")
       .flatMap((ref) => {
@@ -207,7 +207,7 @@ describe("form field references resolve", () => {
   });
 
   test("every field kind has a renderer", () => {
-    const builtin = new Set(Object.values(BUILTIN_FIELD_KINDS).map((kind) => kind.id));
+    const builtin = new Set<string>(Object.values(BUILTIN_FIELD_KINDS).map((kind) => kind.id));
     // The shared form renders the other built-in kinds itself.
     expect(renderedKinds.has(BUILTIN_FIELD_KINDS.resource.id)).toBe(true);
     const problems = references
@@ -229,7 +229,7 @@ describe("form field references resolve", () => {
   });
 
   test("every options list a registered config schema uses resolves", () => {
-    const defined = new Set(listDefinedOptionsResolvers().map((ref) => ref.id));
+    const defined = new Set<string>(listDefinedOptionsResolvers().map((ref) => ref.id));
     const problems = [...registeredResolverIds]
       .filter(([id]) => !(id in PAGE_RESOLVED_OPTIONS))
       .flatMap(([id, owner]) => {

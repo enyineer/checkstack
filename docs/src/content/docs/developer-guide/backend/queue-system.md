@@ -153,7 +153,7 @@ interface Queue<T = unknown> {
     data: T,
     options?: {
       priority?: number;
-      startDelay?: number;  // Delay before job becomes available (renamed from delaySeconds)
+      startDelay?: number;  // Delay before job becomes available
       jobId?: string;       // For deduplication
     }
   ): Promise<string>;
@@ -1092,6 +1092,6 @@ The Checkstack Queue system provides a powerful, flexible foundation for asynchr
 By implementing the `QueuePlugin` interface, you can integrate any backend (Redis, RabbitMQ, AWS SQS, etc.) while maintaining a consistent API for the rest of your application.
 
 For reference implementations, see:
-- [`InMemoryQueue`](/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
-- [`Queue API`](/core/queue-api/src/queue.ts) - Core interfaces
-- [`QueuePlugin Interface`](/core/queue-api/src/queue-plugin.ts) - Plugin contract
+- [`InMemoryQueue`](https://github.com/enyineer/checkstack/blob/main/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
+- [`Queue API`](https://github.com/enyineer/checkstack/blob/main/core/queue-api/src/queue.ts) - Core interfaces
+- [`QueuePlugin Interface`](https://github.com/enyineer/checkstack/blob/main/core/queue-api/src/queue-plugin.ts) - Plugin contract

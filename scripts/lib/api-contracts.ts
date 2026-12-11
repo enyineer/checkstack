@@ -12,6 +12,7 @@
  */
 import { Glob } from "bun";
 import { z } from "zod";
+import { extractErrorMessage } from "../../core/common/src/error-utils.ts";
 
 const COMMON_GLOBS = [
   "core/*-common/src/index.ts",
@@ -93,7 +94,7 @@ export async function loadApiContracts(): Promise<{
     try {
       mod = (await import(`../../${file}`)) as Record<string, unknown>;
     } catch (error) {
-      importErrors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
+      importErrors.push(`${file}: ${extractErrorMessage(error).split("\n")[0]}`);
       continue;
     }
     for (const [exportName, exported] of Object.entries(mod)) {
@@ -125,8 +126,8 @@ export function toJsonSchema({
   schema: unknown;
   io: "input" | "output";
 }): unknown {
-  if (!isRecord(schema) || !("_zod" in schema)) return null;
-  const json = z.toJSONSchema(schema as z.ZodType, {
+  if (!(schema instanceof z.ZodType)) return null;
+  const json = z.toJSONSchema(schema, {
     io,
     unrepresentable: "any",
     target: "draft-2020-12",

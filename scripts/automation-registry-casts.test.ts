@@ -13,12 +13,10 @@ import path from "node:path";
  * should report, so none is allowed anywhere under `core/` or `plugins/`,
  * tests included (tests build their fixtures with the same helpers).
  *
- * The one exemption is `core/common/src/branded-ids.ts`, which IS the
- * `entityKind()` brand constructor.
+ * There is no exemption: the brand constructors in `core/common/src/branded-ids.ts`
+ * mint through one generic helper, so even they never cast to `EntityKind`.
  */
 const ROOT = path.join(import.meta.dir, "..");
-
-const EXEMPT = new Set(["core/common/src/branded-ids.ts"]);
 
 const FORBIDDEN: Array<{ pattern: RegExp; fix: string }> = [
   {
@@ -66,7 +64,7 @@ function sources(): string[] {
       if (fs.existsSync(src)) walk(src);
     }
   }
-  return files.filter((file) => !EXEMPT.has(path.relative(ROOT, file)));
+  return files;
 }
 
 describe("automation registry casts", () => {

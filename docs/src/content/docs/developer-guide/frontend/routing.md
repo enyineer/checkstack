@@ -7,7 +7,7 @@ A frontend plugin's routes are data: a `*-common` package declares every path on
 
 ## Define routes in the common package
 
-`createRoutes(pluginId, routes, options?)` takes a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required, so the bare path string form no longer exists:
+`createRoutes(pluginId, routes, options?)` takes a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required:
 
 ```ts
 // your-plugin-common/src/routes.ts
@@ -204,4 +204,4 @@ bun run check:ia                    # every route has a valid IA placement
 bun run check:manage-capabilities   # gates of team-scopable surfaces match the backend
 ```
 
-`check:ia` reports unknown placements, parent cycles, duplicate and shadowed paths, invalid mounts, labels that are not sentence case, and `/config` paths outside the allowlist of interim management pages.
+`check:ia` reports unknown placements, parent cycles, duplicate and shadowed paths, invalid mounts, labels that are not sentence case, and every `/config` path.

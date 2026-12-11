@@ -93,19 +93,23 @@ This replaces the per-package "every field is described and bounded" test copies
 
 ## Single-owner extension points
 
-Use `createExtensionPoint` for a registry many plugins add to. Use `createSingleOwnerExtensionPoint` for a slot only one plugin may fill:
+Use `createExtensionPoint` for a registry many plugins add to, for example script-packages' `blobStoreExtensionPoint` (`script-packages.blobStore`), where every storage backend registers and the configured one is selected by id. Use `createSingleOwnerExtensionPoint` for a slot where two contributors cannot coexist (the active backend of a kind, a default). The built-in plugins currently use only multi-contributor points; the example below is illustrative:
 
 ```ts
 import { createSingleOwnerExtensionPoint } from "@checkstack/backend-api";
 
-export const storageBackendExtensionPoint =
-  createSingleOwnerExtensionPoint<StorageBackendHandle>("script-packages.storage");
+export interface DefaultExporterExtensionPoint {
+  provide(exporter: Exporter): void; // Exporter: your plugin's own interface
+}
+
+export const defaultExporterExtensionPoint =
+  createSingleOwnerExtensionPoint<DefaultExporterExtensionPoint>("my-plugin.defaultExporter");
 ```
 
 A second plugin asking for the handle fails its own boot:
 
 ```text
-Extension point 'script-packages.storage' accepts a single contributor: plugin 'a' already contributes to it, so plugin 'b' cannot.
+Extension point 'my-plugin.defaultExporter' accepts a single contributor: plugin 'a' already contributes to it, so plugin 'b' cannot.
 ```
 
 Two plugins offering the same extension point also fail, naming both.

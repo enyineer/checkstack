@@ -470,11 +470,10 @@ async function main(): Promise<void> {
   const parsed = new Map<string, PkgManifest>([["package.json", pkg]]);
   const dirtyFiles = new Set<string>();
   const loadJson = (rel: string): PkgManifest => {
-    let json = parsed.get(rel);
-    if (!json) {
-      json = JSON.parse(readFileSync(path.join(ROOT, rel), "utf8"));
-      parsed.set(rel, json);
-    }
+    const cached = parsed.get(rel);
+    if (cached) return cached;
+    const json: PkgManifest = JSON.parse(readFileSync(path.join(ROOT, rel), "utf8"));
+    parsed.set(rel, json);
     return json;
   };
 

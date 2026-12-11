@@ -55,7 +55,7 @@ import { statusResultContract } from "../plugins/healthcheck-container-backend/s
 const ROOT = join(import.meta.dir, "..");
 
 /** Every built-in collector's contract, keyed by its source file. */
-const CONTRACTS: Record<string, CollectorResultContract<never>> = {
+const CONTRACTS: Record<string, CollectorResultContract<unknown, string>> = {
   "core/tracestream-backend/src/health/operation-latency-collector.ts": operationLatencyResultContract,
   "core/tracestream-backend/src/health/window-collector.ts": traceWindowResultContract,
   "core/logstream-backend/src/health/pattern-metric-collector.ts": patternMetricResultContract,

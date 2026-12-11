@@ -11,8 +11,8 @@ AI tools are owned by the plugins whose domain they act on, not by `ai-backend`.
 - `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`) for what no single procedure expresses: cross-procedure propose/apply workflows, capability catalogs, script-context tools, URL probes, anything self-contained.
 - `aiGuidanceExtensionPoint` - contribute a guidance section (`{ id, title, body, tools }`) that is rendered into the prompt only for principals who can use one of the listed tools.
 
-> [!WARNING]
-> BREAKING: `aiToolProjectionExtensionPoint`, `deferredProjectionExecute` and `ProjectToolInput.execute` were removed. Move the exposure into the procedure's `ai` metadata. A `handTool` pointing at a tool that does not exist is reported at startup. `coveredBy: "<name>"` is replaced by the typed `handTool` ref, and `operationType` is no longer written next to an `effect`.
+> [!NOTE]
+> A `handTool` pointing at a tool that does not exist is reported at startup.
 
 Both extension points come from `@checkstack/ai-backend`. Because `ai-backend` registers them in its `register()`, and your plugin depends on `@checkstack/ai-backend`, your plugin loads after it - so `env.getExtensionPoint(...)` resolves.
 

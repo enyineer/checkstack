@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AutomationTemplateInput } from "@checkstack/automation-common";
+import {
+  AutomationTemplateInputSchema,
+  type AutomationTemplateInput,
+} from "../core/automation-common/src/templates.ts";
 import {
   captureRegistrations,
   listBackendPackages,
@@ -256,7 +259,9 @@ describe("template expressions", () => {
   const filters = createDefaultFilterRegistry();
 
   test("dependent maintenance: closes the dependent window only when the upstream ended early", () => {
-    const guard = extendMaintenanceToDependentSystem.definition.actions?.find(
+    const guard = AutomationTemplateInputSchema.parse(
+      extendMaintenanceToDependentSystem,
+    ).definition.actions.find(
       (action) => action.id === "if_dependent_still_open",
     );
     const when = guard && "choose" in guard ? guard.choose[0]?.when : undefined;
@@ -278,7 +283,8 @@ describe("template expressions", () => {
   });
 
   test("last incident: the metadata renders from the incident payload", () => {
-    const [loop] = recordLastIncidentOnSystems.definition.actions;
+    const [loop] = AutomationTemplateInputSchema.parse(recordLastIncidentOnSystems)
+      .definition.actions;
     const step =
       loop && "repeat" in loop ? loop.repeat.sequence[0] : undefined;
     const config = step && "config" in step ? step.config : undefined;

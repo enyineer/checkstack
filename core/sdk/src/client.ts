@@ -5,6 +5,7 @@
 import { createORPCClient } from "@orpc/client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import type { InferClient } from "@checkstack/common";
+import { AiApi } from "@checkstack/ai-common";
 import { AnnouncementApi } from "@checkstack/announcement-common";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 import { ApiDocsApi } from "@checkstack/api-docs-common";
@@ -13,22 +14,31 @@ import { AutomationApi } from "@checkstack/automation-common";
 import { CacheApi } from "@checkstack/cache-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { CommandApi } from "@checkstack/command-common";
+import { DashboardsApi } from "@checkstack/dashboards-common";
 import { DependencyApi } from "@checkstack/dependency-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { IntegrationApi } from "@checkstack/integration-common";
+import { LogstreamApi } from "@checkstack/logstream-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
+import { MetricstreamApi } from "@checkstack/metricstream-common";
+import { NavigationApi } from "@checkstack/navigation-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { PluginManagerApi } from "@checkstack/pluginmanager-common";
+import { ProblemsApi } from "@checkstack/problems-common";
 import { QueueApi } from "@checkstack/queue-common";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import { SecretsApi } from "@checkstack/secrets-common";
 import { SloApi } from "@checkstack/slo-common";
+import { StatusPageApi } from "@checkstack/status-page-common";
+import { TelemetryApi } from "@checkstack/telemetry-common";
 import { ThemeApi } from "@checkstack/theme-common";
 import { TipsApi } from "@checkstack/tips-common";
+import { TracestreamApi } from "@checkstack/tracestream-common";
 import { TriageApi } from "@checkstack/triage-common";
+import { UsageReportingApi } from "@checkstack/usage-reporting-common";
 
 /**
  * The fully-typed Checkstack API client. One entry per plugin id, mirroring
@@ -36,6 +46,82 @@ import { TriageApi } from "@checkstack/triage-common";
  * value is the contract's inferred client (`InferClient`).
  */
 export interface CheckstackClient {
+  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "archiveConversation" | "createConversation" | "createSkill" | "deleteMemory" | "deleteSkill" | "getConversation" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
+    /**
+     * Commit a previously proposed AI tool call by its proposal token.
+     * Side effects: Runs the proposed tool, with all of its own side effects. Consumes the token atomically.
+     */
+    applyTool: InferClient<typeof AiApi>["applyTool"];
+    /**
+     * Archive a conversation so it leaves the sidebar list.
+     * Side effects: Marks the conversation archived; the transcript is kept.
+     */
+    archiveConversation: InferClient<typeof AiApi>["archiveConversation"];
+    /**
+     * Start a new chat conversation for the caller.
+     * Side effects: Creates a conversation owned by the caller.
+     */
+    createConversation: InferClient<typeof AiApi>["createConversation"];
+    /**
+     * Publish a new global skill, a reusable prompt template that appears in the chat skill picker and the AI analyze action.
+     * Side effects: Writes data.
+     */
+    createSkill: InferClient<typeof AiApi>["createSkill"];
+    /**
+     * Delete a saved AI memory by id.
+     * Side effects: Removes the memory so it is no longer recalled or injected into prompts.
+     */
+    deleteMemory: InferClient<typeof AiApi>["deleteMemory"];
+    /**
+     * Delete a skill you authored, by id.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deleteSkill: InferClient<typeof AiApi>["deleteSkill"];
+    /**
+     * Read one of the caller's conversations with its full message transcript.
+     */
+    getConversation: InferClient<typeof AiApi>["getConversation"];
+    /**
+     * List the AI provider connections a chat user can pick from.
+     */
+    listChatIntegrations: InferClient<typeof AiApi>["listChatIntegrations"];
+    /**
+     * List the caller's own chat conversations, newest first.
+     */
+    listConversations: InferClient<typeof AiApi>["listConversations"];
+    /**
+     * List the saved memories you can see: your own preferences plus memories about systems you can read, optionally narrowed to one system with systemId.
+     */
+    listMemories: InferClient<typeof AiApi>["listMemories"];
+    /**
+     * List the AI skills (reusable prompt templates) you can use: built-in skills plus the global skills operators published.
+     */
+    listSkills: InferClient<typeof AiApi>["listSkills"];
+    /**
+     * List every tool in the AI tool registry (admin introspection).
+     */
+    listTools: InferClient<typeof AiApi>["listTools"];
+    /**
+     * Dry-run a mutating AI tool and get a single-use proposal token.
+     * Side effects: Writes data.
+     */
+    proposeTool: InferClient<typeof AiApi>["proposeTool"];
+    /**
+     * Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand.
+     * Side effects: Writes data.
+     */
+    setMemoryAlwaysInject: InferClient<typeof AiApi>["setMemoryAlwaysInject"];
+    /**
+     * Rename a conversation or change its model or permission mode.
+     * Side effects: Updates the conversation row only.
+     */
+    updateConversation: InferClient<typeof AiApi>["updateConversation"];
+    /**
+     * Edit a skill you authored, by id.
+     * Side effects: Writes data.
+     */
+    updateSkill: InferClient<typeof AiApi>["updateSkill"];
+  };
   announcement: Omit<InferClient<typeof AnnouncementApi>, "createAnnouncement" | "deleteAnnouncement" | "dismissAnnouncement" | "getActiveAnnouncements" | "listAllAnnouncements" | "reorderAnnouncements" | "updateAnnouncement"> & {
     /**
      * Create an announcement that is shown to users, optionally scheduled and styled.
@@ -1007,6 +1093,62 @@ export interface CheckstackClient {
      */
     search: InferClient<typeof CommandApi>["search"];
   };
+  dashboards: Omit<InferClient<typeof DashboardsApi>, "createDashboard" | "deleteDashboard" | "getDashboard" | "getHomePins" | "getPublicAccessGaps" | "getPublishedDashboard" | "listDashboards" | "listDashboardsForSystem" | "resetMyHomePins" | "setGlobalHomePins" | "setMyHomePins" | "updateDashboard"> & {
+    /**
+     * Create a dashboard from a full definition.
+     * Side effects: Stores the dashboard and writes an owning-team grant for the creator's team.
+     */
+    createDashboard: InferClient<typeof DashboardsApi>["createDashboard"];
+    /**
+     * Delete a dashboard and all of its panels.
+     * Side effects: Permanently deletes the object and removes the team grants that point at it.
+     */
+    deleteDashboard: InferClient<typeof DashboardsApi>["deleteDashboard"];
+    /**
+     * Get one dashboard with its panels, their queries and visualization options, and its default time range.
+     */
+    getDashboard: InferClient<typeof DashboardsApi>["getDashboard"];
+    /**
+     * The dashboards pinned to your Home.
+     */
+    getHomePins: InferClient<typeof DashboardsApi>["getHomePins"];
+    /**
+     * Check which data sources of a dashboard would show nothing to guests when it is published publicly, and which capabilities the Anonymous role lacks for them.
+     */
+    getPublicAccessGaps: InferClient<typeof DashboardsApi>["getPublicAccessGaps"];
+    /**
+     * Get a dashboard that is published publicly, as a visitor who is not signed in sees it.
+     */
+    getPublishedDashboard: InferClient<typeof DashboardsApi>["getPublishedDashboard"];
+    /**
+     * List the dashboards you can open, with their system, title, tags and panel count.
+     */
+    listDashboards: InferClient<typeof DashboardsApi>["listDashboards"];
+    /**
+     * List the dashboards of one system.
+     */
+    listDashboardsForSystem: InferClient<typeof DashboardsApi>["listDashboardsForSystem"];
+    /**
+     * Reset your Home to the default pins.
+     * Side effects: Deletes your own pin list.
+     */
+    resetMyHomePins: InferClient<typeof DashboardsApi>["resetMyHomePins"];
+    /**
+     * Pin dashboards to Home for everyone.
+     * Side effects: Replaces the default pins shown to every user who has not pinned their own dashboards.
+     */
+    setGlobalHomePins: InferClient<typeof DashboardsApi>["setGlobalHomePins"];
+    /**
+     * Pin dashboards to your Home.
+     * Side effects: Replaces your own pin list. From then on your Home shows your list, not the organization's default pins, even when it is empty.
+     */
+    setMyHomePins: InferClient<typeof DashboardsApi>["setMyHomePins"];
+    /**
+     * Change a dashboard's title, scope or panels.
+     * Side effects: Writes data.
+     */
+    updateDashboard: InferClient<typeof DashboardsApi>["updateDashboard"];
+  };
   dependency: Omit<InferClient<typeof DependencyApi>, "createDependency" | "deleteDependency" | "getBulkWarnings" | "getNodePositions" | "getWarningsForSystem" | "listDependencies" | "listSystemDependencies" | "saveNodePositions" | "updateDependency"> & {
     /**
      * Create a dependency from one system to another.
@@ -1459,6 +1601,140 @@ export interface CheckstackClient {
      */
     updateConnection: InferClient<typeof IntegrationApi>["updateConnection"];
   };
+  logstream: Omit<InferClient<typeof LogstreamApi>, "countLogsAcrossStreams" | "createPattern" | "createStream" | "deletePattern" | "deleteStream" | "findEventsByTraceId" | "getPatternBuckets" | "getSeverityBuckets" | "getSeverityBucketsAcrossStreams" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLinkedStreamStatuses" | "listPatternAlerts" | "listPatternVariables" | "listPatterns" | "listPatternsAcrossStreams" | "listServiceNames" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "maskLine" | "searchEvents" | "searchEventsAcrossStreams" | "setPatternHidden" | "setPatternMuted" | "setSystemLinks" | "testPattern" | "updateStream"> & {
+    /**
+     * Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream….
+     */
+    countLogsAcrossStreams: InferClient<typeof LogstreamApi>["countLogsAcrossStreams"];
+    /**
+     * Create a user-authored log pattern (a message template with wildcards) on a stream.
+     * Side effects: Writes data.
+     */
+    createPattern: InferClient<typeof LogstreamApi>["createPattern"];
+    /**
+     * Create a log stream (a named container that log lines are ingested into).
+     * Side effects: Writes data.
+     */
+    createStream: InferClient<typeof LogstreamApi>["createStream"];
+    /**
+     * Delete a user-authored log pattern from a stream.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deletePattern: InferClient<typeof LogstreamApi>["deletePattern"];
+    /**
+     * Delete a log stream by id together with all of its stored lines and patterns.
+     * Side effects: Permanently deletes the object and removes the team grants that point at it.
+     */
+    deleteStream: InferClient<typeof LogstreamApi>["deleteStream"];
+    /**
+     * Find the log lines that belong to one trace id across all streams you can read, within a required from/to window (use the trace's time range, padded).
+     */
+    findEventsByTraceId: InferClient<typeof LogstreamApi>["findEventsByTraceId"];
+    /**
+     * Summarize a log stream's volume over a from/to window as per-bucket counts by pattern.
+     */
+    getPatternBuckets: InferClient<typeof LogstreamApi>["getPatternBuckets"];
+    /**
+     * Summarize a log stream's volume over a from/to window as per-bucket counts by severity band (trace, debug, info, warn, error, fatal).
+     */
+    getSeverityBuckets: InferClient<typeof LogstreamApi>["getSeverityBuckets"];
+    /**
+     * Summarize log volume by severity band over a from/to window, summed across several log streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call).
+     */
+    getSeverityBucketsAcrossStreams: InferClient<typeof LogstreamApi>["getSeverityBucketsAcrossStreams"];
+    /**
+     * Get one log stream's configuration by id.
+     */
+    getStream: InferClient<typeof LogstreamApi>["getStream"];
+    /**
+     * Get a log stream's overview: 24-hour totals by severity, last received time and dropped-line counters.
+     */
+    getStreamOverview: InferClient<typeof LogstreamApi>["getStreamOverview"];
+    /**
+     * List the important events of a log stream (for example error spikes and new patterns) newest first, paged with limit and cursor.
+     */
+    listImportantEvents: InferClient<typeof LogstreamApi>["listImportantEvents"];
+    /**
+     * Get the newest recent important log event per linked stream for one or more catalog systems in a single call.
+     */
+    listLinkedStreamStatuses: InferClient<typeof LogstreamApi>["listLinkedStreamStatuses"];
+    /**
+     * List the health checks that already alert on one log pattern of a stream (a logstream check with a pattern-occurrence collector on that pattern).
+     */
+    listPatternAlerts: InferClient<typeof LogstreamApi>["listPatternAlerts"];
+    /**
+     * Summarize recent sample values for each wildcard position of one pattern.
+     */
+    listPatternVariables: InferClient<typeof LogstreamApi>["listPatternVariables"];
+    /**
+     * List the log patterns (message templates) mined or authored for a log stream, with occurrence counts, worst severity and a sample line.
+     */
+    listPatterns: InferClient<typeof LogstreamApi>["listPatterns"];
+    /**
+     * List the noisiest log patterns (message templates) across several log streams, by volume: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call).
+     */
+    listPatternsAcrossStreams: InferClient<typeof LogstreamApi>["listPatternsAcrossStreams"];
+    /**
+     * List the distinct service names found in a log stream's stored lines, by streamId.
+     */
+    listServiceNames: InferClient<typeof LogstreamApi>["listServiceNames"];
+    /**
+     * List every log stream you can read with last activity, error and warning counts for the last 24 hours and the pattern count.
+     */
+    listStreamSummaries: InferClient<typeof LogstreamApi>["listStreamSummaries"];
+    /**
+     * List the log streams you can read with their full configuration (retention, limits and settings).
+     */
+    listStreams: InferClient<typeof LogstreamApi>["listStreams"];
+    /**
+     * List the log streams you can access as compact { id, name } entries.
+     */
+    listStreamsForPicker: InferClient<typeof LogstreamApi>["listStreamsForPicker"];
+    /**
+     * List the log streams linked to one catalog system.
+     */
+    listStreamsForSystem: InferClient<typeof LogstreamApi>["listStreamsForSystem"];
+    /**
+     * List the catalog systems a log stream is explicitly linked to, by streamId.
+     */
+    listSystemLinks: InferClient<typeof LogstreamApi>["listSystemLinks"];
+    /**
+     * Convert one raw log line into its pattern template (variable parts replaced by wildcards) using the same masking as ingestion.
+     */
+    maskLine: InferClient<typeof LogstreamApi>["maskLine"];
+    /**
+     * Search a log stream's raw lines by streamId, filtering by text (substring), severityBands, patternId, traceId and a from/to time window.
+     */
+    searchEvents: InferClient<typeof LogstreamApi>["searchEvents"];
+    /**
+     * Search raw log lines across several log streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call).
+     */
+    searchEventsAcrossStreams: InferClient<typeof LogstreamApi>["searchEventsAcrossStreams"];
+    /**
+     * Hide or unhide a log pattern.
+     * Side effects: Writes data.
+     */
+    setPatternHidden: InferClient<typeof LogstreamApi>["setPatternHidden"];
+    /**
+     * Mute or unmute a log pattern for alerting.
+     * Side effects: Records who muted it, when, an optional reason and an optional expiry.
+     */
+    setPatternMuted: InferClient<typeof LogstreamApi>["setPatternMuted"];
+    /**
+     * Replace the set of catalog systems a log stream is linked to, by streamId.
+     * Side effects: Writes data.
+     */
+    setSystemLinks: InferClient<typeof LogstreamApi>["setSystemLinks"];
+    /**
+     * Dry-run a candidate pattern template against the newest raw lines of a stream and return the match count plus up to three sample lines.
+     */
+    testPattern: InferClient<typeof LogstreamApi>["testPattern"];
+    /**
+     * Update a log stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with catalog.listEnvironments; null clears it so the stream shows in all….
+     * Side effects: Writes data.
+     */
+    updateStream: InferClient<typeof LogstreamApi>["updateStream"];
+  };
   maintenance: Omit<InferClient<typeof MaintenanceApi>, "addLink" | "addUpdate" | "bulkCloseMaintenances" | "bulkDeleteMaintenances" | "closeMaintenance" | "createMaintenance" | "deleteMaintenance" | "deleteUpdate" | "editUpdate" | "getBulkMaintenanceUpdates" | "getBulkMaintenancesForSystems" | "getMaintenance" | "getMaintenanceWindowsForRange" | "getMaintenancesForSystem" | "hasActiveMaintenance" | "hasActiveMaintenanceWithSuppression" | "listMaintenances" | "removeLink" | "resolveMaintenanceRefs" | "updateLink" | "updateMaintenance"> & {
     /**
      * Attach a hotlink (change ticket, runbook) to a maintenance.
@@ -1556,6 +1832,158 @@ export interface CheckstackClient {
      * Side effects: Fires the maintenance updated trigger when state changed. Invalidates the maintenance caches and broadcasts a realtime refresh signal.
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
+  };
+  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
+    /**
+     * Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the….
+     */
+    countSeriesAcrossStreams: InferClient<typeof MetricstreamApi>["countSeriesAcrossStreams"];
+    /**
+     * Create a metric stream (a named container that metrics are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with….
+     * Side effects: Writes data.
+     */
+    createStream: InferClient<typeof MetricstreamApi>["createStream"];
+    /**
+     * Delete a metric stream by id together with all of its stored metrics.
+     * Side effects: Permanently deletes the object and removes the team grants that point at it.
+     */
+    deleteStream: InferClient<typeof MetricstreamApi>["deleteStream"];
+    /**
+     * Query a metric's values over a time window as compact time buckets (count, sum, min, max and last per bucket).
+     */
+    getMetricBuckets: InferClient<typeof MetricstreamApi>["getMetricBuckets"];
+    /**
+     * Get one metric stream's configuration by id.
+     */
+    getStream: InferClient<typeof MetricstreamApi>["getStream"];
+    /**
+     * Get a metric stream's overview: 24-hour totals, last received time and dropped-sample counters.
+     */
+    getStreamOverview: InferClient<typeof MetricstreamApi>["getStreamOverview"];
+    /**
+     * List the important events of a metric stream (for example anomalies and threshold crossings) newest first, paged with limit and cursor.
+     */
+    listImportantEvents: InferClient<typeof MetricstreamApi>["listImportantEvents"];
+    /**
+     * List the distinct label keys a metric carries in a stream.
+     */
+    listLabelKeys: InferClient<typeof MetricstreamApi>["listLabelKeys"];
+    /**
+     * List the distinct values of one label key for a metric, optionally narrowed with query and capped with limit.
+     */
+    listLabelValues: InferClient<typeof MetricstreamApi>["listLabelValues"];
+    /**
+     * Get the newest recent important metric event per linked stream for one or more catalog systems in a single call.
+     */
+    listLinkedStreamStatuses: InferClient<typeof MetricstreamApi>["listLinkedStreamStatuses"];
+    /**
+     * List the metric names registered on a stream, given its streamId (resolve it with metricstream.listStreams first).
+     */
+    listMetricNames: InferClient<typeof MetricstreamApi>["listMetricNames"];
+    /**
+     * List the metric names registered across several metric streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call).
+     */
+    listMetricNamesAcrossStreams: InferClient<typeof MetricstreamApi>["listMetricNamesAcrossStreams"];
+    /**
+     * List a sample of the concrete series (label combinations) of one metric, capped with limit.
+     */
+    listMetricSeries: InferClient<typeof MetricstreamApi>["listMetricSeries"];
+    /**
+     * List every metric stream you can read with recent activity and series counts in one call.
+     */
+    listStreamSummaries: InferClient<typeof MetricstreamApi>["listStreamSummaries"];
+    /**
+     * List the metric streams you can read (id, name, description).
+     */
+    listStreams: InferClient<typeof MetricstreamApi>["listStreams"];
+    /**
+     * List the metric streams you can access as compact { id, name } entries.
+     */
+    listStreamsForPicker: InferClient<typeof MetricstreamApi>["listStreamsForPicker"];
+    /**
+     * List the metric streams linked to one catalog system.
+     */
+    listStreamsForSystem: InferClient<typeof MetricstreamApi>["listStreamsForSystem"];
+    /**
+     * List the catalog systems a metric stream is explicitly linked to, by streamId.
+     */
+    listSystemLinks: InferClient<typeof MetricstreamApi>["listSystemLinks"];
+    /**
+     * Replace the set of catalog systems a metric stream is linked to, by streamId.
+     * Side effects: Writes data.
+     */
+    setSystemLinks: InferClient<typeof MetricstreamApi>["setSystemLinks"];
+    /**
+     * Update a metric stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with catalog.listEnvironments; null clears it so the stream shows in….
+     * Side effects: Writes data.
+     */
+    updateStream: InferClient<typeof MetricstreamApi>["updateStream"];
+  };
+  navigation: Omit<InferClient<typeof NavigationApi>, "clearFindabilityData" | "getFindabilityReport" | "getFindabilitySettings" | "getFindabilityStatus" | "getPreferences" | "listRecent" | "listStarred" | "recordFindability" | "recordVisit" | "reorderStarred" | "setFindabilitySettings" | "setPreferences" | "star" | "unstar"> & {
+    /**
+     * Delete every stored findability telemetry counter.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    clearFindabilityData: InferClient<typeof NavigationApi>["clearFindabilityData"];
+    /**
+     * Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and….
+     */
+    getFindabilityReport: InferClient<typeof NavigationApi>["getFindabilityReport"];
+    /**
+     * Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
+     */
+    getFindabilitySettings: InferClient<typeof NavigationApi>["getFindabilitySettings"];
+    /**
+     * Tell the app shell whether to collect findability counters.
+     */
+    getFindabilityStatus: InferClient<typeof NavigationApi>["getFindabilityStatus"];
+    /**
+     * Get the user's navigation preferences: the user's default environment, which the app's environment picker selects when they open the app (null means the organization's default environment is used).
+     */
+    getPreferences: InferClient<typeof NavigationApi>["getPreferences"];
+    /**
+     * List the pages and objects the user visited recently (their recent history in the sidebar), newest first, at most 20.
+     */
+    listRecent: InferClient<typeof NavigationApi>["listRecent"];
+    /**
+     * List the pages, systems, dashboards and other items the user starred (their favorites, pinned to the top of the sidebar), in the user's order.
+     */
+    listStarred: InferClient<typeof NavigationApi>["listStarred"];
+    /**
+     * Record a batch of findability counters from the app shell.
+     * Side effects: Adds the batched counters while findability telemetry is on.
+     */
+    recordFindability: InferClient<typeof NavigationApi>["recordFindability"];
+    /**
+     * Record a page or object visit for the caller's Recent list.
+     * Side effects: Adds or refreshes the item in the caller's own Recent history.
+     */
+    recordVisit: InferClient<typeof NavigationApi>["recordVisit"];
+    /**
+     * Reorder the user's Starred sidebar favorites.
+     * Side effects: Writes data.
+     */
+    reorderStarred: InferClient<typeof NavigationApi>["reorderStarred"];
+    /**
+     * Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in….
+     * Side effects: Writes data.
+     */
+    setFindabilitySettings: InferClient<typeof NavigationApi>["setFindabilitySettings"];
+    /**
+     * Change the user's navigation preferences, such as their default environment for the app's environment picker.
+     * Side effects: Writes data.
+     */
+    setPreferences: InferClient<typeof NavigationApi>["setPreferences"];
+    /**
+     * Star a page or object so it is pinned to the user's sidebar under Starred (add it to their favorites).
+     * Side effects: Writes data.
+     */
+    star: InferClient<typeof NavigationApi>["star"];
+    /**
+     * Unstar an item: remove it from the user's Starred sidebar favorites.
+     * Side effects: Writes data.
+     */
+    unstar: InferClient<typeof NavigationApi>["unstar"];
   };
   notification: Omit<InferClient<typeof NotificationApi>, "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources"> & {
     /**
@@ -1878,6 +2306,37 @@ export interface CheckstackClient {
      */
     uninstall: InferClient<typeof PluginManagerApi>["uninstall"];
   };
+  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "setRetentionSettings"> & {
+    /**
+     * Get one problem with its evidence, timeline and links.
+     */
+    getProblem: InferClient<typeof ProblemsApi>["getProblem"];
+    /**
+     * Count open, recovering and flapping problems.
+     */
+    getProblemCounts: InferClient<typeof ProblemsApi>["getProblemCounts"];
+    /**
+     * Get how many days closed problems (with their timeline and links) are kept before they are deleted.
+     */
+    getRetentionSettings: InferClient<typeof ProblemsApi>["getRetentionSettings"];
+    /**
+     * List problems linked to an object, such as an incident.
+     */
+    listLinkedProblems: InferClient<typeof ProblemsApi>["listLinkedProblems"];
+    /**
+     * List the kinds of problems this instance can raise.
+     */
+    listProblemKinds: InferClient<typeof ProblemsApi>["listProblemKinds"];
+    /**
+     * List problems, newest first.
+     */
+    listProblems: InferClient<typeof ProblemsApi>["listProblems"];
+    /**
+     * Change how many days closed problems are kept (7 to 3650).
+     * Side effects: Writes data.
+     */
+    setRetentionSettings: InferClient<typeof ProblemsApi>["setRetentionSettings"];
+  };
   queue: Omit<InferClient<typeof QueueApi>, "getConfiguration" | "getLagStatus" | "getPlugins" | "getStats" | "listJobs" | "updateConfiguration" | "updateLagThresholds"> & {
     /**
      * Get the active queue backend and its configuration, with secrets redacted.
@@ -2171,6 +2630,155 @@ export interface CheckstackClient {
      */
     updateObjective: InferClient<typeof SloApi>["updateObjective"];
   };
+  statuspage: Omit<InferClient<typeof StatusPageApi>, "createStatusPage" | "deleteStatusPage" | "deleteStatusPageSubscriber" | "getPublishedIncident" | "getPublishedMaintenance" | "getPublishedStatusPage" | "getStatusPage" | "listStatusPageSubscribers" | "listStatusPages" | "listSystemReferences" | "listWidgetTypes" | "publishStatusPage" | "removeCustomDomain" | "resolvePublicMentions" | "setCustomDomain" | "subscribeToStatusPage" | "unpublishStatusPage" | "unsubscribeFromStatusPage" | "updateStatusPage" | "verifyCustomDomain" | "verifyStatusPageSubscription"> & {
+    /**
+     * Create a status page as a draft.
+     * Side effects: Creates the page and writes an owning-team grant for the creator's team.
+     */
+    createStatusPage: InferClient<typeof StatusPageApi>["createStatusPage"];
+    /**
+     * Delete a status page and its subscribers.
+     * Side effects: Removes every subscriber, which invalidates their pending verify and unsubscribe tokens, then deletes the page.
+     */
+    deleteStatusPage: InferClient<typeof StatusPageApi>["deleteStatusPage"];
+    /**
+     * Remove an email subscriber from a status page so they stop receiving updates.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deleteStatusPageSubscriber: InferClient<typeof StatusPageApi>["deleteStatusPageSubscriber"];
+    /**
+     * Get the public-safe detail of one incident as shown on a published status page.
+     */
+    getPublishedIncident: InferClient<typeof StatusPageApi>["getPublishedIncident"];
+    /**
+     * Get the public-safe detail of one maintenance as shown on a published status page.
+     */
+    getPublishedMaintenance: InferClient<typeof StatusPageApi>["getPublishedMaintenance"];
+    /**
+     * Get a published status page by slug as its visitors see it (resolved widgets and current statuses).
+     */
+    getPublishedStatusPage: InferClient<typeof StatusPageApi>["getPublishedStatusPage"];
+    /**
+     * Get one status page with its draft and published layout, theme, visibility, custom domain and subscription settings.
+     */
+    getStatusPage: InferClient<typeof StatusPageApi>["getStatusPage"];
+    /**
+     * List the email subscribers of a status page with their verification state and scope.
+     */
+    listStatusPageSubscribers: InferClient<typeof StatusPageApi>["listStatusPageSubscribers"];
+    /**
+     * List status pages the caller can see, with title, slug, visibility and published state.
+     */
+    listStatusPages: InferClient<typeof StatusPageApi>["listStatusPages"];
+    /**
+     * List the status pages that show one system, and under which public label, including whether each page is published.
+     */
+    listSystemReferences: InferClient<typeof StatusPageApi>["listSystemReferences"];
+    /**
+     * List the widget types available for status page layouts, including their configuration schemas.
+     */
+    listWidgetTypes: InferClient<typeof StatusPageApi>["listWidgetTypes"];
+    /**
+     * Publish the draft layout as the live status page.
+     * Side effects: Snapshots the draft layout as the published layout and stamps the publish time. Emits the `statuspage.page.published` hook with every resource the page now exposes, and refreshes cached system references.
+     */
+    publishStatusPage: InferClient<typeof StatusPageApi>["publishStatusPage"];
+    /**
+     * Remove a status page's custom domain.
+     * Side effects: Clears the domain and its verification.
+     */
+    removeCustomDomain: InferClient<typeof StatusPageApi>["removeCustomDomain"];
+    /**
+     * Resolve which cross-references a published page can link (public).
+     */
+    resolvePublicMentions: InferClient<typeof StatusPageApi>["resolvePublicMentions"];
+    /**
+     * Attach a custom domain to a status page and get the DNS record to add.
+     * Side effects: Stores the domain as unverified and generates a DNS TXT verification token, returned on the page.
+     */
+    setCustomDomain: InferClient<typeof StatusPageApi>["setCustomDomain"];
+    /**
+     * Subscribe an email address to a published status page (public).
+     * Side effects: For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately. Re-subscribing an active address only updates its categories and systems.
+     */
+    subscribeToStatusPage: InferClient<typeof StatusPageApi>["subscribeToStatusPage"];
+    /**
+     * Take a status page offline.
+     * Side effects: Clears the published snapshot so the page stops being served; the draft is kept. Refreshes cached system references.
+     */
+    unpublishStatusPage: InferClient<typeof StatusPageApi>["unpublishStatusPage"];
+    /**
+     * Unsubscribe with the token embedded in every status email (public).
+     * Side effects: Removes the subscriber so it no longer receives updates.
+     */
+    unsubscribeFromStatusPage: InferClient<typeof StatusPageApi>["unsubscribeFromStatusPage"];
+    /**
+     * Change a status page's settings or draft layout.
+     * Side effects: Stores the change; layout edits go to the draft, which only goes live when you publish.
+     */
+    updateStatusPage: InferClient<typeof StatusPageApi>["updateStatusPage"];
+    /**
+     * Check the DNS TXT record and mark the custom domain verified.
+     * Side effects: Marks the domain verified when the expected TXT record is found.
+     */
+    verifyCustomDomain: InferClient<typeof StatusPageApi>["verifyCustomDomain"];
+    /**
+     * Confirm a subscription with the token from the verification email (public).
+     * Side effects: Marks the subscriber verified so it starts receiving updates.
+     */
+    verifyStatusPageSubscription: InferClient<typeof StatusPageApi>["verifyStatusPageSubscription"];
+  };
+  telemetry: Omit<InferClient<typeof TelemetryApi>, "createSource" | "deleteSource" | "getSource" | "listBindableStreams" | "listSourceTypes" | "listSources" | "rotatePushToken" | "rotateWebhookSecret" | "testExistingSource" | "testSourceConfig" | "updateSource"> & {
+    /**
+     * Create a telemetry source that ingests data into one or more streams.
+     * Side effects: Writes data.
+     */
+    createSource: InferClient<typeof TelemetryApi>["createSource"];
+    /**
+     * Delete a telemetry source by id and stop its ingestion.
+     * Side effects: Permanently deletes the object and removes the team grants that point at it.
+     */
+    deleteSource: InferClient<typeof TelemetryApi>["deleteSource"];
+    /**
+     * Get one telemetry source by id with its config (secret values are never returned, only which secret fields are stored), bindings and status.
+     */
+    getSource: InferClient<typeof TelemetryApi>["getSource"];
+    /**
+     * List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name.
+     */
+    listBindableStreams: InferClient<typeof TelemetryApi>["listBindableStreams"];
+    /**
+     * List the available telemetry source types (pull, webhook, push, derive and listener types) with the config fields each needs, optionally filtered by signal (logs, metrics, traces).
+     */
+    listSourceTypes: InferClient<typeof TelemetryApi>["listSourceTypes"];
+    /**
+     * List the telemetry sources you can read, optionally filtered by streamId, signal or sourceTypeId.
+     */
+    listSources: InferClient<typeof TelemetryApi>["listSources"];
+    /**
+     * Mint a new bearer push token for a telemetry source.
+     * Side effects: Replaces the source's push token; senders using the old token are rejected.
+     */
+    rotatePushToken: InferClient<typeof TelemetryApi>["rotatePushToken"];
+    /**
+     * Mint a new webhook signing secret for a telemetry source.
+     * Side effects: Replaces the source's signing secret; senders using the old secret are rejected.
+     */
+    rotateWebhookSecret: InferClient<typeof TelemetryApi>["rotateWebhookSecret"];
+    /**
+     * Test an existing telemetry source's saved config (stored secrets included) without changing it.
+     */
+    testExistingSource: InferClient<typeof TelemetryApi>["testExistingSource"];
+    /**
+     * Test a candidate source type and config by trying to reach the source, without saving anything.
+     */
+    testSourceConfig: InferClient<typeof TelemetryApi>["testSourceConfig"];
+    /**
+     * Update a telemetry source's name, config, bindings, interval or enabled flag by id.
+     * Side effects: Writes data.
+     */
+    updateSource: InferClient<typeof TelemetryApi>["updateSource"];
+  };
   theme: Omit<InferClient<typeof ThemeApi>, "getTheme" | "getUiPreferences" | "setTheme" | "setUiPreferences"> & {
     /**
      * Get the current user's theme preference (light, dark or system).
@@ -2229,6 +2837,100 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     resetTour: InferClient<typeof TipsApi>["resetTour"];
+  };
+  tracestream: Omit<InferClient<typeof TracestreamApi>, "countTracesAcrossStreams" | "createStream" | "deleteStream" | "findTraceById" | "getOpBuckets" | "getStream" | "getStreamOverview" | "getTrace" | "listImportantEvents" | "listLinkedStreamStatuses" | "listOperations" | "listServices" | "listServicesAcrossStreams" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "searchTraces" | "searchTracesAcrossStreams" | "setSystemLinks" | "updateStream"> & {
+    /**
+     * Count the traces that started over a from/to window across several trace streams in one call (the number on the Signals Traces tab): the streams linked to systemIds, explicit streamIds, or every….
+     */
+    countTracesAcrossStreams: InferClient<typeof TracestreamApi>["countTracesAcrossStreams"];
+    /**
+     * Create a trace stream (a named container that spans are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with….
+     * Side effects: Writes data.
+     */
+    createStream: InferClient<typeof TracestreamApi>["createStream"];
+    /**
+     * Delete a trace stream by id together with all of its stored traces.
+     * Side effects: Permanently deletes the object and removes the team grants that point at it.
+     */
+    deleteStream: InferClient<typeof TracestreamApi>["deleteStream"];
+    /**
+     * Look up one trace id across all trace streams you can read and return the matching trace summaries with their stream.
+     */
+    findTraceById: InferClient<typeof TracestreamApi>["findTraceById"];
+    /**
+     * Summarize a trace stream's operation latency and volume over a window: per-bucket span counts, error counts and latency stats (sum, min, max and p95).
+     */
+    getOpBuckets: InferClient<typeof TracestreamApi>["getOpBuckets"];
+    /**
+     * Get one trace stream's configuration by id.
+     */
+    getStream: InferClient<typeof TracestreamApi>["getStream"];
+    /**
+     * Get a trace stream's overview: 24-hour span, trace and error-trace totals, last received time and dropped-span counters.
+     */
+    getStreamOverview: InferClient<typeof TracestreamApi>["getStreamOverview"];
+    /**
+     * Fetch one trace's summary and its span waterfall, given a streamId and traceId (find candidates with tracestream.searchTraces).
+     */
+    getTrace: InferClient<typeof TracestreamApi>["getTrace"];
+    /**
+     * List the important events of a trace stream (for example latency or error anomalies) newest first, paged with limit and cursor.
+     */
+    listImportantEvents: InferClient<typeof TracestreamApi>["listImportantEvents"];
+    /**
+     * Get the newest recent important trace event per linked stream for one or more catalog systems in a single call.
+     */
+    listLinkedStreamStatuses: InferClient<typeof TracestreamApi>["listLinkedStreamStatuses"];
+    /**
+     * List the operations (span names and kinds) seen for one service in a trace stream.
+     */
+    listOperations: InferClient<typeof TracestreamApi>["listOperations"];
+    /**
+     * List the services seen in a trace stream (given a streamId), with each service's operation cardinality and last-seen time.
+     */
+    listServices: InferClient<typeof TracestreamApi>["listServices"];
+    /**
+     * List the services that report traces across several trace streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call), with the streams each….
+     */
+    listServicesAcrossStreams: InferClient<typeof TracestreamApi>["listServicesAcrossStreams"];
+    /**
+     * List every trace stream you can read with recent activity and error counts in one call.
+     */
+    listStreamSummaries: InferClient<typeof TracestreamApi>["listStreamSummaries"];
+    /**
+     * List the trace streams you can read with their configuration.
+     */
+    listStreams: InferClient<typeof TracestreamApi>["listStreams"];
+    /**
+     * List the trace streams you can access as compact { id, name } entries.
+     */
+    listStreamsForPicker: InferClient<typeof TracestreamApi>["listStreamsForPicker"];
+    /**
+     * List the trace streams linked to one catalog system.
+     */
+    listStreamsForSystem: InferClient<typeof TracestreamApi>["listStreamsForSystem"];
+    /**
+     * List the catalog systems a trace stream is explicitly linked to, by streamId.
+     */
+    listSystemLinks: InferClient<typeof TracestreamApi>["listSystemLinks"];
+    /**
+     * Search a trace stream for individual traces in a time window, filterable by serviceName, spanName, error or ok status and duration bounds.
+     */
+    searchTraces: InferClient<typeof TracestreamApi>["searchTraces"];
+    /**
+     * Search traces across several trace streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call).
+     */
+    searchTracesAcrossStreams: InferClient<typeof TracestreamApi>["searchTracesAcrossStreams"];
+    /**
+     * Replace the set of catalog systems a trace stream is linked to, by streamId.
+     * Side effects: Writes data.
+     */
+    setSystemLinks: InferClient<typeof TracestreamApi>["setSystemLinks"];
+    /**
+     * Update a trace stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with catalog.listEnvironments; null clears it so the stream shows in….
+     * Side effects: Writes data.
+     */
+    updateStream: InferClient<typeof TracestreamApi>["updateStream"];
   };
   triage: Omit<InferClient<typeof TriageApi>, "acknowledgeSystem" | "createWallLink" | "getHomePreferences" | "getIssueCount" | "getIssues" | "getMyTasks" | "getWall" | "getWallLinkSnapshot" | "listWallLinks" | "revokeWallLink" | "searchWallLinkSystems" | "setHomePreferences" | "snoozeSystem" | "unacknowledgeSystem" | "unsnoozeSystem"> & {
     /**
@@ -2299,6 +3001,35 @@ export interface CheckstackClient {
      */
     unsnoozeSystem: InferClient<typeof TriageApi>["unsnoozeSystem"];
   };
+  "usage-reporting": Omit<InferClient<typeof UsageReportingApi>, "getLastReport" | "getStatus" | "previewReport" | "recordClientErrors" | "recordUiEvents" | "setLevel"> & {
+    /**
+     * Get the last usage report that was sent (or attempted), with when it was sent and whether it succeeded.
+     */
+    getLastReport: InferClient<typeof UsageReportingApi>["getLastReport"];
+    /**
+     * Get the usage reporting status: the level this instance reports at (off, basic, usage or errors), whether the environment fixes it, whether an admin still needs to decide, and when and how the last….
+     */
+    getStatus: InferClient<typeof UsageReportingApi>["getStatus"];
+    /**
+     * Preview the exact anonymous usage report this instance would send now, without sending it or changing anything.
+     */
+    previewReport: InferClient<typeof UsageReportingApi>["previewReport"];
+    /**
+     * Record a batch of frontend error fingerprints from the app shell.
+     * Side effects: Adds the fingerprints to the pending usage report.
+     */
+    recordClientErrors: InferClient<typeof UsageReportingApi>["recordClientErrors"];
+    /**
+     * Record a batch of page-view counters from the app shell.
+     * Side effects: Adds the counters to the pending usage report.
+     */
+    recordUiEvents: InferClient<typeof UsageReportingApi>["recordUiEvents"];
+    /**
+     * Choose what anonymous usage data this instance shares.
+     * Side effects: Stores the decision (off, basic, usage or errors) and applies the level to the usage recorder right away.
+     */
+    setLevel: InferClient<typeof UsageReportingApi>["setLevel"];
+  };
 }
 
 /** Options for {@link createCheckstackClient}. */
@@ -2315,6 +3046,7 @@ export interface CreateCheckstackClientOptions {
  * against.
  */
 const checkstackPlugins = {
+  ai: AiApi,
   announcement: AnnouncementApi,
   anomaly: AnomalyApi,
   "api-docs": ApiDocsApi,
@@ -2323,22 +3055,31 @@ const checkstackPlugins = {
   cache: CacheApi,
   catalog: CatalogApi,
   command: CommandApi,
+  dashboards: DashboardsApi,
   dependency: DependencyApi,
   gitops: GitOpsApi,
   healthcheck: HealthCheckApi,
   incident: IncidentApi,
   integration: IntegrationApi,
+  logstream: LogstreamApi,
   maintenance: MaintenanceApi,
+  metricstream: MetricstreamApi,
+  navigation: NavigationApi,
   notification: NotificationApi,
   pluginmanager: PluginManagerApi,
+  problems: ProblemsApi,
   queue: QueueApi,
   satellite: SatelliteApi,
   "script-packages": ScriptPackagesApi,
   secrets: SecretsApi,
   slo: SloApi,
+  statuspage: StatusPageApi,
+  telemetry: TelemetryApi,
   theme: ThemeApi,
   tips: TipsApi,
+  tracestream: TracestreamApi,
   triage: TriageApi,
+  "usage-reporting": UsageReportingApi,
 };
 
 /**

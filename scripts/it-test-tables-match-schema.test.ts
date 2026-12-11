@@ -10,9 +10,8 @@
  * that the SAME package's `src/schema.ts` declares.
  *
  * Ad-hoc fixture tables that no schema declares (a test entity table, a
- * scratch table for generic infra) are fine. A test that deliberately builds an
- * OLDER table shape (to exercise a data migration) is listed in
- * LEGACY_SHAPE_TESTS with the reason.
+ * scratch table for generic infra) are fine. A data-migration test
+ * (`*-migration.it.test.ts`) builds the OLDER table shape on purpose.
  */
 import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -21,17 +20,15 @@ import { Glob } from "bun";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 
-/** Test files that intentionally hand-write a schema table's (older) shape. */
-const LEGACY_SHAPE_TESTS: Record<string, string> = {
-  "core/auth-backend/src/access-model-migration.it.test.ts":
-    "builds the pre-1.0 access tables to test the access-model data migration",
-  "core/backend/src/utils/online-index-builds.it.test.ts":
-    "creates ad-hoc tables to exercise online index builds, not a plugin schema",
-  "core/healthcheck-backend/src/recovery-seconds-migration.it.test.ts":
-    "builds the pre-0025 assignment columns to test the minSuccessCount -> recovery time data migration",
-  "core/healthcheck-backend/src/assertion-v2-migration.it.test.ts":
-    "builds the pre-0026 collectors column to test the assertion model v2 data migration",
-};
+/**
+ * A data-migration test (`*-migration.it.test.ts`) builds the OLDER shape of a
+ * table on purpose: it seeds rows in the pre-migration layout and runs the
+ * migration over them. That is the point of the test, so the hand-written DDL
+ * there is not a stale copy of the current schema.
+ */
+export function isDataMigrationTest(file: string): boolean {
+  return /-migration\.it\.test\.ts$/.test(file);
+}
 
 interface HandTable {
   table: string;
@@ -165,12 +162,10 @@ describe("findHandWrittenSchemaTables", () => {
   });
 });
 
-describe("LEGACY_SHAPE_TESTS", () => {
-  it("lists only existing files, each with a reason", () => {
-    for (const [file, reason] of Object.entries(LEGACY_SHAPE_TESTS)) {
-      expect(existsSync(path.join(ROOT, file))).toBe(true);
-      expect(reason.length).toBeGreaterThan(0);
-    }
+describe("isDataMigrationTest", () => {
+  it("recognises data-migration tests by name", () => {
+    expect(isDataMigrationTest("core/x-backend/src/assertion-v2-migration.it.test.ts")).toBe(true);
+    expect(isDataMigrationTest("core/x-backend/src/store.it.test.ts")).toBe(false);
   });
 });
 
@@ -180,7 +175,7 @@ describe("integration tests build schema tables from the real migrations", () =>
   ].toSorted();
 
   for (const file of files) {
-    if (LEGACY_SHAPE_TESTS[file]) continue;
+    if (isDataMigrationTest(file)) continue;
     const source = readFileSync(path.join(ROOT, file), "utf8");
     const handTables = parseHandTables({ source });
     if (handTables.length === 0) continue;

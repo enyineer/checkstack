@@ -176,7 +176,7 @@ The custom field `baseUrl` is injected as `CHECKSTACK_ENV_BASE_URL` (camelCase s
 **Inline TypeScript:**
 
 ```ts
-import { defineHealthCheck } from "@checkstack/healthcheck";
+import { defineHealthCheck } from "@checkstack/sdk/healthcheck";
 
 const baseUrl = context.environment?.fields.baseUrl ?? "http://localhost";
 const resp = await fetch(`${baseUrl}/healthz`);

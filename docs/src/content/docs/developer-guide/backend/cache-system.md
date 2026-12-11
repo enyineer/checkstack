@@ -24,7 +24,7 @@ Which backend is active is an operational choice with a correctness consequence:
 
 ## CacheProvider Interface
 
-All caching goes through this minimal interface, defined in [core/cache-api/src/cache-provider.ts](../../core/cache-api/src/cache-provider.ts):
+All caching goes through this minimal interface, defined in [core/cache-api/src/cache-provider.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-provider.ts):
 
 ```typescript
 interface CacheProvider {
@@ -58,7 +58,7 @@ await scoped.set("foo", value);   // physically stored as "my-plugin:foo"
 await scoped.get("foo");          // looks up "my-plugin:foo"
 ```
 
-The factory follows the same shape as the rest of the codebase: object-destructured arguments, `CacheProvider` in / `CacheProvider` out. See [core/cache-api/src/cache-provider.ts:43](../../core/cache-api/src/cache-provider.ts#L43).
+The factory follows the same shape as the rest of the codebase: object-destructured arguments, `CacheProvider` in / `CacheProvider` out. See `createScopedCache` in [core/cache-api/src/cache-provider.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-provider.ts).
 
 > **Pattern**: this mirrors the scoped registry pattern used by `HealthCheckRegistry`, `CollectorRegistry`, etc. A plugin should only ever see resources scoped to itself.
 
@@ -103,11 +103,11 @@ Two important properties:
 1. **`cacheManager.getProvider()` always returns the *currently active* provider.** When the operator switches the backend in the Infrastructure Configuration UI, `setActiveBackend` shuts down the old provider and replaces the reference atomically. Plugins should *not* cache the result of `getProvider()` long-term - re-fetch when needed, or use the value within the lifetime of the operation.
 2. **`createScopedCache` is a thin wrapper, not a copy.** Calling it once per init and storing the scoped provider is fine.
 
-For real-world usage, see [core/anomaly-backend/src/plugin.ts](../../core/anomaly-backend/src/plugin.ts) and [core/anomaly-backend/src/jobs/baseline-analyzer.ts](../../core/anomaly-backend/src/jobs/baseline-analyzer.ts) - the anomaly detection plugin caches per-field baselines under keys like `baseline:${configurationId}:${systemId}:${fieldPath}`.
+For real-world usage, see [core/anomaly-backend/src/plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/plugin.ts) and [core/anomaly-backend/src/jobs/baseline-analyzer.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/jobs/baseline-analyzer.ts) - the anomaly detection plugin caches per-field baselines under keys like `baseline:${configurationId}:${systemId}:${fieldPath}`.
 
 ## CachePlugin Contract
 
-Cache backends implement `CachePlugin<Config>` ([core/cache-api/src/cache-plugin.ts](../../core/cache-api/src/cache-plugin.ts)):
+Cache backends implement `CachePlugin<Config>` ([core/cache-api/src/cache-plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-plugin.ts)):
 
 ```typescript
 interface CachePlugin<Config = unknown> {
@@ -128,12 +128,12 @@ interface CachePlugin<Config = unknown> {
 | `migrations` | Optional list of `Migration` objects allowing old persisted configs to be upgraded to the latest version. |
 | `createProvider(config, logger)` | Build and return a fresh provider for the given config. Called once per `setActiveBackend`. |
 
-The `InMemoryCachePlugin` ([plugins/cache-memory-backend/src/plugin.ts](../../plugins/cache-memory-backend/src/plugin.ts)) is the canonical example: ~30 lines, two configurable fields (`maxEntries`, `sweepIntervalMs`).
+The `InMemoryCachePlugin` ([plugins/cache-memory-backend/src/plugin.ts](https://github.com/enyineer/checkstack/blob/main/plugins/cache-memory-backend/src/plugin.ts)) is the canonical example: ~30 lines, two configurable fields (`maxEntries`, `sweepIntervalMs`).
 
 ### Authoring a New Cache Backend
 
 > [!NOTE]
-> A Redis backend already ships as `plugins/cache-redis-backend` - select it in the Infrastructure Configuration UI rather than writing your own. The example below is the general recipe for any other distributed store (Memcached, a managed KV, ...). For a real distributed provider, read [plugins/cache-redis-backend/src/redis-cache.ts](../../plugins/cache-redis-backend/src/redis-cache.ts): note that it serializes values with `v8.serialize` rather than JSON so `Date`/`Map`/`Set` survive the round trip (several cached payloads carry `Date`s that JSON would flatten to strings), and reports `scope: "cluster"` from `getStats` so the UI can flag which caches are shared.
+> A Redis backend already ships as `plugins/cache-redis-backend` - select it in the Infrastructure Configuration UI rather than writing your own. The example below is the general recipe for any other distributed store (Memcached, a managed KV, ...). For a real distributed provider, read [plugins/cache-redis-backend/src/redis-cache.ts](https://github.com/enyineer/checkstack/blob/main/plugins/cache-redis-backend/src/redis-cache.ts): note that it serializes values with `v8.serialize` rather than JSON so `Date`/`Map`/`Set` survive the round trip (several cached payloads carry `Date`s that JSON would flatten to strings), and reports `scope: "cluster"` from `getStats` so the UI can flag which caches are shared.
 
 A new cache plugin is a regular backend plugin that registers itself on `cacheBackendExtensionPoint`:
 
@@ -190,7 +190,7 @@ Implementation requirements for the provider class:
 
 ## CacheManager
 
-`CacheManager` ([core/cache-api/src/cache-manager.ts](../../core/cache-api/src/cache-manager.ts)) owns provider lifecycle:
+`CacheManager` ([core/cache-api/src/cache-manager.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-manager.ts)) owns provider lifecycle:
 
 | Method | Purpose |
 |---|---|
@@ -222,7 +222,7 @@ The cache backend exposes three RPC endpoints used by the Infrastructure Configu
 
 ## Default In-Memory Backend
 
-The shipped `InMemoryCache` ([plugins/cache-memory-backend/src/memory-cache.ts](../../plugins/cache-memory-backend/src/memory-cache.ts)) provides:
+The shipped `InMemoryCache` ([plugins/cache-memory-backend/src/memory-cache.ts](https://github.com/enyineer/checkstack/blob/main/plugins/cache-memory-backend/src/memory-cache.ts)) provides:
 
 - **Passive TTL eviction** on `get()` and `has()`.
 - **Active sweep** - a background timer periodically removes expired entries.

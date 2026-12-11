@@ -130,7 +130,7 @@ A change that only touches a secret reference still appears in the log: `buildSe
 
 ## Frontend slot contract
 
-`@checkstack/catalog-common` (`system-tabs.ts`) defines the slots the system page renders, so plugins can add to the hub without catalog knowing them: `SystemTabsSlot` (tabs, owned or container), `SystemTabSectionsSlot`, `SystemOverviewCardsSlot`, `SystemActionsSlot`, `SystemSettingsSectionsSlot` and `SystemRailSectionsSlot`, with `orderSystemTabs` and `isSystemTabVisible` helpers. Tab ids match `/^[a-z][a-z0-9-]{1,31}$/`. The older `SystemDetailsTopSlot`, `SystemDetailsSlot`, `SystemMetaSlot` and `SystemEditorSlot` were removed.
+`@checkstack/catalog-common` (`system-tabs.ts`) defines the slots the system page renders, so plugins can add to the hub without catalog knowing them: `SystemTabsSlot` (tabs, owned or container), `SystemTabSectionsSlot`, `SystemOverviewCardsSlot`, `SystemActionsSlot`, `SystemSettingsSectionsSlot` and `SystemRailSectionsSlot`, with `orderSystemTabs` and `isSystemTabVisible` helpers. Tab ids match `/^[a-z][a-z0-9-]{1,31}$/`.
 
 ## Environment words agree with the system status
 

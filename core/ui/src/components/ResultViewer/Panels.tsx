@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "../../utils";
+import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
 import {
   orderRuleBlocks,
@@ -351,6 +352,7 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
           );
         })}
       </div>
+      <TableScroller label="Timing by phase">
       <table className="w-full text-left text-xs">
         <caption className="sr-only">Timing by phase</caption>
         <thead className="text-muted-foreground">
@@ -375,6 +377,7 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
           </tr>
         </tbody>
       </table>
+      </TableScroller>
     </section>
   );
 }
@@ -409,6 +412,7 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
         </p>
       )}
       {timingChanges.length > 0 && (
+        <TableScroller label="Timing changes">
         <table className="w-full text-left">
           <caption className="sr-only">Timing changes</caption>
           <thead className="text-muted-foreground">
@@ -432,6 +436,7 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
             ))}
           </tbody>
         </table>
+        </TableScroller>
       )}
       {diff.rules.length > 0 && (
         <ul className="flex flex-col gap-0.5">

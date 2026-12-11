@@ -1,92 +1,101 @@
 ---
-title: "Integration System"
-description: "How integration providers and stored connections let automations deliver platform events to external systems such as webhooks, Jira, Teams and Webex."
+title: "Integration system"
+description: "How Checkstack reaches external systems: integration providers own connections, automation actions do the delivery."
 ---
 
-The integration system connects Checkstack to external systems (webhooks, Jira, Microsoft Teams, Webex, custom scripts). It owns two things: the **providers** that know how to talk to an external system, and the **connections** (site-wide credentials and settings) an admin stores for them. Delivering an event is the job of the [automation platform](/checkstack/developer-guide/backend/automations/): a trigger fires on a platform event and an action contributed by the provider plugin sends it out through a connection.
+The integration system manages **connections** to external systems (Jira, Microsoft Teams, Webex, ...). It does not deliver platform events by itself: delivery is the job of the [automation platform](/checkstack/developer-guide/backend/automations/). An automation's trigger reacts to a platform hook, and one of its actions (for example "Create Jira issue" or "Send webhook") calls the external system, using a connection the integration system stores.
 
 ## Architecture overview
 
 ```text
-┌──────────────────────────────────────────────────────────────────────┐
-│                     Platform hooks and triggers                       │
-│  (incident-backend, maintenance-backend, healthcheck-backend, etc.)  │
-└─────────────────────────────────┬────────────────────────────────────┘
-                                  │ automation trigger fires
-                                  ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                        Automation engine                              │
-│        (filters, conditions, retries, run history and audit)          │
-└─────────────────────────────────┬────────────────────────────────────┘
-                                  │ runs an action of a provider plugin
-                                  ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│              Provider action (webhook, Jira, Teams, ...)              │
-│        reads its connection through `connectionStoreRef`              │
-└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ Domain plugins (incident, maintenance, healthcheck, ...)      │
+│ emit hooks                                                    │
+└──────────────────────────────┬───────────────────────────────┘
+                               │
+                               ▼
+┌──────────────────────────────────────────────────────────────┐
+│ automation-backend                                            │
+│ triggers match the hook, the engine runs the automation's    │
+│ actions                                                       │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ action reads a connection
+                               ▼
+┌──────────────────────────────────────────────────────────────┐
+│ integration-backend                                           │
+│ provider registry + connection store (credentials resolved   │
+│ through the secrets service)                                 │
+└──────────────────────────────┬───────────────────────────────┘
+                               │
+                               ▼
+                     External system (Jira, Teams, ...)
 ```
 
 ## Key concepts
 
 ### Integration providers
 
-A **provider** describes one external system: its connection schema, an optional connection test, and the dropdown resolvers the automation editor uses in the provider's action config forms. Provider plugins register it through `integrationProviderExtensionPoint`.
+A **provider** describes one kind of external system: a versioned connection schema, optional setup documentation, an optional `testConnection` and an optional `getConnectionOptions` for the cascading dropdowns of action config forms. A provider does not deliver anything. Plugins register providers through `integrationProviderExtensionPoint`; see [Integration providers](/checkstack/developer-guide/backend/integrations/providers/).
 
 ### Connections
 
-A **connection** is a stored, site-wide configuration of a provider (base URL, credentials). Inline credentials are extracted into encrypted internal secrets at rest; a `${{ secrets.NAME }}` reference resolves against the active secrets backend when an action runs. Admins manage connections under Settings, and action config forms pick one by id.
+A **connection** is a stored instance of a provider's connection schema, for example one Jira site with its URL and API token. Operators manage them under **Settings > Organization > Integrations** (`/settings/integrations`). Credential fields declared with `secret({ id })` are stored through the secrets service and never returned in plaintext by the read procedures.
 
-### Delivery is an automation action
+Other backends read connections through the `ConnectionStore` service (`connectionStoreRef`). A provider plugin reads its own connections with `getConnectionForProvider`, which parses the stored config through the provider's schema.
 
-A provider plugin contributes one or more automation actions (for example "Create Jira issue"; the generic "Send webhook" action needs no provider or connection) through `automationActionExtensionPoint`. The automation engine decides when they run and records every run, step and error in its run history, which is where you look for delivery results. Legacy webhook subscriptions are converted to automations once at boot (`core/automation-backend/src/migration/`).
+### Automation actions
 
-## Flow: platform event to external delivery
-
-1. **Event**: a domain plugin emits a hook (for example `incident.created`).
-2. **Trigger**: every enabled automation whose trigger listens for that event is dispatched once across the cluster.
-3. **Filters and conditions**: the engine evaluates the automation's filter and conditions against the event payload.
-4. **Action**: the provider's action loads the selected connection (with credentials) from the connection store and calls the external system.
-5. **Run history**: the run and each step's result or error are stored by the automation platform; a failed step follows the automation's retry and `continue_on_error` settings.
+The work of sending something to an external system lives in an automation action registered through `automationActionExtensionPoint` (see [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/)). An action that uses a connection sets `connectionProviderId` to the provider's qualified id, so the automation editor renders a connection picker and forwards the provider's option resolvers. Actions that need no stored connection (the generic webhook action and the shell and script actions) do not register a provider at all.
 
 ## Packages
 
 | Package | Purpose |
 |---------|---------|
-| `integration-common` | Shared types, schemas, RPC contract |
-| `integration-backend` | Provider registry, connection store, router |
-| `integration-frontend` | Connections management UI |
-| `integration-webhook-backend` | The "Send webhook" automation action (no connection needed) |
-| `integration-jira-backend` | Jira provider, connections, actions and issue triggers |
+| `integration-common` | Access rules, settings page descriptor, RPC contract for providers and connections |
+| `integration-backend` | Provider registry, `integrationProviderExtensionPoint`, connection store (`connectionStoreRef`), router |
+| `integration-frontend` | Settings pages that list providers and manage their connections |
+| `integration-jira-backend` | Jira provider, Jira actions and issue-lifecycle triggers |
+| `integration-teams-backend`, `integration-webex-backend` | Teams and Webex providers and their message actions |
+| `integration-webhook-backend` | The "Send webhook" automation action (no provider) |
+| `integration-script-backend` | The "Run shell script" and "Run script (TypeScript)" automation actions (no provider) |
 
 ## Quick start
 
-Register a provider and its actions from your plugin's `init` (extension points are buffered, so order does not matter). An action reads the connection store lazily with `env.getService(connectionStoreRef)` inside `execute`, because integration-backend registers that service in its own `init`:
+Register a provider and the action that uses it from the same plugin's `init`:
 
-```typescript
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+```ts
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
 import { automationActionExtensionPoint } from "@checkstack/automation-backend";
-import { myProvider } from "./provider";
-import { createMyActions } from "./actions";
+import { pluginMetadata } from "@checkstack/integration-myservice-common";
+import { myServiceProvider } from "./provider";
+import { createMyServiceActions } from "./automations";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerInit({
-      deps: { logger: coreServices.logger },
+      deps: {},
       init: async () => {
-        env.getExtensionPoint(integrationProviderExtensionPoint).register(myProvider);
+        env
+          .getExtensionPoint(integrationProviderExtensionPoint)
+          .register(myServiceProvider);
+
         const actions = env.getExtensionPoint(automationActionExtensionPoint);
-        for (const action of createMyActions()) actions.register(action);
+        for (const action of createMyServiceActions()) {
+          actions.register(action);
+        }
       },
     });
   },
 });
 ```
 
+The Jira plugin is the reference implementation: [`plugins/integration-jira-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/index.ts).
+
 ## Related documentation
 
-- [Provider implementation guide](/checkstack/developer-guide/backend/integrations/providers/)
-- [Integration events](/checkstack/developer-guide/backend/integrations/events/)
+- [Integration providers](/checkstack/developer-guide/backend/integrations/providers/)
+- [Automation platform](/checkstack/developer-guide/backend/automations/)
 - [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/)
-- [Queue system](/checkstack/developer-guide/backend/queue-system/)
+- [Secrets](/checkstack/developer-guide/backend/secrets/)

@@ -107,7 +107,7 @@ Every key of `coreServices` is a dependency a backend plugin can request in `reg
 | `rpcClient` | `RpcClient` | Typed backend-to-backend calls as the trusted service. |
 | `rpcClientAs` | `(applicationId) => Promise<RpcClient>` | Typed calls as a specific application (service account), subject to full access-rule and team-scope enforcement. Used by automation `runAs`. |
 | `config` | `ConfigService` | Versioned, optionally secret plugin configuration (see [Config service](/checkstack/developer-guide/backend/config-service/)). |
-| `eventBus` | `EventBus` | Emit and subscribe to hooks across pods (see [Integration events](/checkstack/developer-guide/backend/integrations/events/)). |
+| `eventBus` | `EventBus` | Emit and subscribe to hooks across pods (see [Hooks and events](/checkstack/developer-guide/backend/plugins/#hooks-and-events)). |
 | `signalService` | `SignalService` | Push realtime signals to connected browsers (see [Signals](/checkstack/developer-guide/backend/signals/)). |
 | `wsRegistry` | `WebSocketRouteRegistry` | Register a WebSocket route; the connection lives on the pod that accepted it. |
 | `queueManager` | `QueueManager` | Create queues (see [Queue system](/checkstack/developer-guide/backend/queue-system/)). Queue backends register on `queueBackendExtensionPoint`. |

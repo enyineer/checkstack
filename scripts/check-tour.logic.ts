@@ -22,7 +22,6 @@ export type TourGapKind =
   | "unknown-anchor"
   | "unused-anchor"
   | "stale-exemption"
-  | "weak-exemption"
   | "duplicate-chapter"
   | "orphan-step"
   | "empty-contributed-chapter";
@@ -33,45 +32,18 @@ export interface TourGap {
 }
 
 /**
- * Listed routes that deliberately have no chapter of their own, by route id,
- * with the reason. Keep the reasons honest: a page belongs here only when a
- * chapter would add nothing a person cannot see from the page itself, or when
- * the Settings overview chapter already explains where it lives.
+ * The Settings sections. A page there is found through the Settings
+ * navigation (the user menu's Settings entry and its own section list), so the
+ * tour does not have to walk to every settings page; a chapter MAY still cover
+ * one. Every other listed route (the workspace: Systems, Monitors, Incidents,
+ * Explore, Automations) must be in a chapter or declare its own exemption with
+ * `defineTourContribution({ exempt })` next to its route.
  */
-export const TOUR_EXEMPTIONS: Readonly<Record<string, string>> = {
-  "ai.memories":
-    "Part of the assistant, which opens from the top bar and explains itself; the page is a plain list of saved memories.",
-  "ai.skills":
-    "Part of the assistant, which opens from the top bar and explains itself; the page is a plain list of saved skills.",
-  "announcement.manage":
-    "A single-purpose page with its own tip explaining announcements; the Settings overview shows where it lives.",
-  "api-docs.docs":
-    "Developer reference for integrators (API explorer and SDK); not part of day-to-day use, and the page documents itself.",
-  "automation.settings":
-    "An admin page with one setting (how long finished runs are kept) that the page explains itself; the Settings overview shows where it lives.",
-  "problems.problems":
-    "An admin page with one setting (how long closed problems are kept) that the page explains itself; the Settings overview shows where it lives.",
-  "integration.list":
-    "A provider list with in-page setup; the Settings overview shows where it lives and the integrations guide covers each provider.",
-  "navigation.findability":
-    "A platform-admin tuning page for search and the command palette; the page explains each option.",
-  "pluginmanager.installed":
-    "A platform-admin page with its own tip about installing plugins; the Settings overview shows where it lives.",
-  "problems.problems":
-    "A platform-admin page with one setting (how long closed problems are kept) that the page explains itself; the Settings overview shows where it lives.",
-  "queue.settings":
-    "A platform-admin infrastructure page; the Settings overview shows where it lives and the page documents each option.",
-  "satellite.list":
-    "A platform-admin page with its own tip about satellites; the Settings overview shows where it lives.",
-  "script-packages.settings":
-    "A platform-admin page for sandbox packages with a dedicated guide; the Settings overview shows where it lives.",
-  "secrets.home":
-    "A single-purpose list of named secrets; the Settings overview shows where it lives.",
-  "theme.appearance":
-    "A personal appearance form (theme, density, tips) that is self-explanatory; the Settings overview shows where it lives.",
-  "usage-reporting.settings":
-    "A platform-admin opt-in page that explains each reporting level on the page itself.",
-};
+const SETTINGS_NODES: ReadonlySet<string> = new Set([
+  IaNodes.settingsPersonal,
+  IaNodes.settingsOrganization,
+  IaNodes.settingsPlatform,
+]);
 
 /** The slot id of tour contributions (kept as data so this guard never imports React). */
 const TOUR_SLOT_ID = "tips.tour.chapters";
@@ -162,12 +134,10 @@ function navAnchorProblem({
 export function auditTour({
   plugins,
   sourceAnchors,
-  exemptions = TOUR_EXEMPTIONS,
 }: {
   plugins: readonly FrontendPlugin[];
   /** Static `data-tour` / `tourAnchor` ids found in source (not `nav:*`). */
   sourceAnchors: readonly string[];
-  exemptions?: Readonly<Record<string, string>>;
 }): TourGap[] {
   const gaps: TourGap[] = [];
   const contributions = collectContributions({ plugins });
@@ -220,42 +190,36 @@ export function auditTour({
     seen.add(chapter.id);
   }
 
-  // Coverage: every listed route is in a chapter or exempt.
+  // Coverage: every listed workspace route is in a chapter or exempted by
+  // its owner. Settings pages are reached through the Settings navigation.
   const covered = new Set<string>();
   for (const chapter of chapters) {
     for (const route of chapterRoutes({ chapter })) covered.add(route.id);
   }
+  const exempted = new Set<string>();
   for (const contribution of contributions) {
-    for (const exemption of contribution.exempt) {
-      covered.add(exemption.route.id);
-    }
+    for (const exemption of contribution.exempt) exempted.add(exemption.route.id);
   }
-  for (const route of listed) {
-    if (covered.has(route.id) || exemptions[route.id] !== undefined) continue;
+  const tourRequired = listed.filter((route) => !SETTINGS_NODES.has(route.parentNode));
+  for (const route of tourRequired) {
+    if (covered.has(route.id) || exempted.has(route.id)) continue;
     gaps.push({
       kind: "route-without-chapter",
-      message: `listed route "${route.id}" is in no tour chapter (add it to a chapter's \`covers\` or a step \`route\`, or add a reasoned exemption)`,
+      message: `listed route "${route.id}" is in no tour chapter (add it to a chapter's \`covers\` or a step \`route\`, or exempt it with a reason in its plugin's defineTourContribution({ exempt }))`,
     });
   }
 
-  // Exemptions must be real, reasoned and still needed.
-  for (const [routeId, reason] of Object.entries(exemptions)) {
-    if (reason.trim().length < 10) {
-      gaps.push({
-        kind: "weak-exemption",
-        message: `the exemption for "${routeId}" needs a real reason`,
-      });
-    }
-    const isListed = listed.some((route) => route.id === routeId);
-    if (allIds.has(routeId) && !isListed) {
-      gaps.push({
-        kind: "stale-exemption",
-        message: `exemption "${routeId}" is not a listed route, so it needs none`,
-      });
-    } else if (!allIds.has(routeId)) {
+  // An exemption must still be needed.
+  for (const routeId of exempted) {
+    if (!allIds.has(routeId)) {
       gaps.push({
         kind: "stale-exemption",
         message: `exemption "${routeId}" names a route no plugin registers`,
+      });
+    } else if (!tourRequired.some((route) => route.id === routeId)) {
+      gaps.push({
+        kind: "stale-exemption",
+        message: `exemption "${routeId}" is not a listed workspace route, so it needs none`,
       });
     } else if (covered.has(routeId)) {
       gaps.push({

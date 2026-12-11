@@ -181,7 +181,7 @@ Incidents emit lifecycle events the integration system can forward externally:
 - An incident was resolved.
 - A new update was posted.
 
-A webhook subscription on those events can post into Slack, file or update a Jira ticket, page a PagerDuty service, and so on. See [Integrations](/checkstack/user-guide/concepts/integrations/).
+An automation triggered by those events can post into Slack, file or update a Jira ticket, call a webhook, and so on. See [Integrations](/checkstack/user-guide/concepts/integrations/).
 
 ## Mass actions
 

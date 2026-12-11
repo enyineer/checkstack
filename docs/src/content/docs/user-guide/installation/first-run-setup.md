@@ -118,7 +118,7 @@ Add other users from **Settings > Organization > Teams and access > Users** (`/s
 In-app notifications work immediately. For external delivery (Slack, email, ...), you have two paths:
 
 - **Per-user notification strategies** for personal alerts. Each user links their own channel in their notification settings and uses the **Follow** button on the systems, groups and incidents they care about. See [Notifications](/checkstack/user-guide/concepts/notifications/).
-- **Integration subscriptions** for org-wide channels (a single Slack #ops-alerts channel for the whole team). See [Integrations](/checkstack/user-guide/concepts/integrations/).
+- **Automations with integration actions** for org-wide channels (a single Slack #ops-alerts channel for the whole team). See [Integrations](/checkstack/user-guide/concepts/integrations/).
 
 A common setup uses both: integrations for the team Slack room, per-user for individual on-call DMs.
 

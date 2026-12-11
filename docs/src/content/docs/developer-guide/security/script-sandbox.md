@@ -33,9 +33,7 @@ plugin (its `ConfigService` row in the shared `plugin_configs` table). That
 plugin registers the single process-wide policy provider that every script
 runner on a core pod resolves through, so the two script plugins
 (`integration-script-backend`, `healthcheck-script-backend`) read the identical
-value. Earlier each script plugin registered its own provider reading a
-different plugin-scoped row, making the process-global provider last-writer-wins;
-that is fixed - there is now exactly one writer and one provider.
+value. There is exactly one writer and one provider.
 
 ### Admin settings UI
 
@@ -67,10 +65,9 @@ await client.forPlugin(ScriptPackagesApi).setSandboxPolicy({
 ```
 
 > [!IMPORTANT]
-> Removing the per-action override is a security fix. Previously an action
-> author with `automationAccess.manage` could ship `sandbox: { enabled: false }`
-> on their own action and run effectively unsandboxed. Policy is now
-> global-only and cannot be weakened per item.
+> The policy is global-only and cannot be weakened per item: an action or
+> script cannot carry its own sandbox override, so an automation author cannot
+> run code unsandboxed.
 
 ## Fail closed
 

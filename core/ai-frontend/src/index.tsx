@@ -3,7 +3,12 @@ import {
   extensionScope,
   ShellRightPanelSlot,
 } from "@checkstack/frontend-api";
-import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
+import {
+  aiRoutes,
+  aiTourContribution,
+  pluginMetadata,
+  aiAccess,
+} from "@checkstack/ai-common";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -33,6 +38,7 @@ export default createFrontendPlugin({
       gate: { anyRule: [aiAccess.skillRead] },
     },
   ],
+  tour: { contribution: aiTourContribution },
   extensions: [
     // The top bar's Assistant toggle opens this right-hand panel (mod+J).
     ext.slot(ShellRightPanelSlot, {

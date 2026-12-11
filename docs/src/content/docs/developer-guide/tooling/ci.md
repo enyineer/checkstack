@@ -34,9 +34,17 @@ must follow.
 - `security` scans the OS packages of the production image, in parallel.
 - `workflows` lints `.github/` with actionlint and zizmor. When the PR changes `.github/`, zizmor also runs its online audits (known-vulnerable actions, impostor commits, stale refs), so a bad pin fails the PR that introduces it. Otherwise it runs with `--offline`: the online audits query the GitHub API for every pinned action, and every job of the repository shares one hourly API budget. `security-maintenance.yml` re-runs the online audits daily for pins that did not change.
 - `checks` runs the repository guards: generated files are current
-  (`generate:*:check`), IA placement, RLAC gating, dependency direction, AI
-  exposure, API stability, Storybook coverage and docs paths. Every guard runs
-  even when an earlier one fails.
+  (`generate:*:check`), migrations match every schema, capabilities, input
+  bounds, IA placement, RLAC gating, dependency direction, AI exposure, API
+  stability, Storybook coverage and docs paths. Every guard runs even when an
+  earlier one fails. `scripts/ci-runs-every-check.test.ts` fails when a
+  `check:*` or `*:check` script in the root `package.json` is not reached from
+  a workflow, or is missing from `bun run check` (`scripts/run-all.ts`), so a
+  new guard cannot be added without wiring it into CI. A convenience subset of
+  `bun run test` is a `test:*` script (for example `test:forms`), not a check.
+- `test` also runs the docs link guard (`scripts/docs-links.test.ts`): a
+  relative link, a root link outside `/checkstack/` or a `/checkstack/` link
+  that names no page fails it.
 - `typecheck`, `lint`, `deps`, `test`, `storybook`, `integration` and the
   sharded `e2e` suite. `test` runs `bun run test`, the same harness as a local
   run.

@@ -10,6 +10,7 @@ import {
   extractAiToolPlaceholders,
   replaceAiToolPlaceholders,
 } from "../core/common/src/ai-exposure.ts";
+import { extractErrorMessage } from "../core/common/src/error-utils.ts";
 
 export type SurfaceProblemKind =
   | "tool-name"
@@ -289,7 +290,7 @@ function isObjectSchema(schema: unknown): boolean {
 }
 
 function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return extractErrorMessage(error, String(error));
 }
 
 /**

@@ -323,7 +323,7 @@ describe("validatePhrases (IA trails)", () => {
 });
 
 describe("formatReport", () => {
-  it("prints findings and a report-only note", () => {
+  it("prints findings, legacy hits and the summary", () => {
     const lines = formatReport({
       pathResult: {
         checked: 2,
@@ -344,12 +344,10 @@ describe("formatReport", () => {
       phraseProblems: undefined,
       labelSourceName: undefined,
       routeSourceName: "createRoutes definitions",
-      strict: false,
     }).join("\n");
-    expect(lines).toContain("! 1 app path(s) in the docs match no route");
+    expect(lines).toContain("✗ 1 app path(s) in the docs match no route");
     expect(lines).toContain("a.md:4  /catalog/x/y");
     expect(lines).toContain("not validated");
     expect(lines).toContain("legacy, redirects to /incidents");
-    expect(lines).toContain("--strict");
   });
 });

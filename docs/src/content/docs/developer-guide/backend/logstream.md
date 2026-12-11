@@ -28,7 +28,7 @@ Raw handlers are registered with `rpc.registerHttpHandler(handler, path)` and mo
 
 Both read the body through a size-capped reader (`src/ingest/http/body.ts`) that enforces a 10 MB compressed cap and, for gzip, a 50 MB inflated cap via `zlib`'s `maxOutputLength` so a decompression bomb is refused before exhausting memory. Oversize yields `413`, a wholly-unparseable body yields `400`, buffer saturation or a soft rate-limit breach yields `429` with `Retry-After`.
 
-Syslog is no longer an env-gated listener baked into the ingest path. It is now the `logstream.syslog` [telemetry listener source type](/checkstack/developer-guide/backend/telemetry-sources/#listener-sources) (`src/ingest/syslog/source-type.ts`): an operator creates a syslog source, configures its `port`, `host`, `maxConnections`, and optional `tls: { certPath, keyPath }`, and binds it to one log stream. The platform's pod-local listener manager starts one `Bun.listen` TCP socket (TLS when cert and key paths are set) per enabled instance on every pod, frames RFC 5424 by octet-counting or LF, and emits each parsed line to the bound stream through the telemetry sink. The instance BINDING is the authorization and routing, so the core listener does NO per-message token handling - there is no `checkstack@50501` structured-data element or `@ckls_...@ ` prefix on this path. A shared-port bind that loses the race on a non-default pod records `EADDRINUSE` as the instance's `lastError` rather than crashing boot.
+Syslog is the `logstream.syslog` [telemetry listener source type](/checkstack/developer-guide/backend/telemetry-sources/#listener-sources) (`src/ingest/syslog/source-type.ts`): an operator creates a syslog source, configures its `port`, `host`, `maxConnections`, and optional `tls: { certPath, keyPath }`, and binds it to one log stream. The platform's pod-local listener manager starts one `Bun.listen` TCP socket (TLS when cert and key paths are set) per enabled instance on every pod, frames RFC 5424 by octet-counting or LF, and emits each parsed line to the bound stream through the telemetry sink. The instance BINDING is the authorization and routing, so the core listener does NO per-message token handling - there is no `checkstack@50501` structured-data element or `@ckls_...@ ` prefix on this path. A shared-port bind that loses the race on a non-default pod records `EADDRINUSE` as the instance's `lastError` rather than crashing boot.
 
 > [!NOTE]
 > The satellite syslog receiver is a separate path that KEEPS the in-message `ckls_` token protocol, because it forwards to the core's stream-token-authorized push endpoint rather than binding directly to a stream. Only the core listener source type drops the token. See [satellite telemetry](/checkstack/developer-guide/backend/satellite-telemetry/).
@@ -90,7 +90,7 @@ CHECKSTACK_IT_LOAD_MS=3000 bun run test:load
 
 ## State and scale
 
-The platform runs as N pods sharing one database. The pipeline's answers to the three [state-and-scale](/checkstack/developer-guide/architecture/) questions:
+The platform runs as N pods sharing one database. The pipeline's answers to the three [state-and-scale](https://github.com/enyineer/checkstack/blob/main/.claude/rules/state-and-scale.md) questions:
 
 1. **Where does the current state live?** All durable state is in the plugin's Postgres tables: severity and pattern buckets (minute and hourly), raw `log_events`, `log_patterns`, `log_important_events`, and the one-row-per-stream `log_stream_activity`. The in-memory structures (the write buffer, the raw sampler's per-minute counters, the rate limiter, the token-use tracker, the per-pod ingest counters, and the Drain parse tree) are short-lived pod-local bookkeeping and a write buffer, never a queryable source of truth.
 
@@ -172,7 +172,7 @@ The rollup uses `INSERT ... SELECT ... ON CONFLICT DO UPDATE` to sum minute rows
 
 The oRPC contract is `logstream-common/src/rpc-contract.ts`. The stream is the only team-scopable resource; events, patterns, and buckets are all scoped by their owning `streamId`. Ingest tokens are not a logstream resource - they are minted and rotated on the platform's push source.
 
-The resource type and both access rules use the same noun, `stream`, so grants key on `logstream.stream` and the frontend gates check the same type (the keying rule in the [RLAC guide](/checkstack/developer-guide/security/)). Each write procedure declares exactly one `instanceAccess` mode:
+The resource type and both access rules use the same noun, `stream`, so grants key on `logstream.stream` and the frontend gates check the same type (the keying rule in the [teams and resource-level access control guide](/checkstack/developer-guide/backend/teams/)). Each write procedure declares exactly one `instanceAccess` mode:
 
 - `createStream` uses `create` (an owning team is written for the new id).
 - `updateStream` and `deleteStream` use `by: "id"` on the stream id under the `manage` rule.

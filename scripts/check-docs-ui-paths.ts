@@ -9,21 +9,21 @@
  * Route data is read from the REAL `createRoutes(...)` exports of
  * `core/*-common/src/routes.ts` and `plugins/*-common/src/routes.ts`
  * (canonical paths with the plugin mount applied, `legacy` paths, function
- * redirects, `ia` placement), plus `scripts/docs-ui-paths.extra-routes.json`
- * for app routes that are not declared with createRoutes (the shell's own
- * pages). Breadcrumb phrases are validated against the IA tree labels derived
+ * redirects, `ia` placement), plus the landing path of every level-1 IA node
+ * (`IA_LEVEL1` / `IA_SETTINGS` in core/common/src/ia.ts, e.g. the shell's
+ * root `/`). There is no hand-kept route list. Breadcrumb phrases are validated against the IA tree labels derived
  * from the same routes.
  *
- * Report-only by default (exit 0, prints findings); `--strict` fails on
- * unknown locations. A path that is a `legacy` entry or function redirect is
- * reported as "legacy, redirects to X" and is not a failure.
+ * Fails (exit 1) on any unknown location; there is no report-only mode. A
+ * path that is a `legacy` entry or function redirect is reported as
+ * "legacy, redirects to X" and is not a failure.
  *
- * Run: `bun run check:docs-ui-paths` (or `-- --strict`).
+ * Run: `bun run check:docs-ui-paths`.
  */
 
 import path from "node:path";
 import { Glob } from "bun";
-import { z } from "zod";
+import { IA_LEVEL1, IA_SETTINGS } from "../core/common/src/ia.ts";
 import {
   collectRouteModel,
   extractMentions,
@@ -37,16 +37,6 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DOCS_DIR = path.join(ROOT, "docs", "src", "content", "docs");
-const EXTRA_ROUTES_PATH = path.join(
-  ROOT,
-  "scripts",
-  "docs-ui-paths.extra-routes.json",
-);
-
-const extraRoutesSchema = z.object({
-  $comment: z.string().optional(),
-  routes: z.array(z.string().startsWith("/")),
-});
 
 /** The route model built from every `*-common/src/routes.ts` module's exports. */
 async function loadRouteModel(): Promise<RouteModel> {
@@ -66,15 +56,8 @@ async function loadRouteModel(): Promise<RouteModel> {
     }
   }
   const model = collectRouteModel({ modules });
-  const extraFile = Bun.file(EXTRA_ROUTES_PATH);
-  if (await extraFile.exists()) {
-    const extra = extraRoutesSchema.parse(await extraFile.json());
-    for (const route of extra.routes) {
-      model.patterns.push({
-        path: route,
-        source: path.relative(ROOT, EXTRA_ROUTES_PATH),
-      });
-    }
+  for (const node of [...IA_LEVEL1, IA_SETTINGS]) {
+    model.patterns.push({ path: node.landing, source: "core/common/src/ia.ts" });
   }
   return model;
 }
@@ -86,7 +69,6 @@ function sortMentions<T extends { file: string; line: number }>(list: T[]): T[] 
 }
 
 async function main(): Promise<void> {
-  const strict = process.argv.includes("--strict");
   const routeSourceName = "createRoutes exports";
   const labelSourceName = "IA tree labels";
 
@@ -123,11 +105,9 @@ async function main(): Promise<void> {
     phraseProblems,
     labelSourceName,
     routeSourceName,
-    strict,
   });
   const failed =
-    strict &&
-    (pathResult.problems.length > 0 || (phraseProblems?.length ?? 0) > 0);
+    pathResult.problems.length > 0 || (phraseProblems?.length ?? 0) > 0;
   for (const line of lines) (failed ? console.error : console.log)(line);
   if (failed) process.exit(1);
 }

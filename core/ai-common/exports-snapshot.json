@@ -105,6 +105,7 @@
       "aiContract": "const",
       "aiMemoryTools": "const",
       "aiRoutes": "const",
+      "aiTourContribution": "const",
       "applyCapabilitySizeGate": "function",
       "clampPageContext": "function",
       "computeFieldDiff": "function",

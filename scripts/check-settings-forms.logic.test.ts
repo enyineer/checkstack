@@ -5,6 +5,7 @@ import {
   findFieldAnchors,
   findRenderedSettings,
   findSettingsDeclarations,
+  isFrontendVisibleDeclaration,
 } from "./check-settings-forms.logic.ts";
 
 describe("findSettingsDeclarations", () => {
@@ -105,43 +106,32 @@ describe("auditFieldAnchors", () => {
 describe("auditSettingsForms", () => {
   const declarations = [
     { key: "@checkstack/a-common#aSettings", file: "core/a-common/src/a.ts" },
-    { key: "@checkstack/b-common#bSettings", file: "core/b-common/src/b.ts" },
+    { key: "@checkstack/b-common#bSettings", file: "plugins/b-common/src/b.ts" },
     { key: "@checkstack/backend#pointer", file: "core/backend/src/p.ts" },
+    { key: "@checkstack/c-backend#store", file: "plugins/c-backend/src/store.ts" },
   ];
 
-  test("passes when every declaration is rendered or allowlisted with a reason", () => {
+  test("passes when every *-common declaration is rendered", () => {
     expect(
       auditSettingsForms({
         declarations,
         rendered: new Set(["@checkstack/a-common#aSettings", "@checkstack/b-common#bSettings"]),
-        allowlist: { "@checkstack/backend#pointer": "Internal active-provider pointer, written by the provider switch." },
       }),
     ).toEqual([]);
   });
 
-  test("reports a declaration that no page renders", () => {
+  test("reports a *-common declaration that no page renders", () => {
     const findings = auditSettingsForms({
       declarations,
       rendered: new Set(["@checkstack/a-common#aSettings"]),
-      allowlist: { "@checkstack/backend#pointer": "Internal active-provider pointer, written by the provider switch." },
     });
     expect(findings.map((finding) => finding.key)).toEqual(["@checkstack/b-common#bSettings"]);
   });
 
-  test("reports a stale, an unneeded and an unexplained allowlist entry", () => {
-    const findings = auditSettingsForms({
-      declarations,
-      rendered: new Set(["@checkstack/a-common#aSettings", "@checkstack/b-common#bSettings"]),
-      allowlist: {
-        "@checkstack/a-common#aSettings": "Was hand-rolled before the settings form landed.",
-        "@checkstack/backend#pointer": "internal",
-        "@checkstack/gone#old": "A declaration that was removed long ago.",
-      },
-    });
-    expect(findings.map((finding) => finding.key)).toEqual([
-      "@checkstack/a-common#aSettings",
-      "@checkstack/backend#pointer",
-      "@checkstack/gone#old",
-    ]);
+  test("backend-only stores are never frontend-visible", () => {
+    expect(isFrontendVisibleDeclaration({ file: "core/backend/src/p.ts" })).toBe(false);
+    expect(isFrontendVisibleDeclaration({ file: "core/backend-api/src/x.ts" })).toBe(false);
+    expect(isFrontendVisibleDeclaration({ file: "plugins/c-backend/src/store.ts" })).toBe(false);
+    expect(isFrontendVisibleDeclaration({ file: "core/queue-common/src/lag.ts" })).toBe(true);
   });
 });

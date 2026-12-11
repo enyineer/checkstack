@@ -1463,7 +1463,7 @@ async function executeChoose(
   if (resumeRemainder !== undefined && resumeRemainder.length > 0) {
     if (resumeRemainder[0] !== "choose") {
       throw new Error(
-        `Resume path corrupt at ${formatActionPath(path)}: expected "choose", got ${String(
+        `Resume path corrupt at ${formatActionPath(path)}: expected "choose", got ${JSON.stringify(
           resumeRemainder[0],
         )}`,
       );
@@ -1476,7 +1476,7 @@ async function executeChoose(
     }
     if (resumeRemainder[2] !== "sequence") {
       throw new Error(
-        `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${String(
+        `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${JSON.stringify(
           resumeRemainder[2],
         )}`,
       );
@@ -1641,7 +1641,7 @@ async function resumeParallel(
 ): Promise<StepOutcome> {
   if (resumeRemainder[0] !== "parallel") {
     throw new Error(
-      `Resume path corrupt at ${formatActionPath(path)}: expected "parallel", got ${String(
+      `Resume path corrupt at ${formatActionPath(path)}: expected "parallel", got ${JSON.stringify(
         resumeRemainder[0],
       )}`,
     );
@@ -1870,7 +1870,7 @@ async function resumeRepeat(
 ): Promise<StepOutcome> {
   if (resumeRemainder[0] !== "repeat") {
     throw new Error(
-      `Resume path corrupt at ${formatActionPath(path)}: expected "repeat", got ${String(
+      `Resume path corrupt at ${formatActionPath(path)}: expected "repeat", got ${JSON.stringify(
         resumeRemainder[0],
       )}`,
     );
@@ -1883,7 +1883,7 @@ async function resumeRepeat(
   }
   if (resumeRemainder[2] !== "sequence") {
     throw new Error(
-      `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${String(
+      `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${JSON.stringify(
         resumeRemainder[2],
       )}`,
     );
@@ -2731,7 +2731,7 @@ async function executeSequence(
   if (resumeRemainder !== undefined && resumeRemainder.length > 0) {
     if (resumeRemainder[0] !== "sequence") {
       throw new Error(
-        `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${String(
+        `Resume path corrupt at ${formatActionPath(path)}: expected "sequence", got ${JSON.stringify(
           resumeRemainder[0],
         )}`,
       );

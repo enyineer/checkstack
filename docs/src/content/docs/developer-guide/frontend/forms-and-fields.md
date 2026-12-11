@@ -205,7 +205,7 @@ ext.metadata(OptionsResolverSlot, {
 - Call procedures the field's editors can reach (`instanceAccess: { by: "type" }` for an editor helper), so the list fills for team-scoped managers too.
 
 > [!NOTE]
-> `AutomationOptionsResolverSlot` and `HealthCheckConfigOptionsResolverSlot` are removed. Entity ids moved to `field.resource`, every other list to `OptionsResolverSlot`. Integration providers keep their connection-scoped option ids (`connectionOptions`, `projectOptions`, ...), which the automation editor resolves on the server.
+> Integration providers have their own connection-scoped option ids (`connectionOptions`, `projectOptions`, ...), which the automation editor resolves on the server.
 
 ## Custom field kinds and renderers
 
@@ -340,7 +340,7 @@ export const sloSpec = toGitOpsSpec({
 
 ## Guards
 
-`bun run check:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
+`bun run test:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
 
 | Guard | Fails when |
 | --- | --- |
@@ -348,7 +348,7 @@ export const sloSpec = toGitOpsSpec({
 | `scripts/form-controls.test.ts` | frontend code has a native `<select>` or a number input for a time span |
 | `scripts/form-references.test.ts` | a `field.resource` type is not registered, a `field.options` ref is not defined in a `*-common` or not contributed by a frontend, or a `field.custom` kind has no renderer |
 | `scripts/registry-config-validators.test.ts` | a `registryConfig` marker has no validator, or the generated dry run does not report every issue of an invalid config |
-| `scripts/settings-forms.test.ts` | a `defineSettings` is not rendered through `SettingsForm` / `SchemaForm` (apart from an allowlist entry with a reason), or a settings deep link names a field that does not exist |
+| `scripts/settings-forms.test.ts` | a `defineSettings` in a `*-common` package is not rendered through `SettingsForm` / `SchemaForm`, or a settings deep link names a field that does not exist |
 | `scripts/builtin-id-branches.test.ts` | a frontend switches or compares over a registry's `BUILTIN_*_IDS` |
 | `scripts/validation-toasts.test.ts` | a `toast.error` / `toast.warning` carries validation wording |
 | `scripts/automation-config-enums.test.ts` | an automation action or trigger accepts an out-of-enum config value in the dry run |

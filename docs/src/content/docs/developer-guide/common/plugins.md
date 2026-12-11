@@ -289,7 +289,7 @@ const qualifiedId = catalogAccess.system.read.qualifiedId;
 // "catalog.system.read"
 ```
 
-> **Note:** `qualifyAccessRuleId(pluginMetadata, rule)` was removed. Read `rule.qualifiedId` instead. The qualified ids are the persisted ids, so existing roles and grants are unaffected.
+> **Note:** The qualified ids are the persisted ids stored in roles and grants.
 
 This ensures that all packages can reference core types without creating circular dependencies or violating the architecture rules.
 
@@ -757,44 +757,6 @@ export const CatalogConfigPage = () => {
 6. **Self-Documenting**: Access requirements declared in contract metadata
 7. **Refactoring Support**: IDE can find all usages when renaming
 8. **No Duplication**: Eliminates hardcoded strings and duplicate type definitions
-
-## Migrating Legacy Interfaces
-
-In older parts of the codebase, contracts might be defined as simple TypeScript interfaces:
-
-```typescript
-// Legacy src/rpc-contract.ts
-export interface MyLegacyContract {
-  getData: (id: string) => Promise<Data[]>;
-  updateData: (input: { id: string; data: Partial<Data> }) => Promise<Data>;
-}
-```
-
-To migrate to the oRPC pattern:
-
-1. **Define Zod Schemas**: Create schemas for `Data`, `CreateInput`, etc., in `src/schemas.ts`
-2. **Rewrite with oc**: Use `oc.$meta<MyMetadata>({})` to create a base builder
-   ```typescript
-   const _base = oc.$meta<MyMetadata>({});
-
-   export const myContract = {
-     getData: _base
-       .meta({ access: [access.myRead.id] })
-       .input(z.string())
-       .output(z.array(DataSchema)),
-
-     updateData: _base
-       .meta({ access: [access.myManage.id] })
-       .input(z.object({ id: z.string(), data: DataSchema.partial() }))
-       .output(DataSchema),
-   };
-   ```
-3. **Update Type Exports**: Replace the `interface` with a `typeof` export
-   ```typescript
-   export type MyContract = typeof myContract;
-   ```
-4. **Update Router**: Refactor backend router to use `os.router()` and manual middleware
-5. **Update Frontend**: Import the client type from the common package (`MyClient`)
 
 ## Troubleshooting Type Export Issues
 

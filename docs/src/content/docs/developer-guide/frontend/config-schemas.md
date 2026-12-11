@@ -99,7 +99,7 @@ import { PluginConfigForm } from "@checkstack/ui";
 
 ### Backend: Schema Conversion Process
 
-The `toJsonSchema()` function in [`schema-utils.ts`](/core/backend-api/src/schema-utils.ts):
+The `toJsonSchema()` function in [`schema-utils.ts`](https://github.com/enyineer/checkstack/blob/main/core/common/src/schema-utils.ts):
 
 1. Calls Zod's native `toJSONSchema()` to get the base JSON Schema
 2. Traverses the Zod schema to identify fields created with branded types (`secret()`, `color()`)
@@ -119,7 +119,7 @@ function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
 
 ### Frontend: Specialized Field Rendering
 
-The `DynamicForm` component in [`DynamicForm.tsx`](/core/ui/src/components/DynamicForm.tsx) detects branded fields:
+The `DynamicForm` component in [`DynamicForm.tsx`](https://github.com/enyineer/checkstack/blob/main/core/ui/src/components/DynamicForm/DynamicForm.tsx) detects branded fields:
 
 ```typescript
 // Detect secret fields from x-secret metadata
@@ -713,9 +713,9 @@ configSchema: toJsonSchema(p.configSchema)
 ## Reference Implementations
 
 **Good examples to follow:**
-- [`auth-backend/router.ts`](/plugins/auth-backend/src/router.ts) - Uses `toJsonSchema` and `getRedacted`
-- [`queue-backend/router.ts`](/plugins/queue-backend/src/router.ts) - Uses `toJsonSchema`
-- [`auth-ldap-backend/strategy.ts`](/plugins/auth-ldap-backend/src/strategy.ts) - Uses `secret()` helper
+- [`auth-backend/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-backend/src/router.ts) - Uses `toJsonSchema` and `getRedacted`
+- [`queue-backend/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/queue-backend/src/router.ts) - Uses `toJsonSchema`
+- [`auth-ldap-backend/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts) - Uses `secret()` helper
 
 ## Inline validation errors
 

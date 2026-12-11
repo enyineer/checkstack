@@ -58,12 +58,13 @@ Reference patterns already in the tree:
 
 - `automationActionExtensionPoint` (automation-backend) — plugins contribute
   actions; automation-backend imports no capability plugin.
-- `aiToolProjectionExtensionPoint` (ai-backend) — plugins project their read
-  procedures as AI tools.
+- `aiToolExtensionPoint` / `aiGuidanceExtensionPoint` (ai-backend) - plugins
+  register their hand-authored AI tools and task guidance; ai-backend imports
+  no capability plugin.
 - `statusWidgetTypeExtensionPoint` (status-page-backend) — owning plugins
-  (healthcheck/incident/maintenance) contribute their status-page widgets, so
-  `status-page-backend` depends only on `backend-api`, `common`, and its own
-  `status-page-common`.
+  (healthcheck/incident/maintenance/announcement) contribute their status-page
+  widgets, so `status-page-backend` imports no domain package (not
+  `healthcheck-*`, `incident-*` or `maintenance-*`, nor their `*-common`).
 
 Minimal shape:
 

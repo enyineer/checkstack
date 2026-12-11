@@ -438,7 +438,7 @@ the fix.
 
 Keep assertable fields top-level, because the run executor reads
 `result[field]`. `scripts/collector-assertable-paths.test.ts` (part of
-`bun run check:forms`) fails when a registered collector declares no assertable
+`bun run test:forms`) fails when a registered collector declares no assertable
 field, declares a field missing from its served result schema, declares a kind
 that does not fit the field's type, or ships default rules the validator
 rejects.

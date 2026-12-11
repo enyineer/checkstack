@@ -7,6 +7,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -15,6 +16,7 @@ import {
   buildEmitFiles,
   changesetsNamingSdk,
   listPendingChangesets,
+  pluginEntriesFrom,
   readReleaseVersion,
   resolveSurfaceBaseRef,
   sdkSurfaceDriftFromBase,
@@ -42,6 +44,48 @@ function fileByName(files: EmitFile[], rel: string): EmitFile {
   if (!found) throw new Error(`expected emit for ${rel}`);
   return found;
 }
+
+describe("SDK covers every served contract", () => {
+  // api-snapshots/<pluginId>.v<N>.json records every served contract version
+  // (check:api-stability keeps it in step with what the backend serves).
+  const servedPluginIds = [
+    ...new Set(
+      readdirSync(path.join(ROOT, "api-snapshots"))
+        .map((file) => /^(.+)\.v\d+\.json$/.exec(file)?.[1])
+        .filter((id): id is string => id !== undefined),
+    ),
+  ].toSorted();
+
+  test("every served plugin is a CheckstackClient key", () => {
+    expect(PLUGINS.map((plugin) => plugin.pluginId).toSorted()).toEqual(servedPluginIds);
+  });
+
+  test("the SDK package depends on every contract package", () => {
+    const files = buildEmitFiles();
+    const pkg = JSON.parse(fileByName(files, "package.json").content) as {
+      dependencies: Record<string, string>;
+    };
+    for (const { pkg: name } of PLUGINS) {
+      expect(pkg.dependencies[name]).toBe("workspace:*");
+    }
+  });
+
+  test("a plugin is built against its highest contract version", () => {
+    const contract = (version: number, exportName: string) => ({
+      pluginId: "demo",
+      version,
+      contract: {},
+      file: "core/demo-common/src/index.ts",
+      exportName,
+    });
+    expect(
+      pluginEntriesFrom({
+        contracts: [contract(1, "DemoApi"), contract(2, "DemoApiV2")],
+        packageNameOf: () => "@checkstack/demo-common",
+      }),
+    ).toEqual([{ pluginId: "demo", pkg: "@checkstack/demo-common", apiExport: "DemoApiV2" }]);
+  });
+});
 
 describe("generate-sdk codegen", () => {
   test("emits all 14 committed SDK files", () => {

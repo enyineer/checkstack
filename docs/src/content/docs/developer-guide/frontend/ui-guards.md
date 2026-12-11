@@ -117,11 +117,10 @@ export const BrokenMarkup: Story = {
 - **Legacy paths**: a path that matches a route's `legacy:` entry or a plugin's function redirect (for example `/auth/settings`) is valid, because the shell redirects it. The report lists it as "legacy, redirects to X" so you can update the docs to the canonical URL when convenient; it never fails the check.
 - **Breadcrumbs**: bold sequences such as `**Settings > Integrations**` are validated against the IA tree labels (level-1 nodes, the settings sections, every route's `ia.label` and its page `sections`). A phrase is valid when it is an in-order subsequence of a real trail, so `Settings > Integrations` matches Settings > Organization > Integrations. Only phrases whose first word is a node label (Settings, Systems, ...) are checked; a phrase that names a runtime value (a system's name) must not be bold.
 
-The script imports the real `createRoutes(...)` exports of `core/*-common/src/routes.ts` and `plugins/*-common/src/routes.ts`, so plugin mounts (such as `/settings` for the auth routes), `legacy` paths, function redirect arrays (`{ from, to }`) and `ia` placements are exactly what the app uses. `scripts/docs-ui-paths.extra-routes.json` lists the few app routes declared elsewhere, such as the public `/status/:slug` page. CI runs the check with `--strict`, so a docs path that matches no route, or a breadcrumb that matches no IA trail, fails:
+The script imports the real `createRoutes(...)` exports of `core/*-common/src/routes.ts` and `plugins/*-common/src/routes.ts`, so plugin mounts (such as `/settings` for the auth routes), `legacy` paths, function redirect arrays (`{ from, to }`) and `ia` placements are exactly what the app uses. The landing path of every level-1 IA node (`IA_LEVEL1` and `IA_SETTINGS` in `core/common/src/ia.ts`, such as the root `/`) is valid too; there is no hand-kept route list. A docs path that matches no route, or a breadcrumb that matches no IA trail, fails the check (locally and in CI):
 
 ```bash
-bun run check:docs-ui-paths            # report only
-bun run check:docs-ui-paths --strict   # fail on unknown locations (CI)
+bun run check:docs-ui-paths
 ```
 
 When you move or rename a page, update the docs that name its path in the same pull request.

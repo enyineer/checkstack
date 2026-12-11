@@ -5,9 +5,9 @@ description: "Auto-incident is automation-driven - build your own automations th
 
 Checkstack does not open or close incidents for you out of the box. Opening an incident when a system stays unhealthy, closing it after recovery, and reacting to flapping all ship as ordinary automations that you author, edit, disable, or extend. This guide shows the building blocks and two recipes you can copy.
 
-## What changed
+## How auto-incidents work
 
-Earlier versions hardcoded auto-incident behaviour driven by each health-check assignment's notification policy (sustained-unhealthy duration, auto-close cooldown, maintenance suppression). That path, and the automatic seeding that briefly replaced it, are gone. Auto-incidents are now entirely yours to build: nothing is created automatically, so you opt in exactly where you want it.
+Nothing opens an incident automatically. Auto-incidents are entirely yours to build as automations, so you opt in exactly where you want them.
 
 The health-check plugin provides the signals you build on:
 

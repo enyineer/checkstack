@@ -32,17 +32,27 @@ export type EntityKind = string & { readonly __entityKind: unique symbol };
  */
 export type ToolName = string & { readonly __toolName: unique symbol };
 
+/**
+ * The one place a plain string becomes a brand. A brand is a compile-time tag
+ * on a string, so minting it is an identity function the compiler is told to
+ * trust; every public minter below names its brand, and nothing else in the
+ * codebase casts to one.
+ */
+function mintBrand<TBrand extends string>(value: string): TBrand {
+  return value as TBrand;
+}
+
 /** Mint an {@link ArtifactTypeId}. Call once, at the artifact type definition. */
 export function artifactTypeId(id: string): ArtifactTypeId {
-  return id as ArtifactTypeId;
+  return mintBrand<ArtifactTypeId>(id);
 }
 
 /** Mint an {@link EntityKind}. Call once, at the entity definition. */
 export function entityKind(kind: string): EntityKind {
-  return kind as EntityKind;
+  return mintBrand<EntityKind>(kind);
 }
 
 /** Mint a {@link ToolName}. Only the AI tool registry calls this. */
 export function mintToolName(name: string): ToolName {
-  return name as ToolName;
+  return mintBrand<ToolName>(name);
 }

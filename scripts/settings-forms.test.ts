@@ -18,25 +18,13 @@ import {
  * the MCP server tab, the platform notification defaults dialog, the
  * findability page and the queue lag thresholds, which had no form at all).
  *
- * Strict, no baseline. A settings object with no UI BY DESIGN is listed below
- * with the reason; an entry that stops being true fails the test.
+ * Strict, no baseline and no exemptions. Every settings set declared in a
+ * `*-common` package (the only place a frontend can import it from) must be
+ * rendered; a backend-only store (declared in `backend`, `backend-api` or a
+ * `*-backend`) has no page by construction.
  */
 
 const ROOT = join(import.meta.dir, "..");
-
-/** Settings that have no page by design, with the reason. */
-const NO_UI_BY_DESIGN: Readonly<Record<string, string>> = {
-  "@checkstack/backend#activePluginPointerSettings":
-    "Internal pointer to the active queue provider; written by queue.updateConfiguration, whose provider form is the Queue section.",
-  "@checkstack/backend#activeCachePointerSettings":
-    "Internal pointer to the active cache provider; written by cache.updateConfiguration, whose provider form is the Cache section.",
-  "@checkstack/backend-api#globalSandboxDefaultSettings":
-    "Backend-only store of the global sandbox default; edited through script-packages' setSandboxPolicy (merged with per-item overrides and relayed to satellites), not as a plain settings set.",
-  "@checkstack/secrets-backend#backendConfigSettings":
-    "Internal store of the active secrets backend; written by secrets.setBackendConfig, which tests the backend before saving and encrypts its credential.",
-  "@checkstack/secrets-backend-vault#vaultConfigSettings":
-    "Internal store of the Vault connection; written by the secrets backend config flow (tested and encrypted before saving), never edited as a plain settings set.",
-};
 
 const DECLARATION_PATTERNS = ["core/*/src/**/*.{ts,tsx}", "plugins/*/src/**/*.{ts,tsx}"];
 const FRONTEND_PATTERNS = ["core/*-frontend/src/**/*.tsx", "plugins/*/src/**/*.tsx"];
@@ -69,7 +57,7 @@ async function scan(patterns: readonly string[]): Promise<string[]> {
 }
 
 describe("every defineSettings has a settings form", () => {
-  test("rendered through SettingsForm / SchemaForm, or allowlisted with a reason", async () => {
+  test("every *-common settings set is rendered through SettingsForm / SchemaForm", async () => {
     const declarations: SettingsDeclaration[] = [];
     for (const file of await scan(DECLARATION_PATTERNS)) {
       const source = readFileSync(join(ROOT, file), "utf8");
@@ -88,11 +76,7 @@ describe("every defineSettings has a settings form", () => {
       for (const key of findRenderedSettings({ source })) rendered.add(key);
     }
 
-    const findings = auditSettingsForms({
-      declarations,
-      rendered,
-      allowlist: NO_UI_BY_DESIGN,
-    });
+    const findings = auditSettingsForms({ declarations, rendered });
     expect(findings.map((finding) => finding.message)).toEqual([]);
   });
 

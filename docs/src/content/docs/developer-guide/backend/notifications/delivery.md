@@ -21,10 +21,10 @@ become first-class, queryable data.
 
 Every call into a registered `NotificationStrategy.send(...)` from the
 external-delivery loop in
-[`core/notification-backend/src/router.ts`](../../../../../core/notification-backend/src/router.ts)
+[`core/notification-backend/src/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/router.ts)
 produces exactly one row in `notification_delivery_attempts`, regardless
 of outcome. The dispatch helper that owns this contract lives at
-[`core/notification-backend/src/delivery-attempts.ts`](../../../../../core/notification-backend/src/delivery-attempts.ts):
+[`core/notification-backend/src/delivery-attempts.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/delivery-attempts.ts):
 
 - The strategy resolves with `{ success: true }` -> `status="success"`,
   `errorMessage=null`.
@@ -46,13 +46,13 @@ The attempt insert is wrapped in its own try/catch and never propagates
 - a DB blip while writing the attempt row logs an error and returns,
 so we don't replace one silent dispatch failure with a new one. Tests
 in
-[`core/notification-backend/src/delivery-attempts.test.ts`](../../../../../core/notification-backend/src/delivery-attempts.test.ts)
+[`core/notification-backend/src/delivery-attempts.test.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/delivery-attempts.test.ts)
 pin this guarantee.
 
 ## Table shape
 
 The schema lives in
-[`core/notification-backend/src/schema.ts`](../../../../../core/notification-backend/src/schema.ts):
+[`core/notification-backend/src/schema.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/schema.ts):
 
 ```ts
 export const notificationDeliveryStatusEnum = pgEnum(
@@ -95,7 +95,7 @@ the parent notification is purged, its attempt log goes with it.
 ## Reading attempts
 
 The contract surface is a single read procedure in
-[`core/notification-common/src/rpc-contract.ts`](../../../../../core/notification-common/src/rpc-contract.ts):
+[`core/notification-common/src/rpc-contract.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-common/src/rpc-contract.ts):
 
 ```ts
 getDeliveryAttempts: proc({
@@ -171,7 +171,7 @@ Don't fork the procedure.
 A minimal admin-only page is wired at
 `/settings/notification-routing/attempts` (route id
 `notification.deliveryAttempts`), implemented in
-[`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](../../../../../core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
+[`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](https://github.com/enyineer/checkstack/blob/main/core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
 
 It renders the attempts matching the active filters (newest first) as a paginated table
 with columns: `Attempted at`, `Strategy`, `Status` (coloured badge),
