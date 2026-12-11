@@ -16,6 +16,7 @@ function row({ id, key, at, read = false }: { id: string; key: string | null; at
     isRead: read,
     collapseKey: key,
     subjects: null,
+    idempotencyKey: null,
     createdAt: new Date(at),
   };
 }

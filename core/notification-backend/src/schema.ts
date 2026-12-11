@@ -9,7 +9,9 @@ import {
   primaryKey,
   index,
   integer,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
   NotificationAction,
   NotificationSubject,
@@ -43,9 +45,18 @@ export const notifications = pgTable(
      * navigation paths; when present, they supplement the primary CTA.
      */
     subjects: jsonb("subjects").$type<NotificationSubject[] | null>(),
+    /**
+     * Caller-supplied dedupe key (e.g. `problem:<id>:<seq>`): a retried send
+     * with the same key inserts nothing for a user who already has it, and
+     * nothing goes out externally a second time.
+     */
+    idempotencyKey: text("idempotency_key"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
+    userIdempotencyIdx: uniqueIndex("notifications_user_idempotency_uq")
+      .on(t.userId, t.idempotencyKey)
+      .where(sql`idempotency_key IS NOT NULL`),
     userCollapseIdx: index("notifications_user_collapse_idx").on(
       t.userId,
       t.collapseKey,
@@ -210,6 +221,10 @@ export const notificationFollows = pgTable(
       .$type<"info" | "warning" | "critical">()
       .notNull()
       .default("info"),
+    /** Environments covered; NULL = all (see `FollowSetting.environmentIds`). */
+    environmentIds: text("environment_ids").array(),
+    /** With `environment_ids`: also cover notifications not tied to an environment. */
+    includeUnscoped: boolean("include_unscoped").notNull().default(true),
     /** Name snapshot for resources with no registered name (e.g. incidents). */
     label: text("label"),
     createdAt: timestamp("created_at").defaultNow().notNull(),

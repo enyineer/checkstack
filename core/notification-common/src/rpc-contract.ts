@@ -27,6 +27,7 @@ import {
   FollowRefSchema,
   FollowSettingSchema,
   FollowStateSchema,
+  FollowStateItemSchema,
   FollowSubjectSchema,
   MyFollowSchema,
 } from "./follows";
@@ -243,7 +244,7 @@ export const notificationContract = {
     .input(
       z.object({
         items: z
-          .array(FollowSubjectSchema)
+          .array(FollowStateItemSchema)
           .max(500)
           .describe("Resources to check. Use targetTypeId notification.everything with resourceKey all for the whole instance."),
       }),
@@ -265,7 +266,7 @@ export const notificationContract = {
     ai: {
       effect: "mutate",
       description:
-        "Follow or mute a resource (a system, group, incident, satellite, or everything) for the current user, optionally only some alert types and only from a minimum importance. Find alert types with {{tool:notification.listAlertTypes}}.",
+        "Follow or mute a resource (a system, group, incident, satellite, or everything) for the current user, optionally only some alert types, only some environments (setting.environmentIds; other environments are then not covered by this follow, which is not a mute) and only from a minimum importance. Find alert types with {{tool:notification.listAlertTypes}}.",
     },
     userType: "user",
     access: [],
@@ -648,13 +649,29 @@ export const notificationContract = {
         originEnvironmentId: ResourceIdSchema
           .optional()
           .describe(
-            "Catalog environment id this notification originated in, when the " +
-              "source is an env-scoped change (a per-environment health " +
-              "transition). Opaque to notification-backend; a group-scoped " +
-              "audience sink (status page) uses it to drop a change that " +
-              "happened in an environment the page does not publish. Omit for " +
-              "env-less sources (incident, maintenance) and system-rollup " +
-              "health notifications.",
+            "Catalog environment id this notification is about, when it is " +
+              "tied to one (a per-environment health transition, a problem in " +
+              "one environment). Follows narrowed to some environments cover " +
+              "only those (and, unless the follower turned it off, " +
+              "notifications not tied to an environment); a group-scoped " +
+              "audience sink (status page) drops a change in an environment " +
+              "the page does not publish. Omit when the notification is not " +
+              "tied to an environment (incidents, maintenance, env-less problems).",
+          ),
+        idempotencyKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Dedupe key for retries (e.g. problem:<id>:<seq>). A recipient who already received a notification with this key gets nothing again, in-app or external.",
+          ),
+        defaultFollowerUserIds: z
+          .array(ResourceIdSchema)
+          .max(1000)
+          .optional()
+          .describe(
+            "Users who receive the notification even without a follow (the admins of a platform problem). A mute or narrower setting of theirs still applies; read access is still checked.",
           ),
       }),
     )

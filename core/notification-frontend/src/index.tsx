@@ -28,6 +28,7 @@ export {
 } from "./components/SubjectKinds";
 export { NotificationSubjects } from "./components/NotificationSubjects";
 export { FollowButton, type FollowButtonProps } from "./components/follow/FollowButton";
+export type { FollowEnvironmentOption } from "./components/follow/followEnvironments.logic";
 export { FollowStatesProvider, useFollowState } from "./components/follow/FollowStates";
 export {
   FollowDetailsSlot,

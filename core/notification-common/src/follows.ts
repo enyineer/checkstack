@@ -68,6 +68,18 @@ export const FollowSubjectSchema = FollowRefSchema.extend({
 });
 export type FollowSubject = z.infer<typeof FollowSubjectSchema>;
 
+/** One item of a follow-state request. */
+export const FollowStateItemSchema = FollowSubjectSchema.extend({
+  environmentIds: z
+    .array(z.string().min(1).max(200))
+    .max(50)
+    .optional()
+    .describe(
+      "The resource's environments. When given, the answer also says per environment what reaches you through broader follows.",
+    ),
+});
+export type FollowStateItem = z.infer<typeof FollowStateItemSchema>;
+
 export const FollowModeSchema = z.enum(["follow", "mute"]);
 export type FollowMode = z.infer<typeof FollowModeSchema>;
 
@@ -78,6 +90,17 @@ export const FollowSettingSchema = z.object({
   alertTypeIds: z.array(z.string().min(1).max(200)).max(100).nullable(),
   /** Follows only: the least important notification still delivered. */
   minImportance: FollowImportanceSchema,
+  /**
+   * Environments covered; null or absent = all, including ones added later.
+   * A setting does not cover other environments: it is skipped for them, it
+   * does NOT mute them.
+   */
+  environmentIds: z.array(z.string().min(1).max(200)).min(1).max(100).nullable().optional(),
+  /**
+   * With `environmentIds`: also cover notifications not tied to an
+   * environment (default true).
+   */
+  includeUnscoped: z.boolean().optional(),
 });
 export type FollowSetting = z.infer<typeof FollowSettingSchema>;
 
@@ -103,18 +126,33 @@ export type AlertTypeSummary = z.infer<typeof AlertTypeSummarySchema>;
 
 export const FollowViaSchema = FollowRefSchema.extend({ label: z.string() });
 
+const FollowAlertTypeStateSchema = z.object({
+  alertTypeId: z.string(),
+  state: z.enum(["following", "muted", "off"]),
+  /** Where the deciding follow or mute lives, when not on this resource. */
+  via: FollowViaSchema.optional(),
+});
+
 /** What one user hears about one resource, per alert type. */
 export const FollowStateSchema = FollowRefSchema.extend({
   /** The user's own setting on this exact resource, if any. */
   direct: FollowSettingSchema.nullable(),
-  alertTypes: z.array(
-    z.object({
-      alertTypeId: z.string(),
-      state: z.enum(["following", "muted", "off"]),
-      /** Where the deciding follow or mute lives, when not on this resource. */
-      via: FollowViaSchema.optional(),
-    }),
-  ),
+  alertTypes: z.array(FollowAlertTypeStateSchema),
+  /**
+   * Only when the request named the resource's environments: per environment
+   * (null = notifications not tied to one), what reaches the user through
+   * BROADER follows, ignoring their own setting here. Lets the follow dialog
+   * say "Staging still reaches you through: Everything" for an environment
+   * the user leaves out.
+   */
+  inheritedByEnvironment: z
+    .array(
+      z.object({
+        environmentId: z.string().nullable(),
+        alertTypes: z.array(FollowAlertTypeStateSchema),
+      }),
+    )
+    .optional(),
 });
 export type FollowState = z.infer<typeof FollowStateSchema>;
 
@@ -244,6 +282,26 @@ export function coversAlertType({
   return setting.alertTypeIds === null || setting.alertTypeIds.includes(alertTypeId);
 }
 
+/**
+ * Whether a setting covers a notification's environment. `environmentId`:
+ * undefined = not known (the Follow button's env-agnostic view: covered),
+ * null = the notification is not tied to an environment (covered unless the
+ * setting is narrowed with `includeUnscoped: false`), an id = that environment.
+ */
+export function coversEnvironment({
+  setting,
+  environmentId,
+}: {
+  setting: Pick<FollowSetting, "environmentIds" | "includeUnscoped">;
+  environmentId: string | null | undefined;
+}): boolean {
+  if (environmentId === undefined) return true;
+  const ids = setting.environmentIds;
+  if (ids === null || ids === undefined) return true;
+  if (environmentId === null) return setting.includeUnscoped !== false;
+  return ids.includes(environmentId);
+}
+
 export function meetsImportance({
   importance,
   minImportance,
@@ -272,10 +330,11 @@ const MAX_DEPTH = 8;
 /**
  * Decide, for ONE user, ONE alert type and ONE subject, whether a
  * notification reaches them. Walks every path from the subject up to
- * "everything"; on each path the NEAREST setting covering the alert type
- * decides it (a mute or a follow below the importance floor blocks the
- * path, a follow delivers). Settings that do not cover the alert type are
- * transparent. Delivers when ANY path delivers.
+ * "everything"; on each path the NEAREST setting covering the notification
+ * (its alert type AND its environment) decides it (a mute or a follow below
+ * the importance floor blocks the path, a follow delivers). Settings that do
+ * not cover it are transparent: an environment-narrowed follow neither
+ * delivers nor blocks other environments. Delivers when ANY path delivers.
  */
 export function decideFollow({
   subject,
@@ -283,6 +342,7 @@ export function decideFollow({
   settingOf,
   alertTypeId,
   importance,
+  environmentId,
 }: {
   subject: FollowRef;
   graph: FollowGraph;
@@ -290,6 +350,11 @@ export function decideFollow({
   alertTypeId: string;
   /** Omit to ignore importance (the Follow button shows coverage). */
   importance?: FollowImportance;
+  /**
+   * The notification's environment (null = not tied to one). Omit to ignore
+   * environments (the Follow button's coverage view).
+   */
+  environmentId?: string | null;
 }): FollowDecision {
   const memo = new Map<string, FollowDecision>();
   const visit = (node: FollowRef, depth: number): FollowDecision => {
@@ -299,7 +364,11 @@ export function decideFollow({
     memo.set(key, { result: "none" }); // cycle guard
     const setting = settingOf(node);
     let decision: FollowDecision = { result: "none" };
-    if (setting && coversAlertType({ setting, alertTypeId })) {
+    if (
+      setting &&
+      coversAlertType({ setting, alertTypeId }) &&
+      coversEnvironment({ setting, environmentId })
+    ) {
       const delivers =
         setting.mode === "follow" &&
         (importance === undefined ||

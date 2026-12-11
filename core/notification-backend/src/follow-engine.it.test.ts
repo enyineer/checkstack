@@ -21,7 +21,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import type { AlertTypeRecord, FollowSubject } from "@checkstack/notification-common";
 import * as schema from "./schema";
-import { persistAlertType, resolveFollowRecipients } from "./follow-engine";
+import { computeFollowStates, persistAlertType, resolveFollowRecipients } from "./follow-engine";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -70,12 +70,16 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
       mode = "follow",
       alertTypeIds = null,
       minImportance = "info",
+      environmentIds = null,
+      includeUnscoped = true,
     }: {
       userId: string;
       ref: { targetTypeId: string; resourceKey: string };
       mode?: "follow" | "mute";
       alertTypeIds?: string[] | null;
       minImportance?: "info" | "warning" | "critical";
+      environmentIds?: string[] | null;
+      includeUnscoped?: boolean;
     }) => {
       await testDb.db.insert(schema.notificationFollows).values({
         userId,
@@ -83,6 +87,8 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
         mode,
         alertTypeIds,
         minImportance,
+        environmentIds,
+        includeUnscoped,
       });
     };
 
@@ -90,10 +96,14 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
       about,
       importance = "info",
       excludeUserIds,
+      environmentId,
+      defaultUserIds,
     }: {
       about: FollowSubject[];
       importance?: "info" | "warning" | "critical";
       excludeUserIds?: string[];
+      environmentId?: string | null;
+      defaultUserIds?: string[];
     }) => {
       const reached = await resolveFollowRecipients({
         db: testDb.db,
@@ -101,9 +111,65 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
         about,
         importance,
         excludeUserIds,
+        ...(environmentId === undefined ? {} : { environmentId }),
+        ...(defaultUserIds ? { defaultUserIds } : {}),
       });
       return [...reached.keys()].toSorted();
     };
+
+    it("an environment-narrowed follow covers only its environments (and env-less), never mutes", async () => {
+      await follow({ userId: "prod-only", ref: sys("system-1"), environmentIds: ["prod"] });
+      await follow({ userId: "prod-strict", ref: sys("system-1"), environmentIds: ["prod"], includeUnscoped: false });
+      await follow({ userId: "everything-fan", ref: { targetTypeId: "notification.everything", resourceKey: "all" } });
+      await follow({ userId: "everything-fan", ref: sys("system-1"), environmentIds: ["prod"] });
+      expect(await recipients({ about: [sys("system-1")], environmentId: "prod" })).toEqual([
+        "everything-fan",
+        "prod-only",
+        "prod-strict",
+      ]);
+      expect(await recipients({ about: [sys("system-1")], environmentId: "staging" })).toEqual([
+        "everything-fan",
+      ]);
+      expect(await recipients({ about: [sys("system-1")], environmentId: null })).toEqual([
+        "everything-fan",
+        "prod-only",
+      ]);
+    });
+
+    it("follow states explain, per environment, what still reaches you through a broader follow", async () => {
+      await follow({ userId: "u", ref: { targetTypeId: "notification.everything", resourceKey: "all" } });
+      await follow({ userId: "u", ref: sys("system-1"), environmentIds: ["prod"] });
+      const [state] = await computeFollowStates({
+        db: testDb.db,
+        userId: "u",
+        items: [{ ...sys("system-1"), environmentIds: ["prod", "staging"] }],
+        alertTypes: [
+          {
+            alertTypeId: ALERTS,
+            ownerPlugin: "incident",
+            localId: "incidents",
+            title: "Incidents",
+            description: "",
+            aboutTargetTypeIds: [INCIDENT],
+            followableOn: [INCIDENT, SYSTEM, GROUP],
+          },
+        ],
+      });
+      expect(state?.direct?.environmentIds).toEqual(["prod"]);
+      const staging = state?.inheritedByEnvironment?.find((e) => e.environmentId === "staging");
+      expect(staging?.alertTypes[0]).toMatchObject({
+        state: "following",
+        via: { targetTypeId: "notification.everything", label: "Everything" },
+      });
+      expect(state?.inheritedByEnvironment?.map((e) => e.environmentId)).toEqual(["prod", "staging", null]);
+    });
+
+    it("default followers get it without a follow, but their mute still wins", async () => {
+      await follow({ userId: "admin-muted", ref: sys("system-1"), mode: "mute" });
+      expect(
+        await recipients({ about: [sys("system-1")], defaultUserIds: ["admin-new", "admin-muted"] }),
+      ).toEqual(["admin-new"]);
+    });
 
     it("reaches a group follower through a stored group -> system edge", async () => {
       await follow({ userId: "group-fan", ref: grp("group-1") });
