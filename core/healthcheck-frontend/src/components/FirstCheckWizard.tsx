@@ -31,8 +31,11 @@ import {
 } from "@checkstack/ui";
 import { Globe, Layers, Server } from "lucide-react";
 import { HealthCheckApi } from "../api";
+import { useCollectors } from "../hooks/useCollectors";
 import {
   DEFAULT_INTERVAL_SECONDS,
+  HTTP_REQUEST_COLLECTOR_ID,
+  HTTP_STRATEGY_ID,
   buildHttpCheckConfiguration,
   resolveCheckName,
 } from "./FirstCheckWizard.logic";
@@ -92,6 +95,13 @@ export function FirstCheckWizard({
   // "existing system" branch).
   const systemsQuery = catalogClient.listSystems.useQuery({}, { enabled: open });
   const systems = systemsQuery.data?.systems ?? [];
+
+  // The request collector's own default rules (its result contract), so the
+  // wizard never hard-codes what "healthy" means for an HTTP check.
+  const { collectors } = useCollectors(HTTP_STRATEGY_ID, { enabled: open });
+  const requestDefaults = collectors.find(
+    (collector) => collector.id === HTTP_REQUEST_COLLECTOR_ID,
+  )?.result.defaults;
 
   const createSystemMutation = catalogClient.createSystem.useMutation();
   const createAndAssignMutation = healthCheckClient.createAndAssign.useMutation();
@@ -158,6 +168,7 @@ export function FirstCheckWizard({
             systemName: targetSystemName,
             intervalSeconds,
             collectorId: crypto.randomUUID(),
+            ...(requestDefaults ? { defaults: requestDefaults } : {}),
           }),
         });
         return systemLabel;
@@ -297,8 +308,9 @@ export function FirstCheckWizard({
                   onChange={(event) => setUrl(event.target.value)}
                 />
                 <p className="text-sm text-muted-foreground">
-                  We send an HTTP request and expect a 200 response. You can add
-                  more assertions later in the editor.
+                  We send an HTTP request and apply the request collector&apos;s
+                  default rules (a 200 response). You can add more rules later in
+                  the editor.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-4">

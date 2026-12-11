@@ -25,13 +25,26 @@ describe("resolveCheckName", () => {
 });
 
 describe("buildHttpCheckConfiguration", () => {
-  test("builds a minimal HTTP check pointed at the URL with a statusCode assertion", () => {
+  const defaults = [
+    {
+      id: "status-ok",
+      field: "statusCode",
+      operator: "equals" as const,
+      value: 200,
+      expectedType: "any" as const,
+      optional: false,
+      severity: "unhealthy" as const,
+    },
+  ];
+
+  test("builds a minimal HTTP check pointed at the URL with the collector's default rules", () => {
     const config = buildHttpCheckConfiguration({
       url: "  https://api.example.com/healthz  ",
       checkName: "",
       systemName: "Payments API",
       intervalSeconds: 60,
       collectorId: "collector-1",
+      defaults,
     });
 
     expect(config.name).toBe("Payments API reachability");
@@ -45,9 +58,18 @@ describe("buildHttpCheckConfiguration", () => {
     expect(collector.collectorId).toBe(HTTP_REQUEST_COLLECTOR_ID);
     // URL is trimmed before it reaches the collector config.
     expect(collector.config).toEqual({ url: "https://api.example.com/healthz" });
-    // The canonical assertion field/operator (statusCode equals 200).
-    expect(collector.assertions).toEqual([
-      { field: "statusCode", operator: "equals", value: 200 },
-    ]);
+    // The collector's own defaults, not a hard-coded rule.
+    expect(collector.assertions).toEqual(defaults);
+  });
+
+  test("adds no rules when the collector declares no defaults", () => {
+    const config = buildHttpCheckConfiguration({
+      url: "https://a.example",
+      checkName: "A",
+      systemName: "",
+      intervalSeconds: 60,
+      collectorId: "c",
+    });
+    expect(config.collectors?.[0]?.assertions).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import type { AssertionSet } from "@checkstack/common";
 import type { CreateHealthCheckConfiguration } from "@checkstack/healthcheck-common";
 
 /** Sensible default probe interval for a first HTTP check. */
@@ -27,9 +28,10 @@ export function resolveCheckName({
 
 /**
  * Build the minimal HTTP `CreateHealthCheckConfiguration` from a URL: the
- * built-in `http` strategy with its `request` collector pointed at the URL and a
- * `statusCode equals 200` assertion. The collector instance `id` is injected so
- * this stays a pure, testable function (the component passes a fresh UUID).
+ * built-in `http` strategy with its `request` collector pointed at the URL and
+ * the collector's own default rules (its result contract's `defaults`, e.g.
+ * "Status code is 200"). The collector instance `id` is injected so this stays
+ * a pure, testable function (the component passes a fresh UUID).
  */
 export function buildHttpCheckConfiguration({
   url,
@@ -37,12 +39,15 @@ export function buildHttpCheckConfiguration({
   systemName,
   intervalSeconds,
   collectorId,
+  defaults = [],
 }: {
   url: string;
   checkName: string;
   systemName: string;
   intervalSeconds: number;
   collectorId: string;
+  /** The request collector's `result.defaults`; none = no rules. */
+  defaults?: AssertionSet;
 }): CreateHealthCheckConfiguration {
   return {
     name: resolveCheckName({ checkName, systemName }),
@@ -56,7 +61,7 @@ export function buildHttpCheckConfiguration({
         id: collectorId,
         collectorId: HTTP_REQUEST_COLLECTOR_ID,
         config: { url: url.trim() },
-        assertions: [{ field: "statusCode", operator: "equals", value: 200 }],
+        assertions: defaults,
       },
     ],
   };
