@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { CatalogAccessAuth } from "@checkstack/catalog-common";
 import {
   assertAnomalySystemReadable,
+  resolveAnomalyRuleSystemScope,
   resolveAnomalySystemScope,
 } from "./read-access";
 
@@ -171,5 +172,55 @@ describe("assertAnomalySystemReadable", () => {
       auth: fakeAuth({ readable: ["sys-private"] }),
       systemId: "sys-private",
     });
+  });
+});
+
+describe("resolveAnomalyRuleSystemScope (listAnomalyRules)", () => {
+  const ids = ["sys-a", "sys-private"];
+
+  it("global reader: private systems are excluded", async () => {
+    const scope = await resolveAnomalyRuleSystemScope({
+      user: globalReader,
+      auth: fakeAuth(),
+      systemIds: ids,
+    });
+    expect(scope && [...scope]).toEqual(["sys-a"]);
+  });
+
+  it("team-only member: exactly the granted systems", async () => {
+    const scope = await resolveAnomalyRuleSystemScope({
+      user: teamOnly,
+      auth: fakeAuth({ readable: ["sys-private"] }),
+      systemIds: ids,
+    });
+    expect(scope && [...scope]).toEqual(["sys-private"]);
+  });
+
+  it("neither rule nor grant: nothing", async () => {
+    const scope = await resolveAnomalyRuleSystemScope({
+      user: teamOnly,
+      auth: fakeAuth(),
+      systemIds: ids,
+    });
+    expect(scope && [...scope]).toEqual([]);
+  });
+
+  it("service: no restriction", async () => {
+    expect(
+      await resolveAnomalyRuleSystemScope({
+        user: { type: "service" },
+        auth: fakeAuth({ throws: true }),
+        systemIds: ids,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("fails closed when auth errors", async () => {
+    const scope = await resolveAnomalyRuleSystemScope({
+      user: globalReader,
+      auth: fakeAuth({ throws: true }),
+      systemIds: ids,
+    });
+    expect(scope && [...scope]).toEqual([]);
   });
 });

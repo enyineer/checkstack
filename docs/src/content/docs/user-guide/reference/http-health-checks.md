@@ -55,7 +55,7 @@ The raw response (body and headers) is stored only for failing runs (degraded or
 
 Response headers are recorded with lowercase names, so a rule reads them with a JSONPath on the `headers` field, for example `$["content-type"]`. Rules see the real values during the run.
 
-When the raw response is stored for the run viewer (and in a **Test now** result), sensitive header values are replaced with `••••••` and the header is listed as masked. A header is masked when its name is one of `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, `api-key`, `x-auth-token`, `x-access-token`, `x-csrf-token` or `x-xsrf-token`, or when the name contains `token`, `secret`, `password` or `session` (case-insensitive). Headers are never part of the stored run result.
+When the raw response is stored for the run viewer (and in a **Test now** result), sensitive header values are replaced with `••••••` and the header is listed as masked. A header is masked when its name, ignoring case and the characters `-`, `_` and `.`, contains any of: `auth` (covers `authorization`, `proxy-authorization`, `x-auth-token`), `apikey` (`x-api-key`, `apikey`, `x-goog-api-key`), `accesskey`, `functionskey` (`x-functions-key`), `subscriptionkey` (`ocp-apim-subscription-key`), `token`, `secret`, `password`, `passwd`, `credential`, `signature` (`x-hub-signature-256`), `cookie` (`cookie`, `set-cookie`), `session`, `csrf`, `xsrf` or `privatekey`. Any secret value of the check (a password, a token, a secret environment variable) that the server echoes back in the body or a header is masked as well, whether the check ran on the core or on a satellite. Headers are never part of the stored run result.
 
 ## Assertable fields
 

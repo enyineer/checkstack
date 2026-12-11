@@ -132,6 +132,9 @@ export function buildCoreCollectionHooks({
         entry,
         registered,
         result: collectorResult.result as Record<string, unknown>,
+        // Filled by `resolveSecretEnv` / `prepareCollectorConfig` (and the
+        // caller's strategy inflation) BEFORE the collector ran.
+        secretValues,
       });
       if (processed.failureMessage) {
         logger.debug(

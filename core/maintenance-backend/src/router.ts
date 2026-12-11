@@ -1,5 +1,9 @@
 import { ORPCError } from "@orpc/server";
 import {
+  keepReadableMaintenances,
+  keepReadableMaintenancesBySystem,
+} from "./system-read-filter";
+import {
   maintenanceAccess,
   maintenanceContract,
   MAINTENANCE_UPDATED,
@@ -307,15 +311,22 @@ export function createRouter({
     }),
 
     getMaintenancesForSystem: os.getMaintenancesForSystem.handler(
-      async ({ input }) => {
-        return cache.wrapSystem(input.systemId, () =>
+      async ({ input, context }) => {
+        const maintenances = await cache.wrapSystem(input.systemId, () =>
           service.getMaintenancesForSystem(input.systemId),
         );
+        // The parent gate authorized the SYSTEM; a team-private maintenance
+        // on it is still hidden from callers who cannot read it.
+        return keepReadableMaintenances({
+          user: context.user,
+          auth: context.auth,
+          maintenances,
+        });
       },
     ),
 
     getBulkMaintenancesForSystems: os.getBulkMaintenancesForSystems.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: see ./cache.ts for the invalidation contract.
         const maintenances: Record<
           string,
@@ -328,7 +339,15 @@ export function createRouter({
             );
           }),
         );
-        return { maintenances };
+        // The parentRecord gate drops unreadable SYSTEMS after the handler;
+        // team-private maintenances on readable systems are dropped here.
+        return {
+          maintenances: await keepReadableMaintenancesBySystem({
+            user: context.user,
+            auth: context.auth,
+            maintenancesBySystem: maintenances,
+          }),
+        };
       },
     ),
 

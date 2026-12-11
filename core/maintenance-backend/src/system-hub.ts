@@ -17,6 +17,10 @@ import {
 } from "@checkstack/maintenance-common";
 import type { Signal, SignalService } from "@checkstack/signal-common";
 import * as schema from "./schema";
+import {
+  keepReadableMaintenances,
+  readableMaintenanceIds,
+} from "./system-read-filter";
 
 export const MAINTENANCE_HUB_SOURCE_ID = "maintenance";
 
@@ -125,14 +129,19 @@ export function createMaintenanceHubContributor({
   return {
     sourceId: MAINTENANCE_HUB_SOURCE_ID,
     access: { kind: "system", rule: maintenanceAccess.maintenance.read },
-    readSituation: async ({ systemId }) => ({
+    readSituation: async ({ systemId, user, auth }) => ({
       accessible: true,
       value: buildMaintenanceSituation({
-        maintenances: await getMaintenancesForSystem(systemId),
+        // Private maintenances stay hidden from callers who cannot read them.
+        maintenances: await keepReadableMaintenances({
+          user,
+          auth,
+          maintenances: await getMaintenancesForSystem(systemId),
+        }),
       }),
     }),
-    readActivity: async ({ systemId, before, limit }) => {
-      const [created, statusChanges] = await Promise.all([
+    readActivity: async ({ systemId, before, limit, user, auth }) => {
+      const [createdRows, statusChangeRows] = await Promise.all([
         db
           .select({
             id: schema.maintenances.id,
@@ -179,6 +188,19 @@ export function createMaintenanceHubContributor({
           .orderBy(desc(schema.maintenanceUpdates.createdAt))
           .limit(limit),
       ]);
+      // Titles of private maintenances stay hidden too (one batched check).
+      const readable = await readableMaintenanceIds({
+        user,
+        auth,
+        ids: [
+          ...createdRows.map((row) => row.id),
+          ...statusChangeRows.map((row) => row.maintenanceId),
+        ],
+      });
+      const created = createdRows.filter((row) => readable.has(row.id));
+      const statusChanges = statusChangeRows.filter((row) =>
+        readable.has(row.maintenanceId),
+      );
       return {
         accessible: true,
         value: buildMaintenanceActivity({

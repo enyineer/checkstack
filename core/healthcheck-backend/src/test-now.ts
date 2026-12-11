@@ -5,8 +5,9 @@ import type {
   CollectorRunContext,
   HealthCheckRegistry,
   Logger,
+  RateLimiterService,
+  RateLimitVerdict,
 } from "@checkstack/backend-api";
-import type { CacheProvider } from "@checkstack/cache-api";
 import {
   extractErrorMessage,
   resolveText,
@@ -41,57 +42,26 @@ export const TEST_NOW_LIMIT_PER_WINDOW = 10;
 /** Fixed window of the per-user limit. */
 export const TEST_NOW_WINDOW_MS = 60_000;
 
-interface RateWindow {
-  count: number;
-  windowStart: number;
-}
-
 /**
- * Fixed-window, per-key limiter on the SHARED cache, so the limit holds across
- * pods (the same pattern as the verification-code issue limiter). A cache
- * failure fails OPEN: the probe still runs under the role gate.
+ * Fixed-window, per-caller limiter on the platform rate limiter
+ * (`coreServices.rateLimiter`): ONE atomic Postgres step per take, the same
+ * primitive as the verification-code issue limits, so concurrent requests on
+ * any number of pods never exceed the limit (a read-then-write on the cache
+ * let a burst across pods all read the same count and pass). A storage error
+ * fails CLOSED: the request errors instead of probing unmetered.
  */
 export function createTestNowRateLimiter({
-  getCache,
+  rateLimiter,
   limit = TEST_NOW_LIMIT_PER_WINDOW,
   windowMs = TEST_NOW_WINDOW_MS,
 }: {
-  getCache: () => CacheProvider;
+  rateLimiter: Pick<RateLimiterService, "take">;
   limit?: number;
   windowMs?: number;
 }) {
   return {
-    async take({
-      key,
-      now,
-    }: {
-      key: string;
-      now: number;
-    }): Promise<{ allowed: true } | { allowed: false; retryAfterMs: number }> {
-      const cacheKey = `test-now:${key}`;
-      let window: RateWindow = { count: 0, windowStart: now };
-      try {
-        const stored = await getCache().get<RateWindow>(cacheKey);
-        if (stored && now - stored.windowStart < windowMs) window = stored;
-      } catch {
-        return { allowed: true };
-      }
-      if (window.count >= limit) {
-        return {
-          allowed: false,
-          retryAfterMs: Math.max(1000, window.windowStart + windowMs - now),
-        };
-      }
-      try {
-        await getCache().set<RateWindow>(
-          cacheKey,
-          { count: window.count + 1, windowStart: window.windowStart },
-          Math.max(1000, window.windowStart + windowMs - now),
-        );
-      } catch {
-        // Fail open (see above).
-      }
-      return { allowed: true };
+    async take({ key }: { key: string }): Promise<RateLimitVerdict> {
+      return rateLimiter.take({ key: `test-now:${key}`, max: limit, windowMs });
     },
   };
 }
@@ -424,6 +394,7 @@ async function runOnSatellite({
     result: reply.result,
     entries: draft.collectors,
     collectorRegistry: deps.collectorRegistry,
+    secretValues,
   });
   return {
     ...graded.resultRecord,

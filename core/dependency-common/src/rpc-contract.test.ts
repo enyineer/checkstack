@@ -42,19 +42,29 @@ describe("dependencyContract instanceAccess wiring", () => {
   // getWarningsForSystem — single-system endpoint, input has systemId
   // -------------------------------------------------------------------------
   describe("getWarningsForSystem", () => {
-    test("authorizes on the 'systemId' input", () => {
+    test("authorizes the systemId on catalog.system (parent read), never the dependency type", () => {
       const meta = metaFor("getWarningsForSystem");
-      expect(meta.instanceAccess).toEqual({ by: "id", param: "systemId" });
+      expect(meta.instanceAccess).toEqual({
+        by: "parent",
+        type: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      });
     });
   });
 
   // -------------------------------------------------------------------------
   // listSystemDependencies — already wired; regression guard
   // -------------------------------------------------------------------------
-  describe("listSystemDependencies (existing wiring — regression guard)", () => {
-    test("authorizes on the 'systemId' input", () => {
+  describe("listSystemDependencies (keyed by a system id: parent on catalog.system)", () => {
+    test("authorizes the systemId on catalog.system (parent read), never the dependency type", () => {
       const meta = metaFor("listSystemDependencies");
-      expect(meta.instanceAccess).toEqual({ by: "id", param: "systemId" });
+      expect(meta.instanceAccess).toEqual({
+        by: "parent",
+        type: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      });
     });
   });
 

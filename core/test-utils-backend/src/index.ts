@@ -44,6 +44,10 @@ export {
   type FakeVerificationService,
 } from "./fake-verification";
 export {
+  createFakeRateLimiter,
+  type FakeRateLimiter,
+} from "./fake-rate-limiter";
+export {
   createMemoryConfig,
   createTestPlugin,
   provideService,

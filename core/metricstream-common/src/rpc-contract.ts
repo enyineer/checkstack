@@ -163,6 +163,10 @@ export const metricstreamContract = {
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "type" },
+    accessNote: {
+      summary:
+        "Lists only the streams the caller can read (the global read rule minus team-private streams, or team grants); a creator-only caller gets an empty list.",
+    },
   }).output(z.array(StreamForPickerSchema)),
 
   // ==========================================================================

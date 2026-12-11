@@ -4,7 +4,13 @@ import { defineCollectorResult } from "@checkstack/common";
 import { healthResultJSONPath, healthResultNumber } from "@checkstack/healthcheck-common";
 import { z } from "zod";
 import { CAPTURE_KEY, postProcessCollectorResult, runMessage } from "./collector-post-process";
-import { CAPTURE_BODY_LIMIT_BYTES, MASKED_HEADER_VALUE, capUtf8, maskHeaders } from "./run-capture";
+import {
+  CAPTURE_BODY_LIMIT_BYTES,
+  MASKED_HEADER_VALUE,
+  capUtf8,
+  isSensitiveHeaderName,
+  maskHeaders,
+} from "./run-capture";
 
 const resultSchema = z.object({
   statusCode: healthResultNumber({
@@ -41,6 +47,7 @@ describe("postProcessCollectorResult", () => {
       },
       registered,
       result: { statusCode: 200, body: JSON.stringify({ status: "slow" }) },
+      secretValues: new Set(),
     });
     expect(processed.verdict).toBe("degraded");
     expect(processed.stored.body).toBeUndefined();
@@ -55,10 +62,36 @@ describe("postProcessCollectorResult", () => {
       entry: { id: "e1", collectorId: "healthcheck-http.request" },
       registered,
       result: { statusCode: 500 },
+      secretValues: new Set(),
     });
     expect(processed.verdict).toBe("healthy");
     expect(processed.stored._collectorId).toBe("healthcheck-http.request");
     expect(processed.stored._assertions).toBeUndefined();
+  });
+
+  it("masks the run's secret values out of the capture, the stored fields and the failure message", () => {
+    const secret = "tok-echoed-back-123456";
+    const processed = postProcessCollectorResult({
+      entry: {
+        id: "e1",
+        collectorId: "healthcheck-http.request",
+        assertions: [
+          { field: "body", jsonPath: "$.token", operator: "equals", value: "x", severity: "unhealthy" },
+        ],
+      },
+      registered,
+      // A secret straddling the 64 KiB cut is masked whole: masking runs first.
+      result: {
+        statusCode: 200,
+        body: JSON.stringify({ pad: "a".repeat(CAPTURE_BODY_LIMIT_BYTES - 30), token: secret }),
+      },
+      secretValues: new Set([secret]),
+    });
+    expect(processed.verdict).toBe("unhealthy");
+    expect(JSON.stringify(processed.stored)).not.toContain(secret);
+    expect(JSON.stringify(processed.stored)).not.toContain(secret.slice(0, 12));
+    expect(processed.failureMessage ?? "").not.toContain(secret);
+    expect(JSON.stringify(processed.capture)).not.toContain(secret.slice(0, 12));
   });
 });
 
@@ -94,5 +127,47 @@ describe("run capture", () => {
       ["X-Session-Id", MASKED_HEADER_VALUE],
     ]);
     expect(masked).toEqual(["authorization", "set-cookie", "x-session-id"]);
+  });
+
+  // Pattern rule, not a list: every vendor spelling of a credential header.
+  it.each([
+    ["Authorization", true],
+    ["Proxy-Authorization", true],
+    ["WWW-Authenticate", true],
+    ["X-API-Key", true],
+    ["api-key", true],
+    ["apikey", true],
+    ["X-ApiKey", true],
+    ["x_api_key", true],
+    ["x-goog-api-key", true],
+    ["x-functions-key", true],
+    ["Ocp-Apim-Subscription-Key", true],
+    ["X-Amz-Security-Token", true],
+    ["X-Auth-Token", true],
+    ["x-access-token", true],
+    ["X-CSRF-Token", true],
+    ["X-XSRF-TOKEN", true],
+    ["X-Client-Secret", true],
+    ["X-Webhook-Secret", true],
+    ["X-Hub-Signature-256", true],
+    ["X-Slack-Signature", true],
+    ["Cookie", true],
+    ["Cookie2", true],
+    ["Set-Cookie", true],
+    ["Set-Cookie2", true],
+    ["X-Session-Id", true],
+    ["X-Credentials", true],
+    ["X-Password", true],
+    ["Content-Type", false],
+    ["Content-Length", false],
+    ["Cache-Control", false],
+    ["X-Request-Id", false],
+    ["ETag", false],
+    ["Server", false],
+    ["Date", false],
+  ] as const)("%s masked: %p", (name, sensitive) => {
+    expect(isSensitiveHeaderName(name)).toBe(sensitive);
+    const { entries } = maskHeaders({ [name]: "value-1" });
+    expect(entries[0]?.[1]).toBe(sensitive ? MASKED_HEADER_VALUE : "value-1");
   });
 });

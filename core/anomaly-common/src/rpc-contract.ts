@@ -253,6 +253,10 @@ export const anomalyContract = {
     // caller may READ that health check (global rule or a team grant), the
     // same parent the per-check `getAnomalyConfig` authorizes on.
     instanceAccess: { by: "parentRecord", type: healthCheckResourceTypes.configuration, action: "read", key: "rules" },
+    accessNote: {
+      summary:
+        "Per-system exceptions and open anomaly counts cover only systems the caller can read (global catalog.system read minus team-private systems, or a team grant); a check listed only because of an unreadable system is omitted.",
+    },
   })
     .input(z.object({}).optional())
     .output(z.object({ rules: z.record(z.string(), AnomalyRuleSchema) })),

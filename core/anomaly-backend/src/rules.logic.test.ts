@@ -5,6 +5,7 @@ import {
   decodeAnomalyCursor,
   encodeAnomalyCursor,
   foldAnomalyCounts,
+  scopeAnomalyRuleSystemParts,
   summarizeAnomalySettings,
 } from "./rules.logic";
 
@@ -135,5 +136,55 @@ describe("anomaly page cursor", () => {
       id: "not-a-uuid",
     });
     expect(decodeAnomalyCursor(badId)).toBeUndefined();
+  });
+});
+
+describe("scopeAnomalyRuleSystemParts", () => {
+  const assignments = [
+    { systemId: "sys-a", configurationId: "c1" },
+    { systemId: "sys-private", configurationId: "c2" },
+  ];
+  const activeRows = [
+    { configurationId: "c1", systemId: "sys-a", count: 2 },
+    { configurationId: "c1", systemId: "sys-private", count: 5 },
+    { configurationId: "c3", systemId: "sys-private", count: 1 },
+  ];
+
+  it("drops exceptions and counts of unreadable systems", () => {
+    const scoped = scopeAnomalyRuleSystemParts({
+      assignments,
+      activeRows,
+      readable: new Set(["sys-a"]),
+    });
+    expect(scoped.assignments).toEqual([assignments[0]!]);
+    expect([...scoped.activeCounts]).toEqual([["c1", 2]]);
+    // A check seen only through an unreadable system is not listed at all.
+    const rules = buildAnomalyRules({
+      templates: [],
+      assignments: scoped.assignments.map((a) => ({ ...a, override: {} })),
+      activeCounts: scoped.activeCounts,
+    });
+    expect(Object.keys(rules)).toEqual(["c1"]);
+    expect(JSON.stringify(rules)).not.toContain("sys-private");
+  });
+
+  it("no restriction keeps everything and sums per check", () => {
+    const scoped = scopeAnomalyRuleSystemParts({
+      assignments,
+      activeRows,
+      readable: undefined,
+    });
+    expect(scoped.assignments).toHaveLength(2);
+    expect(Object.fromEntries(scoped.activeCounts)).toEqual({ c1: 7, c3: 1 });
+  });
+
+  it("an empty readable set hides every system part", () => {
+    const scoped = scopeAnomalyRuleSystemParts({
+      assignments,
+      activeRows,
+      readable: new Set(),
+    });
+    expect(scoped.assignments).toEqual([]);
+    expect(scoped.activeCounts.size).toBe(0);
   });
 });

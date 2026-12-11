@@ -128,7 +128,6 @@ import { setupRollupConsumer } from "./rollup-consumer";
 import { createHealthCheckCache } from "./cache";
 import { createHeartbeatReader } from "./heartbeat";
 import { createCachedScope } from "@checkstack/cache-utils";
-import { createScopedCache } from "@checkstack/cache-api";
 import { createTestNowRateLimiter } from "./test-now";
 import { inArray, ilike } from "drizzle-orm";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
@@ -168,6 +167,7 @@ export default createBackendPlugin({
         settings: coreServices.settings,
         secrets: coreServices.secrets,
         advisoryLock: coreServices.advisoryLock,
+        rateLimiter: coreServices.rateLimiter,
       },
       // Phase 2: Register router and setup worker
       init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
@@ -181,6 +181,7 @@ export default createBackendPlugin({
         cacheManager,
         settings,
         advisoryLock,
+        rateLimiter,
         secrets,
       }) => {
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
@@ -613,16 +614,11 @@ export default createBackendPlugin({
               return mapped;
             },
           },
-          // "Test now": per-user limit on the SHARED cache (holds across
-          // pods), and satellite runs routed by satellite-backend.
+          // "Test now": per-user limit on the platform rate limiter (one
+          // atomic Postgres step, exact across pods), and satellite runs
+          // routed by satellite-backend.
           testNow: {
-            rateLimiter: createTestNowRateLimiter({
-              getCache: () =>
-                createScopedCache({
-                  pluginId: pluginMetadata.pluginId,
-                  provider: cacheManager.getProvider(),
-                }),
-            }),
+            rateLimiter: createTestNowRateLimiter({ rateLimiter }),
             deps: {
               secrets: configSecrets,
               runOnSatellite: (input) =>

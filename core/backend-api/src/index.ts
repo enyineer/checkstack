@@ -35,6 +35,7 @@ export {
   isServiceAllowedByScope,
   CORRELATION_ID_HEADER,
   readScopeOf,
+  resolveCallerReadScope,
   baseContractBuilder,
   implementContract,
   zod,
@@ -63,6 +64,8 @@ export * from "./notification-identity";
 export * from "./define-notification-strategy";
 export * from "./notification-acknowledge";
 export * from "./verification";
+export * from "./rate-limiter";
+export * from "./readable-object-ids";
 export * from "./oauth-handler";
 export * from "./markdown";
 export * from "./email-layout";

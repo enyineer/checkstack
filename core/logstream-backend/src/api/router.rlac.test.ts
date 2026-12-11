@@ -118,10 +118,10 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
       ] }),
     }),
     getStream: async ({ id }) => stream(id, "Some stream"),
-    listStreamsForPicker: async () => [
+    listStreamsForPicker: async ({ scope }) => inScope({ scope, items: [
       { id: STREAM_1.id, name: STREAM_1.name },
       { id: STREAM_2.id, name: STREAM_2.name },
-    ],
+    ] }),
     searchEvents: async () => ({ events: [], nextCursor: null }),
     resolveStreamScope: async () => [
       { id: STREAM_1.id, name: STREAM_1.name },
@@ -266,6 +266,45 @@ describe("listStreams (listKey) partitioning", () => {
     });
     const result = await call(buildRouter().listStreams, {}, { context });
     expect(result.streams.map((s) => s.id)).toEqual(["stream-1"]);
+  });
+});
+
+describe("listStreamsForPicker (typeScoped, read-scoped rows)", () => {
+  it("a team-scoped caller sees ONLY the streams its grants reach", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    const result = await call(buildRouter().listStreamsForPicker, {}, { context });
+    expect(result.map((s) => s.id)).toEqual(["stream-1"]);
+  });
+
+  it("a global reader does not see a team-private stream", async () => {
+    const base = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const context = {
+      ...base,
+      auth: {
+        ...base.auth,
+        resolveReadScope: mock(async () => ({
+          kind: "all" as const,
+          except: ["stream-2"],
+        })),
+      },
+    };
+    const result = await call(buildRouter().listStreamsForPicker, {}, { context });
+    expect(result.map((s) => s.id)).toEqual(["stream-1"]);
+  });
+
+  it("a creator-only caller (no read grant) may open the picker but sees nothing", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    context.auth.hasAnyTypeGrant = mock(async () => ({ hasGrant: true }));
+    const result = await call(buildRouter().listStreamsForPicker, {}, { context });
+    expect(result).toEqual([]);
   });
 });
 

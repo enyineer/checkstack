@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import {
   readScopeOf,
+  resolveCallerReadScope,
   resolveActor,
   implementContract,
 } from "@checkstack/backend-api";
@@ -74,8 +75,15 @@ export function createLogstreamRouter({
       service.getStream({ id: input.id }),
     ),
 
-    listStreamsForPicker: os.listStreamsForPicker.handler(async () =>
-      service.listStreamsForPicker(),
+    // `type`-gated so a creator-only manager can open the picker, but it
+    // lists only the streams the caller can read (team-private ones hidden).
+    listStreamsForPicker: os.listStreamsForPicker.handler(async ({ context }) =>
+      service.listStreamsForPicker({
+        scope: await resolveCallerReadScope({
+          context,
+          rule: logstreamAccess.read,
+        }),
+      }),
     ),
 
     // ── Viewer reads ────────────────────────────────────────────────────

@@ -94,7 +94,8 @@ export interface MetricstreamService extends MetricMultiStreamReads {
     scope?: ReadScope;
   }): Promise<{ summaries: MetricStreamSummary[] }>;
   getStream(input: { id: string }): Promise<MetricStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   listMetricNames(input: ListMetricNames): Promise<{ names: MetricNameInfo[] }>;
   listLabelKeys(input: ListLabelKeys): Promise<{ keys: string[] }>;
@@ -418,10 +419,11 @@ export function createMetricstreamService({
       return mapStreamRow(await getStreamRowOrThrow(id));
     },
 
-    async listStreamsForPicker() {
+    async listStreamsForPicker({ scope }) {
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
+        .where(readScopeSql({ scope, column: metricStreams.id }))
         .orderBy(metricStreams.name);
       return rows.map((r) => ({ id: r.id, name: r.name }));
     },

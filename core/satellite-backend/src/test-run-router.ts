@@ -1,3 +1,4 @@
+import { decrypt, encrypt } from "@checkstack/backend-api";
 import type { CacheProvider } from "@checkstack/cache-api";
 import {
   TestRunMessageSchema,
@@ -26,6 +27,12 @@ import { z } from "zod";
  * 3. That pod writes the satellite's `test_result` to `res:<correlationId>`.
  * 4. Pod A polls `res:<correlationId>` until it appears or the timeout passes.
  *
+ * Both cached payloads are SEALED with the platform secret encryption
+ * (AES-256-GCM under `ENCRYPTION_MASTER_KEY`, see {@link platformSealer}): the
+ * request carries inflated configs and `runSecrets`, and the raw result may
+ * echo a secret back before the core masks it. The shared cache (Redis) only
+ * ever holds ciphertext, so a secret is never at rest in clear there.
+ *
  * With a distributed cache provider this works across pods; with the memory
  * provider (single instance) it degenerates to the same pod, which is correct.
  */
@@ -48,10 +55,30 @@ export class SatelliteTestRunError extends Error {
   }
 }
 
+/**
+ * Seals a JSON value into an opaque string and opens it again. Every pod must
+ * use the same key, which the platform encryption guarantees (one
+ * `ENCRYPTION_MASTER_KEY` per deployment).
+ */
+export interface CacheSealer {
+  seal(value: unknown): string;
+  open(sealed: string): unknown;
+}
+
+/** The platform secret encryption (`ENCRYPTION_MASTER_KEY`), as a sealer. */
+export const platformSealer: CacheSealer = {
+  seal: (value) => encrypt(JSON.stringify(value)),
+  open: (sealed) => JSON.parse(decrypt(sealed)) as unknown,
+};
+
+/** What the cache holds for a request: routing data in clear, the message sealed. */
 const StoredRequestSchema = z.object({
   satelliteId: z.string(),
-  message: TestRunMessageSchema,
+  sealed: z.string(),
 });
+
+/** What the cache holds for a result: only ciphertext. */
+const StoredResultSchema = z.object({ sealed: z.string() });
 
 const requestKey = (correlationId: string) => `test-run:req:${correlationId}`;
 const resultKey = (correlationId: string) => `test-run:res:${correlationId}`;
@@ -86,9 +113,30 @@ export interface SatelliteTestRunRouter {
   }): Promise<boolean>;
 }
 
+/** Open a sealed payload and validate it; `undefined` when either fails. */
+function openAs<T>({
+  sealer,
+  sealed,
+  schema,
+}: {
+  sealer: CacheSealer;
+  sealed: string;
+  schema: z.ZodType<T>;
+}): T | undefined {
+  let opened: unknown;
+  try {
+    opened = sealer.open(sealed);
+  } catch {
+    return undefined;
+  }
+  const parsed = schema.safeParse(opened);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export function createSatelliteTestRunRouter({
   cache,
   emitRequest,
+  sealer = platformSealer,
   newId = () => crypto.randomUUID(),
   now = () => Date.now(),
   sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
@@ -101,6 +149,8 @@ export function createSatelliteTestRunRouter({
     correlationId: string;
     satelliteId: string;
   }) => Promise<void>;
+  /** Seals every cached payload (default: the platform secret encryption). */
+  sealer?: CacheSealer;
   newId?: () => string;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -119,9 +169,10 @@ export function createSatelliteTestRunRouter({
   return {
     async request({ satelliteId, message, timeoutMs }) {
       const correlationId = newId();
+      const full: TestRunMessage = { type: "test_run", correlationId, ...message };
       const stored: z.infer<typeof StoredRequestSchema> = {
         satelliteId,
-        message: { type: "test_run", correlationId, ...message },
+        sealed: sealer.seal(full),
       };
       await cache.set(requestKey(correlationId), stored, timeoutMs);
       try {
@@ -130,18 +181,25 @@ export function createSatelliteTestRunRouter({
         while (now() < deadline) {
           const raw = await cache.get<unknown>(resultKey(correlationId));
           if (raw !== undefined) {
-            const parsed = TestResultMessageSchema.safeParse(raw);
-            if (!parsed.success) {
+            const envelope = StoredResultSchema.safeParse(raw);
+            const answer = envelope.success
+              ? openAs({
+                  sealer,
+                  sealed: envelope.data.sealed,
+                  schema: TestResultMessageSchema,
+                })
+              : undefined;
+            if (!answer) {
               throw new SatelliteTestRunError(
                 "The satellite answered the test run with a malformed result.",
               );
             }
-            if (parsed.data.error !== undefined || !parsed.data.result) {
+            if (answer.error !== undefined || !answer.result) {
               throw new SatelliteTestRunError(
-                parsed.data.error ?? "The satellite could not run the test.",
+                answer.error ?? "The satellite could not run the test.",
               );
             }
-            return parsed.data.result;
+            return answer.result;
           }
           await sleep(pollIntervalMs);
         }
@@ -158,11 +216,17 @@ export function createSatelliteTestRunRouter({
       if (!isConnectedHere(satelliteId)) return false;
       const raw = await cache.get<unknown>(requestKey(correlationId));
       if (raw === undefined) return false;
-      const parsed = StoredRequestSchema.safeParse(raw);
+      const envelope = StoredRequestSchema.safeParse(raw);
       // The cached request must be for the satellite the hook names.
-      if (!parsed.success || parsed.data.satelliteId !== satelliteId) {
+      if (!envelope.success || envelope.data.satelliteId !== satelliteId) {
         return false;
       }
+      const message = openAs({
+        sealer,
+        sealed: envelope.data.sealed,
+        schema: TestRunMessageSchema,
+      });
+      if (!message || message.correlationId !== correlationId) return false;
       // Take it out so the message (and any secret in it) is sent once.
       await cache.delete(requestKey(correlationId));
       prune();
@@ -170,7 +234,7 @@ export function createSatelliteTestRunRouter({
         satelliteId,
         expiresAt: now() + PENDING_GRACE_MS,
       });
-      send(satelliteId, parsed.data.message);
+      send(satelliteId, message);
       return true;
     },
 
@@ -179,7 +243,10 @@ export function createSatelliteTestRunRouter({
       const entry = pending.get(message.correlationId);
       if (!entry || entry.satelliteId !== satelliteId) return false;
       pending.delete(message.correlationId);
-      await cache.set(resultKey(message.correlationId), message, PENDING_GRACE_MS);
+      const stored: z.infer<typeof StoredResultSchema> = {
+        sealed: sealer.seal(message),
+      };
+      await cache.set(resultKey(message.correlationId), stored, PENDING_GRACE_MS);
       return true;
     },
   };

@@ -44,6 +44,8 @@ import {
 } from "../services/readiness-registry";
 import { filterPublicObjectIds } from "../services/public-object-filter";
 import { createCoreVerificationService } from "../services/verification";
+import { createRateLimiterService } from "../services/rate-limiter";
+import { createDrizzleVerificationStore } from "../services/verification-store";
 import type { VerificationServiceImpl } from "../services/verification-service";
 import { createScopedCache, type CacheProvider } from "@checkstack/cache-api";
 import {
@@ -747,6 +749,15 @@ export function registerCoreServices({
   };
   registry.registerFactory(coreServices.verification, () =>
     getVerificationService(),
+  );
+
+  // 13. Rate limiter (Scoped): the verification store's atomic quota step,
+  // keys namespaced per plugin. Cluster-wide exact (one Postgres row lock).
+  registry.registerFactory(coreServices.rateLimiter, (metadata) =>
+    createRateLimiterService({
+      store: createDrizzleVerificationStore({ db }),
+      pluginId: metadata.pluginId,
+    }),
   );
 
   // Return global registries for lifecycle cleanup

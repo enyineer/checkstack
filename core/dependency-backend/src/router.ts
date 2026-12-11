@@ -30,6 +30,7 @@ import {
 import {
   authorizeTargetSystem,
   edgeBelongsToSystem,
+  edgesVisibleToCaller,
   filterEdgesToReadable,
   readableEndpointIds,
 } from "./edge-access";
@@ -104,8 +105,14 @@ export function createRouter({
       return { dependencies: filterEdgesToReadable({ edges: deps, readable }) };
     }),
 
-    getBulkWarnings: os.getBulkWarnings.handler(async ({ input }) => {
-      const allDeps = await service.getAllDependencies();
+    getBulkWarnings: os.getBulkWarnings.handler(async ({ input, context }) => {
+      // Only edges whose systems the caller can read (see `accessNote`): an
+      // unreadable upstream must not leak its name or its health.
+      const allDeps = await edgesVisibleToCaller({
+        user: context.user,
+        auth: context.auth,
+        edges: await service.getAllDependencies(),
+      });
 
       // Collect all system IDs that need status evaluation
       const allSystemIds = new Set<string>(input.systemIds);
@@ -134,8 +141,13 @@ export function createRouter({
     }),
 
     getWarningsForSystem: os.getWarningsForSystem.handler(
-      async ({ input }) => {
-        const allDeps = await service.getAllDependencies();
+      async ({ input, context }) => {
+        // Same caller-visible edge subset as getBulkWarnings.
+        const allDeps = await edgesVisibleToCaller({
+          user: context.user,
+          auth: context.auth,
+          edges: await service.getAllDependencies(),
+        });
 
         const allSystemIds = new Set<string>([input.systemId]);
         for (const dep of allDeps) {

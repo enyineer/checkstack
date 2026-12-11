@@ -71,6 +71,8 @@ function makeCtx(args: {
   updatesById?: Record<string, UpdateFixture[]>;
   envSystems?: Record<string, string[]>;
   systems?: Array<{ id: string; name: string }>;
+  /** Team-private maintenance ids (auth `listPrivateObjectIds`). */
+  privateIds?: string[];
 }): WidgetResolveContext {
   const {
     publishedEnvironmentIds,
@@ -78,6 +80,7 @@ function makeCtx(args: {
     updatesById = {},
     envSystems = {},
     systems = [],
+    privateIds = [],
   } = args;
   const memo = new Map<string, Promise<unknown>>();
   const api = {
@@ -96,6 +99,7 @@ function makeCtx(args: {
         updatedAt: new Date(),
       })),
     listGroups: async () => [],
+    listPrivateObjectIds: async () => privateIds,
     listSystems: async () => ({ systems }),
     listMaintenances: async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number } = {}) => ({
       items: maintenances.slice(offset, offset + limit),
@@ -221,6 +225,29 @@ describe("maintenance widget — resolveDetail (full detail page)", () => {
     ]);
     expect(JSON.stringify(detail.updates)).not.toContain("Bob");
     expect(detail.description).toBe("We are upgrading Postgres. See **details**.");
+  });
+
+  test("a team-private maintenance never reaches the public page (list or detail)", async () => {
+    const widget = capture();
+    const ctx = () =>
+      makeCtx({
+        maintenances: [window, { ...window, id: "mw-2", title: "Public one" }],
+        updatesById,
+        systems,
+        privateIds: ["mw-1"],
+      });
+    const list = (await widget.resolvePublic({
+      config: { systemIds: ["s1"] },
+      ctx: ctx(),
+    })) as { maintenances: Array<{ id: string }> };
+    expect(list.maintenances.map((m) => m.id)).toEqual(["mw-2"]);
+    expect(
+      await widget.resolveDetail!({
+        id: "mw-1",
+        config: { systemIds: ["s1"] },
+        ctx: ctx(),
+      }),
+    ).toBeNull();
   });
 
   test("returns null for an id the page does not surface (anti-enumeration gate)", async () => {

@@ -7,7 +7,7 @@ import {
   type HealthCheckRegistry,
   type Logger,
 } from "@checkstack/backend-api";
-import type { CacheProvider } from "@checkstack/cache-api";
+import { createFakeRateLimiter } from "@checkstack/test-utils-backend";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   healthResultNumber,
@@ -25,48 +25,58 @@ import {
   type TestNowDeps,
 } from "./test-now";
 
-function memoryCache(): CacheProvider {
-  const store = new Map<string, unknown>();
-  return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
-      store.set(key, value);
-    },
-    delete: async (key: string) => {
-      store.delete(key);
-    },
-    deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
-  } as CacheProvider;
-}
-
 describe("createTestNowRateLimiter", () => {
   it(`allows ${TEST_NOW_LIMIT_PER_WINDOW} tests per window, then refuses with a retry hint`, async () => {
-    const cache = memoryCache();
-    const limiter = createTestNowRateLimiter({ getCache: () => cache });
+    let clock = 1000;
+    const limiter = createTestNowRateLimiter({
+      rateLimiter: createFakeRateLimiter({ now: () => clock }),
+    });
     for (let i = 0; i < TEST_NOW_LIMIT_PER_WINDOW; i++) {
-      expect((await limiter.take({ key: "user:a", now: 1000 + i })).allowed).toBe(true);
+      clock = 1000 + i;
+      expect((await limiter.take({ key: "user:a" })).allowed).toBe(true);
     }
-    const refused = await limiter.take({ key: "user:a", now: 11_000 });
+    clock = 11_000;
+    const refused = await limiter.take({ key: "user:a" });
     expect(refused).toEqual({ allowed: false, retryAfterMs: 1000 + TEST_NOW_WINDOW_MS - 11_000 });
     // Another caller has its own window.
-    expect((await limiter.take({ key: "user:b", now: 11_000 })).allowed).toBe(true);
+    expect((await limiter.take({ key: "user:b" })).allowed).toBe(true);
     // A new window resets the count.
-    expect(
-      (await limiter.take({ key: "user:a", now: 1000 + TEST_NOW_WINDOW_MS })).allowed,
-    ).toBe(true);
+    clock = 1000 + TEST_NOW_WINDOW_MS;
+    expect((await limiter.take({ key: "user:a" })).allowed).toBe(true);
   });
 
-  it("fails open when the shared cache is down", async () => {
+  it("a concurrent burst is capped exactly at the limit", async () => {
     const limiter = createTestNowRateLimiter({
-      getCache: () =>
-        ({
-          get: async () => {
-            throw new Error("redis down");
-          },
-        }) as unknown as CacheProvider,
+      rateLimiter: createFakeRateLimiter(),
     });
-    expect((await limiter.take({ key: "user:a", now: 0 })).allowed).toBe(true);
+    const verdicts = await Promise.all(
+      Array.from({ length: TEST_NOW_LIMIT_PER_WINDOW * 3 }, () =>
+        limiter.take({ key: "user:a" }),
+      ),
+    );
+    expect(verdicts.filter((v) => v.allowed)).toHaveLength(TEST_NOW_LIMIT_PER_WINDOW);
+  });
+
+  it("takes through the platform limiter with its own key, limit and window", async () => {
+    const take = mock(async () => ({ allowed: true as const }));
+    const limiter = createTestNowRateLimiter({ rateLimiter: { take } });
+    await limiter.take({ key: "user:a" });
+    expect(take).toHaveBeenCalledWith({
+      key: "test-now:user:a",
+      max: TEST_NOW_LIMIT_PER_WINDOW,
+      windowMs: TEST_NOW_WINDOW_MS,
+    });
+  });
+
+  it("fails closed when the limiter's storage fails", async () => {
+    const limiter = createTestNowRateLimiter({
+      rateLimiter: {
+        take: async () => {
+          throw new Error("database down");
+        },
+      },
+    });
+    await expect(limiter.take({ key: "user:a" })).rejects.toThrow("database down");
   });
 
   it("keys a service and a user apart", () => {

@@ -1149,7 +1149,6 @@ export const createHealthCheckRouter = (opts: {
       // A test runs a real probe: limit it per caller across every pod.
       const rate = await opts.testNow.rateLimiter.take({
         key: rateLimitKeyOf(context.user),
-        now: Date.now(),
       });
       if (!rate.allowed) {
         const seconds = Math.ceil(rate.retryAfterMs / 1000);
