@@ -24,7 +24,9 @@ import {
   healthResultBoolean,
   healthResultJSONPath,
   healthResultSchema,
+  healthResultHeaders,
 } from "@checkstack/healthcheck-common";
+import { defineCollectorResult } from "@checkstack/common";
 import crypto from "node:crypto";
 import {
   httpTransportPlugin,
@@ -170,13 +172,29 @@ const requestResultSchema = healthResultSchema({
     "x-anomaly-min-relative-delta": 0.5,
   }),
   body: healthResultJSONPath({ "x-ephemeral": true }),
+  /**
+   * Exact size of the response body in UTF-8 bytes (the stored body capture
+   * and the in-memory body may be cut; this count never is).
+   */
   bodyLength: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Body length",
+    "x-chart-label": "Body size",
     "x-chart-unit": "bytes",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
+  /** True when the body exceeded the 5 MiB memory cap and was cut. */
+  bodyTruncated: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Body truncated",
+    "x-anomaly-enabled": false,
+  }).optional(),
+  /**
+   * Response headers. Ephemeral: never stored on the run; the core captures
+   * them (sensitive values masked) for the runs viewer, and rules can read
+   * them with a JSONPath such as `$["content-type"]`.
+   */
+  headers: healthResultHeaders({ "x-chart-label": "Response headers" }).optional(),
   success: healthResultBoolean({
     "x-chart-type": "boolean",
     "x-chart-label": "HTTP success",
@@ -190,6 +208,25 @@ const requestResultSchema = healthResultSchema({
 });
 
 export type RequestResult = z.infer<typeof requestResultSchema>;
+
+/** What a request result means to a user: assertable fields and defaults. */
+export const requestResultContract = defineCollectorResult({
+  schema: requestResultSchema,
+  assertable: {
+    statusCode: { label: "Status code", kind: "number" },
+    statusText: { label: "Status text", kind: "string" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    body: { label: "Response body", kind: "json" },
+    bodyLength: { label: "Body size", kind: "bytes", unit: "bytes" },
+    bodyTruncated: { label: "Body truncated", kind: "boolean" },
+    headers: { label: "Response headers", kind: "json" },
+    success: { label: "HTTP success (2xx/3xx)", kind: "boolean" },
+    traceId: { label: "Trace ID", kind: "string" },
+  },
+  defaults: [
+    { field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" },
+  ],
+});
 
 // Aggregated result fields definition
 const requestAggregatedFields = {
@@ -252,6 +289,7 @@ export class RequestCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: requestConfigSchema });
   result = new Versioned({ version: 1, schema: requestResultSchema });
+  resultContract = requestResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: requestAggregatedFields,
@@ -334,7 +372,11 @@ export class RequestCollector implements CollectorStrategy<
         statusText: response.statusText,
         responseTimeMs,
         body: response.body ?? "",
-        bodyLength: response.body?.length ?? 0,
+        bodyLength:
+          response.bodyBytes ??
+          new TextEncoder().encode(response.body ?? "").byteLength,
+        ...(response.bodyTruncated ? { bodyTruncated: true } : {}),
+        headers: response.headers,
         success,
         // Only present when this run actually emitted the header (same id).
         ...(emittedTraceId === undefined ? {} : { traceId: emittedTraceId }),

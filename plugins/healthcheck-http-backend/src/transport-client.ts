@@ -24,6 +24,10 @@ export interface HttpResponse {
   statusText: string;
   headers: Record<string, string>;
   body: string;
+  /** Exact size of the response body in bytes (past the memory cap too). */
+  bodyBytes?: number;
+  /** True when the body exceeded the 5 MiB memory cap and was cut. */
+  bodyTruncated?: boolean;
   contentType?: string;
   /**
    * Structured transport timing breakdown for this request (DNS / connect /
