@@ -440,6 +440,7 @@
       "ToastProps": "interface",
       "ToastProvider": "const",
       "Toggle": "const",
+      "ToggleProps": "type",
       "Tooltip": "const",
       "TooltipProps": "interface",
       "TraceTree": "interface",

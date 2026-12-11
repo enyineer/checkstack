@@ -23,9 +23,12 @@
       "BucketAssertionStats": "type",
       "BucketAssertionStatsSchema": "const",
       "BuiltInDefaultLine": "interface",
+      "COLLECTOR_ERROR_KEY": "const",
       "CaptureSection": "type",
       "CaptureSectionSchema": "const",
       "CheckBuckets": "interface",
+      "CheckItemGrade": "interface",
+      "CheckItemVerdict": "type",
       "CheckRef": "interface",
       "CollectorAssertionsSchema": "const",
       "CollectorCapture": "type",
@@ -176,7 +179,9 @@
       "captureSectionId": "function",
       "checkKind": "function",
       "checkToSeries": "function",
+      "checkTypeLabel": "function",
       "clampTargetPoints": "function",
+      "collectorErrorOf": "function",
       "collectorSectionId": "function",
       "computeAssertionKey": "function",
       "computeSecondsSinceLast": "function",
@@ -195,6 +200,7 @@
       "fastPathJobId": "function",
       "foldOutcomesIntoStats": "function",
       "getHealthResultMeta": "function",
+      "gradeCheckItem": "function",
       "healthCheckAccess": "const",
       "healthCheckContract": "const",
       "healthCheckNameForm": "const",
@@ -249,6 +255,7 @@
       "runSliceKeyOf": "function",
       "runToResultEnvelope": "function",
       "runsLocally": "function",
+      "scheduleLabel": "function",
       "selectEffectiveEnvKeys": "function",
       "selectEffectiveRunSlices": "function",
       "selectorForSource": "function",
@@ -261,7 +268,8 @@
       "truncateActual": "function",
       "typedRuleValue": "function",
       "valuesFromDefaults": "function",
-      "visibleCollectorFields": "function"
+      "visibleCollectorFields": "function",
+      "worseCheckItemVerdict": "function"
     }
   },
   "patterns": []
