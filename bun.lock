@@ -1760,6 +1760,7 @@
         "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
@@ -1773,6 +1774,7 @@
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",

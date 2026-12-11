@@ -20,7 +20,8 @@ function createRecordingDb(resultsByCall: unknown[][]) {
     const limit = mock(() => Promise.resolve(rows));
     const where = mock((condition?: unknown) => {
       whereArgs.push(condition);
-      return Object.assign(Promise.resolve(rows), { limit });
+      const orderBy = mock(() => Object.assign(Promise.resolve(rows), { limit }));
+      return Object.assign(Promise.resolve(rows), { limit, orderBy });
     });
     const from = mock(() => Object.assign(Promise.resolve(rows), { where }));
     return { from };

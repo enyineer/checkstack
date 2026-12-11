@@ -1,3 +1,5 @@
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { wireMaintenanceProblems, withMuteEnded } from "./problems";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import {
   dashboardBlockExtensionPoint,
@@ -186,7 +188,7 @@ export default createBackendPlugin({
         // start/complete transitions, which go through the router) also tells
         // triage its maintenance issues may have changed.
         const triageNotifier = createTriageChangeNotifier();
-        const signalService = withTriageNotify({
+        const triageSignals = withTriageNotify({
           signalService: rawSignalService,
           signals: [MAINTENANCE_UPDATED],
           notifier: triageNotifier,
@@ -197,6 +199,18 @@ export default createBackendPlugin({
         const typedDb = database as SafeDatabase<typeof schema>;
 
         const maintenanceService = new MaintenanceService(typedDb);
+
+        // Problems: suppressing windows are a mute source. Every
+        // MAINTENANCE_UPDATED broadcast (sent after the write committed) asks
+        // the window's mute again. See ./problems.ts.
+        const signalService = withMuteEnded({
+          signalService: triageSignals,
+          mute: wireMaintenanceProblems({
+            problems: env.getExtensionPoint(problemsExtensionPoint),
+            service: maintenanceService,
+          }),
+          logger,
+        });
         const maintenanceEntityHandle: EntityHandle<MaintenanceEntityState> =
           entity.defineEntity({
             ...maintenanceEntity,
