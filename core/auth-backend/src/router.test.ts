@@ -1145,6 +1145,26 @@ describe("Auth Router", () => {
     expect(result.hasCredentialAccount).toBe(false);
   });
 
+  it("getCurrentUserProfile reports email verification and LDAP placeholders", async () => {
+    const context = createMockRpcContext({ user: mockUser });
+    const profileFor = async (row: { email: string; emailVerified: boolean }) => {
+      mockDb.select.mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ id: "test-user", name: "Test", ...row }])),
+      }));
+      mockDb.select.mockImplementationOnce(() => ({
+        from: mock(() => createChain([])),
+      }));
+      return call(router.getCurrentUserProfile, undefined, { context });
+    };
+
+    expect(
+      await profileFor({ email: "a@example.com", emailVerified: false }),
+    ).toMatchObject({ emailVerified: false, emailIsPlaceholder: false });
+    expect(
+      await profileFor({ email: "jdoe@ldap.local", emailVerified: false }),
+    ).toMatchObject({ emailVerified: false, emailIsPlaceholder: true });
+  });
+
   it("updateCurrentUser updates name for any user", async () => {
     const context = createMockRpcContext({ user: mockUser });
 
