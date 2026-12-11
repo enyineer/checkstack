@@ -135,6 +135,42 @@ export interface ApplyResult {
 
 const NO_CHANGE: ApplyResult = { problemId: null, state: null, closeAt: null, outboxSeqs: [] };
 
+/** Link a problem to the object of the mute that silences it (see `ProblemMuteSource.linkType`). */
+export interface MuteLink {
+  mute: MuteRef;
+  linkTypeId: string;
+  label: string | null;
+}
+
+/**
+ * Write the mute link in the transaction that muted the problem, so the
+ * object's link hook sees the problem's first outbox row.
+ */
+async function linkMutedProblem({
+  tx,
+  decision,
+  problemId,
+  muteLink,
+}: {
+  tx: Tx;
+  decision: LifecycleDecision;
+  problemId: string | null;
+  muteLink: MuteLink | null | undefined;
+}): Promise<void> {
+  if (!muteLink || !problemId || decision.action === "ignore") return;
+  const mutedBy = decision.record.mutedBy;
+  if (!mutedBy || mutedBy.kind !== muteLink.mute.kind || mutedBy.id !== muteLink.mute.id) return;
+  await tx
+    .insert(schema.problemLinks)
+    .values({
+      problemId,
+      linkTypeId: muteLink.linkTypeId,
+      objectId: muteLink.mute.id,
+      label: muteLink.label,
+    })
+    .onConflictDoNothing();
+}
+
 async function persistDecision({
   tx,
   decision,
@@ -292,12 +328,15 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       kind,
       sourceEventId,
       mutedNow,
+      muteLink,
     }: {
       identity: KeyIdentity;
       report: LifecycleReport;
       kind: { clear: "edge" | "quiet"; notifyOnDeescalate: boolean };
       sourceEventId?: string;
       mutedNow: MuteRef | null;
+      /** Link the problem to the mute's object when `mutedNow` silences it. */
+      muteLink?: MuteLink | null;
     }): Promise<ApplyResult & { duplicate: boolean }> {
       return db.transaction(async (tx) => {
         await lockKey({ tx, kindId: identity.kindId, dedupeKey: identity.dedupeKey });
@@ -345,6 +384,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         const current = latest && latest.state !== "closed" ? latest : null;
         const decision = applyReport({ current, latest, report, kind, mutedNow });
         const result = await persistDecision({ tx, decision, identity });
+        await linkMutedProblem({ tx, decision, problemId: result.problemId, muteLink });
         const appliedTo = result.problemId ?? current?.id ?? null;
         if (sourceEventId !== undefined && appliedTo) {
           await tx
@@ -400,17 +440,29 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         .where(and(eq(t.mutedByKind, muteKind), eq(t.mutedById, muteId), isNull(t.closedAt)));
     },
 
+    /** Open problems silenced by any mute (for the sweep that re-asks the mute sources). */
+    async mutedOpen({ limit }: { limit: number }) {
+      return db
+        .select()
+        .from(t)
+        .where(and(isNotNull(t.mutedByKind), isNull(t.closedAt)))
+        .limit(limit);
+    },
+
     async applyUnmute({
       problemId,
       now,
       stillMuted,
       expected,
+      muteLink,
     }: {
       problemId: string;
       now: Date;
       stillMuted: MuteRef | null;
       /** Only act while the problem is still muted by this mute. */
       expected: MuteRef;
+      /** Link the problem to `stillMuted`'s object (its source declares a link type). */
+      muteLink?: MuteLink | null;
     }): Promise<ApplyResult> {
       return db.transaction(async (tx) => {
         const row = await loadForUpdate({ tx, problemId });
@@ -418,7 +470,9 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
           return NO_CHANGE;
         }
         const decision = applyUnmute({ current: rowToRecord(row), now, stillMuted });
-        return persistDecision({ tx, decision, identity: null });
+        const result = await persistDecision({ tx, decision, identity: null });
+        await linkMutedProblem({ tx, decision, problemId: result.problemId, muteLink });
+        return result;
       });
     },
 

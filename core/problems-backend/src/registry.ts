@@ -111,7 +111,15 @@ export function createProblemsRegistry() {
       linkTypes.set(linkType.linkTypeId, { linkType, registration });
     },
     addMuteSource({ source, pluginId }: { source: ProblemMuteSource; pluginId: string }): string {
+      if (source.linkType && source.linkType.ownerPluginId !== pluginId) {
+        throw new Error(
+          `Plugin ${pluginId} cannot link muted problems with link type ${source.linkType.linkTypeId} (owned by ${source.linkType.ownerPluginId})`,
+        );
+      }
       const muteKind = `${pluginId}.${source.id}`;
+      if (muteSources.some((existing) => existing.muteKind === muteKind)) {
+        throw new Error(`Problem mute source ${muteKind} is registered twice`);
+      }
       muteSources.push({ muteKind, source });
       return muteKind;
     },
