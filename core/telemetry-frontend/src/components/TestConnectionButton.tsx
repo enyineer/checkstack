@@ -1,7 +1,7 @@
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
-import { Button, StatusBadge, cn } from "@checkstack/ui";
-import { PlugZap, TriangleAlert, Info } from "lucide-react";
+import { extractErrorMessage, simpleTestEnvelope } from "@checkstack/common";
+import { Button, ResultVerdictLine } from "@checkstack/ui";
+import { PlugZap, Info } from "lucide-react";
 import {
   TelemetryApi,
   type TestSourceConfigResult,
@@ -67,10 +67,13 @@ export function TestConnectionButton({
       </Button>
 
       {active.isError && (
-        <p className="flex items-center gap-1.5 text-xs text-destructive">
-          <TriangleAlert className="size-3.5" aria-hidden />
-          {extractErrorMessage(active.error) || "Test failed"}
-        </p>
+        <ResultVerdictLine
+          subject="Connection test"
+          result={simpleTestEnvelope({
+            success: false,
+            message: extractErrorMessage(active.error) || "Test failed",
+          })}
+        />
       )}
 
       {result && <TestResult result={result} />}
@@ -87,28 +90,24 @@ function TestResult({ result }: { result: TestSourceConfigResult }) {
       </div>
     );
   }
-  const counts = summarizeRecordCounts(result.recordCounts);
+  const envelope = testSourceEnvelope(result);
   return (
     <div className="space-y-1">
-      <StatusBadge
-        status={result.ok ? "up" : "down"}
-        label={result.ok ? "Connection ok" : "Connection failed"}
-      />
-      {result.message && (
-        <p
-          className={cn(
-            "text-xs",
-            result.ok ? "text-muted-foreground" : "text-destructive",
-          )}
-        >
-          {result.message}
-        </p>
-      )}
-      {result.ok && counts && (
-        <p className="text-xs text-muted-foreground">
-          Collected {counts} in the dry run.
-        </p>
-      )}
+      <ResultVerdictLine subject="Connection test" result={envelope} />
+      {result.ok && <p className="text-xs text-muted-foreground">{envelope.summary}.</p>}
     </div>
   );
+}
+
+/** The dry run as a verdict: failures carry the message, passes the counts. */
+export function testSourceEnvelope(result: TestSourceConfigResult) {
+  const counts = summarizeRecordCounts(result.recordCounts);
+  return simpleTestEnvelope({
+    success: result.ok,
+    message: result.ok
+      ? counts
+        ? `Collected ${counts} in the dry run`
+        : (result.message ?? "Connection ok")
+      : (result.message ?? "Connection failed"),
+  });
 }

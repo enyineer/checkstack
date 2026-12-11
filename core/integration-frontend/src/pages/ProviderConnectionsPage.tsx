@@ -16,6 +16,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   StatusBadge,
+  ResultVerdictLine,
   Button,
   Dialog,
   DialogContent,
@@ -45,6 +46,7 @@ import {
   type LucideIconName,
   formatDate,
 } from "@checkstack/ui";
+import { simpleTestEnvelope } from "@checkstack/common";
 import { usePluginClient, useBreadcrumbLabel } from "@checkstack/frontend-api";
 import {
   IntegrationApi,
@@ -558,11 +560,25 @@ interface ConnectionStatusProps {
  * Shared connection status indicator, rendered in both the desktop table cell
  * and the mobile card: a neutral "Untested" word before any test runs,
  * "Connected" (up) on success and "Failed" (down) on failure, each as a
- * Porcelain status glyph plus word.
+ * Porcelain status glyph plus word. A failure adds the ResultVerdictLine
+ * with the reason.
  */
 const ConnectionStatus = ({ testResult }: ConnectionStatusProps) => {
   const { label, status } = presentConnectionStatus({ testResult });
-  return <StatusBadge size="sm" status={status} label={label} />;
+  if (!testResult || testResult.success || !testResult.message) {
+    return <StatusBadge size="sm" status={status} label={label} />;
+  }
+  // A failed test keeps its reason on the row, not only in a toast.
+  return (
+    <div className="flex flex-col gap-1">
+      <StatusBadge size="sm" status={status} label={label} />
+      <ResultVerdictLine
+        subject="Connection test"
+        className="text-xs"
+        result={simpleTestEnvelope({ success: false, message: testResult.message })}
+      />
+    </div>
+  );
 };
 
 /** Which per-connection actions the caller may use (from the procedure gates). */
