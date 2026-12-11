@@ -36,6 +36,7 @@ import {
 import { registerContentWidgets } from "./content-widgets";
 import { createWidgetConfigValidator } from "./layout-validation";
 import { buildPublicHostApiPaths } from "./public-api-paths";
+import { CATALOG_SYSTEM_TYPE } from "./system-gate";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
@@ -47,11 +48,12 @@ export default createBackendPlugin({
     // widgets show. Configuration kind: a role on ANY shown system reads the
     // page, changing it needs the Editor role on EVERY shown system, a page
     // that only shows private systems is hidden from global readers without
-    // a team role. `catalog.system` is a literal: this platform package must
-    // not import the catalog (dependencies.md).
+    // a team role. The catalog system type is the one literal in
+    // `system-gate.ts`: this platform package must not import the catalog
+    // (dependencies.md).
     const pageRegistration = env.registerResource(statusPageResource, {
       inherits: {
-        parent: foreignResourceType({ qualified: "catalog.system" }),
+        parent: foreignResourceType({ qualified: CATALOG_SYSTEM_TYPE }),
         kind: "configuration",
       },
     });
@@ -160,11 +162,12 @@ export default createBackendPlugin({
           .getExtensionPoint(notificationAudienceExtensionPoint)
           .register(
             {
+              resourceType: CATALOG_SYSTEM_TYPE,
               deliver: async (audienceEvent) => {
                 await subscriberService.notifyForSystems({
                   title: audienceEvent.title,
                   body: audienceEvent.body,
-                  systemIds: audienceEvent.systemIds,
+                  systemIds: audienceEvent.resourceIds,
                   sourcePluginId: audienceEvent.sourcePluginId,
                   ...(audienceEvent.originEnvironmentId
                     ? { originEnvironmentId: audienceEvent.originEnvironmentId }

@@ -247,9 +247,20 @@ above it is readable by everyone signed in. Resolver errors fail closed.
 ### External audiences
 
 Status page email subscribers are not users. notification-backend calls each
-`notificationAudienceExtensionPoint` sink once per `notifyFollowers` with the
-affected system ids, taken from the `catalog.system` subjects and parents of
-the alert. With an `idempotencyKey` the fan-out happens at most once per key:
+`notificationAudienceExtensionPoint` sink once per `notifyFollowers`. A sink
+registers the `resourceType` it is scoped by and receives the affected ids of
+that type in `event.resourceIds`: the alert's subjects of that type, else the
+resources and parents it is about. The notification platform itself names no
+domain type:
+
+```ts
+env.getExtensionPoint(notificationAudienceExtensionPoint).register({
+  resourceType: "catalog.system",
+  deliver: async ({ title, body, resourceIds }) => {
+    await notifySubscribers({ title, body, systemIds: resourceIds });
+  },
+});
+``` With an `idempotencyKey` the fan-out happens at most once per key:
 the key is claimed in `notification_audience_dispatches` before any sink runs,
 so a retried call on any pod emails nobody twice (claims are pruned with the
 team delivery rows). See

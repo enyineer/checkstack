@@ -394,7 +394,7 @@ A page can opt in to anonymous EMAIL subscriptions (off by default). A visitor e
 
 ### Send-time scoping is the privacy boundary
 
-Fan-out (`SubscriberService.notifyForSystems`) is driven by the notification platform's external-audience sink (`NotificationAudienceEvent`), which carries the affected `systemIds`, the source `sourcePluginId`, and - for a per-environment health transition - the `originEnvironmentId` it happened in. For each published, public, email-enabled page, the fan-out asks every scoping widget for its CURRENT effective system scope via the widget's own `resolveScopedSystems` - the SAME live expansion the widget renders from - so a page can never email about a system it does not surface. status-page-backend never imports the catalog; the owning domain plugin supplies the expansion.
+Fan-out (`SubscriberService.notifyForSystems`) is driven by the notification platform's external-audience sink (`NotificationAudienceEvent`), which carries the affected `resourceIds` of the type the sink registered with (`resourceType`; the status page registers the catalog system type, so these are system ids), the source `sourcePluginId`, and - for a per-environment health transition - the `originEnvironmentId` it happened in. For each published, public, email-enabled page, the fan-out asks every scoping widget for its CURRENT effective system scope via the widget's own `resolveScopedSystems` - the SAME live expansion the widget renders from - so a page can never email about a system it does not surface. status-page-backend never imports the catalog; the owning domain plugin supplies the expansion.
 
 Two further gates make delivery reflect exactly what the author placed on the page:
 
