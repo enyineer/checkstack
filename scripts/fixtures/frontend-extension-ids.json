@@ -53,6 +53,9 @@
     "plugin.catalog.system-tabs": [
       "anomaly.system-tab.anomalies"
     ],
+    "problems.evidence": [
+      "problems.evidence.anomaly.metric-anomaly"
+    ],
     "tips.tour.chapters": [
       "anomaly.tour"
     ]
@@ -77,6 +80,10 @@
     ]
   },
   "automation": {
+    "problems.evidence": [
+      "problems.evidence.automation.problem",
+      "problems.evidence.automation.run-failing"
+    ],
     "tips.tour.chapters": [
       "automation.tour"
     ]
@@ -197,6 +204,9 @@
     ]
   },
   "gitops": {
+    "problems.evidence": [
+      "problems.evidence.gitops.sync-failing"
+    ],
     "tips.tour.chapters": [
       "gitops.tour"
     ]
@@ -284,6 +294,11 @@
     ]
   },
   "integration": {},
+  "integration-webhook": {
+    "problems.evidence": [
+      "problems.evidence.integration-webhook.delivery-failing"
+    ]
+  },
   "logstream": {
     "core.shell.landing.stat": [
       "logstream.signals-landing-stat"
@@ -302,6 +317,9 @@
     ],
     "plugin.tracestream.trace-correlations": [
       "logstream.trace-correlations"
+    ],
+    "problems.evidence": [
+      "problems.evidence.logstream.error-spike"
     ],
     "tips.tour.chapters": [
       "logstream.tour"
@@ -350,6 +368,9 @@
     "plugin.telemetry.signals-explorer.tab": [
       "metricstream.signals-tab"
     ],
+    "problems.evidence": [
+      "problems.evidence.metricstream.scrape-failing"
+    ],
     "tips.tour.chapters": [
       "metricstream.tour"
     ]
@@ -382,10 +403,26 @@
     ]
   },
   "pluginmanager": {},
-  "problems": {},
-  "queue": {},
-  "satellite": {},
-  "script-packages": {},
+  "problems": {
+    "tips.tour.chapters": [
+      "problems.tour"
+    ]
+  },
+  "queue": {
+    "problems.evidence": [
+      "problems.evidence.queue.lag"
+    ]
+  },
+  "satellite": {
+    "problems.evidence": [
+      "problems.evidence.satellite.offline"
+    ]
+  },
+  "script-packages": {
+    "problems.evidence": [
+      "problems.evidence.script-packages.vulnerability"
+    ]
+  },
   "secrets": {},
   "settings": {
     "core.settings.shell": [
@@ -414,6 +451,9 @@
     "plugin.catalog.system-tabs": [
       "slo.system-tab.slos"
     ],
+    "problems.evidence": [
+      "problems.evidence.slo.breach"
+    ],
     "tips.tour.chapters": [
       "slo.tour"
     ]
@@ -427,6 +467,9 @@
     "plugin.telemetry.source-config": [
       "telemetry.log-to-metric-config",
       "telemetry.log-to-trace-config"
+    ],
+    "problems.evidence": [
+      "problems.evidence.telemetry.source-failing"
     ],
     "tips.tour.chapters": [
       "telemetry.tour"
@@ -481,6 +524,9 @@
     ],
     "plugin.telemetry.signals-explorer.tab": [
       "tracestream.signals-tab"
+    ],
+    "problems.evidence": [
+      "problems.evidence.tracestream.error-spike"
     ],
     "tips.tour.chapters": [
       "tracestream.tour"

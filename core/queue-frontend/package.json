@@ -27,6 +27,8 @@
     "@checkstack/cache-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/queue-common": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",

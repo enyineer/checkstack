@@ -2,9 +2,10 @@ import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstac
 import { extractErrorMessage } from "@checkstack/common";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { AuthApi } from "@checkstack/auth-common";
-import { problemsCapabilities,
+import {
   pluginMetadata,
   problemRetentionSettings,
+  problemsCapabilities,
   problemsContract,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
@@ -243,3 +244,4 @@ export type {
   ProblemSnapshot,
   ProblemsExtensionPoint,
 } from "./extension-point";
+export { deferProblemKind } from "./deferred";

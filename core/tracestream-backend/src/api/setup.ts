@@ -49,6 +49,8 @@ export interface RegisterApiDeps {
   logger: Logger;
   /** Internal base URL for caller-scoped re-entry (same convention as siblings). */
   internalUrl: string;
+  /** Called after a stream was deleted (removes its problems). */
+  onStreamDeleted?: (args: { streamId: string }) => Promise<void>;
 }
 
 /**
@@ -71,12 +73,13 @@ export function registerApi({
   logger,
   registration,
   internalUrl,
+  onStreamDeleted,
 }: RegisterApiDeps): {
   /** Drop every link to a deleted catalog system (and announce it). */
   removeSystemLinks(args: { systemId: string }): Promise<number>;
 } {
   const onLinksChanged = () => registration.linksChanged();
-  const service = createTracestreamService({
+  const baseService = createTracestreamService({
     storage,
     logger,
     rpcClient,
@@ -84,6 +87,13 @@ export function registerApi({
     validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
     onLinksChanged,
   });
+  const service: typeof baseService = {
+    ...baseService,
+    deleteStream: async (input) => {
+      await baseService.deleteStream(input);
+      await onStreamDeleted?.({ streamId: input.id });
+    },
+  };
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to
   // reject any linked system the caller cannot read (see system-links-auth.ts).

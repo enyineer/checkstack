@@ -65,7 +65,7 @@ Because allowlisted packages (and their transitive dependencies) run inside your
 
 - A scheduled audit runs `bun audit` against the installed package tree once a day. It reports purely from the resolved lockfile against the advisory database - it never executes package code.
 - Every finding is recorded and listed in the section, grouped by package with its severity, affected version range, and a link to the advisory. The card badge and the last-run summary show the headline counts by severity.
-- When a new vulnerability appears (or an existing one gets worse) at **moderate, high, or critical** severity, every holder of `script-packages.manage` is notified. An unchanged set never re-notifies, so a daily run does not spam you.
+- Each vulnerability at **moderate, high, or critical** severity is a [problem](/checkstack/user-guide/concepts/problems/). Every holder of `script-packages.manage` is notified once when it appears, once if it gets worse and once when an audit no longer finds it. A daily run that finds the same set sends nothing.
 - Click **Audit now** to run an on-demand audit. The list refreshes automatically when the audit completes. If an install, migration, or storage cleanup is running, the audit waits and retries on its next scheduled run.
 
 When a finding appears, bump the affected package to a fixed version (or toggle it off) in the allowlist and re-run **Install now**, then **Audit now** to confirm the advisory is gone.

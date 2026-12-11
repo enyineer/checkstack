@@ -17,8 +17,19 @@ import {
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import type { SandboxPolicy } from "@checkstack/common";
-import { AuthApi } from "@checkstack/auth-common";
-import { NotificationApi } from "@checkstack/notification-common";
+import {
+  alertTypeToRecord,
+  NotificationApi,
+  targetToRegistration,
+} from "@checkstack/notification-common";
+import type { InferClient } from "@checkstack/common";
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  scriptPackagesTarget,
+  scriptPackageVulnerabilityAlertType,
+  scriptPackageVulnerabilityProblem,
+} from "@checkstack/script-packages-common";
+import { buildVulnerabilityProblemDispatch, reportVulnerabilityProblems } from "./problems";
 import { extractErrorMessage } from "@checkstack/common";
 import { auditJob, blobGcJob } from "./jobs";
 import { blobStoreExtensionPoint, type BlobStore } from "./blob-store";
@@ -96,6 +107,23 @@ export default createBackendPlugin({
   register(env) {
     const blobStores = createBlobStoreRegistry();
 
+    // ─── Problems: "Script package vulnerability" ───────────────────────────
+    // Every audit pass reports its findings; the problems platform owns the
+    // lifecycle and the de-dup, and calls `notify` from its outbox (managers
+    // hear about it without a follow). notification-backend depends on this
+    // plugin, so the follow target and alert type are registered over RPC.
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const vulnerabilityProblems = deferProblemKind(scriptPackageVulnerabilityProblem, {
+        notify: async (context) => {
+          if (!problemNotifications) {
+            throw new Error("Notification client not ready yet; the outbox retries");
+          }
+          await problemNotifications.notifyFollowers(
+            buildVulnerabilityProblemDispatch({ context }),
+          );
+        },
+      });
+
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerExtensionPoint(blobStoreExtensionPoint, () => ({
@@ -105,7 +133,7 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
-      clients: { auth: AuthApi, notification: NotificationApi },
+      clients: { notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -116,7 +144,7 @@ export default createBackendPlugin({
         settings: coreServices.settings,
         secrets: coreServices.secrets,
       },
-      init: async ({ clients: { auth: authClient, notification: notificationClient },
+      init: async ({
         logger,
         database,
         rpc,
@@ -126,6 +154,8 @@ export default createBackendPlugin({
         settings,
         secrets,
       }) => {
+        // Problem kinds are contributed from init (register() only declares).
+        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint));
         const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 
@@ -225,26 +255,8 @@ export default createBackendPlugin({
               ignoreScripts,
             });
           },
-          getUserIds: async () => {
-            const users = await authClient.getUsers();
-            return users.map((u) => u.id);
-          },
-          filterManagers: (userIds) =>
-            authClient.filterUsersByAccessRule({
-              userIds,
-              accessRule: scriptPackagesAccess.manage.id,
-            }),
-          notifyUser: async ({ userId, title, body, importance, action }) => {
-            // sendTransactional's importance vocabulary is info|warning|critical.
-            const notification: {
-              title: string;
-              body: string;
-              importance: "info" | "warning" | "critical";
-              action?: { label: string; url: string };
-            } = { title, body, importance };
-            if (action) notification.action = action;
-            await notificationClient.sendTransactional({ userId, notification });
-          },
+          reportFindings: (input) =>
+            reportVulnerabilityProblems({ handle: vulnerabilityProblems, ...input }),
           emitCompleted: async ({ lockfileHash, total }) => {
             await signalService.broadcast(
               SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
@@ -468,6 +480,7 @@ export default createBackendPlugin({
       },
 
       afterPluginsReady: async ({
+        clients: { notification },
         logger,
         database,
         onHook,
@@ -477,6 +490,19 @@ export default createBackendPlugin({
       }) => {
         const { registryToken, triggerBlobGc, triggerInstall, triggerAudit } =
           initResult;
+        problemNotifications = notification;
+        try {
+          await notification.registerNotificationTarget(
+            targetToRegistration(scriptPackagesTarget),
+          );
+          await notification.registerAlertType(
+            alertTypeToRecord(scriptPackageVulnerabilityAlertType),
+          );
+        } catch (error) {
+          logger.warn(
+            `Script packages: registering the vulnerability alert type failed: ${extractErrorMessage(error)}`,
+          );
+        }
         const storeRoot = resolveScriptPackagesDir();
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
@@ -822,11 +848,10 @@ export {
   type ParseAuditResult,
 } from "./audit-parse";
 export {
-  computeAuditDelta,
   advisoryKey,
-  type AuditDeltaInput,
-  type AuditDeltaResult,
-} from "./audit-delta";
+  reportVulnerabilityProblems,
+  type VulnerabilityReportSummary,
+} from "./problems";
 export {
   createAuditScanner,
   type AuditScanner,

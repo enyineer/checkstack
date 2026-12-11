@@ -1,0 +1,37 @@
+{
+  "name": "@checkstack/integration-webhook-common",
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "common",
+    "pluginId": "integration-webhook"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/integration-common": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0",
+    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/scripts": "workspace:*"
+  },
+  "description": "Checkstack integration-webhook-common plugin (problem kind and alert type of webhook deliveries)",
+  "author": {
+    "name": "Checkstack contributors"
+  },
+  "license": "Elastic-2.0"
+}

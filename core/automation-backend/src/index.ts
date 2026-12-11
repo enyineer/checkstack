@@ -22,7 +22,7 @@ import {
   resolveRoute,
   extractErrorMessage,
 } from "@checkstack/common";
-import { inArray, ilike } from "drizzle-orm";
+import { eq, inArray, ilike } from "drizzle-orm";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   createDefaultFilterRegistry,
@@ -33,6 +33,23 @@ import {
   automationHealthStateExtensionPoint,
 } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
+import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  automationAccess as automationRules,
+  automationProblem,
+  automationProblemsAlertType,
+  automationRunFailingProblem,
+  automationTarget,
+} from "@checkstack/automation-common";
+import {
+  buildAutomationProblemDispatch,
+  buildRunFailingDispatch,
+  createCloseProblemAction,
+  createOpenProblemAction,
+  createRunFailingReporter,
+  problemArtifactType,
+} from "./problems";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import {
   aiToolExtensionPoint,
@@ -360,7 +377,7 @@ export default createBackendPlugin({
     );
 
     env.registerInit({
-      clients: { auth: AuthApi },
+      clients: { auth: AuthApi, notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -393,6 +410,48 @@ export default createBackendPlugin({
           .register({ kind: "counter", name: "runs_started" });
 
         const typedDb = database as SafeDatabase<typeof schema>;
+
+        // ─── Problems: "Automation failing" and "Automation problem" ───────
+        // A failed run opens "Automation failing", the next successful run
+        // closes it (reported from the run store's terminal-status choke
+        // point below). "Open problem" / "Close problem" steps report the
+        // automation's own problems. Managers of automations hear about a
+        // failing automation without a follow.
+        const loadAutomationName = async (automationId: string) => {
+          const [row] = await typedDb
+            .select({ name: schema.automations.name })
+            .from(schema.automations)
+            .where(eq(schema.automations.id, automationId))
+            .limit(1);
+          return row?.name ?? null;
+        };
+        const problemsPoint = env.getExtensionPoint(problemsExtensionPoint);
+        const runFailingProblems = problemsPoint.register(automationRunFailingProblem, {
+          notify: async (context) => {
+            const managerUserIds = await clients.auth.listUsersWithAccessRule({
+              accessRule: automationRules.manage.qualifiedId,
+            });
+            await clients.notification.notifyFollowers(
+              buildRunFailingDispatch({ context, managerUserIds }),
+            );
+          },
+        });
+        const automationProblems = problemsPoint.register(automationProblem, {
+          notify: async (context) => {
+            await clients.notification.notifyFollowers(
+              buildAutomationProblemDispatch({ context }),
+            );
+          },
+        });
+        const reportRunOutcome = createRunFailingReporter({
+          handle: runFailingProblems,
+          loadAutomationName,
+        });
+        // A deleted automation takes its problems with it.
+        const deleteProblemsOf = async (automationId: string) => {
+          await runFailingProblems.deleteForSubject({ automationId });
+          await automationProblems.deleteForSubject({ automationId });
+        };
 
         // Action-config `secret()` fields: extracted into the internal secret
         // store on every write, redacted on every API read, resolved per step.
@@ -427,6 +486,10 @@ export default createBackendPlugin({
               logger: context.logger,
               secrets: actionConfigSecrets,
             });
+            // Only when the row is really gone (an operator-owned row is kept).
+            if (entityId && (await loadAutomationName(entityId)) === null) {
+              await deleteProblemsOf(entityId);
+            }
           },
         });
 
@@ -494,7 +557,20 @@ export default createBackendPlugin({
           database,
           logger,
           secretRegistry,
-          ({ runId, contextKey, status }) => {
+          ({ runId, automationId, contextKey, status, errorMessage, triggerEventId }) => {
+            // A finished run opens or closes its automation's "Automation
+            // failing" problem (best-effort: never fails the run).
+            if (status === "success" || status === "failed") {
+              void reportRunOutcome({
+                runId,
+                automationId,
+                status,
+                errorMessage: errorMessage ?? null,
+                triggerEventId: triggerEventId ?? null,
+              }).catch((error: unknown) => {
+                logger.warn(`automation failing problem report failed: ${String(error)}`);
+              });
+            }
             // A finished run may add or clear an automation issue on Home.
             if (status !== "running" && status !== "waiting") {
               triageRunNotifier.notify(
@@ -519,7 +595,7 @@ export default createBackendPlugin({
         // Outcome-trigger latches (behavior first / all). The store decorator
         // drops them when an automation's trigger changes or it is disabled.
         const latchStore = createLatchStore(database);
-        const automationStore = withOutcomeLatchCleanup({
+        const latchCleanedStore = withOutcomeLatchCleanup({
           store: withActionConfigSecrets({
             store: createAutomationStore(database),
             secrets: actionConfigSecrets,
@@ -527,6 +603,13 @@ export default createBackendPlugin({
           latchStore,
           logger,
         });
+        const automationStore: typeof latchCleanedStore = {
+          ...latchCleanedStore,
+          delete: async (id) => {
+            await latchCleanedStore.delete(id);
+            await deleteProblemsOf(id);
+          },
+        };
 
         // Bind the DB-backed transition store to the registry (the extension
         // point impl registered in `register()` forwards through it). Model B:
@@ -570,6 +653,15 @@ export default createBackendPlugin({
         actionRegistry.register(aiAnalyzeAction, pluginMetadata);
         artifactTypeRegistry.register(notifyUserArtifactType, pluginMetadata);
         artifactTypeRegistry.register(aiAnalysisArtifactType, pluginMetadata);
+        artifactTypeRegistry.register(problemArtifactType, pluginMetadata);
+        actionRegistry.register(
+          createOpenProblemAction({ handle: automationProblems, loadAutomationName }),
+          pluginMetadata,
+        );
+        actionRegistry.register(
+          createCloseProblemAction({ handle: automationProblems, loadAutomationName }),
+          pluginMetadata,
+        );
         env.registerWorker({
           ...builtinTriggerWorker,
           payload: BuiltinTriggerTickPayloadSchema,
@@ -819,6 +911,7 @@ export default createBackendPlugin({
       },
 
       afterPluginsReady: async ({
+        clients: { notification: notificationClient },
         database,
         logger,
         onHook,
@@ -826,6 +919,18 @@ export default createBackendPlugin({
         rpcClient,
         initResult,
       }) => {
+        // Automation problems notify about the automation (a follow target).
+        // Registered over RPC: notification-backend depends on this plugin.
+        try {
+          await notificationClient.registerNotificationTarget(
+            targetToRegistration(automationTarget),
+          );
+          await notificationClient.registerAlertType(
+            alertTypeToRecord(automationProblemsAlertType),
+          );
+        } catch (error) {
+          logger.warn(`Registering the automation problems alert type failed: ${String(error)}`);
+        }
         const { automationStore: store, dispatchDeps: deps } = initResult;
 
         const triggers = triggerRegistry.getTriggers();

@@ -181,9 +181,9 @@ describe("summary and footer", () => {
   it("summarizes issues, systems and folded alerts", () => {
     expect(
       summaryText({ totals: { issues: 6, systems: 3, folded: 41 } }),
-    ).toBe("6 issues on 3 systems · 41 alerts folded into them · worst first");
+    ).toBe("6 open problems on 3 systems · 41 alerts folded into them · worst first");
     expect(summaryText({ totals: { issues: 1, systems: 1, folded: 1 } })).toBe(
-      "1 issue on 1 system · worst first",
+      "1 open problem on 1 system · worst first",
     );
     expect(summaryText({ totals: { issues: 0, systems: 0, folded: 0 } })).toBe(
       "Nothing needs attention",

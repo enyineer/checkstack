@@ -29,6 +29,12 @@
       "path": "../metricstream-common"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
       "path": "../signal-common"
     },
     {

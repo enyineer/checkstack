@@ -16,6 +16,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/integration-common": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
     "@checkstack/tips-common": "workspace:*",

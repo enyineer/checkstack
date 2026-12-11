@@ -7,6 +7,10 @@ import {
   automationContract,
 } from "@checkstack/automation-common";
 import { automationTourContribution } from "@checkstack/automation-common";
+import {
+  automationProblemEvidence,
+  automationRunFailingEvidence,
+} from "./problem-evidence";
 
 // Run presentation helpers other plugins' automation surfaces reuse (e.g. the
 // catalog system hub's Automations tab), so they never re-implement them.
@@ -63,6 +67,8 @@ const loadSettingsPage = () =>
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   tour: { contribution: automationTourContribution },
+  // Evidence of the "Automation failing" and "Automation problem" kinds.
+  extensions: [automationRunFailingEvidence, automationProblemEvidence],
   // Settings > Organization > Automations (run retention).
   settings: {
     pages: [{ descriptor: automationSettingsPage, load: loadSettingsPage }],

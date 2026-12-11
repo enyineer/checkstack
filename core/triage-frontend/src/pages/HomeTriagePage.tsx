@@ -9,6 +9,7 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { useAccessRules } from "@checkstack/auth-frontend";
+import { HomeOpenProblems } from "../components/HomeOpenProblems";
 import {
   TriageApi,
   triageAccess,
@@ -197,7 +198,7 @@ const HomeTriageQueue: React.FC = () => {
         <QueryErrorState
           error={issuesQuery.error}
           onRetry={() => void issuesQuery.refetch()}
-          resource="issues"
+          resource="open problems"
         />
       ) : data ? (
         <div className="space-y-3.5">
@@ -236,6 +237,7 @@ const HomeTriageQueue: React.FC = () => {
               )}
             </>
           )}
+          <HomeOpenProblems environmentId={globalScope.environmentId} />
           {(data.snoozed > 0 || showSnoozed) && (
             <p className="text-sm text-muted-foreground">
               {showSnoozed

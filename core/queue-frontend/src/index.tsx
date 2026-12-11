@@ -4,6 +4,7 @@ import {
   queueAndCacheSettingsPage,
   queueLegacyRedirects,
 } from "@checkstack/queue-common";
+import { queueLagEvidence } from "./problem-evidence";
 
 const loadPage = () =>
   import("./pages/QueueAndCachePage").then((m) => ({
@@ -28,6 +29,7 @@ export const queuePlugin = createFrontendPlugin({
       },
     ],
   },
+  extensions: [queueLagEvidence],
 });
 
 export * from "./api";

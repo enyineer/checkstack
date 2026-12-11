@@ -33,6 +33,8 @@ import * as schema from "./schema";
 import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
+import { buildAnomalyProblemDispatch, reportAnomalySuppressionChange } from "./problems";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { createRouter } from "./router";
 import { createAnomalyRouterCache} from "./router-cache";
 import {
@@ -40,6 +42,7 @@ import {
   anomalyCapabilities,
   anomalyAlertType,
   ANOMALY_STATE_CHANGED,
+  metricAnomalyProblem,
   pluginMetadata,
 } from "@checkstack/anomaly-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
@@ -56,6 +59,13 @@ export const plugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerCapabilities(Object.values(anomalyCapabilities));
+
+    // ─── Problems: "Metric anomaly" ──────────────────────────────────────
+    // The detectors report confirmed / recovered edges; the problems platform
+    // owns the lifecycle (recovery time, flapping) and calls `notify` from its
+    // outbox for the messages that are due. Per-user anomaly mutes still apply.
+    // The kind is registered in init below.
+
     // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
     // drift evaluator) also tells triage its anomaly issues may have changed.
     const triageNotifier = createTriageChangeNotifier();
@@ -109,6 +119,20 @@ export const plugin = createBackendPlugin({
 
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
+        // Problems are contributed from init (register() only declares).
+        const anomalyProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(metricAnomalyProblem, {
+            notify: async (context) => {
+              const mutedUserIds = await new AnomalyService(typedDb).getMutedUserIds({
+                systemId: context.problem.key.systemId,
+                fieldPath: context.problem.key.fieldPath,
+              });
+              await notificationClient.notifyFollowers(
+                buildAnomalyProblemDispatch({ context, mutedUserIds: [...mutedUserIds] }),
+              );
+            },
+          });
 
         // Created before the analyzer job so the drift evaluator can drop the
         // cached anomaly lists on every row write, the same way the inline
@@ -145,7 +169,7 @@ export const plugin = createBackendPlugin({
             healthCheckClient,
             signalService,
             catalogClient,
-            notificationClient,
+            problems: anomalyProblems,
             collectorRegistry,
             routerCache: cacheForRouter,
             entityWriter,
@@ -195,7 +219,17 @@ export const plugin = createBackendPlugin({
         const router = createRouter(service, logger, cacheForRouter, {
           // Suppressing / un-suppressing changes which anomalies are active
           // without a state transition, so announce it explicitly.
-          onSuppressionChanged: async ({ systemId }) => {
+          onSuppressionChanged: async ({ systemId, anomalyId, suppressed }) => {
+            const row = await service.getAnomalyRow({ anomalyId });
+            if (row) {
+              await reportAnomalySuppressionChange({
+                row,
+                suppressed,
+                problems: anomalyProblems,
+                catalogClient,
+                logger,
+              });
+            }
             triageNotifier.notify({ systemIds: [systemId] });
             await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
               systemId,
@@ -206,10 +240,10 @@ export const plugin = createBackendPlugin({
         rpc.registerRouter(router, anomalyContract);
 
         logger.debug("Anomaly Detection Backend initialized.");
-        return { routerCache: cacheForRouter, entityWriter };
+        return { routerCache: cacheForRouter, entityWriter, anomalyProblems };
       },
-      afterPluginsReady: async ({ clients: { catalog: catalogClient, notification: notificationClient }, onHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
-        const { routerCache, entityWriter } = initResult;
+      afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
+        const { routerCache, entityWriter, anomalyProblems } = initResult;
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         const signalService = notifyingSignals(rawSignalService);
@@ -232,7 +266,7 @@ export const plugin = createBackendPlugin({
             routerCache,
             logger,
             catalogClient,
-            notificationClient,
+            problems: anomalyProblems,
             signalService,
             collectorRegistry,
             entityWriter,

@@ -39,7 +39,7 @@ describe("anomaly router suppression announcements", () => {
       { context },
     );
     expect(result).toEqual({ success: true });
-    expect(onSuppressionChanged).toHaveBeenCalledWith({ systemId: "sys-1" });
+    expect(onSuppressionChanged).toHaveBeenCalledWith({ systemId: "sys-1", anomalyId: "a-1", suppressed: true });
   });
 
   it("announces the system after an un-suppress", async () => {
@@ -52,7 +52,7 @@ describe("anomaly router suppression announcements", () => {
       { systemId: "sys-2", anomalyId: "a-1" },
       { context },
     );
-    expect(onSuppressionChanged).toHaveBeenCalledWith({ systemId: "sys-2" });
+    expect(onSuppressionChanged).toHaveBeenCalledWith({ systemId: "sys-2", anomalyId: "a-1", suppressed: false });
   });
 
   it("stays silent when nothing changed", async () => {

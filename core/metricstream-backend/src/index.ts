@@ -24,6 +24,8 @@ import {
   metricDataSourceSpec,
   METRICSTREAM_IMPORTANT_EVENT,
   metricstreamSettingsSection,
+  metricScrapeFailingProblem,
+  metricstreamAlertType,
 } from "@checkstack/metricstream-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
@@ -57,6 +59,15 @@ import { registerHealthIntegration } from "./health/setup";
 import { createMaintenanceJobs } from "./health/maintenance";
 import { registerApi } from "./api/setup";
 import { catalogSystemResource } from "@checkstack/catalog-common";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  buildScrapeFailingDispatch,
+  linkedSystemIds,
+  loadMetricStream,
+  scrapeProblemReport,
+} from "./problems";
 import { buildMetricstreamGuidance } from "./ai/guidance";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { metricstreamTourContribution } from "@checkstack/metricstream-common";
@@ -89,6 +100,7 @@ export default createBackendPlugin({
 
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
@@ -106,6 +118,7 @@ export default createBackendPlugin({
         sourceLifecycle: telemetrySourceLifecycleRef,
       },
       init: async ({
+        clients: { notification: notificationClient },
         database,
         rpc,
         logger,
@@ -166,6 +179,27 @@ export default createBackendPlugin({
         // `SafeDatabase<Record<string, unknown>>`; narrow it to this plugin's
         // schema. Established repo pattern (see e.g. announcement-backend).
         const db = database as SafeDatabase<typeof schema>;
+        // Problems: "Metric scrape failing". The prometheus source type reports
+        // every failure at or past the threshold (`bad`) and the first success
+        // after failures (`clear`). Messages go to followers of the systems the
+        // stream is linked to. Registered in init (not allowed from register()).
+        const scrapeProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(metricScrapeFailingProblem, {
+            notify: async (context) => {
+              const streamId = context.problem.key.streamId;
+              const stream = await loadMetricStream({ db, streamId });
+              const dispatch = buildScrapeFailingDispatch({
+                context,
+                systemIds: await linkedSystemIds({ db, streamId }),
+                streamName: stream?.name ?? streamId,
+              });
+              if (dispatch) await notificationClient.notifyFollowers(dispatch);
+            },
+          });
+        env
+          .getExtensionPoint(notificationFollowExtensionPoint)
+          .registerAlertType(metricstreamAlertType);
 
         const storage = createStorage({ db });
         // Every recorded important event (spike, ...) also tells triage its
@@ -234,7 +268,14 @@ export default createBackendPlugin({
         // telemetry-pull capability); the execute closes over `secretResolver` so
         // a `${{ secrets.NAME }}` bearer reference resolves at run time.
         telemetrySource.register(
-          createPrometheusScrapeSourceType({ secretResolver, recorder }),
+          createPrometheusScrapeSourceType({
+            secretResolver,
+            recorder,
+            onScrapeHealth: async (event) => {
+              const stream = await loadMetricStream({ db, streamId: event.streamId });
+              if (stream) await scrapeProblems.report(scrapeProblemReport({ event, stream }));
+            },
+          }),
         );
 
         // One-shot: re-key any MIGRATED scrape-target bearer (a metricstream
@@ -353,6 +394,9 @@ export default createBackendPlugin({
           // Caller-scoped system-links readability gate re-enters the router over
           // the internal URL (same convention as status-page's publish gate).
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+          onStreamDeleted: async ({ streamId }) => {
+            await scrapeProblems.deleteForSubject({ streamId });
+          },
         });
 
 

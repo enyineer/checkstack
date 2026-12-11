@@ -73,6 +73,7 @@
       "satelliteCapabilities": "const",
       "satelliteCollapseKey": "const",
       "satelliteContract": "const",
+      "satelliteOfflineProblem": "const",
       "satelliteRoutes": "const",
       "satelliteSettingsPage": "const",
       "satelliteStatusToKind": "function",

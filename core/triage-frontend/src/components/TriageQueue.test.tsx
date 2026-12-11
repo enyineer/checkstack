@@ -93,7 +93,7 @@ describe("TriageQueue", () => {
     expect(view.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
       "Status",
       "System",
-      "Issues",
+      "Problems",
       "Since",
       "Owner",
       "Details",
@@ -110,11 +110,11 @@ describe("TriageQueue", () => {
 
   it("starts collapsed with three systems and expands a row on click", async () => {
     const view = await renderQueue({ data: threeSystems });
-    expect(view.queryByRole("list", { name: "Issues of checkout-api" })).toBeNull();
+    expect(view.queryByRole("list", { name: "Problems of checkout-api" })).toBeNull();
 
     // Clicking the row (not one of its links) expands it inline.
     fireEvent.click(within(rowOf(view, "a")).getByText("Latency SLO"));
-    const issues = view.getByRole("list", { name: "Issues of checkout-api" });
+    const issues = view.getByRole("list", { name: "Problems of checkout-api" });
     expect(within(issues).getAllByRole("listitem")).toHaveLength(2);
     expect(view.getByRole("link", { name: "Open system" })).toBeTruthy();
     expect(view.getByRole("button", { name: "Acknowledge" })).toBeTruthy();
@@ -129,7 +129,7 @@ describe("TriageQueue", () => {
 
     // The chevron is a real button that collapses it again.
     fireEvent.click(chevron);
-    expect(view.queryByRole("list", { name: "Issues of checkout-api" })).toBeNull();
+    expect(view.queryByRole("list", { name: "Problems of checkout-api" })).toBeNull();
     expect(
       view
         .getByRole("button", { name: "Show details of checkout-api" })
@@ -141,8 +141,8 @@ describe("TriageQueue", () => {
     const view = await renderQueue({
       data: { ...threeSystems, groups: threeSystems.groups.slice(0, 2) },
     });
-    expect(view.getByRole("list", { name: "Issues of checkout-api" })).toBeTruthy();
-    expect(view.getByRole("list", { name: "Issues of billing" })).toBeTruthy();
+    expect(view.getByRole("list", { name: "Problems of checkout-api" })).toBeTruthy();
+    expect(view.getByRole("list", { name: "Problems of billing" })).toBeTruthy();
   });
 
   it("filters the rows to a bucket from the summary strip and back", async () => {

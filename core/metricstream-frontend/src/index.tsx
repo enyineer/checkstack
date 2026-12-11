@@ -1,3 +1,4 @@
+import { metricScrapeFailingEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -38,6 +39,7 @@ export default createFrontendPlugin({
   // metadata; the component is never rendered (metadata-only contribution).
   tour: { contribution: metricstreamTourContribution },
   extensions: [
+    metricScrapeFailingEvidence,
     // The Metrics tab of Explore > Signals (multi-stream reads).
     // "N metric streams" on the Explore > Signals landing card.
     ext.slot(IaLandingStatSlot, {

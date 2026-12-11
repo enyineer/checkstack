@@ -59,3 +59,6 @@ export {
 } from "./source-url";
 export * from "./status-kind";
 export * from "./tour";
+
+// Problems: "GitOps sync failing" kind + its follow target and alert type.
+export * from "./problems";

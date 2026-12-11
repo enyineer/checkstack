@@ -520,6 +520,12 @@
       "path": "./plugins/integration-webhook-backend"
     },
     {
+      "path": "./plugins/integration-webhook-common"
+    },
+    {
+      "path": "./plugins/integration-webhook-frontend"
+    },
+    {
       "path": "./plugins/k8s-events-backend"
     },
     {

@@ -18,7 +18,7 @@ The table has one row per system with a problem, worst first:
 | --- | --- |
 | **Status** | The status glyph and word (Down, Degraded, ...), or the severity for a system whose problems carry no status. |
 | **System** | The system's name; click it to open the system. |
-| **Issues** | Up to three issue titles, then "+N" for the rest. An incident starts with its reference, for example "INC-208 Elevated 5xx". "+2 downstream" means two other systems fail only because of this one. |
+| **Problems** | Up to three problem titles, then "+N" for the rest. An incident starts with its reference, for example "INC-208 Elevated 5xx". "+2 downstream" means two other systems fail only because of this one. |
 | **Since** | How long the oldest problem has been going on ("34m", "3h", "2d"). |
 | **Owner** | The owning team, and "Acked by Nico" when someone acknowledged the system. |
 
@@ -34,6 +34,10 @@ When only one or two systems need attention, their rows start expanded. On a pho
 **Folded counts** keep the table short. While a system has an open incident, its failing checks fold into the incident ("3 checks · 18 alerts"). A system whose only problem is that it depends on another failing system is listed under that system instead of as its own row, and its own issues say "downstream of checkout-api". During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
 
 Under the table, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems healthy**. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
+
+## Open problems
+
+Below the table, **Open problems** lists up to ten open, recovering or flapping [problems](/checkstack/user-guide/concepts/problems/) you can see in the selected environment, newest first, each linking to its problem page. It includes problems that are not about a system, such as queue lag, a failing GitOps sync or a failing webhook endpoint, which the table cannot show. **All problems** opens the full list.
 
 ## Scope and environment
 

@@ -7,6 +7,7 @@ import {
 import { pluginMetadata } from "./plugin-metadata";
 import { sloRoutes } from "./routes";
 import { resolveRoute } from "@checkstack/common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 /**
  * The one resource of the SLO digest target: the digest summarizes EVERY
@@ -55,6 +56,23 @@ export const sloDigestCollapseKey = createCollapseKeyBuilder(
   pluginMetadata,
   "digest",
 );
+
+/**
+ * "SLO breached": an objective's error budget is used up. About the objective's
+ * system, so followers of the system (or its groups, or everything) hear it.
+ */
+export const sloBreachAlertType = defineAlertType({
+  localId: "breach",
+  about: [catalogSystemTarget],
+  display: {
+    title: "SLO breached",
+    description: "An objective ran out of error budget, and when it recovers.",
+    iconName: "Target",
+  },
+});
+
+/** Collapse key for breach notifications: one card per objective. */
+export const sloBreachCollapseKey = createCollapseKeyBuilder(pluginMetadata, "breach");
 
 /** Names the digest a notification is about (the "All SLOs" resource). */
 export const createSloDigestSubject = createSubjectKindBuilder(

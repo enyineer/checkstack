@@ -26,8 +26,10 @@ export function createSatelliteRouter(props: {
    * would scale with the number of such checks.
    */
   livenessCache: SatelliteLivenessCache;
+  /** Removes the deleted satellite's problems (its "Satellite offline" history). */
+  onSatelliteDeleted?: (args: { satelliteId: string }) => Promise<void>;
 }) {
-  const { service, signalService, logger, livenessCache } = props;
+  const { service, signalService, logger, livenessCache, onSatelliteDeleted } = props;
 
   const os = implementContract(satelliteContract);
 
@@ -59,6 +61,7 @@ export function createSatelliteRouter(props: {
       if (!satellite) return;
 
       await service.deleteSatellite(input.id);
+      await onSatelliteDeleted?.({ satelliteId: input.id });
 
       logger.info(
         `Satellite deleted: ${satellite.name} (${satellite.region})`,

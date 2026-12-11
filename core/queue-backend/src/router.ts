@@ -7,8 +7,6 @@ import {
 import {
   queueContract,
   queueLagThresholds,
-  type QueueLagThresholds,
-  type LagSeverity,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
 import {
@@ -17,23 +15,9 @@ import {
   resolveText,
 } from "@checkstack/common";
 
-const os = implementContract(queueContract);
+import { calculateLagSeverity } from "./problems";
 
-/**
- * Calculate lag severity based on pending count and thresholds
- */
-function calculateSeverity(
-  pending: number,
-  thresholds: QueueLagThresholds
-): LagSeverity {
-  if (pending >= thresholds.criticalThreshold) {
-    return "critical";
-  }
-  if (pending >= thresholds.warningThreshold) {
-    return "warning";
-  }
-  return "none";
-}
+const os = implementContract(queueContract);
 
 export const createQueueRouter = ({
   configService,
@@ -106,7 +90,7 @@ export const createQueueRouter = ({
       const thresholds =
         await settings.get(queueLagThresholds);
 
-      const severity = calculateSeverity(stats.pending, thresholds);
+      const severity = calculateLagSeverity({ pending: stats.pending, thresholds });
 
       return {
         pending: stats.pending,

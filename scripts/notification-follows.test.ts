@@ -65,7 +65,13 @@ describe("notification follows", () => {
     );
     expect(alertTypes.length).toBeGreaterThan(0);
     const missing = alertTypes.filter(
-      (name) => !new RegExp(String.raw`registerAlertType\(\s*${name}\b`).test(backendText),
+      // Directly on the follow extension point, or over RPC
+      // (`registerAlertType(alertTypeToRecord(x))`) by a plugin the
+      // notification backend depends on.
+      (name) =>
+        !new RegExp(String.raw`registerAlertType\(\s*(alertTypeToRecord\(\s*)?${name}\b`).test(
+          backendText,
+        ),
     );
     expect(missing).toEqual([]);
   });

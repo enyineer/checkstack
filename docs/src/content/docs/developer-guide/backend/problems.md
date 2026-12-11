@@ -119,24 +119,44 @@ export default createBackendPlugin({
             });
           },
         });
-
-        // Wherever your plugin observes the subject (a job, a queue consumer):
-        for (const queue of await loadQueues()) {
-          const result = await queueStuck.report({
-            key: { queueId: queue.id, systemId: queue.systemId, environmentId: queue.environmentId },
-            condition: queue.oldestJobAgeSec > queue.limitSec ? "bad" : "clear",
-            severity: queue.oldestJobAgeSec > 4 * queue.limitSec ? "critical" : "warning",
-            title: `Queue ${queue.name} is stuck`,
-            evidence: { depth: queue.depth, oldestJobAgeSec: queue.oldestJobAgeSec },
-            observedAt: new Date(),
-            sourceEventId: `${queue.id}:${queue.sampledAt.toISOString()}`,
-          });
-          // result: { problemId, href, state } (all null for a clear with nothing open)
-        }
+        // Wherever your source observes the condition (a queue job, a hook):
+        startQueueChecks({
+          check: async (queue) => {
+            const result = await queueStuck.report({
+              key: { queueId: queue.id, systemId: queue.systemId, environmentId: queue.environmentId },
+              condition: queue.oldestJobAgeSec > queue.limitSec ? "bad" : "clear",
+              severity: queue.oldestJobAgeSec > 4 * queue.limitSec ? "critical" : "warning",
+              title: `Queue ${queue.name} is stuck`,
+              evidence: { depth: queue.depth, oldestJobAgeSec: queue.oldestJobAgeSec },
+              observedAt: new Date(),
+              sourceEventId: `${queue.id}:${queue.sampledAt.toISOString()}`,
+            });
+            // result: { problemId, href, state } (all null for a clear with nothing open)
+          },
+        });
+        // Return the handle when afterPluginsReady needs it (`initResult`).
+        return { queueStuck };
       },
     });
   },
 });
+```
+
+When code set up in `register()` (a router, a hook subscriber) needs the handle before `init` has run, use `deferProblemKind` from `@checkstack/problems-backend`: it returns a handle at once whose calls wait until `registerOn` attaches the real one at the start of `init`.
+
+```ts
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
+
+register(env) {
+  const queueStuck = deferProblemKind(queueStuckProblem, { notify });
+  createRouter({ onQueueDeleted: (queueId) => queueStuck.deleteForSubject({ queueId }) });
+  env.registerInit({
+    deps: {},
+    init: async () => {
+      queueStuck.registerOn(env.getExtensionPoint(problemsExtensionPoint));
+    },
+  });
+}
 ```
 
 `report` validates the key and evidence against the kind's schemas and throws on a wrong shape. A report older than the last applied one for the key (`observedAt`) is ignored. The rest of the handle:
@@ -176,6 +196,21 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [queueStuckEvidence],
 });
+```
+
+For a list of facts, render `EvidenceFacts` from `@checkstack/problems-frontend`; it skips `undefined` entries, so optional facts need no extra branching:
+
+```tsx
+import { EvidenceFacts } from "@checkstack/problems-frontend";
+
+defineProblemEvidenceRenderer(queueStuckProblem, ({ evidence }) => (
+  <EvidenceFacts
+    facts={[
+      { label: "Depth", value: evidence.depth },
+      evidence.oldestJobAgeSec > 0 ? { label: "Oldest job", value: `${evidence.oldestJobAgeSec}s` } : undefined,
+    ]}
+  />
+));
 ```
 
 Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
@@ -312,6 +347,34 @@ await env.sweepMutes(); // the minutely mute pass
 ```
 
 See `core/incident-backend/src/problem-suppression.it.test.ts` and `core/maintenance-backend/src/problem-suppression.it.test.ts`.
+
+
+## Test a kind
+
+Prove that your source opens and recovers its problems, words its messages and gates reads correctly, without a database:
+
+```ts
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
+import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
+
+const problems = createInMemoryProblems(queueStuckProblem, { notify: async (context) => void sent.push(context) });
+await problems.handle.report({ ...input, condition: "bad" });
+await problems.handle.report({ ...input, condition: "clear" });
+await problems.advance(5 * 60_000); // fire the close timer
+expect(problems.messages.map((m) => m.message)).toEqual(["opened", "recovered"]);
+
+// Read leak: a team grant on another system does not reveal it.
+const facts = staticGateFacts({
+  scopes: [{ resourceType: catalogResourceTypes.system, scope: { kind: "ids", ids: ["other"] } }],
+});
+expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false);
+```
+
+`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production.
+
+## Kinds that ship
+
+Every kind, with its key, recovery time, gate and default followers, is listed in [Problem kinds](/checkstack/user-guide/reference/problem-kinds/). Each lives in its owning plugin's `*-common/src/problems.ts`, with the reporter and message wording in `*-backend/src/problems.ts`. Automations open their own problems with the `automation.open_problem` and `automation.close_problem` actions (see [Open problems from automations](/checkstack/user-guide/guides/open-problems-from-automations/)).
 
 ## Read API and AI
 

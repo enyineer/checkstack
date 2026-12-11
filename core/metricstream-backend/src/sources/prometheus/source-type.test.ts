@@ -363,12 +363,59 @@ describe("prometheus-scrape onRunFailure (scrape_failing event)", () => {
     expect(records).toHaveLength(0);
   });
 
-  it("does not implement onRunRecovery (parity with the old reconciler)", () => {
+  it("reports scrape health for the problem: every failure past the threshold, then the recovery", async () => {
     const { recorder } = fakeRecorder();
+    const health: Array<{ condition: string; consecutiveFailures: number; streamId: string }> = [];
     const sourceType = createPrometheusScrapeSourceType({
       secretResolver: echoResolver,
       recorder,
+      onScrapeHealth: async (event) => void health.push(event),
     });
-    expect(sourceType.pull!.onRunRecovery).toBeUndefined();
+    for (const consecutiveFailures of [
+      SCRAPE_FAILING_THRESHOLD - 1,
+      SCRAPE_FAILING_THRESHOLD,
+      SCRAPE_FAILING_THRESHOLD + 1,
+    ]) {
+      await sourceType.pull!.onRunFailure!({
+        ...failArgs,
+        consecutiveFailures,
+        bindings: metricsBinding,
+      });
+    }
+    await sourceType.pull!.onRunRecovery!({
+      sourceId: "src-1",
+      sourceName: "prod",
+      config: failArgs.config,
+      bindings: metricsBinding,
+    });
+    expect(
+      health.map(({ condition, consecutiveFailures, streamId }) => ({
+        condition,
+        consecutiveFailures,
+        streamId,
+      })),
+    ).toEqual([
+      { condition: "failing", consecutiveFailures: 3, streamId: "stream-9" },
+      { condition: "failing", consecutiveFailures: 4, streamId: "stream-9" },
+      { condition: "recovered", consecutiveFailures: 0, streamId: "stream-9" },
+    ]);
+  });
+
+  it("reports no scrape health for a source without a metrics binding", async () => {
+    const { recorder } = fakeRecorder();
+    const health: unknown[] = [];
+    const sourceType = createPrometheusScrapeSourceType({
+      secretResolver: echoResolver,
+      recorder,
+      onScrapeHealth: async (event) => void health.push(event),
+    });
+    await sourceType.pull!.onRunFailure!({ ...failArgs, consecutiveFailures: 5, bindings: [] });
+    await sourceType.pull!.onRunRecovery!({
+      sourceId: "src-1",
+      sourceName: "prod",
+      config: failArgs.config,
+      bindings: [],
+    });
+    expect(health).toHaveLength(0);
   });
 });

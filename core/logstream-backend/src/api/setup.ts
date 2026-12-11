@@ -39,6 +39,7 @@ export function registerApi({
   registration,
   ingestCounters,
   internalUrl,
+  onStreamDeleted,
 }: {
   rpc: RpcService;
   db: SafeDatabase<typeof schema>;
@@ -77,12 +78,14 @@ export function registerApi({
    * Passed from `index.ts` like the other stream plugins.
    */
   internalUrl: string;
+  /** Called after a stream was deleted (removes its problems). */
+  onStreamDeleted?: (args: { streamId: string }) => Promise<void>;
 }): {
   /** Drop every link to a deleted catalog system (and announce it). */
   removeSystemLinks(args: { systemId: string }): Promise<number>;
 } {
   const onLinksChanged = () => registration.linksChanged();
-  const service = createLogstreamService({
+  const baseService = createLogstreamService({
     db,
     storage,
     logger,
@@ -96,6 +99,13 @@ export function registerApi({
     validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
     onLinksChanged,
   });
+  const service: typeof baseService = {
+    ...baseService,
+    deleteStream: async (input) => {
+      await baseService.deleteStream(input);
+      await onStreamDeleted?.({ streamId: input.id });
+    },
+  };
 
   // Team access inheritance: a stream follows the system(s) it is linked to.
   // Configuration kind: a role on ANY linked system reads it; changing it (and

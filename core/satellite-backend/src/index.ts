@@ -48,13 +48,15 @@ import {
   type SatelliteConnectionState,
 } from "./entity";
 import { satelliteTriggers } from "./automations";
-import { buildSatelliteConnectionDispatch } from "./connection-notifications";
+import { buildSatelliteProblemDispatch, satelliteProblemReport } from "./problems";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import {
   NotificationApi,
   targetToRegistration,
 } from "@checkstack/notification-common";
 import {
   satelliteAlertType,
+  satelliteOfflineProblem,
   satelliteTarget,
 } from "@checkstack/satellite-common";
 import {
@@ -90,8 +92,8 @@ export default createBackendPlugin({
     // check-bridge.ts.
     const checkBridge = new SatelliteCheckBridgeRegistryImpl();
     env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, () => checkBridge);
-    // Created once in init; reused by the WS handler + heartbeat monitor.
 
+    // Created once in init; reused by the WS handler + heartbeat monitor.
     env.registerInit({
       clients: {
         notification: NotificationApi,
@@ -107,7 +109,28 @@ export default createBackendPlugin({
         wsRegistry: coreServices.wsRegistry,
         secrets: coreServices.secrets,
       },
-      init: async ({ logger, database, rpc, signalService, cacheManager, clients: { auth: authClient } }) => {
+      init: async ({
+        clients: { notification: notificationClient, auth: authClient },
+        logger,
+        database,
+        rpc,
+        signalService,
+        cacheManager,
+      }) => {
+        // ─── Problems: "Satellite offline" ──────────────────────────────────
+        // The heartbeat-lost edge reports `bad`, a reconnect reports `clear`;
+        // the problems platform owns the lifecycle (recovery time, flapping)
+        // and calls `notify` from its outbox for the messages that are due.
+        // Registered in init: contributions are not allowed from register().
+        const offlineProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(satelliteOfflineProblem, {
+            notify: async (context) => {
+              await notificationClient.notifyFollowers(
+                buildSatelliteProblemDispatch({ context }),
+              );
+            },
+          });
         // Declare the followable satellite target and the connectivity alert
         // type: notifyFollowers rejects an alert type no plugin registered, so
         // without this every connected / offline notification is dropped.
@@ -187,6 +210,9 @@ export default createBackendPlugin({
           signalService,
           logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
+          onSatelliteDeleted: async ({ satelliteId }) => {
+            await offlineProblems.deleteForSubject({ satelliteId });
+          },
         });
         rpc.registerRouter(router, satelliteContract);
 
@@ -208,7 +234,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Satellite Backend initialized.");
-        return { satelliteEntityHandle };
+        return { satelliteEntityHandle, offlineProblems };
       },
       afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
         initResult,
@@ -221,7 +247,7 @@ export default createBackendPlugin({
         emitHook,
       }) => {
         const { resolver: secretResolver } = secrets;
-        const { satelliteEntityHandle } = initResult;
+        const { satelliteEntityHandle, offlineProblems } = initResult;
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
@@ -264,16 +290,6 @@ export default createBackendPlugin({
             // `read`, records the transition (durable history), and emits the
             // change; the deriver re-fires the equivalent trigger events.
             mirror: async ({ satelliteId, lastEvent, lastHeartbeatAt }) => {
-              // Snapshot liveness BEFORE the write so a RECOVERY can be told
-              // apart from a routine reconnect. Only a satellite that was
-              // actually offline produces a "back online" notification -
-              // otherwise every redeploy would notify subscribers about a
-              // satellite that was never missed.
-              const before =
-                lastEvent === "connected"
-                  ? await service.getSatellite(satelliteId)
-                  : undefined;
-
               await withEntityWrite({
                 handle: satelliteEntityHandle,
                 id: satelliteId,
@@ -285,22 +301,28 @@ export default createBackendPlugin({
                   }),
               });
 
-              if (before?.status !== "offline") return;
+              if (lastEvent !== "connected") return;
 
-              // Best-effort: a failed recovery notice must never surface as a
-              // failed connection.
+              // A reconnect clears its "Satellite offline" problem (a clear with
+              // nothing open is a no-op, so a routine redeploy notifies nobody).
+              // Best-effort: a failed report must never fail the connection.
               try {
-                await notificationClient.notifyFollowers(
-                  buildSatelliteConnectionDispatch({
-                    event: "connected",
-                    satelliteId,
-                    name: before.name,
-                    region: before.region,
-                  }),
-                );
+                const satellite = await service.getSatellite(satelliteId);
+                if (satellite) {
+                  await offlineProblems.report(
+                    satelliteProblemReport({
+                      satelliteId,
+                      name: satellite.name,
+                      region: satellite.region,
+                      lastHeartbeatAt: lastHeartbeatAt ?? null,
+                      condition: "clear",
+                      observedAt: new Date(),
+                    }),
+                  );
+                }
               } catch (error) {
                 logger.debug(
-                  `Failed to notify satellite recovery for ${satelliteId}: ${String(error)}`,
+                  `Failed to clear the offline problem of satellite ${satelliteId}: ${String(error)}`,
                 );
               }
             },
@@ -441,13 +463,15 @@ export default createBackendPlugin({
             // A satellite going quiet is the one connectivity event an operator
             // must not miss: the checks it runs simply stop producing results,
             // so without this the failure is visible only as a flat graph.
-            notifyOffline: async ({ satelliteId, name, region }) => {
-              await notificationClient.notifyFollowers(
-                buildSatelliteConnectionDispatch({
-                  event: "heartbeat_lost",
+            notifyOffline: async ({ satelliteId, name, region, lastHeartbeatAt }) => {
+              await offlineProblems.report(
+                satelliteProblemReport({
                   satelliteId,
                   name,
                   region,
+                  lastHeartbeatAt,
+                  condition: "bad",
+                  observedAt: new Date(),
                 }),
               );
             },

@@ -11,4 +11,5 @@ export * from "./settings";
 export * from "./routes";
 export * from "./slots";
 export * from "./scope";
+export * from "./tour";
 export * from "./capabilities";

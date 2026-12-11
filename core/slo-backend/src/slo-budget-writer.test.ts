@@ -228,6 +228,43 @@ describe("createSloBudgetWriter", () => {
     expect(write).toHaveBeenCalledTimes(1);
     expect(published.get("obj-1")?.budgetRemainingPercent).toBe(40);
   });
+
+  it("hands every published evaluation (the baseline one too) to onPublished", async () => {
+    // Baseline: nothing published yet; then a second evaluation goes through
+    // the entity. Both reach onPublished, which reports the breach problem.
+    const { service } = fakeService();
+    const { handle } = recordingHandle(service);
+    const budgets = [5, -3];
+    const onPublished = mock(async (_args: { objectiveId: string; budgetRemainingPercent: number }) => {});
+    const writer = createSloBudgetWriter({
+      getHandle: () => handle,
+      service,
+      computeLiveBudget: async () => budgets.shift(),
+      serialize: noLock,
+      onPublished,
+    });
+    await writer.publish({ objectiveId: "obj-1" });
+    await writer.publish({ objectiveId: "obj-1" });
+    expect(onPublished.mock.calls.map((c) => c[0].budgetRemainingPercent)).toEqual([5, -3]);
+  });
+
+  it("a failing onPublished is routed to onError, never thrown", async () => {
+    const { service } = fakeService(40);
+    const { handle } = recordingHandle(service);
+    const onError = mock(() => {});
+    const writer = createSloBudgetWriter({
+      getHandle: () => handle,
+      service,
+      computeLiveBudget: async () => 10,
+      serialize: noLock,
+      onPublished: async () => {
+        throw new Error("problems down");
+      },
+      onError,
+    });
+    await writer.publish({ objectiveId: "obj-1" });
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("reevaluateOpenDowntimeBudgets", () => {

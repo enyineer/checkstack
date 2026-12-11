@@ -20,6 +20,9 @@
       "path": "../notification-common"
     },
     {
+      "path": "../problems-common"
+    },
+    {
       "path": "../signal-common"
     },
     {

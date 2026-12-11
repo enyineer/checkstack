@@ -182,7 +182,7 @@ export function acknowledgementText({
   return `Acknowledged by ${acknowledgement.byName}${when}`;
 }
 
-/** "6 issues on 3 systems · 41 alerts folded into them · worst first". */
+/** "6 open problems on 3 systems · 41 alerts folded into them · worst first". */
 export function summaryText({
   totals,
 }: {
@@ -190,7 +190,7 @@ export function summaryText({
 }): string {
   if (totals.systems === 0) return "Nothing needs attention";
   const parts = [
-    `${countWithUnit({ count: totals.issues, unit: "issues" })} on ${countWithUnit({
+    `${countWithUnit({ count: totals.issues, unit: "open problems" })} on ${countWithUnit({
       count: totals.systems,
       unit: "systems",
     })}`,

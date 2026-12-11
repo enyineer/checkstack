@@ -142,7 +142,7 @@ async function runAnalyzer({
     logger: logger as never,
     healthCheckClient: healthCheckClient as never,
     catalogClient: {} as never,
-    notificationClient: {} as never,
+    problems: { report: async () => ({ problemId: null, href: null, state: null }) },
     collectorRegistry: createMockCollectorRegistry(),
   });
 

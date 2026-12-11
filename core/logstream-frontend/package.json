@@ -28,6 +28,8 @@
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/healthcheck-frontend": "workspace:*",
     "@checkstack/logstream-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/telemetry-frontend": "workspace:*",

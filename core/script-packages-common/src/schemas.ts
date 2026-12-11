@@ -393,10 +393,10 @@ export const AUDIT_SEVERITY_RANK: Record<AuditSeverity, number> = {
 };
 
 /**
- * Severities that trigger a notification to `script-packages.manage`
- * holders. ALL severities are RECORDED regardless; this gate is only for
- * the (potentially noisy) notification path. Locked product decision:
- * notify on medium (moderate) + high + critical.
+ * Severities that open a "Script package vulnerability" problem (which
+ * notifies `script-packages.manage` holders). ALL severities are RECORDED
+ * regardless; this gate is only for the problem/notification path. Locked
+ * product decision: medium (moderate) + high + critical.
  */
 export const AUDIT_NOTIFY_THRESHOLD: AuditSeverity = "moderate";
 
@@ -463,7 +463,7 @@ export const AuditRunSummarySchema = z.object({
   lockfileHash: z.string().nullable(),
   /** Advisories found in this pass (all severities). */
   total: z.number().int().nonnegative(),
-  /** Newly-appeared / escalated advisories at or above the notify threshold. */
+  /** Advisories at or above the notify threshold, reported as problems. */
   notified: z.number().int().nonnegative(),
 });
 export type AuditRunSummary = z.infer<typeof AuditRunSummarySchema>;

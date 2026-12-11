@@ -32,6 +32,12 @@
       "path": "../logstream-common"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
       "path": "../signal-common"
     },
     {

@@ -25,6 +25,8 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/gitops-frontend": "workspace:*",
     "@checkstack/integration-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/script-packages-frontend": "workspace:*",
     "@checkstack/secrets-frontend": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",

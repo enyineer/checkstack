@@ -811,6 +811,20 @@ export class AnomalyService {
    * intersects against actual followers anyway, so a broader exclude
    * set is harmless.
    */
+  /** One anomaly row by id (the problem report of a suppression change). */
+  async getAnomalyRow({
+    anomalyId,
+  }: {
+    anomalyId: string;
+  }): Promise<typeof schema.anomalies.$inferSelect | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(schema.anomalies)
+      .where(eq(schema.anomalies.id, anomalyId))
+      .limit(1);
+    return row;
+  }
+
   async getMutedUserIds({
     systemId,
     fieldPath,

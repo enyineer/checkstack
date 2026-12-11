@@ -54,9 +54,14 @@ function wildcardRefFor(ref: string): string {
 /** What a run store announces after a create / status change. */
 export interface RunChange {
   runId: string;
+  automationId: string;
   /** The run's context key (a system id for system-scoped runs), else null. */
   contextKey: string | null;
   status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
+  /** The masked run error (terminal changes only). */
+  errorMessage?: string | null;
+  /** The trigger event that started the run. */
+  triggerEventId?: string | null;
 }
 
 const ACTIVE_STATUSES = ["pending", "running", "waiting"] as const;
@@ -131,6 +136,8 @@ export function createRunStore(
       automationRunsCounter.current?.increment();
       announce({
         runId: row.id,
+        automationId: input.automationId,
+        triggerEventId: input.triggerEventId ?? null,
         contextKey: input.contextKey ?? null,
         status: "running",
       });
@@ -157,13 +164,22 @@ export function createRunStore(
           finishedAt: isTerminal ? new Date() : null,
         })
         .where(eq(automationRuns.id, runId))
-        .returning({ contextKey: automationRuns.contextKey });
+        .returning({
+          contextKey: automationRuns.contextKey,
+          automationId: automationRuns.automationId,
+          triggerEventId: automationRuns.triggerEventId,
+        });
       // Drop the run's accumulated mask set once it is terminal (memory-only).
       if (isTerminal) secretRegistry?.drop(runId);
+      const updated = updatedRows[0];
+      if (!updated) return;
       announce({
         runId,
-        contextKey: updatedRows[0]?.contextKey ?? null,
+        automationId: updated.automationId,
+        contextKey: updated.contextKey,
         status,
+        errorMessage: maskedError,
+        triggerEventId: updated.triggerEventId,
       });
     },
 

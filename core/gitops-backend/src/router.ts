@@ -28,6 +28,8 @@ export interface GitOpsRouterDeps {
   kindRegistry: InternalEntityKindRegistry;
   /** Central Secrets platform resolver (service-only). */
   secretResolver: SecretResolverService;
+  /** A provider was deleted (its "GitOps sync failing" problems go with it). */
+  onProviderDeleted?: (args: { providerId: string }) => Promise<void>;
 }
 
 export const createGitOpsRouter = ({
@@ -35,6 +37,7 @@ export const createGitOpsRouter = ({
   queueManager,
   kindRegistry,
   secretResolver,
+  onProviderDeleted,
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
 
@@ -243,6 +246,7 @@ export const createGitOpsRouter = ({
       queueManager,
       providerId: input.id,
     });
+    await onProviderDeleted?.({ providerId: input.id });
 
     return { success: true };
   });

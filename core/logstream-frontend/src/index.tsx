@@ -1,3 +1,4 @@
+import { logErrorSpikeEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -39,6 +40,7 @@ export default createFrontendPlugin({
   // component is never rendered (metadata-only contribution).
   tour: { contribution: logstreamTourContribution },
   extensions: [
+    logErrorSpikeEvidence,
     // The Logs tab of Explore > Signals (multi-stream reads).
     // "N log streams" on the Explore > Signals landing card.
     ext.slot(IaLandingStatSlot, {

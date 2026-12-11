@@ -145,7 +145,7 @@ export const TriageGroupDetails: React.FC<{
           {downstream}
         </p>
       )}
-      <ul aria-label={`Issues of ${group.systemName}`}>
+      <ul aria-label={`Problems of ${group.systemName}`}>
         {group.issues.map((issue) => (
           <IssueRow
             key={issue.id}

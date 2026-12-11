@@ -16,14 +16,17 @@
       "ProblemSnapshot": "interface",
       "ProblemsExtensionPoint": "interface",
       "default": "const",
+      "deferProblemKind": "function",
       "problemsExtensionPoint": "const"
     },
     "./testing": {
+      "InMemoryProblemMessage": "interface",
       "LifecycleDecision": "type",
       "ProblemRecord": "interface",
       "ProblemsTestExtensionPoint": "type",
       "applyReport": "function",
       "applyTimer": "function",
+      "createInMemoryProblems": "function",
       "createProblemsTestEnv": "function",
       "problemsMigrationsFolder": "const",
       "problemsSchema": "namespace"

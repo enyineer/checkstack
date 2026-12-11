@@ -47,7 +47,7 @@ interface TriageColumn {
 export const TRIAGE_TABLE_COLUMNS: readonly TriageColumn[] = [
   { id: "status", header: "Status", width: "8rem" },
   { id: "system", header: "System", width: "13rem" },
-  { id: "issues", header: "Issues" },
+  { id: "issues", header: "Problems" },
   { id: "since", header: "Since", width: "5rem" },
   { id: "owner", header: "Owner", width: "11rem" },
   { id: "expand", header: "Details", srOnlyHeader: true, width: "3rem" },

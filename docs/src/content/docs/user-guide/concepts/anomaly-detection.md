@@ -66,7 +66,7 @@ Anomalies belong to a system, so a team's role on the system decides. A Viewer s
 
 ## Notifications and the assistant
 
-Confirmed anomalies notify at warning importance and recoveries at info importance, delivered to everyone who follows the system for anomaly detection (or uses **Follow anomaly detection** on the **Anomalies** page) through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels (subject to any mutes). The assistant can list anomalies, filtered by system, state, or kind, when you ask what is behaving unusually.
+Each confirmed anomaly is a "Metric anomaly" [problem](/checkstack/user-guide/concepts/problems/): it notifies at warning importance when it is confirmed and once more when it recovers (after 10 minutes back in range; an anomaly that keeps returning sends one "flapping" message). Suppressing an anomaly closes its problem. Messages go to everyone who follows the system for anomaly detection (or uses **Follow anomaly detection** on the **Anomalies** page) through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels (subject to any mutes). The assistant can list anomalies, filtered by system, state, or kind, when you ask what is behaving unusually.
 
 Anomaly settings can also be declared in Git so detection tuning travels with the rest of your configuration. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 

@@ -17,6 +17,12 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
       "path": "../test-utils-frontend"
     },
     {

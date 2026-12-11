@@ -15,15 +15,16 @@
     "generate": "checkstack-migrate-generate"
   },
   "dependencies": {
-    "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
-    "@checkstack/sdk": "workspace:*",
+    "@checkstack/problems-backend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/script-packages-common": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
+    "@checkstack/sdk": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.0.0"

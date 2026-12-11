@@ -33,6 +33,8 @@ import {
   logsDataSourceSpec,
   LOGSTREAM_IMPORTANT_EVENT,
   logstreamSettingsSection,
+  logErrorSpikeProblem,
+  logstreamAlertType,
 } from "@checkstack/logstream-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { logsSnapshotReader } from "./dashboard-snapshot-readers";
@@ -58,6 +60,14 @@ import { createLogDeriveTap } from "./ingest/derive-tap";
 import { getIngestCounters } from "./ingest";
 import { registerApi } from "./api/setup";
 import { catalogSystemResource } from "@checkstack/catalog-common";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  buildLogSpikeDispatch,
+  logSpikeProblemReport,
+  withSpikeProblems,
+} from "./problems";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { logstreamTourContribution } from "@checkstack/logstream-common";
 
@@ -83,8 +93,10 @@ export default createBackendPlugin({
     // the tap post-commit with each flushed batch so log-to-metric /
     // log-to-trace sources can consume it. One holder shared by both phases.
     const deriveTap = createLogDeriveTap();
+
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
@@ -103,6 +115,7 @@ export default createBackendPlugin({
         sourceLifecycle: telemetrySourceLifecycleRef,
       },
       init: async ({
+        clients: { notification: notificationClient },
         database,
         rpc,
         logger,
@@ -173,10 +186,52 @@ export default createBackendPlugin({
           signals: [LOGSTREAM_IMPORTANT_EVENT],
           notifier: triageNotifier,
         });
-        const recorder = createImportantEventRecorder({
-          db,
-          signalService: recorderSignals,
-          logger,
+        // Problems: "Log error spike". Every recorded spike reports `bad`; the
+        // problem closes after 15 min without one (`clear: "quiet"`). Its
+        // messages go to followers of the systems the stream is linked to.
+        // Registered in init (contributions are not allowed from register()).
+        const spikeProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(logErrorSpikeProblem, {
+            notify: async (context) => {
+              const links = await db
+                .select({ systemId: schema.logStreamSystemLinks.systemId })
+                .from(schema.logStreamSystemLinks)
+                .where(eq(schema.logStreamSystemLinks.streamId, context.problem.key.streamId));
+              const dispatch = buildLogSpikeDispatch({
+                context,
+                systemIds: links.map((link) => link.systemId),
+              });
+              if (dispatch) await notificationClient.notifyFollowers(dispatch);
+            },
+          });
+        env
+          .getExtensionPoint(notificationFollowExtensionPoint)
+          .registerAlertType(logstreamAlertType);
+        const recorder = withSpikeProblems({
+          recorder: createImportantEventRecorder({
+            db,
+            signalService: recorderSignals,
+            logger,
+          }),
+          onSpike: async (event) => {
+            try {
+              const [stream] = await db
+                .select({
+                  name: schema.logStreams.name,
+                  environmentId: schema.logStreams.environmentId,
+                })
+                .from(schema.logStreams)
+                .where(eq(schema.logStreams.id, event.streamId))
+                .limit(1);
+              const report = stream ? logSpikeProblemReport({ event, stream }) : null;
+              if (report) await spikeProblems.report(report);
+            } catch (error) {
+              logger.warn(
+                `logstream: failed to report the error-spike problem of ${event.streamId}: ${String(error)}`,
+              );
+            }
+          },
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
@@ -309,6 +364,9 @@ export default createBackendPlugin({
           sourceLifecycle,
           eventBus,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+          onStreamDeleted: async ({ streamId }) => {
+            await spikeProblems.deleteForSubject({ streamId });
+          },
         });
 
         // Mute / unmute a pattern for alerting (propose/apply, `mutate`).

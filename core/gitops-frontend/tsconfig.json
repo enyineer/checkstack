@@ -14,6 +14,12 @@
       "path": "../gitops-common"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
       "path": "../test-utils-frontend"
     },
     {
