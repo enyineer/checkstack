@@ -3,8 +3,7 @@
  * outcome conditions), run with the CALLER's reader:
  *
  *   - {@link collectTargetReadabilityIssues}: every id must exist and be
- *     readable by the caller (RLAC, plans/automation-ux/OUTCOMES-DESIGN.md
- *     "Targets"). One blocking issue per id, with its path. Unknown ids are
+ *     readable by the caller (RLAC). One blocking issue per id, with its path. Unknown ids are
  *     issues at save time (the runtime tolerates a deleted id: it simply
  *     selects nothing). Enforced by `createAutomation` / `updateAutomation`
  *     and reported by `validateDefinition` (which `automation.propose` and

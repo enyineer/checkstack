@@ -1,6 +1,6 @@
 /**
- * The outcome-trigger gate (plans/automation-ux/OUTCOMES-DESIGN.md, "Compilation"
- * and "Behaviour semantics"). Replaces `evaluateConfig` for outcome triggers at
+ * The outcome-trigger gate (each / first / all semantics, documented in
+ * developer-guide/backend/automations/extending.md). Replaces `evaluateConfig` for outcome triggers at
  * the top of `maybeStartRun`:
  *
  *   anchor -> membership (environment scope, exclude, run-as readability)

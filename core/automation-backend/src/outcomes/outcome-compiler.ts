@@ -1,6 +1,6 @@
 /**
  * Compile registered outcomes onto the existing trigger primitives
- * (plans/automation-ux/OUTCOMES-DESIGN.md, "Compilation").
+ * (docs: developer-guide/backend/automations/extending.md, outcomes).
  *
  * For every outcome that survived validation (condition-only state outcomes
  * are skipped: they have no trigger):
