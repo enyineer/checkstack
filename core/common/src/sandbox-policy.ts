@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { field } from "./field";
+import { withConfigMeta } from "./zod-config";
 
 /**
  * Canonical, transport-safe sandbox policy schema (the single source of truth
@@ -49,18 +50,19 @@ export type OnUnavailable = z.infer<typeof onUnavailableSchema>;
 /** Per-run resource caps. All optional; unset = not capped by this layer. */
 export const resourceLimitsSchema = z
   .object({
-    // Stored in seconds (unchanged), edited as a duration: 1s to 1h.
+    // Stored in seconds (unchanged), edited as a duration. Built from the
+    // original number schema plus the duration hint (not `field.duration`), so
+    // the contract keeps its exact bounds: a positive whole number up to 1h.
     cpuSeconds: field
-      .duration({
-        label: "CPU time",
-        description: "Max CPU time (RLIMIT_CPU). Distinct from the wall-clock timeout.",
-        storedAs: "s",
-        presets: ["10s", "1m", "5m"],
-        min: "1s",
-        max: "1h",
-      })
-      .int()
-      .positive()
+      .ui(
+        withConfigMeta(z.number().int().positive().max(3600), {
+          "x-duration": { storedAs: "s", presets: ["10s", "1m", "5m"], max: "1h" },
+        }),
+        {
+          label: "CPU time",
+          description: "Max CPU time (RLIMIT_CPU). Distinct from the wall-clock timeout.",
+        },
+      )
       .optional(),
     memoryBytes: field
       .number({

@@ -131,7 +131,8 @@ describe("CreatePatternAlertDialog", () => {
     expect(view.baseElement.textContent).toContain("Connection to");
     // An error pattern alerts on the first line within five minutes.
     expect((view.getByLabelText("Alert at this many lines") as HTMLInputElement).value).toBe("1");
-    expect((view.getByLabelText("Within (minutes)") as HTMLInputElement).value).toBe("5");
+    // The window is a duration input: 5 in minutes.
+    expect((view.getByLabelText("Within") as HTMLInputElement).value).toBe("5");
     expect(
       (view.getByRole("button", { name: "Review alert" }) as HTMLButtonElement)
         .disabled,

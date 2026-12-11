@@ -19,7 +19,6 @@ import {
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configNumber,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,

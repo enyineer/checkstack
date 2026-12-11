@@ -195,6 +195,23 @@ export const topologyVisualization = defineDashboardVisualization({
 
 `defaultOptions` is typed as the INPUT of `optionsSchema` (a field with a schema default may be left out), so a default the schema would reject, such as `{ direction: "up" }`, is a compile error. Put the options schema in your `*-common` package so the backend can describe the same options to AI agents.
 
+Build an `OptionsEditor` from the shared `@checkstack/ui` primitives the built-in editors use, so every panel's options look and behave the same: `FieldGroup` for a titled group, `FormRow` (with `size="sm"`) for a labelled row with a hint and an inline error, `NumberInput` for numbers (it commits on blur or Enter and shows a unit), `SegmentedControl` for a short choice and `Toggle` for a switch.
+
+```tsx
+<FieldGroup title="Layout">
+  <FormRow label="Columns" htmlFor="topology-columns" size="sm">
+    <NumberInput
+      id="topology-columns"
+      value={options.columns}
+      onChange={(columns) => onChange({ ...options, columns })}
+      min={1}
+      max={12}
+      integer
+    />
+  </FormRow>
+</FieldGroup>
+```
+
 The component gets `VisualizationProps`: `{ frames, options, width, height, timeRange, onTimeRangeChange?, title?, description? }`. `title` and `description` are the panel's own, for visualizations that draw them themselves.
 
 Two optional metadata fields shape the panel around it:
