@@ -1,9 +1,9 @@
 ---
 title: Connect sign-in methods
-description: Add GitHub, SSO or LDAP to your account, approve link requests, verify email addresses and recover from a sign-in lockout.
+description: Add GitHub, SSO or LDAP to your account, approve link requests yourself or as an admin, verify emails and recover from a sign-in lockout.
 ---
 
-Checkstack never connects a sign-in to an existing account because the email address matches. Whoever controls a directory or identity provider entry with your email would otherwise become you. Instead you connect each sign-in method yourself while signed in, an administrator approves the cases where a new sign-in matches an existing email, and a break-glass command re-opens password login if every administrator is locked out.
+Checkstack never connects a sign-in to an existing account because the email address matches. Whoever controls a directory or identity provider entry with your email would otherwise become you. Instead you connect each sign-in method yourself while signed in, you (with a code) or an administrator approve the cases where a new sign-in matches an existing email, and a break-glass command re-opens password login if every administrator is locked out.
 
 ## Connect a sign-in method
 
@@ -19,12 +19,36 @@ You return to the same section and the method is listed as connected. From then 
 
 ## What happens when an email matches
 
-When someone signs in with an external identity that is not connected to anyone yet and its email belongs to an existing user, Checkstack does not sign them in. It creates a **link request** and shows "Waiting for approval" with a pointer to the Connect flow above. Nothing is linked and no session is created.
+When someone signs in with an external identity that is not connected to anyone yet and its email belongs to an existing user, Checkstack does not sign them in. It creates a **link request** and shows "Waiting for approval" with a pointer to the Connect flow above. Nothing is linked and no session is created until the request is approved, either by the owner of the existing account with a code (below) or by an administrator.
 
 Two cases link without approval:
 
 - **Connect.** The user started it while signed in (see above).
 - **Invited users.** An administrator created the user and they never signed in. Their first sign-in through any method connects that method. After the first sign-in the account is no longer "invited".
+
+## Approve it yourself with a code
+
+If the existing account is yours, you do not need an administrator. The "Waiting for approval" page offers **Send me a code** when your existing account has a channel it confirmed before:
+
+- its email address, if it is **verified** (see [Email verification](#email-verification)) and not a placeholder such as `jdoe@ldap.local`, or
+- a chat account you linked to Checkstack, for example Microsoft Teams, or a Telegram or Webex account you linked with a code.
+
+The code never goes to the address the new sign-in asserted, only to a channel the existing account already proved. Email addresses are shown masked (`j•••@acme.com`).
+
+1. Pick the channel if there are several, and click **Send me a code**.
+2. Open the message. It names the sign-in exactly, for example "Someone signing in with SAML 'Corp IdP' as "jdoe" (Jane Doe, jane@acme.com) wants to connect to your Checkstack account".
+3. Enter the 6-digit code on the same page, in the same browser, and click **Confirm**.
+
+The sign-in method is connected to your account, you are signed in, and the request is marked approved by `owner` in the identity audit log. A code is valid for 10 minutes and works once; after 5 wrong codes it is locked and you request a new one. One account may request 5 codes per hour and one request receives at most 3. The waiting page works for 30 minutes and only in the browser that started the sign-in.
+
+If the existing account has no confirmed channel, the page says so and the request waits for an administrator.
+
+> [!CAUTION]
+> Never share the code. Whoever enters it signs in to your account with that sign-in method. Nobody from Checkstack or your administrators will ever ask for it.
+
+### This wasn't me
+
+Every code message has a **This wasn't me** link. It opens a page where you sign in with the method you already use and click **Block this sign-in**. The request is denied, any code that was sent stops working, and the report (`link-request-reported-not-me`) appears in the identity audit log for your administrators. The page only shows requests for the account you are signed in as.
 
 ## Approve or deny link requests
 

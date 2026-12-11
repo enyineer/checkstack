@@ -129,6 +129,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [auth](/checkstack/developer-guide/reference/extension-catalog/auth/)
 
+- `auth.linkCodeChannel` (`@checkstack/auth-backend`): Contribute the "deliver a link code to a user's confirmed channel" implementation (notification-backend does).
 - `auth.strategy` (`@checkstack/auth-backend`): Register an authentication strategy (credential, OAuth, SAML, ...) with the better-auth instance.
 
 ### [automation](/checkstack/developer-guide/reference/extension-catalog/automation/)
