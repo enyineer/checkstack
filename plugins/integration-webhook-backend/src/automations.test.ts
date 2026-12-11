@@ -447,3 +447,48 @@ describe("webhook actions config field help", () => {
     }
   });
 });
+
+describe("webhook.send delivery health", () => {
+  function recordingAction() {
+    const observed: Array<{ url: string; ok: boolean; status: number | null; secrets: unknown[] }> = [];
+    const action = createWebhookSendAction({
+      lookupFn: publicLookup,
+      fetchImpl: stubbedFetch,
+      deliveryHealth: {
+        observe: async ({ url, outcome, secrets, automationId, runId }) => {
+          expect(automationId).toBe("auto-1");
+          expect(runId).toBe("run-1");
+          observed.push({ url, ok: outcome.ok, status: outcome.status, secrets: [...secrets] });
+        },
+      },
+    });
+    return { action, observed };
+  }
+
+  it("reports every outcome: success, non-2xx, retryable status and network error", async () => {
+    const { action, observed } = recordingAction();
+    fetchFixture = setupFetchSequence([
+      { status: 200, raw: "ok" },
+      { status: 500, raw: "boom" },
+      { status: 503, raw: "later" },
+      { throws: new Error("ECONNREFUSED 127.0.0.1") },
+    ]);
+    const config = {
+      ...baseConfig,
+      authType: "bearer" as const,
+      bearerToken: "tok",
+      retryOnStatus: [503],
+    };
+    for (let i = 0; i < 4; i++) {
+      await action.execute({ ...ctxBase, consumedArtifacts: {}, config });
+    }
+    expect(observed.map(({ ok, status }) => ({ ok, status }))).toEqual([
+      { ok: true, status: 200 },
+      { ok: false, status: 500 },
+      { ok: false, status: 503 },
+      { ok: false, status: null },
+    ]);
+    expect(observed[0]!.secrets).toContain("tok");
+    expect(observed[0]!.url).toBe(baseConfig.url);
+  });
+});

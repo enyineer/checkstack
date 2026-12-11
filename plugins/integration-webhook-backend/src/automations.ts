@@ -35,6 +35,7 @@ import {
   type DefinedActionOf,
 } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
+import type { DeliveryHealthTracker, DeliveryOutcome } from "./delivery-health";
 
 type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
 
@@ -256,9 +257,15 @@ export const webhookDeliveryArtifactType = defineArtifactType({
 export function createWebhookSendAction({
   lookupFn,
   fetchImpl,
+  deliveryHealth,
 }: {
   lookupFn?: GuardedLookupFn;
   fetchImpl?: typeof fetch;
+  /**
+   * Records each delivery's outcome per endpoint and opens / clears the
+   * "Webhook deliveries failing" problem. Best-effort (never throws).
+   */
+  deliveryHealth?: DeliveryHealthTracker;
 } = {}): DefinedActionOf<WebhookSendConfig, WebhookDeliveryArtifact> {
   return defineAction({
     id: "send",
@@ -317,8 +324,17 @@ export function createWebhookSendAction({
         },
       });
     },
-    execute: async ({ config, logger }) => {
+    execute: async ({ config, logger, automationId, runId }) => {
       const { headers, body } = buildWebhookRequest({ config });
+      const observe = async (outcome: DeliveryOutcome) => {
+        await deliveryHealth?.observe({
+          url: config.url,
+          outcome,
+          automationId,
+          runId,
+          secrets: [config.bearerToken, config.basicPassword, config.authHeaderValue],
+        });
+      };
 
       const guardedFetch = createGuardedFetch({
         logger,
@@ -341,6 +357,11 @@ export function createWebhookSendAction({
         const responseText = await response.text();
 
         if (config.retryOnStatus?.includes(response.status)) {
+          await observe({
+            ok: false,
+            status: response.status,
+            error: `Received status ${response.status} (retryable)`,
+          });
           const retryAfter = response.headers.get("Retry-After");
           const retryAfterMs = retryAfter
             ? Number.parseInt(retryAfter, 10) * 1000
@@ -353,6 +374,11 @@ export function createWebhookSendAction({
         }
 
         if (!response.ok) {
+          await observe({
+            ok: false,
+            status: response.status,
+            error: `HTTP ${response.status}: ${responseText.slice(0, 200)}`,
+          });
           return {
             success: false,
             error: `HTTP ${response.status}: ${responseText.slice(0, 200)}`,
@@ -368,6 +394,7 @@ export function createWebhookSendAction({
           // Not JSON — that's fine, no externalId.
         }
 
+        await observe({ ok: true, status: response.status });
         logger.debug(`Webhook delivered to ${config.url}: ${response.status}`);
         return {
           success: true,
@@ -382,6 +409,7 @@ export function createWebhookSendAction({
       } catch (error) {
         const message = extractErrorMessage(error);
         logger.error(`Webhook delivery failed: ${message}`);
+        await observe({ ok: false, status: null, error: message });
         if (
           message.includes("timeout") ||
           message.includes("ECONNREFUSED") ||
