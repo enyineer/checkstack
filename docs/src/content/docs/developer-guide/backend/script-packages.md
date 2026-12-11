@@ -216,7 +216,7 @@ After a successful symlink flip (and on every reconcile), each host sweeps its o
 
 ## Vulnerability auditing
 
-A scheduled pass runs `bun audit --json` against the installed package tree, persists the advisories, and notifies `script-packages.manage` holders about newly-appeared / escalated vulnerabilities. This closes the gap where a CVE published against an already-installed pinned version would otherwise go unnoticed.
+A scheduled pass runs `bun audit --json` against the installed package tree, persists the advisories, and reports every advisory at or above the threshold as a "Script package vulnerability" problem (`script-packages.vulnerability`), so `script-packages.manage` holders hear about it once when it appears and once when it is gone. This closes the gap where a CVE published against an already-installed pinned version would otherwise go unnoticed.
 
 ### Storage (state-and-scale)
 
@@ -224,7 +224,7 @@ Audit results are cluster-wide state, so they live in two plugin-owned Postgres 
 
 | Table | Shape | Purpose |
 | --- | --- | --- |
-| `script_package_audit_advisory` | PK `(lockfile_hash, advisory_id, package_name)`; columns `severity`, `title`, `vulnerable_versions`, `url`, `cvss_score`, `notified`, `first_seen_at` | The advisories found for a given lockfile hash. The elected runner replaces the whole row set for the current hash on each pass. `notified` records that holders were already told about the advisory at (at least) its current severity, so the suppression survives a redeploy. |
+| `script_package_audit_advisory` | PK `(lockfile_hash, advisory_id, package_name)`; columns `severity`, `title`, `vulnerable_versions`, `url`, `cvss_score`, `first_seen_at` | The advisories found for a given lockfile hash. The elected runner replaces the whole row set for the current hash on each pass. |
 | `script_package_audit_state` | Singleton (`id = "singleton"`) | Last-run summary: `last_run_at`, audited `lockfile_hash`, `total`, per-severity counts, and `error_message`. Drives the settings-page badge. |
 
 Both are read via `createAuditStore` in `stores.ts`. A read returns the same advisories on any pod because it reads Postgres, not the pod-local tree.
@@ -242,15 +242,16 @@ const { advisories } = await scanner.scan({ packages, ignoreScripts: true });
 
 `bun audit` reports purely from the resolved lockfile against the advisory DB - no package code runs (`--ignore-scripts` is still applied to the install that produces the lockfile). Its exit code is unreliable (non-zero even on a clean tree in some Bun versions), so the runner ignores it and parses stdout; a clean tree emits `{}` (or `[]` with no deps). `parseBunAudit` normalises severities to npm's scale (`low` | `moderate` | `high` | `critical`; `medium` maps to `moderate`, unknown values to `low`) and sorts deterministically.
 
-### Delta, threshold, and notify suppression
+### Threshold and problems
 
-`computeAuditDelta` is the pure suppression mechanism (`sendTransactional` has no de-dup of its own):
+`reportVulnerabilityProblems` turns one pass into problem reports; the problems platform owns the de-duplication, so the audit keeps no "already told" state:
 
-- **Record all severities** regardless of the notify gate.
-- **Notify** on advisories that are newly-appeared or severity-escalated, at or above `AUDIT_NOTIFY_THRESHOLD` (`moderate` - i.e. medium + high + critical).
-- **Suppress** re-notify on an unchanged set: an advisory unchanged since the previous stored set never re-notifies, and a de-escalation never notifies. The durable `notified` flag carries this across runs/redeploys.
+- **Record all severities** in `script_package_audit_advisory`, regardless of the threshold.
+- **Report `bad`** for every current advisory at or above `AUDIT_NOTIFY_THRESHOLD` (`moderate`: medium, high and critical). Re-reporting an open problem sends nothing; a higher severity sends one "escalated" message.
+- **Report `clear`** for an advisory the previous pass had above the threshold that this pass no longer has (fixed, removed or de-escalated below it). The kind's recovery time is 0, so it closes at once with one "recovered" message.
+- When a report fails, the previous findings are kept so the next pass retries.
 
-Recipients are resolved by composing service RPCs: `auth.getUsers()` -> `auth.filterUsersByAccessRule({ userIds, accessRule: "script-packages.manage" })` -> `notification.sendTransactional({ userId, notification })` per holder.
+The kind is gated on `script-packages.manage` with `defaultFollowers: "gate-rule-holders"`, so every holder is told without following anything (a mute still wins). See [Problem kinds](/checkstack/user-guide/reference/problem-kinds/).
 
 ### Scheduling + election
 
@@ -261,7 +262,7 @@ import { createAuditRunner } from "@checkstack/script-packages-backend";
 
 const auditNow = createAuditRunner({
   installerLock, auditStore, loadCurrent, scan,
-  getUserIds, filterManagers, notifyUser, emitCompleted,
+  reportFindings, emitCompleted,
 });
 const summary = await auditNow(); // { ran, lockfileHash, total, notified }
 ```

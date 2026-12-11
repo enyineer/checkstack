@@ -215,7 +215,7 @@ export const AUTOMATION_PROBLEMS_INSTRUCTION =
   "sends one escalated message); closing with nothing open changes nothing. " +
   "close_problem takes recoveryMinutes (default 0) to wait before closing. Both " +
   "produce the automation.problem artifact { problemId, href, state, key }: link to " +
-  "it in later steps with {{ artifacts.problem.href }} (for example in an incident " +
+  "it in later steps with {{ artifacts.<step id>.problem.href }} (for example in an incident " +
   "or a chat message). Attach what you know as facts, a flat map of names to " +
   "values (at most 50). Validate the draft with a dry run before proposing it: an " +
   "environment without a system and too many facts are rejected with every issue " +

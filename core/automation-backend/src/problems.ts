@@ -267,7 +267,7 @@ export const problemArtifactType = defineArtifactType({
   id: "problem",
   label: "Problem",
   description:
-    "A problem opened or closed by an automation: id, permalink (href), state and key. Use {{ artifacts['automation.problem'].href }} to link to it.",
+    "A problem opened or closed by an automation: id, permalink (href), state and key. Read it as {{ artifacts.<step id>.problem.href }} to link to it.",
   schema: problemArtifactSchema,
 });
 
