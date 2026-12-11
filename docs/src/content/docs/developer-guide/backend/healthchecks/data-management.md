@@ -140,6 +140,15 @@ A daily background job manages the data lifecycle:
 
 Deletes daily aggregates older than `dailyRetentionDays`.
 
+### Run captures
+
+A collector may attach a transient `_capture` (body and headers) to its result. Every run insert path (the queue executor and satellite ingest) lifts it out of the result with `liftRunCaptures` before the run row is written and stores it in `health_check_run_captures` in the same transaction (`storeRunCaptures`). The capture rides inside the already-masked result, so secret masking applies, and a malformed capture (for example a forged satellite payload) is dropped.
+
+- A failing run (degraded or unhealthy) keeps its capture for as long as the run exists. The foreign key is `ON DELETE CASCADE`, so the raw-run delete above removes captures with their runs.
+- A healthy capture replaces the previous healthy capture of the same check, system, environment and location, so passing runs cost one row per slice.
+
+`getRunCaptures({ runId })` is authorized exactly like `getRunById` (`readAuthorizedRun`): on the fetched run's own configuration and system, returning nothing to a caller who cannot read it.
+
 ### Stage 4: State-transition prune
 
 Deletes `health_check_state_transitions` rows older than the longest `rawRetentionDays` across a system's assignments, but always keeps the single most-recent row per system so the "in current status since" timestamp never blanks for an active streak.

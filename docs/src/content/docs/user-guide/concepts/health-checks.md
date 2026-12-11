@@ -188,6 +188,20 @@ A single failed run does not immediately mark a system unhealthy. Checkstack use
 
 You can override thresholds per (system, check) pair if a specific assignment is more or less sensitive than the default. A "window-based" threshold mode is also available, for cases where you want to react to "X failures in the last N runs" rather than "X consecutive failures".
 
+### Degraded is a warning, never an outage
+
+Each assertion rule has a severity. When the only rules that fail are `degraded` rules, the run is **degraded**, not unhealthy, and it stays degraded however often it repeats: only unhealthy runs count toward the unhealthy threshold. Everywhere a status travels it keeps that meaning:
+
+| Surface | degraded | unhealthy |
+|---------|----------|-----------|
+| System health | degraded (worst status wins) | unhealthy |
+| Problem severity | warning | critical |
+| Notification importance | warning | critical |
+| Status page | Degraded | Major outage |
+| Triage | warn | error |
+
+A **transport failure** (the probe could not complete: timeout, connection refused, DNS, TLS) is always unhealthy, because no rule could be checked.
+
 ### Problems and recovery time
 
 When a check becomes degraded or unhealthy on a system, Checkstack opens a [problem](/checkstack/user-guide/concepts/problems/): one per check, system and environment. A run without an environment (a system that has none, or an assignment that opted out of fan-out) gets its own problem; the system's worst-of rollup never opens one. Every notification about the failure links to the problem's page, which shows the failing run, each collector's error and failed assertions, then (when it opened) next to now.
@@ -240,6 +254,18 @@ assertion over time so you can see how a specific check has been behaving.
 > against the check's assertions, so a satellite run that fails an assertion is
 > marked unhealthy just like a locally executed one.
 
+## Test a draft before saving
+
+**Test now** in the health check editor runs the draft once, against the system and environment you pick, from the location you pick (the core or an online satellite), and shows the result in the result viewer. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save.
+
+- The draft is validated first, with every issue listed at once.
+- Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
+- The result shows the verdict (passed, degraded, failed, transport failure) and the transport stage it stopped at.
+- You need permission to change the check you edit and to read the system you test against.
+- Each user can test 10 times per minute. Past that the editor tells you how long to wait.
+
+The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it.
+
 ## Data retention
 
 Raw check results add up quickly. Checkstack aggregates them on a tiered schedule so old data still fuels long-term charts without ballooning the database:
@@ -249,6 +275,8 @@ Raw check results add up quickly. Checkstack aggregates them on a tiered schedul
 | Raw runs | 7 days |
 | Hourly aggregates | 30 days |
 | Daily aggregates | 365 days |
+
+Response captures (the response body and headers a collector received, shown in the runs viewer) are kept with the runs they belong to: every failing run keeps its capture until the run itself is deleted, and for passing runs only the latest capture per check, system, environment and location is kept. Sensitive headers (authorization, cookies, tokens) are masked before they are stored, and bodies are capped at 64 KiB.
 
 Configuration changes are kept separately: every create, edit, pause, resume, delete, assign and unassign of a health check is recorded with who made it (a user, an API application or `GitOps`) and, for edits, which fields changed. Secret values are never recorded. These entries appear in a system's recent changes and are kept for 90 days.
 

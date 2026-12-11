@@ -194,6 +194,20 @@ Record these in `result` and let assertions decide health:
 A metric merely looking "abnormal" must NEVER fail a collector either -
 abnormality is handled by assertions and, separately, by the anomaly engine.
 
+### The transport stage
+
+When the transport fails, the run records WHERE it stopped as
+`metadata.transport = { stage, message }`, with `stage` one of `dns`,
+`connect`, `tls`, `request`, `response` (`describeTransportFailure` in
+`@checkstack/backend-api` classifies the thrown error). The result viewer turns
+it into a step list (`transportStageSteps` in `@checkstack/common`): the stages
+before the failure are `ok`, the failed one is `failed`, the rest
+`notReached`, with the raw error kept. Such a run's verdict is
+`transportFailure`, never `failed`, so a user can tell "the server answered
+badly" from "the probe never got an answer". Throw (or set `error`) with the
+original error so the stage can be classified; do not wrap it in a generic
+message.
+
 ### Example: the HTTP request collector
 
 ```typescript
