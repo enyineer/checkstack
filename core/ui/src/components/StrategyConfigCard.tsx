@@ -191,7 +191,8 @@ export function StrategyConfigCard({
         // A size container: the header lays out for the card's own width, so
         // it stays readable at 390 and beside the tour panel (UX re-check N3).
         "@container overflow-hidden transition-all",
-        localEnabled ? "border-primary/30" : "opacity-80",
+        // A disabled card stays full contrast (opacity failed WCAG contrast).
+        localEnabled ? "border-primary/30" : "border-border",
       )}
     >
       <CardHeader className="p-4">
