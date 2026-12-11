@@ -3,7 +3,7 @@ import {
   type Availability,
   type EndpointDetail,
 } from "@checkstack/api-docs-common";
-import { extractErrorMessage, type JsonValue } from "@checkstack/common";
+import { extractErrorMessage, type JsonValue, type ResultEnvelope } from "@checkstack/common";
 import { z } from "zod";
 
 const JsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
@@ -133,4 +133,56 @@ export function formatResponseBody({
   return pretty.length > max
     ? { body: `${pretty.slice(0, max)}\n...`, truncated: true }
     : { body: pretty, truncated: false };
+}
+
+/** Body text kept for the viewer (it virtualizes, but a cap keeps memory flat). */
+const TRY_IT_BODY_CAP = 1_000_000;
+
+/**
+ * A Try it response as a `ResultEnvelope`: a status under 400 passed, any
+ * other failed (the request completed), the body and headers as sections.
+ */
+export function tryItEnvelope({
+  status,
+  statusText,
+  durationMs,
+  contentType,
+  text,
+  headers,
+}: {
+  status: number;
+  statusText?: string;
+  durationMs: number;
+  contentType?: string;
+  text: string;
+  headers: ReadonlyArray<[string, string]>;
+}): ResultEnvelope {
+  const byteLength = new TextEncoder().encode(text).byteLength;
+  const truncated = text.length > TRY_IT_BODY_CAP;
+  return {
+    verdict: status < 400 ? "passed" : "failed",
+    summary: `HTTP ${status}${statusText ? ` ${statusText}` : ""}`,
+    durationMs,
+    sections: [
+      {
+        kind: "body",
+        id: "body",
+        label: "Response",
+        ...(contentType ? { contentType } : {}),
+        text: truncated ? text.slice(0, TRY_IT_BODY_CAP) : text,
+        byteLength,
+        ...(truncated ? { truncatedAt: TRY_IT_BODY_CAP } : {}),
+      },
+      { kind: "headers", id: "headers", label: "Headers", entries: headers.slice(0, 500) },
+    ],
+  };
+}
+
+/** A Try it request that never got a response (network, CORS, abort). */
+export function tryItErrorEnvelope({ message }: { message: string }): ResultEnvelope {
+  return {
+    verdict: "transportFailure",
+    summary: message,
+    sections: [],
+  };
 }
