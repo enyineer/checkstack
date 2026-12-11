@@ -252,10 +252,10 @@ The prompt appears at most once per session, batches everything new, and offers 
 
 `bun run check:tour` runs next to `check:ia` in CI. It fails when:
 
-- a listed IA route belongs to no chapter (add it to a chapter's `covers`, to a step `route`, or, for a page a chapter would add nothing to, to `TOUR_EXEMPTIONS` in `scripts/check-tour.logic.ts` with a real reason);
+- a listed workspace route (under Systems, Monitors, Incidents, Explore or Automations) belongs to no chapter. Add it to a chapter's `covers` or a step `route`, or, for a page a chapter would add nothing to, exempt it in its own plugin's contribution: `defineTourContribution({ exempt: [{ route, reason }] })`. Settings pages are found through the Settings navigation, so they need no chapter (a chapter may still cover one);
 - a step anchor names a node, route, settings page or element that does not exist;
 - an anchor is declared in source but no step uses it;
-- an exemption is stale or has no reason.
+- an exemption is stale: the route is gone, is covered by a chapter, or does not need one. `defineTourContribution` rejects an exemption without a real reason when the module loads.
 
 A new feature without a chapter therefore fails CI, so the tour cannot fall behind the app.
 

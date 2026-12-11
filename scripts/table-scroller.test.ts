@@ -14,22 +14,17 @@ import { Glob } from "bun";
 const ROOT = path.resolve(import.meta.dir, "..");
 
 /**
- * Raw tables that deliberately do not use TableScroller: each scrolls inside
- * its own fixed-size box or never gets wide.
+ * A raw `<table>` that neither goes through TableScroller nor scrolls inside a
+ * bounded box of its own. A table inside an `overflow-auto` box (both axes, a
+ * fixed-size dashboard panel) has its scrollbars at the box edge, which stays
+ * in view; only a table on the page flow needs the sticky scrollbar.
  */
-const ALLOWED = new Set([
-  // The primitive itself.
-  "core/ui/src/components/Table.tsx",
-  // A dashboard panel: scrolls inside the panel's own fixed-height box.
-  "core/dashboards-frontend/src/visualizations/TableViz.tsx",
-  // A chart legend: two narrow columns that wrap, never wider than the chart.
-  "core/ui/src/components/charts/SeriesLegend.tsx",
-  // ResultViewer timing and diff tables: three or four short numeric columns.
-  "core/ui/src/components/ResultViewer/Panels.tsx",
-]);
-
 export function rawTableWithoutScroller({ source }: { source: string }): boolean {
-  return /<table\b/.test(source) && !/<TableScroller\b/.test(source);
+  return (
+    /<table\b/.test(source) &&
+    !/<TableScroller\b/.test(source) &&
+    !/\boverflow-auto\b/.test(source)
+  );
 }
 
 describe("tables scroll through TableScroller", () => {
@@ -38,7 +33,6 @@ describe("tables scroll through TableScroller", () => {
       ...new Glob("{core,plugins}/*/src/**/*.tsx").scanSync({ cwd: ROOT }),
     ]
       .filter((file) => !/\.(test|stories)\.tsx$/.test(file))
-      .filter((file) => !ALLOWED.has(file))
       .filter((file) =>
         rawTableWithoutScroller({ source: readFileSync(path.join(ROOT, file), "utf8") }),
       );
@@ -59,6 +53,10 @@ describe("tables scroll through TableScroller", () => {
 
   it("recognises the pattern", () => {
     expect(rawTableWithoutScroller({ source: '<div className="overflow-x-auto"><table>' })).toBe(true);
+    expect(rawTableWithoutScroller({ source: "<table>" })).toBe(true);
     expect(rawTableWithoutScroller({ source: "<TableScroller><table>" })).toBe(false);
+    expect(
+      rawTableWithoutScroller({ source: '<div className="h-full overflow-auto"><table>' }),
+    ).toBe(false);
   });
 });

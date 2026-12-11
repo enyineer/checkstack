@@ -11,8 +11,12 @@ import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 
-/** Public by design: each only exposes something an admin published/shared. */
-const ALLOWED_PUBLIC_RULES = new Set([
+/**
+ * The exact set of `isPublic` rules (a security record, compared for equality
+ * like the stability snapshots): each only exposes something an admin
+ * published or shared. Changing it is a deliberate, reviewed decision.
+ */
+const PUBLIC_RULES_RECORD = new Set([
   // Status pages an admin published.
   "statuspage.published.read",
   // Dashboards an admin published to `public` (panels still load with the
@@ -89,7 +93,7 @@ describe("anonymous defaults", () => {
       .filter((rule) => rule.isPublic)
       .map((rule) => `${rule.pluginId}.${rule.id}`)
       .toSorted();
-    expect(publicRules).toEqual([...ALLOWED_PUBLIC_RULES].toSorted());
+    expect(publicRules).toEqual([...PUBLIC_RULES_RECORD].toSorted());
   });
 
   it("revokes exactly the former public defaults on upgrade, and they are no longer public", async () => {
@@ -102,6 +106,6 @@ describe("anonymous defaults", () => {
       expect(sql).toContain(`'${id}'`);
       expect(rules.get(id)?.isPublic).toBeUndefined();
     }
-    for (const id of ALLOWED_PUBLIC_RULES) expect(sql).not.toContain(`'${id}'`);
+    for (const id of PUBLIC_RULES_RECORD) expect(sql).not.toContain(`'${id}'`);
   });
 });

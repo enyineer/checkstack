@@ -133,47 +133,34 @@ export interface SettingsFormFinding {
 }
 
 /**
- * Compare declarations with what frontends render. Strict, no baseline: a
- * declaration is either rendered or allowlisted WITH a reason (a settings
- * object that has no UI by design). An allowlist entry that no longer matches
- * a declaration, or whose declaration is now rendered, is reported so the
- * list cannot rot.
+ * True when a settings set is declared where a frontend can import it (a
+ * `*-common` package). A set declared in a backend-only package (`backend`,
+ * `backend-api`, a `*-backend`) is an internal store no page can render: it is
+ * written only by the procedure that owns it (a provider switch, a tested and
+ * encrypted credential flow), never edited as a plain settings set.
+ */
+export function isFrontendVisibleDeclaration({ file }: { file: string }): boolean {
+  return /^(?:core|plugins)\/[^/]+-common\/src\//.test(file);
+}
+
+/**
+ * Compare declarations with what frontends render. Strict, no exemptions:
+ * every settings set declared in a `*-common` package is rendered by a
+ * `SettingsForm` / `SchemaForm`. Backend-only stores are out of scope by
+ * construction (see {@link isFrontendVisibleDeclaration}).
  */
 export function auditSettingsForms({
   declarations,
   rendered,
-  allowlist,
 }: {
   declarations: readonly SettingsDeclaration[];
   rendered: ReadonlySet<string>;
-  allowlist: Readonly<Record<string, string>>;
 }): SettingsFormFinding[] {
-  const findings: SettingsFormFinding[] = [];
-  const declared = new Set(declarations.map((declaration) => declaration.key));
-  for (const { key, file } of declarations) {
-    const reason = allowlist[key];
-    if (rendered.has(key)) {
-      if (reason !== undefined) {
-        findings.push({
-          key,
-          message: `${key} is rendered by a SettingsForm now; remove its allowlist entry`,
-        });
-      }
-      continue;
-    }
-    if (reason === undefined) {
-      findings.push({
-        key,
-        message: `${key} (${file}) has no page rendering it through <SettingsForm settings={...}> or <SchemaForm>. Render it from its schema (add field.* hints in the owning *-common), or allowlist it with the reason it has no UI by design`,
-      });
-    } else if (reason.trim().length < 20) {
-      findings.push({ key, message: `${key}: the allowlist reason must explain why it has no UI` });
-    }
-  }
-  for (const key of Object.keys(allowlist)) {
-    if (!declared.has(key)) {
-      findings.push({ key, message: `${key} is allowlisted but no longer declared; remove the entry` });
-    }
-  }
-  return findings;
+  return declarations
+    .filter((declaration) => isFrontendVisibleDeclaration(declaration))
+    .filter(({ key }) => !rendered.has(key))
+    .map(({ key, file }) => ({
+      key,
+      message: `${key} (${file}) has no page rendering it through <SettingsForm settings={...}> or <SchemaForm>. Render it from its schema (add field.* hints in the owning *-common). A store no page should edit belongs in the backend package that owns it, not in *-common.`,
+    }));
 }

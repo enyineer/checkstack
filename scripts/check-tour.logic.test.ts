@@ -10,6 +10,7 @@ import {
   defineTourChapter,
   defineTourContribution,
   defineTourStepContribution,
+  type TourExemption,
 } from "../core/tips-common/src/tour.ts";
 import {
   createFrontendPlugin,
@@ -32,6 +33,10 @@ const routes = createRoutes("demo", {
   hidden: {
     path: "/hidden",
     ia: { parent: IaNodes.systems, label: "Hidden", listed: false },
+  },
+  prefs: {
+    path: "/prefs",
+    ia: { parent: IaNodes.settingsPersonal, label: "Demo preferences", icon: "Box" },
   },
 }, { mount: "/demo" });
 
@@ -75,13 +80,24 @@ function chapterFor({ anchor }: { anchor?: string }) {
   });
 }
 
-function pluginWith({ anchor, exempt = [] }: { anchor?: string; exempt?: never[] }): FrontendPlugin {
+const EXTRA_EXEMPT: TourExemption[] = [
+  { route: routes.routes.extra, reason: "A plain list with nothing to explain." },
+];
+
+function pluginWith({
+  anchor,
+  exempt = EXTRA_EXEMPT,
+}: {
+  anchor?: string;
+  exempt?: TourExemption[];
+}): FrontendPlugin {
   return createFrontendPlugin({
     metadata,
     routes: [
       { route: routes.routes.list, element: null, gate: { signedIn: true } },
       { route: routes.routes.extra, element: null, gate: { signedIn: true } },
       { route: routes.routes.hidden, element: null, gate: { signedIn: true } },
+      { route: routes.routes.prefs, element: null, gate: { signedIn: true } },
     ],
     tour: {
       contribution: defineTourContribution({ chapters: [chapterFor({ anchor })], exempt }),
@@ -90,33 +106,30 @@ function pluginWith({ anchor, exempt = [] }: { anchor?: string; exempt?: never[]
 }
 
 describe("auditTour", () => {
-  it("flags a listed route no chapter covers, but not an unlisted one", () => {
+  it("flags a listed workspace route no chapter covers, but not an unlisted or settings one", () => {
     const gaps = auditTour({
-      plugins: [pluginWith({ anchor: "nav:node:systems" })],
+      plugins: [pluginWith({ anchor: "nav:node:systems", exempt: [] })],
       sourceAnchors: [],
-      exemptions: {},
     });
     expect(gaps.map((gap) => gap.message)).toEqual([
       expect.stringContaining('listed route "demo.extra"'),
     ]);
   });
 
-  it("accepts a reasoned exemption and rejects a weak or stale one", () => {
-    const base = { plugins: [pluginWith({ anchor: "nav:node:systems" })], sourceAnchors: [] };
-    expect(
-      auditTour({ ...base, exemptions: { "demo.extra": "A plain list with nothing to explain." } }),
-    ).toEqual([]);
-    expect(auditTour({ ...base, exemptions: { "demo.extra": "no" } }).map((g) => g.kind)).toContain("weak-exemption");
-    expect(
+  it("accepts an owner's exemption and rejects a stale one", () => {
+    const audit = (exempt: TourExemption[]) =>
       auditTour({
-        ...base,
-        exemptions: {
-          "demo.extra": "A plain list with nothing to explain.",
-          "demo.list": "Covered by a chapter already, so this is stale.",
-          "demo.hidden": "Not listed in the navigation at all.",
-          "demo.gone": "Names a route nobody registers any more.",
-        },
-      }).map((g) => g.kind),
+        plugins: [pluginWith({ anchor: "nav:node:systems", exempt })],
+        sourceAnchors: [],
+      }).map((gap) => gap.kind);
+    expect(audit(EXTRA_EXEMPT)).toEqual([]);
+    expect(
+      audit([
+        ...EXTRA_EXEMPT,
+        { route: routes.routes.list, reason: "Covered by a chapter already, so this is stale." },
+        { route: routes.routes.hidden, reason: "Not listed in the navigation at all." },
+        { route: routes.routes.prefs, reason: "A settings page needs no exemption." },
+      ]),
     ).toEqual(["stale-exemption", "stale-exemption", "stale-exemption"]);
   });
 
@@ -125,7 +138,6 @@ describe("auditTour", () => {
       auditTour({
         plugins: [pluginWith({ anchor })],
         sourceAnchors: [],
-        exemptions: { "demo.extra": "A plain list with nothing to explain." },
       }).map((gap) => gap.kind);
     expect(audit("nav:node:systems")).toEqual([]);
     expect(audit("nav:node:nowhere")).toEqual(["unknown-anchor"]);
@@ -135,15 +147,14 @@ describe("auditTour", () => {
   });
 
   it("requires component anchors to exist and be used", () => {
-    const exemptions = { "demo.extra": "A plain list with nothing to explain." };
     expect(
-      auditTour({ plugins: [pluginWith({ anchor: "demo:create" })], sourceAnchors: [], exemptions }).map((g) => g.kind),
+      auditTour({ plugins: [pluginWith({ anchor: "demo:create" })], sourceAnchors: [] }).map((g) => g.kind),
     ).toEqual(["unknown-anchor"]);
     expect(
-      auditTour({ plugins: [pluginWith({ anchor: "demo:create" })], sourceAnchors: ["demo:create"], exemptions }),
+      auditTour({ plugins: [pluginWith({ anchor: "demo:create" })], sourceAnchors: ["demo:create"] }),
     ).toEqual([]);
     expect(
-      auditTour({ plugins: [pluginWith({ anchor: "nav:node:systems" })], sourceAnchors: ["demo:orphan"], exemptions }).map((g) => g.kind),
+      auditTour({ plugins: [pluginWith({ anchor: "nav:node:systems" })], sourceAnchors: ["demo:orphan"] }).map((g) => g.kind),
     ).toEqual(["unused-anchor"]);
   });
 });
@@ -188,12 +199,12 @@ describe("auditTour: contributed steps", () => {
         contribution: defineTourContribution({
           chapters: [chapterFor({}), ...chapters],
           steps,
+          exempt: EXTRA_EXEMPT,
         }),
       },
     });
-  const exemptions = { "demo.extra": "A plain list with nothing to explain." };
   const kinds = (plugin: FrontendPlugin) =>
-    auditTour({ plugins: [plugin], sourceAnchors: [], exemptions }).map((g) => g.kind);
+    auditTour({ plugins: [plugin], sourceAnchors: [] }).map((g) => g.kind);
 
   it("accepts steps that join a platform chapter and checks their anchors", () => {
     expect(

@@ -19,21 +19,6 @@ import { Glob } from "bun";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 
-/**
- * Hits that are deliberate, keyed `<file>: <String call, whitespace collapsed>`.
- * Only diagnostics belong here: text whose whole point is to print the bad
- * value, "undefined" included.
- */
-const ALLOWED: ReadonlyMap<string, string> = new Map([
-  [
-    "core/automation-backend/src/dispatch/engine.ts: String( resumeRemainder[0], )",
-    "'Resume path corrupt' error messages print the unexpected segment as-is",
-  ],
-  [
-    "core/automation-backend/src/dispatch/engine.ts: String( resumeRemainder[2], )",
-    "'Resume path corrupt' error messages print the unexpected segment as-is",
-  ],
-]);
 const STRING_CALL = /\bString\(([^()]*)\)/g;
 
 /** The `String(...)` arguments in `source` that can stringify a missing value. */
@@ -58,7 +43,7 @@ describe("no String() of a possibly-missing value", () => {
       const source = readFileSync(path.join(ROOT, file), "utf8");
       for (const hit of findStringifiedNullish({ source })) {
         const key = `${file}: ${hit.replaceAll(/\s+/g, " ")}`;
-        if (!ALLOWED.has(key)) offenders.push(key);
+        offenders.push(key);
       }
     }
     expect(offenders).toEqual([]);

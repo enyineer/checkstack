@@ -7,6 +7,9 @@
   "ai": {
     "core.shell.right-panel": [
       "ai.shell.assistant-panel"
+    ],
+    "tips.tour.chapters": [
+      "ai.tour"
     ]
   },
   "announcement": {
