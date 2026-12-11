@@ -152,7 +152,7 @@ Interface (`NotificationStrategyExtensionPoint`):
 
 ```ts
 /** Register a notification strategy. The strategy will be namespaced by the plugin's ID automatically. */
-register<TConfig, TUserConfig, TLayoutConfig>(strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>): void;
+register<TConfig, TUserConfig, TLayoutConfig, TAddress = unknown>(strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TAddress>): void;
 ```
 
 Usage:
@@ -161,5 +161,5 @@ Usage:
 import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
 
 // in createBackendPlugin({ register(env) { ... } })
-env.getExtensionPoint(notificationStrategyExtensionPoint).register(/* strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig> */);
+env.getExtensionPoint(notificationStrategyExtensionPoint).register(/* strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TAddress> */);
 ```

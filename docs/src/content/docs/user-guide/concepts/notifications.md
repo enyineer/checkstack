@@ -128,6 +128,8 @@ title, facts and link.
 
 Admins turn channels on under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
+Some channels reach you at your own address in another system, for example your Backstage user. Checkstack never guesses that address: you connect it once, by signing in to that system, by confirming a suggestion with a 6-digit code sent there, or by typing it and confirming the code. Until then nothing is sent to that channel. Channels that use your account email show **Email not verified** when your email is not proven yet; sign in once with your company login, or ask an admin. See [Send alerts to Backstage](/checkstack/user-guide/guides/send-alerts-to-backstage/).
+
 External delivery is per-attempt. Each `send()` call writes a row to a delivery attempt log with success/failure status, duration, and an error message if the send failed. Admins can audit failures from the UI to spot a misconfigured webhook or a dead channel.
 
 > [!TIP]

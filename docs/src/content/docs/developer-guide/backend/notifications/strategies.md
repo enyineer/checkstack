@@ -68,7 +68,61 @@ Strategies declare how they obtain user contact information:
 | `auth-provider` | Uses email from specific OAuth provider | Gmail-only notifications |
 | `user-config` | User provides via settings form | SMS (phone number) |
 | `oauth-link` | Requires OAuth flow | Slack, Discord |
+| `identity` | A proven personal address in another system (see [Personal channels](#personal-channels-the-personal-hook)) | Backstage |
 | `custom` | Strategy handles resolution entirely | Custom integrations |
+
+### Personal channels: the `personal` hook
+
+Some channels reach a person at their own address in another system: a Backstage user entity, a directory account. Such an address must be **proven** before anything is sent to it, because a guessed address delivers one person's alerts to someone else. Declare `contactResolution: { type: "identity" }` and a `personal` block; the platform then owns the whole lifecycle (storage, codes, sign-in, suggestions, the upgrade of old settings, the user and admin UI) and the strategy only describes its system.
+
+```ts
+const strategy: NotificationStrategy<Config, undefined, undefined, Address> = {
+  id: "backstage",
+  contactResolution: { type: "identity" },
+  personal: {
+    address: z.object({ entityRef: z.string().regex(/^user:[a-z0-9-]+\/[\w.-]+$/) }),
+    describe: ({ address }) => address.entityRef,     // shown to people
+    contact: ({ address }) => address.entityRef,      // passed to send() as `contact`
+    parseInput: ({ input }) => parseEntityRef({ input }), // manual entry, or undefined
+    inputHint: "user:default/jane.doe",
+    // Optional: "Sign in with <channel>" (OIDC authorization code + PKCE).
+    login: ({ config }) => ({
+      discoveryUrl: `${config.baseUrl}/api/auth/.well-known/openid-configuration`,
+      client: config.oauthClientId
+        ? { type: "static", clientId: config.oauthClientId, clientSecret: config.oauthClientSecret }
+        : { type: "metadata-document" },
+      audiences: ["backstage"],
+      nonce: "if-present",
+      toAddress: ({ claims }) => addressFromSubject({ sub: claims.sub }),
+    }),
+    // Optional: suggestions from a directory, matched to a verified email or an admin-mapped field.
+    directory: {
+      fields: { "spec.profile.email": "Email", "metadata.name": "Entity name" },
+      emailField: "spec.profile.email",
+      customField: { prefix: "metadata.annotations.", label: "Annotation" },
+      list: ({ config, cursor, fields }) => listCatalogUsers({ config, cursor, fields }),
+      lookup: ({ config, address, fields }) => lookupCatalogUser({ config, address, fields }),
+    },
+    // Optional: what the release before identities stored.
+    legacy: {
+      fromUserConfig: ({ userConfig }) => legacyAddressOf({ userConfig }),
+      guess: ({ config, email }) => guessFromEmail({ config, email }),
+    },
+  },
+  async send({ contact }) { /* contact is the proven address */ },
+};
+```
+
+What the platform does with it:
+
+- **Proof.** An address becomes active only through sign-in (`login`), a 6-digit code sent to the address through the channel itself (`coreServices.verification`, see [Verification codes](/checkstack/developer-guide/backend/verification-codes/)), or an admin mapping on a sign-in account id that the admin vouched for. An address is held by one Checkstack user at a time.
+- **Sign-in client.** `client` is either `{ type: "static", clientId, clientSecret? }` (registered in the other system) or `{ type: "metadata-document" }`: Checkstack serves an OAuth Client ID Metadata Document at `/api/notification/identity/client-metadata/<strategyId>` and uses that URL as the client id. The callback is `/api/notification/identity/callback`. The ID token is checked for `iss`, `aud` (the client id or one of `audiences`), `exp` and, the nonce (`nonce: "required"`, the default; Backstage needs `"if-present"` because its ID tokens carry none); the JWKS is cached in the shared cache. No token is stored.
+- **Suggestions.** A daily job (and **Sync now**) reads `directory.list` page by page and matches entries to people by verified email, or by the admin's field mapping against a sign-in account id. A match becomes a suggestion the person answers (Turn on, Not me, Later). Placeholder emails (for example `name@ldap.local`) never match. An unreachable directory changes nothing and the job retries.
+- **Pausing.** An active address the directory no longer lists, or now lists for someone else, is paused with a reason the person sees, until they act.
+- **Upgrade.** `legacy.fromUserConfig` turns saved settings into active identities once. `legacy.guess` (the old email-derived address) is never sent to directly: it becomes active only when the directory confirms it for that person's verified email, otherwise it is offered as a suggestion.
+- **Delivery.** Fan-out loads every recipient's active address per channel in one query; a person without one is skipped, never guessed.
+
+`personal.address` is the one schema for the stored address: the platform parses stored JSON and directory output against it, so a strategy never sees an address of the wrong shape.
 
 ## Implementing a Strategy
 
@@ -939,6 +993,7 @@ pass-through behaviour.
    - `auth-email`: Query user's email from auth system
    - `user-config`: Query from `userNotificationPreferences.config`
    - `oauth-link`: Query from `userNotificationPreferences.external_id`
+   - `identity`: The person's active identity for the channel (one batched query per fan-out)
 3. Skip user if contact cannot be resolved
 
 ## S2S RPC Endpoints
