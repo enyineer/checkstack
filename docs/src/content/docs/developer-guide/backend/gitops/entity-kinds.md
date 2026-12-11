@@ -109,6 +109,12 @@ export default createBackendPlugin({
 });
 ```
 
+### Write through the domain service, never the tables
+
+A kind's `reconcile` and `delete` must call the SAME service function the plugin's RPC router calls for that write, not insert, update or delete rows itself. The router's write does more than the row: entity tombstones that other plugins clean up from, automation triggers, notification resources, cache invalidation, recomputes, realtime broadcasts and validation. A GitOps write that skips them leaves stale data behind on every pod. Every built-in kind follows this (for example `catalog-backend/src/services/catalog-writes.ts`, `healthcheck-backend/src/config-mutations.ts`, `slo-backend/src/objective-writes.ts`, `automation-backend/src/automation-writes.ts`), and each plugin has a `*-gitops-parity.test.ts` that drives the router and the kind with the same fakes and compares the side effects. `scripts/gitops-kinds-use-services.test.ts` fails when a file that registers a kind writes a table directly or imports a drizzle schema module as a value.
+
+A shared write function that a procedure's framework-run effects (`meta.emits`, `meta.deletes`) would normally follow takes a `caller: "rpc" | "internal"` argument and runs them itself for `"internal"` with `runDeclaredProcedureEffects` from `@checkstack/backend-api`, so they happen exactly once on either path.
+
 Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function in its neighbour (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
 
 ## Deriving the spec from the editor form
@@ -192,6 +198,7 @@ updateSystem: proc({
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
 | `delete` | `(params) => Promise<void>` | Optional cleanup handler |
 | `docs` | `KindDocs` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
+| `readAccess` | `AccessRule` | The read rule of the object the kind manages (for example `catalogAccess.system.read`). Provenance of the kind is shown only to callers who can read the object; without it only `gitops.provider.read` holders see it. Every shipped kind declares it |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
 
 `reconcile` receives the spec exactly as the manifest wrote it, once the registry has checked it against `specSchema`: it is not transformed, so a kind that upgrades old shapes sees them. Type the definition as `EntityKindDefinition<z.input<typeof mySpecSchema>>` and, when you need the schema's defaults applied, parse it yourself (`const spec = mySpecSchema.parse(entity.spec)`, as the `SLO` kind does). Reading a field the schema does not declare, or relying on a default without parsing, is a compile error.
@@ -288,16 +295,17 @@ spec:
         name: payment-db-check   # The metadata.name of the referenced entity
 ```
 
-The `entityRefSchema` from `@checkstack/gitops-common` validates these references:
+Validate a reference whose target kind is fixed with `entityRefTo(kind)` from `@checkstack/gitops-common`. Its `kind` is a literal, so a manifest that points a System field at a Healthcheck is a schema error instead of storing a health check id as a system id:
 
 ```typescript
-import { entityRefSchema } from "@checkstack/gitops-common";
+import { entityRefTo } from "@checkstack/gitops-common";
 
-// Use in your spec schema
 const mySchema = z.object({
-  ref: entityRefSchema,  // { kind: string, name: string }
+  ref: entityRefTo("Healthcheck"), // { kind: "Healthcheck", name: string }
 });
 ```
+
+`toGitOpsSpec` uses it for every mapped reference field. `entityRefSchema` (any kind) remains for code that reads references generically.
 
 ### Automatic Dependency Resolution
 
@@ -338,6 +346,12 @@ Every reconciled entity gets a provenance record linking:
 - The Git source (provider, file path, commit)
 - The entity kind and name
 - The plugin-specific entity ID
+
+Provenance is scoped by provider: each provider has its own row per `(kind, name)`, and only ONE row per `(kind, name)` may hold a real object id (the owner; unique indexes enforce both). When a second provider declares a name another provider already owns, its sync of that document fails with a conflict error naming the owning provider and file, and its row keeps a `pending-` placeholder id. It never reconciles into the owner's object, and its orphan handling never deletes it. A reference resolves to the owner's object.
+
+Two Postgres advisory locks keep this correct across pods: one per provider, so a recurring sync and a "Sync now" (or two pods) never reconcile one repository at the same time (the later run is skipped), and one per `(kind, name)` while a provider claims a name it does not own yet, so two providers creating the same new name at once produce one object and one conflict.
+
+The provenance procedures (`getProvenance`, `listProvenance`, `listSyncedProvenance`, `listProvenanceEvents`, and the provenance facts in `validateManifest`) show a row only to a caller who can read the managed object: the kind's `readAccess` rule, globally or through a team grant, applied in the query before paging. Holders of `gitops.provider.read` and services see every row, including placeholders.
 
 This enables:
 - **Locking**: Resources managed by GitOps are locked from manual editing in the UI.

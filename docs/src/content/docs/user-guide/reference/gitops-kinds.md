@@ -39,7 +39,9 @@ spec:
         name: payment-db-check   # The metadata.name of the referenced entity
 ```
 
-The reconciler builds a dependency graph from these refs and reconciles entities in topological order.
+The reconciler builds a dependency graph from these refs and reconciles entities in topological order. A reference must use the kind its field expects (`systemRef` takes `kind: System`); any other kind fails validation.
+
+Each object belongs to one GitOps provider. A document whose kind and name another provider already manages fails with a conflict error and changes nothing.
 
 ## Secret references
 
@@ -100,6 +102,8 @@ spec:
 ```
 
 A check only runs once a system lists it under `spec.healthchecks` (see `System.healthchecks`). The strategy and every collector config are validated strictly: an unknown field or a wrong id fails the document.
+
+A check may list the same collector more than once. Each entry gets its own stable id (`<collectorId>` for the first of a type, then `<collectorId>#2`, `#3`, ...), so each keeps its own secrets across syncs.
 
 ### `kind: SLO` (slo)
 
@@ -170,7 +174,7 @@ spec:
   concurrency_scope: automation
 ```
 
-The `spec` accepts every automation field: `triggers` (with optional `for:` dwells), structured `conditions`, the full action catalog, `mode`, `concurrency_scope`, `max_runs`, `uses_state`, and `state_window_minutes`. Validation is the same `AutomationDefinitionSchema` the editor uses, so a definition that round-trips in the UI is a valid descriptor.
+The `spec` accepts every automation field: `triggers` (with optional `for:` dwells), structured `conditions`, the full action catalog, `mode`, `concurrency_scope`, `max_runs`, `uses_state`, and `state_window_minutes`. Validation is the same `AutomationDefinitionSchema` the editor uses, so a definition that round-trips in the UI is a valid descriptor. Each action config is also validated against the installed action, and a `metadata.labels.run-as` label must name an existing application, the same checks the API applies; a document that fails them is not applied and the validator reports it.
 
 #### Conditions
 
