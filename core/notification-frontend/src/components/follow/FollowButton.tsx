@@ -27,6 +27,7 @@ import {
 } from "@checkstack/notification-common";
 import { useFollowState } from "./FollowStates";
 import { FollowEnvironmentsSection } from "./FollowEnvironmentsSection";
+import { TeamFollowSection } from "./TeamFollowSection";
 import type { FollowEnvironmentOption } from "./followEnvironments.logic";
 import { useFollowDetails } from "./followDetails";
 import {
@@ -312,6 +313,9 @@ function FollowButtonInner(props: FollowButtonProps) {
             />
           </div>
         )}
+
+        {/* Teams never follow "everything": only what they can read. */}
+        {!isEverything && <TeamFollowSection subject={subject} label={label} />}
       </div>
 
       <div className="border-t border-border px-4 py-2">

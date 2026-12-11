@@ -8,7 +8,7 @@ import {
   LoadingSpinner,
 } from "@checkstack/ui";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   buildCoverageItems,
@@ -20,6 +20,7 @@ import { TeamCreateGrantsEditor } from "./TeamCreateGrantsEditor";
 import { TeamMembersSection } from "./TeamMembersSection";
 import { TeamResourceGrantsEditor } from "./TeamResourceGrantsEditor";
 import { TeamSystemsSection } from "./TeamSystemsSection";
+import { TeamDetailSectionsSlot } from "../slots";
 
 export interface TeamDetailViewProps {
   teamId: string;
@@ -152,6 +153,11 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
             members={detail.members}
             managers={detail.managers}
             canManageThisTeam={canManageThisTeam}
+          />
+
+          <ExtensionSlot
+            slot={TeamDetailSectionsSlot}
+            context={{ teamId, teamName: detail.name, canManageThisTeam }}
           />
 
           <Card>

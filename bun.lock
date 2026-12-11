@@ -2037,6 +2037,7 @@
       "name": "@checkstack/notification-frontend",
       "version": "0.10.8",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
