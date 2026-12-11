@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Input,
   Label,
@@ -34,10 +34,23 @@ export function LogsQueryEditor({
   onChange,
 }: TypedQueryEditorProps<LogsQuery>) {
   const client = usePluginClient(LogstreamApi);
-  const { data, isLoading } = client.listStreamsForSystem.useQuery({
-    systemId,
-  });
-  const streams = data?.streams ?? [];
+  const streamsRead = client.listStreamsForSystem.useGatedQuery({ systemId });
+  const isLoading = streamsRead.state === "loading";
+  const streams = readyData(streamsRead)?.streams ?? [];
+  // The stream picker's placeholder names WHY it is empty: a failed or denied
+  // read is never shown as "no streams linked".
+  const streamsPlaceholder =
+    streamsRead.state === "loading"
+      ? "Loading streams..."
+      : streamsRead.state === "error"
+        ? "Log streams could not be loaded."
+        : streamsRead.state === "denied"
+          ? "You cannot view log streams"
+          : streams.length > 0
+            ? "Select a stream"
+            : streamsRead.state === "ready" && streamsRead.scope === "visible"
+              ? "No log streams you can see are linked to this system"
+              : "No log streams linked to this system";
 
   // Auto-select the only linked stream for a fresh query.
   const onlyStreamId = streams.length === 1 ? streams[0].id : null;
@@ -64,15 +77,7 @@ export function LogsQueryEditor({
           disabled={isLoading || streams.length === 0}
         >
           <SelectTrigger aria-label="Log stream">
-            <SelectValue
-              placeholder={
-                isLoading
-                  ? "Loading streams..."
-                  : streams.length === 0
-                    ? "No log streams linked to this system"
-                    : "Select a stream"
-              }
-            />
+            <SelectValue placeholder={streamsPlaceholder} />
           </SelectTrigger>
           <SelectContent>
             {streams.map((s) => (

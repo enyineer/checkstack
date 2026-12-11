@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   LoadingSpinner,
+  QueryBoundary,
   SettingsPageLayout,
   SettingsSection,
   useToast,
@@ -13,6 +14,7 @@ import {
   stripIdentityReturn,
 } from "../components/channelIdentity.logic";
 import {
+  readyData,
   usePluginClient,
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
@@ -69,17 +71,15 @@ function UserChannelsSection() {
   >();
   const [channelTesting, setChannelTesting] = useState<string | undefined>();
 
-  const {
-    data: userChannels = [],
-    isLoading: channelsLoading,
-  } = notificationClient.getUserDeliveryChannels.useQuery({});
-  const { data: identities = [] } =
-    notificationClient.getMyChannelIdentities.useQuery({});
+  const channelsRead = notificationClient.getUserDeliveryChannels.useGatedQuery({});
+  // Card enhancements (identity status, account email notice): without them
+  // a card shows its plain channel state.
+  const identities = readyData(notificationClient.getMyChannelIdentities.useGatedQuery({}));
   const identityByStrategy = useMemo(
-    () => new Map(identities.map((identity) => [identity.strategyId, identity])),
+    () => new Map((identities ?? []).map((identity) => [identity.strategyId, identity])),
     [identities],
   );
-  const { data: profile } = usePluginClient(AuthApi).getCurrentUserProfile.useQuery({});
+  const profile = readyData(usePluginClient(AuthApi).getCurrentUserProfile.useGatedQuery({}));
   const accountEmailNotice = profile ? emailNotice(profile) : undefined;
 
   // Back from "Sign in with <channel>": say what happened, then clean the URL.
@@ -144,19 +144,21 @@ function UserChannelsSection() {
     },
   });
 
-  const channels = userChannels as UserDeliveryChannel[];
-
   return (
     <SettingsSection
       id="channels"
       title="Your channels"
       description="How you are reached. Connect accounts and turn channels on or off."
     >
-      {channelsLoading ? (
-        <LoadingSpinner />
-      ) : channels.length === 0 ? (
-        <NoChannelsNotice />
-      ) : (
+      <QueryBoundary
+        query={channelsRead}
+        resource="your channels"
+        loading={<LoadingSpinner />}
+        empty={<NoChannelsNotice />}
+      >
+        {(userChannels) => {
+          const channels = userChannels as UserDeliveryChannel[];
+          return (
         <div className="space-y-3">
           {channels.map((channel) => (
             <UserChannelCard
@@ -203,7 +205,9 @@ function UserChannelsSection() {
             />
           ))}
         </div>
-      )}
+          );
+        }}
+      </QueryBoundary>
     </SettingsSection>
   );
 }

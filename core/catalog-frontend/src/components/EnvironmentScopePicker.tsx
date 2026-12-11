@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, Layers } from "lucide-react";
 import {
-  accessApiRef,
+  readyData,
   useApi,
   useGlobalScope,
   usePluginClient,
   useQueryClient,
 } from "@checkstack/frontend-api";
-import { CatalogApi, catalogAccess } from "@checkstack/catalog-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   NavigationApi,
   pluginMetadata as navigationMetadata,
@@ -39,16 +39,10 @@ export function EnvironmentScopePicker() {
   const { data: session } = authApi.useSession();
   const [open, setOpen] = useState(false);
 
-  // Hidden (and no 403) for visitors who may not read environments, e.g.
-  // guests while the Anonymous role holds no catalog rules.
-  const accessApi = useApi(accessApiRef);
-  const { allowed: canReadEnvironments } = accessApi.useAccess(
-    catalogAccess.environment.read,
-  );
-  const { data } = catalogClient.listEnvironments.useQuery(
-    {},
-    { enabled: canReadEnvironments },
-  );
+  // Gate-fused: hidden (and no 403) for visitors who may not read
+  // environments, e.g. guests while the Anonymous role holds no catalog rules.
+  // A picker, not a status surface: with no ready data it renders nothing.
+  const data = readyData(catalogClient.listEnvironments.useGatedQuery({}));
   const environments = useMemo(
     () => (data ?? []).toSorted((a, b) => a.name.localeCompare(b.name)),
     [data],

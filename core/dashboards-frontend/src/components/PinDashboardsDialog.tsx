@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   DashboardsApi,
   HOME_MAX_PINS,
@@ -15,6 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  QueryErrorState,
   ResourcePicker,
   useLocalResourceSource,
 } from "@checkstack/ui";
@@ -68,7 +69,9 @@ export const PinDashboardsDialog: React.FC<{
   onPick: (ids: string[]) => Promise<void> | void;
 }> = ({ open, onOpenChange, title, description, pinnedIds, pending, onPick }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data, isLoading } = client.listDashboards.useQuery({}, { enabled: open });
+  const read = client.listDashboards.useGatedQuery({}, { enabled: open });
+  // Picker options; the empty text below is shown only for a READY list.
+  const data = readyData(read);
   const [picked, setPicked] = useState<string[]>([]);
   const room = Math.max(0, HOME_MAX_PINS - pinnedIds.length);
 
@@ -93,7 +96,13 @@ export const PinDashboardsDialog: React.FC<{
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {!isLoading && candidates.length === 0 ? (
+        {read.state === "error" ? (
+          <QueryErrorState
+            error={read.error}
+            onRetry={() => void read.refetch()}
+            resource="dashboards"
+          />
+        ) : read.state === "ready" && candidates.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {pickerEmptyText({ total: data?.dashboards.length ?? 0 })}{" "}
             {(data?.dashboards.length ?? 0) === 0 && (

@@ -13,6 +13,7 @@ import {
   ExtensionSlot,
   useMentionResolution,
   useBreadcrumbLabel,
+  readyData,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
@@ -50,6 +51,7 @@ import {
   LinksEditor,
   resolveSystemLabel,
   VisibilityBadge,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -92,26 +94,26 @@ const MaintenanceDetailPageContent: React.FC = () => {
     resourceIds: [maintenanceId ?? ""],
   });
 
-  // Fetch maintenance with useQuery
-  const {
-    data: maintenance,
-    isLoading: maintenanceLoading,
-    refetch: refetchMaintenance,
-  } = maintenanceClient.getMaintenance.useQuery(
+  const maintenanceRead = maintenanceClient.getMaintenance.useGatedQuery(
     { id: maintenanceId ?? "" },
     { enabled: !!maintenanceId },
   );
+  const maintenance = readyData(maintenanceRead) ?? undefined;
+  const refetchMaintenance = maintenanceRead.refetch;
   useBreadcrumbLabel({
     routeId: maintenanceRoutes.routes.detail.id,
     label: maintenance?.title,
   });
 
-  // Fetch systems with useQuery
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.listSystems.useQuery({});
-
-  const systems = systemsData?.systems ?? [];
-  const loading = maintenanceLoading || systemsLoading;
+  // Only labels the affected systems (a failed or denied read falls back to
+  // the raw id), never an empty state.
+  // false-all-clear-safe: this read only turns system ids into names (a
+  // failed or denied read falls back to the raw id); no empty state on the
+  // page is computed from it.
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systems = readyData(systemsRead)?.systems ?? [];
+  const loading =
+    maintenanceRead.state === "loading" || systemsRead.state === "loading";
 
   // Every authored document on this page, so mention viewability is resolved
   // in ONE batched request before anything renders. Also feeds
@@ -175,6 +177,28 @@ const MaintenanceDetailPageContent: React.FC = () => {
     return (
       <div className="p-12 flex justify-center">
         <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (maintenanceRead.state === "error") {
+    return (
+      <div className="p-12">
+        <QueryErrorState
+          error={maintenanceRead.error}
+          resource="the maintenance"
+          onRetry={() => void maintenanceRead.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (maintenanceRead.state === "denied") {
+    return (
+      <div className="p-12 text-center">
+        <p className="text-muted-foreground">
+          You do not have access to this maintenance.
+        </p>
       </div>
     );
   }

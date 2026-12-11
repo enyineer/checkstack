@@ -2,6 +2,7 @@ import React, { useState, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router";
 import { STATUS_WORD } from "@checkstack/common";
 import {
+  readyData,
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
@@ -9,6 +10,7 @@ import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   LoadingSpinner,
+  QueryErrorState,
   CardContent,
   CardHeader,
   CardTitle,
@@ -76,22 +78,25 @@ export function HealthCheckSystemOverview(props: SlotProps) {
     HealthCheckOverviewItem | undefined
   >();
 
-  // Fetch health check overview using useQuery — kept fresh via SignalAutoInvalidator.
-  const { data: overviewData, isLoading: initialLoading } =
-    healthCheckClient.getSystemHealthOverview.useQuery({
-      systemId,
-    });
+  // Fetch health check overview (gated) - kept fresh via SignalAutoInvalidator.
+  const overviewRead = healthCheckClient.getSystemHealthOverview.useGatedQuery({
+    systemId,
+  });
+  const overviewData = readyData(overviewRead);
 
   // Environments CURRENTLY ASSIGNED to this system — the source of truth for
   // which env slices are still live (orphan detection). Same query the drawer
   // issues, so the cache entry is shared when both surfaces mount. Disabled
   // when there is no systemId (can't happen here, but defensively typed so
   // React Query doesn't fetch in a unit test).
-  const { data: assignedEnvironments = [], isLoading: assignedEnvsLoading } =
-    catalogClient.listSystemEnvironments.useQuery(
-      { systemId },
-      { enabled: !!systemId },
-    );
+  const assignedEnvsRead = catalogClient.listSystemEnvironments.useGatedQuery(
+    { systemId },
+    { enabled: !!systemId },
+  );
+  const assignedEnvironments = React.useMemo(
+    () => readyData(assignedEnvsRead) ?? [],
+    [assignedEnvsRead],
+  );
   // ALL environments in the instance — used only to resolve display names, so a
   // check for an environment that was UNASSIGNED (but still exists) shows the
   // environment's name instead of its raw id. A truly DELETED environment isn't
@@ -99,12 +104,13 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // Gated: the full list needs the global environment rule, which a team-only
   // reader of the system lacks (a guaranteed 403). The system's own
   // environments still name its live slices for them.
-  const {
-    data: allEnvironments = [],
-    isLoading: allEnvsQueryLoading,
-    accessLoading: allEnvsAccessLoading,
-  } = catalogClient.listEnvironments.useGatedQuery({});
-  const allEnvsLoading = allEnvsAccessLoading || allEnvsQueryLoading;
+  // `readyData`: display names only (a missing name falls back to a label).
+  const allEnvsRead = catalogClient.listEnvironments.useGatedQuery({});
+  const allEnvironments = React.useMemo(
+    () => readyData(allEnvsRead) ?? [],
+    [allEnvsRead],
+  );
+  const allEnvsLoading = allEnvsRead.state === "loading";
   const envNameById = React.useMemo(
     () =>
       new Map(
@@ -161,10 +167,26 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // the full list decides display names, so rendering before they resolve would
   // flash live checks into "Old checks" or mislabel envs as "Removed".
   const overviewLoading =
-    initialLoading || assignedEnvsLoading || allEnvsLoading;
+    overviewRead.state === "loading" ||
+    assignedEnvsRead.state === "loading" ||
+    allEnvsLoading;
 
   if (overviewLoading) {
     return <LoadingSpinner />;
+  }
+  if (overviewRead.state === "denied") return;
+  // A failed read is never shown as "no checks": the overview, and the
+  // assigned environments that decide which slices are live.
+  if (overviewRead.state === "error" || assignedEnvsRead.state === "error") {
+    const failed =
+      overviewRead.state === "error" ? overviewRead : assignedEnvsRead;
+    return (
+      <QueryErrorState
+        error={failed.state === "error" ? failed.error : undefined}
+        onRetry={() => void failed.refetch()}
+        resource="health checks"
+      />
+    );
   }
 
   if (overview.length === 0) {

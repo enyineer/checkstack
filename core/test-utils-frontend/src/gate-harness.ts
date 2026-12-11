@@ -1,13 +1,16 @@
 import {
+  decideProcedureAccess,
   evaluateGate,
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
+  planProcedureAccess,
   planUsableGate,
   type AccessRule,
   type Gate,
   type GatePrincipal,
   type ProcedureWithMeta,
 } from "@checkstack/common";
+import { staticRead, type GatedRead } from "@checkstack/frontend-api";
 
 /**
  * A rule-driven fake of the frontend access API and plugin clients, for tests
@@ -57,7 +60,12 @@ export interface GateHarness {
    * control.
    */
   holdTeam: (team: { types?: readonly string[]; canCreate?: boolean }) => void;
-  /** Answers served by `useQuery` / `useGatedQuery`, keyed `"<pluginId>.<procedure>"`. */
+  /**
+   * Answers served by `useGatedQuery` (a READY read; a procedure with no answer
+   * stays `loading`, a procedure the caller may not call is `denied`) and
+   * `useAccessFactQuery`, keyed `"<pluginId>.<procedure>"`. An `Error` value
+   * is served as a FAILED read.
+   */
   setQueryData: (data: Record<string, unknown>) => void;
   /** Register a value `useApi` returns for an api ref id (e.g. `core.auth`). */
   setApi: (refId: string, value: unknown) => void;
@@ -69,6 +77,12 @@ export interface GateHarness {
   usePluginClient: (definition: ClientDefinitionLike) => unknown;
 }
 
+const fact = <T,>(value: T) => ({ loading: false, value });
+
+/** An `Error` served by `setQueryData` stands for a failed read. */
+const isErrorValue = (value: unknown): value is Error =>
+  Object.prototype.toString.call(value) === "[object Error]";
+
 export function createGateHarness(): GateHarness {
   let held: readonly string[] = [];
   let teamTypes: readonly string[] = [];
@@ -79,20 +93,52 @@ export function createGateHarness(): GateHarness {
 
   const ruleAllowed = (rule: AccessRule): boolean =>
     isAccessRuleSatisfied([...held], rule);
-  const procedureAllowed = (procedure: ProcedureLike | undefined): boolean => {
+  const grantedIds = (
+    ask: { objectType: string; resourceIds: string[] } | undefined,
+  ): readonly string[] =>
+    ask !== undefined && teamTypes.includes(ask.objectType) ? ask.resourceIds : [];
+  // The procedure verdict runs the SAME evaluator as the real access API
+  // (`planProcedureAccess` / `decideProcedureAccess`), with the team facts
+  // read off `holdTeam`.
+  const procedureAllowed = (
+    procedure: ProcedureLike | undefined,
+    input?: unknown,
+  ): boolean => {
+    if (procedure === undefined) return true;
+    const plan = planProcedureAccess({
+      procedure: procedure as ProcedureWithMeta,
+      input,
+      accessRules: held,
+      rulesLoading: false,
+      isAuthenticated: true,
+    });
+    return decideProcedureAccess({
+      plan,
+      facts: {
+        rulesLoading: false,
+        isAuthenticated: true,
+        canCreate: fact(teamCanCreate),
+        manageableTypes: fact(teamTypes),
+        accessibleTypes: fact(teamTypes),
+        // A team grant on a type (`holdTeam({ types })`) stands for a grant on
+        // every instance of it, so each asked-for id of that type is granted.
+        accessibleIds: fact(grantedIds(plan.fetch.accessibleIds)),
+        parentAccessibleIds: fact(grantedIds(plan.fetch.parentAccessibleIds)),
+      },
+    }).allowed;
+  };
+
+  // Surface / usable verdicts: the usable plan the real access API runs.
+  const usableAllowed = (procedure: ProcedureLike | undefined): boolean => {
     const rule = procedure?.["~orpc"]?.meta?.access?.[0];
     if (rule === undefined) return true;
     if (ruleAllowed(rule)) return true;
-    // Team path: same plan the real access API runs.
-    try {
-      return isUsableGateSatisfied({
-        plan: planUsableGate({ procedure: procedure as ProcedureWithMeta }),
-        grantedRuleIds: held,
-        team: { canCreate: teamCanCreate, accessibleTypes: teamTypes },
-      });
-    } catch {
-      return false;
-    }
+    // `planUsableGate` never throws: a non-procedure is planned as unusable.
+    return isUsableGateSatisfied({
+      plan: planUsableGate({ procedure: procedure as ProcedureWithMeta }),
+      grantedRuleIds: held,
+      team: { canCreate: teamCanCreate, accessibleTypes: teamTypes },
+    });
   };
 
   // The caller facts route gates are evaluated against (sidebar, guard, tour).
@@ -120,11 +166,11 @@ export function createGateHarness(): GateHarness {
     }),
     useSurfaceAccess: (procedure: ProcedureLike) => ({
       loading: false,
-      allowed: procedureAllowed(procedure),
+      allowed: usableAllowed(procedure),
     }),
     useUsableAccess: (procedure: ProcedureLike) => ({
       loading: false,
-      allowed: procedureAllowed(procedure),
+      allowed: usableAllowed(procedure),
     }),
     useRouteAccess: ({ accessRule }: { accessRule?: AccessRule }) => ({
       loading: false,
@@ -135,9 +181,9 @@ export function createGateHarness(): GateHarness {
       return { loading: false, hasGlobal, canAccess: () => hasGlobal };
     },
     useIsAuthenticated: () => ({ loading: false, isAuthenticated: true }),
-    useProcedureAccess: (procedure: ProcedureLike) => ({
+    useProcedureAccess: (procedure: ProcedureLike, input?: unknown) => ({
       loading: false,
-      allowed: procedureAllowed(procedure),
+      allowed: procedureAllowed(procedure, input),
     }),
   };
 
@@ -150,6 +196,15 @@ export function createGateHarness(): GateHarness {
     error: null,
     refetch: async () => ({}),
   });
+
+  const gatedRead = (key: string, allowed: boolean): GatedRead<unknown> => {
+    if (!allowed) return staticRead({ state: "denied" });
+    if (!(key in queryData)) return staticRead({ state: "loading" });
+    const value = queryData[key];
+    return isErrorValue(value)
+      ? staticRead({ state: "error", error: value })
+      : staticRead({ state: "ready", data: value });
+  };
 
   const createClient = ({
     pluginId,
@@ -175,12 +230,9 @@ export function createGateHarness(): GateHarness {
         },
       });
       client[procedure] = {
-        useQuery: () => queryResult(key),
-        useGatedQuery: () => ({
-          ...queryResult(key),
-          allowed: procedureAllowed(proc),
-          accessLoading: false,
-        }),
+        procedure: proc,
+        useAccessFactQuery: () => queryResult(key),
+        useGatedQuery: () => gatedRead(key, procedureAllowed(proc)),
         useMutation: mutation,
         useGatedMutation: () => ({
           ...mutation(),

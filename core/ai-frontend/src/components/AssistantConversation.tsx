@@ -16,6 +16,7 @@ import {
   DialogTitle,
   DialogDescription,
   LoadingSpinner,
+  QueryErrorState,
   EmptyState,
   MarkdownBlock,
   useConfirm,
@@ -31,7 +32,11 @@ import {
 } from "@checkstack/ui";
 import { useNavigate } from "react-router";
 import { inAppQueryLink } from "../in-app-link";
-import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  useQueryClient,
+} from "@checkstack/frontend-api";
 import {
   AiApi,
   pluginMetadata,
@@ -364,9 +369,12 @@ export function AssistantConversation({
     clearError,
   } = useChatTurn();
 
+  // The chat body renders the integrations read's loading / error / denied
+  // states before "No AI integration configured"; this feeds the pickers.
+  const integrationsData = readyData(integrationsQuery);
   const integrations = useMemo(
-    () => integrationsQuery.data?.integrations ?? [],
-    [integrationsQuery.data],
+    () => integrationsData?.integrations ?? [],
+    [integrationsData],
   );
   const selectedIntegration = useMemo(
     () => integrations.find((i) => i.connectionId === connectionId),
@@ -375,10 +383,8 @@ export function AssistantConversation({
 
   // Skills available for chat (builtin + global user skills), for the picker.
   const skillsQuery = ai.listSkills.useGatedQuery({ target: "chat" });
-  const chatSkills = useMemo(
-    () => skillsQuery.data?.skills ?? [],
-    [skillsQuery.data],
-  );
+  const skillsData = readyData(skillsQuery);
+  const chatSkills = useMemo(() => skillsData?.skills ?? [], [skillsData]);
   const [skillId, setSkillId] = useState<string | undefined>();
   const [skillBrowserOpen, setSkillBrowserOpen] = useState(false);
   const activeSkill = useMemo(
@@ -401,9 +407,11 @@ export function AssistantConversation({
   const [loadId, setLoadId] = useState<string | undefined>(
     initialConversationId,
   );
-  const loadedConversation = ai.getConversation.useQuery(
-    { id: loadId ?? "" },
-    { enabled: Boolean(loadId), gcTime: 0 },
+  const loadedConversation = readyData(
+    ai.getConversation.useGatedQuery(
+      { id: loadId ?? "" },
+      { enabled: Boolean(loadId), gcTime: 0 },
+    ),
   );
 
   // Default the picker to the first integration + its defaultModel.
@@ -430,10 +438,27 @@ export function AssistantConversation({
     });
   }, [messages, isLowPower]);
 
+  const conversationsData = readyData(conversationsQuery);
   const conversations = useMemo(
-    () => conversationsQuery.data?.conversations ?? [],
-    [conversationsQuery.data],
+    () => conversationsData?.conversations ?? [],
+    [conversationsData],
   );
+  // The chat list is history, not a verdict; a failed load says so instead of
+  // looking like "no chats yet".
+  const conversationsError =
+    conversationsQuery.state === "error" ? (
+      <p className="px-2 py-1 text-xs text-muted-foreground">
+        Your chats could not be loaded.{" "}
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto px-0 text-xs"
+          onClick={() => void conversationsQuery.refetch()}
+        >
+          Retry
+        </Button>
+      </p>
+    ) : null;
 
   const startNewConversation = async () => {
     clearError();
@@ -492,8 +517,8 @@ export function AssistantConversation({
   // background refetch and wipe the just-streamed turn's confirm cards and
   // tool-step parts (those live only in client state).
   useInitOnceForKey(
-    loadedConversation.data,
-    loadedConversation.data?.conversation.id,
+    loadedConversation,
+    loadedConversation?.conversation.id,
     (result) => {
       setConversationId(result.conversation.id);
       if (result.conversation.model) setModel(result.conversation.model);
@@ -695,8 +720,20 @@ export function AssistantConversation({
     <>
       {settingsRow}
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
-        {integrationsQuery.isLoading ? (
+        {integrationsQuery.state === "loading" ? (
           <LoadingSpinner />
+        ) : integrationsQuery.state === "error" ? (
+          <QueryErrorState
+            error={integrationsQuery.error}
+            onRetry={() => void integrationsQuery.refetch()}
+            resource="AI integrations"
+          />
+        ) : integrationsQuery.state === "denied" ? (
+          <EmptyState
+            icon={<Sparkles className="h-8 w-8" />}
+            title="The assistant is not available to you"
+            description="Ask an administrator for access to the assistant."
+          />
         ) : integrations.length === 0 ? (
           <EmptyState
             icon={<Sparkles className="h-8 w-8" />}
@@ -902,6 +939,11 @@ export function AssistantConversation({
             Times you mention are read in your timezone ({browserTimeZone}).
           </p>
         ) : null}
+        {skillsQuery.state === "error" ? (
+          <p className="text-xs text-muted-foreground">
+            Skills could not be loaded.
+          </p>
+        ) : null}
       </div>
     </>
   );
@@ -963,6 +1005,7 @@ export function AssistantConversation({
       {compact ? (
         <div className="flex min-h-0 flex-1 flex-col bg-surface">
           {conversationHeader}
+          {conversationsError}
           {chat}
         </div>
       ) : (
@@ -980,6 +1023,7 @@ export function AssistantConversation({
                 <Plus className="mr-2 h-4 w-4" />
                 New chat
               </Button>
+              {conversationsError}
               {conversations.map((c) => {
                 const active = c.id === conversationId;
                 return (

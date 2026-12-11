@@ -15,11 +15,13 @@ import { openIncidentBadgeLabel } from "../pages/incidentsIndex.logic";
 export const IncidentsNavBadge: React.FC<IaBadgeContext> = ({ mode }) => {
   const client = usePluginClient(IncidentApi);
   // One row is enough: the badge only reads the server's open count.
-  const { data } = client.listIncidents.useQuery({
+  const read = client.listIncidents.useGatedQuery({
     includeResolved: false,
     limit: 1,
   });
-  const open = data?.total ?? 0;
+  // A count badge: absent unless the read is ready (a failed read shows no
+  // count, never "0 open").
+  const open = read.state === "ready" ? read.data.total : 0;
   if (open === 0) return <></>;
   const label = openIncidentBadgeLabel({ count: open });
   // The shared sidebar badge: an open incident is a "down" signal.

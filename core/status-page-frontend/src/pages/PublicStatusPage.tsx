@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import {
   EmptyState,
+  QueryErrorState,
   LoadingSpinner,
   Input,
   Button,
@@ -15,7 +16,7 @@ import {
   statusKindStyles,
 } from "@checkstack/ui";
 import { FileQuestion, Inbox, Mail, CheckCircle2 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
   SUBSCRIPTION_CATEGORIES,
@@ -360,11 +361,14 @@ export const PublicStatusPageView: React.FC<{
   const client = usePluginClient(StatusPageApi);
   const renderers = useStatusWidgetRenderers();
   const loadRendererRemotes = useLoadRendererRemotes();
-  const { data, isLoading, dataUpdatedAt } =
-    client.getPublishedStatusPage.useGatedQuery(
-      { slug },
-      { refetchInterval: PUBLIC_REFRESH_INTERVAL_MS },
-    );
+  // Public: anonymous visitors hold the published-page rule by default, so the
+  // gate admits them (an admin revoking it switches public pages off).
+  const read = client.getPublishedStatusPage.useGatedQuery(
+    { slug },
+    { refetchInterval: PUBLIC_REFRESH_INTERVAL_MS },
+  );
+  const data = readyData(read) ?? undefined;
+  const dataUpdatedAt = read.state === "ready" ? read.dataUpdatedAt : 0;
 
   // Resolve `#` mentions across everything this page renders, in one batched
   // request. Scoped to THIS page: a reference resolves only when the page also
@@ -394,10 +398,23 @@ export const PublicStatusPageView: React.FC<{
     };
   }, [data?.title]);
 
-  if (isLoading) {
+  if (read.state === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <LoadingSpinner />
+      </div>
+    );
+  }
+
+  // A page that could not be loaded is never "not found" (nor an all-clear).
+  if (read.state === "error") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <QueryErrorState
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          resource="this status page"
+        />
       </div>
     );
   }

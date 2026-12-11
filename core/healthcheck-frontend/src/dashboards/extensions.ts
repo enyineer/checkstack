@@ -1,6 +1,9 @@
 import { Activity, HeartPulse } from "lucide-react";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
+import { CatalogApi } from "@checkstack/catalog-common";
+import { TriageApi } from "@checkstack/triage-common";
 import {
+  HealthCheckApi,
   healthMetricsDataSourceSpec,
   healthStatusDataSourceSpec,
 } from "@checkstack/healthcheck-common";
@@ -23,6 +26,11 @@ export const healthMetricsDataSource =
     defaultQuery: () => ({ configurationId: "", metric: "latencyAvg" }),
     describeQuery: (query) => describeMetricsQuery({ query }),
     useQueryData: useHealthMetricsData,
+    optionalReads: [
+      HealthCheckApi.contract.getAggregatedHistory,
+      HealthCheckApi.contract.getSystemHealthOverview,
+      CatalogApi.contract.listSystemEnvironments,
+    ],
     loadEditor: () =>
       import("./HealthMetricsQueryEditor").then((m) => ({
         default: m.HealthMetricsQueryEditor,
@@ -37,6 +45,10 @@ export const healthStatusDataSource =
     defaultQuery: () => ({ includeSystemRow: true }),
     describeQuery: (query) => describeStatusQuery({ query }),
     useQueryData: useHealthStatusData,
+    optionalReads: [
+      HealthCheckApi.contract.getSystemHealthStatus,
+      TriageApi.contract.getIssues,
+    ],
     loadEditor: () =>
       import("./HealthStatusQueryEditor").then((m) => ({
         default: m.HealthStatusQueryEditor,

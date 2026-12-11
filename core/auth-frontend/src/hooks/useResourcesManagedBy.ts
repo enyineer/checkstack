@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  readyData,
   useApi,
   usePluginClient,
   accessApiRef,
@@ -65,10 +66,13 @@ export function useResourcesManagedBy({
     [resourceIds],
   );
 
-  const { data, isLoading } = authClient.listObjectRelationsBulk.useQuery(
+  const read = authClient.listObjectRelationsBulk.useGatedQuery(
     { objectType: resourceType, objectIds: ids },
     { enabled: canReadTeams && ids.length > 0 },
   );
+  // Ownership only decorates rows: without it (loading, failed, denied) a row
+  // shows no owner badge, never a claim that nobody owns it.
+  const data = readyData(read);
 
   const byId = useMemo(() => {
     const map = new Map<string, ResourceOwnership>();
@@ -103,7 +107,7 @@ export function useResourcesManagedBy({
   }, [data]);
 
   return {
-    loading: isLoading,
+    loading: read.state === "loading",
     canReadTeams,
     getOwnership: (id: string) => byId.get(id),
   };

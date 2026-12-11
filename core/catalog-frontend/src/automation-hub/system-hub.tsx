@@ -62,6 +62,8 @@ export const automationSystemHubExtensions = [
     tabId: SystemTabIds.automations,
     order: 10,
     title: "Automation records",
+    // The body's type labels/schemas fall back to the raw type id.
+    optionalReads: [automationContract.listArtifactTypes],
     source: {
       api: AutomationApi,
       procedure: "listArtifacts",

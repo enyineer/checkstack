@@ -2,6 +2,7 @@ import { useAllIncidents } from "../use-all-incidents";
 import { useEffect } from "react";
 import {
   filterMentionCandidates,
+  readyData,
   setMentionResolve,
   setMentionSearch,
   usePluginClient,
@@ -40,7 +41,9 @@ export const IncidentMentionRegistrar = () => {
   // and excluding them made those references impossible to author even though
   // they render perfectly well. `filterMentionCandidates` sorts them behind
   // everything still open so they cannot crowd out live incidents.
-  const { data } = useAllIncidents({ filters: { includeResolved: true } });
+  const read = useAllIncidents({ filters: { includeResolved: true } });
+  // Picker options have a neutral fallback (no suggestions), not an empty state.
+  const data = readyData(read);
 
   useEffect(() => {
     const candidates = (data?.items ?? []).map((incident) => ({

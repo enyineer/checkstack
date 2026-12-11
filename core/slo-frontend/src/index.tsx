@@ -58,6 +58,7 @@ export default createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "landing.breaching-count",
       component: SloLandingStat,
+      reads: [sloContract.listObjectives],
       metadata: { routeIds: [sloRoutes.routes.overview.id] },
     }),
     // System dashboard data source (dashboards plugin slot).
@@ -65,6 +66,11 @@ export default createFrontendPlugin({
     ext.slot(SystemStateBadgesSlot, {
       id: "system-state-badge",
       component: SystemSloBadge,
+      // Reads its own objectives off the catalog browse bulk read when present.
+      optionalReads: [
+        sloContract.getObjectivesForSystem,
+        sloContract.getBulkObjectivesForSystems,
+      ],
     }),
     // Bulk-fills the catalog browse tree with SLO objectives keyed on the whole
     // visible systemIds set, so the per-row SystemSloBadges read from context
@@ -72,6 +78,8 @@ export default createFrontendPlugin({
     ext.slot(CatalogBrowseDataBoundarySlot, {
       id: "catalog.browse-slo-data",
       component: CatalogBrowseSloDataFiller,
+      // Wraps the browse tree: it must render its children for everyone.
+      optionalReads: [sloContract.getBulkObjectivesForSystems],
     }),
     // System hub: SLOs tab, Overview card and "Add SLO".
     ...sloSystemHubExtensions,

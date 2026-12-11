@@ -1,4 +1,4 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   QueuePluginDto,
   QueueApi,
@@ -35,7 +35,8 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   // Fetch plugins and configuration. `gcTime: 0` is load-bearing: the form
   // is seeded from this query exactly once via `useEditorForm` below,
   // so a stale-while-revalidate cache hit can never race the one-shot init.
-  const { data: pluginsList } = queueClient.getPlugins.useGatedQuery();
+  // `readyData`: the plugin picker's options only.
+  const pluginsList = readyData(queueClient.getPlugins.useGatedQuery());
   const editor = useEditorForm({
     useLoader: (options) =>
       queueClient.getConfiguration.useGatedQuery(undefined, options),

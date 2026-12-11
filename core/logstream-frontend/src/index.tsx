@@ -5,7 +5,11 @@ import {
   IaLandingStatSlot,
   OptionsResolverSlot,
 } from "@checkstack/frontend-api";
-import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
+import {
+  TraceCorrelationsSlot,
+  tracestreamContract,
+} from "@checkstack/tracestream-common";
+import { catalogContract } from "@checkstack/catalog-common";
 import { logstreamSystemHubExtensions } from "./system-hub";
 import {
   logstreamRoutes,
@@ -44,6 +48,7 @@ export default createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "signals-landing-stat",
       metadata: { routeIds: ["telemetry.signals"] },
+      reads: [logstreamContract.listStreams],
       load: () =>
         import("./components/signals/LogStreamsLandingStat").then((m) => ({
           default: m.LogStreamsLandingStat,
@@ -59,6 +64,21 @@ export default createFrontendPlugin({
         useTabCount: useLogsTabCount,
         gate: { procedure: logstreamContract.searchEventsAcrossStreams },
       },
+      reads: [logstreamContract.searchEventsAcrossStreams],
+      // The volume chart, top patterns, filter options, the tab count and the
+      // selected pattern's linked panel and alert dialog: each handles its own
+      // denied / failed state.
+      optionalReads: [
+        logstreamContract.getSeverityBucketsAcrossStreams,
+        logstreamContract.listPatternsAcrossStreams,
+        logstreamContract.countLogsAcrossStreams,
+        logstreamContract.listStreams,
+        logstreamContract.listSystemLinks,
+        logstreamContract.listPatternAlerts,
+        logstreamContract.findEventsByTraceId,
+        tracestreamContract.findTraceById,
+        catalogContract.listSystems,
+      ],
       load: () =>
         import("./components/signals/LogsSignalsTab").then((m) => ({
           default: m.LogsSignalsTab,
@@ -77,6 +97,7 @@ export default createFrontendPlugin({
     // trace has no correlated logs.
     ext.slot(TraceCorrelationsSlot, {
       id: "trace-correlations",
+      reads: [logstreamContract.findEventsByTraceId],
       component: ({ traceId, startTs, endTs }) => (
         <CorrelatedLogs traceId={traceId} startTs={startTs} endTs={endTs} />
       ),

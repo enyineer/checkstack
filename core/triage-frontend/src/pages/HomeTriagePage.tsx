@@ -4,8 +4,7 @@ import { IaNodes, iaNodeLanding } from "@checkstack/common";
 import {
   ExtensionSlot,
   HomeTopSlot,
-  accessApiRef,
-  useApi,
+  readyData,
   useGlobalScope,
   useKioskMode,
   usePluginClient,
@@ -14,7 +13,6 @@ import { useAccessRules } from "@checkstack/auth-frontend";
 import { HomeOpenProblems } from "../components/HomeOpenProblems";
 import {
   TriageApi,
-  triageContract,
   type GetIssuesOutput,
   type TriageScope,
   type TriageSummaryContext,
@@ -135,8 +133,6 @@ export const HomeTriagePage: React.FC = () => {
  * inline into its issues and actions. Live via `TRIAGE_ISSUES_CHANGED`.
  */
 const HomeTriageQueue: React.FC = () => {
-  const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(triageContract.getIssues);
   const { accessRules } = useAccessRules();
   const globalScope = useGlobalScope();
   const { requested, isLoading: scopeLoading, setScope } = useHomeScope();
@@ -144,7 +140,9 @@ const HomeTriageQueue: React.FC = () => {
   const now = useNow({ intervalMs: 30_000 });
 
   const client = usePluginClient(TriageApi);
-  const issuesQuery = client.getIssues.useQuery(
+  // Gated on `triage.getIssues` itself: the issues rule, or a team grant on a
+  // system.
+  const issuesQuery = client.getIssues.useGatedQuery(
     {
       scope: requested,
       environmentId: globalScope.environmentId,
@@ -152,13 +150,15 @@ const HomeTriageQueue: React.FC = () => {
     },
     {
       // Wait for the saved scope: no request in a scope that may change.
-      enabled: allowed && !scopeLoading,
+      enabled: !scopeLoading,
       refetchInterval: SAFETY_REFETCH_MS,
       // Keep the previous answer on screen while a scope switch loads.
       placeholderData: (previous) => previous,
     },
   );
-  const data = issuesQuery.data;
+  // Header controls (scope switch, summary) follow the last answer; the body
+  // below handles every state of the read explicitly.
+  const data = readyData(issuesQuery);
 
   const shownScope: TriageScope | undefined = data?.scope ?? requested;
   const options = useMemo(
@@ -201,7 +201,7 @@ const HomeTriageQueue: React.FC = () => {
   // Same gate as `triage.getIssues`: the issues rule, or a team grant on a
   // system. A caller with neither gets no section at all (Home then shows
   // `HomeOpenProblemsSection` instead), never an access-denied panel.
-  if (!accessLoading && !allowed) return null;
+  if (issuesQuery.state === "denied") return null;
 
   return (
     <PageLayout
@@ -214,34 +214,33 @@ const HomeTriageQueue: React.FC = () => {
           : undefined
       }
       actions={actions}
-      loading={accessLoading}
-      allowed={allowed}
+      loading={issuesQuery.accessLoading}
       maxWidth="5xl"
     >
       {/* Home's top cards (welcome tour, queue lag, ...) sit right under
           this page title: the section declares `pageTitle`. */}
       <ExtensionSlot slot={HomeTopSlot} />
-      {issuesQuery.isError && !data ? (
+      {issuesQuery.state === "error" ? (
         <QueryErrorState
           error={issuesQuery.error}
           onRetry={() => void issuesQuery.refetch()}
           resource="open problems"
         />
-      ) : data ? (
+      ) : issuesQuery.state === "ready" ? (
         <div className="space-y-3.5">
           <MyTasksPanel
             now={now}
             scope={shownScope}
             environmentId={globalScope.environmentId}
           />
-          <CoverageNote data={data} />
-          {data.groups.length === 0 ? (
-            <AllHealthy data={data} onShowAll={() => setScope("all")} />
+          <CoverageNote data={issuesQuery.data} />
+          {issuesQuery.data.groups.length === 0 ? (
+            <AllHealthy data={issuesQuery.data} onShowAll={() => setScope("all")} />
           ) : (
             <>
               {summaryContext && (
                 <TriageQueue
-                  data={data}
+                  data={issuesQuery.data}
                   grantedRules={accessRules}
                   now={now}
                   systemsHref={SYSTEMS_HREF}
@@ -265,12 +264,12 @@ const HomeTriageQueue: React.FC = () => {
             </>
           )}
           <HomeOpenProblems environmentId={globalScope.environmentId} />
-          {(data.snoozed > 0 || showSnoozed) && (
+          {(issuesQuery.data.snoozed > 0 || showSnoozed) && (
             <p className="text-sm text-muted-foreground">
               {showSnoozed
                 ? "Showing the systems you snoozed."
-                : `${data.snoozed} snoozed ${
-                    data.snoozed === 1 ? "system is" : "systems are"
+                : `${issuesQuery.data.snoozed} snoozed ${
+                    issuesQuery.data.snoozed === 1 ? "system is" : "systems are"
                   } hidden.`}{" "}
               <Button
                 variant="link"

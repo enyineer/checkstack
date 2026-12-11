@@ -4,6 +4,7 @@ import { CalendarClock, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
 import {
   accessApiRef,
   useApi,
+  readyData,
   useBreadcrumbLabel,
   usePluginClient,
   wrapInSuspense,
@@ -88,9 +89,10 @@ const DetailContent: React.FC = () => {
   const usageQuery = client.getSecretUsage.useGatedQuery({ secretNames: [name] });
   const backendQuery = client.getBackendConfig.useGatedQuery();
 
+  const secrets = readyData(secretsQuery);
   const secret: SecretListItem | undefined = React.useMemo(
-    () => secretsQuery.data?.find((s) => s.name === name),
-    [secretsQuery.data, name],
+    () => secrets?.find((s) => s.name === name),
+    [secrets, name],
   );
   const names = React.useMemo(() => [name], [name]);
   const { canAccess } = accessApi.useResourceAccess({
@@ -140,19 +142,36 @@ const DetailContent: React.FC = () => {
     },
   });
 
+  // Usage feeds the delete / rotate dialogs' counts (a neutral fallback); the
+  // "Used by" card below handles every state of the read itself.
+  const usage = readyData(usageQuery);
   const grouped = React.useMemo(
-    () => groupUsageBySecret({ usage: usageQuery.data }),
-    [usageQuery.data],
+    () => groupUsageBySecret({ usage }),
+    [usage],
   );
   const entry = usageFor({ grouped, name });
-  const inaccessibleSources = usageQuery.data?.inaccessibleSources ?? [];
+  const inaccessibleSources = usage?.inaccessibleSources ?? [];
   const groups = groupReferencesByKind({ references: entry.references });
   const hidden = hiddenUsageLabel({ hidden: entry.hidden });
-  const writable = backendQuery.data?.writable ?? true;
+  // The backend config only labels the storage and picks the write actions
+  // (a neutral fallback: the server refuses a write it cannot store).
+  const backendConfig = readyData(backendQuery);
+  const writable = backendConfig?.writable ?? true;
   const manageable = canAccess(name);
-  const loading = secretsQuery.isLoading;
+  const loading = secretsQuery.state === "loading";
 
-  if (secretsQuery.isError) {
+  if (secretsQuery.state === "denied") {
+    return (
+      <PageLayout title={name}>
+        <EmptyState
+          title="You cannot see secrets"
+          description="Ask an administrator for access to secrets."
+        />
+      </PageLayout>
+    );
+  }
+
+  if (secretsQuery.state === "error") {
     return (
       <PageLayout title={name}>
         <QueryErrorState
@@ -164,7 +183,7 @@ const DetailContent: React.FC = () => {
     );
   }
 
-  if (!loading && !secret) {
+  if (secretsQuery.state === "ready" && !secret) {
     return (
       <PageLayout title={name}>
         <EmptyState
@@ -242,7 +261,13 @@ const DetailContent: React.FC = () => {
             <CardContent>
               <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Fact label="Storage backend">
-                  {backendLabel({ config: backendQuery.data, backendId: secret.backend })}
+                  {backendQuery.state === "error" ? (
+                    <span className="text-muted-foreground">
+                      {secret.backend} (storage details could not be loaded)
+                    </span>
+                  ) : (
+                    backendLabel({ config: backendConfig, backendId: secret.backend })
+                  )}
                 </Fact>
                 <Fact label="Value">
                   {secret.hasValue ? "Stored (never shown)" : "No value stored"}
@@ -287,9 +312,20 @@ const DetailContent: React.FC = () => {
               <CardTitle>Used by</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {usageQuery.isLoading ? (
-                <Skeleton variant="card" />
-              ) : (
+              {usageQuery.state === "error" ? (
+                // Never "Nothing references this secret" for a failed read:
+                // deleting a secret in use breaks what uses it.
+                <QueryErrorState
+                  error={usageQuery.error}
+                  onRetry={() => void usageQuery.refetch()}
+                  resource="secret usage"
+                />
+              ) : usageQuery.state === "denied" ? (
+                <p className="text-sm text-muted-foreground">
+                  You cannot see where this secret is used, so it may still be
+                  in use.
+                </p>
+              ) : usageQuery.state === "ready" ? (
                 <>
                   {groups.map((group) => (
                     <section
@@ -333,6 +369,8 @@ const DetailContent: React.FC = () => {
                     </p>
                   )}
                 </>
+              ) : (
+                <Skeleton variant="card" />
               )}
             </CardContent>
           </Card>

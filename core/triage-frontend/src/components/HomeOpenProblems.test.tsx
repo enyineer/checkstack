@@ -2,6 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   cleanup,
+  type Persona,
   guestPersona,
   mockApi,
   renderPlugin,
@@ -15,8 +16,10 @@ import {
   HomeTopSlot,
   createFrontendPlugin,
   createSlotExtension,
+  filterReadableExtensions,
   pluginRegistry,
 } from "@checkstack/frontend-api";
+import { triagePlugin } from "../index";
 import { HOME_PROBLEMS_LIMIT, HomeOpenProblems, HomeOpenProblemsSection } from "./HomeOpenProblems";
 
 const opened = new Date("2026-01-01T10:00:00Z");
@@ -130,8 +133,9 @@ describe("Home open problems section (no triage rule)", () => {
   });
 
   // A guest cannot read problems at all (listProblems is signed-in only): the
-  // list showed "No open problems" to them, a false all-clear.
-  it("shows a guest the Home title but no problems list", async () => {
+  // list showed "No open problems" to them, a false all-clear. The section
+  // does not show up at all (Home's shell renders the title for them).
+  it("does not show up for a guest, and never calls the list", async () => {
     let calls = 0;
     const view = await renderPlugin({
       ui: <HomeOpenProblemsSection />,
@@ -145,13 +149,27 @@ describe("Home open problems section (no triage rule)", () => {
         }),
       ],
     });
-    expect((await view.findAllByRole("heading", { level: 1 })).map((h) => h.textContent)).toEqual([
-      "Home",
-    ]);
     await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(view.queryByRole("heading", { level: 1 })).toBeNull();
     expect(view.queryByRole("heading", { name: "Open problems" })).toBeNull();
     expect(view.queryByText(/No open problems/)).toBeNull();
     expect(calls).toBe(0);
+  });
+
+  it("declares the problems read, so Home drops the section for a guest", () => {
+    const extensions = (triagePlugin.extensions ?? []).filter((extension) =>
+      ["triage.home-open-problems", "triage.home-section"].includes(extension.id),
+    );
+    const visible = (persona: Persona) =>
+      filterReadableExtensions({ extensions, principal: persona.principal }).map(
+        (extension) => extension.id,
+      );
+    expect(visible(guestPersona())).toEqual([]);
+    expect(visible(userPersona({ rules: [] }))).toEqual(["triage.home-open-problems"]);
+    expect(visible(userPersona({ rules: [triageAccess.issues.qualifiedId] }))).toEqual([
+      "triage.home-section",
+      "triage.home-open-problems",
+    ]);
   });
 
   it("never shows a failed read as an all-clear", async () => {

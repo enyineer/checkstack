@@ -1,6 +1,6 @@
 import React from "react";
 import { Bell, BellOff } from "lucide-react";
-import { Button } from "@checkstack/ui";
+import { Button, QueryErrorState, Skeleton } from "@checkstack/ui";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 
@@ -28,19 +28,23 @@ export const AnomalyFieldMuteList: React.FC<{
   // Notification mute is a per-user concern orthogonal to global suppression,
   // so the mute-management list must include suppressed rows — otherwise a
   // field that is both suppressed and muted would lose its unmute affordance.
-  const { data: anomalies = [] } = anomalyClient.getAnomalies.useGatedQuery(
+  const anomaliesRead = anomalyClient.getAnomalies.useGatedQuery(
     { systemId, limit: 50, suppression: "all" },
     { staleTime: 30_000 },
   );
+  const anomalies =
+    anomaliesRead.state === "ready" ? anomaliesRead.data : undefined;
 
-  const { data: mutes = [] } =
-    anomalyClient.listAnomalyNotificationMutes.useQuery(
-      { systemId },
-      { staleTime: 30_000 },
-    );
+  // The caller's own mutes (signed-in only). Denied (a guest) means "no mutes
+  // to show", not a failure; a FAILED read is surfaced below.
+  const mutesRead = anomalyClient.listAnomalyNotificationMutes.useGatedQuery(
+    { systemId },
+    { staleTime: 30_000 },
+  );
+  const mutes = mutesRead.state === "ready" ? mutesRead.data : undefined;
 
   const mutedFields = React.useMemo(
-    () => new Set(mutes.map((m) => m.fieldPath)),
+    () => new Set((mutes ?? []).map((m) => m.fieldPath)),
     [mutes],
   );
   const isSystemMuted = mutedFields.has("");
@@ -59,7 +63,7 @@ export const AnomalyFieldMuteList: React.FC<{
   // because the user should still see and be able to unmute them.
   const fieldPaths = React.useMemo(() => {
     const set = new Set<string>();
-    for (const a of anomalies) set.add(a.fieldPath);
+    for (const a of anomalies ?? []) set.add(a.fieldPath);
     for (const fp of mutedFields) if (fp !== "") set.add(fp);
     return [...set].toSorted();
   }, [anomalies, mutedFields]);
@@ -71,6 +75,30 @@ export const AnomalyFieldMuteList: React.FC<{
       muteMutation.mutate({ systemId, fieldPath });
     }
   };
+
+  // A failed read must never fall through to "No tracked fields yet".
+  if (anomaliesRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={anomaliesRead.error}
+        resource="anomaly fields"
+        onRetry={() => void anomaliesRead.refetch()}
+      />
+    );
+  }
+  if (mutesRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={mutesRead.error}
+        resource="notification mutes"
+        onRetry={() => void mutesRead.refetch()}
+      />
+    );
+  }
+  if (anomaliesRead.state === "denied") return <></>;
+  if (anomaliesRead.state !== "ready" || mutesRead.state === "loading") {
+    return <Skeleton variant="text" />;
+  }
 
   return (
     <div className="space-y-3">

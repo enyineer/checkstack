@@ -19,7 +19,7 @@ import {
   StatusBadge,
   formatDateTime,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   NotificationApi,
   deliveryAttemptToKind,
@@ -90,15 +90,17 @@ export const DeliveryAttemptsSection = () => {
     setPage(0);
   };
 
-  const { data: strategies = [] } =
-    notificationClient.getDeliveryStrategies.useGatedQuery({});
+  // Channel names and the filter's options: without them the raw ids show.
+  const strategiesData = readyData(notificationClient.getDeliveryStrategies.useGatedQuery({}));
+  const strategies = useMemo(() => strategiesData ?? [], [strategiesData]);
 
   const query = useMemo(
     () => buildAttemptsQuery({ filters, page, now: anchor }),
     [filters, page, anchor],
   );
-  const { data, isLoading, isError, error, refetch } =
-    notificationClient.getDeliveryAttempts.useGatedQuery(query);
+  const attemptsRead = notificationClient.getDeliveryAttempts.useGatedQuery(query);
+  // Summary and table only render below for a READY read.
+  const data = readyData(attemptsRead);
 
   const attempts = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -249,24 +251,25 @@ export const DeliveryAttemptsSection = () => {
         )}
       </div>
 
-      {isLoading ? (
+      {attemptsRead.state === "denied" || attemptsRead.state === "idle" ? null : attemptsRead.state ===
+        "loading" ? (
         <Card className="p-8">
           <div className="flex justify-center">
             <LoadingSpinner size="md" />
           </div>
         </Card>
-      ) : isError ? (
+      ) : attemptsRead.state === "error" ? (
         <Alert variant="error">
           <div className="flex items-center justify-between gap-4">
             <span>
               Failed to load delivery attempts:{" "}
-              {extractErrorMessage(error, "Unknown error")}
+              {extractErrorMessage(attemptsRead.error, "Unknown error")}
             </span>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                void refetch();
+                void attemptsRead.refetch();
               }}
             >
               Retry

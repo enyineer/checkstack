@@ -48,7 +48,7 @@ import { BUILTIN_FIELD_KINDS, PUBLIC_GATE, resolveRoute } from "@checkstack/comm
 import { ResourceField } from "./components/ResourceField";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
-import { authTourContribution } from "@checkstack/auth-common";
+import { authContract, authTourContribution } from "@checkstack/auth-common";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -158,7 +158,10 @@ export { describeMissingAccess } from "./lib/missing-access.logic";
 export type { MissingAccessAction } from "./lib/missing-access.logic";
 
 // Re-export TeamOwnershipPicker for create forms (choose the owning team).
-export { TeamOwnershipPicker } from "./components/TeamOwnershipPicker";
+export {
+  TeamOwnershipPicker,
+  teamOwnershipPickerReads,
+} from "./components/TeamOwnershipPicker";
 export type { TeamOwnershipPickerProps } from "./components/TeamOwnershipPicker";
 
 // Maps a failed-create error to an inline message for the ownership picker.
@@ -177,7 +180,10 @@ export type {
 } from "./components/ExplainAccessLink";
 
 // Read-only "who can change this" indicator for resource detail pages.
-export { ResourceManagedBy } from "./components/ResourceManagedBy";
+export {
+  ResourceManagedBy,
+  resourceManagedByReads,
+} from "./components/ResourceManagedBy";
 export type { ResourceManagedByProps } from "./components/ResourceManagedBy";
 
 // Reusable per-row "Scope to team" quick action for any team-scoped resource
@@ -230,6 +236,7 @@ export {
   ScopedResourcePicker,
   usePickResourcesSource,
   useResourceNames,
+  resourceNamesReads,
 } from "./components/ScopedResourcePicker";
 export type {
   ScopedResourcePickerProps,
@@ -367,6 +374,9 @@ export const authPlugin = createFrontendPlugin({
       id: "topbar.account",
       metadata: { position: "account" },
       component: LoginNavbarAction,
+      // Signed-out visitors get the Sign in button; the profile only tells
+      // whether "Change password" is offered.
+      optionalReads: [authContract.getCurrentUserProfile],
     }),
     // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
     ext.slot(UserMenuItemsSlot, {
@@ -383,6 +393,7 @@ export const authPlugin = createFrontendPlugin({
     ext.headless({
       id: "onboarding-guard",
       component: OnboardingCheck,
+      optionalReads: [authContract.getOnboardingStatus],
     }),
   ],
 });

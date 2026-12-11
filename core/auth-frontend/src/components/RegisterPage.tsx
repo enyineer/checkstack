@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router";
 import { AlertCircle } from "lucide-react";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "../api";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
@@ -37,7 +37,11 @@ export const RegisterPage = () => {
 
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
-  const { strategies, loading: strategiesLoading } = useEnabledStrategies();
+  const {
+    strategies,
+    loading: strategiesLoading,
+    error: strategiesError,
+  } = useEnabledStrategies();
   const authBetterClient = getAuthClientLazy();
   const toast = useToast();
   const { isLowPower } = usePerformance();
@@ -50,8 +54,10 @@ export const RegisterPage = () => {
   }, [password]);
 
   // Query: Registration status
-  const { data: registrationData, isLoading: checkingRegistration } =
-    authClient.getRegistrationStatus.useQuery({});
+  // A failed read is reported below, never taken as "open" or "closed".
+  const registrationRead = authClient.getRegistrationStatus.useGatedQuery({});
+  const registrationData = readyData(registrationRead);
+  const checkingRegistration = registrationRead.state === "loading";
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
   const handleCredentialRegister = async (e: React.FormEvent) => {
@@ -162,6 +168,34 @@ export const RegisterPage = () => {
                   </Link>
                   . Otherwise, please contact your administrator for assistance.
                 </AlertDescription>
+              </AlertContent>
+            </Alert>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // The sign-in methods or the registration status could not be read: never
+  // claim none are enabled (or that registration is closed).
+  const loadError =
+    strategiesError ??
+    (registrationRead.state === "error" ? registrationRead.error : undefined);
+  if (loadError) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center">
+        <Card className="w-full max-w-md">
+          <CardHeader className="flex flex-col space-y-1 items-center">
+            <CardTitle as="h1">Sign up</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Alert variant="error">
+              <AlertIcon>
+                <AlertCircle className="h-4 w-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Registration could not be loaded</AlertTitle>
+                <AlertDescription>{loadError.message}</AlertDescription>
               </AlertContent>
             </Alert>
           </CardContent>

@@ -4,6 +4,7 @@ import {
   TopBarActionsSlot,
 } from "@checkstack/frontend-api";
 import {
+  NotificationApi,
   notificationRoutes,
   notificationRoutingSettingsPage,
   notificationsSettingsPage,
@@ -91,6 +92,9 @@ export const notificationPlugin = createFrontendPlugin({
       id: "topbar.bell",
       metadata: { position: "notifications" },
       component: NotificationBell,
+      // The bell is the unread count; its popover list degrades to an error.
+      reads: [NotificationApi.contract.getUnreadCount],
+      optionalReads: [NotificationApi.contract.getNotificationThreads],
     }),
     // A team's channels and follows on its page (managers and admins only).
     ext.slot(TeamDetailSectionsSlot, {
@@ -99,6 +103,15 @@ export const notificationPlugin = createFrontendPlugin({
         import("./components/team/TeamChannelsSection").then((m) => ({
           default: m.TeamChannelsSection,
         })),
+      // The access verdict decides whether the section shows at all; the
+      // cards inside handle their own reads (error / denied / empty).
+      reads: [NotificationApi.contract.getTeamChannelAccess],
+      optionalReads: [
+        NotificationApi.contract.listTeamChannels,
+        NotificationApi.contract.listTeamFollows,
+        NotificationApi.contract.listTeamChannelStrategies,
+        NotificationApi.contract.searchTeamDestinations,
+      ],
     }),
   ],
 });

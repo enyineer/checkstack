@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   DurationInput,
   Input,
@@ -107,25 +107,16 @@ export function TracesTab({
     limit: PAGE_LIMIT,
   });
 
-  const {
-    data: firstPage,
-    isLoading,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = client.searchTraces.useQuery(searchInput, {
+  const search = client.searchTraces.useGatedQuery(searchInput, {
     placeholderData: (prev) => prev,
   });
+  const firstPage = readyData(search);
+  const isFetching = search.isFetching;
 
-  const { data: servicesData } = client.listServices.useQuery({ streamId });
-  const services = servicesData?.services ?? [];
-
-  const { data: operationsData } = client.listOperations.useQuery(
-    { streamId, serviceName: filters.serviceName ?? "" },
-    { enabled: filters.serviceName !== null },
-  );
-  const operations = operationsData?.operations ?? [];
+  const { services, operations } = useTraceFacetOptions({
+    streamId,
+    serviceName: filters.serviceName,
+  });
 
   // Reset accumulated older pages whenever the user-driven facets change.
   const facetKey = JSON.stringify({
@@ -332,7 +323,7 @@ export function TracesTab({
       </div>
 
       <QueryBoundary
-        query={{ data: firstPage, isLoading, isError, error, refetch }}
+        query={search}
         resource="traces"
         loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
@@ -387,6 +378,29 @@ export function TracesTab({
       </QueryBoundary>
     </div>
   );
+}
+
+/**
+ * The service / operation filter options. Picker options only (they never
+ * feed the results' empty state): an unloaded list offers no options.
+ */
+function useTraceFacetOptions({
+  streamId,
+  serviceName,
+}: {
+  streamId: string;
+  serviceName: string | null;
+}) {
+  const client = usePluginClient(TracestreamApi);
+  const servicesRead = client.listServices.useGatedQuery({ streamId });
+  const operationsRead = client.listOperations.useGatedQuery(
+    { streamId, serviceName: serviceName ?? "" },
+    { enabled: serviceName !== null },
+  );
+  return {
+    services: readyData(servicesRead)?.services ?? [],
+    operations: readyData(operationsRead)?.operations ?? [],
+  };
 }
 
 function TraceSummaryRow({

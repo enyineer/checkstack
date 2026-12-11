@@ -1,87 +1,95 @@
 import "@checkstack/test-utils-frontend/setup";
-import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { render } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes } from "react-router";
-import { createGateHarness } from "@checkstack/test-utils-frontend";
-import * as realFrontendApi from "@checkstack/frontend-api";
-import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
-import { statusPageAccess } from "@checkstack/status-page-common";
+import { afterEach, describe, expect, it } from "bun:test";
+import {
+  cleanup,
+  mockApi,
+  renderPlugin,
+  userPersona,
+} from "@checkstack/test-utils-frontend";
+import {
+  StatusPageApi,
+  statusPageAccess,
+  statusPageRoutes,
+  type StatusPage,
+} from "@checkstack/status-page-common";
+import statusPagePlugin from "../index";
 
-// Snapshot the real module before mocking so it can be restored.
-const realFrontendApiModule = { ...realFrontendApi };
-const harness = createGateHarness();
+afterEach(() => cleanup());
 
-mock.module("@checkstack/frontend-api", () => ({
-  ...realFrontendApiModule,
-  useApi: harness.useApi,
-  usePluginClient: harness.usePluginClient,
-  useSlotExtensions: () => [],
-}));
+const MANAGE_PAGE = statusPageAccess.page.manage.qualifiedId;
+const PUBLICATION = statusPageAccess.publication.qualifiedId;
 
-afterAll(() => {
-  mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
-});
-
-const { StatusPageBuilderPage } = await import("./StatusPageBuilderPage");
-
-const ruleId = (rule: { pluginId: string; id: string }) =>
-  `${rule.pluginId}.${rule.id}`;
-const MANAGE_PAGE = ruleId(statusPageAccess.page.manage);
-const PUBLICATION = ruleId(statusPageAccess.publication);
-
-const page = {
+const page: StatusPage = {
   id: "p1",
   title: "Acme status",
   slug: "acme",
   visibility: "public",
-  theme: {},
+  theme: { mode: "auto" },
   draftLayout: [],
+  publishedLayout: null,
   published: false,
+  publishedAt: null,
   customDomain: null,
   publishedEnvironmentIds: [],
   emailSubscriptionsEnabled: false,
   emailSubscribersHourlyQuota: 60,
   emailVerificationRequired: true,
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
 };
 
-function renderPage() {
-  // Sections below the builder fetch through react-query directly.
-  const queryClient = new QueryClient();
-  return render(
-    <QueryClientProvider client={queryClient}>
-    <ToastProvider>
-<ConfirmProvider>
-      <MemoryRouter initialEntries={["/status-pages/p1"]}>
-        <Routes>
-          <Route path="/status-pages/:id" element={<StatusPageBuilderPage />} />
-        </Routes>
-      </MemoryRouter>
-    </ConfirmProvider>
-</ToastProvider>
-    </QueryClientProvider>,
-  );
-}
+const failing = async (): Promise<never> => {
+  throw new Error("backend down");
+};
+
+const renderBuilder = ({
+  rules,
+  getStatusPage = async () => page,
+}: {
+  rules: string[];
+  getStatusPage?: () => Promise<StatusPage>;
+}) =>
+  renderPlugin({
+    plugin: statusPagePlugin,
+    route: statusPageRoutes.routes.builder,
+    routeParams: { id: "p1" },
+    as: userPersona({ rules }),
+    apis: [
+      mockApi(StatusPageApi, {
+        getStatusPage,
+        previewStatusPage: async () => ({
+          blocks: [],
+          generatedAt: "2026-12-01T00:00:00Z",
+        }),
+        listWidgetTypes: async () => ({ widgetTypes: [] }),
+      }),
+    ],
+  });
 
 describe("StatusPageBuilderPage: publish controls need the publication rule", () => {
-  beforeEach(() => {
-    harness.reset();
-    harness.setQueryData({
-      "statuspage.getStatusPage": page,
-      "statuspage.listWidgetTypes": { widgetTypes: [] },
+  it("lets a page editor save a draft but not publish", async () => {
+    const view = await renderBuilder({ rules: [MANAGE_PAGE] });
+    expect(
+      (await view.findAllByRole("button", { name: /save draft/i })).length,
+    ).toBeGreaterThan(0);
+    expect(view.queryAllByRole("button", { name: /^publish/i })).toHaveLength(0);
+  });
+
+  it("shows Publish to the holder of the publication rule", async () => {
+    const view = await renderBuilder({ rules: [MANAGE_PAGE, PUBLICATION] });
+    expect(
+      (await view.findAllByRole("button", { name: /^publish/i })).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe("StatusPageBuilderPage: a failed read is not a missing page", () => {
+  it("shows the error with a retry, never 'no longer exists'", async () => {
+    const view = await renderBuilder({
+      rules: [MANAGE_PAGE],
+      getStatusPage: failing,
     });
-  });
-
-  it("lets a page editor save a draft but not publish", () => {
-    harness.hold([MANAGE_PAGE]);
-    const { queryAllByRole } = renderPage();
-    expect(queryAllByRole("button", { name: /save draft/i }).length).toBeGreaterThan(0);
-    expect(queryAllByRole("button", { name: /^publish/i })).toHaveLength(0);
-  });
-
-  it("shows Publish to the holder of the publication rule", () => {
-    harness.hold([MANAGE_PAGE, PUBLICATION]);
-    const { queryAllByRole } = renderPage();
-    expect(queryAllByRole("button", { name: /^publish/i }).length).toBeGreaterThan(0);
+    expect(await view.findByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(view.queryByText(/no longer exists/)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import {
   toSignalsTabCount,
@@ -30,9 +30,10 @@ export function useLogsTabCount({
     }),
     [filters, environmentId, from, to],
   );
-  const { data } = client.countLogsAcrossStreams.useQuery(input, {
+  const read = client.countLogsAcrossStreams.useGatedQuery(input, {
     enabled,
     placeholderData: (previous) => previous,
   });
-  return toSignalsTabCount({ result: data });
+  // A badge count, not an empty state: an unread count shows no badge.
+  return toSignalsTabCount({ result: readyData(read) });
 }

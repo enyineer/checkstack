@@ -8,9 +8,11 @@ import {
 import { IaNodes, PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
+  triageContract,
   triageRoutes,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
+import { problemsContract } from "@checkstack/problems-common";
 import { triageTourContribution } from "@checkstack/triage-common";
 
 const ext = extensionScope(pluginMetadata);
@@ -58,6 +60,17 @@ export const triagePlugin = createFrontendPlugin({
   extensions: [
     ext.slot(HomeSectionSlot, {
       id: "home-section",
+      // The queue itself; a caller who may not read it gets no section (Home
+      // then shows `home-open-problems` instead).
+      reads: [triageContract.getIssues],
+      // The kiosk wall, the task strip, the saved scope and the embedded open
+      // problems each render nothing when the caller may not read them.
+      optionalReads: [
+        triageContract.getWall,
+        triageContract.getMyTasks,
+        triageContract.getHomePreferences,
+        problemsContract.listProblems,
+      ],
       metadata: {
         id: "triage",
         order: 0,
@@ -76,6 +89,9 @@ export const triagePlugin = createFrontendPlugin({
     // rule nor a team grant on a system): the queue embeds the same list.
     ext.slot(HomeSectionSlot, {
       id: "home-open-problems",
+      // Problems are signed-in only: a guest gets no section (the shell then
+      // renders Home's title and top cards), never a "No open problems".
+      reads: [problemsContract.listProblems],
       // Renders Home's title ("Home") and the top cards under it when the
       // queue is hidden; the two never render together.
       metadata: { id: "open-problems", order: 1, pageTitle: true },
@@ -87,6 +103,7 @@ export const triagePlugin = createFrontendPlugin({
     // Headless: moves this browser's old Home choices to the server once.
     ext.headless({
       id: "shell.home-preferences-sync",
+      reads: [triageContract.getHomePreferences],
       load: () =>
         import("./components/HomePreferencesSynchronizer").then((m) => ({
           default: m.HomePreferencesSynchronizer,
@@ -94,6 +111,8 @@ export const triagePlugin = createFrontendPlugin({
     }),
     ext.slot(IaBadgeSlot, {
       id: "ia-badge.home",
+      reads: [triageContract.getIssueCount],
+      optionalReads: [triageContract.getHomePreferences],
       metadata: { node: IaNodes.home },
       load: () =>
         import("./components/HomeIssueBadge").then((m) => ({
@@ -102,6 +121,8 @@ export const triagePlugin = createFrontendPlugin({
     }),
     ext.slot(AppStatusSlot, {
       id: "app-status.favicon",
+      reads: [triageContract.getIssueCount],
+      optionalReads: [triageContract.getHomePreferences],
       // Headless: the worst status on the user's Home drives the favicon.
       load: () =>
         import("./components/TriageFaviconStatusSource").then((m) => ({

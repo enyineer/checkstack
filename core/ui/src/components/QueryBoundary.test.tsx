@@ -1,72 +1,62 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it, mock } from "bun:test";
 import { fireEvent, render } from "@testing-library/react";
+import { staticRead } from "@checkstack/frontend-api";
 import {
   QueryBoundary,
   isEmptyQueryData,
   resolveQueryBoundaryState,
-  type QueryBoundaryQuery,
 } from "./QueryBoundary";
 
-const query = <T,>(
-  overrides: Partial<QueryBoundaryQuery<T>>,
-): QueryBoundaryQuery<T> => ({
-  data: undefined,
-  isLoading: false,
-  isError: false,
-  error: undefined,
-  refetch: () => {},
-  ...overrides,
-});
-
 describe("resolveQueryBoundaryState", () => {
-  const always = () => false;
+  const always = () => true;
   it("loading wins over everything", () => {
     expect(
       resolveQueryBoundaryState({
-        query: query<string[]>({ isLoading: true, isError: true, data: [] }),
+        query: staticRead<string[]>({ state: "ready", data: [] }),
+        queries: [staticRead({ state: "loading" })],
         isEmpty: always,
         checkEmpty: true,
       }),
     ).toEqual({ kind: "loading" });
   });
 
-  it("an error beats the data", () => {
+  it("a failed read is an error, never the empty state", () => {
     const error = new Error("boom");
     expect(
       resolveQueryBoundaryState({
-        query: query<string[]>({ isError: true, error, data: ["a"] }),
+        query: staticRead<string[]>({ state: "error", error }),
         isEmpty: always,
         checkEmpty: true,
       }),
     ).toEqual({ kind: "error", error });
   });
 
-  it("treats data-less settled queries (disabled) as pending", () => {
+  it("a denied read is denied, never the empty state", () => {
     expect(
       resolveQueryBoundaryState({
-        query: query<string[]>({}),
+        query: staticRead<string[]>({ state: "denied" }),
         isEmpty: always,
         checkEmpty: true,
       }),
-    ).toEqual({ kind: "loading" });
+    ).toEqual({ kind: "denied" });
   });
 
-  it("only checks emptiness when asked", () => {
+  it("only checks emptiness when asked, and carries the scope", () => {
     expect(
       resolveQueryBoundaryState({
-        query: query<string[]>({ data: [] }),
+        query: staticRead<string[]>({ state: "ready", data: [] }),
         isEmpty: isEmptyQueryData,
         checkEmpty: false,
       }),
     ).toEqual({ kind: "data", data: [] });
     expect(
       resolveQueryBoundaryState({
-        query: query<string[]>({ data: [] }),
+        query: staticRead<string[]>({ state: "ready", data: [], scope: "visible" }),
         isEmpty: isEmptyQueryData,
         checkEmpty: true,
       }),
-    ).toEqual({ kind: "empty" });
+    ).toEqual({ kind: "empty", scope: "visible" });
   });
 });
 
@@ -82,7 +72,7 @@ describe("QueryBoundary", () => {
   it("renders the loading node", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ isLoading: true })}
+        query={staticRead<string[]>({ state: "loading" })}
         resource="checks"
         loading={<p>Loading checks</p>}
       >
@@ -92,31 +82,53 @@ describe("QueryBoundary", () => {
     expect(view.getByText("Loading checks")).toBeDefined();
   });
 
-  it("renders the error state with a working retry", () => {
-    const refetch = mock(() => {});
+  it("renders nothing for a denied read (or the denied node)", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({
-          isError: true,
-          error: new Error("backend down"),
-          refetch,
-        })}
+        query={staticRead<string[]>({ state: "denied" })}
         resource="checks"
+        empty={{}}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.queryByText("No checks yet")).toBeNull();
+    expect(view.container.textContent).toBe("");
+    const custom = render(
+      <QueryBoundary
+        query={staticRead<string[]>({ state: "denied" })}
+        denied={<p>Ask an admin</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(custom.getByText("Ask an admin")).toBeDefined();
+  });
+
+  it("renders the error state with a working retry, never the empty state", () => {
+    const refetch = mock(() => Promise.resolve(undefined));
+    const view = render(
+      <QueryBoundary
+        query={staticRead<string[]>(
+          { state: "error", error: new Error("backend down") },
+          { refetch },
+        )}
+        resource="checks"
+        empty={{}}
       >
         {() => <p>body</p>}
       </QueryBoundary>,
     );
     expect(view.getByText("Could not load checks")).toBeDefined();
     expect(view.getByText("backend down")).toBeDefined();
+    expect(view.queryByText("No checks yet")).toBeNull();
     fireEvent.click(view.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("uses the generic error headline without a resource", () => {
     const view = render(
-      <QueryBoundary
-        query={query<string[]>({ isError: true, error: new Error("x") })}
-      >
+      <QueryBoundary query={staticRead<string[]>({ state: "error", error: new Error("x") })}>
         {() => <p>body</p>}
       </QueryBoundary>,
     );
@@ -126,7 +138,7 @@ describe("QueryBoundary", () => {
   it("renders the default empty state for an empty array", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ data: [] })}
+        query={staticRead<string[]>({ state: "ready", data: [] })}
         resource="checks"
         empty={{ description: "Create one to start." }}
       >
@@ -137,10 +149,32 @@ describe("QueryBoundary", () => {
     expect(view.getByText("Create one to start.")).toBeDefined();
   });
 
+  it("words a filtered empty result as nothing you can see", () => {
+    const view = render(
+      <QueryBoundary
+        query={staticRead<string[]>({ state: "ready", data: [], scope: "visible" })}
+        resource="incidents"
+        empty={{}}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("No incidents you can see")).toBeDefined();
+    const fn = render(
+      <QueryBoundary
+        query={staticRead<string[]>({ state: "ready", data: [], scope: "visible" })}
+        empty={({ scope }) => <p>{scope}</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(fn.getByText("visible")).toBeDefined();
+  });
+
   it("renders a custom empty node and honours isEmpty", () => {
     const view = render(
       <QueryBoundary
-        query={query<{ items: string[] }>({ data: { items: [] } })}
+        query={staticRead<{ items: string[] }>({ state: "ready", data: { items: [] } })}
         resource="checks"
         empty={<p>Nothing here</p>}
         isEmpty={(data) => data.items.length === 0}
@@ -154,7 +188,7 @@ describe("QueryBoundary", () => {
   it("renders the body with the loaded data", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ data: ["a", "b"] })}
+        query={staticRead<string[]>({ state: "ready", data: ["a", "b"] })}
         resource="checks"
         empty={{}}
       >
@@ -166,11 +200,11 @@ describe("QueryBoundary", () => {
 });
 
 describe("QueryBoundary: combined, idle and missing", () => {
-  it("is loading while any of several queries loads", () => {
+  it("is loading while any of several reads loads", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ data: ["a"] })}
-        queries={[query<number>({ isLoading: true })]}
+        query={staticRead<string[]>({ state: "ready", data: ["a"] })}
+        queries={[staticRead<number>({ state: "loading" })]}
         loading={<p>Loading both</p>}
       >
         {() => <p>body</p>}
@@ -179,18 +213,17 @@ describe("QueryBoundary: combined, idle and missing", () => {
     expect(view.getByText("Loading both")).toBeDefined();
   });
 
-  it("an error in any query shows the error and retry refetches only the failed", () => {
-    const okRefetch = mock(() => {});
-    const failedRefetch = mock(() => {});
+  it("an error in any read shows the error and retry refetches only the failed", () => {
+    const okRefetch = mock(() => Promise.resolve(undefined));
+    const failedRefetch = mock(() => Promise.resolve(undefined));
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ data: ["a"], refetch: okRefetch })}
+        query={staticRead<string[]>({ state: "ready", data: ["a"] }, { refetch: okRefetch })}
         queries={[
-          query<number>({
-            isError: true,
-            error: new Error("second failed"),
-            refetch: failedRefetch,
-          }),
+          staticRead<number>(
+            { state: "error", error: new Error("second failed") },
+            { refetch: failedRefetch },
+          ),
         ]}
         resource="things"
       >
@@ -203,17 +236,10 @@ describe("QueryBoundary: combined, idle and missing", () => {
     expect(okRefetch).toHaveBeenCalledTimes(0);
   });
 
-  it("a disabled (idle) query renders the idle state, not a skeleton", () => {
-    expect(
-      resolveQueryBoundaryState({
-        query: query<string[]>({ fetchStatus: "idle" }),
-        isEmpty: () => false,
-        checkEmpty: false,
-      }),
-    ).toEqual({ kind: "idle" });
+  it("a disabled (idle) read renders the idle state, not a skeleton", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ fetchStatus: "idle" })}
+        query={staticRead<string[]>({ state: "idle" })}
         loading={<p>skeleton</p>}
         idle={<p>Pick a run</p>}
       >
@@ -224,10 +250,10 @@ describe("QueryBoundary: combined, idle and missing", () => {
     expect(view.queryByText("skeleton")).toBeNull();
   });
 
-  it("an idle query falls back to the empty state", () => {
+  it("an idle read falls back to the empty state", () => {
     const view = render(
       <QueryBoundary
-        query={query<string[]>({ fetchStatus: "idle" })}
+        query={staticRead<string[]>({ state: "idle" })}
         empty={<p>Nothing selected</p>}
       >
         {() => <p>body</p>}
@@ -239,7 +265,7 @@ describe("QueryBoundary: combined, idle and missing", () => {
   it("isMissing renders the missing node, else the error state", () => {
     const view = render(
       <QueryBoundary
-        query={query<{ record?: string }>({ data: {} })}
+        query={staticRead<{ record?: string }>({ state: "ready", data: {} })}
         isMissing={(data) => !data.record}
         missing={<p>Not found</p>}
       >
@@ -249,7 +275,7 @@ describe("QueryBoundary: combined, idle and missing", () => {
     expect(view.getByText("Not found")).toBeDefined();
     const fallback = render(
       <QueryBoundary
-        query={query<{ record?: string }>({ data: {} })}
+        query={staticRead<{ record?: string }>({ state: "ready", data: {} })}
         isMissing={(data) => !data.record}
         resource="runs"
       >
@@ -259,10 +285,10 @@ describe("QueryBoundary: combined, idle and missing", () => {
     expect(fallback.getByText("Could not load runs")).toBeDefined();
   });
 
-  it("a disabled query with isMissing renders the missing state", () => {
+  it("a disabled read with isMissing renders the missing state", () => {
     const view = render(
       <QueryBoundary
-        query={query<{ id: string }>({ fetchStatus: "idle" })}
+        query={staticRead<{ id: string }>({ state: "idle" })}
         isMissing={(record) => !record}
         missing={<p>No record</p>}
       >

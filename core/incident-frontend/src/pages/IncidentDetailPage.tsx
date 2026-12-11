@@ -9,6 +9,7 @@ import {
   ExtensionSlot,
   useMentionResolution,
   useBreadcrumbLabel,
+  readyData,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { IncidentApi } from "../api";
@@ -42,6 +43,7 @@ import {
   LinksEditor,
   resolveSystemLabel,
   VisibilityBadge,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
@@ -72,15 +74,12 @@ const IncidentDetailPageContent: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
 
-  // Fetch incident with useQuery
-  const {
-    data: incident,
-    isLoading: incidentLoading,
-    refetch: refetchIncident,
-  } = incidentClient.getIncident.useQuery(
+  const incidentRead = incidentClient.getIncident.useGatedQuery(
     { id: incidentId ?? "" },
     { enabled: !!incidentId },
   );
+  const incident = readyData(incidentRead) ?? undefined;
+  const refetchIncident = incidentRead.refetch;
   useBreadcrumbLabel({
     routeId: incidentRoutes.routes.detail.id,
     label: incident?.title,
@@ -100,12 +99,15 @@ const IncidentDetailPageContent: React.FC = () => {
     resourceIds: incident ? [incident.id] : [],
   });
 
-  // Fetch systems with useQuery
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.listSystems.useQuery({});
-
-  const systems = systemsData?.systems ?? [];
-  const loading = incidentLoading || systemsLoading;
+  // Only labels the affected systems (a failed or denied read falls back to
+  // the raw id), never an empty state.
+  // false-all-clear-safe: this read only turns system ids into names (a
+  // failed or denied read falls back to the raw id); no empty state on the
+  // page is computed from it.
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systems = readyData(systemsRead)?.systems ?? [];
+  const loading =
+    incidentRead.state === "loading" || systemsRead.state === "loading";
 
   // Every authored document on this page, so mention viewability is resolved
   // in ONE batched request before anything renders. Also feeds
@@ -174,6 +176,28 @@ const IncidentDetailPageContent: React.FC = () => {
     return (
       <div className="p-12 flex justify-center">
         <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (incidentRead.state === "error") {
+    return (
+      <div className="p-12">
+        <QueryErrorState
+          error={incidentRead.error}
+          resource="the incident"
+          onRetry={() => void incidentRead.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (incidentRead.state === "denied") {
+    return (
+      <div className="p-12 text-center">
+        <p className="text-muted-foreground">
+          You do not have access to this incident.
+        </p>
       </div>
     );
   }

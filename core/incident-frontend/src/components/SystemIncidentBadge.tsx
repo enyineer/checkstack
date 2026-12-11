@@ -1,5 +1,9 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
@@ -49,10 +53,12 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
     : undefined;
 
   // Query for incidents if not using provider
-  const { data: incidents } = incidentClient.getIncidentsForSystem.useQuery(
+  const read = incidentClient.getIncidentsForSystem.useGatedQuery(
     { systemId: system?.id ?? "" },
     { enabled: !badgeData && !!system?.id }
   );
+  // A badge only signals a present incident; no badge for a failed read.
+  const incidents = readyData(read);
 
   const localIncident = incidents
     ? getMostSevereIncident(incidents)

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Dialog,
   DialogContent,
@@ -352,10 +352,13 @@ function LivePreview({
   const debounced = useDebouncedValue(template.trim(), PREVIEW_DEBOUNCE_MS);
   const active = enabled && debounced.length > 0;
 
-  const { data, isFetching, isError } = client.testPattern.useQuery(
+  const preview = client.testPattern.useGatedQuery(
     { streamId, template: debounced, sampleLimit: PREVIEW_SAMPLE_LIMIT },
     { enabled: active, placeholderData: (prev) => prev },
   );
+  const data = readyData(preview);
+  // A failed or denied preview says so; it never reads as "0 matches".
+  const isError = preview.state === "error" || preview.state === "denied";
 
   if (!active) {
     return (
@@ -373,7 +376,7 @@ function LivePreview({
         </p>
       ) : (
         <>
-          {isFetching && !data && (
+          {preview.state === "loading" && (
             <p className="text-xs font-medium text-foreground">Checking recent lines...</p>
           )}
           {data && (

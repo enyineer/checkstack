@@ -1,13 +1,8 @@
 import React from "react";
 import { Link } from "react-router";
-import {
-  accessApiRef,
-  useApi,
-  usePluginClient,
-} from "@checkstack/frontend-api";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
   TriageApi,
-  triageContract,
   type TriageScope,
   type TriageTask,
 } from "@checkstack/triage-common";
@@ -59,19 +54,25 @@ export const MyTasksPanel: React.FC<{
   // Tasks are per person (follow-ups, on-call): a guest has none, and the
   // procedure is signed-in only and needs the issues rule (snoozing and
   // following up are personal triage state), so a caller who reads the queue
-  // through a team grant alone gets no task strip instead of a refused call.
-  const { allowed } = useApi(accessApiRef).useProcedureAccess(
-    triageContract.getMyTasks,
-  );
-  const { data } = client.getMyTasks.useQuery(
+  // through a team grant alone gets no task strip (the read is `denied`)
+  // instead of a refused call.
+  const read = client.getMyTasks.useGatedQuery(
     { scope, environmentId },
     {
-      enabled: allowed,
       staleTime: 60_000,
       placeholderData: (previous) => previous,
     },
   );
-  const tasks = orderTasks({ tasks: data?.tasks ?? [] });
+  if (read.state === "error") {
+    // Not "nothing to do": the strip could not be checked.
+    return (
+      <p className="text-sm text-muted-foreground">
+        Your tasks could not be loaded.
+      </p>
+    );
+  }
+  if (read.state !== "ready") return null;
+  const tasks = orderTasks({ tasks: read.data.tasks });
   if (tasks.length === 0) return null;
   const shown = tasks.slice(0, MAX_TASKS);
   const hidden = tasks.length - shown.length;

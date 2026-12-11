@@ -1,40 +1,32 @@
 import React from "react";
+import type { GatedRead, ReadScope } from "@checkstack/frontend-api";
 import { ListEmptyState } from "./ListEmptyState";
 import { QueryErrorState } from "./QueryErrorState";
 import { Skeleton } from "./Skeleton";
 
 /**
- * The slice of a TanStack query result {@link QueryBoundary} reads. Structural,
- * so the UI kit needs no TanStack dependency: any `useQuery` result fits.
+ * The read a {@link QueryBoundary} renders: what a plugin client's
+ * `useGatedQuery` returns (a {@link GatedRead}).
  */
-export interface QueryBoundaryQuery<TData> {
-  data: TData | undefined;
-  isLoading: boolean;
-  isError: boolean;
-  error: unknown;
-  refetch: () => unknown;
-  /**
-   * TanStack's `fetchStatus`. `"idle"` with no data means the query is
-   * disabled (`enabled: false`): it will not load, so no skeleton is shown.
-   */
-  fetchStatus?: string;
-}
+export type QueryBoundaryQuery<TData> = GatedRead<TData>;
 
-/** The shipped default: an array (or an `{ items }` page) is empty at length 0. */
+/** The shipped default: an array is empty at length 0. */
 export function isEmptyQueryData(data: unknown): boolean {
   if (Array.isArray(data)) return data.length === 0;
   return false;
 }
 
 /**
- * What a {@link QueryBoundary} renders for a query state. Pure and exported so
- * the ladder's precedence (loading, then error, then empty, then data) is
- * unit-tested without a DOM.
+ * What a {@link QueryBoundary} renders for a read state. Pure and exported so
+ * the ladder's precedence (loading, denied, error, idle, missing, empty, data)
+ * is unit-tested without a DOM. A failed or denied read never reaches `empty`:
+ * "could not read it" is never shown as "there is nothing".
  */
 export type QueryBoundaryState<TData> =
   | { kind: "loading" }
+  | { kind: "denied" }
   | { kind: "error"; error: unknown }
-  | { kind: "empty" }
+  | { kind: "empty"; scope: ReadScope }
   | { kind: "idle" }
   | { kind: "missing" }
   | { kind: "data"; data: TData };
@@ -46,75 +38,82 @@ export function resolveQueryBoundaryState<TData>({
   isMissing,
   checkEmpty,
 }: {
-  query: QueryBoundaryQuery<TData>;
-  /** Further queries the body also needs: they gate loading and error too. */
-  queries?: QueryBoundaryQuery<unknown>[];
+  query: GatedRead<TData>;
+  /** Further reads the body also needs: they gate loading, denial and errors too. */
+  queries?: GatedRead<unknown>[];
   isEmpty: (data: TData) => boolean;
-  /** `isError || !x` for detail pages: true renders the missing state. */
+  /** True renders the missing state (a detail record that does not exist). */
   isMissing?: (data: TData) => boolean;
   /** Whether the caller asked for an empty state at all. */
   checkEmpty: boolean;
 }): QueryBoundaryState<TData> {
-  const all: QueryBoundaryQuery<unknown>[] = [query, ...queries];
-  if (all.some((q) => q.isLoading)) return { kind: "loading" };
-  const failed = all.find((q) => q.isError);
-  if (failed) return { kind: "error", error: failed.error };
-  if (query.data === undefined) {
-    // A disabled query will never load: idle, not a skeleton forever.
-    if (query.fetchStatus === "idle") return { kind: "idle" };
-    // Settled without data and without an error: still pending.
-    return { kind: "loading" };
-  }
-  if (all.some((q) => q.data === undefined && q.fetchStatus !== "idle")) {
-    return { kind: "loading" };
-  }
+  const all: GatedRead<unknown>[] = [query, ...queries];
+  if (all.some((q) => q.state === "loading")) return { kind: "loading" };
+  if (all.some((q) => q.state === "denied")) return { kind: "denied" };
+  const failed = all.find((q) => q.state === "error");
+  if (failed?.state === "error") return { kind: "error", error: failed.error };
+  if (query.state === "idle") return { kind: "idle" };
+  if (query.state !== "ready") return { kind: "loading" };
   if (isMissing?.(query.data)) return { kind: "missing" };
-  if (checkEmpty && isEmpty(query.data)) return { kind: "empty" };
+  if (checkEmpty && isEmpty(query.data)) return { kind: "empty", scope: query.scope };
   return { kind: "data", data: query.data };
 }
 
+/** The `{ description, actions, icon }` preset of the default empty state. */
+interface EmptyPreset {
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  icon?: React.ReactNode;
+}
+
 export interface QueryBoundaryProps<TData> {
-  query: QueryBoundaryQuery<TData>;
+  /** The read (`client.proc.useGatedQuery(...)`). */
+  query: GatedRead<TData>;
   /**
-   * Further queries the body also needs. Loading while any loads, an error if
-   * any fails (retry refetches the failed ones). `query` supplies the data.
+   * Further reads the body also needs. Loading while any loads, denied when
+   * any is denied, an error if any fails (retry refetches the failed ones).
+   * `query` supplies the data.
    */
-  queries?: QueryBoundaryQuery<unknown>[];
+  queries?: GatedRead<unknown>[];
   /**
    * What the query loads, plural ("health checks"): names the error headline
    * ("Could not load health checks") and the default empty state
-   * ("No health checks yet"). Omit it for the generic "Something went wrong"
-   * error headline (and "items" in the default empty state).
+   * ("No health checks yet", or "No health checks you can see" when the
+   * result is filtered to the caller's grants). Omit it for the generic
+   * "Something went wrong" error headline (and "items" in the empty state).
    */
   resource?: string;
   /** Skeleton shown while loading; mimic the final layout. Default: one card. */
   loading?: React.ReactNode;
   /**
-   * Shown instead of the body when the data is empty. Pass a node for a custom
-   * empty state, or `{ description, actions, icon }` to tune the default
-   * {@link ListEmptyState}. Omit it to render the body for empty data too.
+   * Shown when the caller may not read the data. Default: nothing, so a
+   * section never shows up for a caller who cannot read its content.
+   */
+  denied?: React.ReactNode;
+  /**
+   * Shown instead of the body when the data is empty. Pass a node, a function
+   * of the read's scope (`({ scope }) => ...`, to word a filtered result as
+   * "nothing you can see"), or `{ description, actions, icon }` to tune the
+   * default {@link ListEmptyState}. Omit it to render the body for empty data.
    */
   empty?:
     | React.ReactNode
-    | {
-        description?: React.ReactNode;
-        actions?: React.ReactNode;
-        icon?: React.ReactNode;
-      };
+    | ((props: { scope: ReadScope }) => React.ReactNode)
+    | EmptyPreset;
   /**
    * What "empty" means for this data. Default: an empty array. Give it for
    * `{ items: [] }` pages or filtered views.
    */
   isEmpty?: (data: TData) => boolean;
   /**
-   * Shown when the query is disabled (`fetchStatus === "idle"`, no data).
-   * Default: the `missing` state when `isMissing` is given, else the `empty`
-   * state, else nothing.
+   * Shown when the read is disabled by the caller (`enabled: false`, no
+   * data). Default: the `missing` state when `isMissing` is given, else
+   * nothing.
    */
   idle?: React.ReactNode;
   /**
    * Detail pages: `(data) => !data.record` renders `missing` (default: the
-   * error state) instead of the body, so `isError || !record` is one prop.
+   * error state) instead of the body.
    */
   isMissing?: (data: TData) => boolean;
   /** Shown when `isMissing` is true. Default: the generic error state. */
@@ -126,11 +125,7 @@ export interface QueryBoundaryProps<TData> {
 /** Whether `empty` is a `{ description, actions, icon }` preset, not a node. */
 function isEmptyPreset(
   empty: QueryBoundaryProps<unknown>["empty"],
-): empty is {
-  description?: React.ReactNode;
-  actions?: React.ReactNode;
-  icon?: React.ReactNode;
-} {
+): empty is EmptyPreset {
   return (
     typeof empty === "object" &&
     empty !== null &&
@@ -142,25 +137,30 @@ function isEmptyPreset(
 function renderEmpty({
   empty,
   resource,
+  scope,
 }: {
   empty: QueryBoundaryProps<unknown>["empty"];
   resource?: string;
+  scope: ReadScope;
 }): React.ReactElement {
   if (empty === undefined) return <></>;
+  if (typeof empty === "function") return <>{empty({ scope })}</>;
   return isEmptyPreset(empty) ? (
-    <ListEmptyState resource={resource ?? "items"} {...empty} />
+    <ListEmptyState resource={resource ?? "items"} scope={scope} {...empty} />
   ) : (
     <>{empty}</>
   );
 }
 
 /**
- * QueryBoundary - the loading / error / empty / data ladder of a query, in one
- * place. Replaces the hand-written
- * `isLoading ? skeleton : isError ? <QueryErrorState/> : empty ? <ListEmptyState/> : body`
- * chain; see "Query states" in the list-states guide.
+ * QueryBoundary - the loading / denied / error / empty / data ladder of a
+ * read, in one place. A failed read renders {@link QueryErrorState}, a denied
+ * read renders nothing (or `denied`), and only a READY empty result renders
+ * the empty state, so "could not load" is never shown as "nothing here". See
+ * "Query states" in the list-states guide.
  *
  * ```tsx
+ * const checks = client.list.useGatedQuery({});
  * <QueryBoundary
  *   query={checks}
  *   resource="health checks"
@@ -177,6 +177,7 @@ export function QueryBoundary<TData>({
   queries,
   resource,
   loading,
+  denied,
   empty,
   idle,
   isEmpty = isEmptyQueryData,
@@ -196,6 +197,9 @@ export function QueryBoundary<TData>({
     case "loading": {
       return <>{loading ?? <Skeleton variant="card" />}</>;
     }
+    case "denied": {
+      return <>{denied ?? null}</>;
+    }
     case "error": {
       return (
         <QueryErrorState
@@ -203,23 +207,26 @@ export function QueryBoundary<TData>({
           resource={resource}
           onRetry={() => {
             for (const q of [query, ...(queries ?? [])]) {
-              if (q.isError) void q.refetch();
+              if (q.state === "error") void q.refetch();
             }
           }}
         />
       );
     }
-    case "idle":
-    case "missing": {
-      if (state.kind === "idle" && idle !== undefined) return <>{idle}</>;
-      // A disabled query has no record: with `isMissing` that is "missing".
-      if (state.kind === "idle" && isMissing === undefined) {
-        return renderEmpty({ empty, resource });
+    case "idle": {
+      // The caller disabled the read on purpose (nothing selected yet): that
+      // is not a failure, so the empty state may stand in for it.
+      if (idle !== undefined) return <>{idle}</>;
+      if (isMissing === undefined) {
+        return renderEmpty({ empty, resource, scope: "all" });
       }
+      return <>{missing ?? null}</>;
+    }
+    case "missing": {
       if (missing !== undefined) return <>{missing}</>;
       return (
         <QueryErrorState
-          error={query.error}
+          error={new Error("Not found")}
           resource={resource}
           onRetry={() => {
             void query.refetch();
@@ -228,7 +235,7 @@ export function QueryBoundary<TData>({
       );
     }
     case "empty": {
-      return renderEmpty({ empty, resource });
+      return renderEmpty({ empty, resource, scope: state.scope });
     }
     case "data": {
       return <>{children(state.data)}</>;

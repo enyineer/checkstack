@@ -1,4 +1,5 @@
 import {
+  QueryBoundary,
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
@@ -28,7 +29,7 @@ export const AutomationSettingsPage = () => {
 function RunRetentionSection() {
   const client = usePluginClient(AutomationApi);
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
-  const { data: fetched } = client.getRunRetentionSettings.useGatedQuery(
+  const fetched = client.getRunRetentionSettings.useGatedQuery(
     {},
     { gcTime: 0 },
   );
@@ -45,14 +46,20 @@ function RunRetentionSection() {
       {/* The shell shows this section only to callers of the same
           procedure, so `allowed` is the normal case; it still guards the
           form if the verdict changes under an open page. */}
+      {/* A failed read shows the error, never a defaults-seeded form that
+          would overwrite the stored values on save. */}
       {save.allowed && (
-        <SettingsForm
-          settings={runRetentionSettings}
-          value={fetched}
-          onSave={(value) => save.mutate(value)}
-          saving={save.isPending}
-          saveLabel="Save run retention"
-        />
+        <QueryBoundary query={fetched} resource="run retention settings">
+          {(value) => (
+            <SettingsForm
+              settings={runRetentionSettings}
+              value={value}
+              onSave={(next) => save.mutate(next)}
+              saving={save.isPending}
+              saveLabel="Save run retention"
+            />
+          )}
+        </QueryBoundary>
       )}
     </SettingsSection>
   );

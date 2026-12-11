@@ -16,11 +16,13 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dependency-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/gitops-common": "workspace:*",
     "@checkstack/gitops-frontend": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
@@ -37,6 +39,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "react-dom": "19.2.7",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@checkstack/test-utils-frontend": "workspace:*"
   }
 }

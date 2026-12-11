@@ -45,7 +45,7 @@
       "DataSourceQuery": "type",
       "DataSourceQueryContext": "interface",
       "DataSourceQueryEditorProps": "interface",
-      "DataSourceQueryResult": "interface",
+      "DataSourceQueryResult": "type",
       "DataSourceRequirement": "interface",
       "DataSourceUseQueryDataArgs": "interface",
       "DividerOptions": "type",

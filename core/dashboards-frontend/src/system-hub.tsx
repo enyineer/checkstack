@@ -6,6 +6,7 @@ import {
   dashboardsRoutes,
   pluginMetadata,
 } from "@checkstack/dashboards-common";
+import { AuthApi } from "@checkstack/auth-common";
 import { dashboardsIndexGate } from "./gates";
 
 const ext = extensionScope(pluginMetadata);
@@ -20,6 +21,11 @@ export const dashboardsSystemHubExtensions = [
     label: "Dashboards",
     order: 80,
     configurable: true,
+    // The create dialog's owning-team picker.
+    optionalReads: [
+      AuthApi.contract.getMyManagingTeams,
+      AuthApi.contract.getMyTeams,
+    ],
     source: {
       api: DashboardsApi,
       procedure: "listDashboardsForSystem",

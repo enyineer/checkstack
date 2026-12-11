@@ -3,8 +3,8 @@ import {
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
   planUsableGate,
-  resolveCallGate,
-  userTypeNeedsAuth,
+  decideProcedureAccess,
+  planProcedureAccess,
   resolveProcedureGate,
   type AccessRule,
   type Gate,
@@ -38,6 +38,7 @@ export interface Persona {
 const NO_RULES: readonly string[] = [];
 
 const allowed = (value: boolean) => ({ loading: false, allowed: value });
+const fact = <T>(value: T) => ({ loading: false, value });
 
 function principalOf({
   signedIn,
@@ -177,42 +178,54 @@ export function createPersonaAccessApi({
   }): boolean =>
     id !== undefined && (persona.accessibleIds[objectType] ?? []).includes(id);
 
-  const procedureAllowed = ({
+  /**
+   * The SAME evaluator the real access API runs (`planProcedureAccess` /
+   * `decideProcedureAccess`), with the team facts read off the persona
+   * instead of the server, so a persona can never be admitted (or refused)
+   * where the real app would not.
+   */
+  const procedureVerdict = ({
     procedure,
     input,
   }: {
     procedure: ProcedureWithMeta;
     input?: unknown;
-  }): boolean => {
-    const gate = resolveCallGate({ procedure, input });
-    // No access rule: any caller the userType admits.
-    if (gate.kind === "noRule") return evaluateGate({ gate: { procedure }, principal });
-    if (gate.kind === "open") {
-      // Post-filtered, but an authenticated-only procedure admits no guest.
-      return (
-        principal.isAuthenticated ||
-        !userTypeNeedsAuth({ userType: procedure["~orpc"].meta.userType })
-      );
-    }
-    if (holds(gate.accessRule)) return true;
-    switch (gate.kind) {
-      case "global": {
-        return false;
-      }
-      case "create": {
-        return persona.canCreate;
-      }
-      case "typeScoped":
-      case "recordScoped": {
-        return teamHasType(gate.objectType) || teamHasType(gate.parentType);
-      }
-      case "idParam": {
-        return holdsObject({ objectType: gate.objectType, id: gate.resourceId });
-      }
-      default: {
-        return false;
-      }
-    }
+  }) => {
+    const plan = planProcedureAccess({
+      procedure,
+      input,
+      accessRules: principal.accessRules,
+      rulesLoading: false,
+      isAuthenticated: principal.isAuthenticated,
+    });
+    const idsOf = (fetch: { objectType: string; resourceIds: string[] } | undefined) =>
+      fetch
+        ? fact(
+            fetch.resourceIds.filter((id) =>
+              holdsObject({ objectType: fetch.objectType, id }),
+            ),
+          )
+        : undefined;
+    return decideProcedureAccess({
+      plan,
+      facts: {
+        rulesLoading: false,
+        isAuthenticated: principal.isAuthenticated,
+        canCreate: fact(persona.canCreate),
+        manageableTypes: fact([...principal.manageableTypes]),
+        // A grant on any object of a type, or a team that manages the type.
+        accessibleTypes: fact([
+          ...new Set([
+            ...principal.manageableTypes,
+            ...Object.entries(persona.accessibleIds)
+              .filter(([, ids]) => ids.length > 0)
+              .map(([type]) => type),
+          ]),
+        ]),
+        accessibleIds: idsOf(plan.fetch.accessibleIds),
+        parentAccessibleIds: idsOf(plan.fetch.parentAccessibleIds),
+      },
+    });
   };
 
   return {
@@ -224,7 +237,18 @@ export function createPersonaAccessApi({
     useSurfaceAccess: (procedure) => {
       const gate = resolveProcedureGate({ procedure });
       if (gate.kind === "noRule") {
-        return allowed(evaluateGate({ gate: { procedure }, principal }));
+        // The shared evaluator, as the real access API does.
+        return allowed(
+          decideProcedureAccess({
+            plan: planProcedureAccess({
+              procedure,
+              accessRules: principal.accessRules,
+              rulesLoading: false,
+              isAuthenticated: principal.isAuthenticated,
+            }),
+            facts: { rulesLoading: false, isAuthenticated: principal.isAuthenticated },
+          }).allowed,
+        );
       }
       return allowed(
         holds(gate.accessRule) ||
@@ -249,7 +273,7 @@ export function createPersonaAccessApi({
       isAuthenticated: principal.isAuthenticated,
     }),
     useProcedureAccess: (procedure, input) =>
-      allowed(procedureAllowed({ procedure, input })),
+      procedureVerdict({ procedure, input }),
     useUsableAccess: (procedure) =>
       allowed(
         isUsableGateSatisfied({

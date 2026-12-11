@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
   wrapInSuspense,
@@ -84,15 +85,17 @@ const SlosPageContent: React.FC = () => {
   });
 
   const objectivesQuery = sloClient.listObjectives.useGatedQuery({});
-  const systemsQuery = catalogClient.listSystems.useQuery({});
+  // Rows are rendered only inside the QueryBoundary's ready branch; outside it
+  // the list only feeds the per-row access check (neutral when not ready).
+  const objectivesData = readyData(objectivesQuery);
   const objectives = useMemo(
-    () => objectivesQuery.data?.objectives ?? [],
-    [objectivesQuery.data],
+    () => objectivesData?.objectives ?? [],
+    [objectivesData],
   );
-  const systems = useMemo(
-    () => systemsQuery.data?.systems ?? [],
-    [systemsQuery.data],
-  );
+  // System names only label rows: without them a row shows the hidden-system
+  // label, so a failed or denied systems read never empties the table.
+  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
+  const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
 
   const { canAccess } = accessApi.useResourceAccess({
     accessRule: sloAccess.slo.manage,
@@ -249,9 +252,9 @@ const SlosPageContent: React.FC = () => {
     },
   ];
 
-  const loading = objectivesQuery.isLoading || systemsQuery.isLoading;
   // While there are no SLOs the empty state carries the one "New SLO" button.
-  const listEmpty = objectivesQuery.isSuccess && objectives.length === 0;
+  const listEmpty =
+    objectivesQuery.state === "ready" && objectives.length === 0;
 
   return (
     <PageLayout
@@ -318,7 +321,7 @@ const SlosPageContent: React.FC = () => {
         </div>
       )}
       <QueryBoundary
-        query={{ ...objectivesQuery, isLoading: loading }}
+        query={objectivesQuery}
         resource="SLOs"
         loading={
           <div className="flex justify-center p-12">

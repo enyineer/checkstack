@@ -54,15 +54,15 @@ const compactDuration = (ms: number): string =>
 export function ProblemPage() {
   const { problemId = "" } = useParams<{ problemId: string }>();
   const client = usePluginClient(ProblemsApi);
-  const { data: problem, isLoading, error } = client.getProblem.useQuery(
+  const read = client.getProblem.useGatedQuery(
     { id: problemId },
     { enabled: problemId.length > 0, retry: false },
   );
 
-  if (!problem) {
+  if (read.state !== "ready") {
     return (
-      <PageLayout title="Problem" loading={isLoading}>
-        {error && (
+      <PageLayout title="Problem" loading={read.state === "loading"}>
+        {(read.state === "error" || read.state === "idle") && (
           <EmptyState
             title="Problem not found"
             description="It may have been deleted (closed problems are kept for a limited time), or you cannot see it."
@@ -71,6 +71,7 @@ export function ProblemPage() {
       </PageLayout>
     );
   }
+  const problem = read.data;
 
   return (
     <PageLayout

@@ -11,6 +11,7 @@ import {
   RowAction,
   RowActions,
   type DataTableColumn,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Plug, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -27,7 +28,7 @@ export const OAuthClientsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
   const confirm = useConfirm();
 
-  const { data, isLoading } = authClient.listOAuthClients.useGatedQuery({});
+  const clientsRead = authClient.listOAuthClients.useGatedQuery({});
 
   const deleteMutation = authClient.deleteOAuthClient.useMutation({
     toast: { ok: "Client deleted", fail: "Failed to delete client" },
@@ -114,13 +115,18 @@ export const OAuthClientsCard: React.FC = () => {
           register again to reconnect. Users can revoke a single client for
           themselves under Profile, Sessions & connected apps.
         </p>
-        {isLoading ? (
-          <div className="flex justify-center py-6">
-            <LoadingSpinner />
-          </div>
-        ) : (
+        <QueryBoundary
+          query={clientsRead}
+          resource="connected clients"
+          loading={
+            <div className="flex justify-center py-6">
+              <LoadingSpinner />
+            </div>
+          }
+        >
+          {(data) => (
         <DataTable
-          data={data?.clients ?? []}
+          data={data.clients}
           columns={columns}
           getRowId={(c) => c.clientId}
           searchPlaceholder="Search clients..."
@@ -132,7 +138,8 @@ export const OAuthClientsCard: React.FC = () => {
             <p className="text-muted-foreground">No clients match your search.</p>
           }
         />
-        )}
+          )}
+        </QueryBoundary>
       </CardContent>
     </Card>
   );

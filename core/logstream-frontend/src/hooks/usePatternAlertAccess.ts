@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -26,18 +27,21 @@ export function useManageableSystems(): {
   loading: boolean;
 } {
   const catalogClient = usePluginClient(CatalogApi);
-  const systemsQuery = catalogClient.listSystems.useQuery({});
-  const items = useMemo(
-    () => systemsQuery.data?.systems ?? [],
-    [systemsQuery.data],
-  );
+  const systemsQuery = catalogClient.listSystems.useGatedQuery({});
+  // Picker options and an entry gate: an unread list offers no system (the
+  // bell stays hidden), it never claims "nothing exists".
+  const systemsData = readyData(systemsQuery);
+  const items = useMemo(() => systemsData?.systems ?? [], [systemsData]);
   const { manageable, loading } = useManageableResources({
     items,
     getId: getSystemId,
     accessRule: catalogAccess.system.manage,
     objectType: catalogResourceTypes.system,
   });
-  return { systems: manageable, loading: systemsQuery.isLoading || loading };
+  return {
+    systems: manageable,
+    loading: systemsQuery.state === "loading" || loading,
+  };
 }
 
 /**

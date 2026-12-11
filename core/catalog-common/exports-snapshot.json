@@ -134,7 +134,8 @@
       "safeLinkHref": "function",
       "scopeEnvironmentFieldsForCaller": "function",
       "signalStatusKind": "function",
-      "systemBadgeOrderClass": "function"
+      "systemBadgeOrderClass": "function",
+      "systemTabStateOfRead": "function"
     }
   },
   "patterns": []

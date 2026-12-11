@@ -33,16 +33,8 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
   // disable just that row and prevent flip-flop double-clicks.
   const [pendingType, setPendingType] = useState<string | null>(null);
 
-  const {
-    data: kindsData,
-    isLoading: kindsLoading,
-    isError: kindsError,
-  } = authClient.getResourceKinds.useQuery({});
-  const {
-    data: grantsData,
-    isLoading: grantsLoading,
-    isError: grantsError,
-  } = authClient.listTeamCreateGrants.useQuery({ teamId });
+  const kindsRead = authClient.getResourceKinds.useGatedQuery({});
+  const grantsRead = authClient.listTeamCreateGrants.useGatedQuery({ teamId });
 
   const onSettled = () => setPendingType(null);
   const setGrantMutation = authClient.setCreateGrant.useMutation({
@@ -50,8 +42,6 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
     onSettled,
   });
 
-  const createCapable = (kindsData?.kinds ?? []).filter((k) => k.createCapable);
-  const grantedTypes = new Set(grantsData?.resourceTypes);
 
   const header = (
     <Label className="flex items-center gap-1.5">
@@ -60,7 +50,21 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
     </Label>
   );
 
-  if (kindsLoading || grantsLoading) {
+  // A caller who may not read the creation rights sees no section at all.
+  if (kindsRead.state === "denied" || grantsRead.state === "denied") return null;
+
+  if (kindsRead.state === "error" || grantsRead.state === "error") {
+    return (
+      <div className="space-y-2 border-t pt-4">
+        {header}
+        <div className="flex items-center gap-2 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4" /> Couldn&apos;t load creation rights.
+        </div>
+      </div>
+    );
+  }
+
+  if (kindsRead.state !== "ready" || grantsRead.state !== "ready") {
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
@@ -71,16 +75,8 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
     );
   }
 
-  if (kindsError || grantsError) {
-    return (
-      <div className="space-y-2 border-t pt-4">
-        {header}
-        <div className="flex items-center gap-2 text-sm text-destructive">
-          <AlertCircle className="h-4 w-4" /> Couldn&apos;t load creation rights.
-        </div>
-      </div>
-    );
-  }
+  const createCapable = kindsRead.data.kinds.filter((k) => k.createCapable);
+  const grantedTypes = new Set(grantsRead.data.resourceTypes);
 
   const toggle = (resourceType: string, granted: boolean) => {
     setPendingType(resourceType);

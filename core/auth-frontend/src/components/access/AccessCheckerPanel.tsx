@@ -17,6 +17,7 @@ import {
 } from "@checkstack/ui";
 import {
   accessApiRef,
+  readyData,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -102,29 +103,39 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
     }
   }, [principalAllowed, fallbackType]);
 
-  const { data: catalog } = useCapabilityCatalog({ enabled: canReadRoles });
-  const users = authClient.getUsers.useQuery(
-    {},
-    { enabled: available.user && form.principalType === "user" },
+  // Picker options only (a neutral fallback): a failed or denied read
+  // offers no choices, and the result card reports the check itself.
+  const catalog = readyData(useCapabilityCatalog({ enabled: canReadRoles }));
+  const users = readyData(
+    authClient.getUsers.useGatedQuery(
+      {},
+      { enabled: available.user && form.principalType === "user" },
+    ),
   );
-  const applications = authClient.getApplications.useQuery(
-    {},
-    { enabled: available.application && form.principalType === "application" },
+  const applications = readyData(
+    authClient.getApplications.useGatedQuery(
+      {},
+      { enabled: available.application && form.principalType === "application" },
+    ),
   );
-  const teams = authClient.getTeams.useQuery(
-    {},
-    { enabled: available.team && form.principalType === "team" },
+  const teams = readyData(
+    authClient.getTeams.useGatedQuery(
+      {},
+      { enabled: available.team && form.principalType === "team" },
+    ),
   );
-  const kinds = authClient.getResourceKinds.useQuery(
-    {},
-    { enabled: form.targetKind === "object" },
+  const kinds = readyData(
+    authClient.getResourceKinds.useGatedQuery(
+      {},
+      { enabled: form.targetKind === "object" },
+    ),
   );
 
   const request = buildExplainInput({ form });
   const [submitted, setSubmitted] = useState<
     Extract<ReturnType<typeof buildExplainInput>, { ok: true }>["input"] | undefined
   >();
-  const result = authClient.explainAccess.useQuery(
+  const result = authClient.explainAccess.useGatedQuery(
     submitted ?? {
       principal: { type: "guest" },
       target: { capabilityId: "none" },
@@ -136,7 +147,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
     switch (form.principalType) {
       case "user": {
         const me = session.data?.user?.id;
-        return (users.data ?? [])
+        return (users ?? [])
           .map((u) => ({
             id: u.id,
             label: `${u.name || u.email}${u.id === me ? " (you)" : ""}${u.name ? ` - ${u.email}` : ""}`,
@@ -144,10 +155,10 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
           .toSorted((a, b) => a.label.localeCompare(b.label));
       }
       case "application": {
-        return (applications.data ?? []).map((a) => ({ id: a.id, label: a.name }));
+        return (applications ?? []).map((a) => ({ id: a.id, label: a.name }));
       }
       case "team": {
-        return (teams.data ?? []).map((t) => ({ id: t.id, label: t.name }));
+        return (teams ?? []).map((t) => ({ id: t.id, label: t.name }));
       }
       case "role": {
         return roles.map((r) => ({ id: r.id, label: r.name }));
@@ -242,7 +253,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                   label="Type of object"
                   placeholder="Pick a type"
                   value={form.objectType}
-                  choices={(kinds.data?.kinds ?? []).map((k) => ({
+                  choices={(kinds?.kinds ?? []).map((k) => ({
                     id: k.resourceType,
                     label: k.label,
                   }))}
@@ -312,11 +323,15 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
             <CardTitle>Result</CardTitle>
           </CardHeader>
           <CardContent>
-            {result.isError ? (
+            {result.state === "error" ? (
               <p className="text-sm text-status-down-text">
                 Could not work this out: {result.error.message}
               </p>
-            ) : result.data ? (
+            ) : result.state === "denied" ? (
+              <p className="text-sm text-muted-foreground">
+                You cannot check this access.
+              </p>
+            ) : result.state === "ready" ? (
               <ExplainResultView
                 model={buildCheckerResultModel({ output: result.data })}
               />

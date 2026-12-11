@@ -21,7 +21,7 @@ import {
   usePerformance,
   QueryBoundary,
 } from "@checkstack/ui";
-import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import { type InferClient } from "@checkstack/common";
 import { NotificationSubjects } from "../components/NotificationSubjects";
@@ -95,23 +95,23 @@ export const NotificationsPage = () => {
   // Query: Fetch one page of inbox THREADS. Pagination runs over threads on
   // the server, so a thread's "+N updates" count and timeline are always whole.
   const notificationsQuery =
-    notificationClient.getNotificationThreads.useQuery(notificationsQueryInput);
-  const {
-    data: notificationsData,
-    isLoading: loading,
-    refetch,
-  } = notificationsQuery;
+    notificationClient.getNotificationThreads.useGatedQuery(notificationsQueryInput);
+  const { refetch } = notificationsQuery;
 
+  // The list renders inside the QueryBoundary below (denied / error / empty
+  // handled there); the header count and pager use the ready data only.
+  const notificationsData = readyData(notificationsQuery);
   const threads = notificationsData?.items ?? [];
   const total = notificationsData?.total ?? 0;
 
   // Deleting or reading the last card of a page can leave it empty while
   // earlier pages still exist: step back instead of showing an empty state.
+  const pageEmpty = notificationsData !== undefined && notificationsData.items.length === 0;
   useEffect(() => {
-    if (!loading && threads.length === 0 && page > 0) {
+    if (pageEmpty && page > 0) {
       setPage((p) => Math.max(0, p - 1));
     }
-  }, [loading, threads.length, page]);
+  }, [pageEmpty, page]);
 
   // Mutation: Mark as read — optimistic.
   //
@@ -184,7 +184,8 @@ export const NotificationsPage = () => {
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">
           <div>
             <p className="leading-none">
-              <KpiValue value={total} />{" "}
+              {/* No "0" for a count that could not be read. */}
+              {notificationsData ? <KpiValue value={total} /> : <span aria-hidden>-</span>}{" "}
               <span className="text-xs text-muted-foreground">
                 {filter === "unread" ? "unread" : "notifications"}
               </span>
@@ -266,7 +267,7 @@ export const NotificationsPage = () => {
             ))}
           </div>
           }
-          isEmpty={() => threads.length === 0}
+          isEmpty={(data) => data.items.length === 0}
           empty={
           <ListEmptyState
             resource="notifications"

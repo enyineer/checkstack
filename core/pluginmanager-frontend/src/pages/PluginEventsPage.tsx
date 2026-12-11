@@ -7,6 +7,8 @@ import {
   type DataTableColumn,
   EmptyState,
   ListEmptyState,
+  LoadingSpinner,
+  QueryBoundary,
   StatusBadge,
   formatDateTime,
 } from "@checkstack/ui";
@@ -45,17 +47,15 @@ const PluginEventsPageContent: React.FC = () => {
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     pluginManagerAccess.view,
   );
-  const { data, isLoading } = client.listEvents.useGatedQuery({ limit: 200 });
+  const eventsRead = client.listEvents.useGatedQuery({ limit: 200 });
 
-  if (accessLoading || isLoading) {
+  if (accessLoading) {
     return (
       <SettingsPageLayout title="Plugin events" loading allowed={allowed}>
         <div />
       </SettingsPageLayout>
     );
   }
-
-  const events = data?.events ?? [];
 
   const columns: DataTableColumn<InstallEvent>[] = [
     {
@@ -130,15 +130,26 @@ const PluginEventsPageContent: React.FC = () => {
         title="Lifecycle events"
         description="Phase, status and any error message for each plugin lifecycle step."
       >
-      {events.length === 0 ? (
-        <EmptyState
-          icon={<History className="w-12 h-12" />}
-          title="No plugin events yet"
-          description="Whenever a plugin is installed, uninstalled, enabled, or fails to load, the lifecycle event lands here with phase, status and any error message. Useful for diagnosing why a freshly installed plugin didn't show up where you expected."
-        />
-      ) : (
+      <QueryBoundary
+        query={eventsRead}
+        resource="plugin events"
+        loading={
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        }
+        isEmpty={(data) => data.events.length === 0}
+        empty={
+          <EmptyState
+            icon={<History className="w-12 h-12" />}
+            title="No plugin events yet"
+            description="Whenever a plugin is installed, uninstalled, enabled, or fails to load, the lifecycle event lands here with phase, status and any error message. Useful for diagnosing why a freshly installed plugin didn't show up where you expected."
+          />
+        }
+      >
+        {(data) => (
         <DataTable
-          data={events}
+          data={data.events}
           columns={columns}
           getRowId={(e) => e.id}
           defaultSort={{ columnId: "when", direction: "desc" }}
@@ -176,7 +187,8 @@ const PluginEventsPageContent: React.FC = () => {
             </div>
           )}
         />
-      )}
+        )}
+      </QueryBoundary>
       </SettingsSection>
     </SettingsPageLayout>
   );

@@ -43,11 +43,11 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
   const isMobile = useIsMobile();
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
 
-  const traceQuery = client.getTrace.useQuery(
+  const traceQuery = client.getTrace.useGatedQuery(
     { streamId, traceId },
     { enabled: !!traceId },
   );
-  const { data } = traceQuery;
+  const data = traceQuery.state === "ready" ? traceQuery.data : undefined;
 
   const waterfallSpans = useMemo(
     () => (data ? toWaterfallSpans(data.spans) : []),

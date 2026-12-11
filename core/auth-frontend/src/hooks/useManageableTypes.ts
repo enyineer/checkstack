@@ -18,7 +18,7 @@ export const useManageableTypes = (): {
 } => {
   const authClient = usePluginClient(AuthApi);
   const { isAuthenticated } = useAccessRules();
-  const { data, isLoading } = authClient.myManageableTypes.useQuery(
+  const { data, isLoading } = authClient.myManageableTypes.useAccessFactQuery(
     {},
     { enabled: isAuthenticated },
   );

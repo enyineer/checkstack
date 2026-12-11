@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import type { MentionResolver } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { StatusPageApi } from "@checkstack/status-page-common";
 import {
   collectRefsFromValue,
@@ -63,13 +63,16 @@ export function usePublicMentions({
     [collected],
   );
 
-  const { data } = client.resolvePublicMentions.useQuery(
-    { slug, refs },
-    {
-      enabled: refs.length > 0 && slug.length > 0,
-      // The set of items a page publishes changes on publish, not per poll.
-      staleTime: 60_000,
-    },
+  // Fails closed: a failed or denied check links nothing (plain text).
+  const data = readyData(
+    client.resolvePublicMentions.useGatedQuery(
+      { slug, refs },
+      {
+        enabled: refs.length > 0 && slug.length > 0,
+        // The set of items a page publishes changes on publish, not per poll.
+        staleTime: 60_000,
+      },
+    ),
   );
 
   const resolvedKeys = useMemo(
@@ -81,8 +84,7 @@ export function usePublicMentions({
   );
 
   return useCallback(
-    (ref) =>
-      resolvePublicMentionHref({ ref, resolvedKeys, buildDetailHref }),
+    (ref) => resolvePublicMentionHref({ ref, resolvedKeys, buildDetailHref }),
     [resolvedKeys, buildDetailHref],
   );
 }

@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import {
-  usePluginClient,
   accessApiRef,
+  readyData,
   useApi,
+  usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
@@ -504,7 +505,9 @@ const AnnouncementManageContent: React.FC = () => {
   const confirm = useConfirm();
 
   const announcementsQuery = announcementClient.listAllAnnouncements.useGatedQuery();
-  const { data: announcementsData, isLoading, refetch } = announcementsQuery;
+  const { refetch } = announcementsQuery;
+  // Ready data only: the QueryBoundary below owns the denied / error ladder.
+  const announcementsData = readyData(announcementsQuery);
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({
     toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
@@ -700,7 +703,7 @@ const AnnouncementManageContent: React.FC = () => {
   // state's own call to action replaces it (SettingsPageLayout hides the header
   // copy), so a create button shows once.
   const listIsEmpty =
-    !isLoading && !announcementsQuery.isError && announcements.length === 0;
+    announcementsQuery.state === "ready" && announcements.length === 0;
   const createAction = (
     <Tip
       plugin={announcementPluginMetadata}
@@ -727,9 +730,7 @@ const AnnouncementManageContent: React.FC = () => {
       actions={createAction}
       emptyStateOwnsActions={listIsEmpty}
     >
-      {!isLoading &&
-      !announcementsQuery.isError &&
-      announcements.length > 0 ? (
+      {announcementsQuery.state === "ready" && announcements.length > 0 ? (
         <AnnouncementStatSummary announcements={announcements} />
       ) : null}
 

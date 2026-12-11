@@ -1,15 +1,23 @@
+import { tipReads } from "@checkstack/tips-frontend";
 import { HeartPulse, Sparkles, Terminal } from "lucide-react";
 import {
   createFrontendPlugin,
   extensionScope,
   HomeTopSlot,
 } from "@checkstack/frontend-api";
-import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  CatalogBrowseDataBoundarySlot,
+} from "@checkstack/catalog-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { IncidentApi } from "@checkstack/incident-common";
+import { MaintenanceApi } from "@checkstack/maintenance-common";
+import { TriageApi } from "@checkstack/triage-common";
+import { QueueApi } from "@checkstack/queue-frontend";
 import { pluginMetadata } from "./pluginMetadata";
 import { CatalogBrowseBadgeDataFiller } from "./components/CatalogBrowseBadgeDataFiller";
 
 const ext = extensionScope(pluginMetadata);
-
 
 export const dashboardPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -19,6 +27,8 @@ export const dashboardPlugin = createFrontendPlugin({
     // they stay placeable as the "Welcome" widget.
     ext.slot(HomeTopSlot, {
       id: "home.notices",
+      // The queue-lag alert renders only for who may read the lag.
+      optionalReads: [QueueApi.contract.getLagStatus, ...tipReads],
       load: () =>
         import("./components/DashboardWelcomeSection").then((m) => ({
           default: m.HomeTopNotices,
@@ -31,6 +41,7 @@ export const dashboardPlugin = createFrontendPlugin({
       description: "Welcome tip and queue-lag alert",
       icon: Sparkles,
       defaultSize: { w: 24, h: 6 },
+      optionalReads: [QueueApi.contract.getLagStatus, ...tipReads],
       load: () =>
         import("./components/DashboardWelcomeSection").then((m) => ({
           default: m.DashboardWelcomeSection,
@@ -43,6 +54,7 @@ export const dashboardPlugin = createFrontendPlugin({
       description: "Fleet health overview and the systems that need attention",
       icon: HeartPulse,
       defaultSize: { w: 24, h: 14 },
+      reads: [TriageApi.contract.getIssues],
       load: () =>
         import("./components/DashboardSystemHealthSection").then((m) => ({
           default: m.DashboardSystemHealthSection,
@@ -55,6 +67,12 @@ export const dashboardPlugin = createFrontendPlugin({
       description: "Live feed of health-check runs as they complete",
       icon: Terminal,
       defaultSize: { w: 24, h: 11 },
+      // The feed shows health-check results; the systems read only decides
+      // whether there is anything to watch.
+      reads: [
+        HealthCheckApi.contract.getBulkSystemHealthStatus,
+        CatalogApi.contract.getEntities,
+      ],
       load: () =>
         import("./components/DashboardRecentActivitySection").then((m) => ({
           default: m.DashboardRecentActivitySection,
@@ -68,6 +86,13 @@ export const dashboardPlugin = createFrontendPlugin({
     ext.slot(CatalogBrowseDataBoundarySlot, {
       id: "catalog.browse-badge-data",
       component: CatalogBrowseBadgeDataFiller,
+      // Wraps the browse tree, so it renders for everyone; each bulk read is
+      // gated on its own and a source the caller cannot read adds no badge.
+      optionalReads: [
+        HealthCheckApi.contract.getBulkSystemHealthStatus,
+        IncidentApi.contract.getBulkIncidentsForSystems,
+        MaintenanceApi.contract.getBulkMaintenancesForSystems,
+      ],
     }),
   ],
 });
@@ -77,6 +102,7 @@ export default dashboardPlugin;
 // Export provider for use in other plugins
 export {
   SystemBadgeDataProvider,
+  systemBadgeDataReads,
   useSystemBadgeData,
   useSystemBadgeDataOptional,
   type SystemBadgeData,

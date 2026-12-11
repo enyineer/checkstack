@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@checkstack/ui";
 import { LogOut } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type AccountSession } from "@checkstack/auth-common";
 import { SessionList } from "./SessionList";
 import { revokeConfirmationMessage } from "./sessions.logic";
@@ -32,7 +32,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   const authClient = usePluginClient(AuthApi);
   const confirm = useConfirm();
 
-  const { data, isLoading } = authClient.listUserSessions.useQuery(
+  const sessionsRead = authClient.listUserSessions.useGatedQuery(
     { userId: user?.id ?? "" },
     { enabled: !!user },
   );
@@ -94,7 +94,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
               size="sm"
               onClick={() => void requestRevokeAll()}
               disabled={
-                (data?.sessions.length ?? 0) === 0 ||
+                (readyData(sessionsRead)?.sessions.length ?? 0) === 0 ||
                 revokeAllMutation.isPending
               }
             >
@@ -103,8 +103,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
             </Button>
           </div>
           <SessionList
-            sessions={data?.sessions}
-            isLoading={isLoading}
+            read={sessionsRead}
             onRevoke={(session) => void requestRevoke(session)}
             revokingId={
               revokeMutation.isPending ? revokeMutation.variables?.id : undefined

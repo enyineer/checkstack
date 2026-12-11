@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { Database, Save } from "lucide-react";
 import {
   accessApiRef,
+  readyData,
   useApi,
   useGlobalScope,
   usePluginClient,
@@ -58,7 +59,8 @@ export function ExploreQueryPage(): React.ReactElement {
     DashboardsApi.contract.createDashboard,
   );
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: systemsData } = catalogClient.listSystems.useQuery({});
+  // Picker options (systems to query and to create the dashboard for).
+  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
 
   // Seed the panel ONCE per seed, as soon as the data source has registered

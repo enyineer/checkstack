@@ -23,9 +23,10 @@ import {
   Label,
   Textarea,
   LoadingSpinner,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { Plus, Edit, Trash2, Users2, Crown } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { TeamDetailView } from "./TeamDetailView";
@@ -68,10 +69,11 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const [formDescription, setFormDescription] = useState("");
 
   // Query: Teams list
-  const {
-    data: teams = [],
-    isLoading: loading,
-  } = authClient.getTeams.useQuery({}, { enabled: canReadTeams });
+  const teamsRead = authClient.getTeams.useGatedQuery(
+    {},
+    { enabled: canReadTeams },
+  );
+  const teams = readyData(teamsRead) ?? [];
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
@@ -173,9 +175,12 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   const teamList = teams as Team[];
   const selectedTeam = teamList.find((t) => t.id === selectedTeamId);
-  const { data: myTeamsData } = authClient.getMyTeams.useQuery(undefined, {
-    enabled: !!selectedTeamId,
-  });
+  // Only drives the "you are in this team" warnings (neutral fallback).
+  const myTeamsData = readyData(
+    authClient.getMyTeams.useGatedQuery(undefined, {
+      enabled: !!selectedTeamId,
+    }),
+  );
   const callerInSelectedTeam = (myTeamsData?.teams ?? []).some(
     (t) => t.id === selectedTeamId,
   );
@@ -282,12 +287,14 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           </CardHeaderRow>
         </CardHeader>
         <CardContent>
-          {canReadTeams ? (
-            loading ? (
-              <div className="flex justify-center py-8">
-                <LoadingSpinner />
-              </div>
-            ) : (
+          {canReadTeams && teamsRead.state !== "denied" ? (
+            teamsRead.state === "error" ? (
+              <QueryErrorState
+                error={teamsRead.error}
+                onRetry={() => void teamsRead.refetch()}
+                resource="teams"
+              />
+            ) : teamsRead.state === "ready" ? (
               <DataTable
                 data={teamList}
                 columns={columns}
@@ -346,6 +353,10 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                   </div>
                 )}
               />
+            ) : (
+              <div className="flex justify-center py-8">
+                <LoadingSpinner />
+              </div>
             )
           ) : (
             <p className="text-muted-foreground">

@@ -5,6 +5,7 @@ import {
   Card,
   Label,
   LoadingSpinner,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -56,7 +57,7 @@ export function DeliveryScheduleSection() {
   // do not reset what the user is editing.
   const editor = useEditorForm<DeliverySchedule, ScheduleDraft>({
     useLoader: (options) =>
-      client.getMyDeliverySchedule.useQuery({}, options),
+      client.getMyDeliverySchedule.useGatedQuery({}, options),
     toForm: (schedule) => toDraft({ schedule }),
     initial: { quietHours: EMPTY_QUIET_HOURS, channels: {} },
   });
@@ -71,6 +72,22 @@ export function DeliveryScheduleSection() {
     () => listTimeZones({ include: draft?.quietHours.timeZone }),
     [draft?.quietHours.timeZone],
   );
+
+  if (editor.isError) {
+    return (
+      <SettingsSection
+        id="schedule"
+        title="Delivery schedule"
+        description="Quiet hours and digests for your external channels."
+      >
+        <QueryErrorState
+          error={editor.error}
+          resource="your delivery schedule"
+          onRetry={() => editor.refetch()}
+        />
+      </SettingsSection>
+    );
+  }
 
   if (isLoading || !saved || !draft) {
     return (

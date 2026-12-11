@@ -6,6 +6,7 @@ import {
   Toggle,
   EmptyState,
   LoadingSpinner,
+  QueryErrorState,
   useConfirm,
   formatDate,
 } from "@checkstack/ui";
@@ -30,17 +31,27 @@ export function MemoryList({
   emptyDescription?: React.ReactNode;
 }) {
   const ai = usePluginClient(AiApi);
-  const { data, isLoading } = ai.listMemories.useGatedQuery(
+  const read = ai.listMemories.useGatedQuery(
     systemId ? { systemId } : {},
   );
   const deleteMemory = ai.deleteMemory.useMutation();
   const setAlwaysInject = ai.setMemoryAlwaysInject.useMutation();
   const confirm = useConfirm();
 
-  const memories = data?.memories ?? [];
+  if (read.state === "loading") return <LoadingSpinner />;
+  // A caller who may not read memories sees no list (never "No memories yet").
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        onRetry={() => void read.refetch()}
+        resource="memories"
+      />
+    );
+  }
 
-  if (isLoading) return <LoadingSpinner />;
-
+  const memories = read.data.memories;
   if (memories.length === 0) {
     return (
       <EmptyState

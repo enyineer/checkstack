@@ -1,10 +1,8 @@
 import {
-  accessApiRef,
-  useApi,
   useGlobalScopeOptional,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { TriageApi, triageContract } from "@checkstack/triage-common";
+import { TriageApi } from "@checkstack/triage-common";
 import { useHomePreferences } from "./useHomePreferences";
 
 /**
@@ -16,13 +14,11 @@ import { useHomePreferences } from "./useHomePreferences";
  * auto-invalidator covers the triage plugin's own queries).
  */
 export function useIssueCount() {
-  const accessApi = useApi(accessApiRef);
-  const { allowed } = accessApi.useProcedureAccess(triageContract.getIssueCount);
   const { preferences, isLoading } = useHomePreferences();
   const environmentId = useGlobalScopeOptional()?.environmentId;
   const client = usePluginClient(TriageApi);
-  return client.getIssueCount.useQuery(
+  return client.getIssueCount.useGatedQuery(
     { scope: preferences?.scope ?? undefined, environmentId },
-    { enabled: allowed && !isLoading, staleTime: 30_000 },
+    { enabled: !isLoading, staleTime: 30_000 },
   );
 }

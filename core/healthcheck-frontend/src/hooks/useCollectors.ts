@@ -29,28 +29,19 @@ export function useCollectors(
 ): UseCollectorsResult {
   const healthCheckClient = usePluginClient(HealthCheckApi);
 
-  const {
-    data,
-    isLoading: queryLoading,
-    accessLoading,
-    isSuccess: loaded,
-    error: queryError,
-    refetch,
-  } = healthCheckClient.getCollectors.useGatedQuery(
+  const read = healthCheckClient.getCollectors.useGatedQuery(
     { strategyId },
     { enabled: !!strategyId && (options?.enabled ?? true) }
   );
-  const loading = queryLoading || (!!strategyId && accessLoading);
-
-  const collectors = data ?? [];
-  const error = queryError ?? undefined;
+  const loading =
+    read.state === "loading" || (!!strategyId && read.accessLoading);
 
   return {
-    collectors,
+    collectors: read.state === "ready" ? read.data : [],
     loading,
-    loaded,
-    error,
-    refetch: () => void refetch(),
+    loaded: read.state === "ready",
+    error: read.state === "error" ? read.error : undefined,
+    refetch: () => void read.refetch(),
   };
 }
 

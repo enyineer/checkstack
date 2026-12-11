@@ -1,10 +1,5 @@
 import React, { useMemo } from "react";
-import {
-  accessApiRef,
-  useApi,
-  useGlobalScope,
-  usePluginClient,
-} from "@checkstack/frontend-api";
+import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
 } from "@checkstack/healthcheck-common";
@@ -26,42 +21,42 @@ export const HealthCheckLandingStat: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const scope = useGlobalScope();
 
-  // Derived from the matrix procedure (status read keyed by system), so a
-  // team-scoped user with a grant on some systems sees their stat; a
-  // global-only rule check hid it from every team user.
-  const accessApi = useApi(accessApiRef);
-  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.getBulkSystemHealthMatrix,
-  );
-
-  const systemsQuery = catalogClient.listSystems.useQuery(
-    {},
-    { enabled: canReadStatus },
-  );
+  const systemsQuery = catalogClient.listSystems.useGatedQuery({});
+  const systems = systemsQuery.state === "ready" ? systemsQuery.data.systems : undefined;
   const systemIds = useMemo(
-    () => (systemsQuery.data?.systems ?? []).map((system) => system.id),
-    [systemsQuery.data],
+    () => (systems ?? []).map((system) => system.id),
+    [systems],
   );
-  // The gated query derives the same verdict from the contract itself.
+  // The matrix read is gated on the contract: a team-scoped user with a grant
+  // on some systems sees their stat, a caller without status read nothing.
   const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useGatedQuery(
     { systemIds },
     { enabled: systemIds.length > 0 },
   );
 
-  if (!canReadStatus) return <></>;
-  if (!systemsQuery.data) return <></>;
-  if (systemIds.length > 0 && !matrixQuery.data) return <></>;
+  // Nothing until both reads are READY: a failed or denied read never turns
+  // into "No checks failing".
+  if (systemsQuery.state !== "ready") return <></>;
+  if (systemIds.length > 0 && matrixQuery.state !== "ready") return <></>;
+  if (systemIds.length === 0 && matrixQuery.state === "denied") return <></>;
 
   const failing = countFailingChecks({
     rollups: rollupByCheck({
-      matrix: matrixQuery.data?.statuses ?? {},
+      matrix: matrixQuery.state === "ready" ? matrixQuery.data.statuses : {},
       environmentId: scope.environmentId,
     }),
   });
+  const scopeOfRead =
+    systemsQuery.scope === "visible" ||
+    (matrixQuery.state === "ready" && matrixQuery.scope === "visible")
+      ? "visible"
+      : "all";
   return (
     <span className={failing > 0 ? "text-status-down-text" : undefined}>
       {failing === 0
-        ? "No checks failing"
+        ? scopeOfRead === "visible"
+          ? "None of the checks you can see failing"
+          : "No checks failing"
         : `${failing} ${failing === 1 ? "check" : "checks"} failing`}
     </span>
   );

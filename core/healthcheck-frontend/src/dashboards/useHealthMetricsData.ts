@@ -1,11 +1,13 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
-  keepPreviousData,
-  useQueries,
-  type UseQueryResult,
-} from "@tanstack/react-query";
-import { usePluginClient } from "@checkstack/frontend-api";
+  mergeReads,
+  useGatedQueries,
+  usePluginClient,
+  type GatedRead,
+} from "@checkstack/frontend-api";
 import type {
+  DataFrame,
   DataSourceQueryResult,
   DataSourceUseQueryDataArgs,
 } from "@checkstack/dashboards-common";
@@ -17,6 +19,7 @@ import {
   type HealthMetricsQuery,
   type MetricBucket,
 } from "@checkstack/healthcheck-common";
+import { useKeptPreviousRead } from "./useKeptPreviousRead";
 
 interface HistoryResult {
   buckets: MetricBucket[];
@@ -24,7 +27,9 @@ interface HistoryResult {
 
 /**
  * Runs a `healthcheck.metrics` query: one `getAggregatedHistory` call per
- * targeted check (fan-out via `useQueries`), merged into one timeseries frame.
+ * targeted check (a gated fan-out via `useGatedQueries`), merged into one
+ * timeseries frame. A failed or denied read fails (or hides) the panel: it
+ * never renders as an empty chart.
  */
 export function useHealthMetricsData({
   query,
@@ -40,21 +45,23 @@ export function useHealthMetricsData({
   // overview (names and ids only), not `getSystemConfigurations`, so a viewer
   // who may see health status (but not check configuration) can render the
   // chart.
-  const overviewQuery = client.getSystemHealthOverview.useQuery(
+  const overviewRead = client.getSystemHealthOverview.useGatedQuery(
     { systemId },
     { enabled: active, placeholderData: keepPreviousData },
   );
+  const overviewChecks =
+    overviewRead.state === "ready" ? overviewRead.data.checks : undefined;
 
   const checks = useMemo(
     () =>
       resolveTargetChecks({
         configurationId: query.configurationId,
-        configurations: (overviewQuery.data?.checks ?? []).map((check) => ({
+        configurations: (overviewChecks ?? []).map((check) => ({
           id: check.configurationId,
           name: check.configurationName,
         })),
       }),
-    [query.configurationId, overviewQuery.data],
+    [query.configurationId, overviewChecks],
   );
 
   const startMs = timeRange.from.getTime();
@@ -62,26 +69,10 @@ export function useHealthMetricsData({
   const targetPoints = clampTargetPoints({ maxDataPoints });
   const { metric, environmentId } = query;
 
-  const combine = useCallback(
-    (results: Array<UseQueryResult<HistoryResult>>) => {
-      const frame = buildMetricsFrame({
-        metric,
-        checks: checks.map((check, i) => ({
-          configurationId: check.id,
-          name: check.name,
-          buckets: results[i]?.data?.buckets ?? [],
-        })),
-      });
-      return {
-        frame,
-        isLoading: results.some((r) => r.isLoading),
-        error: results.find((r) => r.error)?.error?.message ?? null,
-      };
-    },
-    [checks, metric],
-  );
-
-  const history = useQueries({
+  const history: GatedRead<HistoryResult>[] = useGatedQueries<HistoryResult>({
+    reads: HealthCheckApi.contract.getAggregatedHistory,
+    gateInput: { systemId },
+    enabled: active && overviewRead.state === "ready",
     queries: checks.map((check) => {
       const input = {
         systemId,
@@ -108,18 +99,26 @@ export function useHealthMetricsData({
           },
         ],
         queryFn: () => client.getAggregatedHistory.call(input),
-        enabled: active,
-        placeholderData: keepPreviousData,
       };
     }),
-    combine,
   });
 
-  const frames = useMemo(() => [history.frame], [history.frame]);
-
-  return {
-    frames,
-    isLoading: overviewQuery.isLoading || history.isLoading,
-    error: overviewQuery.error?.message ?? history.error,
-  };
+  const merged = mergeReads<unknown, DataFrame[]>({
+    reads: [overviewRead, ...history],
+    combine: (): DataFrame[] => [
+      buildMetricsFrame({
+        metric,
+        checks: checks.map((check, i) => {
+          const read = history[i];
+          return {
+            configurationId: check.id,
+            name: check.name,
+            buckets: read?.state === "ready" ? read.data.buckets : [],
+          };
+        }),
+      }),
+    ],
+  });
+  // The panel keeps its last frame while the moving time range refetches.
+  return useKeptPreviousRead(merged);
 }

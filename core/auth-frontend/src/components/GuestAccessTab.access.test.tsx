@@ -28,6 +28,7 @@ const { GuestAccessTab } = await import("./GuestAccessTab");
 
 const screen = () => within(document.body);
 const MANAGE_ROLES = `${authAccess.roles.manage.pluginId}.${authAccess.roles.manage.id}`;
+const READ_ROLES = `${authAccess.roles.read.pluginId}.${authAccess.roles.read.id}`;
 
 function anonymous(effective: string[]) {
   return makeRole({
@@ -123,7 +124,7 @@ describe("GuestAccessTab", () => {
   });
 
   it("is read-only without the roles.manage capability", () => {
-    renderTab({ rules: [], effective: [] });
+    renderTab({ rules: [READ_ROLES], effective: [] });
     for (const button of screen().getAllByRole("button", { name: /^Apply: / })) {
       expectDisabled(button);
     }

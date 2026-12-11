@@ -16,6 +16,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/ai-common": "workspace:*",
     "@checkstack/ai-frontend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/auth-frontend": "workspace:*",

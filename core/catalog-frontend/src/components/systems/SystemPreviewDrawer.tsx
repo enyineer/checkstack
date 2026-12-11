@@ -5,6 +5,7 @@ import {
   useApi,
   useGlobalScopeOptional,
   usePluginClient,
+  readyData,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -43,10 +44,13 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
   const scope = useGlobalScopeOptional();
   const environmentId = scope?.environmentId ?? null;
   const now = useNow({ intervalMs: 30_000 });
-  const { data: situation, isLoading } = client.getSystemSituation.useQuery({
+  const situationRead = client.getSystemSituation.useGatedQuery({
     systemId: system.id,
     environmentId,
   });
+  // Status, banner and failing list render only from a ready situation; a
+  // failure says so (never an empty "nothing failing").
+  const situation = readyData(situationRead);
   const resourceIds = useMemo(() => [system.id], [system.id]);
   const ownership = useResourcesManagedBy({
     resourceType: catalogResourceTypes.system,
@@ -86,7 +90,12 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
   return (
     <div className="space-y-5">
       {tabs.probes}
-      {isLoading ? (
+      {situationRead.state === "error" && (
+        <p className="text-sm text-muted-foreground">
+          The system status could not be loaded.
+        </p>
+      )}
+      {situationRead.state === "loading" ? (
         <Skeleton className="h-5 w-1/2" />
       ) : (
         situation && (

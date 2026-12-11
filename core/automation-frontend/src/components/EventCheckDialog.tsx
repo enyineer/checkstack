@@ -10,6 +10,7 @@ import {
   DialogTitle,
   Label,
   LoadingSpinner,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -56,7 +57,7 @@ export const EventCheckDialog: React.FC<{
   const parsed = payloadText.trim() ? parseEventPayloadText({ text: payloadText }) : undefined;
   const memberTriggers = React.useMemo(() => memberCheckTriggers(triggers), [triggers]);
 
-  const result = client.checkEvent.useQuery(
+  const result = client.checkEvent.useGatedQuery(
     checkEventInput({ automationId, runId, subject }),
     { enabled: open, gcTime: 0 },
   );
@@ -70,9 +71,14 @@ export const EventCheckDialog: React.FC<{
             Nothing runs. Edit the payload to try another event.
           </DialogDescription>
         </DialogHeader>
-        {result.isLoading ? (
+        {result.state === "loading" ? (
           <LoadingSpinner />
-        ) : result.data ? (
+        ) : result.state === "error" ? (
+          <QueryErrorState
+            error={result.error}
+            onRetry={() => void result.refetch()}
+          />
+        ) : result.state === "ready" ? (
           <div className="space-y-3">
             <p className="text-sm font-medium" data-testid="event-check-headline">
               {result.data.headline}
@@ -131,11 +137,11 @@ export const EventCheckDialog: React.FC<{
               </Button>
             </div>
           </div>
-        ) : (
+        ) : result.state === "denied" ? (
           <p className="text-sm text-muted-foreground italic">
-            The check could not be run.
+            You are not allowed to check events for this automation.
           </p>
-        )}
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -154,11 +160,13 @@ const MemberCheckPicker: React.FC<{
   const [triggerId, setTriggerId] = React.useState(triggers[0]?.triggerId ?? "");
   const [systemId, setSystemId] = React.useState("");
   const trigger = triggers.find((t) => t.triggerId === triggerId) ?? triggers[0];
-  const preview = client.previewTarget.useQuery(
+  const preview = client.previewTarget.useGatedQuery(
     { target: trigger?.target ?? {}, outcomeId: trigger?.event },
     { enabled: trigger !== undefined },
   );
-  const systems = preview.data?.systems ?? [];
+  // Picker options: a denied or failed preview offers no systems (and says so).
+  const previewData = preview.state === "ready" ? preview.data : undefined;
+  const systems = previewData?.systems ?? [];
   const systemSelectId = React.useId();
   if (!trigger) return null;
   return (
@@ -200,7 +208,13 @@ const MemberCheckPicker: React.FC<{
             <SelectTrigger id={systemSelectId} className="h-8 w-56 text-xs">
               <SelectValue
                 placeholder={
-                  preview.isLoading ? "Loading systems..." : systems.length === 0 ? "No systems in the target" : "Pick a system"
+                  preview.state === "loading"
+                    ? "Loading systems..."
+                    : preview.state === "error" || preview.state === "denied"
+                      ? "Systems could not be loaded"
+                      : systems.length === 0
+                        ? "No systems in the target"
+                        : "Pick a system"
                 }
               />
             </SelectTrigger>
@@ -222,9 +236,9 @@ const MemberCheckPicker: React.FC<{
           Check as this system
         </Button>
       </div>
-      {preview.data?.truncated && (
+      {previewData?.truncated && (
         <p className="text-xs text-muted-foreground">
-          Showing the first {systems.length} of {preview.data.systemCount} systems.
+          Showing the first {systems.length} of {previewData.systemCount} systems.
         </p>
       )}
     </div>

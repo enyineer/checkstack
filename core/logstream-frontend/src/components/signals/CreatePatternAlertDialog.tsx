@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  useQueryClient,
+} from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
   healthcheckRoutes,
@@ -107,11 +111,13 @@ function PatternAlertForm({
   const [created, setCreated] = useState<HealthCheckConfiguration | undefined>();
   const [collectorEntryId] = useState(() => crypto.randomUUID());
 
-  const links = logClient.listSystemLinks.useQuery({
+  // Ordering only (linked systems first): an unread list sorts by name.
+  const links = logClient.listSystemLinks.useGatedQuery({
     streamId: pattern.streamId,
   });
-  // Alerts that already watch this pattern, as the caller may see them.
-  const existingAlerts = logClient.listPatternAlerts.useQuery({
+  // Alerts that already watch this pattern, as the caller may see them. A
+  // duplicate hint only: the server still refuses a duplicate create.
+  const existingAlerts = logClient.listPatternAlerts.useGatedQuery({
     streamId: pattern.streamId,
     patternId: pattern.id,
   });
@@ -119,7 +125,8 @@ function PatternAlertForm({
   // createAndAssign's parent on catalog.system manage).
   const { systems: manageable, loading: systemsLoading } =
     useManageableSystems();
-  const linkedIds = useMemo(() => links.data?.systemIds ?? [], [links.data]);
+  const linksData = readyData(links);
+  const linkedIds = useMemo(() => linksData?.systemIds ?? [], [linksData]);
   const sortedSystems = useMemo(
     () =>
       [...manageable].toSorted((a, b) => {
@@ -181,7 +188,7 @@ function PatternAlertForm({
     (system) => system.id === effectiveSystemId,
   )?.name;
 
-  const alertsList = existingAlerts.data?.alerts ?? [];
+  const alertsList = readyData(existingAlerts)?.alerts ?? [];
   if (step !== "done" && alertsList.length > 0) {
     return (
       <>
@@ -373,7 +380,7 @@ function PatternAlertForm({
               disabled={
                 !valid ||
                 validateMutation.isPending ||
-                existingAlerts.isLoading
+                existingAlerts.state === "loading"
               }
             >
               {validateMutation.isPending ? "Checking..." : "Review alert"}

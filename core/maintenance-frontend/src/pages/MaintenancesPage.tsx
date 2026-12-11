@@ -6,6 +6,7 @@ import {
   accessApiRef,
   useApi,
   wrapInSuspense,
+  readyData,
 } from "@checkstack/frontend-api";
 import { MaintenanceApi } from "../api";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
@@ -146,11 +147,17 @@ const MaintenancesPageContent: React.FC = () => {
         ? { includeCompleted: showCompleted }
         : { status: statusFilter, includeCompleted: showCompleted },
   });
-  const { data: maintenancesData, isLoading: maintenancesLoading } =
-    maintenancesQuery;
+  // Rows for the selection / access hooks; the list itself renders through
+  // the QueryBoundary below (error and denied never reach the empty state).
+  const maintenancesData = readyData(maintenancesQuery);
+  const listScope =
+    maintenancesQuery.state === "ready" ? maintenancesQuery.scope : "all";
 
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.listSystems.useQuery({});
+  // Only labels systems (falls back to the raw id), never an empty state.
+  // false-all-clear-safe: this read only turns system ids into names (a
+  // failed or denied read falls back to the raw id); no empty state on the
+  // page is computed from it.
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
 
   const maintenances = useMemo(
     () =>
@@ -160,8 +167,7 @@ const MaintenancesPageContent: React.FC = () => {
       }),
     [maintenancesData, systemFilter],
   );
-  const systems = systemsData?.systems ?? [];
-  const loading = maintenancesLoading || systemsLoading;
+  const systems = readyData(systemsRead)?.systems ?? [];
 
   const maintenanceIds = useMemo(
     () => maintenances.map((m) => m.id),
@@ -523,7 +529,7 @@ const MaintenancesPageContent: React.FC = () => {
       )}
 
       <QueryBoundary
-        query={{ ...maintenancesQuery, isLoading: loading }}
+        query={maintenancesQuery}
         resource="maintenances"
         loading={
           <div className="flex justify-center p-12">
@@ -611,11 +617,17 @@ const MaintenancesPageContent: React.FC = () => {
                 filters.active || systemFilter ? undefined : (
                   <EmptyState
                     icon={<Wrench className="size-10" />}
-                    title="No planned maintenance"
+                    title={
+                      listScope === "visible"
+                        ? "No planned maintenance you can see"
+                        : "No planned maintenance"
+                    }
                     description={
                       canCreate
                         ? "A maintenance window tells Checkstack a system is expected to be down or degraded for a set period. Checks still run, the status page shows the system as under maintenance, and notifications about it are held back."
-                        : "No maintenance is planned right now."
+                        : listScope === "visible"
+                          ? "No maintenance you can see is planned right now."
+                          : "No maintenance is planned right now."
                     }
                     actions={
                       canCreate ? (

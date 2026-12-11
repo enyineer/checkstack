@@ -19,6 +19,7 @@ import {
   usePerformance,
   cn,
   StatusGlyph,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -61,14 +62,13 @@ export const NotificationBell = () => {
 
   // Realtime updates arrive via SignalAutoInvalidator on `[["notification"]]`,
   // so both queries stay fresh without per-component signal handlers.
-  const { data: unreadData, isLoading: unreadLoading } =
-    notificationClient.getUnreadCount.useQuery(undefined, {
-      enabled: !!session,
-      staleTime: 30_000,
-    });
+  const unreadRead = notificationClient.getUnreadCount.useGatedQuery(undefined, {
+    enabled: !!session,
+    staleTime: 30_000,
+  });
 
-  const { data: notificationsData, isLoading: notificationsLoading } =
-    notificationClient.getNotificationThreads.useQuery(
+  const threadsRead =
+    notificationClient.getNotificationThreads.useGatedQuery(
       // Threads, not raw rows: five related updates are ONE card, so the
       // badge (counted per thread) and this list always agree.
       { limit: 5, offset: 0, unreadOnly: true },
@@ -80,9 +80,9 @@ export const NotificationBell = () => {
 
   const markAsReadMutation = notificationClient.markAsRead.useMutation();
 
-  const unreadCount = unreadData?.count ?? 0;
-  const recentThreads = notificationsData?.items ?? [];
-  const totalUnreadThreads = notificationsData?.total ?? 0;
+  // A failed count shows the bell without a badge, never "0 unread".
+  const unreadCount = unreadRead.state === "ready" ? unreadRead.data.count : 0;
+  const unreadUnknown = unreadRead.state === "error";
 
   const handleMarkAllAsRead = async () => {
     await withToast(toast, markAsReadMutation.mutateAsync({}), {
@@ -94,14 +94,15 @@ export const NotificationBell = () => {
     setIsOpen(false);
   }, []);
 
-  if (isAuthLoading || !session) {
+  // No bell for a caller who may not read their notifications.
+  if (isAuthLoading || !session || unreadRead.state === "denied") {
     return;
   }
 
   // Only the badge query gates the trigger. Gating on the list query too would
   // swap the trigger for a bare button the moment the popover opens (the list
   // query only starts then), unmounting the popover that was just opened.
-  if (unreadLoading) {
+  if (unreadRead.state === "loading" || unreadRead.state === "idle") {
     return (
       <Button variant="ghost" size="icon" className="relative" disabled>
         <Bell className="h-5 w-5" />
@@ -115,9 +116,11 @@ export const NotificationBell = () => {
       size="icon"
       className="relative group"
       aria-label={
-        unreadCount > 0
-          ? `Notifications, ${unreadCount} unread`
-          : "Notifications"
+        unreadUnknown
+          ? "Notifications, unread count unavailable"
+          : unreadCount > 0
+            ? `Notifications, ${unreadCount} unread`
+            : "Notifications"
       }
     >
       <Bell
@@ -237,27 +240,37 @@ export const NotificationBell = () => {
     );
   };
 
-  const list = notificationsLoading ? (
-    <div
-      className="px-3 py-6 text-center text-sm text-muted-foreground"
-      role="status"
-    >
-      Loading notifications...
-    </div>
-  ) : recentThreads.length === 0 ? (
-    <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-      No unread notifications
-    </div>
-  ) : (
-    <>
-      {recentThreads.map((g) => renderItem(g))}
-      {totalUnreadThreads > recentThreads.length && (
-        <div className="px-3 py-2 text-center text-xs text-muted-foreground">
-          {totalUnreadThreads - recentThreads.length} more unread
-        </div>
-      )}
-    </>
-  );
+  const list =
+    threadsRead.state === "error" ? (
+      <div className="p-3">
+        <QueryErrorState
+          error={threadsRead.error}
+          resource="notifications"
+          onRetry={() => void threadsRead.refetch()}
+        />
+      </div>
+    ) : threadsRead.state === "denied" ? null : threadsRead.state === "loading" ||
+      threadsRead.state === "idle" ? (
+      <div
+        className="px-3 py-6 text-center text-sm text-muted-foreground"
+        role="status"
+      >
+        Loading notifications...
+      </div>
+    ) : threadsRead.data.items.length === 0 ? (
+      <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+        No unread notifications
+      </div>
+    ) : (
+      <>
+        {threadsRead.data.items.map((g) => renderItem(g))}
+        {threadsRead.data.total > threadsRead.data.items.length && (
+          <div className="px-3 py-2 text-center text-xs text-muted-foreground">
+            {threadsRead.data.total - threadsRead.data.items.length} more unread
+          </div>
+        )}
+      </>
+    );
 
   const footer = (
     <Link

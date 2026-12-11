@@ -6,6 +6,7 @@ import {
   createFrontendPlugin,
   extensionScope,
   usePluginClient,
+  readyData,
   useApi,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
@@ -81,8 +82,8 @@ function WidgetsPage() {
   const client = usePluginClient(WidgetApi);
   const access = useApi(accessApiRef);
   const confirm = useConfirm();
-  const { data } = client.listWidgets.useQuery({});
-  const widgets = data?.widgets ?? [];
+  const read = client.listWidgets.useGatedQuery({});
+  const widgets = readyData(read)?.widgets ?? [];
   const rowAccess = access.useResourceAccess({
     accessRule: widgetResource.rules.manage,
     objectType: widgetResource.type,

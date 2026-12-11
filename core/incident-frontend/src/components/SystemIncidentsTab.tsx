@@ -22,6 +22,7 @@ import {
   EmptyState,
   LoadingSpinner,
   ListEmptyState,
+  QueryBoundary,
   type DataTableColumn,
 } from "@checkstack/ui";
 import { Clock, Plus } from "lucide-react";
@@ -57,10 +58,11 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   );
 
   // Same key as the tab's state probe, so the badge and the body share it.
-  const { data, isLoading } = useAllIncidents({
+  const read = useAllIncidents({
     filters: systemIncidentsQueryInput({ systemId: system.id }),
   });
-  const incidents = sortIncidentHistory(data?.items ?? []);
+  // A filtered result (team grants) that is empty is "none you can see".
+  const scope = read.state === "ready" ? read.scope : "all";
 
   const openIncident = (incident: IncidentWithSystems): void => {
     navigate(
@@ -131,22 +133,34 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
           </Button>
         )}
       </div>
-      {isLoading ? (
-        <div className="flex justify-center py-8">
-          <LoadingSpinner />
-        </div>
-      ) : (
+      <QueryBoundary
+        query={read}
+        resource="incidents"
+        loading={
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {(data) => (
       <DataTable
-        data={incidents}
+        data={sortIncidentHistory(data.items)}
         columns={columns}
         getRowId={(incident) => incident.id}
         searchPlaceholder="Search incidents..."
         onRowClick={openIncident}
         emptyState={
-          <EmptyState
-            title="Clean record"
-            description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens - they are not generated from failing health checks."
-          />
+          scope === "visible" ? (
+            <EmptyState
+              title="No incidents you can see"
+              description="No incidents you can see have been reported for this system."
+            />
+          ) : (
+            <EmptyState
+              title="Clean record"
+              description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens - they are not generated from failing health checks."
+            />
+          )
         }
         noResultsState={
           <ListEmptyState
@@ -179,7 +193,8 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
           </Card>
         )}
       />
-      )}
+        )}
+      </QueryBoundary>
     </section>
   );
 };

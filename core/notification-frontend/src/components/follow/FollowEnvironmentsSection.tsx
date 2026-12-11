@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Checkbox, SegmentedControl } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   NotificationApi,
   type FollowSetting,
@@ -44,10 +44,11 @@ export function FollowEnvironmentsSection({
 }) {
   const client = usePluginClient(NotificationApi);
   const environmentIds = useMemo(() => environments.map((e) => e.id), [environments]);
-  const { data } = client.getFollowStates.useQuery(
+  // A hint only: without a readable answer the lines omit what is inherited.
+  const data = readyData(client.getFollowStates.useGatedQuery(
     { items: [{ ...subject, environmentIds }] },
     { enabled: open, staleTime: 30_000 },
-  );
+  ));
   const choice = environmentChoiceOf({ direct });
   const set = (next: EnvironmentChoice) => onChange(withEnvironments({ direct, choice: next }));
   const lines = stillReachesLines({

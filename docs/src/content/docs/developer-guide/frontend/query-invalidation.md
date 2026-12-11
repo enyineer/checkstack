@@ -91,7 +91,7 @@ and tracks dirty state:
 ```ts
 const editor = useEditorForm({
   useLoader: (options) =>
-    healthCheckClient.getConfiguration.useQuery(
+    healthCheckClient.getConfiguration.useGatedQuery(
       { id: configId ?? "" },
       // `options` is `{ gcTime: 0 }`: the cached entry is dropped as soon
       // as the editor unmounts, so a remount never serves a stale value.
@@ -106,8 +106,12 @@ const editor = useEditorForm({
 `gcTime: 0` drops the cached entry as soon as the query has no
 observers (i.e. on unmount), so the next mount has no stale value to
 serve - the loader shows its loading state and the form is seeded once
-with fresh data. Only reach for a raw `useQuery(..., { gcTime: 0 })` +
-`useInitOnceForKey` when an editor does not fit the hook (see
+with fresh data. The loader returns a `GatedRead`: only `ready` data seeds
+the form, and a failed or denied read sets `editor.isError` (a denied one
+also `editor.isDenied`), so an editor never opens on its defaults as if
+nothing were stored. Only reach for a hand-wired
+`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey` when an editor does
+not fit the hook (see
 [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 
 > [!CAUTION]
@@ -191,7 +195,7 @@ it must opt into whole-plugin refresh with the ready-made `signalScopeMeta`:
 import { signalScopeMeta } from "@checkstack/signal-common";
 
 // Refreshes on ANY stream's activity - it shows per-row activity for all.
-const { data } = client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta });
+const summaries = client.listStreamSummaries.useGatedQuery({}, { meta: signalScopeMeta });
 ```
 
 > [!IMPORTANT]
@@ -217,13 +221,17 @@ Resource scoping applies only to the signal's OWNING plugin.
 
 ## One request per read on a page load
 
-A plugin client's `useQuery` / `useGatedQuery` sends each read once per page load. Its query function does not take TanStack's abort signal, so a read that is in flight when its component remounts (the app remounts once when the auth plugin replaces the access placeholder, and StrictMode mounts twice in development) finishes into the cache instead of being cancelled and sent again. For a read outside a plugin client, use `useQuery` from `@checkstack/frontend-api` with a key under your plugin id rather than an effect, which runs again on every remount:
+A plugin client's `useGatedQuery` sends each read once per page load. Its query function does not take TanStack's abort signal, so a read that is in flight when its component remounts (the app remounts once when the auth plugin replaces the access placeholder, and StrictMode mounts twice in development) finishes into the cache instead of being cancelled and sent again. For a read that is not one procedure call (several calls merged, a client-side join), use `useGatedCustomQuery` from `@checkstack/frontend-api` with a key under your plugin id rather than an effect, which runs again on every remount. `reads` is the contract procedure the query function calls, so the read stays gated:
 
 ```ts
-const credentialQuery = useQuery({
-  queryKey: [["auth"], "credentialAccount", userId],
-  queryFn: () => hasCredentialAccount({ userId }),
-  enabled: userId !== undefined,
+const client = usePluginClient(AuthApi);
+const names = useGatedCustomQuery({
+  reads: client.pickResources.procedure,
+  gateInput: { resourceType, action: "read" },
+  queryKey: [["auth"], "resourceNames", resourceType, ids],
+  enabled: ids.length > 0,
+  queryFn: () =>
+    client.pickResources.call({ resourceType, action: "read", limit: 1, selectedIds: ids }),
 });
 ```
 

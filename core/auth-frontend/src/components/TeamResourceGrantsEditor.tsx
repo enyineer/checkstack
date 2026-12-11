@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@checkstack/ui";
 import { ShieldCheck, AlertCircle, Trash2 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, type TeamRole } from "@checkstack/common";
 import { Badge } from "@checkstack/ui";
@@ -58,10 +58,13 @@ const GrantTypeGroup: React.FC<{
 }> = ({ teamId, resourceType, label, grants, canManage, onChanged }) => {
   const authClient = usePluginClient(AuthApi);
 
-  const { data: nameData } = authClient.resolveResourceNames.useQuery({
-    resourceType,
-    resourceIds: grants.map((g) => g.resourceId),
-  });
+  // Names only label the rows (a neutral fallback: the ids).
+  const nameData = readyData(
+    authClient.resolveResourceNames.useGatedQuery({
+      resourceType,
+      resourceIds: grants.map((g) => g.resourceId),
+    }),
+  );
   const names = nameData?.names ?? {};
   const missing = new Set(nameData?.missing);
 
@@ -156,13 +159,10 @@ export const TeamResourceGrantsEditor: React.FC<
   const [addType, setAddType] = useState<string>("");
   const [addRole, setAddRole] = useState<TeamRole>("editor");
 
-  const {
-    data: grantsData,
-    isLoading,
-    isError,
-    refetch,
-  } = authClient.listSubjectRelations.useQuery({ teamId });
-  const { data: kindsData } = authClient.getResourceKinds.useQuery({});
+  const grantsRead = authClient.listSubjectRelations.useGatedQuery({ teamId });
+  const { refetch } = grantsRead;
+  // Kinds only label groups and fill the type picker (neutral fallback).
+  const kindsData = readyData(authClient.getResourceKinds.useGatedQuery({}));
 
   const addGrant = authClient.writeRelation.useMutation({
     toast: { ok: "Access granted" },
@@ -178,17 +178,9 @@ export const TeamResourceGrantsEditor: React.FC<
     </Label>
   );
 
-  if (isLoading) {
-    return (
-      <div className="space-y-2 border-t pt-4">
-        {header}
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingSpinner /> Loading access...
-        </div>
-      </div>
-    );
-  }
-  if (isError) {
+  // A caller who may not read the team's grants sees no section.
+  if (grantsRead.state === "denied") return null;
+  if (grantsRead.state === "error") {
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
@@ -198,12 +190,22 @@ export const TeamResourceGrantsEditor: React.FC<
       </div>
     );
   }
+  if (grantsRead.state !== "ready") {
+    return (
+      <div className="space-y-2 border-t pt-4">
+        {header}
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoadingSpinner /> Loading access...
+        </div>
+      </div>
+    );
+  }
 
   // Map the relation tuples to the local Grant shape the group rows render.
   // Grants on the types listed in `excludeTypes` (the team's systems) have their
   // own section above and are not repeated here.
   const excluded = new Set(excludeTypes);
-  const grants: Grant[] = (grantsData?.grants ?? [])
+  const grants: Grant[] = grantsRead.data.grants
     .filter((g) => !excluded.has(g.objectType))
     .map((g) => ({
       resourceType: g.objectType,

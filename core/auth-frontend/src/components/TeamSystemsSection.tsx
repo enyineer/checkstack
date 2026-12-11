@@ -10,7 +10,12 @@ import {
   LoadingSpinner,
 } from "@checkstack/ui";
 import { Server, Trash2 } from "lucide-react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
 import type { TeamRole } from "@checkstack/common";
 import {
@@ -51,11 +56,14 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   const confirm = useConfirm();
 
   const systemIds = useMemo(() => systems.map((s) => s.objectId), [systems]);
-  const { data: shareable, isLoading: shareLoading } =
-    authClient.listMyAccessibleResources.useQuery(
-      { objectType: parentType, resourceIds: systemIds, action: "share" },
-      { enabled: !isAdmin && systemIds.length > 0 },
-    );
+  // Which rows are editable; without the answer (failed) every row stays
+  // read-only, the safe fallback (the backend re-checks every write).
+  const shareableRead = authClient.listMyAccessibleResources.useGatedQuery(
+    { objectType: parentType, resourceIds: systemIds, action: "share" },
+    { enabled: !isAdmin && systemIds.length > 0 },
+  );
+  const shareable = readyData(shareableRead);
+  const shareLoading = shareableRead.state === "loading";
   const shareableIds = useMemo(
     () => new Set(shareable?.accessibleIds),
     [shareable],

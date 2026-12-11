@@ -4,6 +4,7 @@ import {
   useApi,
   usePluginClient,
   accessApiRef,
+  readyData,
 } from "@checkstack/frontend-api";
 import {
   SettingsPageLayout,
@@ -45,23 +46,21 @@ export function LogStreamListPage() {
   // activity). Their input names no stream, so ANY stream's activity signal
   // refreshes them without an opt-in; a detail query carries its streamId and
   // only refreshes for its own stream.
-  const { data, isLoading, isError, error, refetch } =
-    client.listStreams.useQuery({});
+  const streamsRead = client.listStreams.useGatedQuery({});
   // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a
   // per-row fetch); joined to the stream rows client-side by `id`.
-  const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery({});
+  const summaries = client.listStreamSummaries.useGatedQuery({});
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     LogstreamApi.contract.createStream,
   );
 
-  const streams = data?.streams ?? [];
+  const streams = readyData(streamsRead)?.streams ?? [];
   const environmentColumn = useStreamEnvironmentColumn<LogStream>({
     streams,
     getEnvironmentId: getStreamEnvironmentId,
   });
   const summaryById = new Map<string, LogStreamSummary>(
-    (summaryData?.summaries ?? []).map((s) => [s.id, s]),
+    (readyData(summaries)?.summaries ?? []).map((s) => [s.id, s]),
   );
 
   // Render a metric cell: skeleton while summaries load, else the value.
@@ -71,8 +70,19 @@ export function LogStreamListPage() {
   ): ReactNode => {
     const summary = summaryById.get(streamId);
     if (summary) return render(summary);
-    if (summariesLoading)
+    if (summaries.state === "loading")
       return <Skeleton variant="text" className="h-4 w-10" />;
+    // A failed / denied activity read is unknown, never "0".
+    if (summaries.state === "error" || summaries.state === "denied") {
+      return (
+        <span
+          className="text-sm text-muted-foreground"
+          title="Activity could not be loaded"
+        >
+          -
+        </span>
+      );
+    }
     return <span className="text-sm text-muted-foreground">0</span>;
   };
 
@@ -178,16 +188,20 @@ export function LogStreamListPage() {
       actions={streams.length > 0 ? createButton : undefined}
     >
       <QueryBoundary
-        query={{ data, isLoading, isError, error, refetch }}
+        query={streamsRead}
         resource="streams"
         loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
         </div>}
-        empty={<EmptyState
+        empty={({ scope }) => <EmptyState
           icon={<ScrollText className="h-8 w-8" />}
-          title="Turn your logs into health"
+          title={
+            scope === "visible"
+              ? "No log streams you can see"
+              : "Turn your logs into health"
+          }
           description="Stream logs into Checkstack over OTLP, native JSON or syslog. We group them into patterns, keep windowed aggregates, and let you assert on log-derived metrics - like 'more than 5 errors in 5 minutes' or 'no logs for 10 minutes' - right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { DashboardsApi, type DashboardSummary } from "@checkstack/dashboards-common";
 import {
   Button,
@@ -27,7 +27,10 @@ export const GlobalPinsDialog: React.FC<{
   onSave: (ids: string[]) => Promise<void>;
 }> = ({ open, onOpenChange, current, pending, onSave }) => {
   const client = usePluginClient(DashboardsApi);
-  const { data } = client.listDashboards.useQuery({}, { enabled: open });
+  // Only names the pinned ids (falls back to "Dashboard").
+  const data = readyData(
+    client.listDashboards.useGatedQuery({}, { enabled: open }),
+  );
   const [draft, setDraft] = useState<string[] | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const ids = draft ?? current.map((d) => d.id);

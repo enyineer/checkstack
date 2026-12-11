@@ -11,7 +11,7 @@ import {
   Tooltip,
   cn,
 } from "@checkstack/ui";
-import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   FOLLOW_EVERYTHING,
@@ -117,11 +117,12 @@ function FollowButtonInner(props: FollowButtonProps) {
   const presetAlertType = isEverything ? props.alertType : undefined;
 
   const { state, loading } = useFollowState(subject);
-  const { data: alertTypes = [] } = client.listAlertTypes.useQuery(undefined, {
-    staleTime: 5 * 60_000,
-  });
+  // Labels only: unreadable alert types show their raw id.
+  const alertTypes = readyData(
+    client.listAlertTypes.useGatedQuery(undefined, { staleTime: 5 * 60_000 }),
+  );
   const titleOf = useMemo(
-    () => new Map(alertTypes.map((t) => [t.alertTypeId, t.title])),
+    () => new Map((alertTypes ?? []).map((t) => [t.alertTypeId, t.title])),
     [alertTypes],
   );
   const details = useFollowDetails(subject.targetTypeId);

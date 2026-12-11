@@ -13,11 +13,12 @@ import { useGlobalScope } from "@checkstack/frontend-api";
 export const ErrorRatePanel = () => {
   const scope = useGlobalScope();
   const client = usePluginClient(MyApi);
-  const { data } = client.getStats.useQuery({
+  const stats = client.getStats.useGatedQuery({
     environmentId: scope.environmentId, // undefined = all environments
     from: scope.resolved.start,
     to: scope.resolved.end,
   });
+  // `stats` is a GatedRead: render it through QueryBoundary.
   // ...
 };
 ```

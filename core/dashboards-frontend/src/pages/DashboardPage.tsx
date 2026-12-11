@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { LayoutDashboard } from "lucide-react";
 import {
   accessApiRef,
+  readyData,
   useApi,
   useKioskMode,
   usePluginClient,
@@ -19,7 +20,7 @@ import {
   dashboardsRoutes,
   type Dashboard,
 } from "@checkstack/dashboards-common";
-import { EmptyState, PageLayout } from "@checkstack/ui";
+import { EmptyState, PageLayout, QueryErrorState } from "@checkstack/ui";
 import { DashboardView, type DashboardViewProps } from "../components/DashboardView";
 import { HomePinMenu } from "../components/HomePinMenu";
 
@@ -117,16 +118,38 @@ export const DashboardPage: React.FC = () => {
   );
 
   // gcTime 0: edit mode seeds a draft from this query; never serve a stale copy.
-  const { data: dashboard, isLoading } = client.getDashboard.useQuery(
+  const read = client.getDashboard.useGatedQuery(
     { id: dashboardId },
     { enabled: dashboardId !== "", gcTime: 0 },
   );
-  const { data: system } = catalogClient.getSystem.useQuery(
-    { systemId: dashboard?.systemId ?? "" },
-    { enabled: !!dashboard?.systemId },
+  const dashboard = read.state === "ready" ? read.data : undefined;
+  // The system name only labels the page (no label without it).
+  const system = readyData(
+    catalogClient.getSystem.useGatedQuery(
+      { systemId: dashboard?.systemId ?? "" },
+      { enabled: !!dashboard?.systemId },
+    ),
   );
 
-  if (!isLoading && !dashboard) {
+  if (read.state === "error") {
+    return (
+      <PageLayout title="Dashboard" allowed={allowed} loading={accessLoading}>
+        <QueryErrorState
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          resource="this dashboard"
+        />
+      </PageLayout>
+    );
+  }
+  if (read.state === "denied") {
+    return (
+      <PageLayout title="Dashboard" allowed={false} loading={false}>
+        {null}
+      </PageLayout>
+    );
+  }
+  if ((read.state === "ready" || read.state === "idle") && !dashboard) {
     return (
       <PageLayout title="Dashboard not found" allowed={allowed} loading={accessLoading}>
         <EmptyState

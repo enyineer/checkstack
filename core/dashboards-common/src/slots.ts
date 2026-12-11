@@ -6,7 +6,12 @@ import type {
   TimeRange,
   Text,
 } from "@checkstack/common";
-import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
+import {
+  createSlot,
+  createSlotExtension,
+  type ExtensionReads,
+  type GatedRead,
+} from "@checkstack/frontend-api";
 import type { DataFrame, DataFrameKind } from "./data-frames";
 import type {
   DashboardDataSourceSpec,
@@ -39,12 +44,13 @@ export interface DataSourceQueryContext {
   maxDataPoints: number;
 }
 
-export interface DataSourceQueryResult {
-  frames: DataFrame[];
-  isLoading: boolean;
-  /** Human-readable error (shown in the panel's error badge). */
-  error?: string | null;
-}
+/**
+ * The result of a data source's query: a gate-fused read of its frames. A
+ * panel renders `denied` as "no access", `error` as the error badge and only a
+ * READY result as data (or "no data"), so a failed or refused read never shows
+ * as an empty chart. Merge several reads with `mergeReads`.
+ */
+export type DataSourceQueryResult = GatedRead<DataFrame[]>;
 
 export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocument> {
   query: Q;
@@ -136,6 +142,13 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     defaultQuery: (args: { systemId: string }) => Q;
     describeQuery: (query: Q) => string;
     useQueryData: (args: DataSourceUseQueryDataArgs<Q>) => DataSourceQueryResult;
+    /**
+     * The procedures `useQueryData` and the editor read. Declare them as
+     * `optionalReads`: a data source stays registered for every caller (a
+     * stored panel must still resolve its source), and a panel whose reads
+     * are denied renders "No access" from its gated read.
+     */
+    optionalReads?: ExtensionReads["optionalReads"];
   } & EditorImpl<Q>,
 ) {
   const { spec } = props;
@@ -183,6 +196,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     return createSlotExtension(DashboardDataSourceSlot, {
       id,
       metadata,
+      optionalReads: input.optionalReads,
       component: wrapEditor(input.editor),
     });
   }
@@ -190,6 +204,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
   return createSlotExtension(DashboardDataSourceSlot, {
     id,
     metadata,
+    optionalReads: input.optionalReads,
     load: () => load().then((m) => ({ default: wrapEditor(m.default) })),
   });
 }

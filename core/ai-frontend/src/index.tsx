@@ -8,6 +8,7 @@ import {
   aiTourContribution,
   pluginMetadata,
   aiAccess,
+  AiApi,
 } from "@checkstack/ai-common";
 
 const ext = extensionScope(pluginMetadata);
@@ -43,6 +44,13 @@ export default createFrontendPlugin({
     // The top bar's Assistant toggle opens this right-hand panel (mod+J).
     ext.slot(ShellRightPanelSlot, {
       id: "shell.assistant-panel",
+      // The chat itself; the skill picker renders without its read.
+      reads: [
+        AiApi.contract.listChatIntegrations,
+        AiApi.contract.listConversations,
+        AiApi.contract.getConversation,
+      ],
+      optionalReads: [AiApi.contract.listSkills],
       metadata: {
         id: "assistant",
         label: "Assistant",

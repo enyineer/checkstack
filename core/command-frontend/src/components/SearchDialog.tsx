@@ -46,6 +46,8 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
   const {
     results: backendResults,
     loading,
+    failed: searchFailed,
+    retry: retrySearch,
     setQuery: setSearchQuery,
     reset,
   } = useDebouncedSearch(300);
@@ -259,6 +261,12 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         <div className="max-h-[300px] overflow-y-auto py-2">
           {loading ? (
             <PaletteEmptyState message="Searching..." isLowPower={isLowPower} />
+          ) : flatResults.length === 0 && searchFailed ? (
+            <PaletteEmptyState
+              message="Search could not be loaded."
+              isLowPower={isLowPower}
+              onRetry={retrySearch}
+            />
           ) : flatResults.length === 0 ? (
             <PaletteEmptyState
               message={query ? "No results found" : "Start typing to search..."}

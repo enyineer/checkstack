@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   Input,
   Button,
@@ -50,8 +55,19 @@ export interface ExploreTabProps {
 }
 
 /**
+ * The stream's patterns for the pattern filter and the row labels. Options
+ * and labels only: an unread list offers no patterns, it never renders an
+ * empty state.
+ */
+function useStreamPatterns({ streamId }: { streamId: string }) {
+  const client = usePluginClient(LogstreamApi);
+  const patterns = client.listPatterns.useGatedQuery({ streamId, limit: 500 });
+  return readyData(patterns);
+}
+
+/**
  * Explore tab: a filterable, keyset-paginated log viewer. The newest page is a
- * live `useQuery` (auto-invalidated by same-plugin signals, keep-previous so a
+ * live gated read (auto-invalidated by same-plugin signals, keep-previous so a
  * refresh never yanks scroll); older pages are fetched imperatively and merged
  * with de-duplication.
  */
@@ -125,21 +141,12 @@ export function ExploreTab({
     limit: PAGE_LIMIT,
   });
 
-  const {
-    data: firstPage,
-    isLoading,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = client.searchEvents.useQuery(searchInput, {
+  const search = client.searchEvents.useGatedQuery(searchInput, {
     placeholderData: (prev) => prev,
   });
+  const firstPage = readyData(search);
 
-  const { data: patterns } = client.listPatterns.useQuery({
-    streamId,
-    limit: 500,
-  });
+  const patterns = useStreamPatterns({ streamId });
   const patternTemplates = useMemo(
     () => new Map((patterns ?? []).map((p) => [p.id, p.template])),
     [patterns],
@@ -332,7 +339,7 @@ export function ExploreTab({
 
       {/* Results */}
       <QueryBoundary
-        query={{ data: firstPage, isLoading, isError, error, refetch }}
+        query={search}
         resource="logs"
         loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
@@ -350,7 +357,7 @@ export function ExploreTab({
           <div
             className={cn(
               "overflow-hidden rounded-lg border bg-card",
-              isFetching && "opacity-70",
+              search.isFetching && "opacity-70",
             )}
           >
             <VirtualList

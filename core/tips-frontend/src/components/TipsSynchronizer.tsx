@@ -19,9 +19,9 @@ export const TipsSynchronizer = () => {
   const lastUserIdRef = useRef<string | undefined>(undefined);
 
   // The query is keyed by react-query under the plugin's key; using
-  // `useQuery` here is enough to populate the cache for any later
+  // `useGatedQuery` here is enough to populate the cache for any later
   // `useTipState` consumer.
-  const dismissedQuery = tipsClient.listDismissed.useQuery(undefined, {
+  const { refetch } = tipsClient.listDismissed.useGatedQuery(undefined, {
     enabled: !!session?.user && !isPending,
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -34,10 +34,10 @@ export const TipsSynchronizer = () => {
       // staleTime is Infinity, so without this we'd keep the previous
       // user's dismissals in the cache.
       if (currentUserId) {
-        void dismissedQuery.refetch();
+        void refetch();
       }
     }
-  }, [session?.user?.id, dismissedQuery]);
+  }, [session?.user?.id, refetch]);
 
   return null;
 };

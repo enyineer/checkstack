@@ -528,7 +528,7 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
   const debouncedQuery = useDebouncedValue(query, 250);
   const editable = Boolean(onChange) && !disabled;
 
-  const search = client.searchTargetOptions.useQuery(
+  const search = client.searchTargetOptions.useGatedQuery(
     { dimension, query: debouncedQuery, limit: SEARCH_LIMIT },
     { enabled: editable },
   );
@@ -539,11 +539,12 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
   const remember = (d: TargetDimension, options: readonly TargetOption[] | undefined) => {
     for (const option of options ?? []) namesRef.current.set(`${d}:${option.id}`, option.name);
   };
-  remember(dimension, search.data?.options);
+  const searchData = search.state === "ready" ? search.data : undefined;
+  remember(dimension, searchData?.options);
   // Systems in the preview carry names too.
   const debouncedTarget = useDebouncedValue(value, 400);
   const previewEnabled = Boolean(showPreview) && hasInclude(debouncedTarget);
-  const preview = client.previewTarget.useQuery(
+  const preview = client.previewTarget.useGatedQuery(
     {
       target: debouncedTarget ?? {},
       outcomeId,
@@ -553,8 +554,9 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
     },
     { enabled: previewEnabled },
   );
-  remember("systems", preview.data?.systems);
-  for (const part of preview.data?.dimensions ?? []) remember(part.dimension, part.names);
+  const previewData = preview.state === "ready" ? preview.data : undefined;
+  remember("systems", previewData?.systems);
+  for (const part of previewData?.dimensions ?? []) remember(part.dimension, part.names);
 
   const sharedNames = useTargetNames();
   const nameOf = React.useCallback<TargetNameLookup>(
@@ -580,18 +582,32 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
       query={query}
       onQueryChange={setQuery}
       options={{
-        loading: search.isLoading,
-        available: search.data?.available ?? true,
-        message: search.data?.message,
-        options: search.data?.options ?? [],
+        loading: search.state === "loading",
+        // A failed or denied search is not "no options": say why instead.
+        available:
+          search.state === "error" || search.state === "denied"
+            ? false
+            : (searchData?.available ?? true),
+        message:
+          search.state === "error"
+            ? `Options could not be loaded: ${search.error.message}`
+            : search.state === "denied"
+              ? "You are not allowed to search these targets."
+              : searchData?.message,
+        options: searchData?.options ?? [],
       }}
       nameOf={nameOf}
       preview={
         showPreview
           ? {
               loading: preview.isFetching || value !== debouncedTarget,
-              result: preview.data,
-              error: preview.error ? preview.error.message : undefined,
+              result: previewData,
+              error:
+                preview.state === "error"
+                  ? preview.error.message
+                  : preview.state === "denied"
+                    ? "You are not allowed to preview this target."
+                    : undefined,
             }
           : undefined
       }

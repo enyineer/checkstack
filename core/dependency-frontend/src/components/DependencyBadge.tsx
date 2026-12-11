@@ -1,5 +1,9 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
@@ -30,9 +34,13 @@ export const DependencyBadge: React.FC<Props> = ({ system }) => {
   const depClient = usePluginClient(DependencyApi);
   const badgeCtx = useDependencyBadgeDataOptional();
 
-  const { data: ownQueryData } = depClient.getWarningsForSystem.useQuery(
-    { systemId: system?.id ?? "" },
-    { enabled: !!system?.id && !badgeCtx },
+  // A warning badge, not a status claim: without a ready warning (none, not
+  // allowed, or a failed read) the badge is simply absent.
+  const ownQueryData = readyData(
+    depClient.getWarningsForSystem.useGatedQuery(
+      { systemId: system?.id ?? "" },
+      { enabled: !!system?.id && !badgeCtx },
+    ),
   );
 
   const data = system?.id

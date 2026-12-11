@@ -1,4 +1,7 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  usePluginClient,
+  type QueryProcedureOutput,
+} from "@checkstack/frontend-api";
 import {
   Card,
   CardContent,
@@ -8,6 +11,7 @@ import {
   StatTile,
   StatusBadge,
   EmptyState,
+  QueryBoundary,
   Skeleton,
   formatNumber,
   formatSpanDuration,
@@ -33,27 +37,69 @@ export interface OverviewTabProps {
 export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
   const client = usePluginClient(TracestreamApi);
 
-  const { data: overview, isLoading } = client.getStreamOverview.useQuery({
-    streamId,
-  });
-  const { data: events } = client.listImportantEvents.useQuery({ streamId });
+  const overviewRead = client.getStreamOverview.useGatedQuery({ streamId });
+  const events = client.listImportantEvents.useGatedQuery({ streamId });
 
-  const totals = overview?.totals24h;
-  const topServices = overview?.topServices ?? [];
-  const slowest = overview?.slowestRetained ?? [];
+  return (
+    <div className="space-y-6">
+      <QueryBoundary
+        query={overviewRead}
+        resource="the stream overview"
+        loading={
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={i} variant="card" />
+            ))}
+          </div>
+        }
+      >
+        {(overview) => (
+          <OverviewBody overview={overview} onOpenTrace={onOpenTrace} />
+        )}
+      </QueryBoundary>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Important events</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QueryBoundary
+            query={events}
+            resource="important events"
+            loading={<Skeleton variant="row" />}
+          >
+            {(data) => <ImportantEventsTimeline events={data.events} />}
+          </QueryBoundary>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+type StreamOverview = QueryProcedureOutput<
+  typeof TracestreamApi,
+  "getStreamOverview"
+>;
+
+/** The overview's tiles and cards, from a LOADED overview. */
+function OverviewBody({
+  overview,
+  onOpenTrace,
+}: {
+  overview: StreamOverview;
+  onOpenTrace: (traceId: string) => void;
+}) {
+  const totals = overview.totals24h;
+  const topServices = overview.topServices;
+  const slowest = overview.slowestRetained;
   const maxSpanCount = Math.max(1, ...topServices.map((s) => s.spanCount));
-  const droppedSpans = overview?.droppedSpansCount ?? 0;
-  const droppedTraces = overview?.droppedTracesCount ?? 0;
-  const droppedInTransit = overview?.droppedInTransitCount ?? 0;
+  const droppedSpans = overview.droppedSpansCount;
+  const droppedTraces = overview.droppedTracesCount;
+  const droppedInTransit = overview.droppedInTransitCount;
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {isLoading ? (
-          Array.from({ length: 7 }).map((_, i) => (
-            <Skeleton key={i} variant="card" />
-          ))
-        ) : (
           <>
             <StatTile
               label="Traces (24h)"
@@ -98,7 +144,6 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
               tone={droppedInTransit > 0 ? "warn" : "default"}
             />
           </>
-        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -189,15 +234,6 @@ export function OverviewTab({ streamId, onOpenTrace }: OverviewTabProps) {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Important events</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ImportantEventsTimeline events={events?.events ?? []} />
-        </CardContent>
-      </Card>
     </div>
   );
 }

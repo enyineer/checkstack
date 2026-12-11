@@ -309,7 +309,7 @@ Exactly one of `route`, `extension` or `ui` is required. A procedure the page ca
 
 ### Personas
 
-A persona is the set of facts the shell derives from the session. Every gate (`useGateAccess`, `useProcedureAccess`, `useSurfaceAccess`, `useResourceAccess`) is answered from the contract metadata by the same evaluators the app uses.
+A persona is the set of facts the shell derives from the session. Every gate (`useGateAccess`, `useProcedureAccess`, `useSurfaceAccess`, `useResourceAccess`, and the verdict behind every `useGatedQuery`) is answered from the contract metadata by the same evaluator the app uses (`planProcedureAccess` / `decideProcedureAccess` in `@checkstack/common`), so a persona can never admit or refuse a caller the real app treats differently. A signed-in persona also gets a session from the auth API (`auth.api`), so components that read the session (a tip) work without an override; a guest has none.
 
 | Builder | Viewer |
 | --- | --- |
@@ -319,3 +319,35 @@ A persona is the set of facts the shell derives from the session. Every gate (`u
 | `guestPersona()` | Not signed in |
 
 The result adds `calls` (every procedure called, in order), `queryClient`, `persona` and `accessDenied` to the Testing Library result.
+
+### Test the read states
+
+Every surface that shows an empty state proves it never turns a failed or refused read into an all-clear (see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)). Cover three cases: a failed read shows the error state and NOT the empty text, a ready empty read shows the empty text, and a caller who may not call the procedure gets no section and no call.
+
+```tsx
+const backendDown = async (): Promise<never> => {
+  throw new Error("backend down");
+};
+
+it("shows a failed list as an error, never 'No widgets yet'", async () => {
+  const view = await renderPlugin({
+    ui: <WidgetList />,
+    apis: [mockApi(WidgetsApi, { listWidgets: backendDown })],
+  });
+  expect(await view.findByText("Could not load widgets")).toBeTruthy();
+  expect(view.queryByText("No widgets yet")).toBeNull();
+});
+
+it("never renders or calls for a caller without the read rule", async () => {
+  const view = await renderPlugin({
+    ui: <WidgetList />,
+    as: userPersona({ rules: [] }),
+    apis: [mockApi(WidgetsApi, { listWidgets: async () => [] })],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(view.queryByText("No widgets yet")).toBeNull();
+  expect(view.calls.filter((call) => call.procedure === "listWidgets")).toHaveLength(0);
+});
+```
+
+Stories and static previews build a read with a fixed state with `staticRead` from `@checkstack/frontend-api`, for example `staticRead({ state: "error", error: new Error("backend down") })` or `staticRead({ state: "ready", data: [], scope: "visible" })`.

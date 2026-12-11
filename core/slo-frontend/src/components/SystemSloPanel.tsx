@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect } from "react";
 import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import type { System } from "@checkstack/catalog-common";
 import { sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
-import { SloScale, StatusGlyph } from "@checkstack/ui";
+import { QueryBoundary, SloScale, StatusGlyph } from "@checkstack/ui";
 import { SloApi } from "../api";
 import { buildSloCards, type SloCardModel } from "./sloCards.logic";
 
@@ -55,34 +55,41 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
 /**
  * SLO cards side by side (two columns from `md`): each objective shows its
  * current availability and the error budget as a graduated ruler in the SLO's
- * status colour. Self-hides when the system has no objectives.
+ * status colour. Self-hides when the system has no objectives (the tab then
+ * shows its own empty state) or the caller may not read them; a FAILED read
+ * shows the error, never the empty state.
  */
 export const SystemSloPanel: React.FC<Props> = ({ system, onLoadingChange }) => {
   const sloClient = usePluginClient(SloApi);
 
-  const { data: objectives, isLoading } =
-    sloClient.getObjectivesForSystem.useQuery(
-      { systemId: system?.id ?? "" },
-      { enabled: !!system?.id },
-    );
+  const objectives = sloClient.getObjectivesForSystem.useGatedQuery(
+    { systemId: system?.id ?? "" },
+    { enabled: !!system?.id },
+  );
+  const loading = objectives.state === "loading";
 
   // Report load state so the Overview reveals all its cards together instead
   // of each popping in as its own fetch settles.
   useEffect(() => {
-    onLoadingChange?.("slo.panel", isLoading);
-  }, [isLoading, onLoadingChange]);
-
-  const cards = useMemo(
-    () => buildSloCards({ items: objectives ?? [] }),
-    [objectives],
-  );
-  if (cards.length === 0) return;
+    onLoadingChange?.("slo.panel", loading);
+  }, [loading, onLoadingChange]);
 
   return (
-    <div className="grid gap-3 md:grid-cols-2" data-testid="system-slo-cards">
-      {cards.map((card) => (
-        <SloCard key={card.id} card={card} />
-      ))}
-    </div>
+    <QueryBoundary query={objectives} resource="SLOs" loading={<></>}>
+      {(items) => {
+        const cards = buildSloCards({ items });
+        if (cards.length === 0) return;
+        return (
+          <div
+            className="grid gap-3 md:grid-cols-2"
+            data-testid="system-slo-cards"
+          >
+            {cards.map((card) => (
+              <SloCard key={card.id} card={card} />
+            ))}
+          </div>
+        );
+      }}
+    </QueryBoundary>
   );
 };

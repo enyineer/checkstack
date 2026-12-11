@@ -5,6 +5,7 @@ import {
   HomeTopSlot,
 } from "@checkstack/frontend-api";
 import {
+  announcementContract,
   announcementRoutes,
   pluginMetadata,
   announcementSettingsPage,
@@ -44,6 +45,7 @@ export default createFrontendPlugin({
     // cards stay available as a widget for any dashboard.
     ext.slot(HomeTopSlot, {
       id: "home.cards",
+      reads: [announcementContract.getActiveAnnouncements],
       component: HomeAnnouncements,
     }),
     ext.dashboardWidget({
@@ -53,6 +55,7 @@ export default createFrontendPlugin({
       description: "Active announcements for your organization",
       icon: Megaphone,
       defaultSize: { w: 24, h: 4 },
+      reads: [announcementContract.getActiveAnnouncements],
       component: DashboardAnnouncements,
     }),
     // Status-page "Announcements" widget renderer. The backend contributes the

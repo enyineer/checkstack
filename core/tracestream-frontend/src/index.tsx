@@ -10,6 +10,7 @@ import {
 import { SamplingPolicyField } from "./components/SamplingPolicyField";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
+import { catalogContract } from "@checkstack/catalog-common";
 import { tracestreamSystemHubExtensions } from "./system-hub";
 import {
   tracestreamRoutes,
@@ -64,6 +65,7 @@ export default createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "signals-landing-stat",
       metadata: { routeIds: ["telemetry.signals"] },
+      reads: [tracestreamContract.listStreams],
       load: () =>
         import("./components/signals/TraceStreamsLandingStat").then((m) => ({
           default: m.TraceStreamsLandingStat,
@@ -79,6 +81,15 @@ export default createFrontendPlugin({
         useTabCount: useTracesTabCount,
         gate: { procedure: tracestreamContract.searchTracesAcrossStreams },
       },
+      reads: [tracestreamContract.searchTracesAcrossStreams],
+      // Filter options, the tab count and the opened trace's waterfall.
+      optionalReads: [
+        tracestreamContract.countTracesAcrossStreams,
+        tracestreamContract.listServicesAcrossStreams,
+        tracestreamContract.listStreams,
+        tracestreamContract.getTrace,
+        catalogContract.listSystems,
+      ],
       load: () =>
         import("./components/signals/TracesSignalsTab").then((m) => ({
           default: m.TracesSignalsTab,
@@ -86,10 +97,18 @@ export default createFrontendPlugin({
     }),
     ext.slot(LogEventDetailSlot, {
       id: "log-event-view-trace",
+      reads: [
+        tracestreamContract.listStreamsForPicker,
+        tracestreamContract.findTraceById,
+      ],
       component: ViewTraceForLogEvent,
     }),
     ext.slot(RunDetailExtrasSlot, {
       id: "run-view-trace",
+      reads: [
+        tracestreamContract.listStreamsForPicker,
+        tracestreamContract.findTraceById,
+      ],
       component: ViewTraceForRun,
     }),
     // Contribute the stream / service / operation dropdown resolvers for the

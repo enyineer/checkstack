@@ -16,7 +16,12 @@ import {
   useToast,
   toastError,
 } from "@checkstack/ui";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
 import type { TeamRole } from "@checkstack/common";
 import { teamRoleLabel } from "../lib/team-roles.logic";
@@ -62,10 +67,9 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
   // label, since this is a sequential N-request operation).
   const [done, setDone] = useState(0);
 
-  const { data: teams = [] } = authClient.getTeams.useQuery(
-    {},
-    { enabled: open },
-  );
+  const teamsRead = authClient.getTeams.useGatedQuery({}, { enabled: open });
+  // Picker options; the empty option below is only claimed for a ready read.
+  const teams = readyData(teamsRead) ?? [];
   const setAccess = authClient.writeRelation.useMutation();
 
   const teamName = teams.find((t) => t.id === teamId)?.name ?? "the team";
@@ -136,7 +140,11 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                   <SelectValue placeholder="Select a team" />
                 </SelectTrigger>
                 <SelectContent>
-                  {teams.length === 0 ? (
+                  {teamsRead.state === "error" ? (
+                    <SelectItem value="_none" disabled>
+                      Teams could not be loaded
+                    </SelectItem>
+                  ) : teamsRead.state === "ready" ? teams.length === 0 ? (
                     <SelectItem value="_none" disabled>
                       No teams available
                     </SelectItem>
@@ -146,6 +154,12 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                         {team.name}
                       </SelectItem>
                     ))
+                  ) : (
+                    <SelectItem value="_none" disabled>
+                      {teamsRead.state === "denied"
+                        ? "You cannot list teams"
+                        : "Loading teams..."}
+                    </SelectItem>
                   )}
                 </SelectContent>
               </Select>

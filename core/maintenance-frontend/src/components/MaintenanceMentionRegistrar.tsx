@@ -2,6 +2,7 @@ import { useAllMaintenances } from "../use-all-maintenances";
 import { useEffect } from "react";
 import {
   filterMentionCandidates,
+  readyData,
   setMentionResolve,
   setMentionSearch,
   usePluginClient,
@@ -26,7 +27,9 @@ export const MaintenanceMentionRegistrar = () => {
   // incidents are (see `IncidentMentionRegistrar`): a finished window is a
   // perfectly normal thing to reference afterwards.
   // `filterMentionCandidates` sorts them behind everything still live.
-  const { data } = useAllMaintenances({ filters: { includeCompleted: true } });
+  const read = useAllMaintenances({ filters: { includeCompleted: true } });
+  // Picker options have a neutral fallback (no suggestions), not an empty state.
+  const data = readyData(read);
 
   useEffect(() => {
     const candidates = (data?.items ?? []).map((maintenance) => ({

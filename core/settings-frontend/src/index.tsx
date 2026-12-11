@@ -4,6 +4,7 @@ import {
   SettingsShellSlot,
 } from "@checkstack/frontend-api";
 import { definePluginMetadata } from "@checkstack/common";
+import { commandContract } from "@checkstack/command-common";
 import { SettingsShell } from "./components/SettingsShell";
 
 /** The settings shell plugin. It owns no settings page and no route. */
@@ -24,6 +25,8 @@ export const settingsPlugin = createFrontendPlugin({
     ext.slot(SettingsShellSlot, {
       id: "shell",
       component: SettingsShell,
+      // Runtime search keywords only widen the settings search.
+      optionalReads: [commandContract.getSettingsKeywords],
     }),
   ],
 });

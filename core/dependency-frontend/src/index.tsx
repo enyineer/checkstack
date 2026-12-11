@@ -3,6 +3,7 @@ import {
   extensionScope,
 } from "@checkstack/frontend-api";
 import {
+  DependencyApi,
   pluginMetadata,
   dependencyRoutes,
 } from "@checkstack/dependency-common";
@@ -41,6 +42,8 @@ export default createFrontendPlugin({
     ext.slot(SystemStateBadgesSlot, {
       id: "system-state-badge",
       component: DependencyBadge,
+      // Its own fallback read (the bulk provider usually supplies the data).
+      reads: [DependencyApi.contract.getWarningsForSystem],
     }),
     // Eager filler for catalog's browse-view data boundary: wraps the whole
     // browse tree in DependencyBadgeDataProvider so the per-row DependencyBadge
@@ -50,6 +53,7 @@ export default createFrontendPlugin({
     ext.slot(CatalogBrowseDataBoundarySlot, {
       id: "catalog.browse-dependency-data",
       component: CatalogBrowseDependencyDataFiller,
+      reads: [DependencyApi.contract.getBulkWarnings],
     }),
     // System hub: Dependencies tab (inline editor for managers) and the
     // right-rail "Depends on" list.

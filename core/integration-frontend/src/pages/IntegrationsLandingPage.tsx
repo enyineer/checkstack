@@ -1,9 +1,11 @@
 import { Link } from "react-router";
 import {
+  AccessDenied,
   SettingsPageLayout,
   SettingsSection,
   EmptyState,
   LoadingSpinner,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { Webhook } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -23,9 +25,9 @@ import { ProviderCard } from "../components/ProviderCard";
  */
 export const IntegrationsLandingPage = () => {
   const client = usePluginClient(IntegrationApi);
-  const { data: providers = [], isLoading } = client.listProviders.useGatedQuery({});
+  const providersRead = client.listProviders.useGatedQuery({});
 
-  if (isLoading) {
+  if (providersRead.state === "loading") {
     return (
       <SettingsPageLayout title="Integrations">
         <div className="flex items-center justify-center py-12">
@@ -34,6 +36,27 @@ export const IntegrationsLandingPage = () => {
       </SettingsPageLayout>
     );
   }
+
+  // A failed or denied read is never "No integration providers".
+  if (providersRead.state === "denied" || providersRead.state === "idle") {
+    return (
+      <SettingsPageLayout title="Integrations">
+        <AccessDenied />
+      </SettingsPageLayout>
+    );
+  }
+  if (providersRead.state === "error") {
+    return (
+      <SettingsPageLayout title="Integrations">
+        <QueryErrorState
+          error={providersRead.error}
+          resource="integration providers"
+          onRetry={() => void providersRead.refetch()}
+        />
+      </SettingsPageLayout>
+    );
+  }
+  const providers = providersRead.data;
 
   if (providers.length === 0) {
     return (

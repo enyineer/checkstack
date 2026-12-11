@@ -1,5 +1,5 @@
 import React from "react";
-import {
+import { readyData,
   usePluginClient,
   type SlotContext,
   useApi,
@@ -87,11 +87,13 @@ const HealthCheckActionStandalone: React.FC<{
     objectType: catalogResourceTypes.system,
     resourceIds: visibleSystemIds,
   });
-  const { data: countsData } =
-    healthCheckClient.getBulkAssignedHealthCheckCounts.useQuery(
+  // `readyData`: a count chip on a wayfinding link (0 while unknown).
+  const countsData = readyData(
+    healthCheckClient.getBulkAssignedHealthCheckCounts.useGatedQuery(
       { systemIds: visibleSystemIds },
       { enabled: visibleSystemIds.length > 0, staleTime: 30_000 },
-    );
+    ),
+  );
 
   return (
     <HealthCheckActionView

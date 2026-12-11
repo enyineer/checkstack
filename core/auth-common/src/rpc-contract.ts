@@ -3436,3 +3436,18 @@ export const authContract = {
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(AuthApi);
 export const AuthApi = createClientDefinition(authContract, pluginMetadata);
+
+/**
+ * The caller's own access facts: what the frontend gate evaluator
+ * (`core.access`) reads to decide every other read. They are the ONLY
+ * procedures read with the ungated `useAccessFactQuery` (a gate cannot gate
+ * the facts it is computed from); `scripts/gated-query-usage.test.ts` fails on
+ * any other ungated read.
+ */
+export const ACCESS_FACT_PROCEDURES = [
+  "getMyAccessRules",
+  "myManageableTypes",
+  "myAccessibleTypes",
+  "canCreate",
+  "listMyAccessibleResources",
+] as const satisfies readonly (keyof typeof authContract)[];

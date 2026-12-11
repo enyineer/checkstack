@@ -6,7 +6,12 @@ import {
   AlertDescription,
   AlertIcon,
 } from "@checkstack/ui";
-import { useApi, accessApiRef, usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useApi,
+  accessApiRef,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { ExplainAccessLink } from "./ExplainAccessLink";
 import { useAccessTrail } from "../hooks/useAccessTrail";
@@ -72,9 +77,12 @@ export const MissingAccessNotice: React.FC<MissingAccessNoticeProps> = ({
     enabled: isAuthenticated,
   });
   const authClient = usePluginClient(AuthApi);
-  const { data: myTeams } = authClient.getMyTeams.useQuery(undefined, {
-    enabled: isAuthenticated,
-  });
+  // Only marks which of the listed teams the viewer is in (neutral fallback).
+  const myTeams = readyData(
+    authClient.getMyTeams.useGatedQuery(undefined, {
+      enabled: isAuthenticated,
+    }),
+  );
   const viewerTeamIds = React.useMemo(
     () => (myTeams?.teams ?? []).map((team) => team.id),
     [myTeams],

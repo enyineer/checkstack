@@ -1,5 +1,6 @@
 import React from "react";
-import { Badge, Button, LoadingSpinner } from "@checkstack/ui";
+import { Badge, Button, LoadingSpinner, QueryBoundary } from "@checkstack/ui";
+import type { GatedRead } from "@checkstack/frontend-api";
 import { Monitor, Plug } from "lucide-react";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
@@ -9,8 +10,11 @@ import {
 } from "./sessions.logic";
 
 export interface SessionListProps {
-  sessions: AccountSession[] | undefined;
-  isLoading: boolean;
+  /**
+   * The sessions read. A failed read shows the error, never "not signed in to
+   * any browser"; a denied one renders nothing.
+   */
+  read: GatedRead<{ sessions: AccountSession[] }>;
   /** Ask to revoke one sign-in (the caller shows the confirmation). */
   onRevoke: (session: AccountSession) => void;
   /** The sign-in whose revocation is in flight, if any. */
@@ -102,19 +106,34 @@ const SessionGroup: React.FC<{
  * Revoke action. Shared by the profile page and the admin user view.
  */
 export const SessionList: React.FC<SessionListProps> = ({
-  sessions,
-  isLoading,
+  read,
   onRevoke,
   revokingId,
   subject = "self",
-}) => {
-  if (isLoading || !sessions) {
-    return (
+}) => (
+  <QueryBoundary
+    query={read}
+    resource="sessions"
+    loading={
       <div className="flex justify-center py-6">
         <LoadingSpinner />
       </div>
-    );
-  }
+    }
+  >
+    {({ sessions }) => (
+      <SessionGroups
+        sessions={sessions}
+        onRevoke={onRevoke}
+        revokingId={revokingId}
+        subject={subject}
+      />
+    )}
+  </QueryBoundary>
+);
+
+const SessionGroups: React.FC<
+  Omit<SessionListProps, "read"> & { sessions: AccountSession[] }
+> = ({ sessions, onRevoke, revokingId, subject = "self" }) => {
   const { browser, oauthClients } = groupAccountSessions({ sessions });
   const who = subject === "self" ? "You are" : "This user is";
   return (

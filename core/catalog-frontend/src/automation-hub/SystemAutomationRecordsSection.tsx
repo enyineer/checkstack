@@ -1,7 +1,11 @@
 import React from "react";
 import { Link } from "react-router";
 import { formatDistanceToNow } from "date-fns";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
@@ -103,11 +107,12 @@ const RecordGroup: React.FC<{
 export const SystemAutomationRecordsSection: React.FC<Props> = ({ system }) => {
   const client = usePluginClient(AutomationApi);
   // Same key as the section's state probe, so the probe costs nothing extra.
-  const query = client.listArtifacts.useQuery(
+  const query = client.listArtifacts.useGatedQuery(
     systemRecordsQueryInput({ systemId: system.id }),
   );
-  const typesQuery = client.listArtifactTypes.useGatedQuery();
-  const types = React.useMemo(() => typesQuery.data?.items ?? [], [typesQuery.data]);
+  // Optional: the type labels and schemas fall back to the raw type id.
+  const typesData = readyData(client.listArtifactTypes.useGatedQuery());
+  const types = React.useMemo(() => typesData?.items ?? [], [typesData]);
   const typeLabel = React.useCallback(
     (type: string) => artifactTypeLabel({ type, types }),
     [types],
@@ -119,6 +124,7 @@ export const SystemAutomationRecordsSection: React.FC<Props> = ({ system }) => {
   return (
     <QueryBoundary
       query={query}
+      resource="automation records"
       loading={
         <div className="flex justify-center py-8">
           <LoadingSpinner />

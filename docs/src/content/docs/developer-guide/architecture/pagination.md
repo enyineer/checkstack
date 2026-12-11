@@ -153,24 +153,35 @@ const { items, total, truncated } = await collectAllPages({
 ### Frontend: `useAllPagesQuery`
 
 `useAllPagesQuery` is exported from `@checkstack/frontend-api` and wraps
-`collectAllPages` in one react-query query. Pass the filters (everything except
-`limit` and `offset`) so they become part of the cache key. The key starts with
-`[[pluginId, procedure]]`, so the plugin's own mutations invalidate it like any
-other query.
+`collectAllPages` in one gate-fused read. Pass the list procedure of the plugin
+client as `query` and the filters (everything except `limit` and `offset`): the
+filters become part of the cache key and the gate input, so the read never
+fires for a caller who may not list. The key starts with `[[pluginId, name]]`,
+so the plugin's own mutations invalidate it like any other query. The result is
+a `GatedRead<{ items, total, truncated }>` (see
+[Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
 
 ```tsx
 import { useAllPagesQuery, usePluginClient } from "@checkstack/frontend-api";
 import { IncidentApi } from "@checkstack/incident-common";
+import { QueryBoundary } from "@checkstack/ui";
 
 const client = usePluginClient(IncidentApi);
-const { data, isLoading } = useAllPagesQuery({
+const incidents = useAllPagesQuery({
   pluginId: IncidentApi.pluginId,
-  procedure: "listIncidents",
+  name: "listIncidents",
+  query: client.listIncidents,
   filters: { includeResolved: true },
-  fetchPage: ({ limit, offset }) =>
-    client.listIncidents.call({ includeResolved: true, limit, offset }),
 });
-// data?.items, data?.total, data?.truncated
+
+<QueryBoundary
+  query={incidents}
+  resource="incidents"
+  empty={{ description: "Nothing has been reported yet." }}
+  isEmpty={(data) => data.items.length === 0}
+>
+  {(data) => <IncidentTable incidents={data.items} truncated={data.truncated} />}
+</QueryBoundary>;
 ```
 
 Prefer a single page with Previous / Next controls when the user only looks at

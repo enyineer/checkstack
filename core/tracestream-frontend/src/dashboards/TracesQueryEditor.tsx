@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Label,
   NumberInput,
@@ -35,21 +35,36 @@ export function TracesQueryEditor({
   onChange,
 }: TypedQueryEditorProps<TracesQuery>) {
   const client = usePluginClient(TracestreamApi);
-  const { data: streamData, isLoading: streamsLoading } =
-    client.listStreamsForSystem.useQuery({ systemId });
-  const streams = streamData?.streams ?? [];
+  const streamsRead = client.listStreamsForSystem.useGatedQuery({ systemId });
+  const streamsLoading = streamsRead.state === "loading";
+  const streams = readyData(streamsRead)?.streams ?? [];
+  // The stream picker's placeholder names WHY it is empty: a failed or denied
+  // read is never shown as "no streams linked".
+  const streamsPlaceholder =
+    streamsRead.state === "loading"
+      ? "Loading streams..."
+      : streamsRead.state === "error"
+        ? "Trace streams could not be loaded."
+        : streamsRead.state === "denied"
+          ? "You cannot view trace streams"
+          : streams.length > 0
+            ? "Select a stream"
+            : streamsRead.state === "ready" && streamsRead.scope === "visible"
+              ? "No trace streams you can see are linked to this system"
+              : "No trace streams linked to this system";
 
-  const { data: serviceData } = client.listServices.useQuery(
+  // Picker options: an unloaded list falls back to no options.
+  const servicesRead = client.listServices.useGatedQuery(
     { streamId: query.streamId },
     { enabled: query.streamId.length > 0 },
   );
-  const services = serviceData?.services ?? [];
+  const services = readyData(servicesRead)?.services ?? [];
 
-  const { data: operationData } = client.listOperations.useQuery(
+  const operationsRead = client.listOperations.useGatedQuery(
     { streamId: query.streamId, serviceName: query.serviceName },
     { enabled: query.streamId.length > 0 && query.serviceName.length > 0 },
   );
-  const operations = operationData?.operations ?? [];
+  const operations = readyData(operationsRead)?.operations ?? [];
 
   // Auto-select the only linked stream for a fresh query.
   const onlyStreamId = streams.length === 1 ? streams[0].id : null;
@@ -83,13 +98,7 @@ export function TracesQueryEditor({
         >
           <SelectTrigger aria-label="Trace stream">
             <SelectValue
-              placeholder={
-                streamsLoading
-                  ? "Loading streams..."
-                  : streams.length === 0
-                    ? "No trace streams linked to this system"
-                    : "Select a stream"
-              }
+              placeholder={streamsPlaceholder}
             />
           </SelectTrigger>
           <SelectContent>

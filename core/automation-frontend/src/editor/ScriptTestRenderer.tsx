@@ -1,5 +1,5 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   ScriptTestPanel,
   ContextSampleEditor,
@@ -70,11 +70,11 @@ const AutomationScriptTestPanel: React.FC<AutomationScriptTestPanelProps> = ({
   // with a plain notice in the editor bar) is used instead.
   const pickedRunId =
     exampleChoice.kind === "run" ? exampleChoice.runId : undefined;
-  const replayQuery = client.getRunScopeForReplay.useQuery(
+  const replayQuery = client.getRunScopeForReplay.useGatedQuery(
     { runId: pickedRunId ?? "", automationId: automationId ?? "" },
     { enabled: Boolean(pickedRunId && automationId), gcTime: 0, retry: false },
   );
-  const replay = pickedRunId ? replayQuery.data : undefined;
+  const replay = pickedRunId ? readyData(replayQuery) : undefined;
 
   const seeded = React.useMemo(() => {
     if (replay) {

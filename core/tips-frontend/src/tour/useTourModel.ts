@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -76,22 +76,22 @@ export function useTourModel(): TourModel {
 
   const tipsClient = usePluginClient(TipsApi);
   const authClient = usePluginClient(AuthApi);
-  const tourQuery = tipsClient.getMyTour.useQuery(undefined, {
+  const tourQuery = tipsClient.getMyTour.useGatedQuery(undefined, {
     enabled: authenticated,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const dismissedQuery = tipsClient.listDismissed.useQuery(undefined, {
+  const dismissedQuery = tipsClient.listDismissed.useGatedQuery(undefined, {
     enabled: authenticated,
     staleTime: Number.POSITIVE_INFINITY,
   });
   // Team membership and what team roles reach, for the fingerprint. Same
   // queries the access gates use, so React Query dedupes them.
-  const teamsQuery = authClient.getMyTeams.useQuery(undefined, {
+  const teamsQuery = authClient.getMyTeams.useGatedQuery(undefined, {
     enabled: authenticated,
     staleTime: 60_000,
   });
   // Every level in ONE request (it used to be three, UX re-check M13).
-  const accessibleTypes = authClient.myAccessibleTypes.useQuery(
+  const accessibleTypes = authClient.myAccessibleTypes.useGatedQuery(
     { actions: ["read", "operate", "manage"] },
     { enabled: authenticated, staleTime: 60_000 },
   );
@@ -176,17 +176,24 @@ export function useTourModel(): TourModel {
     [chapters, verdicts],
   );
 
-  const progress = useMemo(
+  // The tour is withheld (`ready` false) until every read is ready, so these
+  // neutral fallbacks never turn a failed read into an answer.
+  const tour = readyData(tourQuery);
+  const dismissedData = readyData(dismissedQuery);
+  const teams = readyData(teamsQuery);
+  const accessible = readyData(accessibleTypes);
+
+  const progress = useMemo<ReadonlyMap<string, TourProgress>>(
     () =>
-      tourQuery.data
-        ? new Map(tourQuery.data.progress.map((row) => [row.chapterId, row]))
+      tour
+        ? new Map(tour.progress.map((row) => [row.chapterId, row]))
         : EMPTY_PROGRESS,
-    [tourQuery.data],
+    [tour],
   );
 
   const { muted, welcomeDismissed } = useMemo(() => {
     const dismissed = new Set(
-      dismissedQuery.data?.dismissed.map((entry) => entry.tipId),
+      dismissedData?.dismissed.map((entry) => entry.tipId),
     );
     const mutedIds = new Set<string>();
     for (const chapter of chapters) {
@@ -200,33 +207,33 @@ export function useTourModel(): TourModel {
       muted: mutedIds.size > 0 ? mutedIds : EMPTY_SET,
       welcomeDismissed: dismissed.has(WELCOME_TIP_ID),
     };
-  }, [dismissedQuery.data, chapters]);
+  }, [dismissedData, chapters]);
 
   const ready =
     authenticated &&
     chapters.length > 0 &&
     allProbed &&
     doneAnswered &&
-    tourQuery.isSuccess &&
-    dismissedQuery.isSuccess &&
-    teamsQuery.isSuccess &&
-    accessibleTypes.isSuccess;
+    tour !== undefined &&
+    dismissedData !== undefined &&
+    teams !== undefined &&
+    accessible !== undefined;
 
   const fingerprint = useMemo(
     () =>
       accessFingerprint({
-        teamIds: teamsQuery.data?.teams.map((team) => team.id) ?? [],
+        teamIds: teams?.teams.map((team) => team.id) ?? [],
         accessibleTypes: {
-          read: accessibleTypes.data?.byAction?.read,
-          operate: accessibleTypes.data?.byAction?.operate,
-          manage: accessibleTypes.data?.byAction?.manage,
+          read: accessible?.byAction?.read,
+          operate: accessible?.byAction?.operate,
+          manage: accessible?.byAction?.manage,
         },
         usable,
       }),
-    [teamsQuery.data, accessibleTypes.data, usable],
+    [teams, accessible, usable],
   );
 
-  const baselineTaken = tourQuery.data?.baselineTaken ?? false;
+  const baselineTaken = tour?.baselineTaken ?? false;
   const newItems = useMemo(
     () =>
       ready
@@ -255,7 +262,7 @@ export function useTourModel(): TourModel {
     fingerprint,
     accessChanged:
       baselineTaken &&
-      tourQuery.data?.fingerprint != null &&
-      tourQuery.data.fingerprint !== fingerprint,
+      tour?.fingerprint != null &&
+      tour.fingerprint !== fingerprint,
   };
 }

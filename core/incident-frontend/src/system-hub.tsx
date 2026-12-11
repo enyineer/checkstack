@@ -117,6 +117,7 @@ export const incidentSystemHubExtensions = [
   }),
   ext.slot(SystemOverviewCardsSlot, {
     id: "system-overview.open-incidents",
+    reads: [incidentContract.getIncidentsForSystem],
     load: () =>
       import("./components/SystemOpenIncidentsCard").then((m) => ({
         default: m.SystemOpenIncidentsCard,

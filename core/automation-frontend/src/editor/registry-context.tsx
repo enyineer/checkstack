@@ -1,5 +1,7 @@
 import React from "react";
 import {
+  mergeReads,
+  readyData,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
@@ -67,8 +69,16 @@ interface RegistryContextValue {
   outcomes: OutcomeInfo[];
   actions: ActionInfo[];
   artifactTypes: ArtifactTypeInfo[];
-  /** True until all three queries have resolved. */
+  /** True until all registry queries have resolved. */
   loading: boolean;
+  /**
+   * Set when a registry query failed (or the caller may not read it): the
+   * lists above are then empty because they could not be read, NOT because
+   * nothing is registered. The editor shows the error with a retry.
+   */
+  registryError?: Error;
+  /** Re-run the failed registry queries. */
+  retryRegistry: () => void;
   /**
    * Id of the automation being edited, if saved. Undefined for a new,
    * unsaved automation. Used by the example-data picker and the tests.
@@ -126,36 +136,63 @@ export const AutomationRegistryProvider: React.FC<{
     () => exampleScopeQueryInput({ automationId, choice: exampleChoice }),
     [automationId, exampleChoice],
   );
-  const exampleScope = client.getExampleScope.useQuery(
+  const exampleScope = client.getExampleScope.useGatedQuery(
     exampleInput ?? { automationId: "" },
     { enabled: exampleInput !== undefined, gcTime: 0 },
   );
 
+  const registry = mergeReads<unknown, boolean>({
+    reads: [triggers, actions, artifactTypes, outcomes],
+    combine: () => true,
+  });
+  const failure = registry.state === "error" ? registry.error : undefined;
+  const denied = registry.state === "denied";
+  const registryError = React.useMemo(
+    () =>
+      failure ??
+      (denied
+        ? new Error("You are not allowed to read the automation registry.")
+        : undefined),
+    [failure, denied],
+  );
+  const retryRegistry = registry.refetch;
+  const triggersData = readyData(triggers);
+  const outcomesData = readyData(outcomes);
+  const actionsData = readyData(actions);
+  const artifactTypesData = readyData(artifactTypes);
+  // Example values have a neutral fallback (the schema example).
+  const exampleScopeData = readyData(exampleScope);
+  const exampleScopeLoading = exampleScope.state === "loading";
+
   const value = React.useMemo<RegistryContextValue>(
     () => ({
-      triggers: triggers.data?.items ?? [],
-      outcomes: outcomes.data?.items ?? [],
-      actions: actions.data?.items ?? [],
-      artifactTypes: artifactTypes.data?.items ?? [],
-      loading:
-        triggers.isLoading || actions.isLoading || artifactTypes.isLoading,
+      triggers: triggersData?.items ?? [],
+      outcomes: outcomesData?.items ?? [],
+      actions: actionsData?.items ?? [],
+      artifactTypes: artifactTypesData?.items ?? [],
+      loading: registry.state === "loading",
+      registryError,
+      retryRegistry: () => void retryRegistry(),
       automationId,
       exampleChoice,
       setExampleChoice,
-      exampleScope: exampleInput ? exampleScope.data : undefined,
-      exampleLoading: exampleInput !== undefined && exampleScope.isLoading,
+      exampleScope: exampleInput ? exampleScopeData : undefined,
+      exampleLoading: exampleInput !== undefined && exampleScopeLoading,
     }),
     [
-      triggers,
-      outcomes,
-      actions,
-      artifactTypes,
+      triggersData,
+      outcomesData,
+      actionsData,
+      artifactTypesData,
+      registry.state,
+      registryError,
+      retryRegistry,
       automationId,
       exampleChoice,
       setExampleChoice,
       exampleInput,
-      exampleScope.data,
-      exampleScope.isLoading,
+      exampleScopeData,
+      exampleScopeLoading,
     ],
   );
 

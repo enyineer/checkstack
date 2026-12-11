@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { fetchApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import { fetchApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   pluginMetadata,
@@ -43,13 +43,19 @@ export function useSignedIn(): boolean {
 /** How long a read of the status is reused before it is fetched again. */
 const STATUS_STALE_MS = 5 * 60_000;
 
-/** The usage reporting status; fetched for signed-in users only. */
+/**
+ * The usage reporting status; fetched for signed-in users only. `data` is the
+ * ready status or `undefined` (loading, failed, denied): every consumer treats
+ * a missing status as "do nothing" (no consent prompt, no recording), the
+ * neutral fallback. `read` is the full gated read for a consumer that must
+ * tell a failure apart.
+ */
 export function useUsageReportingStatus() {
   const signedIn = useSignedIn();
   const client = usePluginClient(UsageReportingApi);
-  const query = client.getStatus.useQuery(undefined, {
+  const read = client.getStatus.useGatedQuery(undefined, {
     enabled: signedIn,
     staleTime: STATUS_STALE_MS,
   });
-  return { signedIn, ...query };
+  return { signedIn, data: readyData(read), read };
 }

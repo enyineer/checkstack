@@ -15,6 +15,8 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import {
+  mergeReads,
+  readyData,
   usePluginClient,
   wrapInSuspense,
   useApi,
@@ -34,9 +36,11 @@ import {
 } from "@checkstack/dependency-common";
 import { FollowButton } from "@checkstack/notification-frontend";
 import {
+  AccessDenied,
   Button,
   LoadingSpinner,
   PageLayout,
+  QueryErrorState,
   useToast,
   useIsMobile,
   cn,
@@ -111,33 +115,37 @@ function DependencyMapContent() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
 
   // Fetch systems
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.listSystems.useQuery({});
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systemsData = readyData(systemsRead);
 
   // Fetch all dependencies
-  const {
-    data: depsData,
-    isLoading: depsLoading,
-    refetch: refetchDeps,
-  } = depClient.listDependencies.useGatedQuery();
+  const depsRead = depClient.listDependencies.useGatedQuery();
+  const depsData = readyData(depsRead);
+  const refetchDeps = depsRead.refetch;
+  // The canvas needs both; a failed or denied read never renders an empty map.
+  const mapRead = mergeReads<unknown, null>({
+    reads: [systemsRead, depsRead],
+    combine: () => null,
+  });
 
   // Saved layout positions are per user, so only signed-in users have any. A
   // guest (Anonymous role holding "View dependencies") gets the automatic
   // layout and no Save button.
   const accessApi = useApi(accessApiRef);
   const { isAuthenticated } = accessApi.useIsAuthenticated();
-  const {
-    data: savedPosData,
-    isLoading: posQueryLoading,
-    refetch: refetchPositions,
-  } = depClient.getNodePositions.useQuery(undefined, {
+  const positionsRead = depClient.getNodePositions.useGatedQuery(undefined, {
     enabled: isAuthenticated,
   });
+  const refetchPositions = positionsRead.refetch;
+  const savedPosData = readyData(positionsRead);
+  // Saved positions are optional: without them (guest, not allowed or a
+  // failed read) the map uses the automatic layout.
   const posData = useMemo(
-    () => (isAuthenticated ? savedPosData : { positions: [] }),
-    [isAuthenticated, savedPosData],
+    () =>
+      positionsRead.state === "loading" ? undefined : (savedPosData ?? { positions: [] }),
+    [positionsRead.state, savedPosData],
   );
-  const posLoading = isAuthenticated && posQueryLoading;
+  const posLoading = isAuthenticated && positionsRead.state === "loading";
 
   // Fetch warnings for all systems
   const systemIds = useMemo(
@@ -145,11 +153,14 @@ function DependencyMapContent() {
     [systemsData],
   );
 
-  const { data: warningsData, refetch: refetchWarnings } =
-    depClient.getBulkWarnings.useQuery(
-      { systemIds },
-      { enabled: systemIds.length > 0 },
-    );
+  // Node warnings and statuses are enrichment: without them a box shows no
+  // warning and "no data", never "healthy".
+  const warningsRead = depClient.getBulkWarnings.useGatedQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0 },
+  );
+  const warningsData = readyData(warningsRead);
+  const refetchWarnings = warningsRead.refetch;
 
   // A dependency edge can only ORIGINATE from a system the user may MANAGE and
   // can only point at another system they MANAGE (the edge inherits access
@@ -163,9 +174,11 @@ function DependencyMapContent() {
 
   // Fetch real health statuses for all systems — kept fresh via SignalAutoInvalidator
   // (foreignSignals declares SYSTEM_STATUS_CHANGED on the dependency plugin).
-  const { data: healthData } = healthCheckClient.getBulkSystemHealthStatus.useQuery(
-    { systemIds },
-    { enabled: systemIds.length > 0 },
+  const healthData = readyData(
+    healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
+      { systemIds },
+      { enabled: systemIds.length > 0 },
+    ),
   );
 
   // Save positions mutation
@@ -496,13 +509,25 @@ function DependencyMapContent() {
     };
   }, []);
 
-  const loading = systemsLoading || depsLoading || posLoading;
+  const loading = mapRead.state === "loading" || posLoading;
 
   if (loading) {
     return (
       <div className="flex-1 min-h-0 flex items-center justify-center">
         <LoadingSpinner />
       </div>
+    );
+  }
+  if (mapRead.state === "denied" || mapRead.state === "idle") {
+    return <AccessDenied />;
+  }
+  if (mapRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={mapRead.error}
+        resource="the dependency map"
+        onRetry={() => void mapRead.refetch()}
+      />
     );
   }
 

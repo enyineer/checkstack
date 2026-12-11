@@ -1,11 +1,16 @@
 import { useState } from "react";
-import { FormError, SectionHeader, useEditorForm } from "@checkstack/ui";
+import {
+  FormError,
+  QueryErrorState,
+  SectionHeader,
+  useEditorForm,
+} from "@checkstack/ui";
 import { Activity } from "lucide-react";
 import {
   useEditorPartRegistration,
   type HealthCheckEditorSectionContext,
 } from "@checkstack/healthcheck-frontend";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AnomalyApi, AnomalySettingsSchema } from "@checkstack/anomaly-common";
 import { useAnomalyFields } from "./useAnomalyFields";
 import { checkAnomalySettings } from "./settingsValidation.logic";
@@ -38,12 +43,16 @@ export function AnomalyDefaultsSection({
 }: HealthCheckEditorSectionContext) {
   const anomalyClient = usePluginClient(AnomalyApi);
 
+  // `gcTime: 0`: the editor seeds once from this read (see the query
+  // invalidation rule for one-shot editors). Create mode (no saved check yet)
+  // leaves it idle and the form starts from the defaults.
+  const configRead = anomalyClient.getAnomalyConfig.useGatedQuery(
+    { configurationId: configurationId ?? "" },
+    { gcTime: 0, enabled: !!configurationId },
+  );
+
   const editor = useEditorForm({
-    useLoader: (options) =>
-      anomalyClient.getAnomalyConfig.useQuery(
-        { configurationId: configurationId ?? "" },
-        { ...options, enabled: !!configurationId },
-      ),
+    data: readyData(configRead),
     // Seeded once per check; background refetches never wipe edits.
     key: () => configurationId,
     toForm: (record): AnomalySettingsFormValues => ({
@@ -83,6 +92,9 @@ export function AnomalyDefaultsSection({
     },
   });
 
+  // A caller who may not read the check's anomaly settings gets no section.
+  if (configRead.state === "denied") return <></>;
+
   return (
     <section
       aria-label="Anomaly defaults"
@@ -94,7 +106,14 @@ export function AnomalyDefaultsSection({
         title="Anomaly defaults"
         description="How anomaly detection learns this check's normal behavior. Applies to every system unless a system has its own exceptions."
       />
-      {editor.isLoading ? (
+      {configRead.state === "error" ? (
+        // A failed read must not show (and let you save) the platform defaults.
+        <QueryErrorState
+          error={configRead.error}
+          resource="anomaly settings"
+          onRetry={() => void configRead.refetch()}
+        />
+      ) : configRead.state === "loading" ? (
         <p className="text-sm text-muted-foreground">Loading anomaly settings...</p>
       ) : (
         <AnomalySettingsForm

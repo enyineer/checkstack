@@ -38,9 +38,29 @@ export interface PackageNameComboboxProps {
  *
  * Search is debounced ~300ms and only runs at >= 2 chars. Selecting a hit
  * sets the value and closes the list. The query is the script-packages
- * plugin's own `searchPackages`, so its `useQuery` is same-plugin (no manual
+ * plugin's own `searchPackages`, so its read is same-plugin (no manual
  * invalidation needed).
  */
+/** PURE: the line shown instead of hits, or undefined to list the hits. */
+function searchNotice({
+  state,
+  searching,
+  empty,
+}: {
+  state: "denied" | "loading" | "idle" | "error" | "ready";
+  searching: boolean;
+  empty: boolean;
+}): string | undefined {
+  if (state === "error") {
+    return "The registry search failed. Type the exact package name.";
+  }
+  if (state === "denied") {
+    return "You cannot search the registry. Type the exact package name.";
+  }
+  if (state !== "ready" || (searching && empty)) return "Searching…";
+  return empty ? "No matching packages." : undefined;
+}
+
 export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
   value,
   onValueChange,
@@ -53,12 +73,19 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const debouncedName = useDebouncedValue(value, 300);
-  const searchQuery = client.searchPackages.useQuery(
+  const searchQuery = client.searchPackages.useGatedQuery(
     { text: debouncedName },
     { enabled: debouncedName.trim().length >= 2 },
   );
 
-  const items = searchQuery.data?.items ?? [];
+  const items = searchQuery.state === "ready" ? searchQuery.data.items : [];
+  // What the list says instead of hits: a failed or refused search is never
+  // "No matching packages".
+  const notice = searchNotice({
+    state: searchQuery.state,
+    searching: searchQuery.isFetching,
+    empty: items.length === 0,
+  });
   const canSearch = value.trim().length >= 2;
 
   const handleChange = (next: string) => {
@@ -108,13 +135,9 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
         }}
       >
         <div className="max-h-80 overflow-y-auto py-1">
-          {searchQuery.isFetching && items.length === 0 ? (
+          {notice ? (
             <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
-              Searching…
-            </p>
-          ) : items.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
-              No matching packages.
+              {notice}
             </p>
           ) : (
             items.map((item) => (

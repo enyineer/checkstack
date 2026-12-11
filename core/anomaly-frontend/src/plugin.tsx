@@ -19,7 +19,9 @@ import {
   FollowDetailsSlot,
   followDetails,
 } from "@checkstack/notification-frontend";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
+  AnomalyApi,
   pluginMetadata,
   anomalyRoutes,
   anomalyAlertType,
@@ -57,11 +59,13 @@ export const plugin = createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "landing.open-count",
       component: AnomalyLandingStat,
+      reads: [AnomalyApi.contract.getAnomalyCounts],
       metadata: { routeIds: [anomalyRoutes.routes.index.id] },
     }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-badge",
       component: SystemAnomalyBadge,
+      reads: [AnomalyApi.contract.getAnomalies],
     }),
     // Bulk-fills the catalog browse/manage tree so the per-row anomaly badges
     // read an O(1) lookup from context instead of each instantiating two live
@@ -69,6 +73,9 @@ export const plugin = createFrontendPlugin({
     ext.slot(CatalogBrowseDataBoundarySlot, {
       id: "catalog.browse-anomaly-data",
       component: CatalogBrowseAnomalyDataFiller,
+      // Optional: the filler always renders the tree it wraps; without the
+      // read the badges simply show nothing.
+      optionalReads: [AnomalyApi.contract.getAnomalies],
     }),
     // System hub: Anomalies tab.
     ...anomalySystemHubExtensions,
@@ -77,6 +84,13 @@ export const plugin = createFrontendPlugin({
     // settings forms load only when the editor renders the section.
     ext.slot(HealthCheckEditorSectionSlot, {
       id: "editor.anomaly-defaults",
+      reads: [AnomalyApi.contract.getAnomalyConfig],
+      // The field picker's labels: without them the form has no field rows.
+      optionalReads: [
+        HealthCheckApi.contract.getConfiguration,
+        HealthCheckApi.contract.getCollectors,
+        HealthCheckApi.contract.getStrategies,
+      ],
       load: () =>
         import("./components/AnomalyDefaultsSection").then((m) => ({
           default: m.AnomalyDefaultsSection,
@@ -84,6 +98,15 @@ export const plugin = createFrontendPlugin({
     }),
     ext.slot(AssignmentSettingsSectionSlot, {
       id: "editor.anomaly-exceptions",
+      reads: [
+        AnomalyApi.contract.getAnomalyAssignmentConfig,
+        AnomalyApi.contract.getAnomalyConfig,
+      ],
+      optionalReads: [
+        HealthCheckApi.contract.getConfiguration,
+        HealthCheckApi.contract.getCollectors,
+        HealthCheckApi.contract.getStrategies,
+      ],
       load: () =>
         import("./components/AnomalyExceptionsSection").then((m) => ({
           default: m.AnomalyExceptionsSection,
@@ -99,6 +122,9 @@ export const plugin = createFrontendPlugin({
     // system's Follow menu.
     ext.metadata(FollowDetailsSlot, {
       id: "follow-details.anomaly-system",
+      reads: [AnomalyApi.contract.getAnomalies],
+      // The caller's own mutes (signed-in only); a guest sees the field list.
+      optionalReads: [AnomalyApi.contract.listAnomalyNotificationMutes],
       metadata: followDetails({
         alertType: anomalyAlertType,
         target: catalogSystemTarget,

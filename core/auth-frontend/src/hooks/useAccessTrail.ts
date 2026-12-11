@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   toParentRefs,
@@ -54,30 +54,39 @@ export function useAccessTrail({
     [parentIdKey],
   );
 
-  const own = authClient.listObjectRelations.useQuery(
+  const own = authClient.listObjectRelations.useGatedQuery(
     { objectType, objectId },
     { enabled: enabled && !!objectId },
   );
-  const parentQuery = authClient.listObjectRelationsBulk.useQuery(
+  const parentQuery = authClient.listObjectRelationsBulk.useGatedQuery(
     { objectType: parentType ?? "", objectIds: parentIds },
     { enabled: enabled && !!parentType && parentIds.length > 0 },
   );
 
-  const names = authClient.resolveResourceNames.useQuery(
+  const names = authClient.resolveResourceNames.useGatedQuery(
     { resourceType: parentType ?? "", resourceIds: parentIds },
     { enabled: enabled && !!parentType && parentIds.length > 0 },
   );
+  // Names only label the parents (the ids are the fallback).
+  const nameData = readyData(names);
   const parents = useMemo(
-    () => toParentRefs({ parentIds, names: names.data?.names ?? {} }),
-    [parentIds, names.data],
+    () => toParentRefs({ parentIds, names: nameData?.names ?? {} }),
+    [parentIds, nameData],
   );
+  const ownData = readyData(own);
 
   return {
     parents,
-    loading: own.isLoading || parentQuery.isLoading,
-    error: own.isError || parentQuery.isError,
-    direct: own.data?.teams ?? [],
-    isPublic: own.data?.isPublic,
-    parentRelations: parentQuery.data?.objects ?? [],
+    loading: own.state === "loading" || parentQuery.state === "loading",
+    // A failed (or denied) read is an error for the trail: never render it
+    // as "no team has access".
+    error:
+      own.state === "error" ||
+      parentQuery.state === "error" ||
+      own.state === "denied" ||
+      parentQuery.state === "denied",
+    direct: ownData?.teams ?? [],
+    isPublic: ownData?.isPublic,
+    parentRelations: readyData(parentQuery)?.objects ?? [],
   };
 }

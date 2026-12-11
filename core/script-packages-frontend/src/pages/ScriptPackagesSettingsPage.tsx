@@ -9,6 +9,7 @@ import {
 import {
   usePluginClient,
   accessApiRef,
+  readyData,
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
@@ -42,6 +43,7 @@ import {
   AlertDescription,
   AccessDenied,
   LoadingSpinner,
+  QueryBoundary,
   Select,
   SelectTrigger,
   SelectValue,
@@ -94,7 +96,7 @@ const SettingsContent: React.FC = () => {
   );
 
   const packagesQuery = client.listPackages.useGatedQuery();
-  const installStateQuery = client.getInstallState.useQuery();
+  const installStateQuery = client.getInstallState.useGatedQuery({});
   // gcTime: 0 on the loader queries that seed editable form state via
   // useInitOnceForKey — otherwise stale-while-revalidate can race the
   // one-shot init and reopened editors would show pre-mutation values.
@@ -146,8 +148,11 @@ const SettingsContent: React.FC = () => {
   // the query → a fresh `updatedAt`) without clobbering in-progress edits on
   // unrelated background refetches.
   // One editor per section, each seeded from its own loader query.
+  // The forms prefill from the loaded config (a neutral fallback); a failed
+  // read is named in the alert at the top of the page.
+  const registryConfig = readyData(registryQuery);
   const registryEditor = useEditorForm({
-    data: registryQuery.data,
+    data: registryConfig,
     key: (cfg) => cfg.updatedAt?.toISOString() ?? "registry",
     // Write-only: blank = leave the stored token untouched. The schema returns
     // only `hasAuthToken`, never the value, so the input always starts empty.
@@ -167,7 +172,7 @@ const SettingsContent: React.FC = () => {
     registryEditor.patch({ authTokenInput: value });
 
   const sizeCapEditor = useEditorForm({
-    data: sizeCapQuery.data,
+    data: readyData(sizeCapQuery),
     key: () => "size-cap",
     toForm: (cfg): { warnMb: number | undefined; blockMb: number | undefined } => ({
       warnMb: cfg.warnBytes / (1024 * 1024),
@@ -180,7 +185,7 @@ const SettingsContent: React.FC = () => {
   const setBlockMb = (value: number | undefined) => sizeCapEditor.patch({ blockMb: value });
 
   const storageEditor = useEditorForm({
-    data: storageQuery.data,
+    data: readyData(storageQuery),
     key: (cfg) => cfg.activeBackend ?? "storage",
     toForm: (cfg) => ({ backend: cfg.activeBackend }),
     initial: { backend: "" },
@@ -198,11 +203,21 @@ const SettingsContent: React.FC = () => {
     );
   }
 
-  const packages = packagesQuery.data?.items ?? [];
-  const installState = installStateQuery.data;
-  const sizeCap = sizeCapQuery.data;
-  const storage = storageQuery.data;
-  const satellites = satellitesQuery.data?.items ?? [];
+  const installState = readyData(installStateQuery);
+  const sizeCap = readyData(sizeCapQuery);
+  const storage = readyData(storageQuery);
+  const satellites = readyData(satellitesQuery)?.items ?? [];
+  // Reads that only fill in values: a failed one is named in one alert (with
+  // a retry) instead of showing as "unknown", "never" or an empty list.
+  const failedReads = [
+    { label: "install state", read: installStateQuery },
+    { label: "registry", read: registryQuery },
+    { label: "size limits", read: sizeCapQuery },
+    { label: "storage", read: storageQuery },
+    { label: "storage backends", read: backendsQuery },
+    { label: "satellite sync", read: satellitesQuery },
+    { label: "blob clean-up", read: blobGcQuery },
+  ].filter(({ read }) => read.state === "error");
 
   // Inline pinned-version validation: mirror the backend `addPackage`
   // (PackageVersionSchema) so an invalid free-typed version is surfaced
@@ -265,7 +280,7 @@ const SettingsContent: React.FC = () => {
       await setRegistryMutation.mutateAsync({
         registryUrl: registryUrl.trim(),
         // Scoped registries are not editable in this UI yet; preserve them.
-        scopedRegistries: registryQuery.data?.scopedRegistries ?? [],
+        scopedRegistries: registryConfig?.scopedRegistries ?? [],
         ignoreScripts,
         // Write-only: only send when the admin typed something. A blank field
         // leaves the stored token untouched.
@@ -283,7 +298,7 @@ const SettingsContent: React.FC = () => {
       // Empty string clears the stored token (per the backend handler).
       await setRegistryMutation.mutateAsync({
         registryUrl: registryUrl.trim(),
-        scopedRegistries: registryQuery.data?.scopedRegistries ?? [],
+        scopedRegistries: registryConfig?.scopedRegistries ?? [],
         ignoreScripts,
         authToken: "",
       });
@@ -344,15 +359,15 @@ const SettingsContent: React.FC = () => {
       ? installState.totalSizeBytes > sizeCap.warnBytes
       : false;
 
-  const blobGc = blobGcQuery.data;
-  const audit = auditQuery.data;
+  const blobGc = readyData(blobGcQuery);
+  const audit = readyData(auditQuery);
   const auditAdvisories = audit?.advisories ?? [];
   const auditState = audit?.state;
   const auditStatus = auditPostureKind({
     total: auditAdvisories.length,
     counts: auditState?.counts,
   });
-  const availableBackends = backendsQuery.data?.backends ?? [];
+  const availableBackends = readyData(backendsQuery)?.backends ?? [];
   const migrating = storage?.migrationStatus === "migrating";
   const migrationTargets = availableBackends.filter(
     (b) => b !== storage?.activeBackend,
@@ -365,6 +380,26 @@ const SettingsContent: React.FC = () => {
         <Alert variant="error">
           <AlertTitle>Something went wrong</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {failedReads.length > 0 && (
+        <Alert variant="error">
+          <AlertTitle>Some settings could not be loaded</AlertTitle>
+          <AlertDescription>
+            Not loaded: {failedReads.map(({ label }) => label).join(", ")}.
+            Values shown for them are not current.{" "}
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0"
+              onClick={() => {
+                for (const { read } of failedReads) void read.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          </AlertDescription>
         </Alert>
       )}
 
@@ -425,10 +460,18 @@ const SettingsContent: React.FC = () => {
       {/* Vulnerability audit */}
       <SummaryPanel
         id="audit"
-        status={auditStatus}
+        status={audit ? auditStatus : "neutral"}
         title="Vulnerability audit"
-        hero={String(auditAdvisories.length)}
-        caption={auditAdvisories.length === 0 ? "clean" : "open advisories"}
+        hero={audit ? String(auditAdvisories.length) : "—"}
+        caption={
+          auditQuery.state === "error"
+            ? "not loaded"
+            : audit
+              ? auditAdvisories.length === 0
+                ? "clean"
+                : "open advisories"
+              : "loading"
+        }
         trailing={
           auditMutation.allowed ? (
             <Button
@@ -498,13 +541,20 @@ const SettingsContent: React.FC = () => {
               Last audit failed: {auditState.errorMessage}
             </p>
           )}
-          {auditAdvisories.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              No known vulnerabilities in the installed tree.
-            </p>
-          ) : (
+          <QueryBoundary
+            query={auditQuery}
+            resource="audit findings"
+            loading={<LoadingSpinner />}
+            isEmpty={(data) => data.advisories.length === 0}
+            empty={
+              <p className="text-sm text-muted-foreground italic">
+                No known vulnerabilities in the installed tree.
+              </p>
+            }
+          >
+            {(data) => (
             <SurfaceList>
-              {auditAdvisories.map((a) => (
+              {data.advisories.map((a) => (
                 <SurfaceListRow key={`${a.packageName} ${a.advisoryId}`}>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-mono text-sm">
@@ -536,7 +586,8 @@ const SettingsContent: React.FC = () => {
                 </SurfaceListRow>
               ))}
             </SurfaceList>
-          )}
+            )}
+          </QueryBoundary>
         </div>
       </SummaryPanel>
 
@@ -607,13 +658,20 @@ const SettingsContent: React.FC = () => {
             <p className="text-xs text-destructive">{versionError}</p>
           )}
 
-          {packages.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              No packages yet. Add pinned, lightweight pure-JS packages.
-            </p>
-          ) : (
+          <QueryBoundary
+            query={packagesQuery}
+            resource="packages"
+            loading={<LoadingSpinner />}
+            isEmpty={(data) => data.items.length === 0}
+            empty={
+              <p className="text-sm text-muted-foreground italic">
+                No packages yet. Add pinned, lightweight pure-JS packages.
+              </p>
+            }
+          >
+            {(data) => (
             <SurfaceList>
-              {packages.map((pkg) => (
+              {data.items.map((pkg) => (
                 <SurfaceListRow key={pkg.name}>
                   <span className="flex min-w-0 items-center gap-2 truncate font-mono text-sm">
                     <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -653,7 +711,8 @@ const SettingsContent: React.FC = () => {
                 </SurfaceListRow>
               ))}
             </SurfaceList>
-          )}
+            )}
+          </QueryBoundary>
         </div>
       </SettingsSection>
 
@@ -704,7 +763,7 @@ const SettingsContent: React.FC = () => {
                     value={authTokenInput}
                     onChange={(e) => setAuthTokenInput(e.target.value)}
                     placeholder={
-                      registryQuery.data?.hasAuthToken
+                      registryConfig?.hasAuthToken
                         ? "Configured. Type to replace, or leave blank to keep."
                         : "None. Enter a token to configure."
                     }
@@ -723,7 +782,7 @@ const SettingsContent: React.FC = () => {
                   >
                     Save registry
                   </Button>
-                  {registryQuery.data?.hasAuthToken && (
+                  {registryConfig?.hasAuthToken && (
                     <Button
                       type="button"
                       size="sm"

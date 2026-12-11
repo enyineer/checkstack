@@ -1,14 +1,12 @@
 import React from "react";
 import { useAutomationCrumbLabel } from "./automation-crumb";
 import { Link, useParams, useSearchParams } from "react-router";
-import {
-  useInfiniteQuery,
-  type InfiniteData,
-} from "@tanstack/react-query";
 import { ChevronLeft, Package, X } from "lucide-react";
 import {
   accessApiRef,
+  readyData,
   useApi,
+  useGatedInfiniteQuery,
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
@@ -17,7 +15,6 @@ import {
   automationRoutes,
   pluginMetadata,
   type ArtifactStateFilter,
-  type ListArtifactsResult,
 } from "@checkstack/automation-common";
 import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
 import {
@@ -93,23 +90,27 @@ const ArtifactsPageContent: React.FC = () => {
   );
   const enabled = automationId !== "" && access.allowed;
 
-  const automationQuery = client.getAutomation.useQuery(
-    { id: automationId },
-    // The editor seeds its form from this cache key once; drop the entry on
-    // unmount so a lingering copy cannot seed it stale (see RunsPage).
-    { enabled, gcTime: 0 },
+  // Title / crumb only (labels, never the list's empty state): an unreadable
+  // automation keeps the generic "Artifacts" title.
+  const automation = readyData(
+    client.getAutomation.useGatedQuery(
+      { id: automationId },
+      // The editor seeds its form from this cache key once; drop the entry on
+      // unmount so a lingering copy cannot seed it stale (see RunsPage).
+      { enabled, gcTime: 0 },
+    ),
   );
-  const typesQuery = client.listArtifactTypes.useQuery(undefined, { enabled });
-  useAutomationCrumbLabel({ name: automationQuery.data?.name });
-  const types = React.useMemo(() => typesQuery.data?.items ?? [], [typesQuery.data]);
+  useAutomationCrumbLabel({ name: automation?.name });
+  // Type labels and filter options only: an unreadable type list shows the
+  // raw type id.
+  const typesData = readyData(
+    client.listArtifactTypes.useGatedQuery(undefined, { enabled }),
+  );
+  const types = React.useMemo(() => typesData?.items ?? [], [typesData]);
 
-  const artifactsQuery = useInfiniteQuery<
-    ListArtifactsResult,
-    Error,
-    InfiniteData<ListArtifactsResult, string | undefined>,
-    readonly unknown[],
-    string | undefined
-  >({
+  const artifactsQuery = useGatedInfiniteQuery({
+    reads: AutomationApi.contract.listArtifacts,
+    gateInput: { automationId },
     // Starts with the plugin id, so automation mutations and run signals
     // refresh it like every other automation query.
     queryKey: [[pluginMetadata.pluginId, "listArtifacts", "pages"], automationId, filters],
@@ -117,14 +118,15 @@ const ArtifactsPageContent: React.FC = () => {
       client.listArtifacts.call(
         artifactsPageInput({ automationId, filters, cursor: pageParam }),
       ),
-    initialPageParam: undefined,
+    initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => nextArtifactsCursor({ lastPage }),
     enabled,
   });
 
+  const artifactPages = readyData(artifactsQuery);
   const artifacts = React.useMemo(
-    () => mergeArtifactPages({ pages: artifactsQuery.data?.pages }),
-    [artifactsQuery.data],
+    () => mergeArtifactPages({ pages: artifactPages?.pages }),
+    [artifactPages],
   );
   const keys = React.useMemo(() => distinctArtifactKeys({ artifacts }), [artifacts]);
   const entityLinks = useEntityLinks({ kind: "catalog.system", ids: keys });
@@ -145,8 +147,8 @@ const ArtifactsPageContent: React.FC = () => {
   return (
     <PageLayout
       title={
-        automationQuery.data
-          ? `${automationQuery.data.name} - artifacts`
+        automation
+          ? `${automation.name} - artifacts`
           : "Artifacts"
       }
       subtitle="Records this automation's steps produced"
@@ -219,11 +221,13 @@ const ArtifactsPageContent: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {artifactsQuery.isLoading ? (
+          {artifactsQuery.state === "denied" ||
+          artifactsQuery.state === "idle" ? null : artifactsQuery.state ===
+            "loading" ? (
             <div className="flex justify-center p-6">
               <LoadingSpinner />
             </div>
-          ) : artifactsQuery.isError ? (
+          ) : artifactsQuery.state === "error" ? (
             <div className="p-4">
               <QueryErrorState
                 error={artifactsQuery.error}
@@ -246,7 +250,11 @@ const ArtifactsPageContent: React.FC = () => {
               ) : (
                 <EmptyState
                   icon={<Package className="h-8 w-8 text-muted-foreground" />}
-                  title="No open artifacts"
+                  title={
+                    artifactsQuery.scope === "visible"
+                      ? "No open artifacts you can see"
+                      : "No open artifacts"
+                  }
                   description={
                     <>
                       Artifacts are the records this automation&apos;s steps

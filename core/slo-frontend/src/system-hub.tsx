@@ -90,6 +90,7 @@ export const sloSystemHubExtensions = [
   ext.slot(SystemOverviewCardsSlot, {
     id: "system-overview.objectives",
     load: loadSloPanel,
+    reads: [sloContract.getObjectivesForSystem],
     metadata: {
       tabId: SystemTabIds.slos,
       order: 20,

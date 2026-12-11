@@ -1,5 +1,8 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import {
   Button,
@@ -10,16 +13,17 @@ import {
   DialogHeader,
   DialogTitle,
   DynamicForm,
+  type FieldErrorMap,
   FormError,
   Label,
   LoadingSpinner,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   useSeedFormOnOpen,
-  type FieldErrorMap,
 } from "@checkstack/ui";
 import {
   prepareProviderConfig,
@@ -43,7 +47,9 @@ interface ProviderEditorProps {
  */
 export const ProviderEditor: React.FC<ProviderEditorProps> = ({ open, onClose, provider }) => {
   const client = usePluginClient(GitOpsApi);
-  const { data: types, isLoading } = client.listProviderTypes.useQuery({}, { enabled: open });
+  const typesRead = client.listProviderTypes.useGatedQuery({}, { enabled: open });
+  // Form options only; the not-ready states are rendered explicitly below.
+  const types = readyData(typesRead);
 
   const [typeId, setTypeId] = useState<string | undefined>(provider?.type);
   const [config, setConfig] = useState<Record<string, unknown>>({});
@@ -122,7 +128,17 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({ open, onClose, p
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            {isLoading || !types ? (
+            {typesRead.state === "error" ? (
+              <QueryErrorState
+                error={typesRead.error}
+                resource="provider types"
+                onRetry={() => void typesRead.refetch()}
+              />
+            ) : typesRead.state === "denied" ? (
+              <p className="text-sm text-muted-foreground">
+                You do not have access to the provider types.
+              </p>
+            ) : types === undefined ? (
               <LoadingSpinner />
             ) : (
               <>

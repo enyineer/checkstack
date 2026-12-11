@@ -28,6 +28,8 @@ import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
 import { WallLinkEnvironmentPickerSlot } from "@checkstack/triage-common";
 import { WallLinkEnvironmentPicker } from "./components/WallLinkEnvironmentPicker";
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
+import { AiApi } from "@checkstack/ai-common";
+import { AuthApi } from "@checkstack/auth-common";
 import { loadCatalogStatusPageScope } from "./status-page-scope-source";
 import { OrganizationDefaultEnvironmentReporter } from "./components/OrganizationDefaultEnvironmentReporter";
 import { automationSystemHubExtensions } from "./automation-hub/system-hub";
@@ -134,6 +136,8 @@ export const catalogPlugin = createFrontendPlugin({
     ext.slot(TopBarScopeSlot, {
       id: "topbar.environment",
       metadata: { kind: "environment" },
+      // The picker lists environments (renders nothing without them).
+      reads: [catalogContract.listEnvironments],
       load: () =>
         import("./components/EnvironmentScopePicker").then((m) => ({
           default: m.EnvironmentScopePicker,
@@ -144,6 +148,7 @@ export const catalogPlugin = createFrontendPlugin({
     ext.headless({
       id: "shell.default-environment",
       component: OrganizationDefaultEnvironmentReporter,
+      reads: [catalogContract.listEnvironments],
     }),
     // The automation `state` condition's entity picker lists systems.
     ext.metadata(OptionsResolverSlot, {
@@ -156,6 +161,8 @@ export const catalogPlugin = createFrontendPlugin({
     // Automation pages show system ids (artifact keys) as named system links.
     ext.metadata(AutomationEntityLinkSlot, {
       id: "automation-entity-links",
+      // The resolver lists the systems the caller can read.
+      reads: [catalogContract.listSystems],
       metadata: { buildLinkResolvers: buildCatalogEntityLinkResolvers },
     }),
     // Platform surfaces (status page, auth, AI) never import the catalog
@@ -170,14 +177,19 @@ export const catalogPlugin = createFrontendPlugin({
     ext.slot(WallLinkEnvironmentPickerSlot, {
       id: "wall-link-environment-picker",
       component: WallLinkEnvironmentPicker,
+      reads: [catalogContract.listEnvironments],
     }),
     ext.slot(CatalogSystemBulkActionsSlot, {
       id: "system-bulk-scope-to-team",
       component: BulkScopeToTeamSystems,
+      // The team list loads only once the dialog opens.
+      optionalReads: [AuthApi.contract.getTeams],
     }),
     ext.slot(CatalogSystemActionsSlot, {
       id: "system-scope-to-team",
       component: ScopeSystemToTeamAction,
+      // The team list loads only once the dialog opens.
+      optionalReads: [AuthApi.contract.getTeams],
     }),
     // The "Signals" tab is a container: the stream plugins (logs, metrics,
     // traces) each add a section; the tab shows when any of them has content.
@@ -197,6 +209,8 @@ export const catalogPlugin = createFrontendPlugin({
     ext.slot(SystemSettingsSectionsSlot, {
       id: "system-settings.ai-memories",
       metadata: { order: 50, title: "Assistant memory" },
+      // The section is the memory list: hidden for who may not read it.
+      reads: [AiApi.contract.listMemories],
       load: () =>
         loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
           default: ({ system }) => (

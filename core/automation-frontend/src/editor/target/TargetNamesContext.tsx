@@ -1,6 +1,9 @@
 import React from "react";
-import { useQuery } from "@tanstack/react-query";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useGatedCustomQuery,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   AutomationApi,
   TARGET_LOOKUP_IDS_MAX,
@@ -37,7 +40,10 @@ function useIdNames({
   idsKey: string;
 }): readonly TargetOption[] | undefined {
   const client = usePluginClient(AutomationApi);
-  const query = useQuery({
+  // Names are a label enhancement: a denied or failed lookup shows raw ids.
+  const query = useGatedCustomQuery({
+    reads: AutomationApi.contract.searchTargetOptions,
+    gateInput: { dimension },
     queryKey: [
       [AutomationApi.pluginId, "searchTargetOptions"],
       { type: "ids-lookup", input: { dimension, ids: idsKey } },
@@ -51,7 +57,7 @@ function useIdNames({
     },
     enabled: idsKey.length > 0,
   });
-  return query.data;
+  return readyData(query);
 }
 
 /**

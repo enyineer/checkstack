@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useCallback, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   DependencyApi,
   type DependencyWarning,
@@ -42,9 +42,12 @@ export const DependencyBadgeDataProvider: React.FC<
 > = ({ systemIds, children }) => {
   const depClient = usePluginClient(DependencyApi);
 
-  const { data } = depClient.getBulkWarnings.useQuery(
-    { systemIds },
-    { enabled: systemIds.length > 0, staleTime: 30_000 },
+  // Feeds warning badges only (absent = no badge, never a status claim).
+  const data = readyData(
+    depClient.getBulkWarnings.useGatedQuery(
+      { systemIds },
+      { enabled: systemIds.length > 0, staleTime: 30_000 },
+    ),
   );
 
   const getWarning = useCallback(

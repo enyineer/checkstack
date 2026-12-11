@@ -148,19 +148,26 @@ export function ProfilesSignalsTab({
   setOpenAsQuery,
 }: SignalsExplorerTabContext) {
   const client = usePluginClient(MyApi);
-  const { data } = client.searchProfilesAcrossStreams.useQuery({
+  const profiles = client.searchProfilesAcrossStreams.useGatedQuery({
     ...(filters.stream.length > 0 ? { streamIds: filters.stream } : {}),
     ...(filters.system.length > 0 ? { systemIds: filters.system } : {}),
     from: new Date(from),
     to: new Date(to),
   });
+  // Filter options have a neutral fallback, so `readyData` is fine here.
+  const covered = readyData(profiles)?.streams;
   const options = useMemo(
-    () => ({ stream: mergeStreamOptions({ listed: undefined, covered: data?.streams }) }),
-    [data],
+    () => ({ stream: mergeStreamOptions({ listed: undefined, covered }) }),
+    [covered],
   );
   useEffect(() => reportFilterOptions(options), [options, reportFilterOptions]);
   useEffect(() => setOpenAsQuery(undefined), [setOpenAsQuery]);
-  return data ? <SignalsScopeNotice scope={data} /> : null;
+  // Loading, denied (nothing) and error (with Retry) are handled by the boundary.
+  return (
+    <QueryBoundary query={profiles} resource="profiles">
+      {(data) => <SignalsScopeNotice scope={data} />}
+    </QueryBoundary>
+  );
 }
 ```
 
@@ -175,7 +182,7 @@ import { buildSignalsStreamScope } from "@checkstack/telemetry-common";
 
 const scope = buildSignalsStreamScope({ filters, environmentId });
 // { streamIds?, systemIds?, environmentId? }
-client.searchEventsAcrossStreams.useQuery({ ...scope, from, to, limit: 100 });
+const events = client.searchEventsAcrossStreams.useGatedQuery({ ...scope, from, to, limit: 100 });
 ```
 
 ## Count reads

@@ -1,11 +1,20 @@
 import { useMemo } from "react";
-import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { DashboardsApi, type HomePins } from "@checkstack/dashboards-common";
 
 export interface HomePinsState {
   /** False for guests: they have no Home pins and see none of this. */
   signedIn: boolean;
   loading: boolean;
+  /** The pins read failed: show the error, never "nothing pinned". */
+  error: Error | undefined;
+  /** Re-run the pins read. */
+  refetch: () => Promise<unknown>;
   pins: HomePins | undefined;
   /** The ids Home shows, in order (the user's own, or the default pins). */
   pinnedIds: string[];
@@ -32,10 +41,9 @@ export function useHomePins(): HomePinsState {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
   const { isAuthenticated, loading: authLoading } = accessApi.useIsAuthenticated();
-  const { data, isLoading } = client.getHomePins.useQuery(
-    {},
-    { enabled: isAuthenticated },
-  );
+  // Signed-in only (a `user` procedure): the gate keeps guests from calling it.
+  const read = client.getHomePins.useGatedQuery({});
+  const data = readyData(read);
   const fail = "Failed to change your Home";
   const setMine = client.setMyHomePins.useMutation({ toast: { fail } });
   const resetMineMutation = client.resetMyHomePins.useMutation({ toast: { fail } });
@@ -48,7 +56,9 @@ export function useHomePins(): HomePinsState {
 
   return {
     signedIn: isAuthenticated,
-    loading: authLoading || (isAuthenticated && isLoading),
+    loading: authLoading || (isAuthenticated && read.state === "loading"),
+    error: read.state === "error" ? read.error : undefined,
+    refetch: read.refetch,
     pins: data,
     pinnedIds,
     globalIds,

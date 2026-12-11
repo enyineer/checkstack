@@ -404,6 +404,7 @@ ext.dashboardWidget({
   description: "Queues with messages waiting",
   icon: ListOrdered,
   defaultSize: { w: 24, h: 8 }, // 24-column grid, 30px rows
+  reads: [queueContract.getStats], // the widget is hidden from callers who cannot read it
   load: () => import("./QueueBacklogSection").then((m) => ({ default: m.QueueBacklogSection })),
 })
 ```
@@ -421,14 +422,16 @@ const ext = extensionScope(pluginMetadata);
 
 ext.slot(HomeSectionSlot, {
   id: "home.on-call",
+  // The section's main content read: a caller who may not read it gets no section.
+  reads: [onCallContract.listRotas],
   // Lower `order` comes first; leave room between sections.
   // `gate` (optional) hides the section from visitors who do not pass it.
-  metadata: { id: "on-call", order: 50, gate: { anyRule: [myAccess.rota.read] } },
+  metadata: { id: "on-call", order: 50 },
   load: () => import("./OnCallSection").then((m) => ({ default: m.OnCallSection })),
 });
 ```
 
-A section renders its own heading (an `h2`) and returns `null` when it has nothing to show, so it takes no space. A section with an `accessRule` is left out for anyone who lacks it (an anonymous visitor is checked against the anonymous role's rules). With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
+A section renders its own heading (an `h2`) and returns `null` when it has nothing to show, so it takes no space. Declare the section's main content read in `reads` (see [Declaring what a contribution reads](#declaring-what-a-contribution-reads)): Home then leaves the section out for anyone who may not read it (an anonymous visitor is checked against the anonymous role's rules), so a guest never sees "No open problems" for a read they were refused. A FAILED read is different: the section shows and says the data could not be loaded. With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
 Home's page title (its one `h1`) always comes first, above the `HomeTopSlot` cards. A section that renders the page title declares `pageTitle: true` and renders the cards as the first child under its header; the shell then renders neither itself. Triage's two sections do this: the queue ("Needs attention") and, for a caller the queue is hidden from, the open problems ("Home"). When no visible section declares `pageTitle`, the shell renders a "Home" title with the cards under it.
 
@@ -832,6 +835,85 @@ export const MySystemAction: React.FC<Props> = ({ systemId, systemName }) => {
 > [!TIP]
 > Using `SlotContext` and the extension scope ensures compile-time type checking. If the slot definition changes, TypeScript will immediately flag any component prop mismatches.
 
+#### Declaring what a contribution reads
+
+Every contribution declares the contract procedures it reads: its component,
+its lazy `load` target and its metadata hooks, transitively (the components
+and hooks they use). Every builder (`ext.slot`, `ext.metadata`,
+`ext.headless`, `ext.dashboardWidget`, `createSlotExtension`,
+`defineSystemTab`, `defineSystemTabSection`, `defineDashboardDataSource`, ...)
+takes two lists:
+
+- `reads`: the procedures the contribution cannot do without, typically its
+  main content read. The host mounts the contribution only for a caller who
+  may read ALL of them.
+- `optionalReads`: procedures it also reads but renders without (a side
+  panel, a badge, a "managed by" line that renders nothing when denied).
+  Declared so the reads are visible; they never gate.
+
+```typescript
+import { extensionScope, HomeSectionSlot } from "@checkstack/frontend-api";
+import { resourceManagedByReads } from "@checkstack/auth-frontend";
+import { incidentContract } from "@checkstack/incident-common";
+
+ext.slot(HomeSectionSlot, {
+  id: "home.open-incidents",
+  reads: [incidentContract.listIncidents],
+  optionalReads: [...resourceManagedByReads],
+  metadata: { id: "open-incidents", order: 40 },
+  load: () => import("./OpenIncidentsSection").then((m) => ({ default: m.OpenIncidentsSection })),
+});
+```
+
+Name procedures by their contract object (`fooContract.listX`) or
+`FooApi.contract.listX`; a plugin client exposes the same object as
+`client.listX.procedure`.
+
+**How hosts filter.** Every host goes through `useSlotExtensions` (directly or
+via `<ExtensionSlot>`), which drops an extension whose `reads` the caller may
+not read. Each read becomes a gate (`readsGate` in `@checkstack/common`),
+evaluated by the same `evaluateGate` the routes and the sidebar use:
+
+| Procedure | Gate |
+| --- | --- |
+| No access rule, signed-in only | `{ signedIn: true }` |
+| No access rule, public | `{ public: true }` |
+| Global-only rule | `{ procedure }` (the global rule) |
+| Team-scoped rule | `{ procedure }` OR `{ inAnyTeam: true }` |
+
+A team-scoped read can only be decided exactly with the call input, which only
+the contribution knows, so a team member is mounted and the contribution's own
+`useGatedQuery` decides: it renders nothing for a `denied` read. A guest, or a
+signed-in caller with neither the rule nor a team, is never mounted. While
+the caller's facts load, a contribution is kept only once its gate already
+passes (gates only add access, so a pass is final).
+
+**Shared components export their reads.** A component from another package
+that reads on its own exports a read list; spread it into `reads` or
+`optionalReads` of every contribution that renders it:
+
+| Export | Package | Component |
+| --- | --- | --- |
+| `resourceManagedByReads` | `@checkstack/auth-frontend` | `ResourceManagedBy` |
+| `teamOwnershipPickerReads` | `@checkstack/auth-frontend` | `TeamOwnershipPicker` |
+| `resourceNamesReads` | `@checkstack/auth-frontend` | `useResourceNames` / `ScopedResourcePicker` |
+| `systemBadgeDataReads` | `@checkstack/dashboard-frontend` | `SystemBadgeDataProvider` |
+| `tipReads` | `@checkstack/tips-frontend` | `TipBanner` |
+
+A new shared component that reads does the same: export
+`export const fooReads = [FooApi.contract.getX] as const;` next to it.
+
+**Data sources and system tabs.** A dashboard data source declares its reads as
+`optionalReads` on `defineDashboardDataSource`: a source stays registered for
+every caller (a stored panel must still resolve it) and a panel whose read is
+denied renders "No access" from its gated read. `defineSystemTab` and
+`defineSystemTabSection` add the `source` procedure to `reads` for you; pass
+`reads` / `optionalReads` only for the body's other reads.
+
+The [slot-reads guard](/checkstack/developer-guide/frontend/ui-guards/)
+follows every registration to the code it renders and fails when it reads a
+procedure that is in neither list.
+
 #### Keeping slot context stable (per-row slots)
 
 `ExtensionSlot` memoizes every filler: a filler re-renders only when its
@@ -1115,7 +1197,9 @@ defineSystemTab({
 });
 ```
 
-`defineSystemTabSection` is the same for a section of a container tab (`tabId`, `order`, `title` instead of the tab fields). A read that is not one plain query (a paginated list) passes `source: { access, useData, state }` instead: `access` is the contract procedure the data comes from (the read gate is still derived from it) and `useData(input)` is a hook returning `{ data, isLoading }`. The hub gates the tab with that derived rule, and the generated state hook never queries for an empty system id.
+`defineSystemTabSection` is the same for a section of a container tab (`tabId`, `order`, `title` instead of the tab fields). A read that is not one plain query (a paginated list) passes `source: { access, useData, state }` instead: `access` is the contract procedure the data comes from (the read gate is still derived from it) and `useData(input)` is a hook returning a `GatedRead` (for example `useAllPagesQuery`). The hub gates the tab with that derived rule, and the generated state hook never queries for an empty system id.
+
+Both helpers add the source procedure to the extension's `reads` automatically, so the host never mounts a tab whose source the caller may not read; pass `reads` / `optionalReads` for the body's other reads. The tab state follows the source read (`systemTabStateOfRead`): a `denied` read hides the tab, a FAILED read keeps it visible with no count so its body can say the data could not be loaded (a hidden tab would read as "nothing here"), and only a `ready` read goes through `state`.
 
 Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with `orderSystemTabs` and hide unavailable ones with `isSystemTabVisible`. The data behind the overview comes from the [system hub](/checkstack/developer-guide/backend/system-hub/).
 

@@ -1,14 +1,19 @@
 import { useAllMaintenances } from "../use-all-maintenances";
 import React, { useMemo } from "react";
 import { Link } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   maintenanceRoutes,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { cn, SectionHeader, usePerformance } from "@checkstack/ui";
+import {
+  cn,
+  QueryErrorState,
+  SectionHeader,
+  usePerformance,
+} from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
 import { Wrench, ArrowRight } from "lucide-react";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
@@ -39,31 +44,56 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
 
   // Default list excludes completed; we further filter to `scheduled` only.
   // Kept fresh via SignalAutoInvalidator on `[["maintenance"]]`.
-  const { data: maintenancesData, isLoading } = useAllMaintenances({
+  const read = useAllMaintenances({
     filters: { includeCompleted: false },
   });
-  const { data: entitiesData } = catalogClient.getEntities.useQuery(
+  // Only labels the affected systems (falls back to the raw id).
+  const entitiesRead = catalogClient.getEntities.useGatedQuery(
     {},
     { staleTime: 30_000 },
   );
+  const entitiesData = readyData(entitiesRead);
 
   const systems = useMemo(
     () => entitiesData?.systems ?? [],
     [entitiesData],
   );
 
-  const upcoming = useMemo(() => {
-    const all = maintenancesData?.items ?? [];
-    return selectUpcomingMaintenances({
-      maintenances: all,
-      now: new Date(),
-    });
-  }, [maintenancesData]);
+  const maintenancesData = readyData(read);
+  const upcoming = useMemo(
+    () =>
+      maintenancesData
+        ? selectUpcomingMaintenances({
+            maintenances: maintenancesData.items,
+            now: new Date(),
+          })
+        : [],
+    [maintenancesData],
+  );
 
-  // Stay out of the way while loading or when there is nothing to announce -
-  // no skeleton, no empty state. The dashboard's own empty state covers the
-  // "nothing in the install" story.
-  if (isLoading || upcoming.length === 0) return null;
+  // A failed read is said out loud: silence here would read as "nothing
+  // planned".
+  if (read.state === "error") {
+    return (
+      <section aria-label="Planned maintenances">
+        <SectionHeader
+          title="Planned maintenances"
+          icon={<Wrench className="h-5 w-5" />}
+        />
+        <QueryErrorState
+          error={read.error}
+          resource="planned maintenances"
+          onRetry={() => void read.refetch()}
+        />
+      </section>
+    );
+  }
+
+  // Stay out of the way while loading, for a caller who may not read
+  // maintenances, or when there is nothing to announce - no skeleton, no
+  // empty state. The dashboard's own empty state covers the "nothing in the
+  // install" story.
+  if (read.state !== "ready" || upcoming.length === 0) return null;
 
   return (
     <section

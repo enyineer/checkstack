@@ -1,30 +1,21 @@
 import "@checkstack/test-utils-frontend/setup";
-import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { createGateHarness } from "@checkstack/test-utils-frontend";
-import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
-import { dashboardsAccess, type DashboardSummary } from "@checkstack/dashboards-common";
-
-// Snapshot the real module before mocking so it can be restored.
-const realFrontendApiModule = { ...realFrontendApi };
-const harness = createGateHarness();
-let signedIn = true;
-
-mock.module("@checkstack/frontend-api", () => ({
-  ...realFrontendApiModule,
-  useApi: (ref: { id: string }) => {
-    const api = harness.useApi(ref);
-    if (ref.id !== "core.access" || typeof api !== "object" || api === null) return api;
-    return {
-      ...api,
-      useIsAuthenticated: () => ({ loading: false, isAuthenticated: signedIn }),
-    };
-  },
-  usePluginClient: harness.usePluginClient,
-  useKioskMode: () => ({ active: false }),
-}));
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  guestPersona,
+  mockApi,
+  renderPlugin,
+  userPersona,
+  type Persona,
+  type RecordedRpcCall,
+} from "@checkstack/test-utils-frontend";
+import {
+  DashboardsApi,
+  dashboardsAccess,
+  type DashboardSummary,
+  type HomePins,
+} from "@checkstack/dashboards-common";
 
 // The dashboard canvas is heavy and irrelevant here.
 mock.module("./DashboardView", () => ({
@@ -33,15 +24,12 @@ mock.module("./DashboardView", () => ({
   ),
 }));
 
-afterAll(() => {
-  mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
-});
-
 const { PinnedDashboardsSection } = await import("./PinnedDashboardsSection");
 
-const ruleId = (rule: { pluginId: string; id: string }) => `${rule.pluginId}.${rule.id}`;
-const READ = ruleId(dashboardsAccess.dashboard.read);
-const HOME = ruleId(dashboardsAccess.home);
+afterEach(() => cleanup());
+
+const READ = dashboardsAccess.dashboard.read.qualifiedId;
+const HOME = dashboardsAccess.home.qualifiedId;
 
 const summary = (id: string, title: string): DashboardSummary => ({
   id,
@@ -60,14 +48,43 @@ const api = summary("a", "API");
 const db = summary("b", "Database");
 const edge = summary("c", "Edge");
 
-function renderSection() {
-  return render(
-    <MemoryRouter>
-      <ToastProvider>
-        <PinnedDashboardsSection />
-      </ToastProvider>
-    </MemoryRouter>,
-  );
+const NO_PINS: HomePins = { source: "none", dashboards: [], globalDashboards: [] };
+
+function dashboardsApi({
+  pins = NO_PINS,
+  list = [],
+  failPins = false,
+}: {
+  pins?: HomePins;
+  list?: DashboardSummary[];
+  failPins?: boolean;
+}) {
+  return mockApi(DashboardsApi, {
+    getHomePins: async () => {
+      if (failPins) throw new Error("backend down");
+      return pins;
+    },
+    listDashboards: async () => ({ dashboards: list }),
+    getDashboard: async ({ id }) => ({
+      ...summary(id, id),
+      panels: [],
+      settings: { timeRange: { from: "now-6h", to: "now" }, refreshSeconds: 0 },
+    }),
+    setMyHomePins: async () => ({ success: true }),
+    resetMyHomePins: async () => ({ success: true }),
+    setGlobalHomePins: async () => ({ success: true }),
+  });
+}
+
+async function renderSection({
+  as = userPersona({ rules: [READ] }),
+  ...api
+}: Parameters<typeof dashboardsApi>[0] & { as?: Persona }) {
+  return renderPlugin({
+    ui: <PinnedDashboardsSection />,
+    as,
+    apis: [dashboardsApi(api)],
+  });
 }
 
 /** Pick a dashboard in the dialog's ResourcePicker by its name. */
@@ -80,132 +97,127 @@ async function pickDashboard(name: string) {
   fireEvent.click(option);
 }
 
-const pinCalls = () =>
-  harness.calls.filter((c) => c.procedure.endsWith("HomePins")).map((c) => [c.procedure, c.input]);
+const pinCalls = (calls: RecordedRpcCall[]) =>
+  calls
+    .filter((c) => c.procedure.endsWith("HomePins") && c.procedure !== "getHomePins")
+    .map((c) => [c.procedure, c.input]);
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe("PinnedDashboardsSection", () => {
-  beforeEach(() => {
-    harness.reset();
-    signedIn = true;
-    harness.hold([READ]);
+  it("renders nothing for a guest and reads no pins", async () => {
+    const view = await renderSection({ as: guestPersona() });
+    await settle();
+    expect(view.container.textContent).toBe("");
+    expect(view.calls.map((call) => call.procedure)).not.toContain("getHomePins");
   });
 
-  it("renders nothing for a guest", () => {
-    signedIn = false;
-    const { container } = renderSection();
-    expect(container.textContent).toBe("");
+  it("shows a failed pins read as an error, never as the empty invitation", async () => {
+    const view = await renderSection({ failPins: true, list: [api] });
+    expect(await view.findByText("Could not load your dashboards")).toBeTruthy();
+    expect(view.queryByText("Add a dashboard to your home")).toBeNull();
+    expect(view.queryByText("No dashboards yet")).toBeNull();
   });
 
   it("shows the quiet empty state by default and pins picked dashboards", async () => {
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "none", dashboards: [], globalDashboards: [] },
-      "dashboards.listDashboards": { dashboards: [api, db] },
-    });
-    const { getByText, getByRole } = renderSection();
-    expect(getByText("Your dashboards")).toBeTruthy();
-    expect(getByText("Add a dashboard to your home")).toBeTruthy();
-    fireEvent.click(getByRole("button", { name: "Add dashboard" }));
+    const view = await renderSection({ list: [api, db] });
+    expect(await view.findByText("Add a dashboard to your home")).toBeTruthy();
+    expect(view.getByText("Your dashboards")).toBeTruthy();
+    fireEvent.click(await view.findByRole("button", { name: "Add dashboard" }));
     await pickDashboard("Database");
     await pickDashboard("API");
-    fireEvent.click(getByRole("button", { name: "Pin 2 dashboards" }));
+    fireEvent.click(view.getByRole("button", { name: "Pin 2 dashboards" }));
     await waitFor(() =>
-      expect(pinCalls()).toEqual([["setMyHomePins", { dashboardIds: ["b", "a"] }]]),
+      expect(pinCalls(view.calls)).toEqual([
+        ["setMyHomePins", { dashboardIds: ["b", "a"] }],
+      ]),
     );
   });
 
-  it("with no dashboard at all, points to Dashboards instead of Pin for everyone", () => {
+  it("with no dashboard at all, points to Dashboards instead of Pin for everyone", async () => {
     // Regression (UX critic M2): a fresh install offered "Pin for everyone..."
     // and "Add dashboard" with nothing to pin.
-    harness.hold([READ, HOME]);
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "none", dashboards: [], globalDashboards: [] },
-      "dashboards.listDashboards": { dashboards: [] },
+    const view = await renderSection({
+      as: userPersona({ rules: [READ, HOME] }),
+      list: [],
     });
-    const { getByText, queryByRole } = renderSection();
-    expect(getByText("No dashboards yet")).toBeTruthy();
-    expect(queryByRole("button", { name: "Pin for everyone…" })).toBeNull();
-    expect(queryByRole("button", { name: "Add dashboard" })).toBeNull();
+    expect(await view.findByText("No dashboards yet")).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Pin for everyone…" })).toBeNull();
+    expect(view.queryByRole("button", { name: "Add dashboard" })).toBeNull();
   });
 
-  it("offers no empty state to a user who can open no dashboards", () => {
-    harness.hold([]);
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "none", dashboards: [], globalDashboards: [] },
-    });
-    const { container } = renderSection();
-    expect(container.textContent).toBe("");
+  it("offers no empty state to a user who can open no dashboards", async () => {
+    const view = await renderSection({ as: userPersona({ rules: [] }) });
+    await settle();
+    expect(view.container.textContent).toBe("");
   });
 
   it("renders each pin with Open, and reorders and unpins through setMyHomePins", async () => {
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "user", dashboards: [api, db, edge], globalDashboards: [] },
-      // The fake answers every getDashboard with the same dashboard.
-      "dashboards.getDashboard": { id: "loaded" },
+    const view = await renderSection({
+      pins: { source: "user", dashboards: [api, db, edge], globalDashboards: [] },
     });
-    const { getAllByTestId, getByRole, getAllByRole } = renderSection();
     // Each pin renders its grid inline, in order.
-    expect(getAllByTestId("grid-loaded")).toHaveLength(3);
-    expect(getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual([
+    await waitFor(() => expect(view.getAllByTestId(/^grid-/)).toHaveLength(3));
+    expect(view.getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual([
       "API",
       "Database",
       "Edge",
     ]);
-    expect(getAllByRole("link", { name: /Open/ })[0]?.getAttribute("href")).toContain("/a");
-    expect(getByRole("button", { name: "Move API up" }).hasAttribute("disabled")).toBe(true);
-    fireEvent.click(getByRole("button", { name: "Move Edge up" }));
-    await waitFor(() => expect(pinCalls()).toHaveLength(1));
-    const [unpinTarget] = getAllByRole("button", { name: "Unpin" });
+    expect(view.getAllByRole("link", { name: /Open/ })[0]?.getAttribute("href")).toContain("/a");
+    expect(view.getByRole("button", { name: "Move API up" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(view.getByRole("button", { name: "Move Edge up" }));
+    await waitFor(() => expect(pinCalls(view.calls)).toHaveLength(1));
+    const [unpinTarget] = view.getAllByRole("button", { name: "Unpin" });
     fireEvent.click(unpinTarget!);
     await waitFor(() =>
-      expect(pinCalls()).toEqual([
+      expect(pinCalls(view.calls)).toEqual([
         ["setMyHomePins", { dashboardIds: ["a", "c", "b"] }],
         ["setMyHomePins", { dashboardIds: ["b", "c"] }],
       ]),
     );
-    expect(getByRole("button", { name: "Add another dashboard" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Add another dashboard" })).toBeTruthy();
   });
 
   it("says quietly when the pins are the default for everyone; editing makes them the user's own", async () => {
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "global", dashboards: [api, db], globalDashboards: [api, db] },
+    const view = await renderSection({
+      pins: { source: "global", dashboards: [api, db], globalDashboards: [api, db] },
     });
-    const { getByText, getAllByRole, queryByRole } = renderSection();
-    expect(getByText("Pinned for everyone by your admins")).toBeTruthy();
+    expect(await view.findByText("Pinned for everyone by your admins")).toBeTruthy();
     // Nothing of their own to reset yet, and no rule to edit the default.
-    expect(queryByRole("button", { name: "Reset to the default" })).toBeNull();
-    expect(queryByRole("button", { name: /Pin for everyone/ })).toBeNull();
-    fireEvent.click(getAllByRole("button", { name: "Unpin" })[1]!);
+    expect(view.queryByRole("button", { name: "Reset to the default" })).toBeNull();
+    expect(view.queryByRole("button", { name: /Pin for everyone/ })).toBeNull();
+    fireEvent.click(view.getAllByRole("button", { name: "Unpin" })[1]!);
     await waitFor(() =>
-      expect(pinCalls()).toEqual([["setMyHomePins", { dashboardIds: ["a"] }]]),
+      expect(pinCalls(view.calls)).toEqual([["setMyHomePins", { dashboardIds: ["a"] }]]),
     );
   });
 
   it("lets a user with their own list reset to the default", async () => {
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "user", dashboards: [], globalDashboards: [api] },
+    const view = await renderSection({
+      pins: { source: "user", dashboards: [], globalDashboards: [api] },
     });
-    const { getByRole } = renderSection();
-    fireEvent.click(getByRole("button", { name: "Reset to the default" }));
-    await waitFor(() => expect(pinCalls()).toEqual([["resetMyHomePins", {}]]));
+    fireEvent.click(await view.findByRole("button", { name: "Reset to the default" }));
+    await waitFor(() =>
+      expect(pinCalls(view.calls)).toEqual([["resetMyHomePins", {}]]),
+    );
   });
 
   it("offers Pin for everyone only to holders of the home rule", async () => {
-    harness.hold([READ, HOME]);
-    harness.setQueryData({
-      "dashboards.getHomePins": { source: "global", dashboards: [api], globalDashboards: [api] },
-      "dashboards.listDashboards": { dashboards: [api, db] },
+    const view = await renderSection({
+      as: userPersona({ rules: [READ, HOME] }),
+      pins: { source: "global", dashboards: [api], globalDashboards: [api] },
+      list: [api, db],
     });
-    const { getByRole } = renderSection();
-    fireEvent.click(getByRole("button", { name: "Pin for everyone…" }));
-    await waitFor(() => getByRole("button", { name: "Add dashboards" }));
-    fireEvent.click(getByRole("button", { name: "Remove" }));
-    fireEvent.click(getByRole("button", { name: "Add dashboards" }));
+    fireEvent.click(await view.findByRole("button", { name: "Pin for everyone…" }));
+    await waitFor(() => view.getByRole("button", { name: "Add dashboards" }));
+    fireEvent.click(view.getByRole("button", { name: "Remove" }));
+    fireEvent.click(view.getByRole("button", { name: "Add dashboards" }));
     await pickDashboard("Database");
-    fireEvent.click(getByRole("button", { name: "Pin dashboard" }));
-    await waitFor(() => getByRole("button", { name: "Save" }));
-    fireEvent.click(getByRole("button", { name: "Save" }));
+    fireEvent.click(view.getByRole("button", { name: "Pin dashboard" }));
+    await waitFor(() => view.getByRole("button", { name: "Save" }));
+    fireEvent.click(view.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(pinCalls()).toEqual([["setGlobalHomePins", { dashboardIds: ["b"] }]]),
+      expect(pinCalls(view.calls)).toEqual([["setGlobalHomePins", { dashboardIds: ["b"] }]]),
     );
   });
 });

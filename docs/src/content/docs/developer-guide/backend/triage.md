@@ -234,10 +234,11 @@ createSlotExtension(TriageGroupActionsSlot, {
 ```
 
 ```tsx
-const { data } = client.getIssues.useQuery(
+const issues = client.getIssues.useGatedQuery(
   { scope: requested, environmentId: globalScope.environmentId },
   { refetchInterval: 60_000 },
 );
+// A failed read is an error state, never "Nothing needs attention".
 ```
 
 ## Home preferences

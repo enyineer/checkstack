@@ -1,4 +1,9 @@
 import {
+  resourceManagedByReads,
+  teamOwnershipPickerReads,
+  resourceNamesReads,
+} from "@checkstack/auth-frontend";
+import {
   createFrontendPlugin,
   extensionScope,
   IaBadgeSlot,
@@ -11,9 +16,7 @@ import {
   incidentResourceTypes,
   IncidentDetailsSlot,
 } from "@checkstack/incident-common";
-import {
-  SystemStateBadgesSlot,
-} from "@checkstack/catalog-common";
+import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 import { incidentSystemHubExtensions } from "./system-hub";
 import { incidentsIndexGate } from "./gates";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
@@ -25,7 +28,6 @@ import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 const ext = extensionScope(pluginMetadata);
-
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -68,6 +70,7 @@ export default createFrontendPlugin({
     // Open-incident count on the Incidents sidebar entry.
     ext.slot(IaBadgeSlot, {
       id: "nav-badge.open",
+      reads: [incidentContract.listIncidents],
       component: IncidentsNavBadge,
       metadata: { node: IaNodes.incidents },
     }),
@@ -76,18 +79,30 @@ export default createFrontendPlugin({
     ext.slot(IncidentDetailsSlot, {
       id: "access-meta",
       component: IncidentAccessMeta,
+      optionalReads: [...resourceManagedByReads],
     }),
     // Mounted once by the shell (ShellHeadlessSlot), NOT on a per-row slot:
     // this is a headless singleton that issues one query, and a per-row slot
     // would mount (and query) once per visible system.
     ext.headless({
       id: "mention-registrar",
+      // Search reads the list; the resolver (resolveIncidentRefs) is an
+      // imperative call that works without it.
+      reads: [incidentContract.listIncidents],
+      optionalReads: [incidentContract.resolveIncidentRefs],
       component: IncidentMentionRegistrar,
     }),
     // "Open incident" / "Link to incident" on the problem page. Each button
     // gates itself on the incident contract (createIncident / linkProblems).
     ext.slot(ProblemActionsSlot, {
       id: "problem-actions.incident",
+      // The "Link to incident" picker lists incidents; the create action
+      // renders without it.
+      optionalReads: [
+        incidentContract.listIncidents,
+        ...teamOwnershipPickerReads,
+        ...resourceNamesReads,
+      ],
       load: () =>
         import("./components/ProblemIncidentActions").then((m) => ({
           default: m.ProblemIncidentActions,
@@ -95,6 +110,8 @@ export default createFrontendPlugin({
     }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-incident-badge",
+      // Inside a bulk SystemBadgeDataProvider the badge reads nothing itself.
+      optionalReads: [incidentContract.getIncidentsForSystem],
       component: SystemIncidentBadge,
     }),
     // System hub: Incidents tab, open-incidents Overview card and the

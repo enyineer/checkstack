@@ -7,7 +7,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
 import { useCapabilityCatalog } from "../../hooks/useCapabilityCatalog";
 import { ExplainAccessDialog } from "../ExplainAccessLink";
@@ -67,7 +67,8 @@ export const UserAccessSheet: React.FC<UserAccessSheetProps> = ({
 const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & {
   user: AccessSheetUser;
 }> = ({ user, roles, canReadRoles, canReadTeams }) => {
-  const { data: catalog } = useCapabilityCatalog({ enabled: canReadRoles });
+  const catalogRead = useCapabilityCatalog({ enabled: canReadRoles });
+  const catalog = readyData(catalogRead);
   const summary = useMemo(
     () =>
       catalog
@@ -151,6 +152,10 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
                 ))}
               </ul>
             </>
+          ) : catalogRead.state === "error" ? (
+            <p className="text-sm text-status-down-text">
+              The capabilities could not be loaded.
+            </p>
           ) : (
             <p className="text-sm text-muted-foreground">Loading...</p>
           ) : (
@@ -202,15 +207,23 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
   );
 };
 
+/** A row's membership answer: in the team or not, or its team read failed. */
+type MembershipReport = boolean | "failed";
+
 /** The user's teams and each team's role on its resources. */
 const UserTeamsSection: React.FC<{ userId: string }> = ({ userId }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data: teams, isLoading } = authClient.getTeams.useQuery({});
+  const teamsRead = authClient.getTeams.useGatedQuery({});
+  const teams = readyData(teamsRead);
   // Each row learns whether the user belongs to its team and reports it here, so
-  // the section can say "Not in any team" instead of an empty heading.
-  const [membership, setMembership] = useState<Record<string, boolean>>({});
+  // the section can say "Not in any team" instead of an empty heading. A row
+  // whose team could not be read reports "failed": then the section never
+  // claims "Not in any team".
+  const [membership, setMembership] = useState<
+    Record<string, MembershipReport>
+  >({});
   const report = useCallback(
-    ({ teamId, isMember }: { teamId: string; isMember: boolean }) =>
+    ({ teamId, isMember }: { teamId: string; isMember: MembershipReport }) =>
       setMembership((previous) =>
         previous[teamId] === isMember
           ? previous
@@ -219,14 +232,45 @@ const UserTeamsSection: React.FC<{ userId: string }> = ({ userId }) => {
     [],
   );
   const teamIds = (teams ?? []).map((team) => team.id);
-  const state = isLoading
-    ? "loading"
-    : userTeamsState({ teamIds, membership });
+  const anyRowFailed = teamIds.some((id) => membership[id] === "failed");
+  const resolved = userTeamsState({
+    teamIds,
+    membership: Object.fromEntries(
+      teamIds.map((id) => {
+        const value = membership[id];
+        return [id, value === "failed" ? false : value];
+      }),
+    ),
+  });
+  // A caller who may not list teams gets no section.
+  if (teamsRead.state === "denied") return null;
+  const state =
+    teamsRead.state === "error"
+      ? "error"
+      : teamsRead.state === "ready"
+        ? anyRowFailed && resolved === "empty"
+          ? "error"
+          : resolved
+        : "loading";
   return (
     <section aria-label="Teams">
       <h3 className="mb-2 text-sm font-semibold text-foreground">Teams</h3>
       {state === "loading" && (
         <p className="text-sm text-muted-foreground">Loading...</p>
+      )}
+      {(state === "error" || anyRowFailed) && (
+        <p className="text-sm text-status-down-text">
+          {teamsRead.state === "error"
+            ? "The teams could not be loaded."
+            : "Some teams could not be loaded."}{" "}
+          <button
+            type="button"
+            className="text-link hover:underline"
+            onClick={() => void teamsRead.refetch()}
+          >
+            Retry
+          </button>
+        </p>
       )}
       {state === "empty" && (
         <p className="text-sm text-muted-foreground">Not in any team.</p>
@@ -250,28 +294,37 @@ const UserTeamsSection: React.FC<{ userId: string }> = ({ userId }) => {
 const UserTeamRow: React.FC<{
   teamId: string;
   userId: string;
-  onMembership: (args: { teamId: string; isMember: boolean }) => void;
+  onMembership: (args: { teamId: string; isMember: MembershipReport }) => void;
 }> = ({ teamId, userId, onMembership }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data: team } = authClient.getTeam.useQuery({ teamId });
+  const teamRead = authClient.getTeam.useGatedQuery({ teamId });
+  const team = readyData(teamRead);
   const member = team?.members.some((m) => m.id === userId) ?? false;
   const manager = team?.managers.some((m) => m.id === userId) ?? false;
+  const teamFailed = teamRead.state === "error";
   useEffect(() => {
-    if (team) onMembership({ teamId, isMember: member || manager });
-  }, [team, teamId, member, manager, onMembership]);
-  const { data: relations } = authClient.listSubjectRelations.useQuery(
+    if (teamFailed) onMembership({ teamId, isMember: "failed" });
+    else if (team) onMembership({ teamId, isMember: member || manager });
+  }, [team, teamFailed, teamId, member, manager, onMembership]);
+  const relationsRead = authClient.listSubjectRelations.useGatedQuery(
     { teamId },
     { enabled: member || manager },
   );
   if (!team || (!member && !manager)) return null;
-  const groups = groupGrantsByType({ grants: relations?.grants ?? [] });
+  const groups = groupGrantsByType({
+    grants: readyData(relationsRead)?.grants ?? [],
+  });
   return (
     <li className="rounded-lg border border-border bg-card p-3">
       <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {team.name}
         {manager && <Badge variant="outline">Team manager</Badge>}
       </p>
-      {groups.length === 0 ? (
+      {relationsRead.state === "error" ? (
+        <p className="mt-1 text-xs text-status-down-text">
+          The team&apos;s roles could not be loaded.
+        </p>
+      ) : relationsRead.state === "ready" ? groups.length === 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
           The team has no role on any resource yet.
         </p>
@@ -285,6 +338,10 @@ const UserTeamRow: React.FC<{
             />
           ))}
         </div>
+      ) : (
+        relationsRead.state === "loading" ? (
+          <p className="mt-1 text-xs text-muted-foreground">Loading...</p>
+        ) : undefined
       )}
     </li>
   );
@@ -295,11 +352,14 @@ const GrantGroupRows: React.FC<{
   grants: { objectId: string; relation: string }[];
 }> = ({ resourceType, grants }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data } = authClient.resolveResourceNames.useQuery({
-    resourceType,
-    resourceIds: grants.map((g) => g.objectId),
-  });
-  const { data: kinds } = authClient.getResourceKinds.useQuery({});
+  // Names and kinds only label the rows (neutral fallback: the ids).
+  const data = readyData(
+    authClient.resolveResourceNames.useGatedQuery({
+      resourceType,
+      resourceIds: grants.map((g) => g.objectId),
+    }),
+  );
+  const kinds = readyData(authClient.getResourceKinds.useGatedQuery({}));
   const kind = kinds?.kinds.find((k) => k.resourceType === resourceType);
   const typeLabel = kind?.label ?? "Resource";
   const names = data?.names ?? {};

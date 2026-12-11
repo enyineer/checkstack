@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
   LoadingSpinner,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { ExplanationItems } from "./ExplanationItems";
 import { EventCheckDialog } from "./EventCheckDialog";
@@ -34,12 +35,15 @@ export const RunExplanationCard: React.FC<{
   const [checkOpen, setCheckOpen] = React.useState(false);
   // A live run changes under us: keep the explanation fresh until it ends.
   const live = runStatus === "running" || runStatus === "waiting";
-  const query = client.explainRun.useQuery(
+  const query = client.explainRun.useGatedQuery(
     { automationId, runId },
     { gcTime: 0, refetchInterval: live ? 2000 : false },
   );
 
-  const explanation: RunExplanation | undefined = query.data;
+  const explanation: RunExplanation | undefined =
+    query.state === "ready" ? query.data : undefined;
+  // A caller who may not read the explanation gets no panel at all.
+  if (query.state === "denied") return null;
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b">
@@ -65,8 +69,14 @@ export const RunExplanationCard: React.FC<{
         </div>
       </CardHeader>
       <CardContent className="space-y-3 p-3">
-        {query.isLoading ? (
+        {query.state === "loading" ? (
           <LoadingSpinner />
+        ) : query.state === "error" ? (
+          <QueryErrorState
+            error={query.error}
+            resource="the explanation"
+            onRetry={() => void query.refetch()}
+          />
         ) : explanation ? (
           <>
             <p className="text-sm font-medium" data-testid="explanation-headline">

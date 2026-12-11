@@ -66,6 +66,57 @@ async function renderSection({ rules }: { rules: string[] }) {
   return view;
 }
 
+describe("StreamSourcesSection: no false all-clear", () => {
+  const READ = ruleId(telemetryAccess.read);
+
+  it("shows the error, not 'No sources', when the sources read fails", async () => {
+    const view = await renderPlugin({
+      ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+      as: userPersona({ rules: [READ] }),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+          listSources: async () => {
+            throw new Error("backend down");
+          },
+        }),
+      ],
+    });
+    expect(await view.findByText("Could not load sources")).toBeTruthy();
+    expect(view.queryByText(/^No sources/)).toBeNull();
+  });
+
+  it("words an empty ready result for what the caller can see", async () => {
+    const view = await renderPlugin({
+      ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+      as: userPersona({ rules: [READ] }),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+          listSources: async () => ({ sources: [] }),
+        }),
+      ],
+    });
+    expect(await view.findByText("No sources yet")).toBeTruthy();
+  });
+
+  it("renders nothing and calls nothing for a caller without the read rule", async () => {
+    const view = await renderPlugin({
+      ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+      as: userPersona({ rules: [] }),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+          listSources: async () => ({ sources: [source] }),
+        }),
+      ],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(view.calls).toEqual([]);
+    expect(view.container.textContent).toBe("");
+  });
+});
+
 describe("StreamSourcesSection: test and rotate controls", () => {
   it("shows neither test nor rotate to a reader", async () => {
     const { queryByText, queryByLabelText } = await renderSection({

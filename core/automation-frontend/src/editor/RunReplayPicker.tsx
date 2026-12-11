@@ -1,5 +1,5 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Select,
   SelectContent,
@@ -40,14 +40,13 @@ export const ExampleDataPicker: React.FC<{
   const { automationId, exampleChoice, setExampleChoice, exampleScope } =
     useAutomationRegistry();
 
-  const runsQuery = client.listRuns.useQuery(
+  // Picker options: without readable runs only "Latest" and "Schema" remain.
+  const runsQuery = client.listRuns.useGatedQuery(
     { automationId: automationId ?? "", limit: RECENT_RUNS },
     { enabled: Boolean(automationId) },
   );
-  const runs = React.useMemo(
-    () => runsQuery.data?.items ?? [],
-    [runsQuery.data],
-  );
+  const runsData = readyData(runsQuery);
+  const runs = React.useMemo(() => runsData?.items ?? [], [runsData]);
   const runOptions = React.useMemo(
     () =>
       buildRunOptions({ runs, choice: exampleChoice, result: exampleScope }),

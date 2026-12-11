@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { AlertCircle, Home, Info, LogIn } from "lucide-react";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   Card,
@@ -37,13 +37,16 @@ export const AuthErrorPage = () => {
   // The pending sign-in of this browser (link-flow cookie). Polled while it
   // waits, so a denial ("This wasn't me") replaces the waiting state.
   const authClient = usePluginClient(AuthApi);
-  const { data: pending, isLoading: pendingLoading } =
-    authClient.getPendingLinkByCode.useQuery(undefined, {
-      enabled: errorView.linkPending,
-      gcTime: 0,
-      refetchInterval: (query) =>
-        pendingLinkPollInterval({ pending: query.state.data }),
-    });
+  const pendingRead = authClient.getPendingLinkByCode.useGatedQuery(undefined, {
+    enabled: errorView.linkPending,
+    gcTime: 0,
+    refetchInterval: (query) =>
+      pendingLinkPollInterval({ pending: query.state.data }),
+  });
+  // No pending sign-in to offer (failed or not yet read) shows no link panel:
+  // the page still explains the error and offers "Try again".
+  const pending = readyData(pendingRead);
+  const pendingLoading = pendingRead.state === "loading";
   const { view, chrome } = linkWaitingPage({
     view: errorView,
     chrome: authErrorChrome({ view: errorView }),

@@ -5,6 +5,7 @@ import {
   Copy,
   GripVertical,
   Info,
+  Lock,
   Maximize2,
   MoreVertical,
   Pencil,
@@ -31,6 +32,7 @@ import type {
 import { useElementSize } from "../hooks/useElementSize";
 import { QueryChain, type QueryResultEntry } from "./QueryChain";
 import { PanelMessage } from "./option-fields";
+import { panelBodyState, panelHeaderState } from "../lib/panel-results";
 
 export const PANEL_DRAG_HANDLE = "dashboard-panel-drag-handle";
 
@@ -137,15 +139,34 @@ const PanelBody: React.FC<{
   timeRange,
   onTimeRangeChange,
 }) => {
-  const frames = useMemo(() => results.flatMap((r) => r.frames), [results]);
-  const loading = results.some((r) => r.isLoading) && frames.length === 0;
-  if (loading) {
+  const body = useMemo(() => panelBodyState({ results }), [results]);
+  if (body.kind === "loading") {
     return <Skeleton variant="chart" className="h-full w-full" />;
+  }
+  if (body.kind === "denied") {
+    return (
+      <PanelMessage
+        icon={<Lock className="h-6 w-6" />}
+        title="No access"
+        description="You do not have access to the data of this panel."
+      />
+    );
+  }
+  if (body.kind === "error") {
+    return (
+      <PanelMessage
+        icon={<AlertTriangle className="h-6 w-6" />}
+        title="Could not load this panel"
+        description={body.problems
+          .map((p) => `${p.refId}: ${p.message}`)
+          .join("\n")}
+      />
+    );
   }
   const { Component } = visualization;
   return (
     <Component
-      frames={frames}
+      frames={body.frames}
       options={panel.options}
       width={width}
       height={height}
@@ -234,8 +255,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
         context={context}
         enabled={seen || eager === true}
         render={(results) => {
-          const errors = results.filter((r) => r.error);
-          const fetching = results.some((r) => r.isLoading);
+          const { errors, denied, fetching } = panelHeaderState({ results });
           return (
             <>
               <div
@@ -262,11 +282,23 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                 {errors.length > 0 && (
                   <Tooltip
                     content={errors
-                      .map((e) => `${e.refId}: ${e.error}`)
+                      .map((e) => `${e.refId}: ${e.message}`)
                       .join("\n")}
                   >
                     <span className="text-destructive" aria-label="Query error">
                       <AlertTriangle className="h-3.5 w-3.5" />
+                    </span>
+                  </Tooltip>
+                )}
+                {denied.length > 0 && (
+                  <Tooltip
+                    content={`No access to the data of ${denied.join(", ")}`}
+                  >
+                    <span
+                      className="text-muted-foreground"
+                      aria-label="No access to a query"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
                     </span>
                   </Tooltip>
                 )}

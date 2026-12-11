@@ -2,8 +2,10 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { BookOpen, ShieldCheck } from "lucide-react";
 import {
+  cn,
   EmptyState,
   Input,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectGroup,
@@ -12,9 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
   SettingsPageLayout,
-  cn,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { GitOpsApi, gitopsRoutes } from "@checkstack/gitops-common";
 import { resolveRoute } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
@@ -56,7 +60,10 @@ export function KindRegistryPage() {
   const [search, setSearch] = useSearchParams();
   const [query, setQuery] = useState("");
 
-  const { data, isLoading, error } = client.listKinds.useGatedQuery({});
+  const kindsRead = client.listKinds.useGatedQuery({});
+  // Ready data only: the error / denied states are handled before the empty
+  // state below can render.
+  const data = readyData(kindsRead);
   const kinds = useMemo(() => data ?? [], [data]);
 
   const selection = useMemo(() => parseSelection({ search, kinds }), [search, kinds]);
@@ -79,15 +86,20 @@ export function KindRegistryPage() {
   const current = kinds.find((kind) => kind.kind === selection.kind);
 
   return (
-    <SettingsPageLayout title="Developer tools" loading={isLoading}>
-      {error && (
-        <EmptyState
-          title="Could not load the kind registry"
-          description={extractErrorMessage(error, "Unknown error")}
+    <SettingsPageLayout
+      title="Developer tools"
+      loading={kindsRead.state === "loading"}
+      allowed={kindsRead.state !== "denied"}
+    >
+      {kindsRead.state === "error" && (
+        <QueryErrorState
+          error={kindsRead.error}
+          resource="the kind registry"
+          onRetry={() => void kindsRead.refetch()}
         />
       )}
 
-      {!isLoading && !error && kinds.length === 0 && (
+      {kindsRead.state === "ready" && kinds.length === 0 && (
         <EmptyState
           title="No kinds are registered"
           description="Plugins register their kinds during startup."

@@ -11,6 +11,7 @@ import type {
   Gate,
   RouteDefinition,
   PluginMetadata,
+  ProcedureWithMeta,
   ResourceType,
 } from "@checkstack/common";
 import type { Signal } from "@checkstack/signal-common";
@@ -81,6 +82,28 @@ export interface Extension<
     default: React.ComponentType<SlotComponentProps<TSlot>>;
   }>;
   metadata?: SlotMetadata<TSlot>;
+  /**
+   * The contract procedures the contribution reads (its component and its
+   * metadata hooks, e.g. `[problemsContract.listProblems]`). Every host
+   * (`ExtensionSlot`, `useSlotExtensions`: Home sections, system tabs,
+   * dashboard widgets, ...) mounts the contribution only for a caller who may
+   * read all of them (`readsGate`, evaluated with `evaluateGate`), so a
+   * section never shows up for a caller who cannot read its content.
+   * `scripts/slot-reads.test.ts` fails when a contribution reads a procedure
+   * it does not declare here or in `optionalReads`.
+   */
+  reads?: readonly ProcedureWithMeta[];
+  /**
+   * Procedures the contribution also reads but can do without (it renders the
+   * rest when one is denied). Declared so the reads are visible, never gating.
+   */
+  optionalReads?: readonly ProcedureWithMeta[];
+}
+
+/** What a contribution declares it reads (see {@link Extension.reads}). */
+export interface ExtensionReads {
+  reads?: readonly ProcedureWithMeta[];
+  optionalReads?: readonly ProcedureWithMeta[];
 }
 
 /** A contribution is provided either eagerly (`component`) or lazily (`load`). */
@@ -103,8 +126,10 @@ type SlotExtensionImpl<TSlot extends SlotDefinition<unknown, unknown>> =
  */
 export type SlotExtensionInput<TSlot extends SlotDefinition<unknown, unknown>> =
   SlotMetadata<TSlot> extends undefined
-    ? { id: string; metadata?: undefined } & SlotExtensionImpl<TSlot>
-    : { id: string; metadata: SlotMetadata<TSlot> } & SlotExtensionImpl<TSlot>;
+    ? { id: string; metadata?: undefined } & ExtensionReads &
+        SlotExtensionImpl<TSlot>
+    : { id: string; metadata: SlotMetadata<TSlot> } & ExtensionReads &
+        SlotExtensionImpl<TSlot>;
 
 /**
  * Input shape for `defineMetadataExtension`: an extension that exists only for
@@ -113,7 +138,7 @@ export type SlotExtensionInput<TSlot extends SlotDefinition<unknown, unknown>> =
  * nothing is rendered.
  */
 export type MetadataExtensionInput<TSlot extends SlotDefinition<unknown, unknown>> =
-  { id: string; metadata: SlotMetadata<TSlot> };
+  { id: string; metadata: SlotMetadata<TSlot> } & ExtensionReads;
 
 /**
  * Helper to create a type-safe extension from a slot definition.
@@ -141,9 +166,8 @@ export function defineMetadataExtension<
 }
 
 /** Input of {@link defineHeadless}: a component that renders nothing visible. */
-export type HeadlessInput = { id: string } & SlotExtensionImpl<
-  typeof ShellHeadlessSlot
->;
+export type HeadlessInput = { id: string } & ExtensionReads &
+  SlotExtensionImpl<typeof ShellHeadlessSlot>;
 
 /**
  * A headless component mounted ONCE by the app shell (a synchronizer, a guard,
@@ -160,6 +184,7 @@ export function defineHeadless(input: HeadlessInput): Extension<typeof ShellHead
  * `priority` positions it on the stacked fallback dashboard.
  */
 export type DashboardWidgetInput = { id: string } & DashboardSectionMetadata &
+  ExtensionReads &
   SlotExtensionImpl<typeof DashboardSlot>;
 
 /**

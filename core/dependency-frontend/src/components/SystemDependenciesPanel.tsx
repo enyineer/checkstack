@@ -1,10 +1,6 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
-import {
-  usePluginClient,
-  useApi,
-  accessApiRef,
-} from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   CatalogApi,
@@ -26,6 +22,7 @@ import {
   CollapsibleDetailCard,
   DetailCard,
   LoadingSpinner,
+  QueryErrorState,
   StatusGlyph,
   Tooltip,
 } from "@checkstack/ui";
@@ -166,29 +163,22 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
   system,
 }) => {
   const systemId = system?.id ?? "";
-  const accessApi = useApi(accessApiRef);
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   const healthClient = usePluginClient(HealthCheckApi);
 
   // Gate: derived from the procedure this panel reads (same verdict the tab
   // badge uses), not from the unrelated map rule.
-  const {
-    data: depsData,
-    isLoading,
-    allowed: canReadDependencies,
-  } = depClient.listSystemDependencies.useGatedQuery(
+  const depsRead = depClient.listSystemDependencies.useGatedQuery(
     { systemId, direction: "both" },
     { enabled: Boolean(systemId) },
   );
-  const allowed = Boolean(systemId) && canReadDependencies;
-  const { allowed: canReadStatus } = accessApi.useProcedureAccess(
-    HealthCheckApi.contract.getBulkSystemHealthStatus,
-  );
+  const depsData = readyData(depsRead);
+  const allowed = Boolean(systemId) && depsRead.allowed;
 
-  const { data: systemsData } = catalogClient.listSystems.useQuery(
-    {},
-    { enabled: allowed },
+  // Neighbour names only: a missing list falls back to the short id.
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery({}, { enabled: allowed }),
   );
 
   const nameMap = useMemo(() => {
@@ -212,19 +202,35 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
     return { upstream: up, downstream: down, neighbourIds: ids };
   }, [depsData, systemId]);
 
-  const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
-    { systemIds: neighbourIds },
-    { enabled: allowed && canReadStatus && neighbourIds.length > 0 },
+  // Live dots only: without a ready status a neighbour shows "no data" (never
+  // "healthy").
+  const healthData = readyData(
+    healthClient.getBulkSystemHealthStatus.useGatedQuery(
+      { systemIds: neighbourIds },
+      { enabled: allowed && neighbourIds.length > 0 },
+    ),
   );
   const healthStatuses = healthData?.statuses ?? {};
 
-  if (!allowed) return null;
+  // A caller who may not read the edges sees no panel at all.
+  if (depsRead.state === "denied" || depsRead.state === "idle") return null;
 
-  if (isLoading) {
+  if (depsRead.state === "loading") {
     return (
       <DetailCard className="flex items-center justify-center px-3 py-2">
         <LoadingSpinner />
       </DetailCard>
+    );
+  }
+
+  // A failed read is not "no recorded dependencies".
+  if (depsRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={depsRead.error}
+        resource="dependencies"
+        onRetry={() => void depsRead.refetch()}
+      />
     );
   }
 

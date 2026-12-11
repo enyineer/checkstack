@@ -1,5 +1,9 @@
 import React from "react";
-import type { IaBadgeSlot, SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  type IaBadgeSlot,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import { NavBadge } from "@checkstack/ui";
 import { useIssueCount } from "../hooks/useIssueCount";
 
@@ -11,7 +15,9 @@ import { useIssueCount } from "../hooks/useIssueCount";
 export const HomeIssueBadge: React.FC<SlotContext<typeof IaBadgeSlot>> = ({
   mode,
 }) => {
-  const { data } = useIssueCount();
+  // An extra signal, not a verdict: with no answer (loading, failed,
+  // denied) it shows nothing rather than a guess.
+  const data = readyData(useIssueCount());
   if (!data || data.unacknowledged === 0) return null;
   const label = `${data.unacknowledged} ${
     data.unacknowledged === 1 ? "system needs" : "systems need"

@@ -2,6 +2,7 @@ import { resolveRoute } from "@checkstack/common";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { LinkedStreamsCard } from "@checkstack/catalog-frontend";
+import { QueryErrorState } from "@checkstack/ui";
 import { ScrollText } from "lucide-react";
 import { LogstreamApi, logstreamRoutes } from "@checkstack/logstream-common";
 
@@ -17,15 +18,28 @@ type SlotProps = SlotContext<typeof SystemTabSectionsSlot>;
  */
 export function LogsSystemCard({ system }: SlotProps) {
   const client = usePluginClient(LogstreamApi);
-  const { data } = client.listStreamsForSystem.useQuery({
+  const read = client.listStreamsForSystem.useGatedQuery({
     systemId: system.id,
   });
+
+  // A failed read says so (the card would otherwise self-hide as if nothing
+  // were linked); denied / loading render nothing.
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        resource="linked log streams"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  if (read.state !== "ready") return null;
 
   return (
     <LinkedStreamsCard
       title="Logs"
       icon={ScrollText}
-      streams={data?.streams ?? []}
+      streams={read.data.streams}
       buildHref={(streamId) =>
         resolveRoute(logstreamRoutes.routes.detail, { streamId })
       }

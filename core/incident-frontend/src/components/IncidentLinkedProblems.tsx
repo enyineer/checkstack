@@ -1,8 +1,6 @@
 import { Link } from "react-router";
 import { Unlink } from "lucide-react";
 import {
-  accessApiRef,
-  useApi,
   usePluginClient,
   useQueryClient,
 } from "@checkstack/frontend-api";
@@ -20,6 +18,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  QueryErrorState,
   StatusPill,
   formatRelativeTime,
 } from "@checkstack/ui";
@@ -32,16 +31,33 @@ import { IncidentApi } from "../api";
  * reader of the incident sees none. Renders nothing when there are none.
  */
 export function IncidentLinkedProblems({ incidentId }: { incidentId: string }) {
-  const accessApi = useApi(accessApiRef);
-  // Problems are never public: an anonymous reader does not even ask.
-  const { allowed: signedIn } = accessApi.useGateAccess({ signedIn: true });
+  // Problems are never public: the gated read never fires for an anonymous
+  // reader (denied renders nothing).
   const problemsClient = usePluginClient(ProblemsApi);
-  const { data } = problemsClient.listLinkedProblems.useQuery(
-    { linkTypeId: incidentProblemLink.linkTypeId, objectId: incidentId },
-    { enabled: signedIn },
-  );
-  const problems = data?.problems ?? [];
-  if (problems.length === 0) return null;
+  const read = problemsClient.listLinkedProblems.useGatedQuery({
+    linkTypeId: incidentProblemLink.linkTypeId,
+    objectId: incidentId,
+  });
+  if (read.state === "error") {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Linked problems</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QueryErrorState
+            error={read.error}
+            resource="linked problems"
+            onRetry={() => void read.refetch()}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+  // A secondary panel: absent when there is nothing linked, while loading, or
+  // for a caller who may not read problems.
+  if (read.state !== "ready" || read.data.problems.length === 0) return null;
+  const problems = read.data.problems;
 
   return (
     <Card>

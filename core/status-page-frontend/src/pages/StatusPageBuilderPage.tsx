@@ -48,6 +48,7 @@ import {
   Copy,
 } from "lucide-react";
 import {
+  readyData,
   usePluginClient,
   useSlotExtensions,
   useApi,
@@ -78,6 +79,7 @@ import {
 } from "@checkstack/auth-frontend";
 import { BlockRenderer, useStatusWidgetRenderers } from "../renderers";
 import { useStatusPageScopeOptions } from "../scope/useStatusPageScopeOptions";
+import { EMPTY_SCOPE_OPTIONS } from "../scope/scope-options.logic";
 import { useManageableScopeSystems } from "../scope/useManageableScopeSystems";
 import { selectedSystemIds } from "../scope/selected-systems.logic";
 import { WidgetConfigEditor } from "../components/WidgetConfigEditor";
@@ -350,14 +352,15 @@ const SubscribersSection: React.FC<{
 }> = ({ pageId, enabled, quota, verificationRequired }) => {
   const client = usePluginClient(StatusPageApi);
   const toast = useToast();
-  const { data } = client.listStatusPageSubscribers.useGatedQuery({
+  const subscribersRead = client.listStatusPageSubscribers.useGatedQuery({
     statusPageId: pageId,
   });
   const removeMutation = client.deleteStatusPageSubscriber.useMutation({
     toast: { ok: "Subscriber removed.", fail: "Couldn't remove the subscriber" },
   });
   const updateMutation = client.updateStatusPage.useMutation();
-  const subscribers = data?.subscribers ?? [];
+  const subscribers =
+    subscribersRead.state === "ready" ? subscribersRead.data.subscribers : [];
 
   // The rate-limit form's draft, seeded once per page (a background refetch
   // of the page never wipes an in-progress edit). Empty = platform default.
@@ -476,9 +479,25 @@ const SubscribersSection: React.FC<{
           />
         </div>
       )}
-      {enabled && subscribers.length === 0 && (
-        <p className="text-xs text-muted-foreground">No subscribers yet.</p>
+      {enabled && subscribersRead.state === "error" && (
+        <p className="text-xs text-muted-foreground">
+          Subscribers could not be loaded.{" "}
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto px-0 text-xs"
+            onClick={() => void subscribersRead.refetch()}
+          >
+            Retry
+          </Button>
+        </p>
       )}
+      {enabled &&
+        subscribersRead.state === "ready" &&
+        subscribers.length === 0 && (
+          <p className="text-xs text-muted-foreground">No subscribers yet.</p>
+        )}
       {enabled && subscribers.length > 0 && (
         <ul className="divide-y divide-border/60">
           {subscribers.map((s) => (
@@ -539,40 +558,33 @@ export const StatusPageBuilderPage: React.FC = () => {
       id,
     });
 
-  const {
-    data: page,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.getStatusPage.useQuery({ id }, { gcTime: 0 });
+  const pageRead = client.getStatusPage.useGatedQuery({ id }, { gcTime: 0 });
+  const page = readyData(pageRead);
   // The saved draft resolved with real data (refetched after each save: the
-  // update mutation invalidates this plugin's queries).
-  const { data: preview } = client.previewStatusPage.useQuery({ id });
+  // update mutation invalidates this plugin's queries). A preview that cannot
+  // be loaded shows the blocks as "save to preview" (a neutral fallback).
+  const preview = readyData(client.previewStatusPage.useGatedQuery({ id }));
   const resolvedById = useMemo(
     () => new Map((preview?.blocks ?? []).map((block) => [block.id, block])),
     [preview],
   );
-  const {
-    data: widgetTypesData,
-    isLoading: widgetTypesLoading,
-    allowed: widgetTypesAllowed,
-    accessLoading: widgetTypesAccessLoading,
-  } = client.listWidgetTypes.useGatedQuery({});
+  const widgetTypesRead = client.listWidgetTypes.useGatedQuery({});
   // Seed the draft only once the widget schemas are known (or cannot be
   // loaded), so their defaults are part of the baseline: a pristine page then
   // compares equal and shows no "unsaved changes" (UX critic M8).
-  const widgetTypesSettled =
-    !widgetTypesAccessLoading && (!widgetTypesAllowed || !widgetTypesLoading);
+  const widgetTypesSettled = widgetTypesRead.state !== "loading";
   // Systems / groups / environments come from whichever plugin contributes
-  // them (the catalog) through StatusPageScopeSourceSlot.
+  // them (the catalog) through StatusPageScopeSourceSlot. A failed load is
+  // named above the blocks; the pickers then offer only what is selected.
+  const scopeRead = useStatusPageScopeOptions();
   const {
     systems: allSystems,
     groups,
     environments,
     systemAccess,
-  } = useStatusPageScopeOptions();
+  } = readyData(scopeRead) ?? EMPTY_SCOPE_OPTIONS;
   const environmentSource = useLocalResourceSource({ items: environments });
+  const widgetTypesData = readyData(widgetTypesRead);
   const widgetTypes = useMemo(
     () => widgetTypesData?.widgetTypes ?? [],
     [widgetTypesData],
@@ -818,17 +830,29 @@ export const StatusPageBuilderPage: React.FC = () => {
     setAddType("");
   };
 
-  if (isLoading || !widgetTypesSettled) {
+  if (pageRead.state === "loading" || !widgetTypesSettled) {
     return (
       <div className="flex justify-center py-12">
         <LoadingSpinner />
       </div>
     );
   }
-  if (isError) {
+  if (pageRead.state === "error") {
     return (
       <PageLayout title="Status page">
-        <QueryErrorState error={error} onRetry={() => void refetch()} />
+        <QueryErrorState
+          error={pageRead.error}
+          onRetry={() => void pageRead.refetch()}
+        />
+      </PageLayout>
+    );
+  }
+  if (pageRead.state === "denied") {
+    return (
+      <PageLayout title="Status page">
+        <p className="text-sm text-muted-foreground">
+          You cannot open this status page.
+        </p>
       </PageLayout>
     );
   }
@@ -1138,6 +1162,20 @@ export const StatusPageBuilderPage: React.FC = () => {
               );
             })}
 
+            {widgetTypesRead.state === "error" && (
+              <QueryErrorState
+                error={widgetTypesRead.error}
+                onRetry={() => void widgetTypesRead.refetch()}
+                resource="block types"
+              />
+            )}
+            {scopeRead.state === "error" && (
+              <QueryErrorState
+                error={scopeRead.error}
+                onRetry={() => void scopeRead.refetch()}
+                resource="systems and groups to pick from"
+              />
+            )}
             <Card className="flex items-center gap-2 border-dashed p-3">
               <Select value={addType} onValueChange={setAddType}>
                 {/* A combobox derives its accessible name from aria-label, NOT

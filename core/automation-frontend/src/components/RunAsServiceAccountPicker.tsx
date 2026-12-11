@@ -13,6 +13,7 @@ import {
   SelectValue,
   EmptyState,
   Button,
+  QueryErrorState,
 } from "@checkstack/ui";
 
 /**
@@ -57,15 +58,18 @@ export interface RunAsServiceAccountPickerProps {
  *     required.
  *   - When no applications are bindable, an `EmptyState` points the user to
  *     the Applications admin and the docs instead of leaving them stuck.
+ *   - A FAILED read shows the error with a retry, never the "no service
+ *     accounts" empty state; a caller who may not list them sees a note.
  */
 export const RunAsServiceAccountPicker: React.FC<
   RunAsServiceAccountPickerProps
 > = ({ value, onValueChange, disabled, showError, onTouched }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data: applications = [], isLoading } =
-    authClient.getBindableApplications.useQuery({});
-
-  const hasNoApplications = !isLoading && applications.length === 0;
+  const read = authClient.getBindableApplications.useGatedQuery({});
+  const applications = read.state === "ready" ? read.data : [];
+  const isLoading = read.state === "loading";
+  const unavailable = read.state === "error" || read.state === "denied";
+  const hasNoApplications = read.state === "ready" && applications.length === 0;
 
   return (
     <div className="space-y-2">
@@ -77,7 +81,7 @@ export const RunAsServiceAccountPicker: React.FC<
           onOpenChange={(open) => {
             if (!open) onTouched?.();
           }}
-          disabled={disabled || hasNoApplications || isLoading}
+          disabled={disabled || hasNoApplications || isLoading || unavailable}
         >
           <SelectTrigger
             id="runAs"
@@ -105,14 +109,25 @@ export const RunAsServiceAccountPicker: React.FC<
             ))}
           </SelectContent>
         </Select>
-        {showError && !hasNoApplications && (
+        {showError && !hasNoApplications && !unavailable && (
           <p className="text-xs text-destructive">
             A service account is required.
           </p>
         )}
       </div>
 
-      {hasNoApplications ? (
+      {read.state === "error" ? (
+        <QueryErrorState
+          error={read.error}
+          resource="service accounts"
+          onRetry={() => void read.refetch()}
+        />
+      ) : read.state === "denied" ? (
+        <p className="text-xs text-muted-foreground">
+          You are not allowed to list service accounts, so you cannot choose
+          one here.
+        </p>
+      ) : hasNoApplications ? (
         <EmptyState
           icon={<KeyRound className="h-7 w-7" />}
           title="No service accounts available"

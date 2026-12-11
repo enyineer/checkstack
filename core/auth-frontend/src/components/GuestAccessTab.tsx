@@ -14,8 +14,9 @@ import {
   CopyableValue,
   Input,
   Label,
+  QueryErrorState,
 } from "@checkstack/ui";
-import { accessApiRef, useApi } from "@checkstack/frontend-api";
+import { accessApiRef, readyData, useApi } from "@checkstack/frontend-api";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
 import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
 import { useAccessRules } from "../hooks/useAccessRules";
@@ -54,7 +55,8 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
   const canUpdate = accessApi.useProcedureAccess(
     AuthApi.contract.updateCustomRole,
   );
-  const { data: catalog } = useCapabilityCatalog({ enabled: canReadRoles });
+  const catalogRead = useCapabilityCatalog({ enabled: canReadRoles });
+  const catalog = readyData(catalogRead);
   const { accessRules, loading: rulesLoading } = useAccessRules();
   const anonymous = roles.find((role) => role.kind === "anonymous");
   const flow = useRoleReviewFlow({ catalog });
@@ -104,6 +106,15 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
       <p className="text-muted-foreground">
         You don't have access to view guest access.
       </p>
+    );
+  }
+  if (catalogRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={catalogRead.error}
+        onRetry={() => void catalogRead.refetch()}
+        resource="guest access"
+      />
     );
   }
   if (!catalog || !anonymous || !state) {

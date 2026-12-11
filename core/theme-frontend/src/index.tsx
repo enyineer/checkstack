@@ -6,6 +6,7 @@ import {
 import {
   appearanceSettingsPage,
   pluginMetadata,
+  themeContract,
 } from "@checkstack/theme-common";
 import { ThemeSynchronizer } from "./components/ThemeSynchronizer";
 import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
@@ -39,6 +40,8 @@ export const themePlugin = createFrontendPlugin({
     ext.headless({
       id: "shell.synchronizer",
       component: ThemeSynchronizer,
+      // Signed-out visitors keep the locally stored theme.
+      optionalReads: [themeContract.getTheme],
     }),
     // UI preferences synchronizer - headless; applies the signed-in user's
     // server-stored density / reduce motion (one-time import of the old
@@ -46,6 +49,7 @@ export const themePlugin = createFrontendPlugin({
     ext.headless({
       id: "shell.ui-preferences.synchronizer",
       component: UiPreferencesSynchronizer,
+      optionalReads: [themeContract.getUiPreferences],
     }),
     // Signed-out visitors have no account menu or settings page, so they keep
     // a compact theme / reduce-motion control in the top bar. Both render

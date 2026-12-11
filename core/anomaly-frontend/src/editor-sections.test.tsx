@@ -131,6 +131,55 @@ describe("anomaly editor sections", () => {
     });
   });
 
+  it("a failed settings read shows the error, never an editable form of platform defaults", async () => {
+    const { registerPart } = partRecorder();
+    const view = await renderPlugin({
+      plugin,
+      extension: "anomaly.editor.anomaly-defaults",
+      extensionProps: {
+        configurationId: "cfg-1",
+        strategyId: "http",
+        readOnly: false,
+        registerPart,
+      },
+      apis: [
+        healthCheckApi,
+        mockApi(AnomalyApi, {
+          getAnomalyConfig: async () => {
+            throw new Error("backend down");
+          },
+        }),
+      ],
+    });
+    expect(await view.findByText("Could not load anomaly settings")).toBeTruthy();
+    expect(view.queryAllByRole("switch")).toHaveLength(0);
+  });
+
+  it("a failed exceptions read shows the error, never an editable form", async () => {
+    const { registerPart } = partRecorder();
+    const view = await renderPlugin({
+      plugin,
+      extension: "anomaly.editor.anomaly-exceptions",
+      extensionProps: {
+        configurationId: "cfg-1",
+        systemId: "sys-1",
+        readOnly: false,
+        registerPart,
+      },
+      apis: [
+        healthCheckApi,
+        mockApi(AnomalyApi, {
+          getAnomalyAssignmentConfig: async () => {
+            throw new Error("backend down");
+          },
+          getAnomalyConfig: async () => TEMPLATE,
+        }),
+      ],
+    });
+    expect(await view.findByText("Could not load anomaly exceptions")).toBeTruthy();
+    expect(view.queryAllByRole("switch")).toHaveLength(0);
+  });
+
   it("a failed write fails the part so the page can offer Retry", async () => {
     const { parts, registerPart } = partRecorder();
     const view = await renderPlugin({

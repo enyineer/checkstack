@@ -52,18 +52,22 @@ export function ViewTraceLink({ traceId }: { traceId: string }) {
   const client = usePluginClient(TracestreamApi);
   // Shared, long-cached gate: no readable/creatable trace stream => no match is
   // ever possible, so skip the per-trace lookup entirely.
-  const { data: pickerStreams } = client.listStreamsForPicker.useGatedQuery(
+  const pickerStreams = client.listStreamsForPicker.useGatedQuery(
     {},
     { staleTime: STREAM_PROBE_STALE_MS },
   );
-  const hasAnyStreams = (pickerStreams?.length ?? 0) > 0;
+  const hasAnyStreams =
+    pickerStreams.state === "ready" && pickerStreams.data.length > 0;
 
-  const { data } = client.findTraceById.useQuery(
+  const found = client.findTraceById.useGatedQuery(
     { traceId },
     { enabled: hasAnyStreams },
   );
 
-  const matches = data?.matches ?? [];
+  // An action, not a status: it renders only for a READY match. A failed,
+  // denied or pending lookup shows no button (and claims nothing).
+  if (found.state !== "ready") return null;
+  const matches = found.data.matches;
   if (matches.length === 0) return null;
 
   if (matches.length === 1) {

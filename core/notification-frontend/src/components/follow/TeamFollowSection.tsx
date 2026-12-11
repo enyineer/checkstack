@@ -1,5 +1,5 @@
 import { Checkbox } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, type FollowSubject } from "@checkstack/notification-common";
 import { followEverythingSetting } from "./followMenu.logic";
@@ -13,7 +13,8 @@ import { teamFollowRowState } from "./teamFollow.logic";
  */
 export function TeamFollowSection({ subject, label }: { subject: FollowSubject; label: string }) {
   const auth = usePluginClient(AuthApi);
-  const { data } = auth.getMyTeams.useQuery(undefined, { staleTime: 60_000 });
+  // An optional section: without a readable team list it is simply absent.
+  const data = readyData(auth.getMyTeams.useGatedQuery(undefined, { staleTime: 60_000 }));
   const teams = data?.managedTeams ?? [];
   if (teams.length === 0) return null;
   return (
@@ -46,10 +47,11 @@ function TeamFollowRow({
   label: string;
 }) {
   const client = usePluginClient(NotificationApi);
-  const { data, isLoading } = client.getTeamFollowStates.useQuery(
+  const read = client.getTeamFollowStates.useGatedQuery(
     { teamId, items: [subject] },
     { staleTime: 30_000 },
   );
+  const data = readyData(read);
   const setFollow = client.setTeamFollow.useMutation({
     toast: { fail: `Could not change what ${teamName} follows` },
   });
@@ -57,7 +59,9 @@ function TeamFollowRow({
     toast: { fail: `Could not change what ${teamName} follows` },
   });
   const row = teamFollowRowState(data?.[0]);
-  const pending = isLoading || setFollow.isPending || unfollow.isPending;
+  // Not ready (loading, failed, denied): the box is disabled, never shown as
+  // a confident "not followed".
+  const pending = read.state !== "ready" || setFollow.isPending || unfollow.isPending;
 
   const change = (on: boolean) => {
     const ref = { teamId, targetTypeId: subject.targetTypeId, resourceKey: subject.resourceKey };

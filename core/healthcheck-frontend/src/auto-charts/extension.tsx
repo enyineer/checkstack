@@ -6,6 +6,8 @@
  */
 
 import { createSlotExtension } from "@checkstack/frontend-api";
+import { AnomalyApi } from "@checkstack/anomaly-common";
+import { HealthCheckApi } from "../api";
 import {
   HealthCheckDiagramSlot,
   type HealthCheckDiagramSlotContext,
@@ -21,6 +23,13 @@ import { AutoChartGrid } from "./AutoChartGrid";
  */
 export const autoChartExtension = createSlotExtension(HealthCheckDiagramSlot, {
   id: "healthcheck.auto-charts",
+  // The grid needs the strategy and collector schemas; the baselines (the
+  // Expected band) and the configuration (assertion seeds) are overlays.
+  reads: [HealthCheckApi.contract.getStrategies, HealthCheckApi.contract.getCollectors],
+  optionalReads: [
+    AnomalyApi.contract.getAnomalyBaselines,
+    HealthCheckApi.contract.getConfigurations,
+  ],
   component: (context: HealthCheckDiagramSlotContext) => {
     return <AutoChartGrid context={context} />;
   },

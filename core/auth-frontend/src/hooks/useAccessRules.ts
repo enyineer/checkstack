@@ -11,7 +11,7 @@ export const useAccessRules = () => {
   // for authenticated users their own grants, for anonymous visitors the
   // configurable "anonymous" role's grants (the `accessRules` procedure is
   // public). Gating on these makes guest UI match what a guest may actually do.
-  const { data, isLoading } = authClient.getMyAccessRules.useQuery(
+  const { data, isLoading } = authClient.getMyAccessRules.useAccessFactQuery(
     {},
     {
       enabled: !sessionPending,

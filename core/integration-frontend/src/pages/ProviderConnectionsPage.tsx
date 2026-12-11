@@ -13,6 +13,8 @@ import {
   TestTube2,
 } from "lucide-react";
 import {
+  AccessDenied,
+  QueryErrorState,
   SettingsPageLayout,
   SettingsSection,
   StatusBadge,
@@ -47,7 +49,12 @@ import {
   formatDate,
 } from "@checkstack/ui";
 import { simpleTestEnvelope } from "@checkstack/common";
-import { usePluginClient, useBreadcrumbLabel } from "@checkstack/frontend-api";
+import {
+  mergeReads,
+  readyData,
+  usePluginClient,
+  useBreadcrumbLabel,
+} from "@checkstack/frontend-api";
 import {
   IntegrationApi,
   type ProviderConnectionRedacted,
@@ -85,18 +92,21 @@ export const ProviderConnectionsPage = () => {
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrorMap>({});
 
   // Queries using hooks
-  const { data: providers = [], isLoading: providersLoading } =
-    client.listProviders.useGatedQuery({});
-
-  const {
-    data: connections = [],
-    isLoading: connectionsLoading,
-  } = client.listConnections.useQuery(
+  const providersRead = client.listProviders.useGatedQuery({});
+  const connectionsRead = client.listConnections.useGatedQuery(
     { providerId: providerId ?? "" },
     { enabled: !!providerId },
   );
+  // The page renders from both reads: a failed or denied read shows an error
+  // or access state below, never "Provider not found" / "No connections".
+  const pageRead = mergeReads<unknown, null>({
+    reads: [providersRead, connectionsRead],
+    combine: () => null,
+  });
+  const providers = readyData(providersRead) ?? [];
+  const connections = readyData(connectionsRead) ?? [];
 
-  const loading = providersLoading || connectionsLoading;
+  const loading = pageRead.state === "loading";
   const provider = providers.find((p) => p.qualifiedId === providerId);
   // The breadcrumb names the provider (Integrations / Webex), not a generic
   // "Connections".
@@ -329,6 +339,25 @@ export const ProviderConnectionsPage = () => {
     return (
       <SettingsPageLayout title="Error">
         Missing provider ID
+      </SettingsPageLayout>
+    );
+  }
+
+  if (pageRead.state === "denied") {
+    return (
+      <SettingsPageLayout title="Connections">
+        <AccessDenied />
+      </SettingsPageLayout>
+    );
+  }
+  if (pageRead.state === "error") {
+    return (
+      <SettingsPageLayout title="Connections">
+        <QueryErrorState
+          error={pageRead.error}
+          resource="connections"
+          onRetry={() => void pageRead.refetch()}
+        />
       </SettingsPageLayout>
     );
   }

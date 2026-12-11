@@ -56,27 +56,29 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const { data, isLoading, error } = cacheClient.listEntries.useGatedQuery(
+  const entries = cacheClient.listEntries.useGatedQuery(
     { offset, limit: PAGE_SIZE, sortBy },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
 
-  if (error) {
+  if (entries.state === "denied" || entries.state === "idle") return null;
+  if (entries.state === "error") {
     return (
       <p className="text-sm text-destructive">Failed to load cache entries.</p>
     );
   }
-  if (isLoading) {
+  if (entries.state === "loading") {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
   }
-  if (data && !data.supported) {
+  const data = entries.data;
+  if (!data.supported) {
     return (
       <p className="text-sm text-muted-foreground">
         Listing not supported by this cache backend.
       </p>
     );
   }
-  if (!data || data.items.length === 0) {
+  if (data.items.length === 0) {
     return <p className="text-sm text-muted-foreground">No cache entries.</p>;
   }
 

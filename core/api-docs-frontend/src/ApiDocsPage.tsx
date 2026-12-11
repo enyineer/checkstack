@@ -8,8 +8,8 @@ import {
   CardHeader,
   CardTitle,
   CopyableValue,
-  ErrorState,
   Input,
+  QueryErrorState,
   MarkdownBlock,
   SegmentedControl,
   Select,
@@ -26,7 +26,7 @@ import {
   usePerformance,
   TableScroller,
 } from "@checkstack/ui";
-import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   ApiDocsApi,
   endpointAvailability,
@@ -125,7 +125,7 @@ function OpenEndpoint({
   availability: ReturnType<typeof endpointAvailability> | undefined;
 }) {
   const client = usePluginClient(ApiDocsApi);
-  const { data, isLoading, error } = client.getEndpoint.useGatedQuery({
+  const detail = client.getEndpoint.useGatedQuery({
     plugin: endpoint.plugin,
     procedure: endpoint.procedure,
   });
@@ -138,16 +138,22 @@ function OpenEndpoint({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-  if (isLoading) {
+  if (detail.state === "denied") return null;
+  if (detail.state === "loading" || detail.state === "idle") {
     return <p className="border-t border-border bg-card p-4 text-sm text-muted-foreground">Loading...</p>;
   }
-  if (error || !data) {
+  if (detail.state === "error") {
     return (
       <div className="border-t border-border bg-card p-4">
-        <ErrorState title="Could not load this endpoint" description={error?.message} />
+        <QueryErrorState
+          error={detail.error}
+          resource="this endpoint"
+          onRetry={() => void detail.refetch()}
+        />
       </div>
     );
   }
+  const data = detail.data;
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border bg-card px-4 pt-3">
@@ -293,7 +299,11 @@ export function ApiDocsPage() {
   const { caller } = useCallerAccess();
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
 
-  const endpoints = useMemo(() => endpointsQuery.data?.endpoints ?? [], [endpointsQuery.data]);
+  // Only ready data reaches the list; the error and denied states are handled
+  // before it renders (below), so an empty fallback never reads as "no endpoint".
+  const endpointsData = readyData(endpointsQuery);
+  const overview = readyData(overviewQuery);
+  const endpoints = useMemo(() => endpointsData?.endpoints ?? [], [endpointsData]);
   const availabilityOf = useMemo(
     () => (endpoint: EndpointSummary) =>
       caller
@@ -347,13 +357,23 @@ export function ApiDocsPage() {
       return next;
     });
 
-  const loading = overviewQuery.isLoading || endpointsQuery.isLoading;
-  const failure = overviewQuery.error ?? endpointsQuery.error;
+  const denied = overviewQuery.state === "denied" || endpointsQuery.state === "denied";
+  const failure =
+    overviewQuery.state === "error"
+      ? overviewQuery.error
+      : endpointsQuery.state === "error"
+        ? endpointsQuery.error
+        : undefined;
+  const loading = !denied && failure === undefined && (overview === undefined || endpointsData === undefined);
+  const retry = () => {
+    if (overviewQuery.state === "error") void overviewQuery.refetch();
+    if (endpointsQuery.state === "error") void endpointsQuery.refetch();
+  };
 
   return (
-    <SettingsPageLayout title="Developer tools" loading={loading}>
+    <SettingsPageLayout title="Developer tools" loading={loading} allowed={!denied}>
       {failure ? (
-        <ErrorState title="Could not load the API reference" description={failure.message} />
+        <QueryErrorState error={failure} resource="the API reference" onRetry={retry} />
       ) : (
         <div className="space-y-4">
           <Tabs
@@ -365,8 +385,8 @@ export function ApiDocsPage() {
             onTabChange={(id) => setView(id as View)}
           />
 
-          {view === "overview" && overviewQuery.data && (
-            <OverviewView overview={overviewQuery.data} onPickPlugin={pickPlugin} />
+          {view === "overview" && overview && (
+            <OverviewView overview={overview} onPickPlugin={pickPlugin} />
           )}
 
           {view === "endpoints" && (
@@ -397,7 +417,7 @@ export function ApiDocsPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={ALL_PLUGINS}>All plugins</SelectItem>
-                      {(overviewQuery.data?.plugins ?? []).map((plugin) => (
+                      {(overview?.plugins ?? []).map((plugin) => (
                         <SelectItem key={plugin.id} value={plugin.id}>
                           {plugin.title}
                         </SelectItem>

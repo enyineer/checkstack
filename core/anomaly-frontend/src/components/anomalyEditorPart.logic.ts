@@ -1,4 +1,5 @@
 import type { AnomalySettings, PartialAnomalySettings } from "@checkstack/anomaly-common";
+import type { ReadState } from "@checkstack/frontend-api";
 import type { SettingsCheck } from "./settingsValidation.logic";
 
 /** Form values of one system's "Anomaly exceptions" sheet section. */
@@ -9,11 +10,8 @@ export interface AnomalyExceptionsFormValues {
   fieldOverrides: NonNullable<PartialAnomalySettings["fieldOverrides"]>;
 }
 
-interface StoredSettingsQuery<T> {
-  isSuccess: boolean;
-  /** The stored versioned record, or `null` when nothing is stored. */
-  data: { data: T } | null | undefined;
-}
+/** A read of a stored versioned record (`null` when nothing is stored). */
+type StoredSettingsQuery<T> = ReadState<{ data: T } | null>;
 
 /**
  * The exceptions section's loaded state: defined once BOTH queries succeeded,
@@ -30,7 +28,7 @@ export function loadedExceptionSettings({
 }):
   | { assignment: PartialAnomalySettings | null; template: AnomalySettings | null }
   | undefined {
-  if (!assignment.isSuccess || !template.isSuccess) return undefined;
+  if (assignment.state !== "ready" || template.state !== "ready") return undefined;
   return {
     assignment: assignment.data?.data ?? null,
     template: template.data?.data ?? null,

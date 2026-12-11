@@ -52,11 +52,14 @@ export const DashboardRecentActivitySection: React.FC = () => {
   );
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
 
-  const { data: entitiesData } = catalogClient.getEntities.useQuery(
+  // Only decides whether the feed is worth showing (no systems: no feed). It
+  // renders no empty state, so a read that is not ready just hides the feed.
+  const entities = catalogClient.getEntities.useGatedQuery(
     {},
     { staleTime: 30_000 },
   );
-  const systemsCount = entitiesData?.systems.length ?? 0;
+  const systemsCount =
+    entities.state === "ready" ? entities.data.systems.length : 0;
 
   useSignal(
     HEALTH_CHECK_RUN_COMPLETED,

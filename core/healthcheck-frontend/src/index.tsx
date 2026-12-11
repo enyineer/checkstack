@@ -1,3 +1,5 @@
+import { systemBadgeDataReads } from "@checkstack/dashboard-frontend";
+import { resourceManagedByReads } from "@checkstack/auth-frontend";
 import {
   IaLandingStatSlot,
   NavItemDecoratorSlot,
@@ -10,7 +12,10 @@ import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssig
 import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHealthCheckDataFiller";
 import { SystemHealthBadge } from "./components/SystemHealthBadge";
 import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
-import { healthCheckAccess, healthCheckContract } from "@checkstack/healthcheck-common";
+import {
+  healthCheckAccess,
+  healthCheckContract,
+} from "@checkstack/healthcheck-common";
 import type { Gate } from "@checkstack/common";
 import { autoChartExtension } from "./auto-charts/extension";
 import { healthChecksIndexGate } from "./gates";
@@ -22,6 +27,7 @@ import { healthCheckSystemHubExtensions } from "./system-hub";
 import { healthCheckProblemEvidence } from "./problems/HealthCheckProblemEvidence";
 
 import {
+  CatalogApi,
   CatalogSystemActionsSlot,
   CatalogBrowseDataBoundarySlot,
   SystemStateBadgesSlot,
@@ -39,9 +45,7 @@ import {
   sqlResultGridViewer,
   tlsCertificateChainViewer,
 } from "@checkstack/healthcheck-common";
-import {
-  FIRST_STEPS_CHAPTER_ID,
-} from "@checkstack/tips-common";
+import { FIRST_STEPS_CHAPTER_ID } from "@checkstack/tips-common";
 import { useHasAssignedCheck } from "./first-steps-done";
 import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
@@ -77,8 +81,6 @@ export {
 export { useEditorPartRegistration } from "./components/editor/editor-parts";
 // Deep link into an editor section: `<edit route>#${sectionAnchor("more")}`.
 export { sectionAnchor } from "./components/editor/editor-sections.logic";
-
-
 
 // Export hooks for reusable data fetching
 export { useHealthCheckData } from "./hooks";
@@ -180,9 +182,9 @@ export default createFrontendPlugin({
   ],
   tour: {
     contribution: healthcheckTourContribution,
-        stepDone: {
-          [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck,
-        },
+    stepDone: {
+      [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck,
+    },
   },
   extensions: [
     // The problem page renders health-check problem evidence (then vs now).
@@ -190,6 +192,10 @@ export default createFrontendPlugin({
     ext.slot(IaLandingStatSlot, {
       id: "landing.failing-count",
       component: HealthCheckLandingStat,
+      reads: [
+        CatalogApi.contract.listSystems,
+        healthCheckContract.getBulkSystemHealthMatrix,
+      ],
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
     }),
     // Built-in custom result viewers (rank 0: a plugin may outrank them).
@@ -221,6 +227,7 @@ export default createFrontendPlugin({
     ext.slot(NavItemDecoratorSlot, {
       id: "nav-item.system-health",
       component: NavItemHealthDecorator,
+      reads: [healthCheckContract.getBulkSystemHealthStatus],
       metadata: { resourceType: catalogResourceTypes.system },
     }),
     // System dashboard data sources (dashboards plugin slot).
@@ -229,9 +236,14 @@ export default createFrontendPlugin({
     ext.slot(SystemStateBadgesSlot, {
       id: "system-health-badge",
       component: SystemHealthBadge,
+      reads: [healthCheckContract.getSystemHealthStatus],
     }),
     ext.slot(CatalogBrowseHealthSlot, {
       id: "catalog.browse-health",
+      // The bulk badge provider also reads incidents and maintenances for the
+      // rollup (overlays on the health badge).
+      reads: [healthCheckContract.getBulkSystemHealthStatus],
+      optionalReads: [...systemBadgeDataReads],
       // Lazy: only loads when the catalog browse/manage view mounts the slot.
       load: () =>
         import("./components/CatalogBrowseHealthFiller").then((m) => ({
@@ -243,6 +255,8 @@ export default createFrontendPlugin({
     ext.slot(CatalogSystemActionsSlot, {
       id: "catalog.system-actions",
       component: SystemHealthCheckAssignment,
+      // The count chip is an addition to the wayfinding link.
+      optionalReads: [healthCheckContract.getBulkAssignedHealthCheckCounts],
     }),
     // Bulk-fills the catalog browse/manage tree so the per-row health-check
     // action reads its gate + assigned-count from context once, instead of each
@@ -250,6 +264,8 @@ export default createFrontendPlugin({
     ext.slot(CatalogBrowseDataBoundarySlot, {
       id: "catalog.browse-healthcheck-data",
       component: CatalogBrowseHealthCheckDataFiller,
+      // A data boundary: without the counts the rows resolve them themselves.
+      optionalReads: [healthCheckContract.getBulkAssignedHealthCheckCounts],
     }),
     // Auto-generated charts based on schema metadata
     autoChartExtension,
@@ -259,6 +275,11 @@ export default createFrontendPlugin({
     ext.slot(HealthCheckConfigDetailsSlot, {
       id: "config-access-meta",
       component: HealthCheckConfigAccessMeta,
+      // The inherited-from systems are an addition to the managed-by line.
+      optionalReads: [
+        healthCheckContract.getConfigurationAssignments,
+        ...resourceManagedByReads,
+      ],
     }),
   ],
 });

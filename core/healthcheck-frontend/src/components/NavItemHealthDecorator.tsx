@@ -1,5 +1,5 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import type { NavItemDecoratorSlot } from "@checkstack/frontend-api";
 import { StatusGlyph } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
@@ -16,9 +16,12 @@ export const NavItemHealthDecorator: React.FC<
   SlotContext<typeof NavItemDecoratorSlot>
 > = ({ resourceId, siblingIds }) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const { data } = healthCheckClient.getBulkSystemHealthStatus.useQuery(
-    { systemIds: [...siblingIds] },
-    { enabled: siblingIds.length > 0, staleTime: 30_000 },
+  // `readyData`: a status glyph only; no glyph while unknown.
+  const data = readyData(
+    healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
+      { systemIds: [...siblingIds] },
+      { enabled: siblingIds.length > 0, staleTime: 30_000 },
+    ),
   );
   const model = navDecoratorModel({
     statuses: data?.statuses,

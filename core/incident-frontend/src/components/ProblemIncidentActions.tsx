@@ -132,8 +132,12 @@ function LinkIncidentDialog({
   const queryClient = useQueryClient();
   const [incidentId, setIncidentId] = useState("");
   // Open incidents the caller can read; already linked ones are not offered.
-  const { data, isLoading } = client.listIncidents.useQuery({ limit: 100 });
-  const candidates = (data?.items ?? []).filter((incident) => !linkedIncidentIds.has(incident.id));
+  const read = client.listIncidents.useGatedQuery({ limit: 100 });
+  const isLoading = read.state === "loading";
+  const candidates =
+    read.state === "ready"
+      ? read.data.items.filter((incident) => !linkedIncidentIds.has(incident.id))
+      : [];
   const link = client.linkProblems.useGatedMutation({
     gateInput: { incidentId },
     toast: { ok: "Problem linked to the incident", fail: "Failed to link the problem" },
@@ -163,9 +167,15 @@ function LinkIncidentDialog({
                 placeholder={
                   isLoading
                     ? "Loading incidents..."
-                    : candidates.length === 0
-                      ? "No open incidents to link"
-                      : "Choose an incident"
+                    : read.state === "error"
+                      ? "Incidents could not be loaded."
+                      : read.state === "ready"
+                        ? candidates.length === 0
+                          ? read.scope === "visible"
+                            ? "No open incidents you can see"
+                            : "No open incidents to link"
+                          : "Choose an incident"
+                        : "You cannot read incidents"
                 }
               />
             </SelectTrigger>
@@ -177,6 +187,18 @@ function LinkIncidentDialog({
               ))}
             </SelectContent>
           </Select>
+          {read.state === "error" && (
+            <p className="text-sm text-destructive">
+              Incidents could not be loaded.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => void read.refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          )}
           {chosen && !link.accessLoading && !link.allowed && (
             <p className="text-sm text-destructive">
               You cannot change this incident. Choose another one.

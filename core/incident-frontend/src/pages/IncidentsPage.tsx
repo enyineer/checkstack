@@ -7,6 +7,7 @@ import {
   useApi,
   useQueryClient,
   wrapInSuspense,
+  readyData,
 } from "@checkstack/frontend-api";
 import { IncidentApi } from "../api";
 import type { IncidentWithSystems } from "@checkstack/incident-common";
@@ -203,10 +204,16 @@ const IncidentsPageContent: React.FC = () => {
         ? { includeResolved: showResolved }
         : { status: statusFilter, includeResolved: showResolved },
   });
-  const { data: incidentsData, isLoading: incidentsLoading } = incidentsQuery;
+  // Rows for the selection / access hooks; the list itself renders through
+  // the QueryBoundary below (error and denied never reach the empty state).
+  const incidentsData = readyData(incidentsQuery);
+  const listScope = incidentsQuery.state === "ready" ? incidentsQuery.scope : "all";
 
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.listSystems.useQuery({});
+  // Only labels systems (falls back to the raw id), never an empty state.
+  // false-all-clear-safe: this read only turns system ids into names (a
+  // failed or denied read falls back to the raw id); no empty state on the
+  // page is computed from it.
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
 
   const incidents = useMemo(
     () =>
@@ -216,8 +223,7 @@ const IncidentsPageContent: React.FC = () => {
       }),
     [incidentsData, systemFilter],
   );
-  const systems = systemsData?.systems ?? [];
-  const loading = incidentsLoading || systemsLoading;
+  const systems = readyData(systemsRead)?.systems ?? [];
 
   // Per-resource action gates: the global rule OR a team grant on the incident.
   // Respond (operate) covers resolving; Manage covers edit and delete.
@@ -631,7 +637,7 @@ const IncidentsPageContent: React.FC = () => {
       )}
 
       <QueryBoundary
-        query={{ ...incidentsQuery, isLoading: loading }}
+        query={incidentsQuery}
         resource="incidents"
         loading={
           <div className="flex justify-center p-12">
@@ -719,11 +725,21 @@ const IncidentsPageContent: React.FC = () => {
                 filters.active || systemFilter ? undefined : (
                   <EmptyState
                     icon={<AlertTriangle className="size-10" />}
-                    title={showResolved ? "No incidents" : "No open incidents"}
+                    title={
+                      listScope === "visible"
+                        ? showResolved
+                          ? "No incidents you can see"
+                          : "No open incidents you can see"
+                        : showResolved
+                          ? "No incidents"
+                          : "No open incidents"
+                    }
                     description={
                       canCreate
                         ? "Incidents record real, user-visible problems. Checkstack does not open them from failed health checks, because not every failed check is an outage. Report one by hand when something is actually broken."
-                        : "Nothing is being reported right now."
+                        : listScope === "visible"
+                          ? "Nothing you can see is being reported right now."
+                          : "Nothing is being reported right now."
                     }
                     actions={
                       canCreate ? (

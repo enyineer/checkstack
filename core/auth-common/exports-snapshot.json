@@ -3,6 +3,7 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "ACCESS_FACT_PROCEDURES": "const",
       "ACCOUNT_NOT_LINKED_CODE": "const",
       "ADMIN_ROLE_ID": "const",
       "ANONYMOUS_ACCESS_RULES_CACHE_KEY": "const",

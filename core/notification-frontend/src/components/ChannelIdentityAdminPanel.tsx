@@ -9,6 +9,7 @@ import {
   Input,
   Label,
   LoadingSpinner,
+  QueryErrorState,
   Select,
   SelectContent,
   SelectItem,
@@ -19,7 +20,7 @@ import {
   useToast,
   toastSuccess,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import {
   CUSTOM_FIELD,
@@ -51,10 +52,11 @@ const TONE_CLASS = {
 export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }) {
   const client = usePluginClient(NotificationApi);
   const toast = useToast();
-  const { data: admin, isLoading } = client.getChannelIdentityAdmin.useGatedQuery(
+  const adminRead = client.getChannelIdentityAdmin.useGatedQuery(
     { strategyId },
     { gcTime: 0 },
   );
+  const admin = readyData(adminRead);
   const [draft, setDraft] = useState<DiscoveryDraft | undefined>();
   const [draftError, setDraftError] = useState<string | undefined>();
   const [confirmInvite, setConfirmInvite] = useState(false);
@@ -92,7 +94,20 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
     },
   });
 
-  if (isLoading || !admin) {
+  // A caller who may not administer the channel gets no admin block.
+  if (adminRead.state === "denied" || adminRead.state === "idle") return null;
+  if (adminRead.state === "error") {
+    return (
+      <Card className="bg-card p-4">
+        <QueryErrorState
+          error={adminRead.error}
+          resource="the identity settings"
+          onRetry={() => void adminRead.refetch()}
+        />
+      </Card>
+    );
+  }
+  if (!admin) {
     return (
       <Card className="bg-card p-4">
         <LoadingSpinner />

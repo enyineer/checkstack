@@ -1,5 +1,5 @@
 import React from "react";
-import { LinksEditor } from "@checkstack/ui";
+import { LinksEditor, LoadingSpinner, QueryBoundary } from "@checkstack/ui";
 import {
   usePluginClient,
   useApi,
@@ -34,8 +34,7 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   });
   const canManage = canAccess(systemId);
 
-  const { data: links = [] } =
-    catalogClient.listSystemLinks.useQuery({ systemId });
+  const linksRead = catalogClient.listSystemLinks.useGatedQuery({ systemId });
 
   const addMutation = catalogClient.addSystemLink.useMutation({
     toast: { fail: "Failed to add link" },
@@ -49,7 +48,19 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
     toast: { fail: "Failed to remove link" },
   });
 
+  // The editor's "no links" text renders only for a READY empty list; a
+  // failed read shows the error instead.
   return (
+    <QueryBoundary
+      query={linksRead}
+      resource="links"
+      loading={
+        <div className="flex justify-center py-4">
+          <LoadingSpinner />
+        </div>
+      }
+    >
+      {(links) => (
     <LinksEditor
       // Hosted by the "Manage links" dialog, whose title names the surface.
       hideTitle
@@ -71,5 +82,7 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
         await removeMutation.mutateAsync({ id: link.id, systemId });
       }}
     />
+      )}
+    </QueryBoundary>
   );
 };

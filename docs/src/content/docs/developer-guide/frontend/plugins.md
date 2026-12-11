@@ -268,18 +268,18 @@ See [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/), [Menti
 
 ## Talking to the backend
 
-`usePluginClient` turns your `Api` definition into typed TanStack Query hooks. Only the hook that matches the procedure's operation exists: `useQuery` on a query, `useMutation` on a mutation.
+`usePluginClient` turns your `Api` definition into typed TanStack Query hooks. Only the hooks that match the procedure's operation exist: `useGatedQuery` on a query, `useMutation` / `useGatedMutation` on a mutation. There is no plain `useQuery`: a read derives its access gate from the contract, never fires for a caller who may not call it, and returns a `GatedRead` whose `data` exists only in the `ready` state (see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
 
 ```tsx
 import { usePluginClient } from "@checkstack/frontend-api";
-import { PageLayout, useConfirm } from "@checkstack/ui";
+import { PageLayout, QueryBoundary, useConfirm } from "@checkstack/ui";
 import { MyfeatureApi } from "@checkstack/myfeature-common";
 
 export const MyfeatureListPage = () => {
   const client = usePluginClient(MyfeatureApi);
   const confirm = useConfirm();
 
-  const { data: items = [], isLoading, error } = client.listItems.useQuery({});
+  const items = client.listItems.useGatedQuery({});
 
   // Mutations invalidate this plugin's queries on success: no manual refetch.
   const deleteItem = client.deleteItem.useMutation({
@@ -296,20 +296,19 @@ export const MyfeatureListPage = () => {
     if (confirmed) deleteItem.mutate({ id: item.id });
   };
 
-  if (error) {
-    return (
-      <PageLayout title="My feature">
-        <p>{error.message}</p>
-      </PageLayout>
-    );
-  }
+  // Loading, denied, error (with Retry) and empty are one ladder; a failed
+  // read never renders as "No items yet".
   return (
-    <PageLayout title="My feature" loading={isLoading}>
-      {items.map((item) => (
-        <button key={item.id} onClick={() => void onDelete(item)}>
-          {item.name}
-        </button>
-      ))}
+    <PageLayout title="My feature">
+      <QueryBoundary query={items} resource="items" empty={{ description: "Create the first item." }}>
+        {(data) =>
+          data.map((item) => (
+            <button key={item.id} onClick={() => void onDelete(item)}>
+              {item.name}
+            </button>
+          ))
+        }
+      </QueryBoundary>
     </PageLayout>
   );
 };

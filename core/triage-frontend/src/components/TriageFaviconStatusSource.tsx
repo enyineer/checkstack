@@ -1,5 +1,9 @@
 import React, { useEffect } from "react";
-import type { AppStatusSlot, SlotContext } from "@checkstack/frontend-api";
+import {
+  readyData,
+  type AppStatusSlot,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import { useIssueCount } from "../hooks/useIssueCount";
 
 /** Source id this filler reports under. */
@@ -15,7 +19,9 @@ export const TRIAGE_FAVICON_SOURCE_ID = "triage";
 export const TriageFaviconStatusSource: React.FC<
   SlotContext<typeof AppStatusSlot>
 > = ({ reportStatus }) => {
-  const { data } = useIssueCount();
+  // An extra signal, not a verdict: with no answer (loading, failed,
+  // denied) it shows nothing rather than a guess.
+  const data = readyData(useIssueCount());
   const status = data ? (data.worstStatus ?? undefined) : undefined;
 
   useEffect(() => {
