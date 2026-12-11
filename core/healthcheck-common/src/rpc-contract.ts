@@ -25,6 +25,7 @@ import {
   AggregatedBucketSchema,
   RunStatsSchema,
   NotificationPolicySchema,
+  RecoverySecondsSchema,
 } from "./schemas";
 import {
   GetBulkSystemHeartbeatInputSchema,
@@ -598,6 +599,8 @@ export const healthCheckContract = {
           configurationName: z.string(),
           enabled: z.boolean(),
           stateThresholds: StateThresholdsSchema.optional(),
+          /** Recovery time in seconds; null = Automatic (about two runs, 2 to 30 minutes). */
+          recoverySeconds: RecoverySecondsSchema,
           /** IDs of satellites assigned to execute this health check */
           satelliteIds: z.array(z.string()).optional(),
           /**
@@ -702,6 +705,8 @@ export const healthCheckContract = {
           systemName: z.string(),
           enabled: z.boolean(),
           stateThresholds: StateThresholdsSchema.optional(),
+          /** Recovery time in seconds; null = Automatic (about two runs, 2 to 30 minutes). */
+          recoverySeconds: RecoverySecondsSchema,
           /** IDs of satellites assigned to execute this health check */
           satelliteIds: z.array(z.string()).optional(),
           /**

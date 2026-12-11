@@ -6,6 +6,7 @@ import {
   type HealthCheckJobPayload,
 } from "./queue-executor";
 import { createStubHealthCheckCache } from "./cache-test-stub";
+import { setHealthProblemHandle } from "./problem-reporter";
 import { SuspectLane } from "./suspect-lane";
 import type { SlowCheckRuntime } from "./slow-check-config";
 
@@ -91,39 +92,6 @@ const createMockCatalogClient = () => ({
   createView: mock(async () => ({})),
 });
 
-// Helper to create mock maintenance client for notification suppression checks
-const createMockMaintenanceClient = () => ({
-  hasActiveMaintenanceWithSuppression: mock(async () => ({
-    suppressed: false,
-  })),
-  // Other methods not used in queue-executor
-  listMaintenances: mock(async () => ({ maintenances: [] })),
-  getMaintenance: mock(async () => null),
-  getMaintenancesForSystem: mock(async () => []),
-  getBulkMaintenancesForSystems: mock(async () => ({ maintenances: {} })),
-  createMaintenance: mock(async () => ({})),
-  updateMaintenance: mock(async () => ({})),
-  addUpdate: mock(async () => ({})),
-  closeMaintenance: mock(async () => ({})),
-  deleteMaintenance: mock(async () => ({ success: true })),
-});
-
-// Helper to create mock incident client for notification suppression checks
-const createMockIncidentClient = () => ({
-  hasActiveIncidentWithSuppression: mock(async () => ({
-    suppressed: false,
-  })),
-  // Other methods not used in queue-executor
-  listIncidents: mock(async () => ({ incidents: [] })),
-  getIncident: mock(async () => null),
-  getIncidentsForSystem: mock(async () => []),
-  getBulkIncidentsForSystems: mock(async () => ({ incidents: {} })),
-  createIncident: mock(async () => ({})),
-  updateIncident: mock(async () => ({})),
-  addUpdate: mock(async () => ({})),
-  resolveIncident: mock(async () => ({})),
-  deleteIncident: mock(async () => ({ success: true })),
-});
 
 describe("Queue-Based Health Check Executor", () => {
   describe("scheduleHealthCheck", () => {
@@ -179,8 +147,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
 
       await setupHealthCheckWorker({
         db: mockDb as unknown as Parameters<
@@ -201,15 +167,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: { notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -234,8 +191,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       // Mock the database to return a paused configuration
@@ -308,15 +263,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: { notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -352,8 +298,8 @@ describe("Queue-Based Health Check Executor", () => {
         satelliteIds: string[];
         paused: boolean;
       }>;
-      /** Records every subscriber notification the run would deliver. */
-      onNotify?: (input: unknown) => void;
+      /** Records every problem report the run makes. */
+      onReport?: (input: unknown) => void;
     }) => {
       const mockDb = createMockDb();
       const mockLogger = createMockLogger();
@@ -410,6 +356,15 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
 
+      setHealthProblemHandle({
+        report: async (input) => {
+          opts.onReport?.(input);
+          return { problemId: null, href: null, state: null };
+        },
+        findActive: async () => null,
+        deleteForSubject: async () => 0,
+      });
+
       await setupHealthCheckWorker({
         db: mockDb as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -429,20 +384,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyFollowers: (input: unknown) => {
-            opts.onNotify?.(input);
-            return Promise.resolve({ notifiedCount: 0 });
-          },
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: createMockMaintenanceClient() as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: createMockIncidentClient() as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -591,16 +532,16 @@ describe("Queue-Based Health Check Executor", () => {
       );
     });
 
-    it("does NOT notify subscribers for the unobservable run", async () => {
+    it("does NOT report a problem for the unobservable run", async () => {
       // One offline satellite degrades EVERY check assigned to it in the same
       // tick, and healthy -> degraded is an escalation, so notifying per check
       // turns a single root cause into one alert per check. The satellite's own
       // connectivity subscription reports the cause once. The RUN is still
       // recorded - only the per-check alert is withheld.
-      const notified: unknown[] = [];
+      const reported: unknown[] = [];
       const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({
         getOnlineSatelliteIds: async () => [],
-        onNotify: (input) => notified.push(input),
+        onReport: (input) => reported.push(input),
       });
 
       await run(capturedHandler).catch(() => {});
@@ -608,7 +549,8 @@ describe("Queue-Based Health Check Executor", () => {
       expect(mockLogger.warn).toHaveBeenCalledWith(
         expect.stringContaining("no online satellite"),
       );
-      expect(notified).toHaveLength(0);
+      expect(reported).toHaveLength(0);
+      setHealthProblemHandle(undefined);
     });
   });
 
@@ -619,8 +561,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       // Catalog resolves the system name + free-form metadata.
@@ -720,17 +660,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -762,8 +691,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       // A strategy whose config migrates v1 -> v2 by STRIPPING a moved field
@@ -923,17 +850,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -1001,8 +917,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       (mockCatalogClient.getSystem as any) = mock(async () => ({
@@ -1122,17 +1036,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -1421,8 +1324,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
 
       (mockCatalogClient.getSystem as any) = mock(async () => ({
         id: "system-1",
@@ -1533,17 +1434,6 @@ describe("Queue-Based Health Check Executor", () => {
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -1626,8 +1516,6 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     const mockLogger = createMockLogger();
     const mockQueueManager = createMockQueueManager();
     const mockCatalogClient = createMockCatalogClient();
-    const mockMaintenanceClient = createMockMaintenanceClient();
-    const mockIncidentClient = createMockIncidentClient();
     const mockSignalService = createMockSignalService();
 
     (mockCatalogClient.getSystem as any) = mock(async () => ({
@@ -1742,17 +1630,6 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
       catalogClient: mockCatalogClient as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["catalogClient"],
-      notificationClient: {
-        notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-      } as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["notificationClient"],
-      maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["maintenanceClient"],
-      incidentClient: mockIncidentClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["incidentClient"],
       getEmitHook: () => undefined,
       cache: passthroughCache,
       slowCheckRuntime: null,
@@ -1845,8 +1722,6 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     const mockLogger = createMockLogger();
     const mockQueueManager = createMockQueueManager();
     const mockCatalogClient = createMockCatalogClient();
-    const mockMaintenanceClient = createMockMaintenanceClient();
-    const mockIncidentClient = createMockIncidentClient();
     const mockSignalService = createMockSignalService();
 
     (mockCatalogClient.getSystem as any) = mock(async () => ({ id: "system-1", name: "web-01" }));
@@ -1951,15 +1826,6 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       catalogClient: mockCatalogClient as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["catalogClient"],
-      notificationClient: {
-        notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-      } as unknown as Parameters<typeof setupHealthCheckWorker>[0]["notificationClient"],
-      maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["maintenanceClient"],
-      incidentClient: mockIncidentClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["incidentClient"],
       getEmitHook: () => undefined,
       cache: passthroughCache,
       slowCheckRuntime,

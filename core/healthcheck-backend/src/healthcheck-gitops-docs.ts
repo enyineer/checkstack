@@ -100,7 +100,7 @@ export const systemHealthchecksExtensionDocs: KindExtensionDocs = {
   summary: "Assign health checks to the system, with optional thresholds and satellites.",
   description: [
     "Each entry assigns one `Healthcheck` to the system, so the check starts running for it. The list is the desired set: checks that are no longer listed are unassigned. An empty or omitted list leaves the assignments untouched.",
-    "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or unhealthy (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `notificationPolicy` tunes notifications for this assignment only.",
+    "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or unhealthy (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must stay healthy before its problem closes (60 to 86400 seconds); omit it for Automatic, about two runs between 2 and 30 minutes. `notificationPolicy` tunes notifications for this assignment only.",
   ].join("\n\n"),
   example: `apiVersion: checkstack.io/v1alpha1
 kind: System
@@ -113,6 +113,7 @@ spec:
         name: payments-http
       degradedThreshold: 2
       unhealthyThreshold: 5
+      recoverySeconds: 600
       includeLocal: true
       notificationPolicy:
         suppressDeEscalations: true

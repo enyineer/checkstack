@@ -876,6 +876,7 @@ export const createHealthCheckRouter = (opts: {
         environmentIds: input.body.environmentIds,
         includeLocal: input.body.includeLocal,
         notificationPolicy: input.body.notificationPolicy,
+        recoverySeconds: input.body.recoverySeconds,
       });
       await logConfigChange({
         user,
@@ -913,6 +914,7 @@ export const createHealthCheckRouter = (opts: {
             environmentIds: input.environmentIds,
             includeLocal: input.includeLocal,
             notificationPolicy: input.notificationPolicy,
+            recoverySeconds: input.recoverySeconds,
           }),
       });
       await logConfigChange({

@@ -196,19 +196,6 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
         getSystem: mock(async () => ({ id: "system-1", name: "api-01" })),
         resolveSystemEnvironments: mock(async () => []),
       } as unknown as WorkerDeps["catalogClient"],
-      notificationClient: {
-        notifyFollowers: () => Promise.resolve({ notifiedCount: 0 }),
-      } as unknown as WorkerDeps["notificationClient"],
-      maintenanceClient: {
-        hasActiveMaintenanceWithSuppression: mock(async () => ({
-          suppressed: false,
-        })),
-      } as unknown as WorkerDeps["maintenanceClient"],
-      incidentClient: {
-        hasActiveIncidentWithSuppression: mock(async () => ({
-          suppressed: false,
-        })),
-      } as unknown as WorkerDeps["incidentClient"],
       getEmitHook: () => undefined,
       cache: createStubHealthCheckCache(),
       slowCheckRuntime: null,

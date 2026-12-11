@@ -54,6 +54,7 @@ import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
 import { parseHealthEntityId } from "./health-entity-id";
 import { stateThresholds } from "./state-thresholds-migrations";
+import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { Logger } from "@checkstack/backend-api";
 import {
@@ -590,6 +591,7 @@ export class HealthCheckService {
       : applyDelete());
     // The delete cascades the configuration's assignment rows.
     await notifyLinksChanged();
+    await deleteHealthCheckProblems({ match: { configurationId: id } });
   }
 
   /**
@@ -682,11 +684,17 @@ export class HealthCheckService {
     environmentIds?: string[] | null;
     includeLocal?: boolean;
     notificationPolicy?: NotificationPolicy;
+    /**
+     * Recovery time in seconds. `null` = Automatic; `undefined` = keep the
+     * stored value on update (Automatic on insert).
+     */
+    recoverySeconds?: number | null;
   }) {
     const {
       systemId,
       configurationId,
       enabled = true,
+      recoverySeconds,
       stateThresholds: stateThresholds_,
       satelliteIds,
       satelliteEnvironmentIds,
@@ -716,6 +724,7 @@ export class HealthCheckService {
         environmentIds: environmentIdsValue,
         includeLocal,
         notificationPolicy: notificationPolicy ?? undefined,
+        recoverySeconds: recoverySeconds ?? null,
       })
       .onConflictDoUpdate({
         target: [
@@ -730,6 +739,8 @@ export class HealthCheckService {
           environmentIds: environmentIdsValue,
           includeLocal,
           notificationPolicy: notificationPolicy ?? undefined,
+          // undefined = not provided: drizzle leaves the stored value.
+          recoverySeconds,
           updatedAt: new Date(),
         },
       });
@@ -764,11 +775,14 @@ export class HealthCheckService {
     environmentIds?: string[] | null;
     includeLocal?: boolean;
     notificationPolicy?: NotificationPolicy;
+    /** Recovery time in seconds; `null`/absent = Automatic. */
+    recoverySeconds?: number | null;
   }): Promise<HealthCheckConfiguration> {
     const {
       configuration,
       systemId,
       enabled = true,
+      recoverySeconds,
       stateThresholds: stateThresholds_,
       satelliteIds,
       satelliteEnvironmentIds,
@@ -833,6 +847,7 @@ export class HealthCheckService {
           environmentIds: environmentIdsValue,
           includeLocal,
           notificationPolicy: notificationPolicy ?? undefined,
+          recoverySeconds: recoverySeconds ?? null,
         });
 
         return config;
@@ -891,6 +906,8 @@ export class HealthCheckService {
         ),
       );
     await notifyLinksChanged();
+    // No run will clear this assignment's problems again.
+    await deleteHealthCheckProblems({ match: { systemId, configurationId } });
   }
 
   /**
@@ -1008,6 +1025,7 @@ export class HealthCheckService {
         environmentIds: systemHealthChecks.environmentIds,
         includeLocal: systemHealthChecks.includeLocal,
         notificationPolicy: systemHealthChecks.notificationPolicy,
+        recoverySeconds: systemHealthChecks.recoverySeconds,
       })
       .from(systemHealthChecks)
       .innerJoin(
@@ -1034,6 +1052,7 @@ export class HealthCheckService {
         environmentIds: row.environmentIds,
         includeLocal: row.includeLocal,
         notificationPolicy: row.notificationPolicy ?? undefined,
+        recoverySeconds: row.recoverySeconds,
       });
     }
     return results;
@@ -1056,6 +1075,7 @@ export class HealthCheckService {
         environmentIds: systemHealthChecks.environmentIds,
         includeLocal: systemHealthChecks.includeLocal,
         notificationPolicy: systemHealthChecks.notificationPolicy,
+        recoverySeconds: systemHealthChecks.recoverySeconds,
       })
       .from(systemHealthChecks)
       .where(eq(systemHealthChecks.configurationId, configurationId));
@@ -1078,6 +1098,7 @@ export class HealthCheckService {
         environmentIds: row.environmentIds,
         includeLocal: row.includeLocal,
         notificationPolicy: row.notificationPolicy ?? undefined,
+        recoverySeconds: row.recoverySeconds,
       });
     }
     return results;

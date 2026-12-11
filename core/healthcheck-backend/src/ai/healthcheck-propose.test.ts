@@ -359,7 +359,6 @@ describe("healthcheck.propose composite tool", () => {
   describe("per-assignment stateThresholds + notificationPolicy", () => {
     const customThresholds = {
       mode: "consecutive" as const,
-      healthy: { minSuccessCount: 2 },
       degraded: { minFailureCount: 3 },
       unhealthy: { minFailureCount: 4 },
     };
@@ -469,7 +468,6 @@ describe("healthcheck.propose composite tool", () => {
           assignToSystemId: "sys1",
           stateThresholds: {
             mode: "consecutive",
-            healthy: { minSuccessCount: 1 },
             degraded: { minFailureCount: 0 },
             unhealthy: { minFailureCount: 5 },
           },
@@ -518,6 +516,73 @@ describe("healthcheck.propose composite tool", () => {
       });
       await expect(run).rejects.toThrow(/config\.url: Required/);
       await expect(run).rejects.toThrow(/stateThresholds: /);
+    });
+  });
+
+  describe("per-assignment recoverySeconds", () => {
+    function okClient({ createAndAssign }: { createAndAssign?: ReturnType<typeof mock> } = {}) {
+      return fakeRpcClient({
+        getStrategies: mock(() => Promise.resolve([httpStrategy])),
+        getCollectors: mock(() => Promise.resolve([])),
+        createConfiguration: mock(),
+        createAndAssign,
+      });
+    }
+
+    test("dryRun shows a custom recovery time on the confirm card", async () => {
+      const tool = createHealthcheckProposeTool();
+      const preview = await tool.dryRun!({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: 600 },
+        principal,
+        rpcClient: okClient(),
+      });
+      expect(preview.summary).toContain("Recovery time: 10 minute(s)");
+      expect((preview.payload as { yaml: string }).yaml).toContain("recoverySeconds: 600");
+    });
+
+    test("dryRun shows Automatic when the recovery time is null", async () => {
+      const tool = createHealthcheckProposeTool();
+      const preview = await tool.dryRun!({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: null },
+        principal,
+        rpcClient: okClient(),
+      });
+      expect(preview.summary).toContain("Recovery time: Automatic");
+    });
+
+    test("execute passes the recovery time to the new assignment", async () => {
+      let captured: Record<string, unknown> = {};
+      const createAndAssign = mock((arg: Record<string, unknown>) => {
+        captured = arg;
+        return Promise.resolve({ id: "hc4" });
+      });
+      const tool = createHealthcheckProposeTool();
+      await tool.execute({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: 900 },
+        principal,
+        rpcClient: okClient({ createAndAssign }),
+      });
+      expect(captured.recoverySeconds).toBe(900);
+    });
+
+    test("dryRun rejects an out-of-range recovery time with a fix", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: 30 },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/recoverySeconds: .*Fix: .*60 \(1 minute\) to 86400/);
+    });
+
+    test("dryRun rejects a recovery time without assignToSystemId", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: { ...validInput, recoverySeconds: 600 },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/recoverySeconds: .*assignToSystemId is not set/);
     });
   });
 });

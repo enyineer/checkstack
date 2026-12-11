@@ -103,6 +103,13 @@ export const systemHealthChecks = pgTable(
     stateThresholds:
       jsonb("state_thresholds").$type<VersionedStateThresholds>(),
     /**
+     * Recovery time of this assignment's problems, in seconds: how long the
+     * check must stay healthy before its problem closes. NULL = Automatic
+     * (about two runs, between 2 and 30 minutes). Replaces the former
+     * `stateThresholds.healthy.minSuccessCount`, which never took effect.
+     */
+    recoverySeconds: integer("recovery_seconds"),
+    /**
      * Retention configuration for this health check assignment.
      * Null means use default retention settings.
      */
