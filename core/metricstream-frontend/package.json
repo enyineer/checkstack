@@ -46,6 +46,7 @@
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/react": "^19.0.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@checkstack/test-utils-frontend": "workspace:*"
   }
 }

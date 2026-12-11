@@ -213,7 +213,29 @@ defineProblemEvidenceRenderer(queueStuckProblem, ({ evidence }) => (
 ));
 ```
 
-Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
+Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Evidence is stored JSON, so add a new evidence field as `.optional()` and render it only when present; problems opened before the release keep their old evidence.
+
+Every kind needs a renderer, registered in the frontend plugin, and a test next to it (`problem-evidence.test.tsx` beside `problem-evidence.tsx`). `scripts/problem-evidence-renderers.test.ts` fails the build when a kind has no renderer, a renderer is not registered, or a renderer has no test that renders it. `renderProblemEvidence` from `@checkstack/test-utils-frontend` renders a renderer the way the problem page does (stored evidence parsed first, inside a router):
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { renderProblemEvidence } from "@checkstack/test-utils-frontend";
+import { queueStuckEvidence } from "./problem-evidence";
+
+it("renders the stored evidence", () => {
+  const { text, empty } = renderProblemEvidence({
+    renderer: queueStuckEvidence,
+    evidence: { depth: 1200, oldestJobAgeSec: 340 },
+  });
+  expect(empty).toBe(false);
+  expect(text).toContain("1200");
+});
+
+it("renders nothing for evidence that no longer matches the kind", () => {
+  expect(renderProblemEvidence({ renderer: queueStuckEvidence, evidence: {} }).empty).toBe(true);
+});
+``` Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
 
 ## Show problems in your pages
 

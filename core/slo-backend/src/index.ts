@@ -656,10 +656,13 @@ export default createBackendPlugin({
             const objective = await service.getObjective({ id: objectiveId });
             if (!objective) return;
             const status = await sharedEngine.computeStatus({ objective });
-            return status.errorBudgetRemainingPercent;
+            return {
+              budgetRemainingPercent: status.errorBudgetRemainingPercent,
+              availability: status.currentAvailability,
+            };
           },
           serialize: serializeSloEntity,
-          onPublished: async ({ objectiveId, budgetRemainingPercent, evaluatedAt }) => {
+          onPublished: async ({ objectiveId, budgetRemainingPercent, availability, evaluatedAt }) => {
             const objective = await service.getObjective({ id: objectiveId });
             if (!objective) return;
             const system = await catalogClient.getSystem({ systemId: objective.systemId });
@@ -668,6 +671,7 @@ export default createBackendPlugin({
                 objective,
                 systemName: system?.name ?? objective.systemId,
                 budgetRemainingPercent,
+                availability,
                 evaluatedAt,
               }),
             );

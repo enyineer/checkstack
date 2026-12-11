@@ -3,13 +3,24 @@ import { EvidenceFacts } from "@checkstack/problems-frontend";
 import { sloBreachProblem } from "@checkstack/slo-common";
 import { formatDateTime } from "@checkstack/ui";
 
-/** "SLO breached" evidence: the objective and how much error budget is left. */
+/** A percentage with at most 3 decimals ("99.823%"). */
+function percent(value: number): string {
+  return `${Number(value.toFixed(3))}%`;
+}
+
+/**
+ * "SLO breached" evidence: the objective, the availability it measured and
+ * how much error budget is left.
+ */
 export const sloBreachEvidence = defineProblemEvidenceRenderer(
   sloBreachProblem,
   ({ evidence }) => (
     <EvidenceFacts
       facts={[
         { label: "System", value: evidence.systemName },
+        ...(evidence.availability === undefined
+          ? []
+          : [{ label: "Availability", value: percent(evidence.availability) }]),
         { label: "Target", value: `${evidence.target}%` },
         { label: "Window", value: `${evidence.windowDays} days` },
         {

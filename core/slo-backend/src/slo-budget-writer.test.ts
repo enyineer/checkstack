@@ -11,6 +11,11 @@ import {
   type SloEntityState,
 } from "./slo-entity";
 
+/** A live evaluation with a fixed availability (only the budget matters here). */
+function live(budgetRemainingPercent: number) {
+  return { budgetRemainingPercent, availability: 99.5 };
+}
+
 /** An in-memory slice of SloService: objective, streak, published budget. */
 function fakeService(initialBudget?: number) {
   const published = new Map<
@@ -113,7 +118,7 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => 10,
+      computeLiveBudget: async () => live(10),
       serialize: noLock,
     });
     await writer.write({ objectiveId: "obj-1", write });
@@ -127,7 +132,7 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => 70,
+      computeLiveBudget: async () => live(70),
       serialize: noLock,
     });
     await writer.publish({ objectiveId: "obj-1" });
@@ -141,7 +146,7 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => 10,
+      computeLiveBudget: async () => live(10),
       serialize: mutexSerializer(),
     });
     await Promise.all([
@@ -157,7 +162,7 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => 10,
+      computeLiveBudget: async () => live(10),
       serialize: noLock,
     });
     await Promise.all([
@@ -176,7 +181,7 @@ describe("createSloBudgetWriter", () => {
       service,
       computeLiveBudget: async () => {
         events.push("compute");
-        return 10;
+        return live(10);
       },
       serialize: async ({ fn }) => {
         events.push("lock");
@@ -198,7 +203,7 @@ describe("createSloBudgetWriter", () => {
           },
         }) as unknown as EntityHandle<SloEntityState>,
       service,
-      computeLiveBudget: async () => 10,
+      computeLiveBudget: async () => live(10),
       serialize: noLock,
       onError,
     });
@@ -221,7 +226,7 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => undefined,
       service,
-      computeLiveBudget: async () => 10,
+      computeLiveBudget: async () => live(10),
       serialize: noLock,
     });
     await writer.write({ objectiveId: "obj-1", write });
@@ -239,13 +244,19 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => budgets.shift(),
+      computeLiveBudget: async () => {
+        const next = budgets.shift();
+        return next === undefined ? undefined : live(next);
+      },
       serialize: noLock,
       onPublished,
     });
     await writer.publish({ objectiveId: "obj-1" });
     await writer.publish({ objectiveId: "obj-1" });
     expect(onPublished.mock.calls.map((c) => c[0].budgetRemainingPercent)).toEqual([5, -3]);
+    expect(onPublished.mock.calls.map((c) => (c[0] as { availability?: number }).availability)).toEqual([
+      99.5, 99.5,
+    ]);
   });
 
   it("a failing onPublished is routed to onError, never thrown", async () => {
@@ -255,7 +266,7 @@ describe("createSloBudgetWriter", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => 10,
+      computeLiveBudget: async () => live(10),
       serialize: noLock,
       onPublished: async () => {
         throw new Error("problems down");
@@ -291,7 +302,7 @@ describe("reevaluateOpenDowntimeBudgets", () => {
     const writer = createSloBudgetWriter({
       getHandle: () => handle,
       service,
-      computeLiveBudget: async () => liveBudget,
+      computeLiveBudget: async () => live(liveBudget),
       serialize: noLock,
     });
     // The outage keeps consuming budget; no downtime write happens.
