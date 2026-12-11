@@ -103,7 +103,9 @@ describe("createCreatorIssueReader", () => {
     expect(
       await verdictOf({
         teamGrants: [],
-        who: creator({ accessRules: ["incident.incident.read"] }),
+        who: creator({
+          accessRules: ["triage.issues.read", "incident.incident.read"],
+        }),
       }),
     ).toBe("down");
   });

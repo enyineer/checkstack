@@ -170,6 +170,18 @@ export const TriageGroupSchema = z.object({
 });
 export type TriageGroup = z.infer<typeof TriageGroupSchema>;
 
+/**
+ * Per listed system, its issue verdict (the group's worst status; `null` =
+ * only neutral issues), keyed by system id. It is also the key the access
+ * middleware authorizes on (`parentRecord` on `catalog.system`): a system the
+ * caller may not read is stripped, and a caller holding neither the issues
+ * rule nor a team grant on any system is refused.
+ */
+export const SystemStatusesSchema = z.record(
+  z.string(),
+  statusKindSchema.nullable(),
+);
+
 export const GetIssuesInputSchema = z.object({
   /** Default: `teams` when the caller has teams with systems, else `all`. Ignored when systems are given. */
   scope: TriageScopeSchema.optional(),
@@ -242,6 +254,8 @@ export const GetIssuesOutputSchema = z.object({
    */
   sourceLabels: z.record(z.string(), z.string()).optional(),
   generatedAt: z.string(),
+  /** Each listed group's verdict, keyed by system id (see `SystemStatusesSchema`). */
+  systemStatuses: SystemStatusesSchema,
 });
 export type GetIssuesOutput = z.infer<typeof GetIssuesOutputSchema>;
 
@@ -256,6 +270,8 @@ export const GetIssueCountOutputSchema = z.object({
   /** Worst status of the visible groups (favicon), `null` when all clear. */
   worstStatus: statusKindSchema.nullable(),
   scope: TriageScopeSchema,
+  /** The verdict of each visible (not snoozed) group, keyed by system id. */
+  systemStatuses: SystemStatusesSchema,
 });
 export type GetIssueCountOutput = z.infer<typeof GetIssueCountOutputSchema>;
 

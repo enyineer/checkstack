@@ -12,7 +12,7 @@ import { useAccessRules } from "@checkstack/auth-frontend";
 import { HomeOpenProblems } from "../components/HomeOpenProblems";
 import {
   TriageApi,
-  triageAccess,
+  triageContract,
   type GetIssuesOutput,
   type TriageScope,
   type TriageSummaryContext,
@@ -121,9 +121,7 @@ export const HomeTriagePage: React.FC = () => {
  */
 const HomeTriageQueue: React.FC = () => {
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    triageAccess.issues,
-  );
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(triageContract.getIssues);
   const { accessRules } = useAccessRules();
   const globalScope = useGlobalScope();
   const { requested, isLoading: scopeLoading, setScope } = useHomeScope();
@@ -184,6 +182,11 @@ const HomeTriageQueue: React.FC = () => {
   const healthy = data
     ? healthyText({ count: data.healthy.count, scope: data.scope })
     : null;
+
+  // Same gate as `triage.getIssues`: the issues rule, or a team grant on a
+  // system. A caller with neither gets no section at all (Home then shows
+  // `HomeOpenProblemsSection` instead), never an access-denied panel.
+  if (!accessLoading && !allowed) return null;
 
   return (
     <PageLayout

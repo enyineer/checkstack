@@ -54,6 +54,7 @@
       "SystemSignal": "interface",
       "SystemSignalTone": "type",
       "SystemSignalsMap": "type",
+      "SystemStatusesSchema": "const",
       "TRIAGE_ACKNOWLEDGE_ACTION_ID": "const",
       "TRIAGE_ISSUES_CHANGED": "const",
       "TRIAGE_SYSTEM_RESOURCE_TYPE": "const",

@@ -69,6 +69,7 @@ const output: GetIssuesOutput = {
   inaccessibleSources: [],
   failedSources: [],
   generatedAt: "2026-12-07T10:06:00.000Z",
+  systemStatuses: { "sys-1": "down" },
 };
 
 describe("triage schemas", () => {

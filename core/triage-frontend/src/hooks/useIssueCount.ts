@@ -1,5 +1,5 @@
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { TriageApi, triageAccess } from "@checkstack/triage-common";
+import { TriageApi, triageContract } from "@checkstack/triage-common";
 import { useHomePreferences } from "./useHomePreferences";
 
 /**
@@ -12,7 +12,7 @@ import { useHomePreferences } from "./useHomePreferences";
  */
 export function useIssueCount() {
   const accessApi = useApi(accessApiRef);
-  const { allowed } = accessApi.useAccess(triageAccess.issues);
+  const { allowed } = accessApi.useProcedureAccess(triageContract.getIssueCount);
   const { preferences, isLoading } = useHomePreferences();
   const client = usePluginClient(TriageApi);
   return client.getIssueCount.useQuery(

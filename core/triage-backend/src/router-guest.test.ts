@@ -25,6 +25,7 @@ const emptyIssues: GetIssuesOutput = {
   failedSources: [],
   sourceLabels: {},
   generatedAt: "2026-12-09T00:00:00.000Z",
+  systemStatuses: {},
 };
 
 function build({ anonymousRules }: { anonymousRules: string[] }) {
@@ -36,6 +37,7 @@ function build({ anonymousRules }: { anonymousRules: string[] }) {
     total: 0,
     worstStatus: null,
     scope: "all" as const,
+    systemStatuses: {},
   }));
   const getMyTasks = mock(async () => ({
     tasks: [],

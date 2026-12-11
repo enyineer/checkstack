@@ -143,7 +143,7 @@ The `triage` platform plugin owns the per-system issue state, so `catalog.getSys
 The merge rule (`applyStatusSource`, pure and tested):
 
 - A triage group with a status wins: the contributors' status slices are dropped, but their per-environment statuses are kept (triage does not carry them) and `since` falls back to the earliest contributor slice with the same status.
-- No group, a group whose issues are all neutral, a denied read (the caller lacks `triage.issues`), a failed read or a timeout leave the contributors in charge. The `triage` source is then NOT listed in `coverage`, because it is an optional enhancer: a system with no data must not turn "up" just because triage lists no issue for it.
+- No group, a group whose issues are all neutral, a denied read (the caller holds neither `triage.issues` nor a team grant on a system), a failed read or a timeout leave the contributors in charge. The `triage` source is then NOT listed in `coverage`, because it is an optional enhancer: a system with no data must not turn "up" just because triage lists no issue for it.
 
 ```ts
 export interface SituationStatusSource {

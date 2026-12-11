@@ -5,7 +5,8 @@ import {
   type RpcContext,
   implementContract,
 } from "@checkstack/backend-api";
-import { triageContract } from "@checkstack/triage-common";
+import { isRuleGranted } from "@checkstack/common";
+import { triageAccess, triageContract } from "@checkstack/triage-common";
 import {
   resolveClientIp,
   trustedProxyHopsFromEnv,
@@ -38,9 +39,16 @@ function principalOf(context: RpcContext): AuthUser {
  */
 async function issuePrincipalOf(context: RpcContext): Promise<AuthUser> {
   if (context.user) return context.user;
-  return createGuestPrincipal({
-    accessRules: await context.auth.getAnonymousAccessRules(),
-  });
+  const accessRules = await context.auth.getAnonymousAccessRules();
+  // The contract's `parentRecord` mode admits anonymous callers to the
+  // handler (team grants cannot apply to them), so the issues rule itself is
+  // checked here: the Anonymous role must hold it.
+  if (!isRuleGranted({ granted: accessRules, rule: triageAccess.issues.qualifiedId })) {
+    throw new ORPCError("FORBIDDEN", {
+      message: "Anonymous access not permitted for this resource",
+    });
+  }
+  return createGuestPrincipal({ accessRules });
 }
 
 function realUserOf(context: RpcContext): RealUser {

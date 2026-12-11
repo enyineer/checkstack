@@ -131,6 +131,21 @@ The catalog contributes the `teams` scope (systems the principal's teams own or 
 
 `getIssues`, `getIssueCount` and `getMyTasks` intersect every result with the systems the caller can read, and a system name is returned only for a readable system. The catalog directory failing closes the view (nothing is shown) rather than opening it. `healthy.count` is the number of readable systems in scope with no problem in ANY source, including sources the caller cannot read; it is `null` when a source failed or a hidden problem cannot be attributed to a system. `getIssues` and `getMyTasks` also return `sourceLabels`, a source id to title map, so the UI can name a source the caller may not read.
 
+## Team members without the issues rule
+
+`getIssues` and `getIssueCount` declare `instanceAccess: { by: "parentRecord", type: catalog.system, action: "read", key: "systemStatuses" }`. The issues rule (`triage.issues.read`) is held globally, OR a user or application satisfies it through a team grant on a system. Such a caller is admitted and sees issues only for the systems its team grants let it read; a caller with neither the rule nor a team grant on any system is refused. Two halves enforce the same rule:
+
+- The middleware strips every `systemStatuses` key (system id to issue verdict) whose system the caller may not read this way, and returns 403 to a caller with no team grant on any system.
+- The handler narrows the groups, counts and healthy total the same way (`issueScopeSystemIds` in `issue-scope.ts`, pinned per caller kind by `issue-scope.test.ts` and `router-access.test.ts`). A caller that reads a system only through a global catalog rule, without the issues rule, does not see that system's issues.
+
+Every per-source gate below still applies on top. The frontend gates every issue read with `useProcedureAccess(triageContract.getIssues)` (a `recordScoped` gate), never `useAccess(triageAccess.issues)`, so Home's "Needs attention", the system page header, the Systems list and the Home badge work for a team member with no global rules. `scripts/team-scoped-read-gates.test.ts` fails when a frontend gates a `parentRecord` read on its own rule held globally. `getMyTasks` and `getWall` stay on the global rule: snoozing and follow-ups are personal triage state, so a team member without the rule gets the queue without the task strip.
+
+```ts
+// A team member with a viewer grant on system s1 and no global rules:
+const out = await triageClient.getIssues({});
+// out.groups and out.systemStatuses list s1 only.
+```
+
 ## Guests
 
 `getIssues` and `getIssueCount` are `public` procedures. An anonymous visitor passes when the Anonymous role holds `triage.issues.read` (capability "View issues", public-safe), and is served the guest view: the handler builds a guest principal from the Anonymous role's rules (`createGuestPrincipal`), so the normal gate applies with no team grants. Concretely:

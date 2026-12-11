@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useAccessRules } from "@checkstack/auth-frontend";
-import { TriageApi, triageAccess } from "@checkstack/triage-common";
+import { TriageApi, triageContract } from "@checkstack/triage-common";
 import {
   useCatalogEntryActions,
   catalogManageHref,
@@ -68,7 +68,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
   // edit entry points too, not only holders of the global manage rule.
   const { showCreate } = useCatalogEntryActions();
   const { allowed: canViewIssues, loading: issuesAccessLoading } =
-    accessApi.useAccess(triageAccess.issues);
+    accessApi.useProcedureAccess(triageContract.getIssues);
 
   const [activeTone, setActiveTone] = useState<SystemSignalTone | null>(null);
 
