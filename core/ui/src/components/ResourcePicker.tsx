@@ -9,6 +9,8 @@ import {
   appendPage,
   nextValue,
   removeValue,
+  resolveLocalResources,
+  searchLocalResources,
   selectedIds,
   selectedLabel,
   type PickableResource,
@@ -16,6 +18,11 @@ import {
   type SelectedResource,
 } from "./ResourcePicker.logic";
 
+export {
+  LOCAL_RESOURCE_PAGE_SIZE,
+  resolveLocalResources,
+  searchLocalResources,
+} from "./ResourcePicker.logic";
 export type {
   PickableResource,
   ResourcePage,
@@ -50,6 +57,26 @@ export interface ResourcePickerProps {
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * The `search` / `resolveSelected` pair of a `ResourcePicker` over a short
+ * list the caller already holds (see {@link searchLocalResources}). Stable
+ * while `items` keeps its identity, so memoize the list.
+ */
+export function useLocalResourceSource({
+  items,
+}: {
+  items: readonly PickableResource[];
+}): Pick<ResourcePickerProps, "search" | "resolveSelected"> {
+  return React.useMemo(
+    () => ({
+      search: async ({ query, offset }: { query: string; offset: number }) =>
+        searchLocalResources({ items, query, offset }),
+      resolveSelected: async (ids: string[]) => resolveLocalResources({ items, ids }),
+    }),
+    [items],
+  );
+}
 
 /**
  * Searchable single or multiple select over server-side resources (systems,

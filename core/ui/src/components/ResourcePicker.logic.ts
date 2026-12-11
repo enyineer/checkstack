@@ -77,3 +77,56 @@ export function removeValue({
 export function selectedLabel(selected: SelectedResource): string {
   return selected.name ?? selected.id;
 }
+
+/** Page size of {@link searchLocalResources}. */
+export const LOCAL_RESOURCE_PAGE_SIZE = 50;
+
+/**
+ * One page of an in-memory list for a `ResourcePicker`, for the few short
+ * lists the caller already holds (the caller's own teams, the environments a
+ * scope source offers). Sorted by name, filtered by a case-insensitive
+ * substring of the query. Resources on the server use a server-side search
+ * (`ScopedResourcePicker`) instead.
+ */
+export function searchLocalResources({
+  items,
+  query,
+  offset,
+  pageSize = LOCAL_RESOURCE_PAGE_SIZE,
+}: {
+  items: readonly PickableResource[];
+  query: string;
+  offset: number;
+  pageSize?: number;
+}): ResourcePage {
+  const needle = query.trim().toLowerCase();
+  const matching = items
+    .filter((item) => needle === "" || item.name.toLowerCase().includes(needle))
+    .toSorted((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+    );
+  return {
+    items: matching.slice(offset, offset + pageSize),
+    hasMore: offset + pageSize < matching.length,
+  };
+}
+
+/**
+ * The selection over an in-memory list: an id no longer in the list stays
+ * visible as not accessible, so an edit never silently drops it.
+ */
+export function resolveLocalResources({
+  items,
+  ids,
+}: {
+  items: readonly PickableResource[];
+  ids: readonly string[];
+}): SelectedResource[] {
+  const byId = new Map(items.map((item) => [item.id, item.name]));
+  return ids.map((id) => {
+    const name = byId.get(id);
+    return name === undefined
+      ? { id, name: null, accessible: false }
+      : { id, name, accessible: true };
+  });
+}

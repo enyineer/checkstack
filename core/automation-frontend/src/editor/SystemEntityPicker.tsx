@@ -1,8 +1,13 @@
 import React from "react";
 import { Pencil, List } from "lucide-react";
 import { AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER } from "@checkstack/automation-common";
-import { Button, Input, useFormOptionsResolvers } from "@checkstack/ui";
-import { ItemPicker } from "./ItemPicker";
+import {
+  Button,
+  Input,
+  ResourcePicker,
+  useFormOptionsResolvers,
+  useLocalResourceSource,
+} from "@checkstack/ui";
 import {
   shouldStartManual,
   toEntityPickerItems,
@@ -36,6 +41,11 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
   disabled,
 }) => {
   const items = useStateEntityItems();
+  const pickable = React.useMemo(
+    () => items.map((item) => ({ id: item.id, name: item.label })),
+    [items],
+  );
+  const source = useLocalResourceSource({ items: pickable });
 
   // Drop to manual entry for templates or ids that aren't (yet) in the
   // catalog so the value still round-trips; an explicit toggle also forces
@@ -76,13 +86,15 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
   return (
     <div className="flex items-center gap-2">
       <div className="flex-1">
-        <ItemPicker
-          items={items}
+        <ResourcePicker
           value={value || undefined}
-          onSelect={onChange}
+          onChange={(next) => onChange(typeof next === "string" ? next : "")}
+          search={source.search}
+          resolveSelected={source.resolveSelected}
+          noun="system"
           placeholder="Pick a system"
-          emptyText="No systems in the catalog"
           disabled={disabled}
+          aria-label="System"
         />
       </div>
       <Button

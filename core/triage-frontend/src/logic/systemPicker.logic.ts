@@ -1,40 +1,4 @@
-import { WALL_LINK_SYSTEM_PAGE_SIZE } from "@checkstack/triage-common";
-
-/** Systems per picker page (the contract's default). */
-export const SYSTEM_PICKER_PAGE_SIZE = WALL_LINK_SYSTEM_PAGE_SIZE;
-
-/** PURE: the offset of a page. */
-export function pageOffset({ page }: { page: number }): number {
-  return Math.max(0, page) * SYSTEM_PICKER_PAGE_SIZE;
-}
-
-/** PURE: "1-25 of 130", "0 results" for an empty page. */
-export function pickerRangeLabel({
-  offset,
-  shown,
-  total,
-}: {
-  offset: number;
-  shown: number;
-  total: number;
-}): string {
-  if (total === 0 || shown === 0) return "0 results";
-  return `${offset + 1}-${offset + shown} of ${total}`;
-}
-
-/** PURE: toggle one id in a selection, keeping the order the user picked in. */
-export function toggleSelection({
-  selectedIds,
-  id,
-  on,
-}: {
-  selectedIds: readonly string[];
-  id: string;
-  on: boolean;
-}): string[] {
-  const without = selectedIds.filter((existing) => existing !== id);
-  return on ? [...without, id] : without;
-}
+import type { SelectedResource } from "@checkstack/ui";
 
 /**
  * PURE: remember the names of every system the user has seen, so a picked
@@ -50,4 +14,19 @@ export function rememberNames({
   const next = new Map(known);
   for (const system of systems) next.set(system.id, system.name);
   return next;
+}
+
+/**
+ * PURE: the picked systems as the picker shows them. A system no search has
+ * listed yet has no known name and is shown by id; it stays pickable (the
+ * server validates the scope on create).
+ */
+export function resolveRememberedSystems({
+  ids,
+  names,
+}: {
+  ids: readonly string[];
+  names: ReadonlyMap<string, string>;
+}): SelectedResource[] {
+  return ids.map((id) => ({ id, name: names.get(id) ?? null, accessible: true }));
 }
