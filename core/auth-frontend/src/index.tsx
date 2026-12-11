@@ -222,6 +222,19 @@ export type {
 
 export { selectManageable } from "./lib/selectManageable";
 
+// The caller-scoped entity picker (served by `auth.pickResources`): the ONE
+// picker behind `field.resource` and every hand-built editor that picks a
+// system, health check, ... id (incident/maintenance systems, dependency
+// targets). Server-side search + paging; keeps an inaccessible selection.
+export {
+  ScopedResourcePicker,
+  usePickResourcesSource,
+} from "./components/ScopedResourcePicker";
+export type {
+  ScopedResourcePickerProps,
+  PickResourcesSourceArgs,
+} from "./components/ScopedResourcePicker";
+
 // Re-export SessionProvider for App.tsx to wrap the component tree
 export { SessionProvider } from "./lib/SessionProvider";
 

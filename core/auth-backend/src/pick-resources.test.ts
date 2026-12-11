@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   PICK_FETCH_CAP,
   describeSelected,
+  excludeFromPickScope,
   pickPage,
   pickRuleId,
   resolvePickScope,
@@ -123,6 +124,30 @@ describe("pickPage", () => {
       resolveNames,
     });
     expect(page.items).toEqual([{ id: "c", name: "Charlie" }]);
+  });
+});
+
+describe("excludeFromPickScope", () => {
+  it("drops excluded ids from an all scope before paging, so the page stays full", async () => {
+    const scope = excludeFromPickScope({
+      scope: { kind: "all", except: new Set(["p"]) },
+      excludeIds: ["a"],
+    });
+    const page = await pickPage({ scope, query: "", limit: 2, offset: 0, search, resolveNames });
+    expect(page).toEqual({ items: [{ id: "b", name: "Bravo" }, { id: "c", name: "Charlie" }], hasMore: false });
+  });
+
+  it("drops excluded ids from an ids scope and never widens it", async () => {
+    const scope = excludeFromPickScope({
+      scope: { kind: "ids", ids: new Set(["b", "c"]) },
+      excludeIds: ["c", "a"],
+    });
+    expect((await pageFor(scope)).items.map((r) => r.id)).toEqual(["b"]);
+  });
+
+  it("keeps the scope as is without exclusions", () => {
+    const scope: PickScope = { kind: "all", except: new Set() };
+    expect(excludeFromPickScope({ scope, excludeIds: [] })).toBe(scope);
   });
 });
 

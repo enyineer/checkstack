@@ -82,6 +82,26 @@ export function inPickScope({ scope, id }: { scope: PickScope; id: string }): bo
   return scope.kind === "all" ? !scope.except.has(id) : scope.ids.has(id);
 }
 
+/**
+ * The scope without ids the form already rules out (the edited object itself,
+ * resources it already links). Applied BEFORE paging, so a page never comes
+ * back short because the form hides some of its rows.
+ */
+export function excludeFromPickScope({
+  scope,
+  excludeIds,
+}: {
+  scope: PickScope;
+  excludeIds: readonly string[];
+}): PickScope {
+  if (excludeIds.length === 0) return scope;
+  if (scope.kind === "all") {
+    return { kind: "all", except: new Set([...scope.except, ...excludeIds]) };
+  }
+  const excluded = new Set(excludeIds);
+  return { kind: "ids", ids: new Set([...scope.ids].filter((id) => !excluded.has(id))) };
+}
+
 /** The most matches fetched from a resolver for one page of an "all" scope. */
 export const PICK_FETCH_CAP = 500;
 
