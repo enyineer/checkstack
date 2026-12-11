@@ -766,7 +766,10 @@ export const FormField: React.FC<FormFieldProps> = ({
               // When discriminator changes, reset to new variant with only discriminator set
               const newVariant = unionVariants.find((v) => {
                 const discProp = v.properties?.[discriminatorField];
-                return String(discProp?.const) === newValue;
+                return (
+                  discProp?.const !== undefined &&
+                  String(discProp.const) === newValue
+                );
               });
               if (newVariant) {
                 // Initialize with defaults for the new variant

@@ -38,6 +38,7 @@ function build() {
   const db = drizzle({ client: client as never, schema });
   const router = createNotificationRouter({
     database: db as never,
+    verification: {} as never,
     configService: {} as never,
     signalService: {} as never,
     strategyRegistry: { getStrategies: () => [] } as never,

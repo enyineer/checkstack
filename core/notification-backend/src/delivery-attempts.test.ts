@@ -350,6 +350,7 @@ function buildRouterForGetDeliveryAttempts({
   // procedure would surface as an obvious test failure.
   const router = createNotificationRouter({
     database: db as never,
+    verification: {} as never,
     configService: {} as never,
     signalService: {} as never,
     strategyRegistry: { getStrategies: () => [] } as never,

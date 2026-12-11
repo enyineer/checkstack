@@ -273,12 +273,37 @@ export const LinkedChatAccountSchema = z.object({
 });
 export type LinkedChatAccount = z.infer<typeof LinkedChatAccountSchema>;
 
-export const ChatLinkRequestSchema = z.object({
-  id: ResourceIdSchema,
-  strategyId: ResourceIdSchema,
-  channelName: z.string(),
-  externalUserId: z.string(),
-  displayName: z.string().nullable(),
-  expiresAt: z.coerce.date(),
-});
+/**
+ * A pending chat-account link, as the signed-in person sees it. The code that
+ * confirms it was shown only to the chat account in the click reply, and only
+ * the Checkstack user the button was sent to may confirm it.
+ */
+export const ChatLinkRequestSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("pending"),
+    id: ResourceIdSchema,
+    strategyId: ResourceIdSchema,
+    channelName: z.string(),
+    externalUserId: z.string(),
+    displayName: z.string().nullable(),
+    expiresAt: z.coerce.date(),
+    attemptsLeft: z.number().int().min(0).max(10),
+  }),
+  /** The link was issued for another Checkstack account. */
+  z.object({ status: z.literal("other-user") }),
+  /** Unknown, used, expired or locked: click the button again for a new code. */
+  z.object({ status: z.literal("expired") }),
+]);
 export type ChatLinkRequest = z.infer<typeof ChatLinkRequestSchema>;
+
+export const ConfirmChatLinkResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("linked") }),
+  z.object({
+    status: z.literal("wrong-code"),
+    attemptsLeft: z.number().int().min(0).max(10),
+  }),
+  z.object({
+    status: z.enum(["expired", "locked", "other-user", "linked-to-other-user"]),
+  }),
+]);
+export type ConfirmChatLinkResult = z.infer<typeof ConfirmChatLinkResultSchema>;

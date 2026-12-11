@@ -60,6 +60,7 @@ export * from "./plugin-artifact-store";
 export * from "./notification-strategy";
 export * from "./define-notification-strategy";
 export * from "./notification-acknowledge";
+export * from "./verification";
 export * from "./oauth-handler";
 export * from "./markdown";
 export * from "./email-layout";

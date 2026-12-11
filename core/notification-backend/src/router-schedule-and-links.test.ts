@@ -4,9 +4,11 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/backend-api";
 import type { UserSchedule } from "./delivery-stores";
 import {
+  createFakeVerificationService,
   createMemoryDigestStore,
   createMemoryInteractionStore,
 } from "./test-doubles";
+import { CHAT_LINK_PURPOSE, chatLinkSubject } from "./chat-link";
 import { createNotificationRouter } from "./router";
 
 const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
@@ -43,6 +45,7 @@ function build() {
   };
   const digestStore = createMemoryDigestStore();
   const interactionStore = createMemoryInteractionStore();
+  const verification = createFakeVerificationService();
   const strategies = [
     { qualifiedId: SLACK, label: "Slack" },
     { qualifiedId: "notification-off.off", label: "Off" },
@@ -64,10 +67,11 @@ function build() {
     scheduleStore: scheduleStore as never,
     digestStore,
     interactionStore,
+    verification,
   });
   // Strategy enablement comes from the strategy service the router builds from
   // configService; stub the config reads it performs.
-  return { router, digestStore, interactionStore, schedules };
+  return { router, digestStore, interactionStore, schedules, verification };
 }
 
 function ctx(userId: string) {
@@ -84,57 +88,138 @@ function buildWithConfig() {
   return built;
 }
 
+/** The code an unlinked click issues for `recipient` (see interactions-handler). */
+async function issueLink({
+  verification,
+  recipient = "ada",
+  externalUserId = "U1",
+  displayName = "Ada",
+  ttlMs,
+}: {
+  verification: ReturnType<typeof createFakeVerificationService>;
+  recipient?: string;
+  externalUserId?: string;
+  displayName?: string;
+  ttlMs?: number;
+}) {
+  const issued = await verification.issue({
+    userId: recipient,
+    purpose: CHAT_LINK_PURPOSE,
+    subject: chatLinkSubject({ strategyId: SLACK, externalUserId }),
+    requester: { name: displayName },
+    action: "link",
+    context: { strategyId: SLACK, externalUserId, displayName },
+    ...(ttlMs === undefined ? {} : { ttlMs }),
+  });
+  if (!issued.ok) throw new Error("issue failed");
+  return issued;
+}
+
 describe("chat account linking", () => {
-  it("a click's link request is confirmed by the signed-in user, once", async () => {
-    const { router, interactionStore } = buildWithConfig();
-    const id = await interactionStore.createLinkRequest({
+  it("the button's recipient confirms with the code from the chat reply, once", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id, code } = await issueLink({ verification });
+    const peek = await call(router.getChatLinkRequest, { id }, { context: ctx("ada") });
+    expect(peek).toMatchObject({
+      status: "pending",
+      strategyId: SLACK,
+      externalUserId: "U1",
+      displayName: "Ada",
+      channelName: "Slack",
+      attemptsLeft: 5,
+    });
+
+    const done = await call(router.confirmChatLink, { id, code: ` ${code.slice(0, 3)} ${code.slice(3)}` }, { context: ctx("ada") });
+    expect(done.status).toBe("linked");
+    expect(interactionStore.identities).toHaveLength(1);
+    expect(interactionStore.identities[0]).toMatchObject({
+      userId: "ada",
       strategyQualifiedId: SLACK,
       externalUserId: "U1",
       displayName: "Ada",
-      expiresAt: new Date(Date.now() + 60_000),
     });
-    const peek = await call(router.getChatLinkRequest, { id }, { context: ctx("ada") });
-    expect(peek).toMatchObject({ strategyId: SLACK, externalUserId: "U1", channelName: "Slack" });
 
-    const done = await call(router.confirmChatLink, { id }, { context: ctx("ada") });
-    expect(done.status).toBe("linked");
-    expect(interactionStore.identities).toHaveLength(1);
-    expect(interactionStore.identities[0]?.userId).toBe("ada");
-
-    // The request is single-use.
+    // Single use: a replay is refused.
     expect(
-      (await call(router.confirmChatLink, { id }, { context: ctx("ada") })).status,
+      (await call(router.confirmChatLink, { id, code }, { context: ctx("ada") })).status,
     ).toBe("expired");
   });
 
-  it("an expired request cannot be confirmed and is not shown", async () => {
-    const { router, interactionStore } = buildWithConfig();
-    const id = await interactionStore.createLinkRequest({
-      strategyQualifiedId: SLACK,
-      externalUserId: "U1",
-      displayName: null,
-      expiresAt: new Date(Date.now() - 1),
+  it("a wrong code counts down and then locks, even for the right code", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id, code } = await issueLink({ verification });
+    for (let left = 4; left >= 1; left--) {
+      expect(
+        await call(router.confirmChatLink, { id, code: "000000" }, { context: ctx("ada") }),
+      ).toEqual({ status: "wrong-code", attemptsLeft: left });
+    }
+    expect(
+      await call(router.confirmChatLink, { id, code: "000000" }, { context: ctx("ada") }),
+    ).toEqual({ status: "locked" });
+    expect(
+      await call(router.confirmChatLink, { id, code }, { context: ctx("ada") }),
+    ).toEqual({ status: "locked" });
+    expect(interactionStore.identities).toHaveLength(0);
+  });
+
+  it("nobody but the button's recipient can see or confirm the link, even with the code", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id, code } = await issueLink({ verification });
+    expect(
+      await call(router.getChatLinkRequest, { id }, { context: ctx("mallory") }),
+    ).toEqual({ status: "other-user" });
+    expect(
+      await call(router.confirmChatLink, { id, code }, { context: ctx("mallory") }),
+    ).toEqual({ status: "other-user" });
+    expect(interactionStore.identities).toHaveLength(0);
+    // The recipient can still use it.
+    expect(
+      (await call(router.confirmChatLink, { id, code }, { context: ctx("ada") })).status,
+    ).toBe("linked");
+  });
+
+  it("an expired link cannot be confirmed and is not shown", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const { challengeId: id, code } = await issueLink({ verification, ttlMs: -1 });
+    expect(await call(router.getChatLinkRequest, { id }, { context: ctx("ada") })).toEqual({
+      status: "expired",
     });
-    expect(await call(router.getChatLinkRequest, { id }, { context: ctx("ada") })).toBeNull();
-    expect((await call(router.confirmChatLink, { id }, { context: ctx("ada") })).status).toBe("expired");
+    expect(
+      (await call(router.confirmChatLink, { id, code }, { context: ctx("ada") })).status,
+    ).toBe("expired");
+    expect(interactionStore.identities).toHaveLength(0);
+  });
+
+  it("a code of another purpose cannot link a chat account", async () => {
+    const { router, interactionStore, verification } = buildWithConfig();
+    const other = await verification.issue({
+      userId: "ada",
+      purpose: "notification.identity",
+      subject: "backstage:user:default/ada",
+      requester: { name: "Ada" },
+      action: "x",
+      context: { strategyId: SLACK, externalUserId: "U1" },
+    });
+    if (!other.ok) throw new Error("issue failed");
+    expect(
+      await call(router.confirmChatLink, { id: other.challengeId, code: other.code }, { context: ctx("ada") }),
+    ).toEqual({ status: "expired" });
     expect(interactionStore.identities).toHaveLength(0);
   });
 
   it("an already linked chat account cannot be taken over by another user", async () => {
-    const { router, interactionStore } = buildWithConfig();
+    const { router, interactionStore, verification } = buildWithConfig();
     await interactionStore.linkIdentity({
       strategyQualifiedId: SLACK,
       externalUserId: "U1",
       userId: "ada",
       displayName: null,
     });
-    const id = await interactionStore.createLinkRequest({
-      strategyQualifiedId: SLACK,
-      externalUserId: "U1",
-      displayName: null,
-      expiresAt: new Date(Date.now() + 60_000),
+    const { challengeId: id, code } = await issueLink({
+      verification,
+      recipient: "mallory",
     });
-    const result = await call(router.confirmChatLink, { id }, { context: ctx("mallory") });
+    const result = await call(router.confirmChatLink, { id, code }, { context: ctx("mallory") });
     expect(result.status).toBe("linked-to-other-user");
     expect(interactionStore.identities.map((i) => i.userId)).toEqual(["ada"]);
   });

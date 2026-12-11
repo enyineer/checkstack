@@ -5,6 +5,7 @@ import type {
   NotificationInteractionOutcome,
   NotificationStrategyRegistry,
   RpcClient,
+  VerificationService,
 } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
@@ -14,11 +15,8 @@ import {
 import { notificationRoutes } from "@checkstack/notification-common";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import { createWebhookFetch, validateWebhookUrl } from "./egress";
-import {
-  LINK_REQUEST_TTL_MS,
-  REPLAY_TTL_MS,
-  type InteractionStore,
-} from "./interaction-stores";
+import { REPLAY_TTL_MS, type InteractionStore } from "./interaction-stores";
+import { startChatLink } from "./chat-link";
 import { postJson } from "./post-json";
 import type { StrategyService } from "./strategy-service";
 
@@ -38,6 +36,12 @@ export interface InteractionsHandlerDeps {
   acknowledgeActions: AcknowledgeActionRegistry;
   /** Builds an RPC client that acts AS the given (already verified) user. */
   rpcClientAsUser: (userId: string) => Promise<RpcClient>;
+  /** Issues the chat-link code an unlinked click replies with. */
+  verification: VerificationService;
+  /** Name and email of a Checkstack user (the button's recipient). */
+  getUser: (args: {
+    userId: string;
+  }) => Promise<{ name: string; email?: string } | undefined>;
   logger: Logger;
   getBaseUrl: () => string | undefined;
   now?: () => Date;
@@ -48,12 +52,12 @@ export interface InteractionsHandlerDeps {
 /** The absolute URL a user opens in Checkstack to confirm a chat-account link. */
 export function buildLinkUrl({
   baseUrl,
-  requestId,
+  challengeId,
 }: {
   baseUrl: string | undefined;
-  requestId: string;
+  challengeId: string;
 }): string {
-  const path = `${resolveRoute(notificationRoutes.routes.settings)}?${LINK_CHANNEL_QUERY_PARAM}=${encodeURIComponent(requestId)}`;
+  const path = `${resolveRoute(notificationRoutes.routes.settings)}?${LINK_CHANNEL_QUERY_PARAM}=${encodeURIComponent(challengeId)}`;
   return baseUrl ? `${baseUrl.replace(/\/$/, "")}${path}` : path;
 }
 
@@ -107,7 +111,8 @@ export function outcomeFromError({
  *    before anything else is trusted or stored;
  * 2. the signed delivery is recorded so a replay is a no-op;
  * 3. the clicker (platform user id) is mapped to a Checkstack user through an
- *    identity the user linked while logged in; no mapping -> a link prompt;
+ *    identity the user linked while logged in; no mapping -> a link prompt
+ *    with a code only the button's recipient can confirm (see `chat-link.ts`);
  * 4. the action runs through an RPC client that acts AS that user, so the
  *    owning plugin's procedure enforces the same access rules and team
  *    inheritance as the UI. There is no service-level shortcut.
@@ -121,6 +126,8 @@ export function createInteractionsHandler(
     interactions,
     acknowledgeActions,
     rpcClientAsUser,
+    verification,
+    getUser,
     logger,
     getBaseUrl,
   } = deps;
@@ -230,17 +237,34 @@ export function createInteractionsHandler(
         externalUserId: parsed.actor.externalUserId,
       });
       if (!identity) {
-        const requestId = await interactions.createLinkRequest({
-          strategyQualifiedId: qualifiedId,
-          externalUserId: parsed.actor.externalUserId,
-          displayName: parsed.actor.displayName ?? null,
-          expiresAt: new Date(now.getTime() + LINK_REQUEST_TTL_MS),
+        // The button was minted for ONE recipient; only they may adopt the
+        // clicking chat account, with the code this private reply shows.
+        const recipient = await getUser({ userId: handle.recipientUserId });
+        if (!recipient) {
+          return finish({
+            status: "expired",
+            message: "This button has expired. Open the incident in Checkstack.",
+          });
+        }
+        const started = await startChatLink({
+          verification,
+          recipient: { userId: handle.recipientUserId, ...recipient },
+          channelName: resolveText(strategy.label),
+          actor: parsed.actor,
+          strategyId: qualifiedId,
+          buildLinkUrl: ({ challengeId }) =>
+            buildLinkUrl({ baseUrl: getBaseUrl(), challengeId }),
         });
-        const linkUrl = buildLinkUrl({ baseUrl: getBaseUrl(), requestId });
+        if (!started.ok) {
+          return finish({ status: "failed", message: started.message });
+        }
         return finish({
           status: "unlinked",
-          message: `Link your ${resolveText(strategy.label)} account to Checkstack first: open ${linkUrl} while signed in to Checkstack, confirm, then click the button again. The link works for 15 minutes.`,
-          linkUrl,
+          message: started.message,
+          linkUrl: buildLinkUrl({
+            baseUrl: getBaseUrl(),
+            challengeId: started.challengeId,
+          }),
         });
       }
 

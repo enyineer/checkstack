@@ -4,6 +4,11 @@
     "confirmChatLink": {
       "input": {
         "properties": {
+          "code": {
+            "maxLength": 20,
+            "minLength": 6,
+            "type": "string"
+          },
           "id": {
             "maxLength": 255,
             "minLength": 1,
@@ -11,27 +16,65 @@
           }
         },
         "required": [
-          "id"
+          "id",
+          "code"
         ],
         "type": "object"
       },
       "operationType": "mutation",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "status": {
-            "enum": [
-              "linked",
-              "expired",
-              "linked-to-other-user"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "linked",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
             ],
-            "type": "string"
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "maximum": 10,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "const": "wrong-code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "attemptsLeft"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "expired",
+                  "locked",
+                  "other-user",
+                  "linked-to-other-user"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
+        ]
       }
     },
     "deleteNotification": {
@@ -84,10 +127,15 @@
       },
       "operationType": "query",
       "output": {
-        "anyOf": [
+        "oneOf": [
           {
             "additionalProperties": false,
             "properties": {
+              "attemptsLeft": {
+                "maximum": 10,
+                "minimum": 0,
+                "type": "integer"
+              },
               "channelName": {
                 "type": "string"
               },
@@ -106,6 +154,10 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "status": {
+                "const": "pending",
+                "type": "string"
+              },
               "strategyId": {
                 "maxLength": 255,
                 "minLength": 1,
@@ -113,17 +165,42 @@
               }
             },
             "required": [
+              "status",
               "id",
               "strategyId",
               "channelName",
               "externalUserId",
               "displayName",
-              "expiresAt"
+              "expiresAt",
+              "attemptsLeft"
             ],
             "type": "object"
           },
           {
-            "type": "null"
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "other-user",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "expired",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
           }
         ]
       }

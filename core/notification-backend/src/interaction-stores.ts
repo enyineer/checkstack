@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 
@@ -6,8 +6,6 @@ type Db = SafeDatabase<typeof schema>;
 
 /** How long a rendered button keeps working. */
 export const INTERACTION_ACTION_TTL_MS = 7 * 24 * 3_600_000;
-/** How long an unlinked clicker has to confirm the link in Checkstack. */
-export const LINK_REQUEST_TTL_MS = 15 * 60_000;
 /** How long a seen signed delivery is remembered (covers every platform's replay window). */
 export const REPLAY_TTL_MS = 15 * 60_000;
 
@@ -17,14 +15,6 @@ export interface StoredAction {
   params: Record<string, unknown>;
   strategyQualifiedId: string;
   recipientUserId: string;
-  expiresAt: Date;
-}
-
-export interface LinkRequest {
-  id: string;
-  strategyQualifiedId: string;
-  externalUserId: string;
-  displayName: string | null;
   expiresAt: Date;
 }
 
@@ -69,23 +59,13 @@ export interface InteractionStore {
   }): Promise<void>;
   deleteIdentitiesOfUser(args: { userId: string }): Promise<void>;
 
-  createLinkRequest(args: {
-    strategyQualifiedId: string;
-    externalUserId: string;
-    displayName: string | null;
-    expiresAt: Date;
-  }): Promise<string>;
-  getLinkRequest(args: { id: string }): Promise<LinkRequest | undefined>;
-  deleteLinkRequest(args: { id: string }): Promise<void>;
-
-  /** Drop expired actions, link requests and replay keys. */
+  /** Drop expired actions and replay keys. */
   pruneExpired(args: { now: Date }): Promise<void>;
 }
 
 export function createInteractionStore({ db }: { db: Db }): InteractionStore {
   const actions = schema.notificationInteractionActions;
   const identities = schema.notificationChannelIdentities;
-  const linkRequests = schema.notificationChannelLinkRequests;
   const replays = schema.notificationInteractionReplays;
 
   return {
@@ -204,37 +184,9 @@ export function createInteractionStore({ db }: { db: Db }): InteractionStore {
         .where(eq(actions.recipientUserId, userId));
     },
 
-    async createLinkRequest({
-      strategyQualifiedId,
-      externalUserId,
-      displayName,
-      expiresAt,
-    }) {
-      const [row] = await db
-        .insert(linkRequests)
-        .values({ strategyQualifiedId, externalUserId, displayName, expiresAt })
-        .returning({ id: linkRequests.id });
-      if (!row) throw new Error("Failed to create channel link request");
-      return row.id;
-    },
-
-    async getLinkRequest({ id }) {
-      const [row] = await db
-        .select()
-        .from(linkRequests)
-        .where(eq(linkRequests.id, id))
-        .limit(1);
-      return row;
-    },
-
-    async deleteLinkRequest({ id }) {
-      await db.delete(linkRequests).where(inArray(linkRequests.id, [id]));
-    },
-
     async pruneExpired({ now }) {
       await Promise.all([
         db.delete(actions).where(lt(actions.expiresAt, now)),
-        db.delete(linkRequests).where(lt(linkRequests.expiresAt, now)),
         db.delete(replays).where(lt(replays.expiresAt, now)),
       ]);
     },

@@ -14,7 +14,15 @@ export const extractAttribute = ({
 }): string | undefined => {
   const value = attributes[attributeName];
   if (typeof value === "string") return value;
-  if (Array.isArray(value) && value.length > 0) return String(value[0]);
+  if (Array.isArray(value)) {
+    // Only a scalar is a value: `String(null)` or `String({})` would hand the
+    // caller the literal "null" / "[object Object]" as an email or name.
+    const first: unknown = value[0];
+    if (typeof first === "string") return first;
+    if (typeof first === "number" && Number.isFinite(first)) {
+      return first.toString();
+    }
+  }
   return undefined;
 };
 

@@ -29,6 +29,13 @@
       "when": 1796915947814,
       "tag": "0003_supreme_beyonder",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796965644196,
+      "tag": "0004_massive_the_hunter",
+      "breakpoints": true
     }
   ]
 }

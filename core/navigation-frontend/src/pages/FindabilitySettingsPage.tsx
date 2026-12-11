@@ -335,7 +335,7 @@ function ReportTable({
           </TableHeader>
           <TableBody>
             {rows.map((row, rowIndex) => (
-              <TableRow key={`${String(row[0])}-${rowIndex}`}>
+              <TableRow key={`${String(row[0] ?? "")}-${rowIndex}`}>
                 {row.map((cell, cellIndex) => (
                   <TableCell
                     key={cellIndex}

@@ -15,7 +15,11 @@ import {
   createInteractionsHandler,
   outcomeFromError,
 } from "./interactions-handler";
-import { createMemoryInteractionStore } from "./test-doubles";
+import {
+  createFakeVerificationService,
+  createMemoryInteractionStore,
+} from "./test-doubles";
+import { CHAT_LINK_PURPOSE } from "./chat-link";
 import type { StrategyService } from "./strategy-service";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
@@ -62,11 +66,19 @@ function fakeStrategy(): NotificationStrategy<unknown, unknown, unknown> {
 function setup({
   execute,
   enabled = true,
+  rateLimited = false,
+  knownUsers = { recipient: { name: "Rita Recipient", email: "rita@acme.com" } },
 }: {
   execute?: (args: { userId: string }) => Promise<{ status: "done" | "already-done"; message: string }>;
   enabled?: boolean;
+  rateLimited?: boolean;
+  knownUsers?: Record<string, { name: string; email?: string }>;
 } = {}) {
   const interactions = createMemoryInteractionStore();
+  const verification = createFakeVerificationService({
+    now: () => NOW,
+    rateLimited,
+  });
   const acknowledgeActions = createAcknowledgeActionRegistry();
   const executed: Array<{ userId: string; params: unknown; clientUser: string }> = [];
   acknowledgeActions.extensionPoint({
@@ -100,6 +112,8 @@ function setup({
     interactions,
     acknowledgeActions,
     rpcClientAsUser: async (userId) => stubRpcClient({ forPlugin: () => ({}), actingAs: userId }),
+    verification,
+    getUser: async ({ userId }) => knownUsers[userId],
     logger,
     getBaseUrl: () => "https://cs.example.com/",
     now: () => NOW,
@@ -107,7 +121,7 @@ function setup({
       followUps.push(args);
     },
   });
-  return { handler, interactions, executed, followUps };
+  return { handler, interactions, executed, followUps, verification };
 }
 
 async function seedHandle({
@@ -202,19 +216,53 @@ describe("interactions handler", () => {
     ]);
   });
 
-  it("an unmapped clicker gets a link prompt and a link request, and nothing runs", async () => {
-    const { handler, executed, interactions } = setup();
+  it("an unmapped clicker gets a private code bound to the button's recipient, and nothing runs", async () => {
+    const { handler, executed, interactions, verification } = setup();
     const handle = await seedHandle({ interactions });
     const result = await outcome(await click({ handler, action: handle }));
     expect(result.status).toBe("unlinked");
     expect(executed).toHaveLength(0);
-    const [request] = [...interactions.linkRequests.values()];
-    expect(request?.externalUserId).toBe("U-SLACK-1");
-    expect(result).toMatchObject({
-      linkUrl: buildLinkUrl({ baseUrl: "https://cs.example.com/", requestId: request!.id }),
+
+    const [issued] = verification.issued;
+    expect(issued?.input).toMatchObject({
+      userId: "recipient",
+      purpose: CHAT_LINK_PURPOSE,
+      subject: `${QID}:U-SLACK-1`,
+      context: { strategyId: QID, externalUserId: "U-SLACK-1", displayName: "Ada" },
+      ttlMs: 15 * 60_000,
     });
-    expect((result as { linkUrl: string }).linkUrl).toContain(`linkChannel=${request!.id}`);
-    expect((result as { message: string }).message).toContain("Link your Fake chat account");
+    const linkUrl = buildLinkUrl({
+      baseUrl: "https://cs.example.com/",
+      challengeId: issued!.challengeId,
+    });
+    expect(result).toMatchObject({ linkUrl });
+    const message = (result as { message: string }).message;
+    expect(message).toContain("Rita Recipient (rita@acme.com)");
+    expect(message).toContain(linkUrl);
+    // The code is shown to the clicker, formatted for reading.
+    expect(message).toContain(
+      `${issued!.code.slice(0, 3)} ${issued!.code.slice(3)}`,
+    );
+    expect(message).toContain("15 minutes");
+  });
+
+  it("a click on a button whose recipient no longer exists issues nothing", async () => {
+    const { handler, interactions, verification } = setup({ knownUsers: {} });
+    const handle = await seedHandle({ interactions });
+    const result = await outcome(await click({ handler, action: handle }));
+    expect(result.status).toBe("expired");
+    expect(verification.issued).toHaveLength(0);
+  });
+
+  it("a rate-limited link code replies with when to try again", async () => {
+    const { handler, interactions } = setup({ rateLimited: true });
+    const handle = await seedHandle({ interactions });
+    const result = await outcome(await click({ handler, action: handle }));
+    expect(result).toEqual({
+      status: "failed",
+      message:
+        "Too many link codes were requested for this account. Try again in 2 minutes.",
+    });
   });
 
   it("is idempotent against replays: the same signed delivery runs once", async () => {
@@ -310,10 +358,10 @@ describe("outcomeFromError", () => {
 
 describe("buildLinkUrl", () => {
   it("is absolute with a base URL and relative without", () => {
-    expect(buildLinkUrl({ baseUrl: "https://a.b/", requestId: "r1" })).toBe(
+    expect(buildLinkUrl({ baseUrl: "https://a.b/", challengeId: "r1" })).toBe(
       "https://a.b/settings/notifications?linkChannel=r1",
     );
-    expect(buildLinkUrl({ baseUrl: undefined, requestId: "r1" })).toBe(
+    expect(buildLinkUrl({ baseUrl: undefined, challengeId: "r1" })).toBe(
       "/settings/notifications?linkChannel=r1",
     );
   });

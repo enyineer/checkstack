@@ -43,6 +43,8 @@ import {
   createScopedReadinessRegistry,
 } from "../services/readiness-registry";
 import { filterPublicObjectIds } from "../services/public-object-filter";
+import { createCoreVerificationService } from "../services/verification";
+import type { VerificationServiceImpl } from "../services/verification-service";
 import { createScopedCache, type CacheProvider } from "@checkstack/cache-api";
 import {
   AUTH_CACHE_PLUGIN_ID,
@@ -95,6 +97,8 @@ export function registerCoreServices({
   collectorRegistry: CoreCollectorRegistry;
   wsStore: WebSocketRouteStoreImpl;
   readinessRegistry: CoreReadinessRegistry;
+  /** The verification service with its sweep (for the core sweep job). */
+  getVerificationService: () => Promise<VerificationServiceImpl>;
 } {
   // Anonymous access rules are read on every unauthenticated request that
   // reaches a `public` endpoint, yet change only when an admin edits the
@@ -729,11 +733,32 @@ export function registerCoreServices({
     createScopedReadinessRegistry(globalReadinessRegistry),
   );
 
+  // 12. Verification codes (Global Singleton): Postgres storage in the core
+  // schema, rate limits on the shared platform cache. Built lazily because the
+  // cache manager is itself a service.
+  let verificationService: Promise<VerificationServiceImpl> | undefined;
+  const getVerificationService = (): Promise<VerificationServiceImpl> => {
+    verificationService ??= (async () => {
+      const cacheManager = await registry.get(coreServices.cacheManager, {
+        pluginId: "core",
+      });
+      return createCoreVerificationService({
+        cacheManager,
+        logger: rootLogger.child({ plugin: "core.verification" }),
+      });
+    })();
+    return verificationService;
+  };
+  registry.registerFactory(coreServices.verification, () =>
+    getVerificationService(),
+  );
+
   // Return global registries for lifecycle cleanup
   return {
     healthCheckRegistry: globalHealthCheckRegistry,
     collectorRegistry: globalCollectorRegistry,
     wsStore: globalWsStore,
     readinessRegistry: globalReadinessRegistry,
+    getVerificationService,
   };
 }

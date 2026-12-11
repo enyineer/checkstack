@@ -159,7 +159,13 @@ function createBackstageStrategy({
       schema: userConfigSchemaV1,
     }),
 
-    contactResolution: { type: "user-config", field: "entityRef" },
+    // A user without a saved entity ref is still reached through the
+    // email-derived ref in `send`, so the platform must not skip them.
+    contactResolution: {
+      type: "user-config",
+      field: "entityRef",
+      fallbackToEmail: true,
+    },
 
     adminInstructions,
     userInstructions,
