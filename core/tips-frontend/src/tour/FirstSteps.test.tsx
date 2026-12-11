@@ -1,5 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { registerChapterRoutes } from "./test-route-gates";
 import { act, cleanup, render } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -91,6 +92,7 @@ describe("First steps: platform chapter, steps contributed by their plugins", ()
     });
     resetVerdictsForUser({ userId: undefined });
     resetVerdictsForUser({ userId: "u1" });
+    registerChapterRoutes({ chapters });
   });
 
   it("is a platform chapter in the tips namespace, ordered by step order", () => {

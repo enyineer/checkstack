@@ -46,6 +46,7 @@ export * from "./components/PluginConfigForm";
 export * from "./components/Toast";
 export * from "./components/ToastProvider";
 export * from "./components/Dialog";
+export { useAnyModalOpen } from "./components/scrimStack";
 export * from "./components/Badge";
 export * from "./components/Accordion";
 export * from "./components/Tabs";

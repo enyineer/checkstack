@@ -11,6 +11,7 @@ import {
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { AuthApi, authTourContribution } from "@checkstack/auth-common";
+import { aiTourContribution } from "@checkstack/ai-common";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createTipsRouter } from "./router";
@@ -36,6 +37,9 @@ export default createBackendPlugin({
     // auth-backend: tips-backend already depends on auth-backend (the
     // userDeleted hook), so the reverse edge would be a package cycle.
     tourRegistry.register(authTourContribution);
+    // The assistant chapter: ai-backend cannot import tips-backend (tips-backend
+    // already depends on ai-backend for its guidance), so it is registered here.
+    tourRegistry.register(aiTourContribution);
     // The platform-owned "First steps" chapter; feature plugins add its steps.
     tourRegistry.register(tipsTourContribution);
 

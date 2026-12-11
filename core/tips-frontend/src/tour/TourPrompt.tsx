@@ -9,6 +9,8 @@ import {
   chapterPromise,
 } from "@checkstack/tips-common";
 import { TourPromptView } from "./TourPromptView";
+import { useAnyModalOpen } from "@checkstack/ui";
+import { baselineTakenThisSession } from "./tour-session";
 import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
 
@@ -64,7 +66,15 @@ export function TourPrompt(): React.ReactElement | null {
   );
 
   const panelOpen = params.get(TOUR_PANEL_PARAM) === TOUR_PANEL_ID;
-  const wants = model.ready && userId !== undefined && items.length > 0 && !closed;
+  // A modal (a dialog, the command palette, the first-run consent) owns the
+  // screen: the prompt waits instead of floating above its backdrop.
+  const modalOpen = useAnyModalOpen();
+  const wants =
+    model.ready &&
+    userId !== undefined &&
+    items.length > 0 &&
+    !closed &&
+    !baselineTakenThisSession();
   useEffect(() => {
     if (wants && !claimed && userId) {
       if (claimSessionPrompt({ userId })) setClaimed(true);
@@ -89,9 +99,11 @@ export function TourPrompt(): React.ReactElement | null {
     }
   }, [model, takeBaseline]);
 
-  if (!wants || panelOpen || !claimed) return null;
+  if (!wants || panelOpen || !claimed || modalOpen) return null;
   return (
-    <div className="fixed bottom-4 right-4 z-40">
+    // Small screens: at the top, so it never covers a page's sticky action
+    // bar (Save / Test) at the bottom.
+    <div className="fixed right-4 top-16 z-40 sm:top-auto sm:bottom-4">
       <TourPromptView
         items={items}
         onShow={({ chapterId }) => actions.open({ chapterId })}

@@ -37,8 +37,9 @@ export function TourWelcomeCardView({
             Welcome to Checkstack
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Here is what you can do with your access. Pick one to see where it
-            lives. Everything stays in the Help menu under Tour.
+            These are the parts of Checkstack you can open with your access.
+            Pick one to see where it lives. The tour stays in your account menu
+            under Open the tour.
           </p>
         </div>
       </div>

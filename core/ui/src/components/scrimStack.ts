@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 /**
  * Which open modal paints the backdrop.
  *
@@ -16,6 +18,8 @@ export interface ScrimStack {
   register(id: string): () => void;
   /** True when `id` is the oldest registered overlay. */
   isTinted(id: string): boolean;
+  /** True while any Dialog or Sheet is open. */
+  hasOpen(): boolean;
   subscribe(listener: () => void): () => void;
   /** Changes on every register/unregister, for `useSyncExternalStore`. */
   version(): number;
@@ -40,6 +44,7 @@ export function createScrimStack(): ScrimStack {
       };
     },
     isTinted: (id) => order[0] === id,
+    hasOpen: () => order.length > 0,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -50,3 +55,16 @@ export function createScrimStack(): ScrimStack {
 
 /** The app-wide stack every Dialog and Sheet overlay registers with. */
 export const scrimStack = createScrimStack();
+
+/**
+ * True while any modal Dialog or Sheet is open. Floating, non-modal surfaces
+ * (the "New for you" prompt, the welcome card) use it to step aside so they
+ * never sit bright above a modal's backdrop or compete with a first-run modal.
+ */
+export function useAnyModalOpen(): boolean {
+  return useSyncExternalStore(
+    scrimStack.subscribe,
+    scrimStack.hasOpen,
+    scrimStack.hasOpen,
+  );
+}

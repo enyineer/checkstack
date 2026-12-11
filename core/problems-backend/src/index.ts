@@ -8,7 +8,9 @@ import {
   problemHooks,
   problemsCapabilities,
   problemsContract,
+  problemsTourContribution,
 } from "@checkstack/problems-common";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import * as schema from "./schema";
 import { problemsExtensionPoint } from "./extension-point";
 import { createProblemsRegistry } from "./registry";
@@ -59,6 +61,10 @@ export default createBackendPlugin({
 
   register(env) {
     env.registerCapabilities(Object.values(problemsCapabilities));
+    // Welcome-tour chapter. Registered on the backend too, so the tour baseline
+    // stores a progress row for it and a brand-new user is not later told
+    // "New for you: Problems".
+    env.getExtensionPoint(tourChapterExtensionPoint).register(problemsTourContribution);
     const registry = createProblemsRegistry();
     const service = createProblemsService({ registry });
     const systemDeletionSubscribers: Array<

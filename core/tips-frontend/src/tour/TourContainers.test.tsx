@@ -6,6 +6,8 @@ import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import { catalogTourContribution } from "@checkstack/catalog-common";
 import type { NewForYouItem, UsableChapter } from "@checkstack/tips-common";
+import { Dialog, DialogContent, DialogTitle } from "@checkstack/ui";
+import { markBaselineTakenThisSession } from "./tour-session";
 
 const realFrontendApiModule = { ...realFrontendApi };
 const harness = createGateHarness();
@@ -71,7 +73,12 @@ describe("TourWelcomeCard (Home, first sign-in)", () => {
     const { getByText, getByLabelText } = wrap(<TourWelcomeCard />);
     expect(getByText("Welcome to Checkstack")).not.toBeNull();
     fireEvent.click(getByLabelText("Show me: Systems"));
-    expect(actions.open).toHaveBeenCalledWith({ chapterId: "catalog.systems" });
+    // One look does not put the card away for good: only "Not now" does.
+    expect(actions.open).toHaveBeenCalledWith({
+      chapterId: "catalog.systems",
+      keepWelcome: true,
+    });
+    expect(actions.dismissWelcome).not.toHaveBeenCalled();
     fireEvent.click(getByText("Not now"));
     expect(actions.dismissWelcome).toHaveBeenCalled();
   });
@@ -88,6 +95,28 @@ describe("TourWelcomeCard (Home, first sign-in)", () => {
       expect(container.textContent).toBe("");
       unmount();
     }
+  });
+});
+
+describe("first-run prompts come one at a time", () => {
+  it("the welcome card waits while a modal (the usage consent) is open", () => {
+    const { queryByText, rerender } = wrap(
+      <>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Consent</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <TourWelcomeCard />
+      </>,
+    );
+    expect(queryByText("Welcome to Checkstack")).toBeNull();
+    rerender(
+      <MemoryRouter>
+        <TourWelcomeCard />
+      </MemoryRouter>,
+    );
+    expect(queryByText("Welcome to Checkstack")).not.toBeNull();
   });
 });
 
@@ -134,6 +163,27 @@ describe("TourPrompt (new for you)", () => {
     globalThis.sessionStorage.clear();
     model = { ...baseModel, baselineTaken: true, newItems: [] };
     expect(wrap(<TourPrompt />).container.textContent).toBe("");
+  });
+
+  it("stays quiet in the session the welcome card was answered (everything is new then)", () => {
+    model = { ...baseModel, baselineTaken: true, newItems: [newItem] };
+    markBaselineTakenThisSession();
+    expect(wrap(<TourPrompt />).container.textContent).toBe("");
+  });
+
+  it("never floats above a modal's backdrop", () => {
+    model = { ...baseModel, baselineTaken: true, newItems: [newItem] };
+    const { queryByText } = wrap(
+      <>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Create system</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <TourPrompt />
+      </>,
+    );
+    expect(queryByText("New for you")).toBeNull();
   });
 
   it("refreshes the stored fingerprint after a team or role change with nothing new", () => {

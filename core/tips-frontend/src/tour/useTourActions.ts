@@ -8,10 +8,15 @@ import {
 import { useTipState } from "../hooks/useTipState";
 import type { TourModel } from "./useTourModel";
 import { useOpenTour } from "./useOpenTour";
+import { markBaselineTakenThisSession } from "./tour-session";
 
 export interface TourActions {
-  /** Open the panel (overview, or at a chapter) and remember the chapter as seen. */
-  open: (options?: { chapterId?: string }) => void;
+  /**
+   * Open the panel (overview, or at a chapter) and remember the chapter as
+   * seen. Answers the welcome card unless `keepWelcome` (its own "Show me"
+   * buttons: only "Not now" puts the card away).
+   */
+  open: (options?: { chapterId?: string; keepWelcome?: boolean }) => void;
   /** Mark a chapter finished. */
   done: (props: { chapterId: string }) => void;
   /** Snooze a prompt for a few days. */
@@ -45,6 +50,7 @@ export function useTourActions({ model }: { model: TourModel }): TourActions {
   );
 
   const takeBaseline = useCallback(() => {
+    markBaselineTakenThisSession();
     recordBaseline({
       fingerprint,
       usable: usable.map((entry) => ({
@@ -55,15 +61,16 @@ export function useTourActions({ model }: { model: TourModel }): TourActions {
   }, [recordBaseline, fingerprint, usable]);
 
   const open = useCallback(
-    (options?: { chapterId?: string }) => {
+    (options?: { chapterId?: string; keepWelcome?: boolean }) => {
       openTour(options);
       const chapterId = options?.chapterId;
       const level = chapterId ? levelById.get(chapterId) : undefined;
       if (chapterId && level) {
         markChapter({ chapterId, action: "seen", level });
       }
-      // Looking at the tour answers the welcome card.
-      if (!model.baselineTaken) takeBaseline();
+      // Looking at the tour answers the welcome card (except its own
+      // "Show me" buttons, so one look does not put the card away for good).
+      if (!model.baselineTaken && !options?.keepWelcome) takeBaseline();
     },
     [openTour, levelById, markChapter, model.baselineTaken, takeBaseline],
   );

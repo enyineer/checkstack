@@ -6,6 +6,7 @@ import {
   TipsApi,
   TOUR_WELCOME_TIP_LOCAL_ID,
   accessFingerprint,
+  chapterRoutes,
   computeNewForYou,
   highestUsableLevel,
   qualifyTipId,
@@ -19,7 +20,9 @@ import {
 } from "@checkstack/tips-common";
 import { useTourContributions } from "./useTourContributions";
 import {
+  chapterReachable,
   levelVerdictOf,
+  routeVerdictKey,
   stepDoneKey,
   stepVerdictKey,
   useVerdicts,
@@ -103,6 +106,7 @@ export function useTourModel(): TourModel {
   const usable = useMemo<UsableChapter[]>(() => {
     const result: UsableChapter[] = [];
     for (const chapter of chapters) {
+      if (!chapterReachable({ chapter, verdicts }).allowed) continue;
       const levelVerdicts: TourLevelVerdicts = {};
       for (const level of chapter.levels) {
         levelVerdicts[level.level] = levelVerdictOf({
@@ -169,6 +173,11 @@ export function useTourModel(): TourModel {
             return answer !== undefined && !answer.loading;
           });
           return stepsAnswered && (verdict.allowed || !verdict.loading);
+        }) &&
+        !chapterReachable({ chapter, verdicts }).loading &&
+        chapterRoutes({ chapter }).every((route) => {
+          const answer = verdicts.get(routeVerdictKey({ routeId: route.id }));
+          return answer !== undefined && !answer.loading;
         }),
       ),
     [chapters, verdicts],

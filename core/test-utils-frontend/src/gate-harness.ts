@@ -1,8 +1,11 @@
 import {
+  evaluateGate,
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
   planUsableGate,
   type AccessRule,
+  type Gate,
+  type GatePrincipal,
   type ProcedureWithMeta,
 } from "@checkstack/common";
 
@@ -92,7 +95,21 @@ export function createGateHarness(): GateHarness {
     }
   };
 
+  // The caller facts route gates are evaluated against (sidebar, guard, tour).
+  const principal = (): GatePrincipal => ({
+    isAuthenticated: true,
+    accessRules: held,
+    isInAnyTeam: teamTypes.length > 0 || teamCanCreate,
+    managesAnyTeam: false,
+    manageableTypes: new Set(teamCanCreate ? teamTypes : []),
+  });
+
   const accessApi = {
+    useGatePrincipal: () => ({ loading: false, principal: principal() }),
+    useGateAccess: (gate: Gate) => ({
+      loading: false,
+      allowed: evaluateGate({ gate, principal: principal() }),
+    }),
     useAccess: (rule: AccessRule) => ({
       loading: false,
       allowed: ruleAllowed(rule),

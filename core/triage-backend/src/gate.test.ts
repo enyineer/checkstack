@@ -186,6 +186,41 @@ describe("gateSources", () => {
     ]);
   });
 
+  it("a team user with a grant elsewhere on the type still reads the source (their objects are clear)", async () => {
+    // Regression (UX critic H6): the team user's own check was healthy, every
+    // current issue was on other teams' systems, and Home said
+    // "not visible to you: Health checks".
+    const asked: string[] = [];
+    const resolver: SystemAccessResolver = {
+      accessibleSystemIds: async () => [],
+      hasAnyAccess: async ({ resourceType }) => {
+        asked.push(resourceType);
+        return resourceType === "healthcheck.status";
+      },
+    };
+    const out = await gateSources({ principal: teamUser, inputs, resolver });
+    expect(out.map((r) => [r.sourceId, r.accessible, r.drafts.length])).toEqual([
+      ["healthcheck", true, 0],
+      ["logstream", false, 0],
+    ]);
+    expect(asked.toSorted()).toEqual(["healthcheck.status", "logstream.stream"]);
+  });
+
+  it("never asks for type-wide access for a global holder, a guest or when a draft survived", async () => {
+    const asked: string[] = [];
+    const resolver = {
+      ...resolverWithGrants(),
+      hasAnyAccess: async ({ resourceType }: { resourceType: string }) => {
+        asked.push(resourceType);
+        return true;
+      },
+    };
+    await gateSources({ principal: globalUser, inputs, resolver });
+    await gateSources({ principal: createGuestPrincipal({ accessRules: [] }), inputs, resolver });
+    await gateSources({ principal: teamUser, inputs, resolver });
+    expect(asked).toEqual([]);
+  });
+
   it("a globally clear source counts as checked for a team user", async () => {
     const out = await gateSources({
       principal: teamUser,
