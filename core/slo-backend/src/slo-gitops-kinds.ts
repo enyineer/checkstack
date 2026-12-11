@@ -11,6 +11,7 @@ import {
   sloObjectiveForm,
   sloObjectiveFormSchema,
   sloAccess,
+  sloContract,
 } from "@checkstack/slo-common";
 import type { SloObjectiveWrites } from "./objective-writes";
 import { sloKindDocs } from "./slo-gitops-docs";
@@ -82,6 +83,40 @@ function burnRateThresholds(
   return value === undefined ? undefined : BurnRateThresholdsSchema.parse(value);
 }
 
+/**
+ * PURE: the fields an update cannot change, like the API (whose update input
+ * has neither): the system and the health check an SLO measures are fixed
+ * when it is created. Returns one message per changed field, empty when the
+ * manifest still names the same ones. Pinned by `slo-gitops-kinds.test.ts`.
+ */
+export function fixedSloRefChanges({
+  name,
+  current,
+  desired,
+}: {
+  name: string;
+  current: { systemId: string; healthCheckConfigurationId: string | null };
+  desired: { systemId: string; healthCheckConfigurationId?: string | null };
+}): string[] {
+  const fix =
+    "Create a new SLO for it instead (give the manifest a new metadata.name and remove the old one).";
+  const changes: string[] = [];
+  if (current.systemId !== desired.systemId) {
+    changes.push(
+      `SLO "${name}": systemRef cannot change after the SLO is created (the API cannot move an SLO either). ${fix}`,
+    );
+  }
+  if (
+    (current.healthCheckConfigurationId ?? null) !==
+    (desired.healthCheckConfigurationId ?? null)
+  ) {
+    changes.push(
+      `SLO "${name}": healthcheckRef cannot change after the SLO is created (the API cannot change it either). ${fix}`,
+    );
+  }
+  return changes;
+}
+
 export function buildSloKind(
   deps: SloGitOpsKindsDeps,
 ): EntityKindDefinition<SloSpecInput> {
@@ -102,7 +137,19 @@ export function buildSloKind(
       });
       const excludedDependencyIds = value.excludedDependencyIds ?? [];
 
-      if (existingEntityId && !existingEntityId.startsWith("pending-")) {
+      const current =
+        existingEntityId === undefined || existingEntityId.startsWith("pending-")
+          ? undefined
+          : await writes.get({ id: existingEntityId });
+      if (existingEntityId && current) {
+        // Reject a moved systemRef / healthcheckRef clearly instead of
+        // silently keeping the old target (the update cannot change them).
+        const changes = fixedSloRefChanges({
+          name: entity.metadata.name,
+          current,
+          desired: value,
+        });
+        if (changes.length > 0) throw new Error(changes.join(" "));
         const updated = await writes.update({
           input: {
             id: existingEntityId,
@@ -136,6 +183,8 @@ export function buildSloKind(
       return { entityId: created.id };
     },
 
+    // The API delete: its declared `deletes` releases the SLO's team grants.
+    deleteProcedure: sloContract.deleteObjective,
     delete: async ({
       entityId,
       context,

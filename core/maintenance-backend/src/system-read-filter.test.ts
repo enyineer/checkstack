@@ -61,8 +61,15 @@ function scenario() {
   const getMaintenancesForSystem = mock(async (systemId: string) =>
     systemId === "S1" ? windows : [],
   );
+  const getMaintenanceWindowsForRange = mock(
+    async ({ systemIds }: { systemIds: string[] }) =>
+      systemIds.includes("S1") ? { S1: windows } : {},
+  );
   const router = createRouter({
-    service: { getMaintenancesForSystem } as unknown as Parameters<
+    service: {
+      getMaintenancesForSystem,
+      getMaintenanceWindowsForRange,
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["service"],
     signalService: {} as never,
@@ -125,6 +132,20 @@ async function single(name: CallerName): Promise<string[]> {
   return out.map((m) => m.id).toSorted();
 }
 
+async function range(name: CallerName): Promise<string[]> {
+  const { router, callers } = scenario();
+  const out = await call(
+    router.getMaintenanceWindowsForRange,
+    {
+      systemIds: ["S1"],
+      from: new Date("2000-01-01T00:00:00Z"),
+      to: new Date("2100-01-01T00:00:00Z"),
+    },
+    { context: callers[name] },
+  );
+  return (out.maintenances.S1 ?? []).map((m) => m.id).toSorted();
+}
+
 async function bulk(name: CallerName): Promise<string[]> {
   const { router, callers } = scenario();
   const out = await call(
@@ -136,9 +157,13 @@ async function bulk(name: CallerName): Promise<string[]> {
 }
 
 describe("per-system maintenance reads hide team-private maintenances", () => {
-  for (const read of [single, bulk]) {
+  for (const read of [single, bulk, range]) {
     const label =
-      read === single ? "getMaintenancesForSystem" : "getBulkMaintenancesForSystems";
+      read === single
+        ? "getMaintenancesForSystem"
+        : read === bulk
+          ? "getBulkMaintenancesForSystems"
+          : "getMaintenanceWindowsForRange";
 
     it(`${label}: a global reader never sees a private maintenance`, async () => {
       expect(await read("globalReader")).toEqual(["mw-pub"]);

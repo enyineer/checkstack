@@ -15,7 +15,10 @@ export {
 } from "./entity-ref";
 export {
   type EntityKindDefinition,
+  type EntityKindDefinitionBase,
   type EntityKindExtensionDefinition,
+  type KindDeleteFn,
+  type KindDeletion,
   type EntityKindRegistry,
   type KindSpecIssue,
   type ReconcileContext,

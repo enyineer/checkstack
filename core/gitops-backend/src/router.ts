@@ -25,7 +25,7 @@ import {
   provenanceVisibilitySql,
   resolveProvenanceVisibility,
 } from "./provenance-visibility";
-import { isPendingEntityId } from "./sync/provenance-event.logic";
+import { hasObjectId } from "./sync/provenance-event.logic";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -118,7 +118,7 @@ export const createGitOpsRouter = ({
       .from(schema.provenance)
       .where(and(...conditions))
       .orderBy(
-        sql`(${schema.provenance.entityId} LIKE 'pending-%')`,
+        sql`(${schema.provenance.entityId} LIKE 'pending-%' OR ${schema.provenance.entityId} LIKE 'claimed-%')`,
         asc(schema.provenance.createdAt),
       );
     const row = result.find((candidate) =>
@@ -368,7 +368,7 @@ export const createGitOpsRouter = ({
 
       // A `pending-` placeholder never created an object: there is nothing for
       // the kind to delete (and its id is not a valid object id).
-      if (kindDef?.delete && !isPendingEntityId(prov.entityId)) {
+      if (kindDef?.delete && hasObjectId(prov.entityId)) {
         try {
           await kindDef.delete({
             entityName: prov.entityName,

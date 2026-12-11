@@ -3,7 +3,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEntityKindRegistry, validateKindDocs } from "../core/gitops-backend/src";
 import { validateManifest } from "../core/gitops-backend/src/manifest/validate-manifest";
-import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src";
+import {
+  catalogContract,
+  pluginMetadata as catalogMetadata,
+} from "../core/catalog-common/src";
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src";
 import { buildAutomationKind } from "../core/automation-backend/src/gitops-kinds";
 import { CHECKSTACK_API_VERSION } from "../core/gitops-common/src";
@@ -28,7 +31,7 @@ import { pluginMetadata as sloMetadata } from "../core/slo-common/src";
 import { pluginMetadata as satelliteMetadata } from "../core/satellite-common/src";
 import { pluginMetadata as dependencyMetadata } from "../core/dependency-common/src";
 import { pluginMetadata as anomalyMetadata } from "../core/anomaly-common/src";
-import type { PluginMetadata } from "../core/common/src";
+import { qualifyResourceType, type PluginMetadata } from "../core/common/src";
 import { pluginMetadata as httpMetadata } from "../plugins/healthcheck-http-backend/src/plugin-metadata";
 
 /**
@@ -61,15 +64,30 @@ function buildRegistry() {
   const noDelete = async () => {};
 
   kindRegistry.register(
-    { ...systemKindStatic, reconcile: noop, delete: noDelete },
+    {
+      ...systemKindStatic,
+      reconcile: noop,
+      delete: noDelete,
+      deleteProcedure: catalogContract.deleteSystem,
+    },
     catalogMetadata,
   );
   kindRegistry.register(
-    { ...groupKindStatic, reconcile: noop, delete: noDelete },
+    {
+      ...groupKindStatic,
+      reconcile: noop,
+      delete: noDelete,
+      deleteProcedure: catalogContract.deleteGroup,
+    },
     catalogMetadata,
   );
   kindRegistry.register(
-    { ...environmentKindStatic, reconcile: noop, delete: noDelete },
+    {
+      ...environmentKindStatic,
+      reconcile: noop,
+      delete: noDelete,
+      deleteProcedure: catalogContract.deleteEnvironment,
+    },
     catalogMetadata,
   );
   kindRegistry.registerKindExtension(
@@ -160,6 +178,36 @@ describe("GitOps kind documentation", () => {
       "environments",
       "groups",
       "healthchecks",
+    ]);
+  });
+
+  it("every deletable kind releases the team grants its API delete releases (N4)", () => {
+    const checked: string[] = [];
+    for (const definition of kindRegistry.getKinds()) {
+      if (!definition.delete) continue;
+      const meta = definition.deleteProcedure["~orpc"].meta;
+      const rule = definition.readAccess;
+      // The named procedure really is the API delete of this kind's object.
+      expect({ kind: definition.kind, effect: "ai" in meta ? meta.ai : undefined }).toMatchObject({
+        kind: definition.kind,
+        effect: { effect: "destructive" },
+      });
+      if (!rule?.teamScopable) continue;
+      // A team-scopable object's API delete declares the grant release, on the
+      // object's own resource type; the registry runs it after a GitOps delete.
+      expect({ kind: definition.kind, releases: meta.deletes ? String(meta.deletes.resourceType) : undefined }).toEqual({
+        kind: definition.kind,
+        releases: qualifyResourceType(rule.pluginId, rule.resource),
+      });
+      checked.push(definition.kind);
+    }
+    expect(checked.toSorted()).toEqual([
+      "Automation",
+      "Environment",
+      "Group",
+      "Healthcheck",
+      "SLO",
+      "System",
     ]);
   });
 

@@ -124,7 +124,7 @@ A **provider** is the source of the YAML files. Checkstack ships with GitHub and
 
 Multiple providers can coexist in one Checkstack instance; you can have a Payments team repo and a Platform team repo each reconciled independently.
 
-Each object belongs to exactly one provider. If a second repository declares an object with the same kind and name, that document fails to sync with a conflict error that names the repository and file that already manage it. The second repository never changes or deletes the first one's object. Declare each object in one repository, or rename one of them. Two syncs of the same provider never run at the same time, even across several Checkstack instances.
+Each object belongs to exactly one provider. If a second repository declares an object with the same kind and name, that document fails to sync with a conflict error that names the repository and file that already manage it. The second repository never changes or deletes the first one's object. The first sync of a new object claims its name before creating it, so a slow or failed create never lets another repository create a duplicate; the claim shows as an error with "Claimed by this provider" until a sync creates the object. Declare each object in one repository, or rename one of them. Two syncs of the same provider never run at the same time, even across several Checkstack instances.
 
 GitOps writes behave exactly like changes made in the UI or the API: the same validation, automation triggers, notifications and cleanup of dependent data apply.
 
@@ -143,6 +143,12 @@ spec:
 A reference must name the kind the field expects: a health check reference where a system is expected is rejected when the file is validated.
 
 The reconciler builds a dependency graph from these refs and visits descriptors in topological order, so by the time `payment-api` is reconciled, `payment-db-check` already exists.
+
+### References across repositories
+
+A reference resolves to the object whatever repository manages it, so one repository can use what another declares: a team's system can join a group, use an environment or assign a health check that the platform repository owns. This is deliberate, for shared groups, environments and checks.
+
+A link is always declared on the referencing object (a system lists its groups, environments, health checks and dependencies; an SLO names its system), and each sync changes only the links of the objects its own repository manages. So the owning repository's syncs never remove a link another repository declared, and another repository can never change the links of an object it does not manage. To keep other repositories from linking to an object, do not share it: give each team its own group or environment.
 
 ## UI vs YAML in practice
 

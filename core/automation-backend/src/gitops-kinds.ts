@@ -19,7 +19,10 @@
  * sights update in place.
  */
 import type { z } from "zod";
-import { automationAccess } from "@checkstack/automation-common";
+import {
+  automationAccess,
+  automationContract,
+} from "@checkstack/automation-common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import {
   CHECKSTACK_API_VERSION,
@@ -286,6 +289,8 @@ export function buildAutomationKind({
         secrets,
         addWarning: context.addWarning,
       }),
+    // The API delete: its declared `deletes` releases the automation's grants.
+    deleteProcedure: automationContract.deleteAutomation,
     delete: ({ entityId, context }) =>
       deleteAutomationEntity({
         writes: getWrites(),

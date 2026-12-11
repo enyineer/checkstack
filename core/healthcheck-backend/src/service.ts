@@ -1,4 +1,4 @@
-import type { StatusRunFilter } from "./status-run-access";
+import type { StatusRunFilter } from "./status-run-scope";
 import {
   failingRuleSql,
   runVerdictFilterSql,
@@ -75,6 +75,7 @@ import {
   inArray,
   max,
   count,
+  type SQL,
 } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { evaluateHealthStatus } from "./state-evaluator";
@@ -117,6 +118,33 @@ import {
   type GetCollectorSchema,
   type HealthCheckSecretsDeps,
 } from "./config-secrets";
+
+/**
+ * SQL for the caller's status-run visibility clauses (OR of ANDs), applied
+ * before LIMIT / OFFSET. `undefined` = unrestricted; "nothing" = no row.
+ */
+function statusRunScopeCondition(
+  scope: StatusRunFilter[] | undefined,
+): SQL | undefined | "nothing" {
+  if (scope === undefined) return undefined;
+  const parts: SQL[] = [];
+  for (const clause of scope) {
+    if (clause.systemIds?.length === 0) continue;
+    if (clause.configurationIds?.length === 0) continue;
+    const dims: SQL[] = [];
+    if (clause.systemIds) {
+      dims.push(inArray(healthCheckRuns.systemId, clause.systemIds));
+    }
+    if (clause.configurationIds) {
+      dims.push(inArray(healthCheckRuns.configurationId, clause.configurationIds));
+    }
+    // A clause without dimensions admits every row.
+    if (dims.length === 0) return undefined;
+    parts.push(dims.length === 1 ? dims[0]! : and(...dims)!);
+  }
+  if (parts.length === 0) return "nothing";
+  return parts.length === 1 ? parts[0] : or(...parts);
+}
 
 // Drizzle type helper - uses SafeDatabase to prevent relational query API usage
 type Db = SafeDatabase<typeof schema>;
@@ -801,7 +829,7 @@ export class HealthCheckService {
 
   /**
    * Every configuration id (bare select, no migrate/redact). Candidate set for
-   * the status-run privacy filter (see status-run-access.ts).
+   * the status-run row rule (see status-run-scope.ts).
    */
   async getConfigurationIds(): Promise<string[]> {
     const rows = await this.db
@@ -2353,10 +2381,11 @@ export class HealthCheckService {
     offset?: number;
     sortOrder: "asc" | "desc";
     /**
-     * Caller visibility filter (status-run-access.ts). A present list
-     * restricts that dimension; an empty list means nothing is visible.
+     * Caller visibility (status-run-scope.ts): rows matching ANY clause; a
+     * present list restricts that dimension. Absent = unrestricted, an empty
+     * clause list = nothing visible.
      */
-    scope?: StatusRunFilter;
+    scope?: StatusRunFilter[];
   }) {
     const {
       systemId,
@@ -2372,22 +2401,13 @@ export class HealthCheckService {
       scope,
     } = props;
 
-    if (
-      scope?.systemIds?.length === 0 ||
-      scope?.configurationIds?.length === 0
-    ) {
+    const scopeCondition = statusRunScopeCondition(scope);
+    if (scopeCondition === "nothing") {
       return { runs: [], total: 0 };
     }
 
     const conditions = [];
-    if (scope?.systemIds) {
-      conditions.push(inArray(healthCheckRuns.systemId, scope.systemIds));
-    }
-    if (scope?.configurationIds) {
-      conditions.push(
-        inArray(healthCheckRuns.configurationId, scope.configurationIds),
-      );
-    }
+    if (scopeCondition) conditions.push(scopeCondition);
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));
@@ -2470,8 +2490,8 @@ export class HealthCheckService {
     environmentId?: string | null;
     environmentIds?: string[];
     maxBuckets?: number;
-    /** Caller visibility filter; same semantics as `getHistory`. */
-    scope?: StatusRunFilter;
+    /** Caller visibility clauses; same semantics as `getHistory`. */
+    scope?: StatusRunFilter[];
   }): Promise<RunStats> {
     const {
       systemId,
@@ -2486,10 +2506,8 @@ export class HealthCheckService {
       scope,
     } = props;
 
-    if (
-      scope?.systemIds?.length === 0 ||
-      scope?.configurationIds?.length === 0
-    ) {
+    const scopeCondition = statusRunScopeCondition(scope);
+    if (scopeCondition === "nothing") {
       return summarizeRuns({ runs: [], startDate, endDate, maxBuckets });
     }
 
@@ -2497,14 +2515,7 @@ export class HealthCheckService {
       gte(healthCheckRuns.timestamp, startDate),
       lte(healthCheckRuns.timestamp, endDate),
     ];
-    if (scope?.systemIds) {
-      conditions.push(inArray(healthCheckRuns.systemId, scope.systemIds));
-    }
-    if (scope?.configurationIds) {
-      conditions.push(
-        inArray(healthCheckRuns.configurationId, scope.configurationIds),
-      );
-    }
+    if (scopeCondition) conditions.push(scopeCondition);
     if (systemId) conditions.push(eq(healthCheckRuns.systemId, systemId));
     if (configurationId)
       conditions.push(eq(healthCheckRuns.configurationId, configurationId));
@@ -3673,4 +3684,39 @@ export class HealthCheckService {
       });
     });
   }
+}
+
+/**
+ * The service every WRITE surface uses (the RPC router, GitOps, the shared
+ * contributions and automation actions), wired with ALL of its dependencies so
+ * the surfaces behave identically: platform notification defaults come from
+ * `settings`, satellite assignments resolve system names and environments
+ * through `catalogClient`, and config credentials go through `secrets`. Every
+ * dependency is a required key, so a surface cannot silently drop one (the
+ * GitOps path once ran without settings and the catalog client).
+ */
+export function createHealthCheckWriteService({
+  database,
+  registry,
+  collectorRegistry,
+  settings,
+  catalogClient,
+  secrets,
+}: {
+  database: Db;
+  registry: HealthCheckRegistry;
+  collectorRegistry: CollectorRegistry;
+  settings: SettingsService;
+  catalogClient: CatalogClient;
+  /** `undefined` only in tests that exercise no credential fields. */
+  secrets: HealthCheckSecretsDeps | undefined;
+}): HealthCheckService {
+  return new HealthCheckService(
+    database,
+    registry,
+    collectorRegistry,
+    settings,
+    catalogClient,
+    secrets,
+  );
 }

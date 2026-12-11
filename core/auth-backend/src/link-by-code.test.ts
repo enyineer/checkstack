@@ -4,6 +4,7 @@ import {
   describeAssertedIdentity,
 } from "@checkstack/auth-common";
 import {
+  bootstrapSafeChannels,
   buildLinkCodeMessage,
   clearLinkFlowCookieHeader,
   decideOwnerApproval,
@@ -292,5 +293,22 @@ describe("linkFlowState (what the waiting browser is told)", () => {
     expect(
       linkFlowState({ flowExpiresAt: later, requestStatus: "pending", requestExpiresAt: earlier, now }),
     ).toBe("none");
+  });
+});
+
+describe("bootstrapSafeChannels (M4)", () => {
+  const channels = [
+    { id: "email:smtp", kind: "email" },
+    { id: "chat:telegram", kind: "chat" },
+  ];
+
+  it("keeps every channel of an account with its own password", () => {
+    expect(bootstrapSafeChannels({ channels, adminSetPassword: false })).toEqual(channels);
+  });
+
+  it("keeps only email for an account still on its administrator-set password", () => {
+    expect(bootstrapSafeChannels({ channels, adminSetPassword: true })).toEqual([
+      { id: "email:smtp", kind: "email" },
+    ]);
   });
 });

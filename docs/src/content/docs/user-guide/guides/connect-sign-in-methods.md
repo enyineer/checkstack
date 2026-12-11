@@ -12,7 +12,7 @@ Checkstack never connects a sign-in to an existing account because the email add
 3. Next to the method you want to add (GitHub, SAML, LDAP, ...), click **Connect**.
 4. Complete the sign-in at the provider. For LDAP, enter your directory username and password in the form that opens.
 
-You return to the same section and the method is listed as connected. From then on either method signs you in to the same account. A connect request is valid for 10 minutes and works once, and only in the browser session that started it: Checkstack checks your session cookie when the provider sign-in starts, so a Connect link opened in anyone else's browser is refused. SAML keeps that check in a short-lived HttpOnly cookie across the round trip to the identity provider, which browsers only send over HTTPS, so SAML Connect needs Checkstack served over HTTPS.
+You return to the same section and the method is listed as connected. From then on either method signs you in to the same account. A connect request is valid for 10 minutes and works once, and only in the browser session that started it: Checkstack checks your session cookie when the provider sign-in starts, so a Connect link opened in anyone else's browser is refused. SAML keeps that check in a short-lived HttpOnly cookie across the round trip to the identity provider, which browsers only send over HTTPS, so SAML Connect needs Checkstack served over HTTPS. The cookie also pins the ID of the sign-in request Checkstack sent, and the Connect completes only with the assertion the identity provider issued for that request.
 
 A Connect only adds the sign-in method. It never changes your roles, groups, name or email, even when the provider would sync them at a normal sign-in.
 
@@ -25,18 +25,22 @@ When someone signs in with an external identity that is not connected to anyone 
 
 Two cases link without approval:
 
-- **Connect.** The user started it while signed in (see above).
+- **Connect.** The user started it while signed in (see above), unless the account still runs on a password an administrator set (see below).
 - **Invited users.** An administrator created the user and they never signed in. Their first sign-in through any method connects that method. After the first sign-in the account is no longer "invited".
 
-### Admin-set passwords are removed
+### Admin-set passwords end at the takeover
 
-A password an administrator set when creating a user is a shared secret: the administrator knows it. As soon as the account gets its own external sign-in, that password stops working, so nobody else can keep signing in as the user:
+A password an administrator set when creating a user is a shared secret: the administrator knows it. Until the real person takes the account over, Checkstack treats everything done with that password as possibly done by someone else: every session, a password changed from such a session, personal access tokens, OAuth (MCP) grants and OAuth clients registered by the account.
 
-- when an invited user's first external sign-in (LDAP, SAML, GitHub, ...) connects that method,
-- when the user connects an external sign-in method,
-- when a directory sign-in adds roles to the account.
+The account is taken over when:
 
-In each case, if the password is still the one the administrator set, Checkstack removes it, signs out the user's other sessions and records `admin-set-password-removed` in the identity audit log. A password the user changed themselves is kept.
+- an invited user's first external sign-in (LDAP, SAML, GitHub, ...) connects that method,
+- a link request onto the account is approved, by an administrator or by the owner with a code,
+- a directory sign-in adds roles to the account.
+
+At the takeover Checkstack revokes all of it: the password and any other sign-in method except the one taking over, every session, every personal access token, every OAuth grant, and it disables the OAuth clients the account registered. It records `admin-set-password-removed` in the identity audit log with what was revoked. Changing the password does not end this state, because the session that changes it came from the administrator's password. After the takeover you can set your own password again with **Forgot password**.
+
+While the account still runs on the administrator's password, **Connect** is refused: sign in with the new method from the sign-in page instead, and an administrator (or you, with a code) approves the link, which is the takeover.
 
 ## Approve it yourself with a code
 
@@ -52,6 +56,8 @@ The code never goes to the address the new sign-in asserted, only to a channel t
 3. Enter the 6-digit code on the same page, in the same browser, and click **Confirm**.
 
 The sign-in method is connected to your account, you are signed in, and the request is marked approved by `owner` in the identity audit log. A code is valid for 10 minutes and works once; after 5 wrong codes it is locked and you request a new one. One account may request 5 codes per hour and one request receives at most 3. The waiting page works for 30 minutes and only in the browser that started the sign-in.
+
+An account still on a password an administrator set (see above) is offered only its verified email address: chat accounts linked from that password do not prove the real person. Entering the code takes the account over like an administrator approval.
 
 If the existing account has no confirmed channel, the page says so and the request waits for an administrator.
 
@@ -73,7 +79,7 @@ Each request shows the external sign-in (strategy and account id), the email it 
 1. Confirm with the person, outside Checkstack, that the external account is theirs. A matching email is not proof.
 2. Click **Approve** to connect the identity, or **Deny** to reject it. Select several requests to decide them together.
 
-You can only approve a request for a user whose access you hold yourself: approving signs the new identity in as that user, so a delegated user manager cannot use it to act as an administrator. Such a request is skipped with outcome `forbidden`; a platform administrator decides it. The same rule applies to **Mark email verified**.
+You can only approve a request for a user whose access you hold yourself: approving signs the new identity in as that user, so a delegated user manager cannot use it to act as an administrator or as a member of a team they are not in. You must hold every access rule of the user's roles, be a member or manager of every team the user is a member of, and manage every team the user manages. Otherwise the request is skipped with outcome `forbidden`; a platform administrator decides it. The same rule applies to **Mark email verified**.
 
 An approved identity signs straight in from then on. A denied identity cannot reopen its request until it expires (14 days). Pending requests also expire after 14 days. The **Identity audit log** below the list records every approval, denial, connect, email verification and break-glass action, with who did it and when.
 

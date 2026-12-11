@@ -122,6 +122,7 @@ describe.skipIf(!isIntegrationEnabled())(
     let provider: ReturnType<typeof recordingProvider>;
     let chatUsers: Set<string>;
     let service: LinkByCodeService;
+    let revokedSessions: string[] = [];
 
     beforeAll(async () => {
       testDb = await withTestDb({ schema, migrationsFolder });
@@ -136,6 +137,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await testDb.pool.query(
         `TRUNCATE "user", account, session, auth_account_link_requests, auth_account_link_intents, auth_account_link_flows, auth_identity_audit_events CASCADE`,
       );
+      revokedSessions = [];
       verification = createFakeVerificationService();
       chatUsers = new Set();
       provider = recordingProvider({ chatUsers });
@@ -147,6 +149,9 @@ describe.skipIf(!isIntegrationEnabled())(
         channels,
         providerName: (id) => (id === "saml" ? "SAML 'Corp IdP'" : id),
         baseUrl: "https://checkstack.example",
+        onSessionsRevoked: async (ids) => {
+          revokedSessions.push(...ids);
+        },
       });
     });
 
@@ -293,6 +298,53 @@ describe.skipIf(!isIntegrationEnabled())(
       const entry = audit.find((e) => e.action === "link-request-approved-by-owner");
       expect(entry?.actorId).toBe(owner);
       expect(entry?.targetUserId).toBe(owner);
+    });
+
+    it("M4: a bootstrap account offers only its verified email; the owner's code takes it over", async () => {
+      const owner = await insertUser({ db, email: "boot@example.com", emailVerified: true });
+      // Whoever knew the administrator-set password linked a chat account
+      // and kept a session.
+      await db.update(schema.user).set({ adminSetPassword: true }).where(eq(schema.user.id, owner));
+      await db.insert(schema.account).values({
+        id: crypto.randomUUID(),
+        accountId: owner,
+        providerId: "credential",
+        userId: owner,
+        password: "admin-chosen-hash",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const sessionId = crypto.randomUUID();
+      await db.insert(schema.session).values({
+        id: sessionId,
+        userId: owner,
+        token: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + 3_600_000),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      chatUsers.add(owner);
+      const { token } = await attempt({ email: "boot@example.com", accountId: "real-person" });
+
+      const pending = await service.getPending({ token });
+      expect(pending).toMatchObject({ channels: [{ id: "email:smtp", kind: "email" }] });
+      expect(await service.sendCode({ token, channelId: "chat:telegram" })).toEqual({
+        ok: false,
+        reason: "unknown-channel",
+      });
+
+      await service.sendCode({ token, channelId: "email:smtp" });
+      expect(await service.confirm({ token, code: codeIn(provider.deliveries[0]) })).toEqual({
+        ok: true,
+        userId: owner,
+      });
+      expect(await accountsOf(owner)).toEqual(["saml:real-person"]);
+      expect(revokedSessions).toEqual([sessionId]);
+      const [row] = await db
+        .select({ adminSetPassword: schema.user.adminSetPassword })
+        .from(schema.user)
+        .where(eq(schema.user.id, owner));
+      expect(row.adminSetPassword).toBe(false);
     });
 
     it("REPLAY: a used code and its flow are spent", async () => {

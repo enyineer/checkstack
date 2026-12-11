@@ -98,8 +98,11 @@ export default createBackendPlugin({
             return { entityId: id };
           },
 
+          // Optional, but `delete` and `deleteProcedure` come together.
+          // `deleteProcedure` is the API procedure that deletes the same object.
+          deleteProcedure: itemsContract.deleteItem,
           delete: async ({ entityId }) => {
-            // Optional. Called when the entity is removed from Git.
+            // Called when the entity is removed from Git.
             if (entityId) await items.remove(entityId);
           },
         });
@@ -218,12 +221,15 @@ reconcile: async ({
 ### Delete Parameters
 
 ```typescript
+deleteProcedure: itemsContract.deleteItem, // required whenever `delete` is set
 delete: async ({
   entityName,  // The metadata.name from the removed descriptor
   entityId,    // Plugin-specific ID from provenance (if available)
   context,     // Logger + resolveEntityRef helper
 }) => { ... }
 ```
+
+A kind that deletes must name the contract procedure the API deletes the same object with (`deleteProcedure`); the type rejects a `delete` without it. After `delete` succeeds the registry runs that procedure's declared `deletes` effect, so a GitOps delete releases the object's team grants exactly like the API delete (`autoAuthMiddleware`). When the procedure declares `deletes` and the auth service is not bound yet, the delete fails before anything is removed. `scripts/gitops-kind-docs.test.ts` checks that every deletable kind whose object is team-scopable names a procedure that releases grants on the object's own resource type.
 
 ## Registering a Kind Extension
 
@@ -577,6 +583,7 @@ kindRegistry.register({
     return { entityId: system.id };
   },
 
+  deleteProcedure: catalogContract.deleteSystem,
   delete: async ({ entityId }) => {
     if (entityId) await entityService.deleteSystem(entityId);
   },

@@ -71,6 +71,8 @@ import {
   assertMayRemoveRoles,
   isWildcardOrService,
   mayActAsUser,
+  NO_TEAM_AUTHORITY,
+  type TeamAuthority,
 } from "./delegation";
 import { checkSignInLockout } from "./external-login";
 import {
@@ -78,12 +80,12 @@ import {
   bindLinkIntent as bindLinkIntentRow,
   createLinkIntent as createLinkIntentRow,
   decideLinkRequests,
-  deleteOtherSessions,
   listIdentityAuditEvents,
   listLinkRequests,
   markEmailsVerified,
-  passwordHashFingerprint,
-  removeAdminSetPassword,
+  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
+  hasAdminSetPassword,
+  takeOverBootstrapAccount,
 } from "./account-linking-store";
 import {
   IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
@@ -1663,20 +1665,19 @@ export const createAuthRouter = (
           removeRoleIds: rolesToRemove,
         });
 
-        // The directory just gave this user more authority: a password an
-        // administrator chose for them must not carry it.
+        // The directory just gave this user more authority: nothing done
+        // through a password an administrator chose for them may carry it
+        // (the takeover revokes it all; a no-op outside the bootstrap state).
         if (rolesToAdd.length > 0) {
-          const revoked = await internalDb.transaction(async (tx) => {
-            const removed = await removeAdminSetPassword({
+          const takeover = await internalDb.transaction((tx) =>
+            takeOverBootstrapAccount({
               runner: tx,
               userId,
               reason: "directory-roles-added",
-            });
-            return removed
-              ? deleteOtherSessions({ runner: tx, userId, exceptSessionId: undefined })
-              : [];
-          });
-          await authCache.markSessionsRevoked(revoked);
+              keepAccount: { providerId, accountId },
+            }),
+          );
+          await authCache.markSessionsRevoked(takeover.revokedSessionIds);
         }
       }
 
@@ -1861,6 +1862,14 @@ export const createAuthRouter = (
           message: "This sign-in method is not enabled.",
         });
       }
+      // A session of an account still on its administrator-set password may
+      // be whoever knew that password: it cannot attach an identity that
+      // would survive the real person's takeover.
+      if (await hasAdminSetPassword({ runner: internalDb, userId: user.id })) {
+        throw new ORPCError("FORBIDDEN", {
+          message: BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
+        });
+      }
       // Bound to the browser session that starts the Connect: a token or an
       // API key cannot start one.
       const sessionId = await resolveCurrentSessionId(context.requestHeaders);
@@ -1890,13 +1899,43 @@ export const createAuthRouter = (
     userId: string;
   }): Promise<boolean> => {
     if (isWildcardOrService(caller)) return true;
+    if (!caller || caller.type === "service") return false;
     const roleRows = await internalDb
       .select({ roleId: schema.userRole.roleId })
       .from(schema.userRole)
       .where(eq(schema.userRole.userId, userId));
     const targetRules = await resolveRoleRules(roleRows.map((r) => r.roleId));
-    return mayActAsUser({ caller, targetRules });
+    const [targetTeams, callerTeams] = await Promise.all([
+      loadTeamAuthority({ userId }),
+      // An application holds no user team membership or management.
+      caller.type === "user"
+        ? loadTeamAuthority({ userId: caller.id })
+        : Promise.resolve(NO_TEAM_AUTHORITY),
+    ]);
+    return mayActAsUser({ caller, callerTeams, targetRules, targetTeams });
   };
+
+  /** The teams a user is a member of and the teams they manage. */
+  async function loadTeamAuthority({
+    userId,
+  }: {
+    userId: string;
+  }): Promise<TeamAuthority> {
+    const [memberRows, managerRows] = await Promise.all([
+      internalDb
+        .select({ teamId: schema.userTeam.teamId })
+        .from(schema.userTeam)
+        .where(eq(schema.userTeam.userId, userId)),
+      internalDb
+        .select({ teamId: schema.teamManager.teamId })
+        .from(schema.teamManager)
+        .where(eq(schema.teamManager.userId, userId)),
+    ]);
+    return {
+      memberOf: memberRows.map((r) => r.teamId),
+      manages: managerRows.map((r) => r.teamId),
+    };
+  }
 
   const markEmailVerified = os.markEmailVerified.handler(
     async ({ input, context }) => {
@@ -1946,6 +1985,8 @@ export const createAuthRouter = (
         // access than they hold (an administrator).
         mayApproveForTarget: (targetUserId) =>
           mayCallerActAsUser({ caller: context.user, userId: targetUserId }),
+        onSessionsRevoked: (sessionIds) =>
+          authCache.markSessionsRevoked(sessionIds),
       });
       context.logger.info(
         `User ${actor.id} decided ${results.length} link request(s): ${input.decision}.`,
@@ -2128,10 +2169,11 @@ export const createAuthRouter = (
           // asserting it may link without an approval (cleared on first
           // sign-in).
           invitedPending: true,
-          // The admin chose this password and may know it: it is removed when
-          // an external identity is linked or directory sync adds roles,
-          // unless the user changed it first.
-          adminPasswordFingerprint: await passwordHashFingerprint(hashedPassword),
+          // The admin chose this password and may know it: the account stays
+          // in the bootstrap state (a password change does not end it) until
+          // an external identity takes it over or directory sync adds roles,
+          // which revokes every credential (`takeOverBootstrapAccount`).
+          adminSetPassword: true,
           createdAt: now,
           updatedAt: now,
         });

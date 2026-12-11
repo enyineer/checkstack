@@ -150,7 +150,7 @@ Secrets are only resolved in fields the registering plugin marks as secret in it
 
 To remove a GitOps-managed entity:
 
-- **With deletion policy `auto`** - delete the YAML file from the repo. The next sync removes the entity.
+- **With deletion policy `auto`** - delete the YAML file from the repo. The next sync removes the entity. Like a delete in the UI, it also removes the team access granted on it.
 - **With deletion policy `orphan`** (the default) - delete the YAML file. The entity stays in Checkstack but loses its GitOps badge; you can edit or delete it through the UI from then on.
 
 ## See also

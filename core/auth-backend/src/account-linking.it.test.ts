@@ -35,11 +35,11 @@ import {
   applyExternalLogin,
   bindLinkIntent,
   createLinkIntent,
+  allowAnyLinkTarget,
   decideLinkRequests,
   listIdentityAuditEvents,
   listLinkRequests,
   markEmailsVerified,
-  passwordHashFingerprint,
 } from "./account-linking-store";
 import { createSocialLinkingHooks } from "./social-account-linking";
 import { enablePasswordLogin, runBreakGlass } from "./cli/break-glass";
@@ -58,6 +58,15 @@ const silentLogger = {
 } as never;
 
 type Db = TestDb<typeof schema>["db"];
+
+/** No shared auth cache in these tests: nothing to mark. */
+const noRevokedSessions = async (): Promise<void> => {};
+
+/**
+ * `link.userId` of the OAuth state of the next GitHub callback: set it to
+ * simulate an explicit Connect (`linkSocial`) by that user.
+ */
+const socialConnect: { userId: string | undefined } = { userId: undefined };
 
 async function insertUser({
   db,
@@ -195,7 +204,8 @@ function buildAuth(db: Db) {
     db,
     logger: silentLogger,
     baseUrl: "https://checkstack.example",
-    readLinkUserId: async () => undefined,
+    readLinkUserId: async () => socialConnect.userId,
+    onSessionsRevoked: noRevokedSessions,
   });
   const oauthHarness = {
     id: "it-oauth-harness",
@@ -316,8 +326,9 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     beforeEach(async () => {
+      socialConnect.userId = undefined;
       await testDb.pool.query(
-        `TRUNCATE "user", account, session, auth_account_link_requests, auth_account_link_intents, auth_identity_audit_events CASCADE`,
+        `TRUNCATE "user", account, session, personal_access_token, auth_account_link_requests, auth_account_link_intents, auth_identity_audit_events CASCADE`,
       );
     });
 
@@ -372,6 +383,8 @@ describe.skipIf(!isIntegrationEnabled())(
           ids: [request.id],
           decision: "approve",
           actorId: "admin-1",
+          mayApproveForTarget: allowAnyLinkTarget,
+          onSessionsRevoked: noRevokedSessions,
         });
         expect(results).toEqual([{ id: request.id, outcome: "approved" }]);
         expect(await accountsOf({ db, userId: user })).toEqual([
@@ -399,6 +412,8 @@ describe.skipIf(!isIntegrationEnabled())(
             ids: [request.id],
             decision: "deny",
             actorId: "admin-1",
+          mayApproveForTarget: allowAnyLinkTarget,
+          onSessionsRevoked: noRevokedSessions,
           }),
         ).toEqual([{ id: request.id, outcome: "not-pending" }]);
       });
@@ -412,6 +427,8 @@ describe.skipIf(!isIntegrationEnabled())(
           ids: [request.id],
           decision: "deny",
           actorId: "admin-1",
+          mayApproveForTarget: allowAnyLinkTarget,
+          onSessionsRevoked: noRevokedSessions,
         });
         const retry = await login({ db, email: "jane@example.com", accountId: "mallory" });
         expect(retry).toMatchObject({ kind: "link-request", status: "denied" });
@@ -581,7 +598,7 @@ describe.skipIf(!isIntegrationEnabled())(
         const other = await insertUser({ db, email: "other@example.com" });
         await login({ db, email: "other@example.com", accountId: "shared", providerId: "ldap" });
         const [request] = await listLinkRequests({ db, status: "pending", limit: 10 });
-        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a" });
+        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a", mayApproveForTarget: allowAnyLinkTarget, onSessionsRevoked: noRevokedSessions });
         expect(await accountsOf({ db, userId: other })).toContain("ldap");
 
         const me = await insertUser({ db, email: "me@example.com" });
@@ -598,83 +615,7 @@ describe.skipIf(!isIntegrationEnabled())(
         ).toEqual({ kind: "refused", reason: "identity-owned-by-other-user" });
       });
 
-      it("M4: an invite's administrator-set password is removed when the invitee's SSO links", async () => {
-        const invited = await insertUser({
-          db,
-          email: "cto@example.com",
-          invitedPending: true,
-        });
-        await db
-          .update(schema.user)
-          .set({ adminPasswordFingerprint: await passwordHashFingerprint("x") })
-          .where(eq(schema.user.id, invited));
-
-        const outcome = await login({ db, email: "cto@example.com", accountId: "cto" });
-        expect(outcome).toMatchObject({ kind: "signed-in", userId: invited, linked: true });
-        // The password the administrator chose is gone; SSO is the way in.
-        expect(await accountsOf({ db, userId: invited })).toEqual(["saml"]);
-        const [row] = await db
-          .select({ fp: schema.user.adminPasswordFingerprint })
-          .from(schema.user)
-          .where(eq(schema.user.id, invited));
-        expect(row.fp).toBeNull();
-        const audit = await listIdentityAuditEvents({ db, limit: 10 });
-        expect(audit.map((e) => e.action)).toContain("admin-set-password-removed");
-      });
-
-      it("M4: a password the user changed survives a link", async () => {
-        const invited = await insertUser({
-          db,
-          email: "owner@example.com",
-          invitedPending: true,
-        });
-        // Recorded for the admin's hash, but the stored hash ("x") differs:
-        // the user reset it.
-        await db
-          .update(schema.user)
-          .set({
-            adminPasswordFingerprint: await passwordHashFingerprint("admin-chosen"),
-          })
-          .where(eq(schema.user.id, invited));
-        await login({ db, email: "owner@example.com", accountId: "owner" });
-        expect(await accountsOf({ db, userId: invited })).toEqual([
-          "credential",
-          "saml",
-        ]);
-      });
-
-      it("M4: a Connect removes an administrator-set password and ends every other session", async () => {
-        const me = await insertUser({ db, email: "me@example.com" });
-        await db
-          .update(schema.user)
-          .set({ adminPasswordFingerprint: await passwordHashFingerprint("x") })
-          .where(eq(schema.user.id, me));
-        const connecting = await insertSession({ db, userId: me });
-        const stranger = await insertSession({ db, userId: me });
-        const intent = await startConnect({
-          db,
-          userId: me,
-          sessionId: connecting,
-          providerId: "saml",
-        });
-        const outcome = await login({
-          db,
-          email: "me@example.com",
-          accountId: "me-nameid",
-          linkIntent: intent,
-        });
-        expect(outcome).toMatchObject({
-          kind: "signed-in",
-          linked: true,
-          revokedSessionIds: [stranger],
-        });
-        expect(await accountsOf({ db, userId: me })).toEqual(["saml"]);
-        const sessions = await db
-          .select({ id: schema.session.id })
-          .from(schema.session)
-          .where(eq(schema.session.userId, me));
-        expect(sessions.map((s) => s.id)).toEqual([connecting]);
-      });
+      // M4 (administrator-set passwords): bootstrap-takeover.it.test.ts.
 
       it("M3: a link request onto a user the actor may not act as is forbidden, not approved", async () => {
         const admin = await insertUser({ db, email: "admin@example.com" });
@@ -686,6 +627,7 @@ describe.skipIf(!isIntegrationEnabled())(
           decision: "approve",
           actorId: "delegated-manager",
           mayApproveForTarget: async (targetUserId) => targetUserId !== admin,
+          onSessionsRevoked: noRevokedSessions,
         });
         expect(results).toEqual([{ id: request.id, outcome: "forbidden" }]);
         expect(await accountsOf({ db, userId: admin })).toEqual(["credential"]);
@@ -696,6 +638,7 @@ describe.skipIf(!isIntegrationEnabled())(
           decision: "deny",
           actorId: "delegated-manager",
           mayApproveForTarget: async () => false,
+          onSessionsRevoked: noRevokedSessions,
         });
         expect(denied).toEqual([{ id: request.id, outcome: "denied" }]);
 
@@ -882,7 +825,7 @@ describe.skipIf(!isIntegrationEnabled())(
           emailVerified: true,
         });
         const [request] = await listLinkRequests({ db, status: "pending", limit: 10 });
-        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a" });
+        await decideLinkRequests({ db, ids: [request.id], decision: "approve", actorId: "a", mayApproveForTarget: allowAnyLinkTarget, onSessionsRevoked: noRevokedSessions });
 
         const response = await fakeOAuthLogin({
           accountId: "gh-dev",
@@ -921,6 +864,77 @@ describe.skipIf(!isIntegrationEnabled())(
           .from(schema.user)
           .where(and(eq(schema.user.id, invited)));
         expect(row.invitedPending).toBe(false);
+      });
+
+      it("M4: an invite's GitHub auto-link takes over: the administrator-set password and its tokens are revoked", async () => {
+        const invited = await insertUser({
+          db,
+          email: "boot@example.com",
+          emailVerified: true,
+          invitedPending: true,
+        });
+        await db
+          .update(schema.user)
+          .set({ adminSetPassword: true })
+          .where(eq(schema.user.id, invited));
+        const now = new Date();
+        await db.insert(schema.personalAccessToken).values({
+          id: crypto.randomUUID(),
+          userId: invited,
+          name: "minted with the bootstrap password",
+          prefix: "cs_pat_x",
+          tokenHash: crypto.randomUUID(),
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + 3_600_000),
+        });
+        const response = await fakeOAuthLogin({
+          accountId: "gh-boot",
+          email: "boot@example.com",
+          emailVerified: true,
+        });
+        expect(response.json).toMatchObject({ error: null, userId: invited });
+        expect(await accountsOf({ db, userId: invited })).toEqual(["github"]);
+        const tokens = await db
+          .select({ revokedAt: schema.personalAccessToken.revokedAt })
+          .from(schema.personalAccessToken)
+          .where(eq(schema.personalAccessToken.userId, invited));
+        expect(tokens.every((t) => t.revokedAt !== null)).toBe(true);
+        const [row] = await db
+          .select({ adminSetPassword: schema.user.adminSetPassword })
+          .from(schema.user)
+          .where(eq(schema.user.id, invited));
+        expect(row.adminSetPassword).toBe(false);
+      });
+
+      it("M4: a GitHub Connect from an account still on its administrator-set password is refused", async () => {
+        const holder = await insertUser({ db, email: "holder@example.com" });
+        await db
+          .update(schema.user)
+          .set({ adminSetPassword: true })
+          .where(eq(schema.user.id, holder));
+        socialConnect.userId = holder;
+        const response = await fakeOAuthLogin({
+          accountId: "gh-holders-own",
+          email: "holder@example.com",
+          emailVerified: true,
+        });
+        expect(response.json.userId ?? null).toBeNull();
+        expect(await accountsOf({ db, userId: holder })).toEqual(["credential"]);
+      });
+
+      it("a GitHub Connect from an account with its own password links", async () => {
+        const me = await insertUser({ db, email: "own@example.com" });
+        socialConnect.userId = me;
+        const response = await fakeOAuthLogin({
+          accountId: "gh-own",
+          email: "own@example.com",
+          emailVerified: true,
+        });
+        expect(response.json).toMatchObject({ error: null, userId: me });
+        expect(await accountsOf({ db, userId: me })).toEqual([
+          "credential",
+          "github",
+        ]);
       });
     });
   },

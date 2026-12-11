@@ -23,6 +23,7 @@ import {
   CollectorConfigEntrySchema,
   CreateHealthCheckConfigurationSchema,
   healthCheckAccess,
+  healthCheckContract,
   NotificationPolicySchema,
   RecoverySecondsSchema,
   type InheritableAssignmentField,
@@ -544,6 +545,8 @@ export function buildHealthcheckKind(
       return { entityId: config.id };
     },
 
+    // The API delete: its declared `deletes` releases the check's team grants.
+    deleteProcedure: healthCheckContract.deleteConfiguration,
     delete: async ({
       entityId,
       context,

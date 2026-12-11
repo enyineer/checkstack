@@ -7,7 +7,7 @@ import { createSloObjectiveWrites, type SloWriteService } from "./objective-writ
 import { createWriteSideEffectFakes } from "./objective-writes.test-fakes";
 import type { SloObjective } from "@checkstack/slo-common";
 import { sloObjectiveFormSchema } from "@checkstack/slo-common";
-import { buildSloKind, sloSpec } from "./slo-gitops-kinds";
+import { buildSloKind, fixedSloRefChanges, sloSpec } from "./slo-gitops-kinds";
 
 const noopLogger = {
   debug: () => {},
@@ -221,6 +221,42 @@ describe("buildSloKind", () => {
     });
   });
 
+  it("rejects a changed systemRef on update like the API (which cannot move an SLO)", async () => {
+    await expect(
+      kind.reconcile({
+        entity: mkEntity("payments", {
+          systemRef: { kind: "System", name: "other-api" },
+          target: 99.9,
+          windowDays: 30,
+        }),
+        existingEntityId: "slo-existing",
+        context: buildContext({
+          resolveEntityRef: refResolver({ "other-api": "sys-2" }),
+        }),
+      }),
+    ).rejects.toThrow(/systemRef cannot change after the SLO is created/);
+    expect(stub.updateObjective).not.toHaveBeenCalled();
+    expect(stub.createObjective).not.toHaveBeenCalled();
+  });
+
+  it("rejects a changed healthcheckRef on update", async () => {
+    await expect(
+      kind.reconcile({
+        entity: mkEntity("payments", {
+          systemRef: { kind: "System", name: "payments-api" },
+          healthcheckRef: { kind: "Healthcheck", name: "db" },
+          target: 99.9,
+          windowDays: 30,
+        }),
+        existingEntityId: "slo-existing",
+        context: buildContext({
+          resolveEntityRef: refResolver({ "payments-api": "sys-1", db: "hc-1" }),
+        }),
+      }),
+    ).rejects.toThrow(/healthcheckRef cannot change after the SLO is created/);
+    expect(stub.updateObjective).not.toHaveBeenCalled();
+  });
+
   it("treats pending-* entityIds as fresh creates", async () => {
     await kind.reconcile({
       entity: mkEntity("payments", {
@@ -319,5 +355,32 @@ describe("SLO spec is derived from the editor form", () => {
         burnRateThresholds: { warningPercent: 60 },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("fixedSloRefChanges", () => {
+  const current = { systemId: "sys-1", healthCheckConfigurationId: null };
+
+  it("is empty when the manifest names the same system and check", () => {
+    expect(fixedSloRefChanges({ name: "s", current, desired: { systemId: "sys-1" } })).toEqual([]);
+    expect(
+      fixedSloRefChanges({
+        name: "s",
+        current: { systemId: "sys-1", healthCheckConfigurationId: "hc-1" },
+        desired: { systemId: "sys-1", healthCheckConfigurationId: "hc-1" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("names each changed field with the fix", () => {
+    const changes = fixedSloRefChanges({
+      name: "s",
+      current: { systemId: "sys-1", healthCheckConfigurationId: "hc-1" },
+      desired: { systemId: "sys-2" },
+    });
+    expect(changes).toHaveLength(2);
+    expect(changes[0]).toContain("systemRef");
+    expect(changes[1]).toContain("healthcheckRef");
+    expect(changes[0]).toContain("Create a new SLO");
   });
 });

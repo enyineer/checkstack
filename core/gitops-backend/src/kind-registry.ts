@@ -1,14 +1,20 @@
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
+import {
+  releaseDeletedGrants,
+  toJsonSchema,
+  type AuthService,
+} from "@checkstack/backend-api";
 import {
   resolveOptionalText,
   resolveText,
   type PluginMetadata,
+  type ProcedureWithMeta,
 } from "@checkstack/common";
 import type {
   EntityKindDefinition,
   EntityKindExtensionDefinition,
   EntityKindRegistry,
+  KindDeleteFn,
   KindDescription,
   KindPlugin,
   SpecSchemaDocumentation,
@@ -41,9 +47,20 @@ function conformsToSpec<TSpec>(
  */
 export function eraseKindDefinition<TSpec>(
   definition: EntityKindDefinition<TSpec>,
+  {
+    getGrantReleaser,
+  }: {
+    /** See {@link createEntityKindRegistry}. */
+    getGrantReleaser?: () => GrantReleaser | undefined;
+  } = {},
 ): EntityKindDefinition<unknown> {
-  const { reconcile, ...rest } = definition;
-  return {
+  const {
+    reconcile,
+    delete: deleteObject,
+    deleteProcedure,
+    ...rest
+  } = definition;
+  const base: EntityKindDefinition<unknown> = {
     ...rest,
     reconcile: async ({ entity, ...params }) => {
       const { spec } = entity;
@@ -55,6 +72,85 @@ export function eraseKindDefinition<TSpec>(
       return reconcile({ ...params, entity: { ...entity, spec } });
     },
   };
+  if (!deleteObject || !deleteProcedure) return base;
+  return {
+    ...base,
+    deleteProcedure,
+    delete: withDeclaredGrantRelease({
+      deleteObject,
+      procedure: deleteProcedure,
+      getGrantReleaser: getGrantReleaser ?? noGrantReleaser,
+    }),
+  };
+}
+
+/** What a kind deletion needs to release the deleted object's team grants. */
+export type GrantReleaser = Pick<AuthService, "deleteObjectRelations">;
+
+/** No releaser bound (a registry outside the backend, e.g. in tests). */
+const noGrantReleaser = (): GrantReleaser | undefined => {
+  return;
+};
+
+/**
+ * Wrap a kind's delete so the declared `deletes` effect of its API delete
+ * procedure runs after it, exactly like `autoAuthMiddleware` after the RPC
+ * call: the deleted object's team grants are released. Fails CLOSED before
+ * deleting anything when the procedure declares grants to release but no
+ * releaser is bound (the object would otherwise leave its grants behind).
+ */
+export function withDeclaredGrantRelease({
+  deleteObject,
+  procedure,
+  getGrantReleaser,
+}: {
+  deleteObject: KindDeleteFn;
+  procedure: ProcedureWithMeta;
+  getGrantReleaser: () => GrantReleaser | undefined;
+}): KindDeleteFn {
+  const deletes = procedure["~orpc"].meta.deletes;
+  return async (params) => {
+    if (!deletes) {
+      await deleteObject(params);
+      return;
+    }
+    const auth = getGrantReleaser();
+    if (!auth) {
+      throw new Error(
+        "GitOps cannot delete the object yet: team grant release is not bound (the backend is still starting).",
+      );
+    }
+    await deleteObject(params);
+    if (!params.entityId) return;
+    const id = params.entityId;
+    await releaseDeletedGrants({
+      deletes,
+      // The shapes the RPC call has: the id at the declared input path, or a
+      // per-id `deleted` result under the declared output key.
+      input:
+        deletes.idParam === undefined
+          ? {}
+          : nestAt({ path: deletes.idParam, value: id }),
+      output:
+        deletes.resultsKey === undefined
+          ? {}
+          : nestAt({
+              path: deletes.resultsKey,
+              value: [{ id, status: "deleted" }],
+            }),
+      auth,
+      logger: params.context.logger,
+    });
+  };
+}
+
+/** `{ a: { b: value } }` for the path `a.b`. */
+function nestAt({ path, value }: { path: string; value: unknown }): unknown {
+  let result: unknown = value;
+  for (const segment of path.split(".").toReversed()) {
+    result = { [segment]: result };
+  }
+  return result;
 }
 
 /**
@@ -184,6 +280,12 @@ function describeRegisteredKind({
 export function createEntityKindRegistry() {
   const kinds = new Map<string, RegisteredKind>();
   /**
+   * Releases a deleted object's team grants (the auth service), bound in the
+   * gitops backend's `init` (kinds register before it). See
+   * {@link withDeclaredGrantRelease}.
+   */
+  let grantReleaser: GrantReleaser | undefined;
+  /**
    * Lazy documentation providers, invoked on every `describeKinds()` so the
    * docs they return reflect the current state of whatever they read (e.g.
    * the automation trigger/action registries, populated across plugins with
@@ -257,6 +359,8 @@ export function createEntityKindRegistry() {
     }) => z.ZodType<unknown>;
     /** List all registered kinds. */
     getKinds: () => EntityKindDefinition<unknown>[];
+    /** Bind the auth service kind deletions release team grants with. */
+    bindGrantReleaser: (releaser: GrantReleaser) => void;
     /** Describe all registered kinds with docs and JSON Schema representations. */
     describeKinds: () => KindDescription[];
     /** Describe one registered kind; `undefined` when it is not registered. */
@@ -278,7 +382,9 @@ export function createEntityKindRegistry() {
         );
       }
 
-      const erased = eraseKindDefinition(definition);
+      const erased = eraseKindDefinition(definition, {
+        getGrantReleaser: () => grantReleaser,
+      });
       if (existing) {
         // Extensions were registered before the kind — attach the definition
         existing.definition = erased;
@@ -383,6 +489,10 @@ export function createEntityKindRegistry() {
         ]),
       );
       return base.extend(extensionShape);
+    },
+
+    bindGrantReleaser(releaser) {
+      grantReleaser = releaser;
     },
 
     getKinds() {

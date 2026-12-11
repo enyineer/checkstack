@@ -93,7 +93,7 @@ spec:
     create:
       "Creates the objective for the referenced system (and health check) with the target, window and options. Missing options use the defaults shown in the field reference.",
     update:
-      "Updates target, window, dependency exclusion, maintenance handling and burn-rate thresholds in place. `systemRef` and `healthcheckRef` are fixed when the SLO is created: to retarget an SLO, give the manifest a new `metadata.name` (and remove the old one).",
+      "Updates target, window, dependency exclusion, maintenance handling and burn-rate thresholds in place. `systemRef` and `healthcheckRef` are fixed when the SLO is created, as in the API: a sync that changes either fails with an error naming the field and changes nothing. To retarget an SLO, give the manifest a new `metadata.name` (and remove the old one).",
     delete:
       "Deleting the manifest orphans the SLO (or deletes it with deletion policy `auto`). Deleting an SLO is destructive: its tracking stops.",
   },

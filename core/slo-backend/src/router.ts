@@ -9,7 +9,7 @@ import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { SloCache } from "./cache";
 import type { SloObjectiveWrites } from "./objective-writes";
-import { filterSloRowsForCaller } from "./read-access";
+import { filterSloRowsForCaller, readableObjectiveIds } from "./read-access";
 
 export function createRouter({
   service,
@@ -87,8 +87,8 @@ export function createRouter({
     }),
 
     getObjectivesForSystem: os.getObjectivesForSystem.handler(
-      async ({ input }) =>
-        cache.wrapSystem(input.systemId, async () => {
+      async ({ input, context }) => {
+        const entries = await cache.wrapSystem(input.systemId, async () => {
           const objectives = await service.getObjectivesForSystem({
             systemId: input.systemId,
           });
@@ -98,11 +98,21 @@ export function createRouter({
               status: await computeStatusFresh(objective),
             })),
           );
-        }),
+        });
+        // The parent gate authorized the SYSTEM; a team-private SLO on it is
+        // still hidden from callers who cannot read it (after the shared
+        // cache, which holds every objective of the system).
+        const readable = await readableObjectiveIds({
+          user: context.user,
+          auth: context.auth,
+          ids: entries.map((entry) => entry.objective.id),
+        });
+        return entries.filter((entry) => readable.has(entry.objective.id));
+      },
     ),
 
     getBulkObjectivesForSystems: os.getBulkObjectivesForSystems.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: see ./cache.ts for the invalidation contract.
         const systems: Record<
           string,
@@ -128,7 +138,24 @@ export function createRouter({
           }),
         );
 
-        return { systems };
+        // One batched readability check over every objective of every
+        // system: team-private SLOs stay hidden from callers who cannot read
+        // them (the parentRecord gate only authorized the systems).
+        const readable = await readableObjectiveIds({
+          user: context.user,
+          auth: context.auth,
+          ids: Object.values(systems).flatMap((entries) =>
+            entries.map((entry) => entry.objective.id),
+          ),
+        });
+        return {
+          systems: Object.fromEntries(
+            Object.entries(systems).map(([systemId, entries]) => [
+              systemId,
+              entries.filter((entry) => readable.has(entry.objective.id)),
+            ]),
+          ),
+        };
       },
     ),
 
@@ -197,9 +224,15 @@ export function createRouter({
       };
     }),
 
-    getAchievements: os.getAchievements.handler(async ({ input }) => {
-      const achievements = await service.getAchievements({
-        systemId: input.systemId,
+    getAchievements: os.getAchievements.handler(async ({ input, context }) => {
+      // Achievements are SYSTEM-level rows (no objective id): the same
+      // visibility rule as `getRecentMilestones`, which lists the same rows
+      // across systems.
+      const achievements = await filterSloRowsForCaller({
+        user: context.user,
+        auth: context.auth,
+        rows: await service.getAchievements({ systemId: input.systemId }),
+        getSystemId: (achievement) => achievement.systemId,
       });
       return { achievements };
     }),

@@ -1,5 +1,9 @@
 import { and, eq, notLike, or, sql, type SQL } from "drizzle-orm";
 import {
+  CLAIM_ENTITY_ID_PREFIX,
+  hasObjectId,
+} from "./sync/provenance-event.logic";
+import {
   readScopeSql,
   resolveCallerReadScope,
   type RpcContext,
@@ -43,7 +47,8 @@ export function isProvenanceRowVisible({
   row: { kind: string; entityId: string };
 }): boolean {
   if (visibility.mode === "full") return true;
-  if (row.entityId.startsWith(PENDING_PREFIX)) return false;
+  // A placeholder or a claim names no object yet: admins only.
+  if (!hasObjectId(row.entityId)) return false;
   const scope = visibility.byKind.get(row.kind);
   return scope !== undefined && readScopeAllows({ scope, id: row.entityId });
 }
@@ -83,6 +88,7 @@ export function provenanceVisibilitySql({
   if (perKind.length === 0) return sql`false`;
   return and(
     notLike(schema.provenance.entityId, `${PENDING_PREFIX}%`),
+    notLike(schema.provenance.entityId, `${CLAIM_ENTITY_ID_PREFIX}%`),
     or(...perKind),
   );
 }

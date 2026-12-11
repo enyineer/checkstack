@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AccessRule, Text } from "@checkstack/common";
+import type { AccessRule, ProcedureWithMeta, Text } from "@checkstack/common";
 import type { EntityEnvelope } from "./entity-envelope";
 import type { KindDocs, KindExtensionDocs } from "./kind-docs";
 
@@ -88,7 +88,7 @@ export interface KindSpecIssue {
  * erases this generic at its boundary, so a mismatch between `specSchema` and
  * what `reconcile` reads is a compile error in the owning plugin.
  */
-export interface EntityKindDefinition<TSpec = unknown> {
+export interface EntityKindDefinitionBase<TSpec = unknown> {
   /** The API version this kind belongs to (e.g., "checkstack.io/v1alpha1"). */
   apiVersion: string;
 
@@ -153,17 +153,36 @@ export interface EntityKindDefinition<TSpec = unknown> {
     context: ReconcileContext;
   }) => Promise<{ entityId: string }>;
 
-  /**
-   * Called when an entity of this kind is removed from git (deletion policy: "auto")
-   * or when an orphan is manually confirmed for deletion.
-   */
-  delete?: (params: {
-    entityName: string;
-    /** The plugin-specific entity ID from provenance, if available. */
-    entityId?: string;
-    context: ReconcileContext;
-  }) => Promise<void>;
 }
+
+/** Deletes the object of a kind (see {@link KindDeletion}). */
+export type KindDeleteFn = (params: {
+  entityName: string;
+  /** The plugin-specific entity ID from provenance, if available. */
+  entityId?: string;
+  context: ReconcileContext;
+}) => Promise<void>;
+
+/**
+ * How a kind's object is deleted when its manifest disappears (deletion policy
+ * `auto`) or an orphan is confirmed for deletion. Either the kind cannot
+ * delete at all, or it names BOTH the delete function and the contract
+ * procedure the API deletes the same object with:
+ *
+ * - `delete` removes the object through the shared write path.
+ * - `deleteProcedure` is that API procedure (e.g. `catalogContract.deleteSystem`).
+ *   After `delete` succeeds the registry runs the procedure's DECLARED `deletes`
+ *   effect (releasing the deleted object's team grants), exactly like
+ *   `autoAuthMiddleware` does after the RPC call. Required by type, so a kind
+ *   cannot delete without the declared grant release.
+ */
+export type KindDeletion =
+  | { delete?: undefined; deleteProcedure?: undefined }
+  | { delete: KindDeleteFn; deleteProcedure: ProcedureWithMeta };
+
+/** A kind definition: its schema, docs, reconcile and (optional) deletion. */
+export type EntityKindDefinition<TSpec = unknown> =
+  EntityKindDefinitionBase<TSpec> & KindDeletion;
 
 /**
  * Definition for extending an existing entity kind's spec.

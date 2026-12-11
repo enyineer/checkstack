@@ -167,9 +167,11 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         secrets: coreServices.secrets,
         advisoryLock: coreServices.advisoryLock,
+        auth: coreServices.auth,
       },
       init: async ({
         clients: { auth: authClient },
+        auth,
         logger,
         database,
         rpc,
@@ -195,6 +197,10 @@ export default createBackendPlugin({
         }
 
         logger.debug("🔄 Initializing GitOps Backend...");
+
+        // A kind deletion releases the deleted object's team grants (the
+        // declared `deletes` of its API delete procedure), like the API does.
+        kindRegistry.bindGrantReleaser(auth);
 
         const db = database as SafeDatabase<typeof schema>;
 

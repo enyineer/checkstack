@@ -314,8 +314,21 @@ function createWorld() {
     logger,
     catalogWrites: writes,
   });
-  const rpcContext = () =>
-    createMockRpcContext({
+  // Team grants released after a delete: by the RPC middleware (the
+  // procedure's declared `deletes`) and by the GitOps kind registry.
+  const grantReleaser = {
+    deleteObjectRelations: async ({
+      objectType,
+      objectId,
+    }: {
+      objectType: string;
+      objectId: string;
+    }) => {
+      log.push(`grants.release:${objectType}:${objectId}`);
+    },
+  };
+  const rpcContext = () => {
+    const base = createMockRpcContext({
       user: {
         type: "user" as const,
         id: "admin",
@@ -324,9 +337,15 @@ function createWorld() {
       },
       emitHook,
     });
+    return {
+      ...base,
+      auth: { ...base.auth, deleteObjectRelations: grantReleaser.deleteObjectRelations },
+    };
+  };
 
   // GitOps path: the real kind registry, with the catalog kinds registered.
   const kindRegistry = createEntityKindRegistry();
+  kindRegistry.bindGrantReleaser(grantReleaser);
   registerCatalogGitOpsKinds({
     kindRegistry,
     getWrites: () => writes,
@@ -517,6 +536,8 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
       "cache.topology",
       "cache.contacts:sys-1",
       "signal:catalog.changed:system:deleted:sys-1",
+      // N4: the declared `deletes` releases the team grants on both paths.
+      "grants.release:catalog.system:sys-1",
     ]);
   });
 
@@ -603,6 +624,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
       "notification.remove:catalog.group:$ID",
       "cache.topology",
       "signal:catalog.changed:group:deleted:$ID",
+      "grants.release:catalog.group:$ID",
     ]);
   });
 
@@ -645,6 +667,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     expect(gitDelete).toEqual([
       "hook:catalog.environment.removed:env-1",
       "signal:catalog.changed:environment:deleted:env-1",
+      "grants.release:catalog.environment:env-1",
     ]);
   });
 
@@ -687,6 +710,52 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     expect(gitLog).toContain("notification.parents:sys-1:[g-b]");
     expect(gitLog).toContain("signal:catalog.changed:membership:updated:sys-1");
     expect(git.systemGroups).toEqual([{ groupId: "g-b", systemId: "sys-1" }]);
+  });
+
+  it("N7: a link from another provider's System to this provider's Group survives this provider's syncs", async () => {
+    // Provider A owns Group "shared" (g-shared) and System sys-a; provider B
+    // owns System sys-b. A reference resolves to the object whatever provider
+    // manages it, so B's System may join A's Group. Links are declared on the
+    // System side only: each System's sync diffs ITS OWN memberships, so A's
+    // syncs never remove B's link and B's syncs never touch A's System.
+    const world = createWorld();
+    await world.store.createSystem({ name: "A" }, "sys-a");
+    await world.store.createSystem({ name: "B" }, "sys-b");
+    await world.store.createGroup({ name: "Shared" }, "g-shared");
+    await world.store.createGroup({ name: "Other" }, "g-other");
+    world.refs.set("Group:shared", "g-shared");
+    world.refs.set("Group:other", "g-other");
+
+    // B: sys-b joins A's group.
+    await world.gitops.extension({
+      namespace: systemGroupsExtensionStatic.namespace,
+      systemId: "sys-b",
+      refs: [{ kind: "Group", name: "shared" }],
+    });
+    // A re-syncs its Group and its System (which declares other groups).
+    await world.gitops.reconcile({
+      kind: "Group",
+      name: "shared",
+      existingEntityId: "g-shared",
+    });
+    await world.gitops.extension({
+      namespace: systemGroupsExtensionStatic.namespace,
+      systemId: "sys-a",
+      refs: [{ kind: "Group", name: "other" }],
+    });
+    expect(world.systemGroups).toContainEqual({ groupId: "g-shared", systemId: "sys-b" });
+    expect(world.systemGroups).toContainEqual({ groupId: "g-other", systemId: "sys-a" });
+
+    // B moving its System elsewhere changes only sys-b's memberships.
+    await world.gitops.extension({
+      namespace: systemGroupsExtensionStatic.namespace,
+      systemId: "sys-b",
+      refs: [{ kind: "Group", name: "other" }],
+    });
+    expect(world.systemGroups.toSorted((x, y) => x.systemId.localeCompare(y.systemId))).toEqual([
+      { groupId: "g-other", systemId: "sys-a" },
+      { groupId: "g-other", systemId: "sys-b" },
+    ]);
   });
 
   it("System.environments sets memberships like the API", async () => {

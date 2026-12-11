@@ -776,8 +776,24 @@ fixed delegation - there is no recursive resource hierarchy.
 > `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, dependency
 > `getBulkWarnings`) is `parentRecord` on `catalog.system`; `record` would check
 > system ids against the rule's own type, which nobody can hold a grant on.
-> This is enforced by the conformance test in
+> The same holds for a single id: `getAggregatedHistory` (one check on one
+> system) is `parent` on `catalog.system` with `idParam: "systemId"`.
+> A mode that checks the rule's OWN type (`id`, `record`, `listFilter`, `bulk`,
+> `type`, `create`) needs a rule from `defineResource`: a standalone
+> `defineAccessRule` rule (such as `healthcheck.status`) names a type no grant
+> is keyed on. An id parameter named after another team-scoped type (a
+> `systemId` under an incident rule) belongs to `parent` / `parentRecord`.
+> Both are enforced by the conformance test in
 > `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`.
+
+A read whose parent id is OPTIONAL (a cross-cutting feed such as health check
+`getHistory` / `getRunStats`) fits no mode: `parent` cannot scope a call
+without the id, and `{ by: "global" }` refuses every team-grant holder. Enforce
+it in the handler instead: with the id, decide like `parent`; without it, deny
+a caller with neither the rule nor any grant, and filter rows in SQL before
+`LIMIT` / `OFFSET`. Keep the decision a pure function with a test per
+principal (`decideStatusRunScope` in `status-run-scope.ts`) and document it
+with an `accessNote`.
 
 #### Paginated lists (`listFilter`)
 
