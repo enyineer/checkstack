@@ -22,6 +22,13 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
+  /**
+   * True only for a user an administrator created who has never signed in.
+   * The admin vouched for the address, so the FIRST external sign-in whose
+   * asserted email matches may link to this user without an approval
+   * (account linking case (c)). Cleared on the first session.
+   */
+  invitedPending: boolean("invited_pending").notNull().default(false),
 });
 
 export const session = pgTable("session", {
@@ -677,5 +684,91 @@ export const consumedOneTimeId = pgTable(
   },
   (t) => ({
     expiresAtIdx: index("consumed_one_time_id_expires_at_idx").on(t.expiresAt),
+  }),
+);
+
+// --- Account linking (no implicit / email-based linking) ---
+//
+// An external sign-in (LDAP, SAML, GitHub, ...) whose identity is unknown but
+// whose asserted email matches an EXISTING user is never linked on its own:
+// it becomes a link request an administrator approves or denies. One row per
+// (provider, external account, target user); a repeat sign-in refreshes the
+// pending row instead of piling up duplicates.
+export const accountLinkRequest = pgTable(
+  "auth_account_link_requests",
+  {
+    id: text("id").primaryKey(),
+    providerId: text("provider_id").notNull(),
+    accountId: text("account_id").notNull(),
+    assertedEmail: text("asserted_email").notNull(),
+    assertedName: text("asserted_name"),
+    targetUserId: text("target_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** `pending` | `approved` | `denied` (see `LinkRequestStatusSchema`). */
+    status: text("status").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+    /** A pending request no longer counts after this; a new sign-in re-opens it. */
+    expiresAt: timestamp("expires_at").notNull(),
+    decidedAt: timestamp("decided_at"),
+    /** User id of the deciding admin, or `cli` for the break-glass script. */
+    decidedBy: text("decided_by"),
+  },
+  (t) => ({
+    identityTargetUnique: uniqueIndex(
+      "auth_account_link_requests_identity_target_uidx",
+    ).on(t.providerId, t.accountId, t.targetUserId),
+    statusIdx: index("auth_account_link_requests_status_idx").on(
+      t.status,
+      t.createdAt,
+    ),
+  }),
+);
+
+// Session-bound "Connect a sign-in method" intents. Minted by a signed-in user
+// (Settings > Profile > Sign-in methods), carried through the external flow
+// (SAML RelayState, the LDAP connect form) and consumed exactly once by
+// `upsertExternalUser`, which then links the external identity to the minting
+// user (account linking case (a)). Only the SHA-256 of the token is stored.
+export const accountLinkIntent = pgTable(
+  "auth_account_link_intents",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The session that minted the intent; the link fails once it is gone. */
+    sessionId: text("session_id"),
+    providerId: text("provider_id").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresAtIdx: index("auth_account_link_intents_expires_at_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
+// Durable audit trail for identity changes an administrator (or the
+// break-glass CLI) made: marking an email verified, approving or denying a
+// link request, linking a sign-in method. Append-only.
+export const identityAuditEvent = pgTable(
+  "auth_identity_audit_events",
+  {
+    id: text("id").primaryKey(),
+    createdAt: timestamp("created_at").notNull(),
+    /** User id of the actor, `cli` for the break-glass script, `system` otherwise. */
+    actorId: text("actor_id").notNull(),
+    /** See `IdentityAuditActionSchema`. */
+    action: text("action").notNull(),
+    targetUserId: text("target_user_id"),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => ({
+    createdAtIdx: index("auth_identity_audit_events_created_at_idx").on(
+      t.createdAt,
+    ),
   }),
 );

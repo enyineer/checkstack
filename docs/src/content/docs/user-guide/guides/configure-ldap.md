@@ -78,6 +78,13 @@ If you front the directory with a private CA:
 - **Auto-create users** - if `true`, users are created in Checkstack on first successful sign in. Recommended.
 - **Auto-update users** - if `true`, attribute mappings are refreshed on every login (name, email, group memberships).
 
+If a user with the same email already exists (for example a password account),
+the first LDAP sign-in becomes a link request for an administrator. Users can
+skip that by connecting LDAP themselves under Settings > Profile > Sign-in
+methods. A directory entry without a `mail` attribute gets a placeholder
+address (`<username>@ldap.local`) that is never treated as verified. See
+[Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).
+
 ## 5. Configure group-to-role mapping
 
 Group mapping auto-assigns Checkstack roles based on `memberOf` attributes returned in the user record. Without it, every LDAP user lands with no roles.

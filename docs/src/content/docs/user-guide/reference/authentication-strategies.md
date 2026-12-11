@@ -74,7 +74,10 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 - A successful password reset signs the user out of every existing session.
 - Changing your email address in your profile marks the new address as
-  unverified.
+  unverified. It becomes verified again when you sign in through a company
+  identity provider (LDAP, SAML, GitHub) that asserts exactly that address, or
+  when an administrator marks it verified. See
+  [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/#email-verification).
 - Until the onboarding has created the first administrator, public sign-up is
   refused, so nobody can claim a fresh instance before you finish the setup.
 
@@ -86,6 +89,11 @@ including IdP-initiated SAML responses. Changes to strategies, the registration
 toggle, and the MCP / OAuth settings apply to every replica of a multi-pod
 deployment: the replica that saved the change notifies the others, and each
 replica also re-checks the settings every minute as a safety net.
+
+Disabling a strategy is refused when no administrator could sign in
+afterwards: at least one platform administrator must have another enabled
+sign-in method connected. If you lock yourself out anyway, re-enable password
+login with the [break-glass CLI](/checkstack/user-guide/guides/connect-sign-in-methods/#break-glass-cli).
 
 ### GitHub OAuth
 
@@ -114,7 +122,6 @@ Navigate to **Settings > Organization > Sign-in > Sign-in strategies** (`/settin
 | `IdP Certificate` | X.509 certificate for signature validation |
 | `SP Entity ID` | Unique identifier for Checkstack (default: `checkstack`) |
 | `Attribute Mapping` | Map SAML claims to user fields (email, name) |
-| `Link Existing Accounts By Email` | Link a SAML login to an existing user with the same email. See [Linking existing accounts by email](#linking-existing-accounts-by-email). |
 
 #### Replay protection and metadata caching
 
@@ -139,7 +146,6 @@ Checkstack supports LDAP and Active Directory authentication:
 | `Bind Password` | Service account password |
 | `Base DN` | Search base (e.g., `ou=users,dc=example,dc=com`) |
 | `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`) |
-| `Link Existing Accounts By Email` | Link an LDAP login to an existing user with the same email. See [Linking existing accounts by email](#linking-existing-accounts-by-email). |
 
 #### LDAP login protection
 
@@ -153,27 +159,28 @@ Checkstack supports LDAP and Active Directory authentication:
   refused until the window ends. Successful logins are never counted, so normal
   use never hits the limit.
 
-## Linking existing accounts by email
+## How a sign-in finds its account
 
-When an LDAP or SAML login arrives, Checkstack resolves the user in this order:
+Checkstack never links a sign-in to an existing user because the email
+matches. Whoever controls an identity provider or directory entry with
+someone's email address would otherwise become that person, including an
+administrator. When an LDAP, SAML or GitHub sign-in arrives, Checkstack
+resolves the user in this order:
 
-1. A user that already signed in with this exact directory identity logs in.
-2. A user with the same email that already signed in through this strategy
-   before logs in.
-3. Another existing user with the same email is linked to the login **only if**
-   `Link Existing Accounts By Email` is enabled. Otherwise the login is refused
-   with a clear message.
-4. With no match, a new user is created (subject to the registration settings).
+1. The exact external identity (strategy plus account id, such as the LDAP
+   username, the SAML NameID or the GitHub user id) is already connected to a
+   user: that user signs in.
+2. The user started a **Connect** from Settings > Profile > Sign-in methods:
+   the identity is connected to them.
+3. An administrator created the user and they never signed in: the identity is
+   connected on that first sign-in.
+4. Another user has the same email address: the sign-in becomes a **link
+   request** that an administrator approves or denies. Nothing is linked and no
+   session is created until then.
+5. No user has the email: a new user is created (subject to the registration
+   settings).
 
-> [!WARNING]
-> Linking by email lets whoever controls a directory or IdP entry with an
-> existing user's email address sign in as that user, including an
-> administrator. Only enable it when every email address in the directory is
-> verified and cannot be changed by its owner.
-
-Strategies configured before this setting existed keep linking by email (the
-setting is migrated to enabled), so existing logins keep working. New strategy
-configurations start with linking disabled.
+See [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/) for the user and administrator flows.
 
 ## Group-to-role mapping
 

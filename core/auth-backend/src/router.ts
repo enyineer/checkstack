@@ -69,7 +69,21 @@ import {
   assertMayRemoveRoles,
   isWildcardOrService,
 } from "./delegation";
-import { decideExternalLogin, REFUSE_LINK_MESSAGE } from "./external-login";
+import { checkSignInLockout } from "./external-login";
+import {
+  applyExternalLogin,
+  createLinkIntent as createLinkIntentRow,
+  decideLinkRequests,
+  listIdentityAuditEvents,
+  listLinkRequests,
+  markEmailsVerified,
+} from "./account-linking-store";
+import {
+  IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
+  isPlaceholderEmail,
+  LINK_INTENT_INVALID_MESSAGE,
+  LINK_REQUEST_PENDING_MESSAGE,
+} from "@checkstack/auth-common";
 import { CLIENT_IP_HEADER } from "./client-ip";
 import {
   isLoginAllowed,
@@ -133,6 +147,19 @@ import {
  */
 function legacyLocalAccountIssuer(providerId: string): string {
   return `local:${providerId}`;
+}
+
+/**
+ * Whether a signed-in user can connect this strategy from their profile:
+ * better-auth social providers (OAuth `linkSocial`) and strategies that accept
+ * a link intent (LDAP, SAML). Password login is set, not connected.
+ */
+function strategySupportsConnect(strategy: AuthStrategy<unknown>): boolean {
+  if (strategy.id === "credential") return false;
+  const flow = strategy.clientFlow;
+  if (!flow || flow.type === "oauth") return true;
+  if (flow.type === "credential") return false;
+  return strategy.supportsLinkIntent === true;
 }
 
 /** Whether the caller holds the role itself (and is not a platform admin). */
@@ -432,6 +459,7 @@ export const createAuthRouter = (
           icon: strategy.icon,
           requiresManualRegistration: strategy.requiresManualRegistration,
           clientFlow: strategy.clientFlow,
+          supportsConnect: strategySupportsConnect(strategy),
         };
       }),
     );
@@ -973,6 +1001,24 @@ export const createAuthRouter = (
       throw notFound("Strategy", { id: id });
     }
 
+    // Lockout guard: turning a strategy off must leave at least one platform
+    // admin with a connected account on a strategy that stays enabled.
+    if (!enabled && (await getStrategyEnabled(id, configService))) {
+      const enabledAfter = new Set<string>();
+      for (const s of strategyRegistry.getStrategies()) {
+        if (s.id !== id && (await getStrategyEnabled(s.id, configService))) {
+          enabledAfter.add(s.id);
+        }
+      }
+      const verdict = checkSignInLockout({
+        admins: await loadAdminSignInMethods(),
+        enabledStrategyIdsAfter: enabledAfter,
+      });
+      if (!verdict.ok) {
+        throw new ORPCError("PRECONDITION_FAILED", { message: verdict.message });
+      }
+    }
+
     // Save strategy configuration (if provided)
     if (config) {
       await configService.set({ id: id, config: authStrategyConfig({ strategy }), data: config });
@@ -1163,6 +1209,8 @@ export const createAuthRouter = (
         name: users[0].name,
         email: users[0].email,
         hasCredentialAccount: accounts.length > 0,
+        emailVerified: users[0].emailVerified,
+        emailIsPlaceholder: isPlaceholderEmail({ email: users[0].email }),
       };
     },
   );
@@ -1344,140 +1392,58 @@ export const createAuthRouter = (
         autoUpdateUser,
         syncRoles,
         managedRoleIds,
-        linkExistingAccountsByEmail,
+        linkIntent,
+        emailIsPlaceholder,
       } = input;
 
-      const issuer = legacyLocalAccountIssuer(providerId);
-
-      // 1. Is this external identity already bound to a user?
-      const [accountRow] = await internalDb
-        .select({ userId: schema.account.userId })
-        .from(schema.account)
-        .where(
-          and(
-            eq(schema.account.providerId, providerId),
-            eq(schema.account.accountId, accountId),
-          ),
-        )
-        .limit(1);
-
-      // 2. Otherwise: is there a user with the asserted e-mail, and has that
-      //    user signed in through this provider before?
-      let emailMatchUserId: string | undefined;
-      let emailMatchHasProviderAccount = false;
-      if (!accountRow) {
-        const [emailMatch] = await internalDb
-          .select({ id: schema.user.id })
-          .from(schema.user)
-          .where(eq(schema.user.email, email))
-          .limit(1);
-        emailMatchUserId = emailMatch?.id;
-        if (emailMatchUserId) {
-          const [providerAccount] = await internalDb
-            .select({ id: schema.account.id })
-            .from(schema.account)
-            .where(
-              and(
-                eq(schema.account.userId, emailMatchUserId),
-                eq(schema.account.providerId, providerId),
-              ),
-            )
-            .limit(1);
-          emailMatchHasProviderAccount = !!providerAccount;
-        }
-      }
-
-      const decision = decideExternalLogin({
-        accountOwnerUserId: accountRow?.userId,
-        emailMatchUserId,
-        emailMatchHasProviderAccount,
-        // Omitted by third-party strategies = historical behavior (link).
-        linkExistingAccountsByEmail: linkExistingAccountsByEmail ?? true,
+      // Account linking is decided in ONE place (account-linking-store +
+      // the pure decideExternalLogin): never by email alone.
+      const outcome = await applyExternalLogin({
+        db: internalDb,
+        providerId,
+        accountId,
+        email,
+        name,
+        password,
+        issuer: legacyLocalAccountIssuer(providerId),
+        linkIntentToken: linkIntent,
+        emailIsPlaceholder: emailIsPlaceholder ?? false,
+        isRegistrationAllowed: () => isRegistrationAllowed(settings),
       });
 
-      let userId: string;
-      let created = false;
-
-      if (decision.kind === "refuse-link") {
+      if (outcome.kind === "registration-disabled") {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Registration is disabled. Please contact an administrator.",
+        });
+      }
+      if (outcome.kind === "link-request") {
         context.logger.warn(
-          `Refused to link ${providerId} login to existing user by email ` +
-            `(linkExistingAccountsByEmail is disabled): ${email}`,
+          `Refused to link ${providerId} sign-in to an existing user by email; link request ${outcome.requestId} (${outcome.status}).`,
         );
-        throw new ORPCError("FORBIDDEN", { message: REFUSE_LINK_MESSAGE });
+        throw new ORPCError("FORBIDDEN", {
+          message: LINK_REQUEST_PENDING_MESSAGE,
+        });
+      }
+      if (outcome.kind === "refused") {
+        throw new ORPCError("FORBIDDEN", {
+          message:
+            outcome.reason === "intent-invalid"
+              ? LINK_INTENT_INVALID_MESSAGE
+              : IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
+        });
       }
 
-      if (decision.kind === "create") {
-        // Check if registration is allowed before creating new user
-        const registrationAllowed = await isRegistrationAllowed(settings);
-        if (!registrationAllowed) {
-          throw new ORPCError("FORBIDDEN", {
-            message:
-              "Registration is disabled. Please contact an administrator.",
-          });
-        }
-
-        // Create new user and account in a transaction
-        userId = crypto.randomUUID();
-        const accountEntryId = crypto.randomUUID();
-        const now = new Date();
-
-        await internalDb.transaction(async (tx) => {
-          // Create user
-          await tx.insert(schema.user).values({
-            id: userId,
-            email,
-            name,
-            emailVerified: false,
-            createdAt: now,
-            updatedAt: now,
-          });
-
-          // Create account
-          await tx.insert(schema.account).values({
-            id: accountEntryId,
-            issuer,
-            accountId,
-            providerId,
-            userId,
-            password,
-            createdAt: now,
-            updatedAt: now,
-          });
-        });
-
+      const { userId, created, linked } = outcome;
+      if (created) {
         context.logger.info(`Created new user from ${providerId}: ${email}`);
-        created = true;
-      } else {
-        userId = decision.userId;
-
-        if (decision.kind === "link-by-email") {
-          // Record the link so this identity resolves to the user directly
-          // next time (and keeps working if linking is later disabled).
-          const now = new Date();
-          await internalDb
-            .insert(schema.account)
-            .values({
-              id: crypto.randomUUID(),
-              issuer,
-              accountId,
-              providerId,
-              userId,
-              password,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .onConflictDoNothing();
-          context.logger.info(
-            `Linked ${providerId} login to existing user by email: ${email}`,
-          );
-        }
-
-        if (autoUpdateUser) {
-          await internalDb
-            .update(schema.user)
-            .set({ name, updatedAt: new Date() })
-            .where(eq(schema.user.id, userId));
-        }
+      } else if (linked) {
+        context.logger.info(`Linked ${providerId} sign-in to user ${userId}`);
+      }
+      if (!created && autoUpdateUser) {
+        await internalDb
+          .update(schema.user)
+          .set({ name, updatedAt: new Date() })
+          .where(eq(schema.user.id, userId));
       }
 
       // Handle role sync if syncRoles is provided
@@ -1554,7 +1520,7 @@ export const createAuthRouter = (
         });
       }
 
-      return { userId, created };
+      return { userId, created, linked };
     },
   );
 
@@ -1639,6 +1605,136 @@ export const createAuthRouter = (
   });
 
   // ==========================================================================
+  // ACCOUNT LINKING & EMAIL VERIFICATION
+  // ==========================================================================
+
+  /** Platform admins (Admin role holders) and the providers of their accounts. */
+  const loadAdminSignInMethods = async (): Promise<
+    Array<{ userId: string; providerIds: string[] }>
+  > => {
+    const rows = await internalDb
+      .select({
+        userId: schema.userRole.userId,
+        providerId: schema.account.providerId,
+      })
+      .from(schema.userRole)
+      .innerJoin(schema.account, eq(schema.account.userId, schema.userRole.userId))
+      .where(eq(schema.userRole.roleId, ADMIN_ROLE_ID));
+    const byUser = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = byUser.get(row.userId) ?? [];
+      list.push(row.providerId);
+      byUser.set(row.userId, list);
+    }
+    return [...byUser].map(([userId, providerIds]) => ({ userId, providerIds }));
+  };
+
+  const listMySignInMethods = os.listMySignInMethods.handler(
+    async ({ context }) => {
+      const user = requireRealUser(context.user);
+      const rows = await internalDb
+        .select({
+          providerId: schema.account.providerId,
+          createdAt: schema.account.createdAt,
+        })
+        .from(schema.account)
+        .where(eq(schema.account.userId, user.id));
+      return {
+        methods: rows.map((r) => ({
+          providerId: r.providerId,
+          linkedAt: r.createdAt,
+        })),
+      };
+    },
+  );
+
+  const createLinkIntent = os.createLinkIntent.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const strategy = strategyRegistry
+        .getStrategies()
+        .find((s) => s.id === input.providerId);
+      if (!strategy || !strategySupportsConnect(strategy)) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This sign-in method cannot be connected.",
+        });
+      }
+      if (!(await getStrategyEnabled(strategy.id, configService))) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This sign-in method is not enabled.",
+        });
+      }
+      // Bound to the browser session that starts the Connect: a token or an
+      // API key cannot start one.
+      const sessionId = await resolveCurrentSessionId(context.requestHeaders);
+      if (!sessionId) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Connecting a sign-in method needs a browser session.",
+        });
+      }
+      return createLinkIntentRow({
+        db: internalDb,
+        userId: user.id,
+        sessionId,
+        providerId: strategy.id,
+      });
+    },
+  );
+
+  const markEmailVerified = os.markEmailVerified.handler(
+    async ({ input, context }) => {
+      const actor = requireRealUser(context.user);
+      const results = await markEmailsVerified({
+        db: internalDb,
+        userIds: input.userIds,
+        actorId: actor.id,
+      });
+      const verified = results.filter((r) => r.outcome === "verified");
+      if (verified.length > 0) {
+        context.logger.info(
+          `User ${actor.id} marked ${verified.length} email address(es) verified.`,
+        );
+      }
+      return { results };
+    },
+  );
+
+  const listAccountLinkRequests = os.listAccountLinkRequests.handler(
+    async ({ input }) => ({
+      requests: await listLinkRequests({
+        db: internalDb,
+        status: input?.status,
+        limit: input?.limit ?? 200,
+      }),
+    }),
+  );
+
+  const decideAccountLinkRequests = os.decideAccountLinkRequests.handler(
+    async ({ input, context }) => {
+      const actor = requireRealUser(context.user);
+      const results = await decideLinkRequests({
+        db: internalDb,
+        ids: input.ids,
+        decision: input.decision,
+        actorId: actor.id,
+      });
+      context.logger.info(
+        `User ${actor.id} decided ${results.length} link request(s): ${input.decision}.`,
+      );
+      return { results };
+    },
+  );
+
+  const getIdentityAuditLog = os.getIdentityAuditLog.handler(
+    async ({ input }) => ({
+      events: await listIdentityAuditEvents({
+        db: internalDb,
+        limit: input?.limit ?? 100,
+      }),
+    }),
+  );
+
+  // ==========================================================================
   // ADMIN USER CREATION (bypasses registration check)
   // ==========================================================================
 
@@ -1694,6 +1790,10 @@ export const createAuthRouter = (
           email,
           name,
           emailVerified: true, // Admin-created users are pre-verified
+          // The admin vouched for this address: the first external sign-in
+          // asserting it may link without an approval (cleared on first
+          // sign-in).
+          invitedPending: true,
           createdAt: now,
           updatedAt: now,
         });
@@ -3569,6 +3669,12 @@ export const createAuthRouter = (
     filterUsersByAccessRule,
     findUserByEmail,
     upsertExternalUser,
+    listMySignInMethods,
+    createLinkIntent,
+    markEmailVerified,
+    listAccountLinkRequests,
+    decideAccountLinkRequests,
+    getIdentityAuditLog,
     createSession,
     createCredentialUser,
     getApplications,

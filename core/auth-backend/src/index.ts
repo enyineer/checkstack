@@ -63,6 +63,7 @@ import { createAuthCache, type AuthCache } from "./auth-cache";
 import {
   strategyMetaConfig,
 } from "./meta-config";
+import { createSocialLinkingHooks } from "./social-account-linking";
 import {
   narrowedPrincipalFromSession,
   introspectOpaqueToken,
@@ -606,6 +607,11 @@ export default createBackendPlugin({
           );
         }
 
+        const socialLinking = createSocialLinkingHooks({
+          db: database,
+          logger,
+        });
+
         // Function to initialize/reinitialize better-auth
         const initializeBetterAuth = async (settings: AuthSettings) => {
           const socialProviders: Record<string, unknown> = {};
@@ -848,7 +854,7 @@ export default createBackendPlugin({
             databaseHooks: {
               user: {
                 create: {
-                  before: async (user) => {
+                  before: async (user, ctx) => {
                     // Until onboarding created the first administrator, no
                     // self-service account may be created; afterwards the
                     // registration toggle applies. Both are read LIVE (not the
@@ -867,7 +873,13 @@ export default createBackendPlugin({
                     if (refusal) {
                       throw new APIError("FORBIDDEN", { message: refusal });
                     }
-                    return { data: user };
+                    // Remember the id so the account hook below can tell a
+                    // sign-up from an implicit link to an existing user.
+                    const { id } = socialLinking.onUserCreate({
+                      user,
+                      context: ctx,
+                    });
+                    return { data: { ...user, id } };
                   },
                   after: async (user) => {
                     // Auto-assign the default role (Viewer) to new users (via the
@@ -893,6 +905,42 @@ export default createBackendPlugin({
                     }
                   },
                 },
+              },
+              account: {
+                create: {
+                  // No implicit, email-based linking: see
+                  // social-account-linking.ts.
+                  before: async (account, ctx) => {
+                    await socialLinking.onAccountCreate({
+                      account,
+                      context: ctx,
+                    });
+                    return { data: account };
+                  },
+                },
+              },
+              session: {
+                create: {
+                  after: async (session) => {
+                    // First sign-in ends an admin invite's linking window.
+                    await socialLinking.onSessionCreated({
+                      userId: session.userId,
+                    });
+                  },
+                },
+              },
+            },
+            account: {
+              accountLinking: {
+                // Kept on so the OAuth callback reaches the account hook,
+                // which decides every link itself.
+                enabled: true,
+                // Reach the hook even when the local email is unverified, so
+                // the attempt becomes a link request instead of a dead end.
+                requireLocalEmailVerified: false,
+                // An explicit, session-bound Connect may use a GitHub account
+                // with a different email.
+                allowDifferentEmails: true,
               },
             },
             // better-auth 1.7.1's own plugin factory return types don't

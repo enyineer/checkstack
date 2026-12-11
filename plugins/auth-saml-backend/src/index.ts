@@ -14,7 +14,11 @@ import {
   resolveClientIp,
   trustedProxyHopsFromEnv,
 } from "@checkstack/auth-backend";
-import { AuthApi } from "@checkstack/auth-common";
+import {
+  AuthApi,
+  authRoutes,
+  LINK_INTENT_PARAM,
+} from "@checkstack/auth-common";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
 import * as samlify from "samlify";
@@ -23,8 +27,10 @@ import {
   extractAttribute,
   extractGroups,
   fetchIdpMetadata,
+  linkIntentFromRelayState,
+  linkIntentRelayState,
 } from "./helpers";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 
 // SAML Configuration Schema V1
 const _samlConfigV1 = z.object({
@@ -241,7 +247,12 @@ const samlConfigV3 = samlConfigV2.extend({
     ),
 });
 
-type SamlConfig = z.infer<typeof samlConfigV3>;
+// SAML Configuration Schema V4 - Drops `linkExistingAccountsByEmail`: a SAML
+// login is never linked to an existing user by email any more. Users who
+// relied on it get an admin-approved link request instead (or Connect).
+const samlConfigV4 = samlConfigV3.omit({ linkExistingAccountsByEmail: true });
+
+type SamlConfig = z.infer<typeof samlConfigV4>;
 
 // SAML Strategy Definition
 const samlStrategy: AuthStrategy<SamlConfig> = {
@@ -249,8 +260,8 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   displayName: "SAML SSO",
   description: "Enterprise single sign-on via SAML 2.0",
   icon: "KeyRound",
-  configVersion: 3,
-  configSchema: samlConfigV3,
+  configVersion: 4,
+  configSchema: samlConfigV4,
   migrations: migrationChain<z.infer<typeof _samlConfigV1>>({
     examples: [
       _samlConfigV1.parse({
@@ -282,8 +293,24 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
         ...oldConfig,
         linkExistingAccountsByEmail: true,
       }),
+    })
+    .step({
+      // Email-based linking is gone for every strategy (an IdP asserting
+      // someone's email could take over their account). Matching sign-ins now
+      // create an admin-approved link request.
+      description: "Remove linkExistingAccountsByEmail (no email-based linking)",
+      fromVersion: 3,
+      toVersion: 4,
+      migrate: (oldConfig: z.infer<typeof samlConfigV3>) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { linkExistingAccountsByEmail, ...rest } = oldConfig;
+        return rest;
+      },
     }),
   requiresManualRegistration: false,
+  // Signed-in users can connect their IdP account: /saml/login?linkIntent=...
+  // carries the intent through RelayState.
+  supportsLinkIntent: true,
   clientFlow: {
     type: "redirect",
     target: "/api/auth-saml/saml/login",
@@ -377,7 +404,7 @@ export default createBackendPlugin({
         }> => {
           const { config: rawConfig, enabled } =
             await authClient.getOwnStrategyConfig();
-          const samlConfig = samlConfigV3.parse(rawConfig);
+          const samlConfig = samlConfigV4.parse(rawConfig);
 
           if (!samlConfig) {
             throw new Error("SAML configuration not found");
@@ -462,10 +489,12 @@ export default createBackendPlugin({
           samlConfig,
           nameId,
           attributes,
+          linkIntent,
         }: {
           samlConfig: SamlConfig;
           nameId: string;
           attributes: Record<string, unknown>;
+          linkIntent: string | undefined;
         }): Promise<{ userId: string; email: string; name: string }> => {
           // Extract user info from SAML attributes
           const mapping = samlConfig.attributeMapping;
@@ -549,7 +578,7 @@ export default createBackendPlugin({
             autoUpdateUser: true,
             syncRoles,
             managedRoleIds,
-            linkExistingAccountsByEmail: samlConfig.linkExistingAccountsByEmail,
+            linkIntent,
           });
 
           if (created) {
@@ -562,15 +591,27 @@ export default createBackendPlugin({
         };
 
         // SSO initiation endpoint: /saml/login
-        rpc.registerHttpHandler(async () => {
+        rpc.registerHttpHandler(async (req: Request) => {
           try {
             const { sp, idp, enabled } = await getSamlInstances();
             if (!enabled) {
               return redirectToAuthError("SAML authentication is not enabled");
             }
 
+            // A Connect from Settings > Profile carries its link intent
+            // through the IdP as RelayState (request-scoped, echoed back to
+            // the ACS).
+            const relayState = linkIntentRelayState({
+              linkIntent:
+                new URL(req.url).searchParams.get(LINK_INTENT_PARAM) ?? undefined,
+            });
+
             // Create login request
-            const { context } = sp.createLoginRequest(idp, "redirect");
+            const { context } = sp.createLoginRequest(
+              idp,
+              "redirect",
+              relayState ? { relayState } : undefined,
+            );
 
             // Redirect to IdP
             return new Response(undefined, {
@@ -644,12 +685,35 @@ export default createBackendPlugin({
               );
             }
 
+            // RelayState starting with the link prefix is a Connect;
+            // anything else (an IdP-initiated target URL) is ignored.
+            const relayStateValue = formData.get("RelayState");
+            const linkIntent = linkIntentFromRelayState({
+              relayState:
+                typeof relayStateValue === "string" ? relayStateValue : undefined,
+            });
+
             // Sync user to database
             const { userId, email } = await syncUser({
               samlConfig,
               nameId: nameID,
               attributes: attributes ?? {},
+              linkIntent,
             });
+
+            // Connect: the IdP account is now linked to the signed-in user.
+            // Keep their session and return them to their sign-in methods.
+            if (linkIntent) {
+              logger.info(`Connected SAML NameID ${nameID} to user ${userId}`);
+              return new Response(undefined, {
+                status: 302,
+                headers: {
+                  Location: resolveRoute(authRoutes.routes.profileSection, {
+                    section: "sign-in-methods",
+                  }),
+                },
+              });
+            }
 
             // Create session via RPC
             // This delegates cookie signing to the auth-backend (Better-Auth)
@@ -714,4 +778,4 @@ export default createBackendPlugin({
   },
 });
 
-export { samlConfigV3 };
+export { samlConfigV4, samlStrategy };

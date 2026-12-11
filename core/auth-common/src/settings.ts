@@ -16,7 +16,7 @@ export const profileSettingsPage = defineSettingsPage({
   group: "personal",
   label: "Profile",
   description:
-    "Your name and email, your password, where you are signed in, how to connect an AI agent and the teams you belong to.",
+    "Your name and email, your password, the sign-in methods connected to your account, where you are signed in, how to connect an AI agent and the teams you belong to.",
   icon: "UserRound",
   routes: { page: "profile", section: "profileSection", legacy: ["/auth/profile"] },
   keywords: ["account", "me", "user"],
@@ -43,13 +43,31 @@ export const profileSettingsPage = defineSettingsPage({
       order: 1,
     },
     {
+      id: "sign-in-methods",
+      label: "Sign-in methods",
+      description:
+        "Connect GitHub, SSO or your directory account to sign in with it. Checkstack never links them by email.",
+      keywords: [
+        "connect",
+        "link account",
+        "github",
+        "sso",
+        "saml",
+        "ldap",
+        "identity provider",
+      ],
+      gate: { signedIn: true },
+      order: 2,
+      aiTools: ["auth.listMySignInMethods"],
+    },
+    {
       id: "sessions",
       label: "Sessions and connected apps",
       description:
         "Devices signed in to your account and apps (such as MCP clients) you authorized.",
       keywords: ["devices", "sign out", "revoke", "oauth"],
       gate: { signedIn: true },
-      order: 2,
+      order: 3,
     },
     {
       id: "ai-agents",
@@ -58,7 +76,7 @@ export const profileSettingsPage = defineSettingsPage({
         "Connect Claude, Cursor or another MCP client to Checkstack as you.",
       keywords: ["mcp", "claude", "cursor", "agent"],
       gate: { signedIn: true },
-      order: 3,
+      order: 4,
       aiTools: ["auth.getMcpConnectionInfo"],
     },
     {
@@ -70,7 +88,7 @@ export const profileSettingsPage = defineSettingsPage({
       // Shown to anyone in a team, including plain members who cannot manage
       // it (they get no Teams and access page).
       gate: { inAnyTeam: true },
-      order: 4,
+      order: 5,
       aiTools: ["auth.getMyTeams"],
     },
   ],
@@ -158,11 +176,46 @@ export const accessSettingsPage = defineSettingsPage({
     {
       id: "users",
       label: "Users",
-      description: "Every account, its sign-in method and its roles.",
-      keywords: ["accounts", "invite", "create user"],
+      description:
+        "Every account, its sign-in method, whether its email is verified, and its roles.",
+      keywords: [
+        "accounts",
+        "invite",
+        "create user",
+        "email verified",
+        "mark verified",
+      ],
       gate: { procedure: authContract.updateUserRoles },
       order: 1,
-      aiTools: ["auth.getUsers", "auth.updateUserRoles", "auth.deleteUser"],
+      aiTools: [
+        "auth.getUsers",
+        "auth.updateUserRoles",
+        "auth.deleteUser",
+        "auth.markEmailVerified",
+      ],
+    },
+    {
+      id: "link-requests",
+      label: "Link requests",
+      description:
+        "Sign-ins (SSO, LDAP, GitHub) whose email matches an existing user wait here for approval. Checkstack never links accounts by email on its own.",
+      keywords: [
+        "account linking",
+        "link account",
+        "approve",
+        "sso",
+        "saml",
+        "ldap",
+        "github",
+        "audit",
+      ],
+      gate: { procedure: authContract.decideAccountLinkRequests },
+      order: 2,
+      aiTools: [
+        "auth.listAccountLinkRequests",
+        "auth.decideAccountLinkRequests",
+        "auth.getIdentityAuditLog",
+      ],
     },
     {
       id: "roles",
@@ -177,7 +230,7 @@ export const accessSettingsPage = defineSettingsPage({
         "access rules",
       ],
       gate: { procedure: authContract.updateCustomRole },
-      order: 2,
+      order: 3,
       aiTools: [
         "auth.getRoles",
         "auth.getCapabilities",
@@ -201,7 +254,7 @@ export const accessSettingsPage = defineSettingsPage({
         "preview as guest",
       ],
       gate: { procedure: authContract.updateCustomRole },
-      order: 3,
+      order: 4,
       aiTools: [
         "auth.getCapabilities",
         "auth.getRoles",
@@ -216,7 +269,7 @@ export const accessSettingsPage = defineSettingsPage({
         "Service accounts with API keys for machine-to-machine access and automations.",
       keywords: ["service account", "api key", "machine", "run as"],
       gate: { procedure: authContract.updateApplication },
-      order: 4,
+      order: 5,
       aiTools: [
         "auth.getApplications",
         "auth.createApplication",
@@ -244,7 +297,7 @@ export const accessSettingsPage = defineSettingsPage({
           { managesAnyTeam: true },
         ],
       },
-      order: 5,
+      order: 6,
       aiTools: ["auth.explainAccess"],
     },
   ],

@@ -25,6 +25,9 @@ import { useSessionContext } from "../lib/SessionProvider";
 import { MySessionsCard } from "./sessions/MySessionsCard";
 import { ConnectAiAgentCard } from "./ConnectAiAgentCard";
 import { YourTeamsCard } from "./YourTeamsCard";
+import { SignInMethodsCard } from "./SignInMethodsCard";
+import { EmailVerifiedPill } from "./EmailVerifiedPill";
+import { emailVerificationState } from "./sign-in-methods.logic";
 
 /**
  * Settings > Personal > Profile: one column of section cards (account,
@@ -118,6 +121,7 @@ export const ProfilePage = () => {
 
   const showAccount = useSettingsSectionShown("account");
   const showPassword = useSettingsSectionShown("password");
+  const showSignInMethods = useSettingsSectionShown("sign-in-methods");
   const showSessions = useSettingsSectionShown("sessions");
   const showAiAgents = useSettingsSectionShown("ai-agents");
   const showTeams = useSettingsSectionShown("teams");
@@ -209,7 +213,15 @@ export const ProfilePage = () => {
               </div>
 
               <div className="space-y-2" id="field-email">
-                <Label htmlFor="email">Email</Label>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="email">Email</Label>
+                  {profile && (
+                    <EmailVerifiedPill
+                      emailVerified={profile.emailVerified}
+                      emailIsPlaceholder={profile.emailIsPlaceholder}
+                    />
+                  )}
+                </div>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -228,6 +240,21 @@ export const ProfilePage = () => {
                     Your sign-in provider manages your email address.
                   </p>
                 )}
+                {profile &&
+                  emailVerificationState(profile) === "unverified" && (
+                    <p className="text-xs text-muted-foreground">
+                      Sign in once with your company login to verify it, or
+                      ask an administrator. Changing your email clears the
+                      verification.
+                    </p>
+                  )}
+                {profile &&
+                  emailVerificationState(profile) === "placeholder" && (
+                    <p className="text-xs text-muted-foreground">
+                      Your directory has no email address for you, so email
+                      notifications cannot reach you.
+                    </p>
+                  )}
               </div>
               <div className="flex justify-end">
                 <Button type="submit" disabled={loading || !hasChanges}>
@@ -260,6 +287,7 @@ export const ProfilePage = () => {
             )}
           </SettingsSection>
         )}
+        {showSignInMethods && <SignInMethodsCard />}
         {showSessions && (
           <div id="section-sessions" className="scroll-mt-4">
             <MySessionsCard />

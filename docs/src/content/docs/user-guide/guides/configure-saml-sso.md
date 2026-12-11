@@ -107,6 +107,15 @@ In the **Group Mapping** section:
 
 On first login, Checkstack provisions the user account, sets the email and name from the SAML response, and applies the role mappings.
 
+> [!IMPORTANT]
+> Configure your IdP to send a **persistent** NameID. Checkstack identifies a
+> SAML account by its NameID, so a transient NameID makes every sign-in look
+> like a new identity. If a user with the same email already exists (for
+> example a password account), the first SAML sign-in becomes a link request
+> for an administrator; users can skip that by connecting SAML themselves
+> under Settings > Profile > Sign-in methods. See
+> [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).
+
 ## 7. Troubleshoot
 
 If sign-in fails:

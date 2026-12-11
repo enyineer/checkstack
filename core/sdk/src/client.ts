@@ -149,7 +149,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createPersonalAccessToken" | "createSession" | "createTeam" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listMyAccessibleResources" | "listMySessions" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -206,6 +206,11 @@ export interface CheckstackClient {
      */
     createCustomRole: InferClient<typeof AuthApi>["createCustomRole"];
     /**
+     * Start connecting a sign-in method to the caller's account.
+     * Side effects: Stores the SHA-256 of the token for 10 minutes.
+     */
+    createLinkIntent: InferClient<typeof AuthApi>["createLinkIntent"];
+    /**
      * Create a personal API token for the caller (shown once).
      * Side effects: Creates a token for the caller; the plaintext is returned once and cannot be read again.
      */
@@ -220,6 +225,11 @@ export interface CheckstackClient {
      * Side effects: Stores the team; add people with `addUserToTeam` and grant it resources with `writeRelation`.
      */
     createTeam: InferClient<typeof AuthApi>["createTeam"];
+    /**
+     * Approve or deny account link requests (admin, audited).
+     * Side effects: Approve: creates the account link and marks the request approved. Deny: marks the request denied; the same identity cannot re-open it until it expires. Appends one identity audit event per decided request.
+     */
+    decideAccountLinkRequests: InferClient<typeof AuthApi>["decideAccountLinkRequests"];
     /**
      * Delete an application and its role mappings.
      * Side effects: Deletes the application; its role mappings are removed by cascade and its secret stops working.
@@ -298,6 +308,10 @@ export interface CheckstackClient {
      * List the sign-in methods enabled on this instance (public, used by the login page).
      */
     getEnabledStrategies: InferClient<typeof AuthApi>["getEnabledStrategies"];
+    /**
+     * Recent identity changes made by administrators or the break-glass CLI: emails marked verified, link requests approved or denied, sign-in methods connected.
+     */
+    getIdentityAuditLog: InferClient<typeof AuthApi>["getIdentityAuditLog"];
     /**
      * Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it.
      */
@@ -395,6 +409,10 @@ export interface CheckstackClient {
      */
     listAccessibleObjectIds: InferClient<typeof AuthApi>["listAccessibleObjectIds"];
     /**
+     * List account link requests: an external sign-in (LDAP, SAML, GitHub) whose email matches an existing user is never linked automatically; it waits here for an administrator to approve or deny with….
+     */
+    listAccountLinkRequests: InferClient<typeof AuthApi>["listAccountLinkRequests"];
+    /**
      * Given a resource type, ids and an action (read, operate, manage or share), return which of those ids the caller can access through a team role, directly or inherited from the systems they are….
      */
     listMyAccessibleResources: InferClient<typeof AuthApi>["listMyAccessibleResources"];
@@ -402,6 +420,10 @@ export interface CheckstackClient {
      * List the caller's own browser sessions and connected OAuth clients.
      */
     listMySessions: InferClient<typeof AuthApi>["listMySessions"];
+    /**
+     * List the sign-in methods (password, GitHub, LDAP, SAML, ...) connected to the caller's own account and when each was connected.
+     */
+    listMySignInMethods: InferClient<typeof AuthApi>["listMySignInMethods"];
     /**
      * List the OAuth clients registered against the MCP server (admin).
      */
@@ -438,6 +460,11 @@ export interface CheckstackClient {
      * List another user's sessions and OAuth clients (admin).
      */
     listUserSessions: InferClient<typeof AuthApi>["listUserSessions"];
+    /**
+     * Mark users' email addresses verified (admin, audited).
+     * Side effects: Sets the verified flag of each listed user and appends one audit event per user.
+     */
+    markEmailVerified: InferClient<typeof AuthApi>["markEmailVerified"];
     /**
      * List the resource types the caller holds team grants on, at read, operate or manage level.
      */
@@ -582,7 +609,7 @@ export interface CheckstackClient {
     updateUserRoles: InferClient<typeof AuthApi>["updateUserRoles"];
     /**
      * Create or update a user from an external identity provider (auth strategies only).
-     * Side effects: Creates the user or updates the existing profile.
+     * Side effects: Creates the user or updates the existing profile. Marks the stored email verified when the IdP asserted exactly that address (never for placeholders). Records a link request (FORBIDDEN) for an unknown identity matching an existing user's email.
      */
     upsertExternalUser: InferClient<typeof AuthApi>["upsertExternalUser"];
     /**

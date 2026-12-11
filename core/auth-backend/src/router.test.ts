@@ -106,7 +106,15 @@ describe("Auth Router", () => {
 
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() =>
-        createChain([{ id: "1", email: "user1@test.com", name: "User 1" }]),
+        createChain([
+          {
+            id: "1",
+            email: "user1@test.com",
+            name: "User 1",
+            emailVerified: false,
+            invitedPending: true,
+          },
+        ]),
       ),
     }));
     mockDb.select.mockImplementationOnce(() => ({
@@ -120,7 +128,15 @@ describe("Auth Router", () => {
 
   it("getUsers accepts optional query and limit filters", async () => {
     const context = createMockRpcContext({ user: mockUser });
-    const chain = createChain([{ id: "1", email: "a@test.com", name: "Ann" }]);
+    const chain = createChain([
+      {
+        id: "1",
+        email: "a@test.com",
+        name: "Ann",
+        emailVerified: true,
+        invitedPending: false,
+      },
+    ]);
     mockDb.select.mockImplementationOnce(() => ({ from: mock(() => chain) }));
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "1", roleId: "admin" }])),
@@ -251,11 +267,71 @@ describe("Auth Router", () => {
 
     const result = await call(
       router.updateStrategy,
-      { id: "credential", enabled: false },
+      { id: "credential", enabled: true },
       { context },
     );
     expect(result.success).toBe(true);
     expect(mockConfigService.set).toHaveBeenCalled();
+  });
+
+  describe("updateStrategy lockout guard", () => {
+    const enabledConfig: any = {
+      ...mockConfigService,
+      // Every strategy's meta config reads as enabled.
+      get: mock(() => Promise.resolve({ enabled: true })),
+      set: mock(() => Promise.resolve()),
+    };
+    const twoStrategies = {
+      getStrategies: () => [
+        ...mockRegistry.getStrategies(),
+        {
+          id: "github",
+          displayName: "GitHub",
+          configSchema: z.object({}),
+          configVersion: 1,
+          requiresManualRegistration: false,
+        },
+      ],
+    };
+    const guardRouter = createAuthRouter(
+      mockDb,
+      twoStrategies,
+      async () => {},
+      enabledConfig,
+      mockAccessRuleRegistry,
+      () => undefined,
+    );
+    const adminRowsOnce = (rows: unknown[]) =>
+      mockDb.select.mockImplementationOnce(() => ({
+        from: mock(() => createChain(rows)),
+      }));
+
+    it("refuses to disable password login when no admin connected another method", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      adminRowsOnce([{ userId: "admin-1", providerId: "credential" }]);
+      await expect(
+        call(
+          guardRouter.updateStrategy,
+          { id: "credential", enabled: false },
+          { context },
+        ),
+      ).rejects.toThrow("No administrator could sign in afterwards");
+      expect(enabledConfig.set).not.toHaveBeenCalled();
+    });
+
+    it("allows it once an admin connected GitHub", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      adminRowsOnce([
+        { userId: "admin-1", providerId: "credential" },
+        { userId: "admin-1", providerId: "github" },
+      ]);
+      const result = await call(
+        guardRouter.updateStrategy,
+        { id: "credential", enabled: false },
+        { context },
+      );
+      expect(result.success).toBe(true);
+    });
   });
 
   it("getRegistrationStatus returns default true", async () => {
@@ -361,6 +437,10 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
+    // Mock the email-verification refresh lookup (already verified)
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
+    }));
 
     // Mock update chain
     mockDb.update = mock(() => ({
@@ -454,6 +534,11 @@ describe("Auth Router", () => {
     // Mock registration allowed
     mockConfigService.get.mockResolvedValueOnce({ allowRegistration: true });
 
+    // Mock the email-verification refresh lookup (already verified)
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
+    }));
+
     // Mock valid roles lookup
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() =>
@@ -489,6 +574,10 @@ describe("Auth Router", () => {
     // Mock existing account for this provider (identity already bound)
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
+    }));
+    // Mock the email-verification refresh lookup (already verified)
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
     }));
 
     // Mock update chain
@@ -542,6 +631,11 @@ describe("Auth Router", () => {
 
     // Mock registration allowed
     mockConfigService.get.mockResolvedValueOnce({ allowRegistration: true });
+
+    // Mock the email-verification refresh lookup (already verified)
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
+    }));
 
     // Mock valid roles lookup - none of the provided roles are valid
     mockDb.select.mockImplementationOnce(() => ({
@@ -612,6 +706,10 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
+    // Mock the email-verification refresh lookup (already verified)
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
+    }));
 
     // Mock update chain (for autoUpdateUser)
     mockDb.update = mock(() => ({
@@ -664,6 +762,10 @@ describe("Auth Router", () => {
     // Mock existing account for this provider (identity already bound)
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
+    }));
+    // Mock the email-verification refresh lookup (already verified)
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
     }));
 
     // Mock update chain
@@ -997,7 +1099,12 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() =>
         createChain([
-          { id: "test-user", name: "Test", email: "test@test.com" },
+          {
+            id: "test-user",
+            name: "Test",
+            email: "test@test.com",
+            emailVerified: true,
+          },
         ]),
       ),
     }));
@@ -1019,7 +1126,12 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() =>
         createChain([
-          { id: "test-user", name: "Test", email: "test@test.com" },
+          {
+            id: "test-user",
+            name: "Test",
+            email: "test@test.com",
+            emailVerified: true,
+          },
         ]),
       ),
     }));
@@ -1031,6 +1143,26 @@ describe("Auth Router", () => {
       context,
     });
     expect(result.hasCredentialAccount).toBe(false);
+  });
+
+  it("getCurrentUserProfile reports email verification and LDAP placeholders", async () => {
+    const context = createMockRpcContext({ user: mockUser });
+    const profileFor = async (row: { email: string; emailVerified: boolean }) => {
+      mockDb.select.mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ id: "test-user", name: "Test", ...row }])),
+      }));
+      mockDb.select.mockImplementationOnce(() => ({
+        from: mock(() => createChain([])),
+      }));
+      return call(router.getCurrentUserProfile, undefined, { context });
+    };
+
+    expect(
+      await profileFor({ email: "a@example.com", emailVerified: false }),
+    ).toMatchObject({ emailVerified: false, emailIsPlaceholder: false });
+    expect(
+      await profileFor({ email: "jdoe@ldap.local", emailVerified: false }),
+    ).toMatchObject({ emailVerified: false, emailIsPlaceholder: true });
   });
 
   it("updateCurrentUser updates name for any user", async () => {
@@ -1289,7 +1421,7 @@ describe("Auth Router", () => {
       from: mock(() => createChain(rows)),
     }));
 
-  describe("upsertExternalUser account linking by email", () => {
+  describe("upsertExternalUser never links by email", () => {
     const baseInput = {
       email: "victim@example.com",
       name: "Directory User",
@@ -1298,87 +1430,79 @@ describe("Auth Router", () => {
       password: "hashed-password",
     };
 
-    it("refuses to attach a login to an existing user when linking is disabled", async () => {
-      const context = createMockRpcContext({ user: mockServiceUser });
-      selectOnce([]); // no (provider, accountId) account
-      selectOnce([{ id: "victim-user" }]); // email matches an existing user
-      selectOnce([]); // victim never signed in via this provider
-
-      await expect(
-        call(
-          router.upsertExternalUser,
-          { ...baseInput, linkExistingAccountsByEmail: false },
-          { context },
-        ),
-      ).rejects.toThrow("already exists");
-    });
-
-    it("links (and records the account) when linking is enabled", async () => {
+    it("HIJACK: an unknown identity asserting an existing user's email gets a link request, not the account", async () => {
       const context = createMockRpcContext({ user: mockServiceUser });
       const inserted: Array<Record<string, unknown>> = [];
       mockDb.insert = mock(() => ({
         values: mock((values: Record<string, unknown>) => {
           inserted.push(values);
-          return { onConflictDoNothing: mock(() => Promise.resolve()) };
+          return {
+            onConflictDoNothing: mock(() => ({
+              returning: mock(() => Promise.resolve([{ id: values.id }])),
+            })),
+          };
         }),
       }));
-      selectOnce([]);
-      selectOnce([{ id: "victim-user" }]);
-      selectOnce([]);
+      selectOnce([]); // no (provider, accountId) account
+      selectOnce([{ id: "victim-user", invitedPending: false }]); // email match
+      selectOnce([]); // no existing link request
 
-      const result = await call(
-        router.upsertExternalUser,
-        { ...baseInput, linkExistingAccountsByEmail: true },
-        { context },
+      await expect(
+        call(router.upsertExternalUser, baseInput, { context }),
+      ).rejects.toThrow("waiting for administrator approval");
+      // No account row for the victim: only the request was written.
+      expect(inserted.some((v) => v.providerId === "saml" && "userId" in v)).toBe(
+        false,
       );
-
-      expect(result).toEqual({ userId: "victim-user", created: false });
-      expect(
-        inserted.find((v) => v.providerId === "saml"),
-      ).toMatchObject({ userId: "victim-user", accountId: "attacker-nameid" });
+      expect(inserted[0]).toMatchObject({
+        providerId: "saml",
+        accountId: "attacker-nameid",
+        targetUserId: "victim-user",
+        status: "pending",
+      });
     });
 
-    it("keeps the historical link behavior when the caller omits the setting", async () => {
+    it("signs in the owner of an exact (provider, accountId) account", async () => {
       const context = createMockRpcContext({ user: mockServiceUser });
-      mockDb.insert = mock(() => ({
-        values: mock(() => ({
-          onConflictDoNothing: mock(() => Promise.resolve()),
-        })),
-      }));
-      selectOnce([]);
-      selectOnce([{ id: "existing-user" }]);
-      selectOnce([]);
+      selectOnce([{ userId: "bound-user" }]);
 
       const result = await call(router.upsertExternalUser, baseInput, {
         context,
       });
-      expect(result.userId).toBe("existing-user");
+      expect(result).toEqual({
+        userId: "bound-user",
+        created: false,
+        linked: false,
+      });
     });
 
-    it("logs in a user who already has an account for this provider even with linking disabled", async () => {
+    it("links an admin-invited user who never signed in", async () => {
       const context = createMockRpcContext({ user: mockServiceUser });
-      selectOnce([]); // e.g. a transient NameID: no exact account match
-      selectOnce([{ id: "returning-user" }]);
-      selectOnce([{ id: "acc-1" }]); // but an account for this provider exists
+      const inserted: Array<Record<string, unknown>> = [];
+      mockDb.insert = mock(() => ({
+        values: mock((values: Record<string, unknown>) => {
+          inserted.push(values);
+          return createChain();
+        }),
+      }));
+      mockDb.update = mock(() => ({
+        set: mock(() => ({ where: mock(() => Promise.resolve()) })),
+      }));
+      selectOnce([]);
+      selectOnce([{ id: "invited-user", invitedPending: true }]);
 
-      const result = await call(
-        router.upsertExternalUser,
-        { ...baseInput, linkExistingAccountsByEmail: false },
-        { context },
-      );
-      expect(result).toEqual({ userId: "returning-user", created: false });
-    });
-
-    it("logs in the owner of an exact (provider, accountId) account with linking disabled", async () => {
-      const context = createMockRpcContext({ user: mockServiceUser });
-      selectOnce([{ userId: "bound-user" }]);
-
-      const result = await call(
-        router.upsertExternalUser,
-        { ...baseInput, linkExistingAccountsByEmail: false },
-        { context },
-      );
-      expect(result).toEqual({ userId: "bound-user", created: false });
+      const result = await call(router.upsertExternalUser, baseInput, {
+        context,
+      });
+      expect(result).toEqual({
+        userId: "invited-user",
+        created: false,
+        linked: true,
+      });
+      expect(inserted.find((v) => v.providerId === "saml")).toMatchObject({
+        userId: "invited-user",
+        accountId: "attacker-nameid",
+      });
     });
   });
 

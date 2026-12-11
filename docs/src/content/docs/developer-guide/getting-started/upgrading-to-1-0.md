@@ -303,6 +303,10 @@ Each plugin contract has its own version (default `1`), served at `/api/<pluginI
 
 Database migrations are managed with Drizzle and are append-only. `bun run generate` (`checkstack-migrate-generate`) writes the next migration from `schema.ts`; never edit an applied one. See [Drizzle schema](/checkstack/developer-guide/backend/drizzle-schema/).
 
+### Auth strategies
+
+`upsertExternalUser` no longer takes `linkExistingAccountsByEmail` and never links an identity to an existing user by email: it creates an admin-approved link request and fails with `FORBIDDEN`. To let users connect your strategy from their profile, set `supportsLinkIntent: true` on the `AuthStrategy`, accept a `linkIntent` (query parameter for a redirect flow, body field for a form flow), pass it to `upsertExternalUser`, and skip creating a session when it is present. Pass `emailIsPlaceholder: true` when you synthesize an email. See [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/#supporting-connect).
+
 ## Frontend registration
 
 A frontend plugin is `createFrontendPlugin` with a list of routes, each with a lazy `load` and ONE `gate`:

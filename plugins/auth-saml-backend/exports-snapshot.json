@@ -4,7 +4,8 @@
   "entryPoints": {
     ".": {
       "default": "const",
-      "samlConfigV3": "const"
+      "samlConfigV4": "const",
+      "samlStrategy": "const"
     }
   },
   "patterns": []

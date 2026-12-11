@@ -41,6 +41,8 @@ const EXCLUDED = [
   "deleteOAuthClient",
   // An agent must never mint a credential.
   "createPersonalAccessToken",
+  // Connect is a browser flow through the identity provider.
+  "createLinkIntent",
 ];
 
 const EFFECTS: Record<string, string> = {
@@ -63,6 +65,11 @@ const EFFECTS: Record<string, string> = {
   deleteApplication: "destructive",
   removeRelation: "destructive",
   removeUserFromTeam: "destructive",
+  markEmailVerified: "mutate",
+  listAccountLinkRequests: "read",
+  decideAccountLinkRequests: "mutate",
+  getIdentityAuditLog: "read",
+  listMySignInMethods: "read",
 };
 
 describe("auth-common AI exposure", () => {

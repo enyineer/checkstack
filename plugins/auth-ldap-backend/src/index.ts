@@ -15,7 +15,10 @@ import {
   resolveClientIp,
   trustedProxyHopsFromEnv,
 } from "@checkstack/auth-backend";
-import { AuthApi } from "@checkstack/auth-common";
+import {
+  AuthApi,
+  LDAP_PLACEHOLDER_EMAIL_DOMAIN,
+} from "@checkstack/auth-common";
 import { z } from "zod";
 import { Client as LdapClient } from "ldapts";
 import { hashPassword } from "better-auth/crypto";
@@ -297,7 +300,12 @@ const ldapConfigV4 = ldapConfigV3.extend({
     ),
 });
 
-type LdapConfig = z.infer<typeof ldapConfigV4>;
+// LDAP Configuration Schema V5 - Drops `linkExistingAccountsByEmail`: an LDAP
+// login is never linked to an existing user by email any more. Users who
+// relied on it get an admin-approved link request instead (or Connect).
+const ldapConfigV5 = ldapConfigV4.omit({ linkExistingAccountsByEmail: true });
+
+type LdapConfig = z.infer<typeof ldapConfigV5>;
 
 // LDAP Strategy Definition
 const ldapStrategy: AuthStrategy<LdapConfig> = {
@@ -305,9 +313,12 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   displayName: "LDAP",
   description: "Authenticate using LDAP directory",
   icon: "Network",
-  configVersion: 4,
-  configSchema: ldapConfigV4,
+  configVersion: 5,
+  configSchema: ldapConfigV5,
   requiresManualRegistration: false,
+  // Signed-in users can connect their directory account (Connect posts the
+  // form with a `linkIntent`).
+  supportsLinkIntent: true,
   clientFlow: {
     type: "form",
     target: "/api/auth-ldap/ldap/login",
@@ -383,6 +394,19 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
         ...oldConfig,
         linkExistingAccountsByEmail: true,
       }),
+    })
+    .step({
+      // Email-based linking is gone for every strategy (an IdP or directory
+      // entry asserting someone's email could take over their account).
+      // Matching sign-ins now create an admin-approved link request.
+      description: "Remove linkExistingAccountsByEmail (no email-based linking)",
+      fromVersion: 4,
+      toVersion: 5,
+      migrate: (oldConfig: z.infer<typeof ldapConfigV4>) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { linkExistingAccountsByEmail, ...rest } = oldConfig;
+        return rest;
+      },
     }),
 };
 
@@ -553,16 +577,22 @@ export default createBackendPlugin({
           ldapConfig,
           username,
           ldapAttributes,
+          linkIntent,
         }: {
           ldapConfig: LdapConfig;
           username: string;
           ldapAttributes: Record<string, unknown>;
+          linkIntent: string | undefined;
         }): Promise<{ userId: string; email: string; name: string }> => {
           // Extract user info from LDAP attributes
           const mapping = ldapConfig.attributeMapping;
+          const directoryEmail = ldapAttributes[mapping.email] as
+            | string
+            | undefined;
+          // No mail attribute: a placeholder that is never marked verified.
+          const emailIsPlaceholder = !directoryEmail;
           const email =
-            (ldapAttributes[mapping.email] as string | undefined) ||
-            `${username}@ldap.local`;
+            directoryEmail || `${username}@${LDAP_PLACEHOLDER_EMAIL_DOMAIN}`;
 
           // Build name from available attributes
           let name: string;
@@ -582,7 +612,8 @@ export default createBackendPlugin({
           }
 
           // Check if auto-creation is disabled and user doesn't exist
-          if (!ldapConfig.autoCreateUsers) {
+          // (a Connect never creates a user, so it skips this check).
+          if (!ldapConfig.autoCreateUsers && !linkIntent) {
             const existingUser = await authClient.findUserByEmail({ email });
             if (!existingUser) {
               throw new Error(
@@ -646,7 +677,8 @@ export default createBackendPlugin({
             autoUpdateUser: ldapConfig.autoUpdateUsers,
             syncRoles,
             managedRoleIds,
-            linkExistingAccountsByEmail: ldapConfig.linkExistingAccountsByEmail,
+            linkIntent,
+            emailIsPlaceholder,
           });
 
           if (created) {
@@ -668,7 +700,7 @@ export default createBackendPlugin({
             if (!parsedBody.success) {
               return redirectToAuthError("Username and password are required");
             }
-            const { username, password } = parsedBody.data;
+            const { username, password, linkIntent } = parsedBody.data;
 
             // Load the config + the admin's enable toggle in one call. A
             // disabled strategy must never mint a session.
@@ -677,7 +709,7 @@ export default createBackendPlugin({
             if (!enabled) {
               return redirectToAuthError("LDAP authentication is not enabled");
             }
-            const ldapConfig = ldapConfigV4.parse(rawConfig);
+            const ldapConfig = ldapConfigV5.parse(rawConfig);
 
             // Per-username throttle (shared across pods): generous enough that
             // a real user never hits it, but caps online password guessing.
@@ -711,7 +743,15 @@ export default createBackendPlugin({
               ldapConfig,
               username,
               ldapAttributes: authResult.userAttributes,
+              linkIntent,
             });
+
+            // Connect: the directory account is now linked to the signed-in
+            // user. Keep their current session; do not mint another.
+            if (linkIntent) {
+              logger.info(`Connected LDAP account ${username} to user ${userId}`);
+              return Response.json({ success: true, linked: true });
+            }
 
             // Create session via RPC
             // This delegates cookie signing to the auth-backend (Better-Auth)
@@ -765,4 +805,4 @@ export default createBackendPlugin({
   },
 });
 
-export { ldapConfigV4 };
+export { ldapConfigV5, ldapStrategy };

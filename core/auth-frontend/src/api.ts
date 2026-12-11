@@ -8,6 +8,10 @@ export interface AuthUser {
   email: string;
   name?: string;
   image?: string;
+  /** Set on admin user lists (`auth.getUsers`). */
+  emailVerified?: boolean;
+  /** Invited by an admin and not signed in yet (`auth.getUsers`). */
+  invitedPending?: boolean;
 }
 
 export interface AuthSession {

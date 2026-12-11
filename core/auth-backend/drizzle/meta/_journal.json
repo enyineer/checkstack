@@ -127,6 +127,13 @@
       "when": 1796824743342,
       "tag": "0017_access_model_capabilities",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796965182407,
+      "tag": "0018_keen_scalphunter",
+      "breakpoints": true
     }
   ]
 }

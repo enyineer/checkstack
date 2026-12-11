@@ -530,6 +530,36 @@
         "type": "object"
       }
     },
+    "createLinkIntent": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {},
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expiresAt"
+        ],
+        "type": "object"
+      }
+    },
     "createPersonalAccessToken": {
       "input": {
         "properties": {
@@ -698,6 +728,73 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      }
+    },
+    "decideAccountLinkRequests": {
+      "input": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "deny"
+            ],
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "outcome": {
+                  "enum": [
+                    "approved",
+                    "denied",
+                    "not-found",
+                    "not-pending",
+                    "expired",
+                    "identity-owned-by-other-user"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
         ],
         "type": "object"
       }
@@ -1550,6 +1647,12 @@
           "email": {
             "type": "string"
           },
+          "emailIsPlaceholder": {
+            "type": "boolean"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
           "hasCredentialAccount": {
             "type": "boolean"
           },
@@ -1566,7 +1669,9 @@
           "id",
           "name",
           "email",
-          "hasCredentialAccount"
+          "hasCredentialAccount",
+          "emailVerified",
+          "emailIsPlaceholder"
         ],
         "type": "object"
       }
@@ -1686,16 +1791,106 @@
             },
             "requiresManualRegistration": {
               "type": "boolean"
+            },
+            "supportsConnect": {
+              "type": "boolean"
             }
           },
           "required": [
             "id",
             "displayName",
-            "requiresManualRegistration"
+            "requiresManualRegistration",
+            "supportsConnect"
           ],
           "type": "object"
         },
         "type": "array"
+      }
+    },
+    "getIdentityAuditLog": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "email-marked-verified",
+                    "link-request-approved",
+                    "link-request-denied",
+                    "sign-in-method-connected",
+                    "linked-invited-user",
+                    "password-login-re-enabled"
+                  ],
+                  "type": "string"
+                },
+                "actorId": {
+                  "type": "string"
+                },
+                "actorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {},
+                "details": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "targetUserId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "targetUserName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "createdAt",
+                "actorId",
+                "actorName",
+                "action",
+                "targetUserId",
+                "targetUserName",
+                "details"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
       }
     },
     "getMcpConnectionInfo": {
@@ -2520,10 +2715,16 @@
             "email": {
               "type": "string"
             },
+            "emailVerified": {
+              "type": "boolean"
+            },
             "id": {
               "maxLength": 255,
               "minLength": 1,
               "type": "string"
+            },
+            "invitedPending": {
+              "type": "boolean"
             },
             "name": {
               "type": "string"
@@ -2539,7 +2740,9 @@
             "id",
             "email",
             "name",
-            "roles"
+            "roles",
+            "emailVerified",
+            "invitedPending"
           ],
           "type": "object"
         },
@@ -2730,6 +2933,121 @@
         "type": "array"
       }
     },
+    "listAccountLinkRequests": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "denied"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "requests": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "assertedEmail": {
+                  "type": "string"
+                },
+                "assertedName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {},
+                "decidedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "decidedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "expiresAt": {},
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "providerId": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "denied"
+                  ],
+                  "type": "string"
+                },
+                "targetUserEmail": {
+                  "type": "string"
+                },
+                "targetUserId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "targetUserName": {
+                  "type": "string"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "providerId",
+                "accountId",
+                "assertedEmail",
+                "assertedName",
+                "targetUserId",
+                "targetUserName",
+                "targetUserEmail",
+                "status",
+                "createdAt",
+                "updatedAt",
+                "expiresAt",
+                "expired",
+                "decidedAt",
+                "decidedBy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "type": "object"
+      }
+    },
     "listMyAccessibleResources": {
       "input": {
         "properties": {
@@ -2861,6 +3179,36 @@
         },
         "required": [
           "sessions"
+        ],
+        "type": "object"
+      }
+    },
+    "listMySignInMethods": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "methods": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "linkedAt": {},
+                "providerId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "providerId",
+                "linkedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "methods"
         ],
         "type": "object"
       }
@@ -3427,6 +3775,63 @@
         },
         "required": [
           "sessions"
+        ],
+        "type": "object"
+      }
+    },
+    "markEmailVerified": {
+      "input": {
+        "properties": {
+          "userIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "userIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "outcome": {
+                  "enum": [
+                    "verified",
+                    "already-verified",
+                    "placeholder",
+                    "not-found"
+                  ],
+                  "type": "string"
+                },
+                "userId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userId",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
         ],
         "type": "object"
       }
@@ -4697,8 +5102,13 @@
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
             "type": "string"
           },
-          "linkExistingAccountsByEmail": {
+          "emailIsPlaceholder": {
             "type": "boolean"
+          },
+          "linkIntent": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
           },
           "managedRoleIds": {
             "items": {
@@ -4747,6 +5157,9 @@
           "created": {
             "type": "boolean"
           },
+          "linked": {
+            "type": "boolean"
+          },
           "userId": {
             "maxLength": 255,
             "minLength": 1,
@@ -4755,7 +5168,8 @@
         },
         "required": [
           "userId",
-          "created"
+          "created",
+          "linked"
         ],
         "type": "object"
       }

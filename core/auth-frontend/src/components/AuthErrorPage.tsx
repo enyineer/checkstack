@@ -16,43 +16,13 @@ import {
   AlertTitle,
   AlertDescription,
 } from "@checkstack/ui";
-
-/**
- * Map technical error messages to user-friendly ones
- */
-const getErrorMessage = (error: string | undefined): string => {
-  if (!error) {
-    return "An unexpected error occurred during authentication.";
-  }
-
-  // Registration disabled error
-  if (error.includes("Registration is currently disabled")) {
-    return "Registration is currently disabled. Please contact an administrator if you need access.";
-  }
-
-  // User denied authorization
-  if (error.includes("access_denied") || error.includes("user_denied")) {
-    return "Authorization was cancelled. Please try again if you wish to sign in.";
-  }
-
-  // Generic OAuth errors
-  if (error.includes("UNKNOWN") || error.includes("unknown")) {
-    return "An unexpected error occurred. Please try again or contact support if the problem persists.";
-  }
-
-  // Return the error as-is if it seems user-friendly
-  return error;
-};
+import { CONNECT_HINT_TEXT, describeAuthError } from "./sign-in-methods.logic";
 
 export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
   const errorParam = searchParams.get("error");
 
-  // better-auth encodes error messages using underscores for spaces
-  // Decode by replacing underscores with spaces
-  const decodedError = errorParam?.replaceAll("_", " ") ?? undefined;
-
-  const errorMessage = getErrorMessage(decodedError);
+  const view = describeAuthError({ error: errorParam ?? undefined });
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center">
@@ -69,22 +39,27 @@ export const AuthErrorPage = () => {
               <AlertCircle className="h-4 w-4" />
             </AlertIcon>
             <AlertContent>
-              <AlertTitle>Sign-in failed</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
+              <AlertTitle>{view.title}</AlertTitle>
+              <AlertDescription>{view.message}</AlertDescription>
             </AlertContent>
           </Alert>
+          {view.suggestConnect && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {CONNECT_HINT_TEXT}
+            </p>
+          )}
         </CardContent>
         <CardFooter className="flex gap-2 justify-center">
           <Link to={resolveRoute(authRoutes.routes.login)}>
             <Button variant="primary">
               <LogIn className="mr-2 h-4 w-4" />
-              Try Again
+              {view.suggestConnect ? "Sign in" : "Try again"}
             </Button>
           </Link>
           <Link to="/">
             <Button variant="outline">
               <Home className="mr-2 h-4 w-4" />
-              Go Home
+              Go home
             </Button>
           </Link>
         </CardFooter>

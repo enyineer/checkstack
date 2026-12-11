@@ -28,7 +28,7 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 | Procedure | Purpose |
 |-----------|---------|
 | `getOwnStrategyConfig` | Returns `{ config, enabled }` for the calling strategy. Your plugin MUST refuse to log anyone in when `enabled` is `false`. |
-| `upsertExternalUser` | Resolve or create the user for an external identity. Pass `linkExistingAccountsByEmail` from your strategy config; when omitted it defaults to `true` (historical behavior). |
+| `upsertExternalUser` | Resolve or create the user for an external identity. It never links by email: an unknown identity whose email belongs to an existing user becomes an admin-approved link request and the call fails with `FORBIDDEN`. Pass `linkIntent` (from a Connect) to link the identity to the signed-in user, and `emailIsPlaceholder: true` when you synthesized the email. Returns `{ userId, created, linked }`. |
 | `createSession` | Mint a session (cookies) for a resolved user id. |
 | `findUserByEmail` | Look up a user id by email. |
 | `checkLoginThrottle` / `recordLoginFailure` | Shared per-subject failed-login throttle for strategies that verify passwords themselves. |
@@ -55,9 +55,29 @@ const { userId } = await authClient.upsertExternalUser({
   providerId: "custom",
   accountId: username,
   password: await hashPassword(crypto.randomUUID()),
-  linkExistingAccountsByEmail: config.linkExistingAccountsByEmail === true,
+  // Present only when the user started "Connect" in their profile.
+  linkIntent: body.linkIntent,
 });
+
+// A Connect links the identity to the signed-in user; keep their session.
+if (body.linkIntent) return Response.json({ success: true, linked: true });
 ```
+
+## Supporting Connect
+
+Set `supportsLinkIntent: true` on your `AuthStrategy` so signed-in users can
+connect your strategy under Settings > Profile > Sign-in methods. The frontend
+mints a single-use token with `auth.createLinkIntent` and hands it to your
+flow:
+
+- A `redirect` flow is opened with `?linkIntent=<token>`. Carry it through the
+  external provider (SAML uses `RelayState`) and pass it to
+  `upsertExternalUser`.
+- A `form` flow receives a `linkIntent` field in the JSON body.
+
+With a `linkIntent`, do NOT create a session: the user is already signed in.
+OAuth strategies registered with better-auth support Connect automatically
+(`linkSocial`).
 
 ## See also
 

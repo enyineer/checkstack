@@ -53,6 +53,7 @@
     "lint:code": "eslint .",
     "test": "bun run scripts/run-tests.ts",
     "test:load": "CHECKSTACK_LOAD_TESTS=1 CHECKSTACK_IT=1 bun test load-guard",
+    "auth:break-glass": "bun run core/auth-backend/src/cli/break-glass.ts",
     "deps:check": "syncpack lint",
     "deps:fix": "syncpack fix",
     "bundle-vendor": "bun run scripts/bundle-vendor.ts",

@@ -2,6 +2,36 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 /**
+ * RelayState prefix marking a Connect ("link this IdP account to the signed-in
+ * user"). Any other RelayState (e.g. an IdP-initiated target URL) is ignored,
+ * so a plain SSO never turns into a failed Connect.
+ */
+export const LINK_INTENT_RELAY_PREFIX = "checkstack-link:";
+
+/** RelayState carrying a link intent, or undefined for an ordinary sign-in. */
+export const linkIntentRelayState = ({
+  linkIntent,
+}: {
+  linkIntent: string | undefined;
+}): string | undefined => {
+  if (!linkIntent) return undefined;
+  // Tokens are base64url; refuse anything else so RelayState stays inert.
+  if (!/^[\w-]{16,200}$/.test(linkIntent)) return undefined;
+  return `${LINK_INTENT_RELAY_PREFIX}${linkIntent}`;
+};
+
+/** The link intent a RelayState carries, if it is a Connect. */
+export const linkIntentFromRelayState = ({
+  relayState,
+}: {
+  relayState: string | undefined;
+}): string | undefined => {
+  if (!relayState?.startsWith(LINK_INTENT_RELAY_PREFIX)) return undefined;
+  const token = relayState.slice(LINK_INTENT_RELAY_PREFIX.length);
+  return /^[\w-]{16,200}$/.test(token) ? token : undefined;
+};
+
+/**
  * Helper to extract attribute value from SAML assertion
  * Handles both single values and arrays (takes first element)
  */

@@ -53,6 +53,26 @@ export const EXPLAINING_ACCESS_INSTRUCTION =
   "To change access, grant the team the role on the system rather than on each object " +
   "({{tool:auth.writeRelation}}), and confirm with {{tool:auth.explainAccess}} afterwards.";
 
+/**
+ * Account linking and email trust: link requests are a security decision, so
+ * the agent must never approve on email alone.
+ */
+export const ACCOUNT_LINKING_INSTRUCTION =
+  "Checkstack never links a sign-in (LDAP, SAML, GitHub) to an existing user because the " +
+  "email matches: whoever controls an identity provider entry with someone's email would " +
+  "become that person. Such a sign-in becomes a link request. To review them call " +
+  "{{tool:auth.listAccountLinkRequests}} with status pending; each shows the external " +
+  "account, the asserted email and the target user. Approve or deny with " +
+  "{{tool:auth.decideAccountLinkRequests}} ONLY after the operator confirms the external " +
+  "account belongs to that person; a matching email is not proof. Users can avoid " +
+  "requests by connecting the method themselves under Settings > Profile > Sign-in " +
+  "methods. Email verification: an address becomes verified when the user signs in " +
+  "through their company identity provider and it asserts exactly that address. An " +
+  "administrator who trusts their directory can mark addresses verified with " +
+  "{{tool:auth.markEmailVerified}} (find unverified users with {{tool:auth.getUsers}}); " +
+  "placeholders such as name@ldap.local are never verified. Every decision is recorded " +
+  "in {{tool:auth.getIdentityAuditLog}}.";
+
 /** Guidance sections the auth plugin contributes. */
 export function buildAuthGuidance(): AiGuidanceSection[] {
   return [
@@ -71,6 +91,16 @@ export function buildAuthGuidance(): AiGuidanceSection[] {
       title: "Explaining and changing who can do what",
       body: EXPLAINING_ACCESS_INSTRUCTION,
       tools: ["auth.explainAccess", "auth.writeRelation"],
+    },
+    {
+      id: "account-linking",
+      title: "Account link requests and email verification",
+      body: ACCOUNT_LINKING_INSTRUCTION,
+      tools: [
+        "auth.listAccountLinkRequests",
+        "auth.decideAccountLinkRequests",
+        "auth.markEmailVerified",
+      ],
     },
   ];
 }
