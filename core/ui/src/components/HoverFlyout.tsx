@@ -55,31 +55,41 @@ export function HoverFlyout({
     >
       {trigger}
       {hasFlyout && (
+        // The outer box spans the gap to the panel (`pl-1`, transparent), so
+        // the pointer never leaves the hover area on its way across; a margin
+        // here closed the flyout whenever the pointer crossed it.
         <div
-          role="menu"
-          aria-label={label}
-          onClick={(event) => {
-            // Following a link closes the flyout; an inline action (a remove
-            // button beside a link) keeps it open.
-            if (
-              event.target instanceof Element &&
-              event.target.closest("a[href]")
-            ) {
-              dismiss();
-            }
-          }}
+          data-flyout-bridge=""
           className={cn(
-            "absolute left-full top-0 z-50 ml-1 hidden min-w-[200px] flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5 shadow-float",
-            !dismissed && "group-focus-within:flex group-hover:flex",
-            menuClassName,
+            "absolute left-full top-0 z-50 hidden pl-1",
+            !dismissed && "group-focus-within:block group-hover:block",
           )}
         >
-          {heading && (
-            <div className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">
-              {heading}
-            </div>
-          )}
-          {children}
+          <div
+            role="menu"
+            aria-label={label}
+            onClick={(event) => {
+              // Following a link closes the flyout; an inline action (a remove
+              // button beside a link) keeps it open.
+              if (
+                event.target instanceof Element &&
+                event.target.closest("a[href]")
+              ) {
+                dismiss();
+              }
+            }}
+            className={cn(
+              "flex min-w-[200px] flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5 shadow-float",
+              menuClassName,
+            )}
+          >
+            {heading && (
+              <div className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">
+                {heading}
+              </div>
+            )}
+            {children}
+          </div>
         </div>
       )}
     </div>
