@@ -64,6 +64,29 @@ export type ProcedureGateKind =
    */
   | "parentScope";
 
+/**
+ * A procedure that declares NO access rule: every caller its `userType`
+ * admits may call it (e.g. a self-service read, or a read whose authorization
+ * is handler-enforced and documented with `accessNote`). There is no rule to
+ * resolve a gate from, so it is its own variant: a consumer must narrow on
+ * `kind` before it can read `accessRule`, which makes "forgot the rule-less
+ * case" a compile error instead of a crashed page (rc.5: the system Checks tab
+ * and the guest Home threw "procedure declares no access rule to gate on").
+ */
+export interface NoRuleGate {
+  kind: "noRule";
+  /** The procedure's `userType` ("public" / "anonymous" admit guests). */
+  userType: string;
+}
+
+/** What {@link resolveProcedureGate} returns: a rule gate or the rule-less one. */
+export type ResolvedProcedureGate = ProcedureGate | NoRuleGate;
+
+/** True when an authenticated session is required by the procedure's userType. */
+export function userTypeNeedsAuth({ userType }: { userType: string | undefined }): boolean {
+  return userType !== "public" && userType !== "anonymous";
+}
+
 /** The resolved, ready-to-check gate for a single procedure call. */
 export interface ProcedureGate {
   kind: ProcedureGateKind;
@@ -185,14 +208,12 @@ export function resolveProcedureGate({
 }: {
   procedure: ProcedureWithMeta;
   input?: unknown;
-}): ProcedureGate {
+}): ResolvedProcedureGate {
   const meta = procedure["~orpc"].meta;
   const rules = meta.access ?? [];
   const accessRule = rules[0];
   if (!accessRule) {
-    throw new Error(
-      "resolveProcedureGate: procedure declares no access rule to gate on",
-    );
+    return { kind: "noRule", userType: meta.userType ?? "authenticated" };
   }
 
   const ia = meta.instanceAccess;
@@ -298,7 +319,7 @@ export function resolveCallGate({
 }: {
   procedure: ProcedureWithMeta;
   input?: unknown;
-}): ProcedureGate {
+}): ResolvedProcedureGate {
   const gate = resolveProcedureGate({ procedure, input });
   const ia = procedure["~orpc"].meta.instanceAccess;
   if (gate.kind === "open" && ia?.by === "listFilter") {

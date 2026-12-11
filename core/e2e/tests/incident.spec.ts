@@ -62,9 +62,10 @@ async function gotoSystemIncidentHistory(page: Page): Promise<void> {
   await page.goto("/systems", { timeout: NAV_TIMEOUT });
   await expandBrowseSections(page);
 
-  // `exact`: the sidebar also lists the system ("No data <name>"), and a
-  // substring match resolves to both links.
-  const detailLink = page.getByRole("link", { name: SYSTEM_NAME, exact: true });
+  // Scoped to the page body: the sidebar's "Recent" list also links the
+  // system once it was visited (its status icon's name is not always part of
+  // the link name yet, so `exact` alone cannot tell them apart).
+  const detailLink = page.locator("#main-content").getByRole("link", { name: SYSTEM_NAME, exact: true });
   await expect(detailLink).toBeVisible({ timeout: NAV_TIMEOUT });
   const href = await detailLink.getAttribute("href");
   expect(href).toMatch(/^\/systems\/(?!config|map)/);
@@ -202,9 +203,10 @@ test.describe("incidents", () => {
     await page.goto("/systems", { timeout: NAV_TIMEOUT });
     await expandBrowseSections(page);
 
-    // `exact`: the sidebar also lists the system ("No data <name>"), and a
-  // substring match resolves to both links.
-  const detailLink = page.getByRole("link", { name: SYSTEM_NAME, exact: true });
+    // Scoped to the page body: the sidebar's "Recent" list also links the
+  // system once it was visited (its status icon's name is not always part of
+  // the link name yet, so `exact` alone cannot tell them apart).
+  const detailLink = page.locator("#main-content").getByRole("link", { name: SYSTEM_NAME, exact: true });
     await expect(detailLink).toBeVisible({ timeout: NAV_TIMEOUT });
     const href = await detailLink.getAttribute("href");
     await page.goto(href ?? "", { timeout: NAV_TIMEOUT });

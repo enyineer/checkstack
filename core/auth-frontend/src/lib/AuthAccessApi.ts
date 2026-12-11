@@ -2,6 +2,7 @@ import { AccessApi, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { useGatePrincipal as useGatePrincipalHook } from "../hooks/useGatePrincipal";
+import { signedInVerdict } from "./signed-in-verdict.logic";
 import {
   evaluateGate,
   isAccessRuleSatisfied,
@@ -122,6 +123,13 @@ export class AuthAccessApi implements AccessApi {
     // from the contract. No hand-passed objectType/parentType to drift. Compose
     // by OR-ing several `useSurfaceAccess` calls for a multi-type page.
     const gate = resolveProcedureGate({ procedure });
+    if (gate.kind === "noRule") {
+      // No rule: every caller the userType admits. Branch fixed per call site
+      // (the contract procedure is static), so the hook count stays stable.
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+      const { loading, isAuthenticated } = useAccessRules();
+      return signedInVerdict({ userType: gate.userType, loading, isAuthenticated });
+    }
     return this.useTypeSurface(gate.accessRule, gate.objectType, gate.parentType);
   }
 
@@ -220,11 +228,21 @@ export class AuthAccessApi implements AccessApi {
     procedure: ProcedureWithMeta,
     input?: unknown,
   ): { loading: boolean; allowed: boolean } {
+    const userType = procedure["~orpc"].meta.userType;
     // The gate the backend will actually enforce, derived (not hand-picked)
     // from the procedure's contract metadata. Pure + synchronous, so it never
     // affects the hook count below.
     // The CALL gate: a `listFilter` list throws without a readable object.
     const gate = resolveCallGate({ procedure, input });
+    // A procedure with no access rule is reachable by every caller its
+    // userType admits (e.g. `problems.listProblems`). The branch depends only
+    // on the (static) contract procedure, so a call site always takes the same
+    // one and its hook count stays stable.
+    if (gate.kind === "noRule") {
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+      const { loading, isAuthenticated } = useAccessRules();
+      return signedInVerdict({ userType, loading, isAuthenticated });
+    }
 
     // Every hook is called UNCONDITIONALLY (stable hook count across renders); each team-derived query is gated to its own mode
     // via `enabled`, so exactly the relevant one fetches - and only when the
@@ -316,7 +334,10 @@ export class AuthAccessApi implements AccessApi {
     // Post-filtered surfaces (list/record/bulk) have no pre-gate: the server
     // returns the caller's authorized subset. (The parentRecord variant
     // is `recordScoped`: it throws without the own rule or a parent grant.)
-    if (gate.kind === "open") return { loading: false, allowed: true };
+    // Post-filtered, but an authenticated-only procedure still admits no guest.
+    if (gate.kind === "open") {
+      return signedInVerdict({ userType, loading: rulesLoading, isAuthenticated });
+    }
     if (rulesLoading) return { loading: true, allowed: false };
     if (globalAllowed) return { loading: false, allowed: true };
 

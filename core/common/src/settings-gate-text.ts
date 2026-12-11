@@ -53,9 +53,8 @@ function requirementsOfGate({
     if ("anyRule" in leaf) into.rules.push(...leaf.anyRule);
     if ("managesAnyTeam" in leaf) into.managesTeam = true;
     if ("procedure" in leaf) {
-      const meta = leaf.procedure["~orpc"].meta;
-      if (meta.access.length > 0) {
-        const resolved = resolveProcedureGate({ procedure: leaf.procedure });
+      const resolved = resolveProcedureGate({ procedure: leaf.procedure });
+      if (resolved.kind !== "noRule") {
         into.rules.push(resolved.accessRule);
         if (resolved.kind !== "global") into.teamCapability = true;
       }

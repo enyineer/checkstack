@@ -40,9 +40,8 @@ export function auditGateCapabilities({
 }): GateCapabilityGap[] {
   const covered = new Set<string>();
   for (const procedure of gateProcedures({ gate })) {
-    if (procedure["~orpc"].meta.access.length === 0) continue;
     const resolved = resolveProcedureGate({ procedure });
-    if (resolved.kind === "global") continue;
+    if (resolved.kind === "noRule" || resolved.kind === "global") continue;
     covered.add(resolved.objectType);
     if (resolved.parentType) covered.add(resolved.parentType);
     for (const sibling of resolved.alsoAcceptCreatorOf ?? []) covered.add(sibling);
@@ -111,11 +110,11 @@ function leafProblems({
   }
   if ("procedure" in leaf) {
     const meta = leaf.procedure["~orpc"].meta;
-    if (meta.access.length === 0) {
+    const resolved = resolveProcedureGate({ procedure: leaf.procedure });
+    if (resolved.kind === "noRule") {
       return ["gated on a procedure with no access rule (open to everyone)"];
     }
     if (meta.operationType === "mutation") return [];
-    const resolved = resolveProcedureGate({ procedure: leaf.procedure });
     return resolved.accessRule.level === "read"
       ? [
           `gated on the read-only query procedure whose rule "${qualifiedRuleId({ rule: resolved.accessRule })}" is read-level`,

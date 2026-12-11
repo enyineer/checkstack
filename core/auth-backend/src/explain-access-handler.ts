@@ -465,8 +465,8 @@ export function createExplainAccess({
       userType: meta.userType ?? "authenticated",
       ruleIds,
     };
-    if (rules.length === 0) return base;
     const gate = resolveProcedureGate({ procedure, input });
+    if (gate.kind === "noRule") return base;
     const createParentPath =
       meta.instanceAccess?.by === "create"
         ? meta.instanceAccess.parent?.idParam

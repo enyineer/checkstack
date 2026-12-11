@@ -4,6 +4,7 @@ import {
   isUsableGateSatisfied,
   planUsableGate,
   resolveCallGate,
+  userTypeNeedsAuth,
   resolveProcedureGate,
   type AccessRule,
   type Gate,
@@ -183,14 +184,16 @@ export function createPersonaAccessApi({
     procedure: ProcedureWithMeta;
     input?: unknown;
   }): boolean => {
-    let gate: ReturnType<typeof resolveProcedureGate>;
-    try {
-      gate = resolveCallGate({ procedure, input });
-    } catch {
-      // No access rule: any caller the userType admits.
-      return evaluateGate({ gate: { procedure }, principal });
+    const gate = resolveCallGate({ procedure, input });
+    // No access rule: any caller the userType admits.
+    if (gate.kind === "noRule") return evaluateGate({ gate: { procedure }, principal });
+    if (gate.kind === "open") {
+      // Post-filtered, but an authenticated-only procedure admits no guest.
+      return (
+        principal.isAuthenticated ||
+        !userTypeNeedsAuth({ userType: procedure["~orpc"].meta.userType })
+      );
     }
-    if (gate.kind === "open") return true;
     if (holds(gate.accessRule)) return true;
     switch (gate.kind) {
       case "global": {
@@ -219,10 +222,8 @@ export function createPersonaAccessApi({
         holds(accessRule) || teamHasType(objectType) || teamHasType(parentType),
       ),
     useSurfaceAccess: (procedure) => {
-      let gate: ReturnType<typeof resolveProcedureGate>;
-      try {
-        gate = resolveProcedureGate({ procedure });
-      } catch {
+      const gate = resolveProcedureGate({ procedure });
+      if (gate.kind === "noRule") {
         return allowed(evaluateGate({ gate: { procedure }, principal }));
       }
       return allowed(

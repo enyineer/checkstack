@@ -70,12 +70,10 @@ function procedureGateSatisfied({
   const needsAuth =
     meta.userType !== "public" && meta.userType !== "anonymous";
   if (needsAuth && !principal.isAuthenticated) return false;
-  if (meta.access.length === 0) {
-    // A procedure with no rule is reachable by every caller its userType
-    // admits (e.g. a self-service, user-scoped read).
-    return true;
-  }
   const gate = resolveProcedureGate({ procedure });
+  // A procedure with no rule is reachable by every caller its userType admits
+  // (e.g. a self-service, user-scoped read).
+  if (gate.kind === "noRule") return true;
   const ruleHeld =
     isAccessRuleSatisfied(principal.accessRules, gate.accessRule) ||
     (gate.parentAccessRule !== undefined &&
@@ -179,8 +177,9 @@ export function gateRules({ gate }: { gate: Gate }): AccessRule[] {
   const rules: AccessRule[] = [];
   for (const leaf of gateLeaves({ gate })) {
     if ("anyRule" in leaf) rules.push(...leaf.anyRule);
-    if ("procedure" in leaf && leaf.procedure["~orpc"].meta.access.length > 0) {
-      rules.push(resolveProcedureGate({ procedure: leaf.procedure }).accessRule);
+    if ("procedure" in leaf) {
+      const resolved = resolveProcedureGate({ procedure: leaf.procedure });
+      if (resolved.kind !== "noRule") rules.push(resolved.accessRule);
     }
   }
   return rules;
@@ -200,9 +199,8 @@ export function gateNamesTeamManagers({ gate }: { gate: Gate }): boolean {
 export function gateTeamTypes({ gate }: { gate: Gate }): string[] {
   const types = new Set<string>();
   for (const procedure of gateProcedures({ gate })) {
-    if (procedure["~orpc"].meta.access.length === 0) continue;
     const resolved = resolveProcedureGate({ procedure });
-    if (resolved.kind === "global") continue;
+    if (resolved.kind === "noRule" || resolved.kind === "global") continue;
     types.add(resolved.objectType);
     if (resolved.parentType) types.add(resolved.parentType);
     for (const sibling of resolved.alsoAcceptCreatorOf ?? []) types.add(sibling);
@@ -257,12 +255,12 @@ export function gateToData({ gate }: { gate: Gate }): GateData {
   }
   if ("procedure" in gate) {
     const meta = gate.procedure["~orpc"].meta;
-    if (meta.access.length === 0) {
+    const resolved = resolveProcedureGate({ procedure: gate.procedure });
+    if (resolved.kind === "noRule") {
       return {
         procedure: { rules: [], mode: "global", userType: meta.userType },
       };
     }
-    const resolved = resolveProcedureGate({ procedure: gate.procedure });
     return {
       procedure: {
         rules: meta.access.map((rule) => qualifiedRuleId({ rule })),

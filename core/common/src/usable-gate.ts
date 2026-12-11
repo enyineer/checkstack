@@ -74,10 +74,10 @@ export function planUsableGate({
     );
     return { globalRules: [], team: { kind: "none" }, unusable: true };
   }
-  if ((procedure["~orpc"].meta.access ?? []).length === 0) {
+  const gate = resolveProcedureGate({ procedure });
+  if (gate.kind === "noRule") {
     return { globalRules: [], team: { kind: "none" }, anyUser: true };
   }
-  const gate = resolveProcedureGate({ procedure });
   const globalRules: AccessRule[] = [gate.accessRule];
   if (gate.kind === "global") return { globalRules, team: { kind: "none" } };
   if (gate.kind === "create") {

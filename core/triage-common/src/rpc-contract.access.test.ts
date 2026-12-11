@@ -40,6 +40,7 @@ describe("triage contract access", () => {
     // grant on a system reads the same status everyone else does.
     for (const procName of ["getIssues", "getIssueCount"] as const) {
       const gate = resolveProcedureGate({ procedure: triageContract[procName] });
+      if (gate.kind === "noRule") throw new Error(`${procName} must declare an access rule`);
       expect(gate.kind).toBe("recordScoped");
       expect(gate.objectType).toBe("catalog.system");
       expect(gate.action).toBe("read");

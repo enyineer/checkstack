@@ -7,7 +7,6 @@ import { z } from "zod";
 import {
   buildAuthorizationSpec,
   resolveProcedureGate,
-  type ProcedureGate,
   type ProcedureWithMeta,
   resolveProcedureDocs,
   type AccessRule,
@@ -132,15 +131,10 @@ function qualified(rule: { pluginId: string; id: string }): string {
 
 /** Serializable form of the derived frontend gate (see `resolveProcedureGate`). */
 export function gateOf({ meta }: { meta: ProcedureMeta }): EndpointGate {
-  if ((meta.access ?? []).length === 0) return { kind: "none" };
-  let gate: ProcedureGate;
-  try {
-    gate = resolveProcedureGate({
-      procedure: { "~orpc": { meta } } as unknown as ProcedureWithMeta,
-    });
-  } catch {
-    return { kind: "none" };
-  }
+  const gate = resolveProcedureGate({
+    procedure: { "~orpc": { meta } } as unknown as ProcedureWithMeta,
+  });
+  if (gate.kind === "noRule") return { kind: "none" };
   const parentRule = gate.parent?.accessRule ?? gate.parentAccessRule;
   return {
     kind: gate.kind,

@@ -353,7 +353,7 @@ export function deriveTeamGate({
   const gate = resolveProcedureGate({
     procedure: procedure as unknown as ProcedureWithMeta,
   });
-  if (gate.kind === "global") return undefined;
+  if (gate.kind === "noRule" || gate.kind === "global") return undefined;
   const rule = gate.accessRule;
   return {
     ruleId: rule.qualifiedId,
