@@ -233,6 +233,28 @@ describe("artifact data", () => {
     ]);
   });
 
+  it("marks entity references (single and array) so they can show by name", () => {
+    const entries = artifactDataEntries({
+      data: { systemIds: ["sys-1", "sys-2"], groupId: "grp-1", note: "x" },
+      schema: {
+        type: "object",
+        properties: {
+          systemIds: {
+            type: "array",
+            items: { type: "string", "x-entity": "catalog.system" },
+          },
+          groupId: { type: "string", "x-entity": "catalog.group" },
+          note: { type: "string", "x-entity": "not-a-kind" },
+        },
+      },
+    });
+    expect(entries.map((entry) => entry.entity)).toEqual([
+      { kind: "catalog.system", ids: ["sys-1", "sys-2"] },
+      { kind: "catalog.group", ids: ["grp-1"] },
+      undefined,
+    ]);
+  });
+
   it("shows data nested deeper than the limit as JSON", () => {
     const entries = artifactDataEntries({
       data: { a: { b: { c: { d: { e: 1 } } } } },

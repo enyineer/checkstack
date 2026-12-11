@@ -1,4 +1,5 @@
 import React from "react";
+import { useAutomationCrumbLabel } from "./automation-crumb";
 import { HelpLabel } from "../editor/HelpLabel";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -313,6 +314,7 @@ const AutomationEditContent: React.FC = () => {
   // Top-level form state.
   const { name, description, group, runAsApplicationId, statusEnabled, definition } =
     editor.form;
+  useAutomationCrumbLabel({ name: isNew ? undefined : name });
   // Owning team — create mode only. null means global (no team owner).
   const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
   // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).

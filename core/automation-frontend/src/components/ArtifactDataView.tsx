@@ -1,5 +1,44 @@
 import React from "react";
-import { artifactDataEntries } from "../pages/artifacts.logic";
+import { Link } from "react-router";
+import type { EntityRefKind } from "@checkstack/automation-common";
+import {
+  artifactDataEntries,
+  type ArtifactDataEntry,
+} from "../pages/artifacts.logic";
+import { useEntityLinks } from "../pages/use-entity-links";
+
+/** One field's value, with entity ids shown by name and linked when known. */
+const EntryValue: React.FC<{ entry: ArtifactDataEntry }> = ({ entry }) => {
+  if (!entry.entity) return <>{entry.value}</>;
+  return <EntityIds kind={entry.entity.kind} ids={entry.entity.ids} />;
+};
+
+const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
+  kind,
+  ids,
+}) => {
+  const sortedIds = React.useMemo(() => [...new Set(ids)].toSorted(), [ids]);
+  const links = useEntityLinks({ kind, ids: sortedIds });
+  return (
+    <span className="font-sans">
+      {ids.map((id, index) => {
+        const link = links[id];
+        return (
+          <React.Fragment key={`${id}-${index}`}>
+            {index > 0 && ", "}
+            {link ? (
+              <Link to={link.href} className="text-primary hover:underline">
+                {link.label}
+              </Link>
+            ) : (
+              <span className="font-mono">{id}</span>
+            )}
+          </React.Fragment>
+        );
+      })}
+    </span>
+  );
+};
 
 /**
  * An artifact's data, readably: a label/value list (labels from the type's
@@ -25,7 +64,7 @@ export const ArtifactDataView: React.FC<{
             <React.Fragment key={entry.path}>
               <dt className="text-muted-foreground">{entry.label}</dt>
               <dd className="min-w-0 break-words font-mono text-xs leading-5 text-foreground">
-                {entry.value}
+                <EntryValue entry={entry} />
               </dd>
             </React.Fragment>
           ))}

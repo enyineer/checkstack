@@ -1,6 +1,9 @@
 import { resolveRoute } from "@checkstack/common";
 import {
   ArtifactStateFilterSchema,
+  ENTITY_REF_META_KEY,
+  EntityRefKindSchema,
+  type EntityRefKind,
   automationRoutes,
   type ArtifactStateFilter,
   type ArtifactTypeInfo,
@@ -226,9 +229,30 @@ export interface ArtifactDataEntry {
   path: string;
   label: string;
   value: string;
+  /**
+   * Set when the schema marks the field as an entity reference
+   * (`x-entity`, e.g. a system id): the ids to show by name.
+   */
+  entity?: { kind: EntityRefKind; ids: string[] };
 }
 
 const MAX_DATA_DEPTH = 3;
+
+/** The entity kind a JSON Schema property (or its array items) references. */
+function entityKindOf({
+  property,
+}: {
+  property: Record<string, unknown> | undefined;
+}): EntityRefKind | undefined {
+  const own = EntityRefKindSchema.safeParse(property?.[ENTITY_REF_META_KEY]);
+  if (own.success) return own.data;
+  const items = property?.items;
+  if (isRecord(items)) {
+    const item = EntityRefKindSchema.safeParse(items[ENTITY_REF_META_KEY]);
+    if (item.success) return item.data;
+  }
+  return undefined;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -316,10 +340,15 @@ export function artifactDataEntries({
       } else {
         text = formatScalar(child);
       }
+      const kind = entityKindOf({ property });
+      const ids = (Array.isArray(child) ? child : [child]).filter(
+        (item): item is string => typeof item === "string" && item.length > 0,
+      );
       entries.push({
         path: childPath.join("."),
         label: childLabels.join(" · "),
         value: text,
+        ...(kind && ids.length > 0 ? { entity: { kind, ids } } : {}),
       });
     }
   };

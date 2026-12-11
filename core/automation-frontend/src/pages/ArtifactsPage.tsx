@@ -1,4 +1,5 @@
 import React from "react";
+import { useAutomationCrumbLabel } from "./automation-crumb";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
   useInfiniteQuery,
@@ -99,6 +100,7 @@ const ArtifactsPageContent: React.FC = () => {
     { enabled, gcTime: 0 },
   );
   const typesQuery = client.listArtifactTypes.useQuery(undefined, { enabled });
+  useAutomationCrumbLabel({ name: automationQuery.data?.name });
   const types = React.useMemo(() => typesQuery.data?.items ?? [], [typesQuery.data]);
 
   const artifactsQuery = useInfiniteQuery<

@@ -1,4 +1,5 @@
 import React from "react";
+import { useAutomationCrumbLabel } from "./automation-crumb";
 import {
   RUN_STATUS_FACET_ID,
   RUN_STATUS_OPTIONS,
@@ -78,6 +79,7 @@ const RunsPageContent: React.FC = () => {
     { enabled: Boolean(automationId), gcTime: 0 },
   );
 
+  useAutomationCrumbLabel({ name: automationQuery.data?.name });
   const runsQuery = client.listRuns.useQuery(
     {
       automationId: automationId ?? "",
