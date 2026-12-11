@@ -133,7 +133,7 @@ qualified (already completed/cancelled, deleted, or not yours to manage).
 |-------------|-------------------|
 | **Home** | Active windows in the system's row, and windows starting within a day under **Your tasks**. The **Upcoming maintenance** dashboard widget lists the soonest scheduled ones. |
 | **Maintenance** (`/maintenance`) | One list for everyone: status, title, systems and the window with its length. Filter by status, show completed windows, or add `?system=<id>` to list one system's windows. If you may manage maintenance you also get **Create maintenance**, the row actions and the checkboxes for mass complete / mass delete. The old `/maintenance/config` URL redirects here. |
-| **Create maintenance** | Create one. Pick the time window, attach systems, decide on suppression. |
+| **Schedule maintenance** | Create one. Pick the time window, attach systems, decide on suppression. |
 | **Maintenance page** (`/maintenance/<id>`) | Complete, post updates, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, schedule, affected systems). |
 | **System page, Incidents tab** | See the upcoming and active maintenances for this system. **Schedule maintenance** in the system's header menu creates one with the system preselected. |
 

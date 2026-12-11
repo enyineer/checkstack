@@ -15,7 +15,7 @@ In the sidebar, open **Incidents**, then **Maintenance** (`/maintenance`). The p
 
 ## 2. Create the maintenance
 
-1. Click **Create maintenance** in the page header. To start from one system instead, open the system's page and pick **Schedule maintenance** from its header menu; the system is then preselected.
+1. Click **Schedule maintenance** in the page header. To start from one system instead, open the system's page and pick **Schedule maintenance** from its header menu; the system is then preselected.
 2. Fill in the dialog:
    - **Title** - short, descriptive. For example `Weekly DB backup window`.
    - **Description** - context for on-call: what is happening, what to expect, who is responsible.
@@ -41,7 +41,7 @@ Tick **Suppress notifications** if you do not want followers to receive a separa
 
 ## 4. Save
 
-Click **Create**. The maintenance lands with status `scheduled`. It will transition to `in_progress` automatically at the start time and to `completed` at the end time.
+Click **Schedule maintenance**. The maintenance lands with status `scheduled`. It will transition to `in_progress` automatically at the start time and to `completed` at the end time.
 
 Each affected system's page now lists the window on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`). On Home, the window appears under **Your tasks** for people whose systems it touches once it starts within a day.
 
@@ -54,7 +54,7 @@ Checkstack treats every maintenance as a single window. A "recurring weekly back
 
 Two ways to handle this:
 
-- **Author each occurrence by hand** - fine for ad-hoc work or rare recurrences. Click **Create maintenance** each time.
+- **Author each occurrence by hand** - fine for ad-hoc work or rare recurrences. Click **Schedule maintenance** each time.
 - **Author each occurrence via GitOps** - declare the next occurrence in a YAML file in your GitOps-managed repo and the reconciler creates it on push. Useful for a stable schedule. See [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/) for the descriptor schema.
 
 > [!TIP]

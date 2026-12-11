@@ -254,6 +254,8 @@ When a settings page replaces an older page, keep the old path working: list it 
 
 ## Deep links and search
 
+The settings search doubles as the page picker: focused with an empty query it lists every page the caller can open (`pageHits`), so there is no second picker on a narrow screen.
+
 `resolveSettingsPath({ page, section?, subRoute?, field? })` builds a `/settings/...` path with an optional section and a `#field-<id>` anchor. Field ids also become the anchor the UI scrolls to. `searchSettings` ranks label matches above keywords, fields and descriptions, matches every word as a prefix and ignores case and diacritics. To derive fields from a zod config schema, use `settingsFieldsFromSchema({ schema })`, which reads each property's title.
 
 ## Pages reachable by one of several permissions

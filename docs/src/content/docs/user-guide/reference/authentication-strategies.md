@@ -86,7 +86,8 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 The **Enabled** toggle in **Settings > Organization > Sign-in > Sign-in strategies** is enforced
 by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
 including IdP-initiated SAML responses. Changes to strategies, the registration
-toggle, and the MCP / OAuth settings apply to every replica of a multi-pod
+toggle, and the MCP / OAuth settings take effect as soon as you save them
+(there is no separate reload step) and apply to every replica of a multi-pod
 deployment: the replica that saved the change notifies the others, and each
 replica also re-checks the settings every minute as a safety net.
 

@@ -40,6 +40,8 @@ You decide what you hear about by **following** things. There is one **Follow** 
   - **Unfollow** it.
   - Open **Everything you follow** (your settings page).
 
+After you click **Follow**, the menu opens so you can narrow it right away. If you have not connected an external channel yet, the menu says the alerts only reach the bell and links to **Settings > Personal > Notifications** to connect one.
+
 Guests do not see the button.
 
 ### Inheritance and mute
@@ -126,7 +128,7 @@ Messages never ping @everyone or @channel from user-written text, and links are 
 web addresses. Very long messages are shortened to fit each service's limit, keeping the
 title, facts and link.
 
-Admins turn channels on under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
+Admins turn channels on under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). Each channel card has a labelled switch; a channel that still needs configuration shows **Set up** instead. When no channel is turned on, the personal Notifications page links admins to Notification routing and tells everyone else who to ask. Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
 Some channels reach you at your own address in another system, for example your Backstage user. Checkstack never guesses that address: you connect it once, by signing in to that system, by confirming a suggestion with a 6-digit code sent there, or by typing it and confirming the code. Until then nothing is sent to that channel. Channels that use your account email show **Email not verified** when your email is not proven yet; sign in once with your company login, or ask an admin. See [Send alerts to Backstage](/checkstack/user-guide/guides/send-alerts-to-backstage/).
 

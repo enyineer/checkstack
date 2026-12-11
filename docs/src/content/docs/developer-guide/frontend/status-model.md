@@ -166,6 +166,8 @@ import { HeartbeatStrip, SloScale } from "@checkstack/ui";
 ## Rules
 
 - Show a status as glyph plus word wherever a word fits; a glyph alone needs a `label`.
+- Take the word from `STATUS_WORD` in `@checkstack/common` (Up, Degraded, Down, Maintenance, No data, Paused), also in counts ("21 up") and filter labels; `scripts/status-glossary.test.ts` fails on a hand-written "Healthy" / "Unhealthy" label.
+- Never let an incident improve a system: a check folds into an incident only when the incident is at least as bad, and every surface combines the triage verdict with the measured check health through `resolveSystemStatus`.
 - Give hue to at most one dimension per row (usually urgency); state lifecycle in neutral words.
 - Never tint a background or draw a coloured left stripe to signal status.
 - None of these components animate, so they need no low-power fallback.

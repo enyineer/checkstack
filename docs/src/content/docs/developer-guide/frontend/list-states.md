@@ -227,6 +227,14 @@ scrims are a plain `bg-ink/40` and surfaces are opaque. Do not add a blurred
 panel and a "low-power" solid variant; use the solid surface everywhere (see the
 [theming rules](/checkstack/developer-guide/frontend/theming/#visual-rules)).
 
+## Create verbs and dialog footers
+
+One verb per create pattern, the same on the page button, the dialog title and the submit button: **New X** for creates (New automation, New status page, New SLO), with deliberate exceptions where the domain has its own verb (**Report incident**, **Schedule maintenance**, **Add system**). The submit of an edit says **Save changes**. `scripts/create-verbs.test.ts` pins these. `DialogFooter` is sticky to the bottom of a scrolling dialog, so the submit is never below the fold.
+
+## Dates
+
+Render dates with `formatDate` / `formatDateTime` from `@checkstack/ui`: they apply the user's time zone and one style ("Dec 11, 2026"). `scripts/shared-date-format.test.ts` fails on a bare `toLocaleString()` / `toLocaleDateString()` in a frontend.
+
 ## Toast voice convention
 
 The failure toast is `"{action}: {message}"`; the action is a verb phrase

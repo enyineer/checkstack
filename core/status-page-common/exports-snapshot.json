@@ -68,6 +68,8 @@
       "StatusPageLayout": "type",
       "StatusPageLayoutInputSchema": "const",
       "StatusPageLayoutSchema": "const",
+      "StatusPagePreview": "type",
+      "StatusPagePreviewSchema": "const",
       "StatusPageSchema": "const",
       "StatusPageScopeEnvironment": "interface",
       "StatusPageScopeGroup": "interface",
