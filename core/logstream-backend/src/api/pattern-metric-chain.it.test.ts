@@ -194,6 +194,8 @@ describe.skipIf(!isIntegrationEnabled())(
         minValue: 100,
         maxValue: 300,
         sampleCount: 3,
+        // The template, so a failed run can name what it measured.
+        pattern: "response time <*> ms",
       });
     });
   },
