@@ -17,7 +17,11 @@ export interface AnomalyRouterHooks {
    * Called after an anomaly was suppressed or un-suppressed (no state
    * transition signal covers it). A failure is logged, never thrown.
    */
-  onSuppressionChanged?: (args: { systemId: string }) => Promise<void>;
+  onSuppressionChanged?: (args: {
+    systemId: string;
+    anomalyId: string;
+    suppressed: boolean;
+  }) => Promise<void>;
 }
 
 export function createRouter(
@@ -26,9 +30,13 @@ export function createRouter(
   cache: AnomalyRouterCache,
   hooks: AnomalyRouterHooks = {},
 ) {
-  const announceSuppression = async (systemId: string): Promise<void> => {
+  const announceSuppression = async (args: {
+    systemId: string;
+    anomalyId: string;
+    suppressed: boolean;
+  }): Promise<void> => {
     try {
-      await hooks.onSuppressionChanged?.({ systemId });
+      await hooks.onSuppressionChanged?.(args);
     } catch (error) {
       logger.warn("Failed to announce anomaly suppression change", { error });
     }
@@ -165,7 +173,13 @@ export function createRouter(
           systemId: input.systemId,
         });
         await cache.invalidateAnomalies();
-        if (success) await announceSuppression(input.systemId);
+        if (success) {
+          await announceSuppression({
+            systemId: input.systemId,
+            anomalyId: input.anomalyId,
+            suppressed: true,
+          });
+        }
         return { success };
       },
     ),
@@ -177,7 +191,13 @@ export function createRouter(
           systemId: input.systemId,
         });
         await cache.invalidateAnomalies();
-        if (success) await announceSuppression(input.systemId);
+        if (success) {
+          await announceSuppression({
+            systemId: input.systemId,
+            anomalyId: input.anomalyId,
+            suppressed: false,
+          });
+        }
         return { success };
       },
     ),

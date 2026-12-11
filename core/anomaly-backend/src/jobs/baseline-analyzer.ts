@@ -10,7 +10,7 @@ import { baselineAnalyzerJob } from "../jobs";
 import { sql } from "drizzle-orm";
 import type { CacheProvider } from "@checkstack/cache-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
+import type { AnomalyProblems } from "../problems";
 import type { InferClient } from "@checkstack/common";
 import type { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { getHealthResultMeta } from "@checkstack/healthcheck-common";
@@ -52,7 +52,7 @@ export function createBaselineAnalyzerJob({
   healthCheckClient,
   signalService,
   catalogClient,
-  notificationClient,
+  problems,
   collectorRegistry,
   routerCache,
   entityWriter,
@@ -63,7 +63,8 @@ export function createBaselineAnalyzerJob({
   healthCheckClient: InferClient<typeof HealthCheckApi>;
   signalService?: SignalService;
   catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
+  /** The "Metric anomaly" problem handle confirmed and recovered anomalies are reported to. */
+  problems: AnomalyProblems;
   collectorRegistry: CollectorRegistry;
   /** Dropped by the drift evaluator after every anomaly-row write. */
   routerCache?: AnomalyCacheInvalidator;
@@ -357,7 +358,7 @@ export function createBaselineAnalyzerJob({
               db,
               logger,
               catalogClient,
-              notificationClient,
+              problems,
               signalService,
               routerCache,
               systemId: assignment.systemId,
