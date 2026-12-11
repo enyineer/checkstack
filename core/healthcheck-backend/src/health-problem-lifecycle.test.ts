@@ -5,7 +5,7 @@ import {
   applyTimer,
   type LifecycleDecision,
   type ProblemRecord,
-} from "@checkstack/problems-backend/src/lifecycle";
+} from "@checkstack/problems-backend/testing";
 import {
   DEFAULT_STATE_THRESHOLDS,
   healthCheckProblem,

@@ -101,3 +101,14 @@ export function createProblemsTestEnv({
 
   return { extensionPointFor, drain, advance, sweepMutes };
 }
+
+/**
+ * The pure lifecycle engine, for unit tests that simulate a kind's message
+ * sequence without a database (e.g. "a flapping check sends N messages").
+ */
+export {
+  applyReport,
+  applyTimer,
+  type LifecycleDecision,
+  type ProblemRecord,
+} from "./lifecycle";
