@@ -40,6 +40,10 @@ export {
 } from "./fake-auth";
 export { createMockRpcContext } from "./mock-rpc-context";
 export {
+  createFakeVerificationService,
+  type FakeVerificationService,
+} from "./fake-verification";
+export {
   createMemoryConfig,
   createTestPlugin,
   provideService,
