@@ -15,7 +15,7 @@ import { startUpdatesStub, type UpdatesStub } from "./support/updates-stub";
  * settings (its own), so it runs in parallel with the other specs.
  */
 
-test.describe.configure({ mode: "serial" });
+test.describe.configure({ mode: "serial", timeout: 60_000 });
 
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
@@ -73,9 +73,13 @@ test("the update check reports an available release and links the release notes"
   ).toBeVisible();
 
   await shot({ page, name: "updates-settings-available-light" });
-  await setDarkAndSettle(page);
-  await shot({ page, name: "updates-settings-available-dark" });
-  await setLight(page);
+  // The dark capture is documentation only: switching themes waits for the
+  // whole page to repaint, which is slow on CI runners and asserts nothing.
+  if (process.env.SHOTS_DIR) {
+    await setDarkAndSettle(page);
+    await shot({ page, name: "updates-settings-available-dark" });
+    await setLight(page);
+  }
 });
 
 test("the update check reports up to date when the running version is newest", async ({
