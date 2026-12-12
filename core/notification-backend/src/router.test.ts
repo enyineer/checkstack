@@ -10,6 +10,12 @@ import type {
 import { principalKey, type NotificationReadPrincipal } from "./resource-access";
 import { createNotificationRouter } from "./router";
 import type { NotificationCache } from "./cache";
+import type { AudienceDispatchClaims } from "./audience-dispatch";
+import { AudienceSinkDeliveryError } from "./audience-dispatch";
+import type {
+  NotificationAudienceEvent,
+  NotificationAudienceSink,
+} from "./audience";
 import * as schema from "./schema";
 import { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -335,6 +341,10 @@ function createTableDb({
 }): { db: unknown; capture: TableDbCapture } {
   const tables = new Map<unknown, ReadonlyArray<unknown>>(rowsByTable);
   const capture: TableDbCapture = { inserts: [], deletes: [] };
+  // The notifications table has a UNIQUE (userId, idempotencyKey): a retried
+  // `notifyFollowers` with the same key inserts no second row. Model it here so
+  // the retry tests see the same dedupe the real database enforces.
+  const seenNotificationKeys = new Set<string>();
   const fromTable = (table: unknown) => buildThenable(tables.get(table) ?? []);
 
   const db = {
@@ -343,7 +353,19 @@ function createTableDb({
     insert: mock((table: unknown) => ({
       values: mock(
         (values: Record<string, unknown> | Array<Record<string, unknown>>) => {
-          const rows = Array.isArray(values) ? values : [values];
+          const allRows = Array.isArray(values) ? values : [values];
+          const rows =
+            table === schema.notifications
+              ? allRows.filter((row) => {
+                  if (row.idempotencyKey === null || row.idempotencyKey === undefined) {
+                    return true;
+                  }
+                  const key = `${String(row.userId)}|${String(row.idempotencyKey)}`;
+                  if (seenNotificationKeys.has(key)) return false;
+                  seenNotificationKeys.add(key);
+                  return true;
+                })
+              : allRows;
           const recorded: RecordedInsert = { table, rows };
           capture.inserts.push(recorded);
           // The notifications insert asks for `{ id, userId }` back.
@@ -474,12 +496,20 @@ function buildRouterForDispatch({
   db,
   signalService,
   getResourceAccessResolver,
+  getAudienceSinks,
+  audienceClaims,
 }: {
   db: unknown;
   signalService: ReturnType<typeof makeSignalService>;
   getResourceAccessResolver?: Parameters<
     typeof createNotificationRouter
   >[0]["getResourceAccessResolver"];
+  getAudienceSinks?: Parameters<
+    typeof createNotificationRouter
+  >[0]["getAudienceSinks"];
+  audienceClaims?: Parameters<
+    typeof createNotificationRouter
+  >[0]["audienceClaims"];
 }): ReturnType<typeof createNotificationRouter> {
   return createNotificationRouter({
     database: db as never,
@@ -496,6 +526,8 @@ function buildRouterForDispatch({
     logger: makeLogger() as never,
     cache: passthroughCache,
     getResourceAccessResolver,
+    getAudienceSinks,
+    audienceClaims,
   });
 }
 
@@ -711,6 +743,150 @@ describe("notification router · notifyFollowers (dispatch)", () => {
       user: { type: "user", id: "automation-account", accessRules: ["*"] },
     });
     expect((await result).notifiedCount).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// notifyFollowers · external-audience sink retry
+// ---------------------------------------------------------------------------
+
+/** Claims shared like the Postgres table: one set for every "pod". */
+function sharedAudienceClaims(): AudienceDispatchClaims {
+  const seen = new Set<string>();
+  const keyOf = ({
+    resourceType,
+    idempotencyKey,
+  }: {
+    resourceType: string;
+    idempotencyKey: string;
+  }) => `${resourceType}|${idempotencyKey}`;
+  return {
+    claim: async (args) => {
+      const key = keyOf(args);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    },
+    release: async (args) => {
+      seen.delete(keyOf(args));
+    },
+    prune: async () => {},
+  };
+}
+
+describe("notification router · notifyFollowers (audience sink retry)", () => {
+  const notificationRows = (capture: TableDbCapture) =>
+    insertsInto(capture, schema.notifications).flatMap((i) => i.rows);
+
+  const buildSinkScenario = () => {
+    const deliveredEvents: NotificationAudienceEvent[] = [];
+    const flakyEvents: NotificationAudienceEvent[] = [];
+    let flakyDown = true;
+    const sinks: NotificationAudienceSink[] = [
+      {
+        resourceType: SYSTEM_TARGET,
+        deliver: async (event) => {
+          deliveredEvents.push(event);
+        },
+      },
+      {
+        resourceType: GROUP_TARGET,
+        deliver: async (event) => {
+          if (flakyDown) throw new Error("smtp down");
+          flakyEvents.push(event);
+        },
+      },
+    ];
+    return {
+      sinks,
+      deliveredEvents,
+      flakyEvents,
+      setFlakyDown: (down: boolean) => {
+        flakyDown = down;
+      },
+    };
+  };
+
+  const notify = (
+    router: ReturnType<typeof createNotificationRouter>,
+    idempotencyKey: string | undefined,
+  ) =>
+    call(
+      router.notifyFollowers,
+      {
+        alertTypeId: ALERT_TYPE_ROW.alertTypeId,
+        about: ABOUT_SYSTEM_1,
+        title: "Heads up",
+        body: "Something happened",
+        subjects: SUBJECTS_FIXTURE,
+        idempotencyKey,
+      },
+      {
+        context: createMockRpcContext({
+          pluginMetadata: { pluginId: "notification" },
+          user: dispatchServiceCaller,
+        }),
+      },
+    );
+
+  it("throws naming the failed sink so the outbox retries; the retry delivers only the failed sink, once", async () => {
+    const scenario = buildSinkScenario();
+    const claims = sharedAudienceClaims();
+    const { db, capture } = createDispatchDb({
+      follows: [followRow({ userId: "user-1" })],
+    });
+    const router = buildRouterForDispatch({
+      db,
+      signalService: makeSignalService(),
+      getAudienceSinks: () => scenario.sinks,
+      audienceClaims: claims,
+    });
+
+    // Attempt 1: the user delivery succeeds, one sink fails -> throw naming it.
+    let caught: unknown;
+    try {
+      await notify(router, "evt-1");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(AudienceSinkDeliveryError);
+    const error = caught as AudienceSinkDeliveryError;
+    expect(error.failedResourceTypes).toEqual([GROUP_TARGET]);
+    expect(error.message).toContain(GROUP_TARGET);
+    // The delivered sink got the event; the failed one did not.
+    expect(scenario.deliveredEvents).toHaveLength(1);
+    expect(scenario.flakyEvents).toHaveLength(0);
+    // The user delivery still happened exactly once (the throw is LAST).
+    expect(notificationRows(capture).map((r) => r.userId)).toEqual(["user-1"]);
+
+    // Retry (same key): the user row is deduped, the delivered sink stays
+    // claimed, and only the failed sink is attempted again.
+    scenario.setFlakyDown(false);
+    const retry = await notify(router, "evt-1");
+    expect(retry.notifiedCount).toBe(0);
+    expect(scenario.deliveredEvents).toHaveLength(1);
+    expect(scenario.flakyEvents).toHaveLength(1);
+    // Still exactly one user row across both attempts.
+    expect(notificationRows(capture).map((r) => r.userId)).toEqual(["user-1"]);
+  });
+
+  it("does not throw for a key-less dispatch (a retry could not dedupe)", async () => {
+    const scenario = buildSinkScenario();
+    const { db } = createDispatchDb({
+      follows: [followRow({ userId: "user-1" })],
+    });
+    const router = buildRouterForDispatch({
+      db,
+      signalService: makeSignalService(),
+      getAudienceSinks: () => scenario.sinks,
+      audienceClaims: sharedAudienceClaims(),
+    });
+    // No key: the sink failure is logged, never thrown (a retry would resend
+    // the sinks that already succeeded).
+    const result = await notify(router, undefined);
+    expect(result.notifiedCount).toBe(1);
+    expect(scenario.deliveredEvents).toHaveLength(1);
+    expect(scenario.flakyEvents).toHaveLength(0);
   });
 });
 

@@ -578,7 +578,7 @@ export const notificationContract = {
       sideEffects: [
         "Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients.",
         "Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule.",
-        "Also dispatches to the registered audience sinks.",
+        "Also dispatches to the registered audience sinks. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.",
       ],
       notes: [
         "Returns `notifiedCount`; zero recipients is a success.",
@@ -588,6 +588,10 @@ export const notificationContract = {
       ],
       errors: [
         { code: "NOT_FOUND", when: "The alert type is not registered." },
+        {
+          code: "INTERNAL_SERVER_ERROR",
+          when: "An external-audience sink failed. The in-app and channel deliveries already happened; retry with the same idempotencyKey to reach the remaining sinks.",
+        },
       ],
       idempotent: false,
     },

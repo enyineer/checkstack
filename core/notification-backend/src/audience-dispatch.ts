@@ -55,14 +55,27 @@ export function createAudienceDispatchClaims({
   };
 }
 
+/** The outcome of one external-audience fan-out. */
+export interface AudienceDispatchResult {
+  /** `true` when at least one sink was attempted (claimed, or key-less). */
+  delivered: boolean;
+  /**
+   * The resource types of the sinks whose send threw. Their claims were
+   * released, so a caller that retries with the same key attempts them again
+   * while the sinks that succeeded stay claimed.
+   */
+  failed: string[];
+}
+
 /**
  * Hand one notification to every external-audience sink, at most once per
  * (sink, idempotency key): a retried `notifyFollowers` (same key) must not
  * email a status page's subscribers twice. Each sink claims its (resource type,
  * key) in Postgres BEFORE it runs, so the decision is the same on every pod.
- * A send that fails releases its claim, so a later retry attempts it again
- * instead of losing it. Without a key every call delivers (nothing identifies a
- * retry). Sink failures are contained.
+ * A send that fails releases its claim and is REPORTED in `failed`, so the
+ * caller can retry (a later `notifyFollowers` with the same key attempts the
+ * failed sink again instead of losing it). Without a key every call delivers
+ * (nothing identifies a retry). A sink failure never stops the other sinks.
  */
 export async function deliverToAudienceSinksOnce({
   sinks,
@@ -79,9 +92,10 @@ export async function deliverToAudienceSinksOnce({
   idempotencyKey: string | undefined;
   claims: Pick<AudienceDispatchClaims, "claim" | "release">;
   logger: Logger;
-}): Promise<{ delivered: boolean }> {
-  if (sinks.length === 0) return { delivered: false };
+}): Promise<AudienceDispatchResult> {
+  if (sinks.length === 0) return { delivered: false, failed: [] };
   let delivered = false;
+  const failed: string[] = [];
   await Promise.all(
     sinks.map(async (sink) => {
       if (idempotencyKey !== undefined) {
@@ -107,6 +121,7 @@ export async function deliverToAudienceSinksOnce({
           resourceIds: affectedResourceIds({ resourceType: sink.resourceType, affected }),
         });
       } catch (error) {
+        failed.push(sink.resourceType);
         logger.error("[audience] sink delivery failed:", error);
         if (idempotencyKey !== undefined) {
           // A failed send is not done: release so a retry attempts it again.
@@ -124,5 +139,31 @@ export async function deliverToAudienceSinksOnce({
       }
     }),
   );
-  return { delivered };
+  return { delivered, failed };
+}
+
+/**
+ * An external-audience fan-out left one or more sinks undelivered. Thrown by
+ * `notifyFollowers` AFTER the auth-user fan-out, so an outbox/queue retry with
+ * the same idempotency key re-runs the fan-out: the failed sinks are attempted
+ * again (their claim was released) while the sinks that already succeeded stay
+ * claimed and are not emailed twice.
+ */
+export class AudienceSinkDeliveryError extends Error {
+  /** The resource types of the sinks that failed, sorted. */
+  readonly failedResourceTypes: string[];
+  constructor({
+    failedResourceTypes,
+    idempotencyKey,
+  }: {
+    failedResourceTypes: string[];
+    idempotencyKey: string;
+  }) {
+    const sorted = failedResourceTypes.toSorted();
+    super(
+      `audience sink delivery failed for ${sorted.join(", ")} (idempotency key ${idempotencyKey}); retry to reach the remaining sinks`,
+    );
+    this.name = "AudienceSinkDeliveryError";
+    this.failedResourceTypes = sorted;
+  }
 }

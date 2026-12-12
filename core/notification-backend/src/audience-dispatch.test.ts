@@ -98,6 +98,9 @@ describe("deliverToAudienceSinksOnce", () => {
       logger,
     });
     expect(first.delivered).toBe(true);
+    // The failed sink is REPORTED (its claim was released) so the caller can
+    // retry the fan-out instead of treating the send as done.
+    expect(first.failed).toEqual(["catalog.system"]);
     expect(events).toHaveLength(0);
 
     fail = false;
@@ -110,6 +113,7 @@ describe("deliverToAudienceSinksOnce", () => {
       logger,
     });
     expect(retry.delivered).toBe(true);
+    expect(retry.failed).toEqual([]);
     expect(events).toHaveLength(1);
 
     // Once delivered, a further retry is a no-op.
@@ -122,6 +126,7 @@ describe("deliverToAudienceSinksOnce", () => {
       logger,
     });
     expect(after.delivered).toBe(false);
+    expect(after.failed).toEqual([]);
     expect(events).toHaveLength(1);
   });
 
@@ -136,7 +141,7 @@ describe("deliverToAudienceSinksOnce", () => {
       flaky.events.push(sinkEvent);
     };
 
-    await deliverToAudienceSinksOnce({
+    const first = await deliverToAudienceSinksOnce({
       sinks: [delivered, flaky],
       event,
       affected,
@@ -146,9 +151,11 @@ describe("deliverToAudienceSinksOnce", () => {
     });
     expect(delivered.events).toHaveLength(1);
     expect(flaky.events).toHaveLength(0);
+    // Only the sink whose send threw is reported, never the one that delivered.
+    expect(first.failed).toEqual(["b.type"]);
 
     fail = false;
-    await deliverToAudienceSinksOnce({
+    const retry = await deliverToAudienceSinksOnce({
       sinks: [delivered, flaky],
       event,
       affected,
@@ -158,6 +165,7 @@ describe("deliverToAudienceSinksOnce", () => {
     });
     expect(delivered.events).toHaveLength(1);
     expect(flaky.events).toHaveLength(1);
+    expect(retry.failed).toEqual([]);
   });
 
   it("a failing claim skips the sinks rather than risk a double send", async () => {

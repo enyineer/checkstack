@@ -135,6 +135,7 @@ import {
   type AcknowledgeActionRegistry,
 } from "./acknowledge-actions";
 import {
+  AudienceSinkDeliveryError,
   createAudienceDispatchClaims,
   deliverToAudienceSinksOnce,
   type AudienceDispatchClaims,
@@ -416,8 +417,9 @@ export const createNotificationRouter = ({
   /**
    * Fan a `notifyFollowers` out to the registered EXTERNAL-audience sinks
    * (e.g. status-page email subscribers) once per idempotency key (claimed in
-   * Postgres, so a retry on any pod is a no-op). Contained errors per sink so a
-   * sink failure never affects the auth-user path.
+   * Postgres, so a retry on any pod is a no-op). A sink failure never affects
+   * the auth-user path; instead the resource types of the failed sinks are
+   * RETURNED so the caller can retry them (see `finishAudienceSinks`).
    *
    * The event carries only the CONCRETE affected systems; a group-scoped sink
    * expands catalog groups against its own live source at send time. The
@@ -440,9 +442,9 @@ export const createNotificationRouter = ({
       /** A retried dispatch with the same key reaches no sink twice. */
       idempotencyKey?: string;
     };
-  }): Promise<void> => {
+  }): Promise<string[]> => {
     const sinks = getAudienceSinks();
-    if (sinks.length === 0) return;
+    if (sinks.length === 0) return [];
     // Each sink is scoped by its own resource type; the dispatcher narrows the
     // subjects / about resources to it, so this platform names no domain type.
     const event = {
@@ -455,7 +457,7 @@ export const createNotificationRouter = ({
         : {}),
       ...(input.action?.url ? { link: input.action.url } : {}),
     };
-    await deliverToAudienceSinksOnce({
+    const { failed } = await deliverToAudienceSinksOnce({
       sinks,
       event,
       affected: { subjects: input.subjects, about: input.about },
@@ -463,6 +465,7 @@ export const createNotificationRouter = ({
       claims: audienceClaims,
       logger,
     });
+    return failed;
   };
 
   /**
@@ -1226,8 +1229,30 @@ export const createNotificationRouter = ({
         }
 
         // External audiences (e.g. status-page email subscribers) get every
-        // notification, independent of in-app followers.
-        await dispatchToAudienceSinks({ ownerPlugin: alertType.ownerPlugin, input });
+        // notification, independent of in-app followers. The fan-out runs LAST
+        // (from `finishAudienceSinks`, on every path below), AFTER the auth-user
+        // deliveries: a sink failure then throws without skipping or duplicating
+        // the in-app / external-channel sends. On the outbox/queue retry with
+        // the same key the user rows are deduped, the sinks that already
+        // succeeded stay claimed, and only the failed sinks are attempted again.
+        const finishAudienceSinks = async (
+          notifiedCount: number,
+        ): Promise<{ notifiedCount: number }> => {
+          const failedSinks = await dispatchToAudienceSinks({
+            ownerPlugin: alertType.ownerPlugin,
+            input,
+          });
+          // A key-less dispatch cannot be retried safely: without a key there
+          // is no claim, so a retry would email the sinks that already
+          // succeeded. Only a keyed dispatch throws.
+          if (failedSinks.length > 0 && input.idempotencyKey !== undefined) {
+            throw new AudienceSinkDeliveryError({
+              failedResourceTypes: failedSinks,
+              idempotencyKey: input.idempotencyKey,
+            });
+          }
+          return { notifiedCount };
+        };
 
         const reached = await resolveFollowRecipients({
           db: database,
@@ -1260,7 +1285,7 @@ export const createNotificationRouter = ({
         });
 
         if (recipients.length === 0) {
-          return { notifiedCount: 0 };
+          return finishAudienceSinks(0);
         }
 
         const {
@@ -1297,7 +1322,7 @@ export const createNotificationRouter = ({
           });
 
         if (inserted.length === 0) {
-          return { notifiedCount: 0 };
+          return finishAudienceSinks(0);
         }
         const delivered = inserted.map((n) => n.userId);
         await Promise.all(
@@ -1395,7 +1420,7 @@ export const createNotificationRouter = ({
               );
           }
         }
-        return { notifiedCount: delivered.length };
+        return finishAudienceSinks(delivered.length);
       },
     ),
 

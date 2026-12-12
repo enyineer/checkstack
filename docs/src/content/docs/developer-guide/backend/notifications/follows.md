@@ -263,9 +263,11 @@ env.getExtensionPoint(notificationAudienceExtensionPoint).register({
 ``` With an `idempotencyKey` the fan-out happens at most once per (sink, key):
 each sink claims its own (resource type, key) in
 `notification_audience_dispatches` before it runs, so a retried call on any pod
-emails nobody twice. A send that fails releases its claim, so a later retry
-attempts it again instead of losing it (claims are pruned with the team
-delivery rows). See
+emails nobody twice. A send that fails releases its claim, and `notifyFollowers`
+throws an error naming the failed sinks AFTER the in-app/user deliveries, so the
+outbox retry with the same key attempts the failed sinks again while the sinks
+that already succeeded stay claimed (claims are pruned with the team delivery
+rows). See
 [Status pages](/checkstack/developer-guide/architecture/status-pages/#anonymous-email-subscriptions).
 
 ## Frontend
