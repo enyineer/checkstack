@@ -17,6 +17,12 @@ export const BACKSTAGE_LINK_TOOLS = [
   "backstage.listLinkReview",
   "backstage.rejectEntityLink",
   "gitops.createProvider",
+  "backstage.listImportProviders",
+  "backstage.previewImport",
+  "backstage.previewTeamSync",
+  "backstage.applyTeamSync",
+  "backstage.previewIdentityMapping",
+  "backstage.confirmIdentityMapping",
 ];
 
 const BACKSTAGE_LINK_INSTRUCTION = [
@@ -29,13 +35,19 @@ const BACKSTAGE_IMPORT_INSTRUCTION = [
   "Only entities annotated `checkstack.dev/import: \"true\"` inside the allow-list create systems. Checkstack owns each system, records the link as provenance, and orphans a system whose entity disappears, exactly like a GitHub or GitLab provider. Run a sync at once with {{tool:gitops.triggerSync}}.",
 ].join("\n");
 
+const BACKSTAGE_SETUP_INSTRUCTION = [
+  "List the Backstage import providers with {{tool:backstage.listImportProviders}}, then preview what a sync would do with {{tool:backstage.previewImport}} (create/update/orphan, with a deep link per entity); it writes nothing.",
+  "The team sync creates one Checkstack team per Backstage owner group: preview the plan with {{tool:backstage.previewTeamSync}} and apply it with {{tool:backstage.applyTeamSync}}. It never removes a member a person added by hand.",
+  "Map Backstage users to Checkstack accounts by a directory key with {{tool:backstage.previewIdentityMapping}} (a Backstage annotation and a Checkstack sign-in provider's account id): an ambiguous key never links. Confirm the matches with {{tool:backstage.confirmIdentityMapping}}; each becomes an admin-mapped (vouched) link, not proof by the person.",
+].join("\n");
+
 /** Guidance sections the Backstage plugin contributes. */
 export function buildBackstageGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "links",
       title: "Links",
-      body: `${BACKSTAGE_LINK_INSTRUCTION}\n\n${BACKSTAGE_IMPORT_INSTRUCTION}`,
+      body: `${BACKSTAGE_LINK_INSTRUCTION}\n\n${BACKSTAGE_IMPORT_INSTRUCTION}\n\n${BACKSTAGE_SETUP_INSTRUCTION}`,
       tools: BACKSTAGE_LINK_TOOLS,
     },
   ];
