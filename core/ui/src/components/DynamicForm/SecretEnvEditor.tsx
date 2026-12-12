@@ -294,7 +294,10 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
                   // mousedown so the pick lands before the input's blur shuffle.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(name)}
-                  onMouseEnter={() => setActiveIndex(index)}
+                  // `mousemove`, NOT `mouseenter` - see the note on the mention
+                  // picker's options in `MarkdownEditor`, and
+                  // `scripts/no-hover-highlight.test.ts`.
+                  onMouseMove={() => setActiveIndex(index)}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-left ${
                     index === activeIndex
                       ? "bg-accent text-accent-foreground"

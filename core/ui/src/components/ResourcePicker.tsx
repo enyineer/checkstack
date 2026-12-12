@@ -306,7 +306,14 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
                   tabIndex={-1}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => pick(item)}
-                  onMouseEnter={() => setActive(index)}
+                  // `mousemove`, NOT `mouseenter`: see the note on the mention
+                  // picker's options in `MarkdownEditor` - a browser also fires
+                  // `mouseenter` for an option that merely comes to sit under a
+                  // pointer that has not moved, which would silently move the
+                  // highlight (and Enter's target) onto a record the author
+                  // never pointed at. `scripts/no-hover-highlight.test.ts`
+                  // guards this.
+                  onMouseMove={() => setActive(index)}
                   className={cn(
                     "flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm",
                     index === active && "bg-hover",

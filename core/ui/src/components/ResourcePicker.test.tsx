@@ -81,6 +81,32 @@ describe("ResourcePicker", () => {
     fireEvent.click(utils.getByRole("button", { name: "Remove gone" }));
     expect(utils.getByTestId("value").textContent).toBe('["s1"]');
   });
+
+  it("moves the highlight on a real pointer move, not on a bare mouseenter", async () => {
+    // A browser also delivers `mouseenter` for an option that merely comes to
+    // sit under a pointer that has not moved (the list opens under the cursor),
+    // which used to steal the highlight - and with it Enter's target. See
+    // `scripts/no-hover-highlight.test.ts`.
+    const utils = render(<Harness initial={undefined} />);
+    const input = utils.getByRole("combobox");
+    act(() => {
+      fireEvent.focus(input);
+    });
+    await waitFor(() => expect(utils.getByText("Checkout")).toBeTruthy());
+
+    const options = utils.getAllByRole("option");
+    const first = options[0];
+    const second = options[1];
+    if (!first || !second) throw new Error("expected two options");
+
+    expect(input.getAttribute("aria-activedescendant")).toBe(first.id);
+
+    fireEvent.mouseEnter(second);
+    expect(input.getAttribute("aria-activedescendant")).toBe(first.id);
+
+    fireEvent.mouseMove(second);
+    expect(input.getAttribute("aria-activedescendant")).toBe(second.id);
+  });
 });
 
 describe("DurationInput", () => {
