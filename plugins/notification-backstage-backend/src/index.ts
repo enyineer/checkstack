@@ -64,6 +64,12 @@ function mapImportanceToSeverity(
  * The Backstage `topic` of a message: the alert's own topic for the first
  * message and the recovery, the fixed {@link UPDATE_TOPIC} in between (so an
  * email processor can drop updates with `excludedTopics`).
+ *
+ * Backstage's email processor matches a topic with `excludedTopics` by exact,
+ * case-sensitive array membership, with no wildcard
+ * (`plugins/notifications-backend/src/service/router.ts`, `filterProcessors`:
+ * `filters.excludedTopics.includes(payload.topic)`). Users therefore list the
+ * exact strings, e.g. `checkstack.update` and `checkstack.<plugin id>.<alert id>`.
  */
 export function topicFor({ notification }: { notification: NotificationPayload }): string {
   if (notification.thread?.event === "update") return UPDATE_TOPIC;

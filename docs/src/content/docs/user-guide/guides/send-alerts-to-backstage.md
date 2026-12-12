@@ -42,7 +42,12 @@ In Checkstack open **Settings > Organization > Notification routing > Delivery c
 
 ### 2. Keep updates out of email (recommended)
 
-The first alert and the recovery go out under the alert's own topic, `checkstack.<alert type>` (for example `checkstack.health.down`). Updates in between use `checkstack.update` and refresh the same inbox entry (Checkstack sends the incident's collapse key as the Backstage `scope`). To keep updates out of email:
+Every Checkstack notification carries a Backstage `topic`:
+
+- The first alert and the recovery use the alert's own topic, `checkstack.<plugin id>.<alert id>`, for example `checkstack.healthcheck.health`, `checkstack.incident.incidents` or `checkstack.maintenance.maintenance`.
+- Updates in between use the fixed topic `checkstack.update` and refresh the same inbox entry (Checkstack sends the incident's collapse key as the Backstage `scope`).
+
+Backstage's email processor compares a topic with `excludedTopics` by exact, case-sensitive match and supports no wildcard: `checkstack.*` matches nothing. To keep updates out of email, list the exact update topic:
 
 ```yaml
 notifications:
@@ -52,6 +57,8 @@ notifications:
         excludedTopics:
           - checkstack.update
 ```
+
+The first alert and the recovery keep their own topic, so they are still emailed. To silence a whole alert type, list its exact topic too (for example `checkstack.healthcheck.health`); to silence every Checkstack email, list each alert topic you use.
 
 ### 3. Choose how people connect
 

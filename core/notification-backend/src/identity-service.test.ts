@@ -27,6 +27,8 @@ type Address = { handle: string };
 
 interface Options {
   directory?: Array<{ handle: string; email?: string; uid?: string }> | "down";
+  /** Page the directory in slices of this size, cursor = the slice offset. */
+  directoryPageSize?: number;
   people?: UserIdentityFacts[];
   savedUserConfig?: Record<string, Record<string, unknown>>;
   enabled?: boolean;
@@ -81,9 +83,15 @@ function harness(options: Options = {}) {
         fields: { "profile.email": "Email", "annotations.uid": "LDAP uid" },
         emailField: "profile.email",
         customField: { prefix: "annotations.", label: "Annotation" },
-        list: async () => {
+        list: async ({ cursor }: { cursor?: string } = {}) => {
           if (state.directory === "down") throw new Error("directory unreachable");
-          return { entries: state.directory.map((row) => entryOf(row)) };
+          const all = state.directory.map((row) => entryOf(row));
+          const size = options.directoryPageSize;
+          if (!size) return { entries: all };
+          const start = cursor ? Number(cursor) : 0;
+          const entries = all.slice(start, start + size);
+          const next = start + size < all.length ? String(start + size) : undefined;
+          return { entries, ...(next ? { nextCursor: next } : {}) };
         },
         lookup: async ({ address }: { address: unknown }) => {
           if (state.directory === "down") throw new Error("directory unreachable");
@@ -279,6 +287,19 @@ describe("directory suggestions", () => {
     await h.service.syncDirectory({ strategyId: QID });
     expect(h.store.rows.map((r) => [r.userId, r.status])).toEqual([["ann", "suggested"]]);
     expect(h.inApp).toEqual([{ userId: "ann", title: "We found you in Chat as @a1" }]);
+  });
+
+  it("reads every page of a paginated directory before matching", async () => {
+    const rows = [1, 2, 3, 4, 5].map((i) => ({ handle: `u${i}`, email: `u${i}@corp.example` }));
+    const h = harness({
+      directory: rows,
+      directoryPageSize: 2,
+      people: [1, 2, 3, 4, 5].map((i) => person(`u${i}`)),
+    });
+    await h.settings.update(QID, (s) => ({ ...s, legacyValidatedAt: NOW.toISOString(), legacyImportedAt: NOW.toISOString() }));
+    await h.service.syncDirectory({ strategyId: QID });
+    // Page one alone would leave u3, u4 and u5 unsuggested.
+    expect(h.store.rows.map((r) => r.userId).sort()).toEqual(["u1", "u2", "u3", "u4", "u5"]);
   });
 
   it("handles Turn on, Not me and Later", async () => {
