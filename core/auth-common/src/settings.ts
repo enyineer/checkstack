@@ -354,7 +354,7 @@ export const signInSettingsPage = defineSettingsPage({
       gate: { procedure: authContract.setMcpOAuthSettings },
       fields: [
         { id: "allowDynamicClientRegistration", label: "Client registration (DCR)" },
-        { id: "writeTools", label: "Write tools policy" },
+        { id: "writeTools", label: "Maximum write tools (ceiling)" },
       ],
       order: 2,
       aiTools: ["auth.getMcpOAuthSettings", "auth.setMcpOAuthSettings"],

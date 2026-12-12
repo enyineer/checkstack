@@ -76,7 +76,10 @@
       "MCP_TOOLSETS": "const",
       "MCP_TOOLSET_PARAM": "const",
       "MCP_WRITE_TOOLS_LABELS": "const",
+      "MCP_WRITE_TOOLS_LEVEL_SCOPES": "const",
+      "MCP_WRITE_TOOLS_MARKER": "const",
       "MCP_WRITE_TOOLS_POLICIES": "const",
+      "MCP_WRITE_TOOLS_SCOPES": "const",
       "McpOAuthSettings": "type",
       "McpToolset": "type",
       "McpWriteToolsPolicy": "type",
@@ -164,6 +167,7 @@
       "projectCreatedApplicationForModel": "function",
       "refreshTokenTtlSecondsSchema": "const",
       "registrationSettings": "const",
+      "resolveEffectiveWriteTools": "function",
       "resolveRoleCapabilities": "function",
       "revokeAllSessionsOptionsSchema": "const",
       "revokeAllSessionsOutputSchema": "const",
@@ -175,7 +179,10 @@
       "signInPathReturningTo": "function",
       "signInSettingsPage": "const",
       "validateGuestPresets": "function",
-      "validateRoleDraft": "function"
+      "validateRoleDraft": "function",
+      "writeToolsLevelFromScopes": "function",
+      "writeToolsLevelScope": "function",
+      "writeToolsLevelsUpTo": "function"
     }
   },
   "patterns": []

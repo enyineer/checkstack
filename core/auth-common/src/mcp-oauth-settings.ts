@@ -19,7 +19,7 @@ export const MCP_OAUTH_SETTING_DESCRIPTIONS = {
   dcrRateLimitWindowSeconds:
     "Length of the fixed window the registrations per IP are counted in (stored in seconds).",
   writeTools:
-    "Which tools that change data MCP clients may use. None: read-only. Non-destructive: creating and updating, but never deleting or revoking. All: everything the signed-in user and the token scope allow. The client's own tool approval is the consent for each change.",
+    "The most a client may change over MCP, no matter what it asks for. This is a CEILING: on the consent screen the user picks the level for that one connection, and a client can never get more than the ceiling. None: read-only. Non-destructive: creating and updating, but never deleting or revoking. All: everything the signed-in user and the token scope allow. The client's own tool approval is the consent for each change.",
   accessTokenTtlSeconds:
     "Lifetime of an OAuth access token (stored in seconds). Clients refresh it silently when it expires.",
   refreshTokenTtlSeconds:
@@ -53,6 +53,85 @@ export const MCP_WRITE_TOOLS_LABELS = {
   McpWriteToolsPolicy,
   { label: string; description: string }
 >;
+
+/**
+ * The OAuth scopes that carry a connection's chosen write level. A client is
+ * granted EXACTLY ONE of them (plus its rule scopes): the consent screen picks
+ * it, and the MCP server reads it back from the token on every request. The
+ * scopes are advertised in discovery, so a client requests all three and the
+ * consent screen returns the one the user chose.
+ *
+ * `all` reuses the long-standing `checkstack:write` bundle scope, so a token
+ * issued before the per-connection choice existed still reads as `all` (see
+ * {@link writeToolsLevelFromScopes}).
+ */
+export const MCP_WRITE_TOOLS_SCOPES = {
+  none: "checkstack:write:none",
+  "non-destructive": "checkstack:write:safe",
+  all: "checkstack:write",
+} as const satisfies Record<McpWriteToolsPolicy, string>;
+
+/** Every write-level scope, in discovery order. */
+export const MCP_WRITE_TOOLS_LEVEL_SCOPES: readonly string[] = [
+  MCP_WRITE_TOOLS_SCOPES.none,
+  MCP_WRITE_TOOLS_SCOPES["non-destructive"],
+  MCP_WRITE_TOOLS_SCOPES.all,
+];
+
+/** The scope that encodes one write level. */
+export function writeToolsLevelScope(level: McpWriteToolsPolicy): string {
+  return MCP_WRITE_TOOLS_SCOPES[level];
+}
+
+/**
+ * The write level a token's granted scopes encode. A token with no level scope
+ * was issued before the per-connection choice existed: it reads as `all`, which
+ * the MCP server then caps at the admin ceiling, so its effective level is the
+ * ceiling (its previous behaviour).
+ */
+export function writeToolsLevelFromScopes(
+  scopes: readonly string[],
+): McpWriteToolsPolicy {
+  if (scopes.includes(MCP_WRITE_TOOLS_SCOPES.none)) return "none";
+  if (scopes.includes(MCP_WRITE_TOOLS_SCOPES["non-destructive"])) {
+    return "non-destructive";
+  }
+  return "all";
+}
+
+/**
+ * The effective write level of a connection: the lower of what the user chose
+ * and the admin ceiling. `all` is the strongest, `none` the weakest.
+ */
+export function resolveEffectiveWriteTools({
+  choice,
+  ceiling,
+}: {
+  choice: McpWriteToolsPolicy;
+  ceiling: McpWriteToolsPolicy;
+}): McpWriteToolsPolicy {
+  return MCP_WRITE_TOOLS_POLICIES.indexOf(choice) <=
+    MCP_WRITE_TOOLS_POLICIES.indexOf(ceiling)
+    ? choice
+    : ceiling;
+}
+
+/** The levels a connection may choose under a ceiling, weakest first. */
+export function writeToolsLevelsUpTo(
+  ceiling: McpWriteToolsPolicy,
+): McpWriteToolsPolicy[] {
+  const ceilingIndex = MCP_WRITE_TOOLS_POLICIES.indexOf(ceiling);
+  return MCP_WRITE_TOOLS_POLICIES.filter(
+    (_level, index) => index <= ceilingIndex,
+  );
+}
+
+/**
+ * The write level carried on a narrowed OAuth principal (a token's choice),
+ * attached by the auth strategy and read by the MCP server. Absent on a token
+ * issued before the per-connection choice existed, which reads as `all`.
+ */
+export const MCP_WRITE_TOOLS_MARKER = "mcpWriteTools";
 
 /**
  * The MCP toolsets a client picks with `?toolset=` on the endpoint URL. `full`
@@ -129,13 +208,15 @@ export const mcpOAuthSettingsSchema = z.object({
     })
     .default(false),
   /**
-   * Cap on the tools that change data over MCP. Read by ai-backend's MCP
+   * The CEILING on tools that change data over MCP: the most any client may
+   * get. A user picks the level for each connection on the consent screen, and
+   * the MCP server enforces `min(choice, ceiling)`. Read by ai-backend's MCP
    * handler on every list/call (through `getMcpWriteToolsPolicy`), so a change
    * takes effect on every pod immediately.
    */
   writeTools: field
     .enum(MCP_WRITE_TOOLS_POLICIES, {
-      label: "Write tools",
+      label: "Maximum write tools (ceiling)",
       description: MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools,
       labels: MCP_WRITE_TOOLS_LABELS,
       section: "server",

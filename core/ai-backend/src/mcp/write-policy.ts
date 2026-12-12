@@ -2,10 +2,11 @@ import type { AiToolEffect } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 
 /**
- * Whether the admin's `writeTools` cap lets an MCP client use a tool with this
- * effect. Reads are always allowed; `none` stops every change, `non-destructive`
- * stops deleting and revoking, `all` leaves the decision to the principal's own
- * access rules (and the client's tool-approval prompt).
+ * Whether the effective write level lets an MCP client use a tool with this
+ * effect. The level is `min(connection choice, admin ceiling)`. Reads are
+ * always allowed; `none` stops every change, `non-destructive` stops deleting
+ * and revoking, `all` leaves the decision to the principal's own access rules
+ * (and the client's tool-approval prompt).
  */
 export function isEffectPermittedByPolicy({
   effect,
@@ -31,6 +32,6 @@ export function describePolicyRefusal({
   policy: McpWriteToolsPolicy;
 }): string {
   return policy === "none"
-    ? `Tool "${toolName}" changes data, and an administrator has limited this MCP server to read-only tools.`
-    : `Tool "${toolName}" has effect "${effect}": an administrator has limited this MCP server to non-destructive changes.`;
+    ? `Tool "${toolName}" changes data, and this MCP connection is limited to read-only tools.`
+    : `Tool "${toolName}" has effect "${effect}": this MCP connection is limited to non-destructive changes.`;
 }

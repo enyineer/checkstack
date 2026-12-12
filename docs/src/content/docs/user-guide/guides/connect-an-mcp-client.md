@@ -12,7 +12,7 @@ You need an account that can manage authentication strategies (`auth.strategies.
 1. Open **Settings > Organization > Sign-in** and select the **MCP server** tab (`/settings/sign-in/mcp`).
 2. Turn on **Enable MCP server**.
 3. Turn on **Allow dynamic client registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
-4. Choose **Write tools**: **None** keeps the server read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. Each client still asks you to approve a change.
+4. Choose **Maximum write tools (ceiling)**: **None** keeps every connection read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. This is the most any client may change; the user picks the level for each connection when they approve it. Each client still asks you to approve a change.
 5. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`, and the compact endpoint for clients that load every tool up front (see [Keep the client's context small](#keep-the-clients-context-small)).
 
 Saving applies to every replica of a multi-pod deployment, no restart needed.
@@ -28,7 +28,8 @@ Every client signs in the same way. When it first connects, it opens a browser w
 
 1. Sign in to Checkstack, if you are not signed in already.
 2. Review the consent screen. It names the client and the requested access (`checkstack:read` and `checkstack:write`).
-3. Click **Allow**. The browser hands the authorization back to the client and you can close the tab.
+3. Choose **What may this connection change?**: **None (read-only)** (the default), **Non-destructive (create and update)**, or **All (including delete and revoke)**. The choices stop at the admin ceiling, so an option an admin turned off is not offered. This choice is stored with the connection and applies only to it; reconnect to change it.
+4. Click **Allow**. The browser hands the authorization back to the client and you can close the tab.
 
 ### Claude Code
 
@@ -101,7 +102,7 @@ Claude Code loads tool definitions only when it needs them, so it works best wit
 ## What the client can access
 
 - Access is the intersection of the granted scopes and your own access rules, re-checked on every call. If an admin removes one of your roles, the client loses that access immediately.
-- Reads run as soon as the client asks. Changes run when you approve them in your client, and are recorded in the AI audit log as coming from MCP. The **Write tools** setting caps what clients can change, and a token that only has the read scope never sees tools that change data.
+- Reads run as soon as the client asks. Changes run when you approve them in your client, and are recorded in the AI audit log as coming from MCP. The write level you pick on the consent screen caps what the connection can change (read-only, non-destructive, or all), and the admin **Maximum write tools (ceiling)** caps that again: the connection gets the lower of the two. A token that only has the read scope never sees tools that change data.
 - The client also offers your AI skills as prompts and the documentation as resources.
 - Turning **Enable MCP server** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.
 

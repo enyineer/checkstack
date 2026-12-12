@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { RealUser, ScopedQueryRunner } from "@checkstack/backend-api";
+import {
+  MCP_WRITE_TOOLS_MARKER,
+  writeToolsLevelFromScopes,
+} from "@checkstack/auth-common";
 import { narrowScopes } from "./scope-narrowing";
 import * as schema from "./schema";
 
@@ -108,5 +112,9 @@ export function narrowedPrincipalFromSession({
     // Marks a delegated (OAuth / MCP) principal, e.g. so it cannot mint a
     // personal access token.
     [OAUTH_PRINCIPAL_MARKER]: true,
+    // The write level the user chose for this connection, read by the MCP
+    // server and capped at the admin ceiling there. A token with no level scope
+    // reads as `all` (its previous, ceiling-capped behaviour).
+    [MCP_WRITE_TOOLS_MARKER]: writeToolsLevelFromScopes(granted),
   };
 }

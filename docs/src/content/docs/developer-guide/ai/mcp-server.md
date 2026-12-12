@@ -103,32 +103,35 @@ OAuth discovery documents are served at the origin root and registration under t
 A client obtains an opaque OAuth access token (via the authorization code flow, after consent), then calls the MCP endpoint with `Authorization: Bearer <token>`. On every request:
 
 1. The token is introspected and narrowed to a live principal (the narrow-only model).
-2. `tools/list` is filtered by the resolver and the write policy, so the client only ever sees tools the principal may call.
+2. `tools/list` is filtered by the resolver and the write level, so the client only ever sees tools the principal may call.
 3. `tools/call` re-enters the live router as that principal, forwarding the same bearer token, so the handler re-checks authorization. The resolver gate also refuses an out-of-scope tool before re-entry.
 
 > [!IMPORTANT]
 > Authorization is enforced in the handler, never by the model. The model is treated as an untrusted caller that happens to be good at picking arguments. A `tools/call` for a tool outside the token's scopes is refused server-side, not merely hidden from `tools/list`.
 
-## Tools and the write policy
+## Tools and the write level
 
 Every tool the principal may call over the `mcp` transport is callable, and listed in the full toolset: reads, mutating tools and destructive tools. Tools restricted to other transports (for example `ai.askOperator`, which is chat-only) are never listed and are refused by name. `ai.findTools` is listed too, so a client can search a large catalog.
 
 A mutate or destructive call is applied directly: the MCP client's own tool approval is the consent. It runs through the same propose and apply service chat auto mode uses, with transport `mcp`, so the `ai_tool_calls` audit rows and the live authorization re-check are identical to every other AI change. The call still re-enters the router as the principal, so team scoping applies, and an OAuth token with only `checkstack:read` never sees tools that need a `*.manage` rule.
 
-An admin caps writes with the `writeTools` setting of `ai.mcp-oauth` (default `all`), shared from `@checkstack/auth-common`:
+The write level of a connection is `min(choice, ceiling)`:
 
-| Value | Listed and callable |
+- **The ceiling** is the `writeTools` setting of `ai.mcp-oauth` (default `all`), shared from `@checkstack/auth-common`. It is the most any connection may get.
+- **The choice** is what the user picked for THIS connection on the OAuth consent screen, limited to the levels at or below the ceiling, defaulting to `none` (read-only). It is stored with the grant as one of the write-level scopes (see [OAuth and scopes](/checkstack/developer-guide/ai/oauth-and-scopes/)) and attached to the narrowed principal as `mcpWriteTools`, so it survives token refresh.
+
+| Effective level | Listed and callable |
 | --- | --- |
 | `none` | Read tools only |
 | `non-destructive` | Read and mutate tools; destructive tools are not listed and a call is refused with `403` |
 | `all` | Everything the principal may call |
 
-ai-backend reads the value on every request through the service procedure `getMcpWriteToolsPolicy` (auth-backend), so a change applies on every pod at once. If the value cannot be read, the server fails closed to `none`.
+ai-backend reads the ceiling on every request through the service procedure `getMcpWriteToolsPolicy` (auth-backend), so a change applies on every pod at once. If the ceiling cannot be read, the server fails closed to `none`. A token issued before the per-connection choice existed carries no level scope, reads as `all`, and so keeps its previous, ceiling-capped level.
 
 ```ts
-import { mcpWriteToolsPolicySchema } from "@checkstack/auth-common";
+import { resolveEffectiveWriteTools } from "@checkstack/auth-common";
 
-mcpWriteToolsPolicySchema.parse("non-destructive");
+resolveEffectiveWriteTools({ choice: "all", ceiling: "none" }); // "none"
 ```
 
 ## Prompts and resources

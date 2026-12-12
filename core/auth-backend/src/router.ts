@@ -1093,8 +1093,8 @@ export const createAuthRouter = (
   });
 
   const getMcpConnectionInfo = os.getMcpConnectionInfo.handler(async () => {
-    const { enabled } = await settings.get(mcpOAuthSettings);
-    return { enabled };
+    const { enabled, writeTools } = await settings.get(mcpOAuthSettings);
+    return { enabled, writeToolsCeiling: writeTools };
   });
 
   // ==========================================================================

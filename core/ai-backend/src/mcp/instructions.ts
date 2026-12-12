@@ -25,8 +25,8 @@ const WRITE_SECTIONS: Record<McpWriteToolsPolicy, string> = {
   "non-destructive":
     "Tools that create or update apply immediately when you call them. Say what " +
     "you are about to change before you call one, and do not repeat a call that " +
-    "already succeeded. Deleting and revoking are turned off on this server.",
-  none: "This server is read-only: tools that change data are not available.",
+    "already succeeded. Deleting and revoking are turned off for this connection.",
+  none: "This connection is read-only: tools that change data are not available.",
 };
 
 /**

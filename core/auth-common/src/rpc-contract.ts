@@ -1536,11 +1536,16 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it. The user finds setup instructions under Profile, Connect an AI agent.",
+        "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it, and read the admin ceiling on write tools (the most any connection may change). The user finds setup instructions under Profile, Connect an AI agent.",
     },
     userType: "user",
     access: [],
-  }).output(z.object({ enabled: z.boolean() })),
+  }).output(
+    z.object({
+      enabled: z.boolean(),
+      writeToolsCeiling: mcpWriteToolsPolicySchema,
+    }),
+  ),
 
   // ==========================================================================
   // INTERNAL SERVICE ENDPOINTS (userType: "service")

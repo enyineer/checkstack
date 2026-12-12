@@ -7,6 +7,7 @@ import type {
 } from "@checkstack/backend-api";
 import { GetDocOutputSchema, type AiSkill } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
+import { MCP_WRITE_TOOLS_MARKER } from "@checkstack/auth-common";
 import { buildMcpResourceMetadataUrl, createMcpRequestHandler } from "./server";
 import type { McpToolExecutor } from "./server";
 import { createProposeApplyMutator, type McpToolMutator } from "./mutator";
@@ -734,6 +735,93 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         policyFails: true,
       });
       expect(await listNames(handler)).toEqual(["incident_list"]);
+    });
+  });
+
+  describe("per-connection write level (min(choice, ceiling))", () => {
+    const withChoice = (level: McpWriteToolsPolicy): AuthUser => ({
+      ...managerPrincipal,
+      [MCP_WRITE_TOOLS_MARKER]: level,
+    });
+
+    test("the user's read-only choice caps a permissive ceiling", async () => {
+      const { handler, applied } = buildHarness({
+        principal: withChoice("none"),
+        policy: "all",
+      });
+      expect(await listNames(handler)).toEqual(["incident_list"]);
+      const { res } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_resolve", arguments: { id: "i1" } },
+      });
+      expect(res.status).toBe(403);
+      expect(applied).toHaveLength(0);
+    });
+
+    test("a choice above the ceiling is rejected server-side", async () => {
+      // The user asked for everything, but an admin capped the server at
+      // read-only: the effective level is none, so writes are refused.
+      const { handler, applied } = buildHarness({
+        principal: withChoice("all"),
+        policy: "none",
+      });
+      expect(await listNames(handler)).toEqual(["incident_list"]);
+      const { res } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_resolve", arguments: { id: "i1" } },
+      });
+      expect(res.status).toBe(403);
+      expect(applied).toHaveLength(0);
+    });
+
+    test("the user's non-destructive choice keeps delete off under a permissive ceiling", async () => {
+      const { handler, applied } = buildHarness({
+        principal: withChoice("non-destructive"),
+        policy: "all",
+      });
+      expect(await listNames(handler)).toEqual([
+        "incident_list",
+        "incident_resolve",
+      ]);
+      const refused = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_delete", arguments: { id: "i1" } },
+      });
+      expect(refused.res.status).toBe(403);
+      const allowed = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_resolve", arguments: { id: "i1" } },
+      });
+      expect(allowed.json.result.isError).toBe(false);
+      expect(applied).toEqual([{ id: "i1" }]);
+    });
+
+    test("the ceiling caps the user's stronger choice", async () => {
+      const { handler } = buildHarness({
+        principal: withChoice("all"),
+        policy: "non-destructive",
+      });
+      expect(await listNames(handler)).toEqual([
+        "incident_list",
+        "incident_resolve",
+      ]);
+    });
+
+    test("a token with no choice (issued before the feature) uses the ceiling", async () => {
+      // managerPrincipal carries no marker: it reads as `all` and the ceiling
+      // applies, so a non-destructive ceiling still lists mutate but not delete.
+      const { handler } = buildHarness({
+        principal: managerPrincipal,
+        policy: "non-destructive",
+      });
+      expect(await listNames(handler)).toEqual([
+        "incident_list",
+        "incident_resolve",
+      ]);
     });
   });
 
