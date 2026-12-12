@@ -1160,6 +1160,24 @@
         "typescript": "^5.7.2",
       },
     },
+    "core/embed-frontend": {
+      "name": "@checkstack/embed-frontend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/eslint-plugin": {
       "name": "@checkstack/eslint-plugin",
       "version": "0.0.0",
@@ -3625,6 +3643,24 @@
         "typescript": "^5.7.2",
       },
     },
+    "plugins/backstage-frontend": {
+      "name": "@checkstack/backstage-frontend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/backstage-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/cache-memory-backend": {
       "name": "@checkstack/cache-memory-backend",
       "version": "0.3.45",
@@ -4618,6 +4654,8 @@
 
     "@checkstack/backstage-common": ["@checkstack/backstage-common@workspace:plugins/backstage-common"],
 
+    "@checkstack/backstage-frontend": ["@checkstack/backstage-frontend@workspace:plugins/backstage-frontend"],
+
     "@checkstack/cache-api": ["@checkstack/cache-api@workspace:core/cache-api"],
 
     "@checkstack/cache-backend": ["@checkstack/cache-backend@workspace:core/cache-backend"],
@@ -4677,6 +4715,8 @@
     "@checkstack/embed-backend": ["@checkstack/embed-backend@workspace:core/embed-backend"],
 
     "@checkstack/embed-common": ["@checkstack/embed-common@workspace:core/embed-common"],
+
+    "@checkstack/embed-frontend": ["@checkstack/embed-frontend@workspace:core/embed-frontend"],
 
     "@checkstack/eslint-plugin": ["@checkstack/eslint-plugin@workspace:core/eslint-plugin"],
 

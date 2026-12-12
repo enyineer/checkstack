@@ -148,6 +148,9 @@
       "path": "./core/embed-common"
     },
     {
+      "path": "./core/embed-frontend"
+    },
+    {
       "path": "./core/eslint-plugin"
     },
     {
@@ -443,6 +446,9 @@
     },
     {
       "path": "./plugins/backstage-common"
+    },
+    {
+      "path": "./plugins/backstage-frontend"
     },
     {
       "path": "./plugins/cache-memory-backend"

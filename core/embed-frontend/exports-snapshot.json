@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/embed-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "embedPlugin": "const"
+    }
+  },
+  "patterns": []
+}
