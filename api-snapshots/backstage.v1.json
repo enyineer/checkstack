@@ -88,6 +88,130 @@
         "type": "object"
       }
     },
+    "applyTeamSync": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "created": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "orphanTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "removed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "updated": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "added",
+          "removed",
+          "orphanTeamIds"
+        ],
+        "type": "object"
+      }
+    },
+    "confirmIdentityMapping": {
+      "input": {
+        "properties": {
+          "matches": {
+            "items": {
+              "properties": {
+                "key": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userRef",
+                "userId",
+                "key"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "matches"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "skipped": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmed",
+          "skipped"
+        ],
+        "type": "object"
+      }
+    },
     "getLinkReviewEntry": {
       "input": {
         "properties": {
@@ -174,6 +298,30 @@
             "type": "null"
           }
         ]
+      }
+    },
+    "listImportProviders": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "target": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "target"
+          ],
+          "type": "object"
+        },
+        "type": "array"
       }
     },
     "listLinkReview": {
@@ -351,6 +499,411 @@
           "claims",
           "suggestions",
           "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "previewIdentityMapping": {
+      "input": {
+        "properties": {
+          "backstageKey": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "checkstackProvider": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "backstageKey",
+          "checkstackProvider"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ambiguous": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userIds": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "userRefs": {
+                  "items": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "key",
+                "userRefs",
+                "userIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "ambiguous": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "matched": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "noAccount": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "matched",
+              "ambiguous",
+              "noAccount"
+            ],
+            "type": "object"
+          },
+          "matched": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userRef",
+                "userId",
+                "key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "unmatchedBackstage": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts",
+          "matched",
+          "ambiguous",
+          "unmatchedBackstage",
+          "summary"
+        ],
+        "type": "object"
+      }
+    },
+    "previewImport": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "create": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "enum": [
+                            "create",
+                            "update"
+                          ],
+                          "type": "string"
+                        },
+                        "entityRef": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sourceUrl": {
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "summary": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemName": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entityRef",
+                        "systemName",
+                        "action",
+                        "summary"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "orphan": {
+                    "items": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "summary": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "update": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "enum": [
+                            "create",
+                            "update"
+                          ],
+                          "type": "string"
+                        },
+                        "entityRef": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sourceUrl": {
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "summary": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemName": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entityRef",
+                        "systemName",
+                        "action",
+                        "summary"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "create",
+                  "update",
+                  "orphan",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "plan",
+          "error"
+        ],
+        "type": "object"
+      }
+    },
+    "previewTeamSync": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "orphanTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "create",
+                    "update"
+                  ],
+                  "type": "string"
+                },
+                "addMembers": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "groupRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "removeMembers": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "summary": {
+                  "maxLength": 500,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "teamId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "teamName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "unresolvedMembers": {
+                  "items": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "groupRef",
+                "teamName",
+                "action",
+                "addMembers",
+                "removeMembers",
+                "unresolvedMembers",
+                "summary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "orphanTeamIds",
+          "summary"
         ],
         "type": "object"
       }

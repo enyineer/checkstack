@@ -11260,6 +11260,18 @@
       210,
       226
     ],
+    "backstage-setup/identity-matching": [
+      120,
+      226
+    ],
+    "backstage-setup/import-preview": [
+      118,
+      226
+    ],
+    "backstage-setup/team-sync": [
+      118,
+      226
+    ],
     "developer/api": [
       11,
       112,

@@ -435,6 +435,26 @@
       }
     },
     {
+      "id": "backstage.backstageSetup",
+      "path": "/settings/backstage-setup",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "backstage.backstageSetupSection",
+      "path": "/settings/backstage-setup/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
       "id": "catalog.environments",
       "path": "/systems/environments",
       "legacy": [],

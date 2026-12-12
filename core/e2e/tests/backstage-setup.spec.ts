@@ -176,7 +176,7 @@ test.describe("backstage setup", () => {
     await main.getByRole("button", { name: "Run dry run", exact: true }).click();
     await expect(main.getByText("0 match", { exact: true })).toBeVisible({ timeout: NAV });
     await expect(main.getByText("1 no account yet", { exact: true })).toBeVisible();
-    await expect(main.getByText("0 ambiguous", { exact: true })).toBeVisible();
+    await expect(main.getByText("0 ambiguous keys", { exact: true })).toBeVisible();
     await shot({ page, name: "bs-setup-identity" });
 
     await page.emulateMedia({ colorScheme: "dark" });

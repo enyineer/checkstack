@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   BackstageApi,
   type BackstageImportPlan,
@@ -433,7 +434,9 @@ function IdentityPreviewView({
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="default">{preview.counts.matched} match</Badge>
         <Badge variant="secondary">{preview.counts.noAccount} no account yet</Badge>
-        <Badge variant="destructive">{preview.counts.ambiguous} ambiguous</Badge>
+        <Badge variant="destructive">
+          {countLabel({ count: preview.counts.ambiguous, singular: "ambiguous key" })}
+        </Badge>
       </div>
       {preview.matched.length > 0 && (
         <>

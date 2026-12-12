@@ -23,11 +23,17 @@ An entity creates a system only when it carries the annotation `checkstack.dev/i
 
 A system whose entity disappears is handled like any other provider: it is orphaned for review, or deleted, according to the provider's deletion policy. The provider reads the catalog as a read-only service account; it never writes back to Backstage (the link lives in Checkstack provenance and the Backstage plugin resolves it at render time).
 
+### Preview an import
+
+`backstage.previewImport` reads the provider's catalog and returns what a sync would create, update and orphan, with a one-line summary and a deep link to each catalog entity. It writes nothing. The GitOps procedure `gitops.previewProviderSync` runs any provider type's own preview (the Backstage type contributes this one); a type without a preview reports `supported: false`. A synced system's source link is built from the provider's configured Backstage base URL, so it opens the catalog entity the system was imported from.
+
 ## Sync owner groups to teams
 
 When "Create a team per owner group" is on, Checkstack creates one team per Backstage owner group and keeps the group's membership in step. An admin can turn this off and map each group to an existing team, or send everyone to a fallback team.
 
 The sync is provenance-tracked: a team the import created is marked as managed by the Backstage import. It never removes a member a person added by hand, only members the import itself added. A team the import manages that no group maps to any more is reported as an orphan.
+
+`backstage.previewTeamSync` is the dry run: it reads the catalog groups and the managed teams and returns the create, update, add and remove plan, with the members it could not resolve to a Checkstack user. `backstage.applyTeamSync` applies the plan (create the teams, add and remove the members a sync would); it never removes a manually added member and it reports orphan teams rather than deleting them. The import sync worker also runs the sync after each catalog sync through the `gitops.sync.providerCompleted` hook, so the teams stay in step without an admin acting.
 
 ## Link a Backstage user to a Checkstack account
 
@@ -38,9 +44,19 @@ Two other ways to link exist, and neither is proof by the person:
 - Same identity provider: when both sides sign in through the same IdP, Checkstack can link by the IdP subject (`iss` and `sub`, never email).
 - Directory key: an admin maps a stable directory key on each side (for example an LDAP DN or uid annotation in Backstage to a Checkstack directory attribute), with normalization for case and spacing.
 
-Both create an admin-confirmed vouched link, labelled "linked by admin mapping". A directory-key match is a dry run first: it shows how many accounts matched, how many are ambiguous, and how many are unmatched. A key that maps to more than one account on either side is ambiguous and never links. The admin confirms the matches in bulk.
+Both create an admin-confirmed vouched link, labelled "linked by admin mapping". A directory-key match is a dry run first: `backstage.previewIdentityMapping` matches a Backstage user annotation against a Checkstack sign-in provider's account id and returns the counts an admin reads ("412 matched, 37 with no account, 2 ambiguous"). A key that maps to more than one account on either side is ambiguous and never links. `backstage.confirmIdentityMapping` confirms the matches in bulk: each match is stored as an active `vouched` identity in the personal-identity store (the Backstage channel), so the link works exactly like a proven one for delivery, and each is written to the identity audit log.
 
-Every link decision is written to an identity audit log (the connect, the vouched mapping, the bulk confirmation and the disconnect).
+Every link decision is written to an identity audit log (the connect, the vouched mapping, the bulk confirmation and the disconnect). The bulk confirmation uses the existing `auth.getIdentityAuditLog` trail with the actions `channel-identity-vouched` and `channel-identity-disconnected`.
+
+## The admin setup page
+
+Settings > Organization > Backstage setup gathers the three admin surfaces, each gated on the procedure it writes:
+
+- Import preview: choose a Backstage provider and see the import plan.
+- Team sync: preview the plan and apply it.
+- Identity matching: run the directory-key dry run and confirm the matches.
+
+Every section has an AI tool, so an agent can discover, understand, propose and apply the same change.
 
 ## Review component links
 
