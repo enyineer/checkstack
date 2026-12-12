@@ -29,25 +29,29 @@ describe("buildMcpProviderOptions", () => {
     expect(build(false).allowUnauthenticatedClientRegistration).toBe(false);
   });
 
-  test("offers the bundles and every access rule as scopes", () => {
+  test("offers the bundles, the write-level markers and every access rule as scopes", () => {
     expect(build(true).scopes).toEqual([
       "openid",
       "profile",
       "email",
       "offline_access",
       "checkstack:read",
+      "checkstack:write:none",
+      "checkstack:write:safe",
       "checkstack:write",
       "incident.incident.read",
     ]);
   });
 
-  test("discovery advertises only identity scopes and the two bundles", () => {
+  test("discovery advertises identity scopes, the read bundle and the write-level markers", () => {
     expect(build(true).advertisedMetadata?.scopes_supported).toEqual([
       "openid",
       "profile",
       "email",
       "offline_access",
       "checkstack:read",
+      "checkstack:write:none",
+      "checkstack:write:safe",
       "checkstack:write",
     ]);
   });

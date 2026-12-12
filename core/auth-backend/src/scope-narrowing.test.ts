@@ -38,6 +38,34 @@ describe("expandBundles", () => {
     ).toEqual([...CATALOG].sort());
   });
 
+  test("checkstack:write:safe expands like the write bundle (effect is capped separately)", () => {
+    expect(
+      expandBundles({
+        requested: ["checkstack:write:safe"],
+        catalog: CATALOG,
+      }).sort(),
+    ).toEqual([...CATALOG].sort());
+  });
+
+  test("checkstack:write:none expands to nothing (the token is read-only)", () => {
+    expect(
+      expandBundles({
+        requested: ["checkstack:write:none"],
+        catalog: CATALOG,
+      }),
+    ).toEqual(["checkstack:write:none"]);
+    // The intersection then drops the marker: no access rule survives.
+    expect(
+      narrowScopes({
+        requested: ["checkstack:write:none", SCOPE_BUNDLE.read],
+        principalRules: ["*"],
+        catalog: CATALOG,
+      }).sort(),
+    ).toEqual(
+      ["incident.incident.read", "healthcheck.config.read", "anomaly.anomaly.read"].sort(),
+    );
+  });
+
   test("raw rule IDs pass through unchanged", () => {
     expect(
       expandBundles({

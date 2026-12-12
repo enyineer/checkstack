@@ -1,5 +1,8 @@
 import type { McpOptions } from "@better-auth/mcp";
-import { OAUTH_TOKEN_TTL_BOUNDS } from "@checkstack/auth-common";
+import {
+  MCP_WRITE_TOOLS_LEVEL_SCOPES,
+  OAUTH_TOKEN_TTL_BOUNDS,
+} from "@checkstack/auth-common";
 import { trimTrailingSlashes } from "@checkstack/common";
 
 /**
@@ -61,5 +64,8 @@ const ADVERTISED_SCOPES = [
   "email",
   "offline_access",
   "checkstack:read",
-  "checkstack:write",
+  // The per-connection write-level markers. A client requests all of them and
+  // the consent screen grants the one the user chose (see
+  // `MCP_WRITE_TOOLS_SCOPES`); `checkstack:write` doubles as the `all` marker.
+  ...MCP_WRITE_TOOLS_LEVEL_SCOPES,
 ] as const;

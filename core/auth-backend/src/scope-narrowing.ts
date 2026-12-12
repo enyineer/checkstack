@@ -1,4 +1,5 @@
 import { isRuleGranted } from "@checkstack/common";
+import { MCP_WRITE_TOOLS_SCOPES } from "@checkstack/auth-common";
 
 /**
  * OAuth scope narrowing (introspect-time) for the AI platform OAuth AS.
@@ -23,6 +24,18 @@ export const SCOPE_BUNDLE = {
   read: "checkstack:read",
   write: "checkstack:write",
 } as const;
+
+/**
+ * The scopes that expand to write rules: the `all` marker
+ * (`checkstack:write`) and the `non-destructive` marker
+ * (`checkstack:write:safe`). Both grant read/operate/manage; the MCP server
+ * separately caps the EFFECT by the connection's level. The `none` marker
+ * (`checkstack:write:none`) expands to nothing.
+ */
+const WRITE_BUNDLE_SCOPES = new Set<string>([
+  SCOPE_BUNDLE.write,
+  MCP_WRITE_TOOLS_SCOPES["non-destructive"],
+]);
 
 /** The admin wildcard rule (mirrors `enrichUser`'s admin -> `["*"]`). */
 const ADMIN_WILDCARD = "*";
@@ -57,7 +70,7 @@ export function expandBundles({
   for (const scope of requested) {
     if (scope === SCOPE_BUNDLE.read) {
       for (const id of catalog) if (isReadRule(id)) expanded.add(id);
-    } else if (scope === SCOPE_BUNDLE.write) {
+    } else if (WRITE_BUNDLE_SCOPES.has(scope)) {
       for (const id of catalog) {
         if (isReadRule(id) || isOperateRule(id) || isManageRule(id)) {
           expanded.add(id);
@@ -65,6 +78,7 @@ export function expandBundles({
       }
     } else {
       // Raw access-rule ID — keep verbatim (validated by the intersection).
+      // Unknown markers (e.g. `checkstack:write:none`) map to nothing here.
       expanded.add(scope);
     }
   }

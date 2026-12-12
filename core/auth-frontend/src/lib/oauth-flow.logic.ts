@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  MCP_WRITE_TOOLS_LABELS,
+  MCP_WRITE_TOOLS_LEVEL_SCOPES,
+  writeToolsLevelScope,
+  writeToolsLevelsUpTo,
+  type McpWriteToolsPolicy,
+} from "@checkstack/auth-common";
 
 /**
  * Helpers for the browser leg of the OAuth 2.1 authorization-code flow that
@@ -45,4 +52,66 @@ const publicClientSchema = z.object({ client_name: z.string().min(1) });
 export function readClientName(body: unknown): string | undefined {
   const parsed = publicClientSchema.safeParse(body);
   return parsed.success ? parsed.data.client_name.trim() || undefined : undefined;
+}
+
+/** One selectable write level on the consent screen. */
+export interface ConsentWriteLevelOption {
+  level: McpWriteToolsPolicy;
+  label: string;
+  description: string;
+}
+
+/**
+ * The write levels a user may pick for this connection: every level up to the
+ * admin ceiling, weakest first, restricted to the levels whose marker scope the
+ * client actually requested (better-auth rejects a granted scope that was not
+ * requested, so an unrequested level cannot be granted).
+ *
+ * `none` needs its own marker too. A client that did not request it can only be
+ * offered the stronger levels it did request; the caller defaults the selection
+ * to the weakest offered level.
+ */
+export function consentWriteLevelOptions({
+  ceiling,
+  requestedScopes,
+}: {
+  ceiling: McpWriteToolsPolicy;
+  requestedScopes: readonly string[];
+}): ConsentWriteLevelOption[] {
+  return writeToolsLevelsUpTo(ceiling)
+    .filter((level) => requestedScopes.includes(writeToolsLevelScope(level)))
+    .map((level) => ({
+      level,
+      label: MCP_WRITE_TOOLS_LABELS[level].label,
+      description: MCP_WRITE_TOOLS_LABELS[level].description,
+    }));
+}
+
+/**
+ * The scopes to grant on the consent screen: the requested scopes without any
+ * write-level marker, plus the marker for the chosen level when the client
+ * requested it. Only originally requested scopes are returned, because
+ * better-auth rejects a granted scope the client did not ask for.
+ */
+export function consentGrantedScopes({
+  requestedScopes,
+  level,
+}: {
+  requestedScopes: readonly string[];
+  level: McpWriteToolsPolicy;
+}): string[] {
+  const withoutMarkers = requestedScopes.filter(
+    (scope) => !MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope),
+  );
+  const marker = writeToolsLevelScope(level);
+  return requestedScopes.includes(marker)
+    ? [...withoutMarkers, marker]
+    : withoutMarkers;
+}
+
+/** The scopes the consent screen shows: the requested ones without the markers. */
+export function displayScopes(scopes: readonly string[]): string[] {
+  return scopes.filter(
+    (scope) => !MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope),
+  );
 }
