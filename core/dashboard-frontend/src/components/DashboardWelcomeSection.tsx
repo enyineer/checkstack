@@ -12,15 +12,16 @@ import { showGuestSignInCard } from "./guest-home.logic";
 import { Lightbulb, LogIn } from "lucide-react";
 
 /**
- * Top of Home (and the "Welcome" dashboard widget): welcome banner,
- * queue-lag alert and the guest sign-in card. The first-run
- * "getting started" guidance lives in the welcome tour (the "First steps"
- * chapter), not here.
+ * The "Welcome" dashboard widget: the welcome tip only. The queue-lag alert
+ * and the guest sign-in card belong to the top of Home ({@link HomeTopNotices}),
+ * which always renders on Home; repeating them here showed them twice whenever
+ * this widget renders on Home too (a guest's fallback Home, or a pinned
+ * dashboard holding it). The first-run guidance lives in the welcome tour.
  *
  * Registered as a DashboardSlot extension with priority 0 so it renders first.
  */
 export const DashboardWelcomeSection: React.FC = () => (
-  <HomeNotices showWelcomeTip />
+  <HomeNotices placement="welcome-widget" />
 );
 
 /**
@@ -28,11 +29,25 @@ export const DashboardWelcomeSection: React.FC = () => (
  * triage list, the sign-in card. The welcome tip is left out there because
  * the welcome tour card on Home already greets new users.
  */
-export const HomeTopNotices: React.FC = () => <HomeNotices showWelcomeTip={false} />;
+export const HomeTopNotices: React.FC = () => <HomeNotices placement="home-top" />;
 
-const HomeNotices: React.FC<{ showWelcomeTip: boolean }> = ({
-  showWelcomeTip,
+/**
+ * Which notices each placement renders. Every notice has exactly one owner, so
+ * no notice appears twice when both placements render on one page.
+ */
+export const HOME_NOTICE_OWNERS = {
+  queueLag: "home-top",
+  guestSignIn: "home-top",
+  welcomeTip: "welcome-widget",
+} as const satisfies Record<string, HomeNoticePlacement>;
+
+type HomeNoticePlacement = "home-top" | "welcome-widget";
+
+const HomeNotices: React.FC<{ placement: HomeNoticePlacement }> = ({
+  placement,
 }) => {
+  const owns = (notice: keyof typeof HOME_NOTICE_OWNERS): boolean =>
+    HOME_NOTICE_OWNERS[notice] === placement;
   const navigate = useNavigate();
   // The welcome tip talks to someone setting Checkstack up ("add a system in
   // the Catalog"); an anonymous visitor cannot act on it.
@@ -44,14 +59,15 @@ const HomeNotices: React.FC<{ showWelcomeTip: boolean }> = ({
 
   return (
     <>
-      <QueueLagAlert />
+      {owns("queueLag") && <QueueLagAlert />}
 
       {/*
         Guests see only what an admin granted to the Anonymous role (nothing by
         default), so Home would otherwise be an empty page with no way forward.
         A guest who may View problems sees the triage list instead.
       */}
-      {showGuestSignInCard({
+      {owns("guestSignIn") &&
+        showGuestSignInCard({
         sessionLoading,
         accessLoading: false,
         isAuthenticated,
@@ -70,7 +86,7 @@ const HomeNotices: React.FC<{ showWelcomeTip: boolean }> = ({
         />
       )}
 
-      {isAuthenticated && showWelcomeTip && (
+      {isAuthenticated && owns("welcomeTip") && (
       <TipBanner
         plugin={dashboardTipMetadata}
         id="welcome"

@@ -14,15 +14,16 @@ mock.module("@checkstack/frontend-api", () => ({
   useApi: harness.useApi,
   usePluginClient: harness.usePluginClient,
 }));
+const session = { isAuthenticated: true };
 mock.module("@checkstack/auth-frontend", () => ({
   useAccessRules: () => ({
-    isAuthenticated: true,
+    isAuthenticated: session.isAuthenticated,
     accessRules: [],
     loading: false,
   }),
 }));
 mock.module("@checkstack/queue-frontend", () => ({
-  QueueLagAlert: () => null,
+  QueueLagAlert: () => <div>queue-lag-alert</div>,
 }));
 // The dismissal store is not under test: nothing is dismissed.
 mock.module("../../../tips-frontend/src/hooks/useTipState", () => ({
@@ -89,5 +90,36 @@ describe("the top of Home", () => {
     );
     expect(queryByText("Welcome to Checkstack")).toBeNull();
     expect(queryByText("Open systems")).toBeNull();
+  });
+});
+
+describe("every Home notice renders once when both placements share Home", () => {
+  beforeEach(() => {
+    harness.reset();
+    session.isAuthenticated = true;
+  });
+
+  // A guest with no Home section gets the fallback: the top notices AND the
+  // dashboard sections (the Welcome widget among them) on one page.
+  function renderBoth() {
+    return render(
+      <MemoryRouter>
+        <HomeTopNotices />
+        <DashboardWelcomeSection />
+      </MemoryRouter>,
+    );
+  }
+
+  it("a guest sees one sign-in card", () => {
+    session.isAuthenticated = false;
+    const { queryAllByText } = renderBoth();
+    expect(queryAllByText("Sign in to see your systems")).toHaveLength(1);
+  });
+
+  it("a signed-in user sees one queue-lag alert and one welcome tip", () => {
+    harness.hold([MANAGE]);
+    const { queryAllByText } = renderBoth();
+    expect(queryAllByText("queue-lag-alert")).toHaveLength(1);
+    expect(queryAllByText("Welcome to Checkstack")).toHaveLength(1);
   });
 });

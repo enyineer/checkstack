@@ -23,8 +23,9 @@ export const dashboardPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
     // The queue-lag alert and the guest sign-in card sit at the top of Home
-    // (it no longer has a built-in dashboard). Together with the welcome tip
-    // they stay placeable as the "Welcome" widget.
+    // (it no longer has a built-in dashboard). The welcome tip stays
+    // placeable as the "Welcome" widget; each notice has one owner so none
+    // renders twice on Home.
     ext.slot(HomeTopSlot, {
       id: "home.notices",
       // The queue-lag alert renders only for who may read the lag.
@@ -38,7 +39,7 @@ export const dashboardPlugin = createFrontendPlugin({
       id: "welcome",
       priority: 0,
       title: "Welcome",
-      description: "Welcome tip and queue-lag alert",
+      description: "Welcome tip for new users",
       icon: Sparkles,
       defaultSize: { w: 24, h: 6 },
       optionalReads: [QueueApi.contract.getLagStatus, ...tipReads],

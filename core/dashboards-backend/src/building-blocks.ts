@@ -138,7 +138,7 @@ export const CORE_DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
     widgetId: "dashboard.welcome",
     title: "Welcome",
     description:
-      "Welcome tip, queue-lag alert and the getting-started checklist. Best as the first, full-width row of a global dashboard.",
+      "Welcome tip for new users. Best as the first, full-width row of a global dashboard. The queue-lag alert and the guest sign-in card are always at the top of Home, not in this widget.",
     defaultSize: { w: 24, h: 6 },
   },
   {
