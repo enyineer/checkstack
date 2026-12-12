@@ -1212,6 +1212,13 @@
                 }
               ]
             },
+            "config": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
             "createdAt": {},
             "deletionPolicy": {
               "enum": [
@@ -1273,6 +1280,7 @@
             "hasAuthToken",
             "syncInterval",
             "deletionPolicy",
+            "config",
             "lastSyncAt",
             "lastSyncError",
             "createdAt"

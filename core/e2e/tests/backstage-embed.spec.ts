@@ -200,6 +200,10 @@ test.describe("embed and backstage settings", () => {
       claimRow.getByText("catalog-info.yaml in acme/payments", { exact: true }),
     ).toBeVisible();
     await shot({ page, name: "bs-backstage-claims" });
+    // The same surface in dark theme.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await shot({ page, name: "bs-backstage-claims-dark" });
+    await page.emulateMedia({ colorScheme: "light" });
 
     // Suggestions: a readable system whose name matches an unlinked entity.
     await page.getByRole("button", { name: "Suggested", exact: true }).click();
@@ -215,6 +219,9 @@ test.describe("embed and backstage settings", () => {
     await expect(ignoredRow).toBeVisible({ timeout: NAV });
     await expect(ignoredRow.getByText("e2e", { exact: true })).toBeVisible();
     await shot({ page, name: "bs-backstage-rejected" });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await shot({ page, name: "bs-backstage-rejected-dark" });
+    await page.emulateMedia({ colorScheme: "light" });
   });
 
   test("rejecting a claim moves it to the ignored list, and restoring returns it", async ({

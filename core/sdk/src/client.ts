@@ -921,7 +921,7 @@ export interface CheckstackClient {
      */
     listLinkReview: InferClient<typeof BackstageApi>["listLinkReview"];
     /**
-     * Reject (ignore) a component-to-system annotation link..
+     * Reject a component-to-system annotation link..
      * Side effects: Writes data.
      */
     rejectEntityLink: InferClient<typeof BackstageApi>["rejectEntityLink"];

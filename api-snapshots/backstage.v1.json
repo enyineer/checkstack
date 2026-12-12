@@ -62,6 +62,10 @@
             ],
             "type": "string"
           },
+          "sourceUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
           "systemId": {
             "maxLength": 128,
             "minLength": 1,
@@ -141,6 +145,10 @@
                 ],
                 "type": "string"
               },
+              "sourceUrl": {
+                "maxLength": 2000,
+                "type": "string"
+              },
               "systemId": {
                 "maxLength": 128,
                 "minLength": 1,
@@ -209,6 +217,10 @@
                   ],
                   "type": "string"
                 },
+                "sourceUrl": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
                 "systemId": {
                   "maxLength": 128,
                   "minLength": 1,
@@ -266,6 +278,10 @@
                     "imported",
                     "suggestion"
                   ],
+                  "type": "string"
+                },
+                "sourceUrl": {
+                  "maxLength": 2000,
                   "type": "string"
                 },
                 "systemId": {
