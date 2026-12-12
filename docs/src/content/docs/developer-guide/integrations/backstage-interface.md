@@ -112,6 +112,30 @@ const config = backstageImportConfigSchema.parse({
 
 A component-to-system link has a provenance of `annotation`, `imported` or `suggestion`. A suggestion is never applied automatically. A rejected annotation link is recorded in a persisted, audited rejected list and checked with `isAnnotationLinkIgnored` before an annotation link is re-applied, so a rejected claim does not silently re-appear on the next catalog sync. The review calls this action "Reject link" everywhere a person reads it (UI, procedure docs, AI tools).
 
+An annotation link also carries the link's readable source, so a host can show "Linked to Payments API by annotation in catalog-info.yaml in acme/payments" instead of a raw `url:` location. `EntityLink.source` is that human text; `EntityLink.sourceUrl` is the browsable URL when the location is a URL. Both are absent for a suggestion, which has no source.
+
+## Default widgets
+
+Domain plugins contribute a default widget per host surface through `widgetExtensionPoint`. Each is a distinct design and reads only the derived, per-viewer data; a widget whose data the viewer cannot read is omitted, and an error stays an error.
+
+| Surface | Widget | Owning plugin |
+| --- | --- | --- |
+| `entity-section` | Health (the linked system's status and its checks summary) | healthcheck |
+| `entity-section` | Health checks (each check's human result and last run) | healthcheck |
+| `entity-section` | Open problems | problems |
+| `entity-section` | Incidents | incident |
+| `entity-section` | Maintenance | maintenance |
+| `entity-section` | SLO budget | slo |
+| `entity-card` | Health (the linked system's status and checks summary) | healthcheck |
+| `home` | Open problems | problems |
+| `home` | My systems | catalog |
+| `home` | Upcoming maintenance | maintenance |
+| `home` | SLO budget | slo |
+| `home` | Recent runs | healthcheck |
+
+Every widget DTO carries human labels, never a raw enum or boolean: an incident's lifecycle is "Investigating", a maintenance window's status is "In progress", an SLO budget is "Breaching" or "Within budget". The one time a widget shows is a machine instant the host formats (`relative-time`), never an ISO string rendered as text.
+
+
 ## Linking procedures
 
 `@checkstack/backstage-backend` serves the `backstageContract` (`@checkstack/backstage-common`): the Backstage backend reports an annotation link, and a system manager reviews, rejects, restores or accepts a link. These are the Checkstack side of the glue, distinct from the frozen read procedures above.

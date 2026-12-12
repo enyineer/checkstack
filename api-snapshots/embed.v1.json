@@ -2111,6 +2111,16 @@
               ],
               "type": "string"
             },
+            "source": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "sourceUrl": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
             "systemId": {
               "maxLength": 128,
               "minLength": 1,

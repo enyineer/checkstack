@@ -50,6 +50,25 @@ export const entityLinkSchema = z.object({
     .boolean()
     .describe("True when a Checkstack system manager confirmed the link; suggestions are never applied."),
   environment: widgetEnvironmentSchema,
+  /**
+   * The link's readable source, e.g. "catalog-info.yaml in acme/payments". The
+   * host shows this next to the provenance ("Linked to Payments by annotation in
+   * catalog-info.yaml in acme/payments"), never a raw `url:` location. Absent for
+   * a suggestion (it has no source).
+   */
+  source: z
+    .string()
+    .min(1)
+    .max(WIDGET_DATA_LIMITS.maxTextLength)
+    .optional()
+    .describe("Readable source of an annotation link, e.g. \"catalog-info.yaml in acme/payments\"."),
+  /** A browsable URL for the source, when the location is a URL. */
+  sourceUrl: z
+    .string()
+    .min(1)
+    .max(WIDGET_DATA_LIMITS.maxUrlLength)
+    .optional()
+    .describe("Browsable URL of the link's source, when it is a URL."),
 });
 export type EntityLink = z.infer<typeof entityLinkSchema>;
 

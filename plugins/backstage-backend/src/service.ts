@@ -127,6 +127,7 @@ export function buildEntityLinkResolution({
       continue;
     }
     if (!readable.has(row.systemId)) continue;
+    const source = describeLinkSource({ location: row.location });
     links.push({
       entityRef: row.entityRef,
       systemId: row.systemId,
@@ -134,6 +135,8 @@ export function buildEntityLinkResolution({
       provenance: "annotation",
       verified: true,
       environment: "production",
+      source: source.text,
+      ...(source.href ? { sourceUrl: source.href } : {}),
     });
   }
 

@@ -8,8 +8,26 @@ import {
 
 /**
  * The incident-owned embed widget: open incidents on the systems an entity
- * links to, as a table. Reads only the incident's public summary fields.
+ * links to, as a table. Reads only the incident's public summary fields, and
+ * every cell is a HUMAN label: the lifecycle word ("Investigating") and the
+ * severity word ("Major"), never the raw enum, with the one time it shows
+ * formatted by the host (`relative-time`).
  */
+
+/** The human word for an incident's lifecycle status. */
+const STATUS_WORD: Readonly<Record<string, string>> = {
+  investigating: "Investigating",
+  identified: "Identified",
+  monitoring: "Monitoring",
+  resolved: "Resolved",
+};
+
+/** The human word for an incident's severity. */
+const SEVERITY_WORD: Readonly<Record<string, string>> = {
+  minor: "Minor",
+  major: "Major",
+  critical: "Critical",
+};
 
 const incidentsSchema = z.object({
   incidents: z
@@ -40,7 +58,6 @@ const incidentsWidget = defineEmbedWidget({
       type: "table",
       columns: [
         { key: "title", label: "Incident" },
-        { key: "severity", label: "Severity" },
         { key: "status", label: "Status" },
         { key: "at", label: "Opened", format: "relative-time" },
       ],
@@ -60,8 +77,8 @@ const incidentsWidget = defineEmbedWidget({
       .filter((incident) => incident.status !== "resolved")
       .map((incident) => ({
         title: incident.title,
-        severity: incident.severity,
-        status: incident.status,
+        severity: SEVERITY_WORD[incident.severity] ?? "Unknown",
+        status: STATUS_WORD[incident.status] ?? "Open",
         at: new Date(incident.createdAt).toISOString(),
       }));
     return { incidents: open.slice(0, 20) };

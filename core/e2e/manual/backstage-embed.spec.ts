@@ -84,10 +84,18 @@ const NAV = 30_000;
 const CONSENT = 60_000;
 
 /** Capture a screenshot when SHOTS_DIR is set (CI needs no shots dir). */
-async function shot({ page, name }: { page: Page; name: string }): Promise<void> {
+async function shot({
+  page,
+  name,
+  fullPage = false,
+}: {
+  page: Page;
+  name: string;
+  fullPage?: boolean;
+}): Promise<void> {
   const dir = process.env.SHOTS_DIR;
   if (!dir) return;
-  await page.screenshot({ path: `${dir}/${name}-${THEME}.png` });
+  await page.screenshot({ path: `${dir}/${name}-${THEME}.png`, fullPage });
 }
 
 /**
@@ -239,6 +247,29 @@ test("the annotated entity renders live Checkstack data after Connect", async ({
   await expect(
     page.getByRole("link", { name: /Open in Checkstack/i }).first(),
   ).toBeVisible({ timeout: NAV });
+
+  // The link header states the REAL link (not "not linked"), with its readable
+  // source.
+  const linkBar = page.getByTestId("cs-link-bar");
+  await expect(linkBar).toContainText("Linked to", { timeout: NAV });
+  await expect(linkBar).not.toContainText("not linked");
+  await expect(linkBar).toContainText("catalog-info.yaml in acme/checkout");
+
+  // Every default widget a domain contributes renders on the tab: health, the
+  // health checks list, open problems, incidents, maintenance and the SLO budget.
+  const tabBody = page.getByTestId("cs-entity-tab");
+  for (const title of [
+    "Health",
+    "Open problems",
+    "Incidents",
+    "Maintenance",
+    "SLO budget",
+    "Health checks",
+  ]) {
+    await expect(tabBody.getByText(title, { exact: true }).first()).toBeVisible({
+      timeout: NAV,
+    });
+  }
   await shot({ page, name: "live-entity-tab" });
 
   // The status card on the overview tab renders the Checkstack status widget.
@@ -271,11 +302,26 @@ test("home widgets, setup checker, personal connection and link review render li
   ).toBeVisible({ timeout: NAV });
   await shot({ page, name: "live-setup-checker" });
 
+  // The Backstage home page: every Checkstack home widget renders live (the
+  // viewer stayed connected from the entity-tab test), light and dark.
+  await gotoBackstage({ page, path: "/home" });
+  for (const id of ["problems", "systems", "maintenance", "slo"]) {
+    await expect(page.getByTestId(`cs-home-${id}`)).toBeVisible({
+      timeout: NAV,
+    });
+  }
+  await shot({ page, name: "live-home-widgets", fullPage: true });
+
   // The personal connection page: Connect again is offered (fresh context).
   await gotoBackstage({ page, path: "/checkstack" });
   await expect(page.getByText(/Checkstack/i).first()).toBeVisible({
     timeout: NAV,
   });
+  // The connection names the person, not their raw Checkstack user id.
+  await expect(page.getByTestId("cs-connection-summary")).toContainText(
+    "Alex Rivera",
+    { timeout: NAV },
+  );
   await shot({ page, name: "live-personal-connection" });
 
   // The link review lists the annotation claim. The connection is READ-ONLY

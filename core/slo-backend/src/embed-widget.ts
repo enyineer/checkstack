@@ -9,32 +9,55 @@ import {
 
 /**
  * The SLO-owned embed widget: the tightest error budget across an entity's
- * systems, as a progress gauge (distinct from the list/table widgets). Reads
- * only the derived budget numbers, never the objective's internal config.
+ * systems, as a number and a gauge (distinct from the list/table widgets).
+ * Reads only the derived budget numbers, never the objective's internal config,
+ * and renders the budget state as a human label ("Breaching" / "Within budget")
+ * with a tone, never a raw boolean or a bare percentage.
  */
 
 const budgetSchema = z.object({
   remainingPercent: z.number().min(0).max(100),
-  breaching: z.boolean(),
+  items: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(120),
+        tone: z.enum(["neutral", "info", "success", "warning", "danger"]),
+      }),
+    )
+    .min(1)
+    .max(1),
 });
 
 async function resolveBudget(
   rpcClient: RpcClient,
   systemIds: readonly string[],
 ): Promise<z.infer<typeof budgetSchema>> {
-  if (systemIds.length === 0) return { remainingPercent: 100, breaching: false };
+  if (systemIds.length === 0) {
+    return { remainingPercent: 100, items: [{ title: "No objective", tone: "neutral" }] };
+  }
   const { systems } = await rpcClient
     .forPlugin(SloApi)
     .getBulkObjectivesForSystems({ systemIds: [...systemIds] });
   let remaining = 100;
   let breaching = false;
+  let hasObjective = false;
   for (const objectives of Object.values(systems)) {
     for (const { status } of objectives) {
+      hasObjective = true;
       remaining = Math.min(remaining, status.errorBudgetRemainingPercent);
       if (status.isBreaching) breaching = true;
     }
   }
-  return { remainingPercent: Math.round(remaining * 10) / 10, breaching };
+  return {
+    remainingPercent: Math.round(remaining * 10) / 10,
+    items: [
+      hasObjective
+        ? breaching
+          ? { title: "Breaching", tone: "danger" }
+          : { title: "Within budget", tone: "success" }
+        : { title: "No objective", tone: "neutral" },
+    ],
+  };
 }
 
 const sloBudgetWidget = defineEmbedWidget({
@@ -53,25 +76,19 @@ const sloBudgetWidget = defineEmbedWidget({
       type: "stack",
       children: [
         {
-          type: "progress",
+          type: "bigNumber",
           label: "Error budget remaining",
           value: { path: "remainingPercent", format: "percent" },
-          max: { path: "remainingPercent" },
           thresholds: [
             { op: "lt", value: 20, tone: "danger" },
             { op: "lt", value: 50, tone: "warning" },
           ],
         },
         {
-          type: "keyValue",
-          items: [
-            {
-              key: "Remaining",
-              value: { path: "remainingPercent", format: "percent" },
-            },
-            { key: "Breaching", value: { path: "breaching" } },
-          ],
+          type: "progress",
+          value: { path: "remainingPercent", format: "percent" },
         },
+        { type: "list", items: { path: "items" }, maxItems: 1 },
       ],
     },
     empty: { title: "No SLO", text: "No objective is defined for the linked systems." },
@@ -95,8 +112,7 @@ const sloBudgetHome = defineEmbedWidget({
   layout: {
     version: 1,
     root: {
-      type: "grid",
-      columns: 1,
+      type: "stack",
       children: [
         {
           type: "bigNumber",
@@ -107,7 +123,11 @@ const sloBudgetHome = defineEmbedWidget({
             { op: "lt", value: 50, tone: "warning" },
           ],
         },
-        { type: "progress", value: { path: "remainingPercent", format: "percent" }, max: { path: "remainingPercent" } },
+        {
+          type: "progress",
+          value: { path: "remainingPercent", format: "percent" },
+        },
+        { type: "list", items: { path: "items" }, maxItems: 1 },
       ],
     },
     empty: { title: "No SLO", text: "No objective is defined for your systems." },
