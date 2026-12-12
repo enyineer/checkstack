@@ -1,0 +1,68 @@
+# Manual end-to-end checks
+
+Specs in this directory are **not** part of the CI suite. The default Playwright
+run uses `testDir: "./tests"` (see `../playwright.config.ts`), so nothing here is
+picked up by `bun run test:e2e` or a shard. They are kept in the repo because
+they exercise a flow that needs a service CI does not have.
+
+## Sign in with Backstage (`backstage-sign-in.spec.ts`)
+
+A real browser click-through of the personal **Sign in with Backstage** flow
+against a live Backstage 1.57 app with the New Frontend System:
+
+```
+Settings > Personal > Notifications > Your channels > Backstage
+  > Sign in with Backstage
+  > Backstage sign-in (guest)
+  > Backstage OAuth consent page
+  > Authorize
+  > back in Checkstack showing Connected
+```
+
+It also runs the admin **Test sign-in** button first (a passing test is what
+makes the sign-in button available to people).
+
+### What you need
+
+1. A running Backstage smoke app that is reachable from Checkstack over the
+   network (a `10.x` / `192.168.x` address; **loopback is refused by
+   Checkstack's SSRF guard**, so `http://localhost:17117` does not work). The
+   app used for this check lives outside this repo; its `app-config.smoke.yaml`
+   moves the backend to port `17117` and registers Checkstack as a static OAuth
+   client.
+2. A static token for Checkstack (`backend.auth.externalAccess`) and the static
+   OAuth client's secret, exported in the environment as `CHECKSTACK_TOKEN` and
+   `CHECKSTACK_CLIENT_SECRET` (the same values the smoke app was started with).
+3. A built Checkstack frontend (`bun run --filter @checkstack/frontend build`)
+   and a reachable Postgres (the harness resets its own database).
+
+### Run it
+
+```sh
+cd core/e2e
+CHECKSTACK_E2E_PORT=3128 \
+CHECKSTACK_E2E_DB_NAME=checkstack_e2e_bsconsent \
+CHECKSTACK_INSTANCE_NAMESPACE=checkstack-e2e-bsconsent \
+CHECKSTACK_TOKEN="$CHECKSTACK_TOKEN" \
+CHECKSTACK_CLIENT_SECRET="$CHECKSTACK_CLIENT_SECRET" \
+SHOTS_DIR=/tmp/bs-shots \
+bunx playwright test --config manual/playwright.config.ts --reporter=line
+```
+
+Environment overrides:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CHECKSTACK_E2E_PORT` | `3128` | Checkstack port (the harness boots its own backend). |
+| `CHECKSTACK_E2E_DB_NAME` | `checkstack_e2e_bsconsent` | Isolated Postgres database, reset on every run. |
+| `CHECKSTACK_INSTANCE_NAMESPACE` | `checkstack-e2e-bsconsent` | Namespace for shared infrastructure. |
+| `CHECKSTACK_BACKSTAGE_BASE_URL` | `http://10.10.0.168:17117` | Backstage backend URL Checkstack calls (its frontend consent page is derived from the app; the smoke config serves it on `:17118`). |
+| `CHECKSTACK_BACKSTAGE_CLIENT_ID` | `checkstack` | Static OAuth client id. |
+| `CHECKSTACK_TOKEN` | (required) | Backstage static token for Checkstack. |
+| `CHECKSTACK_CLIENT_SECRET` | (required) | Static OAuth client secret. |
+| `SHOTS_DIR` | unset | Where the screenshots are written (unset = none). |
+
+The spec boots Checkstack through the shared harness
+(`../scripts/start-e2e-server.ts`, the same one the CI suite uses) on the port
+above and stops it when Playwright exits. Stop the Backstage app yourself when
+you are done; this spec does not manage it.
