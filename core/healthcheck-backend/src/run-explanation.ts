@@ -37,15 +37,21 @@ async function parsedOrUndefined<T>(parse: () => Promise<T>): Promise<T | undefi
  * result are migrated and parsed against the collector's versioned schemas
  * first (stored data can be of an older shape); a value that does not parse
  * is passed as absent, and a throw is treated as "no name".
+ *
+ * `instanceText` is the text resolved from the CURRENT config in batch
+ * ({@link resolveInstanceTexts}), for an old run whose result lacks it (a run
+ * recorded before the evidence field existed).
  */
 export async function describeCollectorInstance({
   registered,
   config,
   result,
+  instanceText,
 }: {
   registered: RegisteredCollector | undefined;
   config: unknown;
   result: unknown;
+  instanceText?: string;
 }): Promise<string | undefined> {
   const describe = registered?.collector.describeInstance;
   if (!registered || !describe) return undefined;
@@ -57,7 +63,11 @@ export async function describeCollectorInstance({
     result === undefined ? undefined : parsedOrUndefined(() => collector.result.parseAssumingV1(result)),
   ]);
   try {
-    const name = describe.call(collector, { config: parsedConfig, result: parsedResult });
+    const name = describe.call(collector, {
+      config: parsedConfig,
+      result: parsedResult,
+      ...(instanceText ? { instanceText } : {}),
+    });
     const oneLine = name?.replaceAll(/\s+/g, " ").trim();
     if (!oneLine) return undefined;
     return oneLine.length > MAX_INSTANCE_LABEL_CHARS
@@ -69,21 +79,79 @@ export async function describeCollectorInstance({
 }
 
 /**
+ * The CURRENT config's identifying text for every configured entry, in ONE
+ * batched lookup per collector ({@link CollectorStrategy.resolveInstanceText}),
+ * keyed by entry id. It is what names an old run whose result does not carry
+ * the text itself (a run recorded before the field existed). A collector that
+ * does not implement the hook, or whose lookup fails, contributes nothing (the
+ * entry keeps its stored name). No N+1: each collector is asked once with every
+ * one of its instances' parsed configs.
+ */
+export async function resolveInstanceTexts({
+  entries,
+  collectorRegistry,
+}: {
+  entries: ReadonlyArray<CollectorConfigEntry>;
+  collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+}): Promise<Map<string, string>> {
+  const byCollector = new Map<string, CollectorConfigEntry[]>();
+  for (const entry of entries) {
+    const group = byCollector.get(entry.collectorId) ?? [];
+    group.push(entry);
+    byCollector.set(entry.collectorId, group);
+  }
+  const texts = new Map<string, string>();
+  await Promise.all(
+    [...byCollector].map(async ([collectorId, group]) => {
+      const registered = collectorRegistry.getCollector(collectorId);
+      const resolve = registered?.collector.resolveInstanceText;
+      if (!registered || !resolve) return;
+      const configs = await Promise.all(
+        group.map((entry) =>
+          parsedOrUndefined(() =>
+            registered.collector.config.parseStoredAssumingV1({ rawData: entry.config }),
+          ),
+        ),
+      );
+      // A lookup throw is "no name", like a throwing describeInstance.
+      const resolved = await parsedOrUndefined(() =>
+        resolve.call(registered.collector, { configs }),
+      );
+      if (!resolved) return;
+      for (const [index, entry] of group.entries()) {
+        const text = resolved[index];
+        if (text) texts.set(entry.id, text);
+      }
+    }),
+  );
+  return texts;
+}
+
+/**
  * Display info for every item of a run (or a draft): the check's configured
  * entries in config order, plus any stored entry the config no longer has.
+ * Each configured entry is named from its CURRENT config AND the stored result;
+ * a text the result lacks (an old run's pattern) is resolved from the config in
+ * one batched lookup ({@link resolveInstanceTexts}) unless the caller passes
+ * `instanceTextByEntryId` (so a whole page resolves once).
  */
 export async function envelopeCollectorsFor({
   entries,
   result,
   collectorRegistry,
+  instanceTextByEntryId,
 }: {
   /** The check's collector entries (current config, or the Test now draft). */
   entries: ReadonlyArray<CollectorConfigEntry>;
   /** The run's stored `result`, when there is one (instance names may read it). */
   result?: unknown;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+  /** Precomputed config texts ({@link resolveInstanceTexts}); skips the lookup. */
+  instanceTextByEntryId?: ReadonlyMap<string, string>;
 }): Promise<EnvelopeCollectorInfo[]> {
   const stored = new Map(storedCollectorEntries(result));
+  const texts =
+    instanceTextByEntryId ?? (await resolveInstanceTexts({ entries, collectorRegistry }));
   const configuredInfos = entries.map((entry, order) =>
     infoFor({
       entryId: entry.id,
@@ -91,6 +159,7 @@ export async function envelopeCollectorsFor({
       config: entry.config,
       stored: stored.get(entry.id),
       order,
+      instanceText: texts.get(entry.id),
       collectorRegistry,
     }),
   );
@@ -110,6 +179,7 @@ async function infoFor({
   config,
   stored,
   order,
+  instanceText,
   collectorRegistry,
 }: {
   entryId: string;
@@ -117,6 +187,7 @@ async function infoFor({
   config: unknown;
   stored: Record<string, unknown> | undefined;
   order?: number;
+  instanceText?: string;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
 }): Promise<EnvelopeCollectorInfo> {
   const registered = collectorRegistry.getCollector(collectorId);
@@ -124,6 +195,7 @@ async function infoFor({
     registered,
     config,
     result: stored ? visibleCollectorFields(stored) : undefined,
+    instanceText,
   });
   return {
     entryId,
@@ -140,14 +212,22 @@ export async function explainStoredRun({
   result,
   entries,
   collectorRegistry,
+  instanceTextByEntryId,
 }: {
   result: unknown;
   entries: ReadonlyArray<CollectorConfigEntry>;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+  /** Precomputed config texts, so a page resolves them once ({@link withRunExplanations}). */
+  instanceTextByEntryId?: ReadonlyMap<string, string>;
 }): Promise<RunExplanation> {
   return explainRun({
     run: result,
-    collectors: await envelopeCollectorsFor({ entries, result, collectorRegistry }),
+    collectors: await envelopeCollectorsFor({
+      entries,
+      result,
+      collectorRegistry,
+      instanceTextByEntryId,
+    }),
   });
 }
 
@@ -155,6 +235,10 @@ export async function explainStoredRun({
  * Attach `explanation` to each run, reading each run's check collectors from
  * `collectorsByConfiguration` (a check that no longer exists explains with the
  * stored collector ids only).
+ *
+ * Every check's config texts are resolved in ONE batched lookup for the whole
+ * page ({@link resolveInstanceTexts}), not one per run or per instance, so an
+ * old run reads by its real pattern without an N+1.
  */
 export async function withRunExplanations<
   TRun extends { configurationId: string; result: Record<string, unknown> },
@@ -167,6 +251,13 @@ export async function withRunExplanations<
   collectorsByConfiguration: ReadonlyMap<string, ReadonlyArray<CollectorConfigEntry>>;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
 }): Promise<Array<TRun & { explanation: RunExplanation }>> {
+  const seen = new Set<string>();
+  const allEntries = [...collectorsByConfiguration.values()].flat().filter((entry) => {
+    if (seen.has(entry.id)) return false;
+    seen.add(entry.id);
+    return true;
+  });
+  const instanceTextByEntryId = await resolveInstanceTexts({ entries: allEntries, collectorRegistry });
   return Promise.all(
     runs.map(async (run) => ({
       ...run,
@@ -174,6 +265,7 @@ export async function withRunExplanations<
         result: run.result,
         entries: collectorsByConfiguration.get(run.configurationId) ?? [],
         collectorRegistry,
+        instanceTextByEntryId,
       }),
     })),
   );

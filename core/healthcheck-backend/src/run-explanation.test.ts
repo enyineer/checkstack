@@ -11,6 +11,7 @@ import {
   describeCollectorInstance,
   envelopeCollectorsFor,
   MAX_INSTANCE_LABEL_CHARS,
+  resolveInstanceTexts,
   withRunExplanations,
 } from "./run-explanation";
 
@@ -143,5 +144,164 @@ describe("withRunExplanations", () => {
       "GET https://x.test/ok",
       "GET https://x.test/health",
     ]);
+  });
+});
+
+// ─── Old pattern runs: name from the CURRENT config ─────────────────────────
+
+const patternConfigSchema = z.object({ patternId: z.string() });
+const patternResultSchema = z.object({
+  occurrenceCount: z.number(),
+  pattern: z.string().optional(),
+});
+const TEMPLATES = new Map([
+  ["pat-1", "Player <*> joined the game"],
+  ["pat-2", "Player <*> was kicked"],
+]);
+
+let resolveCalls = 0;
+
+/** A pattern-like collector: names an instance from the result, else the CURRENT config. */
+const pattern = {
+  id: "pattern-occurrence",
+  label: "Pattern occurrence",
+  allowMultiple: true,
+  config: new Versioned({ version: 1, schema: patternConfigSchema }),
+  result: new Versioned({ version: 1, schema: patternResultSchema }),
+  resultContract: defineCollectorResult({
+    schema: patternResultSchema,
+    assertable: { occurrenceCount: { label: "Occurrences", kind: "number" } },
+  }),
+  describeInstance: ({
+    result,
+    instanceText,
+  }: {
+    result: z.infer<typeof patternResultSchema> | undefined;
+    instanceText?: string;
+  }) => {
+    const value = result?.pattern ?? instanceText;
+    return value ? `“${value}” pattern` : undefined;
+  },
+  resolveInstanceText: async ({
+    configs,
+  }: {
+    configs: ReadonlyArray<z.infer<typeof patternConfigSchema> | undefined>;
+  }) => {
+    resolveCalls += 1;
+    return configs.map((config) => (config ? TEMPLATES.get(config.patternId) : undefined));
+  },
+};
+
+const patternRegistered = {
+  qualifiedId: "logstream.pattern-occurrence",
+  collector: pattern,
+  ownerPlugin: { pluginId: "logstream" },
+} as unknown as RegisteredCollector;
+
+const patternRegistry: Pick<CollectorRegistry, "getCollector"> = {
+  getCollector: (id) => (id === "logstream.pattern-occurrence" ? patternRegistered : undefined),
+};
+
+const patternEntry = (id: string, patternId: string) => ({
+  id,
+  collectorId: "logstream.pattern-occurrence",
+  config: { patternId },
+  assertions: [],
+});
+
+/** A failing rule on `occurrenceCount` as the evaluator stores it. */
+const failingRule = (ruleId: string) => ({
+  key: "occurrenceCount|equals|0",
+  field: "occurrenceCount",
+  operator: "equals",
+  value: "0",
+  valueType: "number",
+  passed: false,
+  state: "fail",
+  actual: "1",
+  ruleId,
+});
+
+const storedItem = (ruleId: string, extra: Record<string, unknown>) => ({
+  _collectorId: "logstream.pattern-occurrence",
+  occurrenceCount: 1,
+  _assertions: [failingRule(ruleId)],
+  _verdict: { verdict: "unhealthy", decidedBy: [ruleId], groups: [] },
+  ...extra,
+});
+
+describe("naming an old pattern run from the CURRENT config", () => {
+  it("prefers the result's own pattern when it is present", async () => {
+    const infos = await envelopeCollectorsFor({
+      entries: [patternEntry("a", "pat-1")],
+      result: {
+        metadata: {
+          collectors: { a: storedItem("ra", { pattern: "Player <*> was kicked" }) },
+        },
+      },
+      collectorRegistry: patternRegistry,
+    });
+    expect(infos[0]?.instanceLabel).toBe("“Player <*> was kicked” pattern");
+  });
+
+  it("falls back to the CURRENT config's pattern when the result lacks it", async () => {
+    const infos = await envelopeCollectorsFor({
+      entries: [patternEntry("a", "pat-1")],
+      result: { metadata: { collectors: { a: storedItem("ra", {}) } } },
+      collectorRegistry: patternRegistry,
+    });
+    expect(infos[0]?.instanceLabel).toBe("“Player <*> joined the game” pattern");
+  });
+
+  it("keeps the numbered name when the configured collector was removed", async () => {
+    const infos = await envelopeCollectorsFor({
+      entries: [],
+      result: { metadata: { collectors: { gone: storedItem("ra", {}) } } },
+      collectorRegistry: patternRegistry,
+    });
+    expect(infos[0]?.instanceLabel).toBeUndefined();
+  });
+
+  it("resolves the config texts once per collector, not per instance (no N+1)", async () => {
+    resolveCalls = 0;
+    const texts = await resolveInstanceTexts({
+      entries: [patternEntry("a", "pat-1"), patternEntry("b", "pat-2"), patternEntry("c", "pat-1")],
+      collectorRegistry: patternRegistry,
+    });
+    expect(resolveCalls).toBe(1);
+    expect([...texts]).toEqual([
+      ["a", "Player <*> joined the game"],
+      ["b", "Player <*> was kicked"],
+      ["c", "Player <*> joined the game"],
+    ]);
+  });
+
+  it("names every old item in the explanation", async () => {
+    const [run] = await withRunExplanations({
+      runs: [
+        {
+          id: "r1",
+          configurationId: "c1",
+          result: {
+            status: "unhealthy",
+            metadata: {
+              collectors: {
+                a: storedItem("ra", {}),
+                b: storedItem("rb", {}),
+              },
+            },
+          },
+        },
+      ],
+      collectorsByConfiguration: new Map([
+        ["c1", [patternEntry("a", "pat-1"), patternEntry("b", "pat-2")]],
+      ]),
+      collectorRegistry: patternRegistry,
+    });
+    expect(run?.explanation.items.map((item) => item.label)).toEqual([
+      "“Player <*> joined the game” pattern",
+      "“Player <*> was kicked” pattern",
+    ]);
+    expect(run?.explanation.headline).toStartWith("“Player <*> joined the game” pattern: ");
   });
 });

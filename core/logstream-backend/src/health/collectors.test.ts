@@ -420,3 +420,66 @@ describe("PatternMetricCollector", () => {
     expect(hasSamples.passed).toBe(false);
   });
 });
+
+describe("naming an old run from the current config (resolveInstanceText)", () => {
+  it("PatternOccurrenceCollector names from the config's template when the result lacks the pattern", () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    // The result of a run recorded before the evidence field carries no `pattern`.
+    expect(
+      collector.describeInstance({
+        config: { patternId: "pat-1" },
+        result: { occurrenceCount: 1, minutesSinceLastSeen: 2 },
+        instanceText: "Player <*> was kicked from the game",
+      }),
+    ).toBe("“Player <*> was kicked from the game” pattern");
+  });
+
+  it("PatternOccurrenceCollector resolves every pattern id in ONE batch call", async () => {
+    const calls: string[][] = [];
+    const resolve = async (ids: ReadonlyArray<string>) => {
+      calls.push([...ids]);
+      return new Map([
+        ["pat-1", "Player <*> joined"],
+        ["pat-2", "Player <*> kicked"],
+      ]);
+    };
+    const collector = new PatternOccurrenceCollector(() => NOW, undefined, resolve);
+    const texts = await collector.resolveInstanceText({
+      configs: [{ patternId: "pat-1" }, { patternId: "pat-2" }, undefined],
+    });
+    expect(calls.length).toBe(1);
+    expect(texts).toEqual(["Player <*> joined", "Player <*> kicked", undefined]);
+  });
+
+  it("PatternOccurrenceCollector resolves nothing without a resolver wired", async () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    expect(
+      await collector.resolveInstanceText({ configs: [{ patternId: "pat-1" }] }),
+    ).toEqual([undefined]);
+  });
+
+  it("PatternMetricCollector names from the config's template and its variable index", () => {
+    const collector = new PatternMetricCollector(() => NOW);
+    expect(
+      collector.describeInstance({
+        config: { patternId: "pat-1", variableIndex: 1 },
+        result: { avgValue: 1, minValue: 1, maxValue: 1, sampleCount: 1 },
+        instanceText: "Request took <*> ms",
+      }),
+    ).toBe("variable 2 of “Request took <*> ms”");
+  });
+
+  it("PatternMetricCollector resolves every pattern id in ONE batch call", async () => {
+    const calls: string[][] = [];
+    const resolve = async (ids: ReadonlyArray<string>) => {
+      calls.push([...ids]);
+      return new Map([["pat-1", "Request took <*> ms"]]);
+    };
+    const collector = new PatternMetricCollector(() => NOW, resolve);
+    const texts = await collector.resolveInstanceText({
+      configs: [{ patternId: "pat-1", variableIndex: 0 }, { patternId: "pat-1", variableIndex: 1 }],
+    });
+    expect(calls.length).toBe(1);
+    expect(texts).toEqual(["Request took <*> ms", "Request took <*> ms"]);
+  });
+});

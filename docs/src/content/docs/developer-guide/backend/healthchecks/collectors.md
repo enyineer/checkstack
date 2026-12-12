@@ -69,6 +69,8 @@ describeInstance({ config }: { config: RequestConfig | undefined; result: Reques
 
 Helpers in `@checkstack/backend-api`: `quoteInstanceValue` (one line, clipped, in typographic quotes), `firstScriptLine` (a script's or query's first comment, else its first line of code) and `urlForInstanceName`. Never put a secret into the name: names are computed on read from the CURRENT check config and shown to everyone who can read the run. The healthcheck backend clips a name to 80 characters.
 
+A collector whose name comes from a value that only NEWER runs store in the result (a log pattern's template) implements `resolveInstanceText` too: the platform asks it ONCE per explanation with every instance's current config, so the value is looked up in a single batch. An old run whose result lacks it then reads by its real pattern instead of `Pattern occurrence #2`. Return one text per config, in order; a collector whose config already names the instance (a URL, a service) does not need it. If the configured instance was since removed, there is no config to resolve and the numbered name stays.
+
 `scripts/run-explanation.test.ts` fails when an `allowMultiple` collector has no `describeInstance`, and when any labelled assertable field of any collector's result contract would be explained in its raw key instead of its label.
 
 ## CollectorStrategy Interface

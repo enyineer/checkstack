@@ -270,11 +270,33 @@ export interface CollectorStrategy<
    * shape, a transport failure without a result). Return `undefined` when
    * nothing identifies the instance; the platform then falls back to the
    * collector label and numbers duplicates.
+   *
+   * `instanceText` is the value resolved from the CURRENT config in one batch
+   * by {@link CollectorStrategy.resolveInstanceText}, for a stored run whose
+   * result does not carry it (a run recorded before the field existed). Use it
+   * as a fallback when `result` is silent, so an old run reads by its real
+   * pattern instead of "Pattern occurrence #2".
    */
   describeInstance?(params: {
     config: TConfig | undefined;
     result: TResult | undefined;
+    instanceText?: string;
   }): string | undefined;
+
+  /**
+   * Resolve, for SEVERAL instances at once, the identifying text that
+   * `describeInstance` reads from a result but an OLD stored result lacks,
+   * from the CURRENT config (a log pattern id to its template). The platform
+   * calls it ONCE per explanation with every instance's parsed config, so a
+   * plugin does a single lookup for many instances (never one query per
+   * instance). Return one entry per config, in order: the text, or
+   * `undefined` when it cannot be resolved. Optional: a collector whose config
+   * already names the instance (a URL, a service, a script line) does not need
+   * it.
+   */
+  resolveInstanceText?(params: {
+    configs: ReadonlyArray<TConfig | undefined>;
+  }): Promise<ReadonlyArray<string | undefined>>;
 
   /**
    * Incrementally merge new run data into an existing aggregate.
