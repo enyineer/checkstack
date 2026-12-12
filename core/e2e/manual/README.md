@@ -66,3 +66,72 @@ The spec boots Checkstack through the shared harness
 (`../scripts/start-e2e-server.ts`, the same one the CI suite uses) on the port
 above and stops it when Playwright exits. Stop the Backstage app yourself when
 you are done; this spec does not manage it.
+
+## Checkstack embed in Backstage (`backstage-embed.spec.ts`)
+
+A real browser click-through of the **Backstage -> Checkstack embed** integration
+against a live, seeded Checkstack and a running Backstage smoke app with the four
+Checkstack plugins installed. Nothing is mocked:
+
+```
+Catalog entity (checkstack.dev/system-id annotation)
+  > Checkstack entity tab
+  > "Connect Checkstack"
+  > Checkstack OAuth consent pop-up ("Authorize access" > Allow)
+  > the tab renders the linked system's live widgets AS the viewer
+```
+
+The second test drives the home widgets, the setup checker, the personal
+connection page and the link review. The connection the plugin requests is
+read-only (`checkstack:write:none`), so the link review's manage actions are
+HIDDEN (denied -> hidden); the spec asserts they are absent.
+
+Both themes are captured: the spec follows the Backstage theme, so run it once
+per `CHECKSTACK_EMBED_THEME` and the screenshots land as `<name>-light.png` /
+`<name>-dark.png` in `SHOTS_DIR`.
+
+### What you need
+
+1. A running Backstage smoke app reachable from the browser, with the four
+   Checkstack plugins installed (`@checkstack/backstage-plugin`,
+   `-common`, `-backend`, `-catalog-backend-module`). Its `app-config.smoke.yaml`
+   points `checkstack.baseUrl` at Checkstack and sets
+   `checkstack.tokenEncryptionSecret`; its backend `baseUrl` must be a LOOPBACK
+   host (`http://localhost:17117`) because Checkstack's DCR accepts an `http`
+   redirect URI only on loopback.
+2. Checkstack running and SEEDED, with MCP OAuth and dynamic client
+   registration enabled (`auth.setMcpOAuthSettings`), and a
+   `plugin_backstage.backstage_entity_links` row for the entity under test.
+   Checkstack needs a BUILT frontend (`bun run --filter @checkstack/frontend
+   build`): the consent page is served from it.
+3. Checkstack's DCR rate limit is per IP; the smoke backend re-registers a client
+   on every boot when its database is not persisted. Raise
+   `dcrRateLimitMax` (or give the smoke backend a file-backed database) if you
+   restart it often.
+
+### Run it
+
+```sh
+cd core/e2e
+CHECKSTACK_EMBED_BASE_URL=http://localhost:3131 \
+CHECKSTACK_BACKSTAGE_FRONTEND_URL=http://10.10.0.168:17118 \
+CHECKSTACK_EMBED_THEME=light \
+SHOTS_DIR=/tmp/bs-embed-shots \
+bunx playwright test --config manual/backstage-embed.playwright.config.ts --reporter=line
+```
+
+Environment overrides:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CHECKSTACK_EMBED_BASE_URL` | `http://localhost:3131` | Checkstack base URL. |
+| `CHECKSTACK_BACKSTAGE_FRONTEND_URL` | `http://10.10.0.168:17118` | Backstage app URL the browser drives. |
+| `CHECKSTACK_EMBED_THEME` | `light` | `light` or `dark`; drives Playwright's `colorScheme`. |
+| `CHECKSTACK_EMBED_ADMIN_EMAIL` | `alex@acme.dev` | Checkstack admin signed in over the API for the one-click consent. |
+| `CHECKSTACK_EMBED_ADMIN_PASSWORD` | `Checkstack-Demo-2026` | Its password (never logged). |
+| `CHECKSTACK_EMBED_COMPONENT` | `checkout-api` | The annotated component under test. |
+| `SHOTS_DIR` | unset | Where the screenshots are written (unset = none). |
+
+Unlike the sign-in spec, this one does **not** boot Checkstack: it expects a
+running instance, so it can be driven against a seeded instance you started by
+hand. Stop both services yourself when you are done.
