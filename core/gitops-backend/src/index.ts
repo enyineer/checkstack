@@ -240,6 +240,7 @@ export default createBackendPlugin({
           kindRegistry,
           providerTypes,
           secretResolver,
+          logger,
           onProviderDeleted: async ({ providerId }) => {
             await syncProblems.deleteForSubject({ providerId });
           },
@@ -369,7 +370,7 @@ export default createBackendPlugin({
 });
 
 export { gitopsHooks } from "./hooks";
-export type { GitOpsProviderType } from "./provider-types";
+export type { GitOpsProviderType, GitOpsProviderPreviewArgs } from "./provider-types";
 export {
   validateKindDocs,
   type KindDocsProblem,

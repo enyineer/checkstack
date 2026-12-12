@@ -208,6 +208,41 @@ export const gitopsContract = {
     ),
   ),
 
+  /**
+   * A dry run of a provider sync (plan v2): read the provider's source with the
+   * same runtime config a real sync uses and return a readable plan of what a
+   * sync would create, update and orphan, without writing anything. The plan is
+   * the provider type's own JSON; a type without a preview reports
+   * `supported: false`.
+   */
+  previewProviderSync: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Preview what a repository sync would do without writing anything: read the provider's source and return a create / update / orphan plan. Find a provider id with {{tool:gitops.listProviders}}; check a draft provider config with {{tool:gitops.validateManifest}} for Git manifests.",
+    },
+    userType: "authenticated",
+    access: [gitopsAccess.provider.read],
+  })
+    .input(
+      z.object({
+        providerId: ResourceIdSchema.describe("Provider id, from gitops.listProviders."),
+      }),
+    )
+    .output(
+      z.object({
+        supported: z
+          .boolean()
+          .describe("false when the provider's type offers no preview."),
+        ok: z.boolean().describe("false when the source could not be read."),
+        plan: z
+          .record(z.string(), z.unknown())
+          .nullable()
+          .describe("The type-specific plan (for example create / update / orphan entries)."),
+        error: z.string().nullable().describe("Why the preview failed, when ok is false."),
+      }),
+    ),
+
   /** Create a new GitOps provider. */
   createProvider: proc({
     ai: {

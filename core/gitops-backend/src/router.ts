@@ -2,18 +2,21 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
   configValidationError,
+  decrypt,
   encrypt,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
 import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
 import { describeProviderTypes, type GitOpsProviderTypeRegistry } from "./provider-types";
 import {
   publicProviderConfig,
+  resolveProviderConfig,
   serializeProviderConfig,
 } from "./provider-config";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
@@ -23,6 +26,7 @@ import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
 import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
 import type { AccessRule } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   filterVisibleEntityIds,
   isProvenanceRowVisible,
@@ -48,6 +52,8 @@ export interface GitOpsRouterDeps {
   providerTypes: GitOpsProviderTypeRegistry;
   /** Central Secrets platform resolver (service-only). */
   secretResolver: SecretResolverService;
+  /** Logger handed to a provider type's preview run. */
+  logger: Logger;
   /** A provider was deleted (its "GitOps sync failing" problems go with it). */
   onProviderDeleted?: (args: { providerId: string }) => Promise<void>;
 }
@@ -58,6 +64,7 @@ export const createGitOpsRouter = ({
   kindRegistry,
   providerTypes,
   secretResolver,
+  logger,
   onProviderDeleted,
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
@@ -74,13 +81,23 @@ export const createGitOpsRouter = ({
   type ProviderMeta = {
     type: string;
     baseUrl: string | null;
+    target: string;
+    config: Record<string, unknown>;
   };
 
   const buildProviderLookup = async (): Promise<Map<string, ProviderMeta>> => {
     const providers = await db.select().from(schema.providers);
     const map = new Map<string, ProviderMeta>();
     for (const p of providers) {
-      map.set(p.id, { type: p.type, baseUrl: p.baseUrl });
+      const type = providerTypes.get(p.type);
+      map.set(p.id, {
+        type: p.type,
+        baseUrl: p.baseUrl,
+        target: p.target,
+        // The type-specific config with secret fields dropped: safe to pass to
+        // a deep-link builder. An uninstalled type contributes no config.
+        config: type ? publicProviderConfig({ type, config: p.config }) : {},
+      });
     }
     return map;
   };
@@ -93,6 +110,8 @@ export const createGitOpsRouter = ({
     const sourceUrl = provider
       ? (providerTypes.get(provider.type)?.sourceUrl?.({
           baseUrl: provider.baseUrl,
+          target: provider.target,
+          config: provider.config,
           repository: row.repository,
           filePath: row.filePath,
         }) ?? null)
@@ -575,12 +594,86 @@ export const createGitOpsRouter = ({
 
   // ─── Build Router ────────────────────────────────────────────────────
 
+  /**
+   * A dry run of a provider sync (plan v2): run the provider type's own
+   * `preview` with the same runtime config (and decrypted secrets) a real sync
+   * uses, so an admin sees what a sync would create, update and orphan without
+   * anything being written. The plan is the type's own JSON; a type without a
+   * preview reports `supported: false`.
+   */
+  const previewProviderSync = os.previewProviderSync.handler(async ({ input }) => {
+    const [provider] = await db
+      .select()
+      .from(schema.providers)
+      .where(eq(schema.providers.id, input.providerId));
+    if (!provider) {
+      throw notFound("Provider", { id: input.providerId });
+    }
+    const providerType = providerTypes.get(provider.type);
+    if (!providerType) {
+      return {
+        supported: false,
+        ok: false,
+        plan: null,
+        error: `Provider type "${provider.type}" is not installed.`,
+      };
+    }
+    if (!providerType.preview) {
+      return {
+        supported: false,
+        ok: false,
+        plan: null,
+        error: `${providerType.label} has no preview.`,
+      };
+    }
+
+    let authToken: string | undefined;
+    if (provider.authToken) {
+      try {
+        authToken = decrypt(provider.authToken);
+      } catch {
+        return {
+          supported: true,
+          ok: false,
+          plan: null,
+          error: "The stored access token could not be read. Save it again.",
+        };
+      }
+    }
+    const config = resolveProviderConfig({ type: providerType, config: provider.config });
+    const managed = await db
+      .select({ entityName: schema.provenance.entityName })
+      .from(schema.provenance)
+      .where(eq(schema.provenance.providerId, provider.id));
+
+    try {
+      const plan = await providerType.preview({
+        target: provider.target,
+        pathPattern: provider.pathPattern,
+        ...(authToken === undefined ? {} : { authToken }),
+        ...(provider.baseUrl === null ? {} : { baseUrl: provider.baseUrl }),
+        config,
+        managedEntityNames: managed.map((row) => row.entityName),
+        logger,
+      });
+      return { supported: true, ok: true, plan, error: null };
+    } catch (error) {
+      return {
+        supported: true,
+        ok: false,
+        plan: null,
+        error: extractErrorMessage(error),
+      };
+    }
+  });
+
   return os.router({
     getProvenance,
     listProvenance,
     listSyncedProvenance,
     listProviderTypes,
     listProviders,
+    previewProviderSync,
     createProvider,
     updateProvider,
     deleteProvider,

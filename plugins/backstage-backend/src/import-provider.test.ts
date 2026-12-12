@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
+import { foldBackstageEntityName } from "@checkstack/backstage-common";
 
 import { createBackstageImportProviderType } from "./import-provider";
 
@@ -78,5 +79,62 @@ describe("backstage import provider type", () => {
         fetch: async () => new Response("nope", { status: 500 }),
       }),
     ).rejects.toThrow(/HTTP 500/);
+  });
+
+  it("previews the import as a readable create/update/orphan plan", async () => {
+    const type = createBackstageImportProviderType();
+    const plan = (await type.preview?.({
+      target: "https://backstage.example.com/",
+      pathPattern: "catalog",
+      authToken: "svc-token",
+      config: { namespaces: ["default"], kinds: ["component"] },
+      managedEntityNames: [],
+      logger,
+      fetch: async () => catalogResponse([IMPORTED, NOT_IMPORTED]),
+    })) as { create: unknown[]; update: unknown[]; orphan: string[]; summary: string };
+    expect(plan.create).toHaveLength(1);
+    expect(plan.update).toHaveLength(0);
+    expect(plan.orphan).toEqual([]);
+    expect(plan.summary).toBe("1 to create, 0 to update, 0 orphans");
+    expect(plan.create[0]).toMatchObject({
+      entityRef: "component:default/payments-api",
+      sourceUrl: "https://backstage.example.com/catalog/default/component/payments-api",
+    });
+  });
+
+  it("reports an entity Checkstack already manages as an update", async () => {
+    const type = createBackstageImportProviderType();
+    const plan = (await type.preview?.({
+      target: "https://backstage.example.com",
+      pathPattern: "catalog",
+      config: { namespaces: ["default"], kinds: ["component"] },
+      managedEntityNames: [foldBackstageEntityName({ sourceRef: "backstage:default/component/payments-api" })],
+      logger,
+      fetch: async () => catalogResponse([IMPORTED]),
+    })) as { create: unknown[]; update: unknown[]; orphan: string[] };
+    expect(plan.create).toHaveLength(0);
+    expect(plan.update).toHaveLength(1);
+  });
+
+  it("builds the deep link from the configured Backstage base URL", () => {
+    const type = createBackstageImportProviderType();
+    expect(
+      type.sourceUrl?.({
+        baseUrl: null,
+        target: "https://backstage.example.com/",
+        config: {},
+        repository: "backstage.example.com",
+        filePath: "component:default/payments-api",
+      }),
+    ).toBe("https://backstage.example.com/catalog/default/component/payments-api");
+    expect(
+      type.sourceUrl?.({
+        baseUrl: null,
+        target: "https://backstage.example.com",
+        config: {},
+        repository: "backstage.example.com",
+        filePath: "not-an-entity-ref",
+      }),
+    ).toBeNull();
   });
 });

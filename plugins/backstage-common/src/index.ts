@@ -47,6 +47,7 @@ export {
 } from "./import-config";
 export {
   backstageCatalogEntitySchema,
+  backstageCatalogUrlFromRef,
   backstageEntityCatalogUrl,
   backstageImportExtrasSchema,
   backstageImportPlanEntrySchema,

@@ -10,6 +10,7 @@ import {
   backstageEntityRefSchema,
   backstageSourceRef,
   formatBackstageEntityRef,
+  parseBackstageEntityRef,
   type BackstageEntityRef,
 } from "./entity-ref";
 import {
@@ -316,6 +317,25 @@ export function backstageEntityCatalogUrl({
   return `${base}/catalog/${namespace}/${kind}/${name}`;
 }
 
+/**
+ * The catalog UI URL of an entity REF (`component:default/payments-api`), the
+ * shape a stored provenance `filePath` has. Used to build the "open in
+ * Backstage" deep link from the provider's configured base URL, so a synced
+ * system links back to the catalog entity it was imported from.
+ */
+export function backstageCatalogUrlFromRef({
+  base,
+  entityRef,
+}: {
+  base: string;
+  entityRef: string;
+}): string | undefined {
+  const parsed = parseBackstageEntityRef({ ref: entityRef });
+  if (!parsed) return undefined;
+  const trimmed = trimRuns({ value: base, char: "/" });
+  return `${trimmed}/catalog/${parsed.namespace}/${parsed.kind}/${parsed.name}`;
+}
+
 /** One planned change in the import's dry run. */
 export const backstageImportPlanEntrySchema = z.object({
   entityRef: backstageEntityRefSchema,
@@ -323,6 +343,8 @@ export const backstageImportPlanEntrySchema = z.object({
   action: z.enum(["create", "update"]),
   /** A line people read, e.g. "Create system payments-api from component:default/payments-api". */
   summary: z.string().min(1).max(500),
+  /** Deep link to the catalog entity, when the provider's base URL is known. */
+  sourceUrl: z.url().max(2000).optional(),
 });
 export type BackstageImportPlanEntry = z.infer<typeof backstageImportPlanEntrySchema>;
 
@@ -332,25 +354,32 @@ export const backstageImportPlanSchema = z.object({
   update: z.array(backstageImportPlanEntrySchema),
   /** Entity names Checkstack manages that the catalog no longer provides. */
   orphan: z.array(z.string().min(1).max(256)),
+  /** The line people read above the diff, e.g. "12 to create, 3 to update, 1 orphan". */
+  summary: z.string().min(1).max(500),
 });
 export type BackstageImportPlan = z.infer<typeof backstageImportPlanSchema>;
 
 /**
  * Plan an import run without writing anything: for every allow-listed entity,
  * create a new system or update the one Checkstack already owns, and list the
- * managed systems the catalog no longer provides as orphans.
+ * managed systems the catalog no longer provides as orphans. When the
+ * provider's catalog base URL is known, every entry carries a deep link to the
+ * entity it comes from.
  */
 export function planBackstageImport({
   entities,
   namespaces,
   kinds,
   managedEntityNames,
+  baseUrl,
 }: {
   entities: readonly BackstageCatalogEntity[];
   namespaces: readonly string[];
   kinds: readonly string[];
   /** Entity names (folded) Checkstack already manages for this provider. */
   managedEntityNames: readonly string[];
+  /** The provider's Backstage base URL, for the per-entry deep link. */
+  baseUrl?: string;
 }): BackstageImportPlan {
   const managed = new Set(managedEntityNames);
   const create: BackstageImportPlanEntry[] = [];
@@ -365,16 +394,24 @@ export function planBackstageImport({
     seen.add(systemName);
     const entityRef = catalogEntityRef({ entity });
     const action = managed.has(systemName) ? "update" : "create";
+    const sourceUrl =
+      baseUrl === undefined ? undefined : backstageEntityCatalogUrl({ target: baseUrl, entity });
     const entry: BackstageImportPlanEntry = {
       entityRef,
       systemName,
       action,
       summary: `${action === "create" ? "Create" : "Update"} system ${systemName} from ${entityRef}`,
+      ...(sourceUrl === undefined ? {} : { sourceUrl }),
     };
     if (action === "create") create.push(entry);
     else update.push(entry);
   }
 
   const orphan = [...managed].filter((name) => !seen.has(name)).toSorted();
-  return { create, update, orphan };
+  return {
+    create,
+    update,
+    orphan,
+    summary: `${create.length} to create, ${update.length} to update, ${orphan.length} orphan${orphan.length === 1 ? "" : "s"}`,
+  };
 }
