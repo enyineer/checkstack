@@ -12,6 +12,9 @@
     },
     {
       "path": "../../core/common"
+    },
+    {
+      "path": "../../core/gitops-common"
     }
   ]
 }

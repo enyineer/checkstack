@@ -197,10 +197,7 @@ test.describe("embed and backstage settings", () => {
       claimRow.getByText(PAYMENTS_SYSTEM, { exact: true }),
     ).toBeVisible();
     await expect(
-      claimRow.getByText(
-        "linked by annotation in url:https://github.com/acme/payments/catalog-info.yaml",
-        { exact: true },
-      ),
+      claimRow.getByText("catalog-info.yaml in acme/payments", { exact: true }),
     ).toBeVisible();
     await shot({ page, name: "bs-backstage-claims" });
 
@@ -212,12 +209,12 @@ test.describe("embed and backstage settings", () => {
       suggestionRow.getByText(SEARCH_SYSTEM, { exact: true }),
     ).toBeVisible();
 
-    // Ignored: the persisted, audited deny list.
-    await page.getByRole("button", { name: "Ignored", exact: true }).click();
+    // Rejected: the persisted, audited deny list.
+    await page.getByRole("button", { name: "Rejected", exact: true }).click();
     const ignoredRow = page.getByRole("row", { name: new RegExp(IGNORED_REF) });
     await expect(ignoredRow).toBeVisible({ timeout: NAV });
     await expect(ignoredRow.getByText("e2e", { exact: true })).toBeVisible();
-    await shot({ page, name: "bs-backstage-ignored" });
+    await shot({ page, name: "bs-backstage-rejected" });
   });
 
   test("rejecting a claim moves it to the ignored list, and restoring returns it", async ({
@@ -241,15 +238,15 @@ test.describe("embed and backstage settings", () => {
     await page.goto("/settings/backstage-links", { timeout: NAV });
     const row = page.getByRole("row", { name: new RegExp(claimRef) });
     await expect(row).toBeVisible({ timeout: NAV });
-    await row.getByRole("button", { name: "Ignore", exact: true }).click();
+    await row.getByRole("button", { name: "Reject link", exact: true }).click();
 
     // Gone from claims.
     await expect(page.getByText(claimRef, { exact: true })).toHaveCount(0, {
       timeout: NAV,
     });
 
-    // Present on the ignored tab, with the audit line, and restorable.
-    await page.getByRole("button", { name: "Ignored", exact: true }).click();
+    // Present on the rejected tab, with the audit line, and restorable.
+    await page.getByRole("button", { name: "Rejected", exact: true }).click();
     const ignoredRow = page.getByRole("row", { name: new RegExp(claimRef) });
     await expect(ignoredRow).toBeVisible({ timeout: NAV });
     await ignoredRow.getByRole("button", { name: "Restore", exact: true }).click();

@@ -26,6 +26,12 @@
       "path": "../../core/embed-common"
     },
     {
+      "path": "../../core/gitops-backend"
+    },
+    {
+      "path": "../../core/gitops-common"
+    },
+    {
       "path": "../backstage-common"
     }
   ]

@@ -57,15 +57,15 @@ export const backstageContract = {
     ai: {
       effect: "read",
       description:
-        "List the Backstage component-to-system links the caller reviews: annotation claims, name/repo-URL suggestions, and the ignored list. Suggestions are never applied automatically. Find a system id with {{tool:catalog.listSystems}}.",
+        "List the Backstage component-to-system links the caller reviews: annotation claims, name/repo-URL suggestions, and the rejected list. Suggestions are never applied automatically. Find a system id with {{tool:catalog.listSystems}}.",
     },
   }).output(linkReviewSchema),
 
   /**
-   * Reject (ignore) an annotation link. Persisted and audited: the link is
-   * recorded on the ignore list, checked before an annotation link is
-   * re-applied, so a rejected claim does not silently re-appear. Gated on
-   * MANAGE of the system the claim names.
+   * Reject an annotation link. Persisted and audited: the link is recorded on
+   * the rejected list, checked before an annotation link is re-applied, so a
+   * rejected claim does not silently re-appear. Gated on MANAGE of the system
+   * the claim names.
    */
   rejectEntityLink: proc({
     userType: "user",
@@ -77,13 +77,13 @@ export const backstageContract = {
       idParam: "systemId",
     },
     docs: {
-      summary: "Reject (ignore) a component-to-system annotation link.",
+      summary: "Reject a component-to-system annotation link.",
     },
     ai: {
       effect: "mutate",
       description:
-        "Reject a Backstage annotation link, adding it to the persisted ignore list so it is not re-applied. Find the entity ref and system id with {{tool:backstage.listLinkReview}}.",
-      preview: { summary: 'Ignore the link from "{input.entityRef}" to system "{input.systemId}".' },
+        "Reject a Backstage annotation link, adding it to the persisted rejected list so it is not re-applied. Find the entity ref and system id with {{tool:backstage.listLinkReview}}.",
+      preview: { summary: 'Reject the link from "{input.entityRef}" to system "{input.systemId}".' },
     },
   })
     .input(
@@ -111,7 +111,7 @@ export const backstageContract = {
     ai: {
       effect: "mutate",
       description:
-        "Restore a previously rejected Backstage link, removing it from the ignore list. Find it in {{tool:backstage.listLinkReview}} under the ignored links.",
+        "Restore a previously rejected Backstage link, removing it from the rejected list. Find it in {{tool:backstage.listLinkReview}} under the rejected links.",
       preview: { summary: 'Restore the link from "{input.entityRef}" to system "{input.systemId}".' },
     },
   })

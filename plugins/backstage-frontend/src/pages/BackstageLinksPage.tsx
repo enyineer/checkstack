@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   BackstageApi,
+  BACKSTAGE_REJECTED_TAB_LABEL,
+  BACKSTAGE_REJECT_LINK_LABEL,
   suggestionReasonLabel,
   type EntityLinkClaim,
   type SuggestedEntityLink,
@@ -35,7 +37,7 @@ type Tab = "claims" | "suggestions" | "ignored";
 const TAB_OPTIONS = [
   { value: "claims", label: "Claimed by annotation" },
   { value: "suggestions", label: "Suggested" },
-  { value: "ignored", label: "Ignored" },
+  { value: "ignored", label: BACKSTAGE_REJECTED_TAB_LABEL },
 ] as const;
 
 export function BackstageLinksPage(): React.ReactElement {
@@ -44,7 +46,7 @@ export function BackstageLinksPage(): React.ReactElement {
   const [tab, setTab] = useState<Tab>("claims");
 
   const reject = client.rejectEntityLink.useMutation({
-    toast: { ok: "Link ignored", fail: "Could not ignore the link" },
+    toast: { ok: "Link rejected", fail: "Could not reject the link" },
   });
   const restore = client.restoreEntityLink.useMutation({
     toast: { ok: "Link restored", fail: "Could not restore the link" },
@@ -141,7 +143,20 @@ function ReviewBody({
             <TableRow key={`${claim.entityRef}-${claim.systemId}`}>
               <TableCell className="font-mono text-xs">{claim.entityRef}</TableCell>
               <TableCell>{claim.systemName}</TableCell>
-              <TableCell className="text-muted-foreground">{claim.location}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {claim.sourceUrl ? (
+                  <a
+                    href={claim.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-2"
+                  >
+                    {claim.location}
+                  </a>
+                ) : (
+                  claim.location
+                )}
+              </TableCell>
               <TableCell className="text-right">
                 <Button
                   variant="secondary"
@@ -149,7 +164,7 @@ function ReviewBody({
                   disabled={busy}
                   onClick={() => onReject(claim)}
                 >
-                  Ignore
+                  {BACKSTAGE_REJECT_LINK_LABEL}
                 </Button>
               </TableCell>
             </TableRow>
@@ -200,7 +215,7 @@ function ReviewBody({
 
   if (ignored.length === 0) {
     return (
-      <EmptyState title="Nothing ignored" description="No link has been rejected." />
+      <EmptyState title="Nothing rejected" description="No link has been rejected." />
     );
   }
   return (
@@ -209,7 +224,7 @@ function ReviewBody({
         <TableRow>
           <TableHead>Component</TableHead>
           <TableHead>Checkstack system</TableHead>
-          <TableHead>Ignored by</TableHead>
+          <TableHead>Rejected by</TableHead>
           <TableHead />
         </TableRow>
       </TableHeader>

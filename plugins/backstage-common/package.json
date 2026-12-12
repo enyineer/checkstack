@@ -16,6 +16,7 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/gitops-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

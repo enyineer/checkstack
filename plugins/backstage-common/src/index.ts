@@ -46,6 +46,29 @@ export {
   type BackstageImportSecretField,
 } from "./import-config";
 export {
+  backstageCatalogEntitySchema,
+  backstageEntityCatalogUrl,
+  backstageImportExtrasSchema,
+  backstageImportPlanEntrySchema,
+  backstageImportPlanSchema,
+  backstageImportProviderForm,
+  buildBackstageSystemManifest,
+  catalogEntityRef,
+  catalogEntitySourceRef,
+  foldBackstageEntityName,
+  isEntityImported,
+  planBackstageImport,
+  type BackstageCatalogEntity,
+  type BackstageImportExtras,
+  type BackstageImportPlan,
+  type BackstageImportPlanEntry,
+} from "./import-provider";
+export { describeLinkSource, type LinkSource } from "./link-source";
+export {
+  BACKSTAGE_REJECTED_TAB_LABEL,
+  BACKSTAGE_REJECT_LINK_LABEL,
+} from "./glossary";
+export {
   BACKSTAGE_LINK_PROVENANCE,
   backstageLinkIgnoreEntrySchema,
   backstageLinkIgnoreListSchema,

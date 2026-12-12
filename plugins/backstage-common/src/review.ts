@@ -16,8 +16,10 @@ export const entityLinkClaimSchema = z.object({
   systemId: checkstackSystemIdSchema,
   systemName: z.string().min(1).max(200),
   provenance: backstageLinkProvenanceSchema,
-  /** Where the link came from, e.g. "linked by annotation in <location>". */
+  /** The readable source of the link, e.g. "catalog-info.yaml in acme/payments". */
   location: z.string().min(1).max(2000),
+  /** A browsable URL for the source, when the location is a URL. */
+  sourceUrl: z.string().max(2000).optional(),
   ignored: z.boolean(),
   ignoredBy: z.string().min(1).max(256).optional(),
   ignoredAt: z.iso.datetime().optional(),

@@ -8,7 +8,7 @@ This page is the frozen interface between Checkstack and a Backstage plugin. It 
 Two packages carry the interface on the Checkstack side:
 
 - `@checkstack/embed-common` (platform): the versioned widget layout schema, the widget declaration and DTO, the read procedures and their access rules.
-- `@checkstack/backstage-common` (domain): the Backstage-specific glue, the annotations, the entity-ref and source-ref formats, the OAuth registration constants, the import provider config and the link provenance plus ignore list.
+- `@checkstack/backstage-common` (domain): the Backstage-specific glue, the annotations, the entity-ref and source-ref formats, the OAuth registration constants, the import provider config and the link provenance plus rejected list.
 
 ## Widget read procedures
 
@@ -106,9 +106,9 @@ const config = backstageImportConfigSchema.parse({
 // createTeamPerOwnerGroup defaults to true; syncIntervalSeconds to 300.
 ```
 
-## Link provenance and the ignore list
+## Link provenance and the rejected list
 
-A component-to-system link has a provenance of `annotation`, `imported` or `suggestion`. A suggestion is never applied automatically. A rejected annotation link is recorded in a persisted, audited ignore list and checked with `isAnnotationLinkIgnored` before an annotation link is re-applied, so a rejected claim does not silently re-appear on the next catalog sync.
+A component-to-system link has a provenance of `annotation`, `imported` or `suggestion`. A suggestion is never applied automatically. A rejected annotation link is recorded in a persisted, audited rejected list and checked with `isAnnotationLinkIgnored` before an annotation link is re-applied, so a rejected claim does not silently re-appear on the next catalog sync. The review calls this action "Reject link" everywhere a person reads it (UI, procedure docs, AI tools).
 
 ## Linking procedures
 
@@ -123,7 +123,7 @@ A component-to-system link has a provenance of `annotation`, `imported` or `sugg
 | `acceptSuggestedLink` | `{ entityRef, systemId, location }` | `EntityLinkClaim` | `catalog.system.manage` |
 | `getLinkReviewEntry` | `{ entityRef, systemId }` | `EntityLinkClaim \| null` | `catalog.system.read` |
 
-Reporting a link is idempotent and never un-ignores a rejected one. `listLinkReview` returns the annotation claims, the name suggestions and the ignored list, all scoped to the systems the caller may read (the `listFilter` mode). Suggestions are never applied automatically.
+Reporting a link is idempotent and never un-rejects a rejected one. `listLinkReview` returns the annotation claims, the name suggestions and the rejected list, all scoped to the systems the caller may read (the `listFilter` mode). Suggestions are never applied automatically.
 
 ## The entity-link provider
 

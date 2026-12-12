@@ -27,8 +27,8 @@ export const backstageLinksSettingsPage = defineSettingsPage({
       id: "links",
       label: "Links",
       description:
-        "Annotation claims, suggestions and ignored links, scoped to the systems you can read.",
-      keywords: ["claim", "suggestion", "ignore", "reject", "component"],
+        "Annotation claims, suggestions and rejected links, scoped to the systems you can read.",
+      keywords: ["claim", "suggestion", "reject", "component"],
       gate: { procedure: backstageContract.rejectEntityLink },
       aiTools: ["backstage.listLinkReview", "backstage.rejectEntityLink"],
     },

@@ -113,10 +113,11 @@ describe("buildEntityLinkResolution", () => {
 });
 
 describe("toClaim", () => {
-  it("words the provenance as the location", () => {
+  it("renders the provenance as a readable source with its link", () => {
     const claim = toClaim({ row: row({}), systemName: "Payments API" });
-    expect(claim.location).toBe(
-      "linked by annotation in url:https://github.com/acme/payments/catalog-info.yaml",
+    expect(claim.location).toBe("catalog-info.yaml in acme/payments");
+    expect(claim.sourceUrl).toBe(
+      "https://github.com/acme/payments/catalog-info.yaml",
     );
     expect(claim.ignored).toBe(false);
   });

@@ -5,10 +5,12 @@ import {
 } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend";
+import { gitopsProviderTypeExtensionPoint } from "@checkstack/gitops-backend";
 import { backstageContract, pluginMetadata } from "@checkstack/backstage-common";
 
 import { buildBackstageGuidance } from "./ai/guidance";
 import { createBackstageEntityLinkProvider } from "./entity-link-provider";
+import { createBackstageImportProviderType } from "./import-provider";
 import { createBackstageRouter } from "./router";
 import * as schema from "./schema";
 import { createBackstageLinkStore } from "./store";
@@ -42,6 +44,13 @@ export default createBackendPlugin({
         env
           .getExtensionPoint(entityLinkProviderExtensionPoint)
           .register(createBackstageEntityLinkProvider({ store }));
+
+        // The `backstage` GitOps import provider type (plan v2, decision 3):
+        // GitOps owns provenance, ownership, the sync lock and orphan handling;
+        // this type only reads the catalog and synthesizes System manifests.
+        env
+          .getExtensionPoint(gitopsProviderTypeExtensionPoint)
+          .registerProviderType(createBackstageImportProviderType());
 
         // AI parity: the link review and reject are discoverable and doable by
         // agents (see `.claude/rules/ai-parity.md`).

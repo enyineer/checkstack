@@ -2,6 +2,7 @@ import type { EntityLink } from "@checkstack/embed-common";
 import type { EntityLinkResolution } from "@checkstack/embed-backend";
 import {
   backstageSourceRef,
+  describeLinkSource,
   formatBackstageEntityRef,
   isAnnotationLinkIgnored,
   parseBackstageEntityRef,
@@ -165,12 +166,14 @@ export function toClaim({
   row: BackstageLinkRow;
   systemName: string;
 }): EntityLinkClaim {
+  const source = describeLinkSource({ location: row.location });
   return {
     entityRef: row.entityRef,
     systemId: row.systemId,
     systemName,
     provenance: row.provenance === "suggestion" ? "suggestion" : "annotation",
-    location: `linked by annotation in ${row.location}`,
+    location: source.text,
+    ...(source.href ? { sourceUrl: source.href } : {}),
     ignored: row.ignored,
     ...(row.ignoredBy ? { ignoredBy: row.ignoredBy } : {}),
     ...(row.ignoredAt ? { ignoredAt: row.ignoredAt.toISOString() } : {}),

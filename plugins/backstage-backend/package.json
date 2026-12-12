@@ -25,6 +25,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/embed-backend": "workspace:*",
     "@checkstack/embed-common": "workspace:*",
+    "@checkstack/gitops-backend": "workspace:*",
+    "@checkstack/gitops-common": "workspace:*",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"
   },
