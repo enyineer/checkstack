@@ -1,5 +1,5 @@
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
-import type { EntityLink } from "@checkstack/embed-common";
+import type { EntityLink, WidgetSurface } from "@checkstack/embed-common";
 
 /**
  * The entity-link provider extension point.
@@ -17,6 +17,14 @@ import type { EntityLink } from "@checkstack/embed-common";
 export interface EntityLinkResolveArgs {
   /** The host entity refs to resolve, from `resolveEntityLinks`. */
   entityRefs: readonly string[];
+  /**
+   * The widget surface the resolution is for, when it is a `resolveWidgetData`
+   * call. A `home` surface is NOT entity-scoped: the host passes the viewer's
+   * own user ref, and the provider resolves the viewer's systems from their
+   * Checkstack identity instead of the component links. Absent for
+   * `resolveEntityLinks`.
+   */
+  surface?: WidgetSurface;
   /** The catalog environment to resolve against. */
   environment: string;
   /** A user-scoped RPC client: reads as the caller, so its catalog reads are gated. */

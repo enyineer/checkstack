@@ -66,7 +66,13 @@ export {
   type BackstageImportPlan,
   type BackstageImportPlanEntry,
 } from "./import-provider";
-export { describeLinkSource, type LinkSource } from "./link-source";
+export {
+  describeLinkSource,
+  isAllowedLinkLocation,
+  isAllowedLinkSourceUrl,
+  linkLocationSchema,
+  type LinkSource,
+} from "./link-source";
 export {
   BACKSTAGE_REJECTED_TAB_LABEL,
   BACKSTAGE_REJECT_LINK_LABEL,
@@ -103,7 +109,6 @@ export {
   BACKSTAGE_VOUCHED_LABEL,
   ambiguousDirectoryKeySchema,
   backstageDirectoryEntrySchema,
-  backstageIdentityAuditEntrySchema,
   backstageIdentityLinkMethodSchema,
   backstageIdentityMatchMethodSchema,
   backstageUserEntitySchema,
@@ -119,7 +124,6 @@ export {
   normalizeDirectoryKey,
   planDirectoryMatches,
   type AmbiguousDirectoryKey,
-  type BackstageIdentityAuditEntry,
   type BackstageIdentityLinkMethod,
   type BackstageIdentityMatchMethod,
   type BackstageUserEntity,

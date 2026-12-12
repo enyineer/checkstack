@@ -1,8 +1,10 @@
 import type { GitOpsProviderPreviewArgs, GitOpsProviderType } from "@checkstack/gitops-backend";
 import {
+  BACKSTAGE_ANNOTATION_SYSTEM_ID,
   BACKSTAGE_IMPORT_SECRET_FIELDS,
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
+  backstageEntityCatalogUrl,
   backstageGroupEntitySchema,
   backstageImportExtrasSchema,
   backstageImportProviderForm,
@@ -158,6 +160,49 @@ export async function readBackstageUserKeys({
     });
   }
   return entries;
+}
+
+/** The Backstage annotation naming an entity's source location. */
+const MANAGED_BY_LOCATION = "backstage.io/managed-by-location";
+
+/** One catalog entity that carries the Checkstack system-id annotation. */
+export interface BackstageAnnotatedEntity {
+  entityRef: string;
+  systemId: string;
+  /** The entity's source location (`url:`/`file:`), for the link's readable source. */
+  location: string;
+}
+
+/**
+ * Read the catalog's entities that carry `checkstack.dev/system-id`, for the
+ * annotation-link reporter (plan v2, decision 1). The location is the entity's
+ * `backstage.io/managed-by-location` (a `url:`/`file:` string the review renders
+ * readably), falling back to the catalog entity URL. Reads only.
+ */
+export async function readBackstageAnnotatedEntities({
+  target,
+  authToken,
+  fetchFn,
+}: {
+  target: string;
+  authToken?: string;
+  fetchFn?: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
+}): Promise<BackstageAnnotatedEntity[]> {
+  const { base, entities } = await readCatalogEntities({
+    target,
+    ...(authToken === undefined ? {} : { authToken }),
+    fetchFn: fetchFn ?? fetch,
+  });
+  const out: BackstageAnnotatedEntity[] = [];
+  for (const entity of entities) {
+    const systemId = entity.metadata.annotations?.[BACKSTAGE_ANNOTATION_SYSTEM_ID]?.trim();
+    if (systemId === undefined || systemId === "") continue;
+    const location =
+      entity.metadata.annotations?.[MANAGED_BY_LOCATION] ??
+      `url:${backstageEntityCatalogUrl({ target: base, entity })}`;
+    out.push({ entityRef: catalogEntityRef({ entity }), systemId, location });
+  }
+  return out;
 }
 
 /** The Backstage import provider's scraper. */

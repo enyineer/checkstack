@@ -1,6 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { Client } from "pg";
+import { createServer, type Server } from "node:http";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { setDarkAndSettle, setLight } from "./support/theme";
@@ -11,13 +9,17 @@ import { setDarkAndSettle, setLight } from "./support/theme";
  *
  * Two surfaces against the real boot-once backend:
  *  1. Settings > Organization > Embeds (`/settings/embeds`): the three host
- *     surfaces and the widgets each contributes. The default widgets come from
- *     the owning domain plugins (health checks, problems, incidents, ...).
+ *     surfaces and the widgets each contributes.
  *  2. Settings > Organization > Backstage links (`/settings/backstage-links`):
- *     the link review. A component-to-system link is seeded straight into the
- *     plugin table (a real annotation link is reported by the Backstage service
- *     caller, which no browser session is), then the claim, suggestion and
- *     ignored tabs are asserted, and a claim is rejected then restored.
+ *     the link review.
+ *
+ * The component-to-system links are NO LONGER seeded with SQL: the test stands
+ * up a tiny Backstage catalog, points a real `backstage` GitOps provider at it
+ * and triggers a sync, so the Checkstack reporter (the annotation-link reporter
+ * on the post-sync hook) reads the catalog and stores the links through the
+ * same path `backstage.reportEntityLink` uses. An entity annotated
+ * `checkstack.dev/import` is imported, so its link carries the `imported`
+ * provenance.
  *
  * Data is namespaced per run so the shared, parallel boot-once database never
  * collides.
@@ -27,52 +29,51 @@ import { setDarkAndSettle, setLight } from "./support/theme";
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
+const CATALOG_PORT = 18_733;
+const TARGET = `http://127.0.0.1:${CATALOG_PORT}/${NS}`;
+const PROVIDER_NAME = `Backstage links ${NS}`;
+
 const PAYMENTS_SYSTEM = `Payments ${NS}`;
 const SEARCH_SYSTEM = `Search ${NS}`;
+const LEDGER_SYSTEM = `Ledger ${NS}`;
 const CLAIM_REF = `component:default/payments-${NS}`;
 const SUGGEST_REF = `component:default/search-${NS}`;
-const IGNORED_REF = `component:default/legacy-${NS}`;
+const IMPORT_REF = `component:default/ledger-${NS}`;
 
 const NAV = 30_000;
+const REPORT = 90_000;
 
-/** The harness's e2e database URL: `DATABASE_URL` from the env or the repo `.env`. */
-function e2eDatabaseUrl(): string {
-  const base = process.env.DATABASE_URL ?? readEnvDatabaseUrl();
-  if (!base) {
-    throw new Error(
-      "No DATABASE_URL: run the e2e harness or keep DATABASE_URL in the repo .env.",
-    );
-  }
-  const url = new URL(base);
-  url.pathname = `/${process.env.CHECKSTACK_E2E_DB_NAME ?? "checkstack_e2e"}`;
-  return url.toString();
+interface CatalogItem {
+  apiVersion: string;
+  kind: string;
+  metadata: {
+    name: string;
+    namespace: string;
+    title?: string;
+    annotations?: Record<string, string>;
+  };
+  spec?: { members: string[] };
 }
 
-function readEnvDatabaseUrl(): string | undefined {
-  let dir = process.cwd();
-  for (let depth = 0; depth < 6; depth += 1) {
-    const candidate = path.join(dir, ".env");
-    if (existsSync(candidate)) {
-      const text = readFileSync(candidate, "utf8");
-      for (const raw of text.split("\n")) {
-        const line = raw.trim();
-        const withoutExport = line.startsWith("export ")
-          ? line.slice(7).trim()
-          : line;
-        if (!withoutExport.startsWith("DATABASE_URL=")) continue;
-        return withoutExport
-          .slice("DATABASE_URL=".length)
-          .trim()
-          .replaceAll(/^["']|["']$/g, "");
-      }
-      return undefined;
+let catalog: { items: CatalogItem[] } = { items: [] };
+let catalogServer: Server;
+
+test.beforeAll(async () => {
+  catalogServer = createServer((req, res) => {
+    if (req.url?.includes("/api/catalog/entities")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(catalog));
+      return;
     }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return undefined;
-}
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise<void>((resolve) => catalogServer.listen(CATALOG_PORT, "127.0.0.1", resolve));
+});
+
+test.afterAll(async () => {
+  await new Promise<void>((resolve) => catalogServer.close(() => resolve()));
+});
 
 /** Call an oRPC procedure and unwrap its `{ json }` envelope. */
 async function orpc<T = Record<string, unknown>>({
@@ -90,35 +91,20 @@ async function orpc<T = Record<string, unknown>>({
     data: { json: input ?? {} },
   });
   const text = await res.text();
-  expect(
-    res.ok(),
-    `${plugin}.${proc} failed: HTTP ${res.status()} ${text}`,
-  ).toBeTruthy();
+  expect(res.ok(), `${plugin}.${proc} failed: HTTP ${res.status()} ${text}`).toBeTruthy();
   const body = text ? (JSON.parse(text) as { json?: unknown }) : {};
   return (body.json ?? body) as T;
 }
 
 /** Capture a screenshot when SHOTS_DIR is set (CI needs no shots dir). */
-async function shot({
-  page,
-  name,
-}: {
-  page: Page;
-  name: string;
-}): Promise<void> {
+async function shot({ page, name }: { page: Page; name: string }): Promise<void> {
   const dir = process.env.SHOTS_DIR;
   if (!dir) return;
   await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
 /** Create a catalog system as the admin session and return its id. */
-async function createSystem({
-  page,
-  name,
-}: {
-  page: Page;
-  name: string;
-}): Promise<string> {
+async function createSystem({ page, name }: { page: Page; name: string }): Promise<string> {
   const system = await orpc<{ id: string }>({
     page,
     plugin: "catalog",
@@ -128,80 +114,162 @@ async function createSystem({
   return system.id;
 }
 
-/** Seed the component-to-system links straight into the plugin table. */
-async function seedLinks({
+/** Create the Backstage import provider pointing at the fake catalog. */
+async function createProvider({ page }: { page: Page }): Promise<string> {
+  const provider = await orpc<{ id: string }>({
+    page,
+    plugin: "gitops",
+    proc: "createProvider",
+    input: {
+      type: "backstage",
+      config: {
+        target: TARGET,
+        displayName: PROVIDER_NAME,
+        pathPattern: "catalog",
+        syncInterval: 300,
+        deletionPolicy: "orphan",
+        namespaces: ["default"],
+        kinds: ["component"],
+      },
+    },
+  });
+  return provider.id;
+}
+
+/** The system id of a created system, by its display name (polled). */
+async function systemIdByName({ page, name }: { page: Page; name: string }): Promise<string> {
+  let found: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const { systems } = await orpc<{ systems: Array<{ id: string; name: string }> }>({
+          page,
+          plugin: "catalog",
+          proc: "listSystems",
+          input: {},
+        });
+        found = systems.find((system) => system.name === name)?.id;
+        return found ?? null;
+      },
+      { timeout: REPORT },
+    )
+    .not.toBeNull();
+  return found!;
+}
+
+/** Poll the link review entry until the reporter stored the link. */
+async function linkEntry({
+  page,
+  entityRef,
   systemId,
 }: {
+  page: Page;
+  entityRef: string;
   systemId: string;
-}): Promise<void> {
-  const client = new Client({ connectionString: e2eDatabaseUrl() });
-  await client.connect();
-  try {
-    await client.query(
-      `INSERT INTO plugin_backstage.backstage_entity_links
-         (entity_ref, system_id, location, provenance, ignored, ignored_by, ignored_at, reported_at)
-       VALUES
-         ($1, $2, 'url:https://github.com/acme/payments/catalog-info.yaml', 'annotation', false, NULL, NULL, now()),
-         ($3, $2, 'url:https://github.com/acme/search/catalog-info.yaml', 'annotation', false, NULL, NULL, now()),
-         ($4, $2, 'url:https://github.com/acme/legacy/catalog-info.yaml', 'annotation', true, 'e2e', now(), now())
-       ON CONFLICT (entity_ref, system_id) DO NOTHING`,
-      [CLAIM_REF, systemId, SUGGEST_REF, IGNORED_REF],
-    );
-  } finally {
-    await client.end();
-  }
+}): Promise<{ provenance: string; location: string }> {
+  let entry: { provenance: string; location: string } | null = null;
+  await expect
+    .poll(
+      async () => {
+        entry = await orpc<{ provenance: string; location: string } | null>({
+          page,
+          plugin: "backstage",
+          proc: "getLinkReviewEntry",
+          input: { entityRef, systemId },
+        });
+        return entry?.provenance ?? null;
+      },
+      { timeout: REPORT },
+    )
+    .not.toBeNull();
+  return entry!;
 }
 
 test.describe("embed and backstage settings", () => {
-  test("the Embeds page shows every host surface and its widgets", async ({
-    page,
-  }) => {
+  test("the Embeds page shows every host surface and its widgets", async ({ page }) => {
     await page.goto("/settings/embeds", { timeout: NAV });
-    await expect(
-      page.getByRole("heading", { name: "Embeds", level: 1 }),
-    ).toBeVisible({ timeout: NAV });
-
-    // The three surfaces render as form groups with a "Show widgets" switch,
-    // and each carries a multi-select of the widgets to hide.
-    const body = page.getByRole("main");
-    await expect(body.getByRole("region", { name: "Surfaces" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Embeds", level: 1 })).toBeVisible({
       timeout: NAV,
     });
+
+    const body = page.getByRole("main");
+    await expect(body.getByRole("region", { name: "Surfaces" })).toBeVisible({ timeout: NAV });
     for (const surface of ["Entity section", "Entity card", "Home"]) {
       await expect(body.getByText(surface, { exact: true })).toBeVisible();
     }
     await expect(body.getByRole("switch", { name: "Show widgets" })).toHaveCount(3);
-    await expect(
-      body.getByRole("combobox", { name: "Widgets to hide" }),
-    ).toHaveCount(3);
+    await expect(body.getByRole("combobox", { name: "Widgets to hide" })).toHaveCount(3);
 
     await shot({ page, name: "bs-embeds-settings" });
   });
 
-  test("the Backstage links page reviews claims, suggestions and ignored links", async ({
+  test("the Backstage links page reviews claims, suggestions and imported links", async ({
     page,
   }) => {
-    const systemId = await createSystem({ page, name: PAYMENTS_SYSTEM });
+    const paymentsSystemId = await createSystem({ page, name: PAYMENTS_SYSTEM });
     await createSystem({ page, name: SEARCH_SYSTEM });
-    await seedLinks({ systemId });
+    catalog = {
+      items: [
+        {
+          apiVersion: "backstage.io/v1alpha1",
+          kind: "Component",
+          metadata: {
+            name: `payments-${NS}`,
+            namespace: "default",
+            annotations: {
+              "checkstack.dev/system-id": paymentsSystemId,
+              "backstage.io/managed-by-location":
+                "url:https://github.com/acme/payments/catalog-info.yaml",
+            },
+          },
+        },
+        {
+          apiVersion: "backstage.io/v1alpha1",
+          kind: "Component",
+          metadata: { name: `search-${NS}`, namespace: "default" },
+        },
+        {
+          apiVersion: "backstage.io/v1alpha1",
+          kind: "Component",
+          metadata: {
+            name: `ledger-${NS}`,
+            namespace: "default",
+            title: LEDGER_SYSTEM,
+            annotations: { "checkstack.dev/import": "true" },
+          },
+        },
+      ],
+    };
+    const providerId = await createProvider({ page });
+    await orpc({ page, plugin: "gitops", proc: "triggerSync", input: { providerId } });
+
+    // The reporter read the catalog and stored the annotation link (real path).
+    const claim = await linkEntry({
+      page,
+      entityRef: CLAIM_REF,
+      systemId: paymentsSystemId,
+    });
+    expect(claim.provenance).toBe("annotation");
+    expect(claim.location).toBe("catalog-info.yaml in acme/payments");
+
+    // The import created a system and the reporter stored an `imported` link.
+    const ledgerSystemId = await systemIdByName({ page, name: LEDGER_SYSTEM });
+    const imported = await linkEntry({ page, entityRef: IMPORT_REF, systemId: ledgerSystemId });
+    expect(imported.provenance).toBe("imported");
 
     await page.goto("/settings/backstage-links", { timeout: NAV });
     await expect(
       page.getByRole("heading", { name: "Backstage links", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    // Claims: the annotation links the manager sees, scoped to their systems.
-    // Both seeded links point at the same system, so scope to the row.
+    // Claims: the annotation link the manager sees, scoped to their systems.
     const claimRow = page.getByRole("row", { name: new RegExp(CLAIM_REF) });
     await expect(claimRow).toBeVisible({ timeout: NAV });
-    await expect(
-      claimRow.getByText(PAYMENTS_SYSTEM, { exact: true }),
-    ).toBeVisible();
+    await expect(claimRow.getByText(PAYMENTS_SYSTEM, { exact: true })).toBeVisible();
     await expect(
       claimRow.getByText("catalog-info.yaml in acme/payments", { exact: true }),
     ).toBeVisible();
     await shot({ page, name: "bs-backstage-claims" });
-    // The same surface in dark theme.
     await setDarkAndSettle(page);
     await shot({ page, name: "bs-backstage-claims-dark" });
     await setLight(page);
@@ -210,58 +278,52 @@ test.describe("embed and backstage settings", () => {
     await page.getByRole("button", { name: "Suggested", exact: true }).click();
     const suggestionRow = page.getByRole("row", { name: new RegExp(SUGGEST_REF) });
     await expect(suggestionRow).toBeVisible({ timeout: NAV });
-    await expect(
-      suggestionRow.getByText(SEARCH_SYSTEM, { exact: true }),
-    ).toBeVisible();
-
-    // Rejected: the persisted, audited deny list.
-    await page.getByRole("button", { name: "Rejected", exact: true }).click();
-    const ignoredRow = page.getByRole("row", { name: new RegExp(IGNORED_REF) });
-    await expect(ignoredRow).toBeVisible({ timeout: NAV });
-    await expect(ignoredRow.getByText("e2e", { exact: true })).toBeVisible();
-    await shot({ page, name: "bs-backstage-rejected" });
-    await setDarkAndSettle(page);
-    await shot({ page, name: "bs-backstage-rejected-dark" });
-    await setLight(page);
+    await expect(suggestionRow.getByText(SEARCH_SYSTEM, { exact: true })).toBeVisible();
   });
 
   test("rejecting a claim moves it to the ignored list, and restoring returns it", async ({
     page,
   }) => {
     const systemId = await createSystem({ page, name: `Reject ${NS}` });
-    const claimRef = `component:default/reject-${NS}`;
-    const client = new Client({ connectionString: e2eDatabaseUrl() });
-    await client.connect();
-    try {
-      await client.query(
-        `INSERT INTO plugin_backstage.backstage_entity_links
-           (entity_ref, system_id, location, provenance, ignored, reported_at)
-         VALUES ($1, $2, 'url:https://github.com/acme/reject/catalog-info.yaml', 'annotation', false, now())`,
-        [claimRef, systemId],
-      );
-    } finally {
-      await client.end();
-    }
+    const rejectRef = `component:default/reject-${NS}`;
+    catalog = {
+      items: [
+        {
+          apiVersion: "backstage.io/v1alpha1",
+          kind: "Component",
+          metadata: {
+            name: `reject-${NS}`,
+            namespace: "default",
+            annotations: {
+              "checkstack.dev/system-id": systemId,
+              "backstage.io/managed-by-location":
+                "url:https://github.com/acme/reject/catalog-info.yaml",
+            },
+          },
+        },
+      ],
+    };
+    const providerId = await createProvider({ page });
+    await orpc({ page, plugin: "gitops", proc: "triggerSync", input: { providerId } });
+    await linkEntry({ page, entityRef: rejectRef, systemId });
 
     await page.goto("/settings/backstage-links", { timeout: NAV });
-    const row = page.getByRole("row", { name: new RegExp(claimRef) });
+    const row = page.getByRole("row", { name: new RegExp(rejectRef) });
     await expect(row).toBeVisible({ timeout: NAV });
     await row.getByRole("button", { name: "Reject link", exact: true }).click();
 
     // Gone from claims.
-    await expect(page.getByText(claimRef, { exact: true })).toHaveCount(0, {
-      timeout: NAV,
-    });
+    await expect(page.getByText(rejectRef, { exact: true })).toHaveCount(0, { timeout: NAV });
 
     // Present on the rejected tab, with the audit line, and restorable.
     await page.getByRole("button", { name: "Rejected", exact: true }).click();
-    const ignoredRow = page.getByRole("row", { name: new RegExp(claimRef) });
+    const ignoredRow = page.getByRole("row", { name: new RegExp(rejectRef) });
     await expect(ignoredRow).toBeVisible({ timeout: NAV });
     await ignoredRow.getByRole("button", { name: "Restore", exact: true }).click();
 
     await page.getByRole("button", { name: "Claimed by annotation", exact: true }).click();
-    await expect(
-      page.getByRole("row", { name: new RegExp(claimRef) }),
-    ).toBeVisible({ timeout: NAV });
+    await expect(page.getByRole("row", { name: new RegExp(rejectRef) })).toBeVisible({
+      timeout: NAV,
+    });
   });
 });

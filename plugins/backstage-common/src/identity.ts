@@ -269,16 +269,3 @@ export const identityMappingConfirmResultSchema = z.object({
   skipped: z.number().int(),
 });
 export type IdentityMappingConfirmResult = z.infer<typeof identityMappingConfirmResultSchema>;
-
-/** One identity audit-log entry. */
-export const backstageIdentityAuditEntrySchema = z.object({
-  at: z.iso.datetime(),
-  /** The actor: a person id, or `service:backstage` for an OAuth connect. */
-  actor: z.string().min(1).max(256),
-  action: z.enum(["oauth-connect", "same-idp-vouch", "directory-confirm", "disconnect"]),
-  method: backstageIdentityLinkMethodSchema.optional(),
-  userRef: backstageEntityRefSchema.optional(),
-  userId: z.string().min(1).max(128).optional(),
-  detail: z.string().max(2000).optional(),
-});
-export type BackstageIdentityAuditEntry = z.infer<typeof backstageIdentityAuditEntrySchema>;

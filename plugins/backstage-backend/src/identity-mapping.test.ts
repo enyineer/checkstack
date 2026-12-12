@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
-import { previewIdentityMapping, type IdentityMappingAuthPort, type IdentityMappingCatalogPort } from "./identity-mapping";
+import { planDirectoryMatches } from "@checkstack/backstage-common";
+
+import {
+  filterMatchesAgainstPlan,
+  previewIdentityMapping,
+  type IdentityMappingAuthPort,
+  type IdentityMappingCatalogPort,
+} from "./identity-mapping";
 
 function catalog(entries: Array<{ userRef: string; key: string }>): IdentityMappingCatalogPort {
   return {
@@ -69,5 +76,31 @@ describe("identity mapping dry run", () => {
     expect(preview.counts).toEqual({ matched: 0, noAccount: 0, ambiguous: 1 });
     expect(preview.matched).toEqual([]);
     expect(preview.ambiguous[0]?.key).toBe("uid=bob,ou=people,dc=acme");
+  });
+});
+
+describe("filterMatchesAgainstPlan", () => {
+  it("drops a client-supplied match the matcher would call ambiguous", () => {
+    const plan = planDirectoryMatches({
+      checkstack: [{ userId: "u1", key: "bob" }],
+      backstage: [
+        { userRef: "user:default/a", key: "bob" },
+        { userRef: "user:default/b", key: "bob" },
+      ],
+    });
+    const matches = [
+      { userRef: "user:default/a", userId: "u1", key: "bob" },
+      { userRef: "user:default/b", userId: "u1", key: "bob" },
+    ];
+    expect(filterMatchesAgainstPlan({ matches, plan })).toEqual([]);
+  });
+
+  it("keeps a match the plan confirms 1:1", () => {
+    const plan = planDirectoryMatches({
+      checkstack: [{ userId: "u1", key: "alice" }],
+      backstage: [{ userRef: "user:default/alice", key: "alice" }],
+    });
+    const matches = [{ userRef: "user:default/alice", userId: "u1", key: "alice" }];
+    expect(filterMatchesAgainstPlan({ matches, plan })).toEqual(matches);
   });
 });

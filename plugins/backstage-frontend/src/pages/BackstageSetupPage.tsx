@@ -646,6 +646,8 @@ function IdentitySection({
               const result = await confirmMatches.mutateAsync({
                 providerId,
                 method: preview.method,
+                backstageKey,
+                checkstackProvider,
                 matches,
               });
               setStatus({

@@ -172,6 +172,16 @@
     "confirmIdentityMapping": {
       "input": {
         "properties": {
+          "backstageKey": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "checkstackProvider": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
           "matches": {
             "items": {
               "properties": {

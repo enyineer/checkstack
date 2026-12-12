@@ -51,6 +51,30 @@ export interface TeamSyncApplyResult {
   unresolvedMembers: UnresolvedTeamMember[];
 }
 
+/**
+ * The details of one `team-sync-applied` identity-audit entry. Shared by the
+ * manual apply (the acting admin) and the automatic post-sync hook (the
+ * `service:backstage` actor), so both paths audit identically.
+ */
+export function teamSyncAuditDetails({
+  providerId,
+  result,
+}: {
+  providerId: string;
+  result: TeamSyncApplyResult;
+}): Record<string, unknown> {
+  return {
+    providerId,
+    created: result.created,
+    updated: result.updated,
+    added: result.added,
+    removed: result.removed,
+    orphanTeamIds: result.orphanTeamIds,
+    unresolvedMembers: result.unresolvedMembers,
+    detail: `Applied the Backstage team sync for provider ${providerId}: ${result.created} created, ${result.updated} updated, +${result.added}/-${result.removed} members.`,
+  };
+}
+
 /** The Checkstack teams the import manages, as the plan reads them. */
 export async function loadCheckstackTeams({
   store,

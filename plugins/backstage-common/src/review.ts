@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isAllowedWidgetLink } from "@checkstack/embed-common";
+
 import { backstageLinkProvenanceSchema } from "./link";
 import { backstageEntityRefSchema, checkstackSystemIdSchema } from "./entity-ref";
 
@@ -19,7 +21,13 @@ export const entityLinkClaimSchema = z.object({
   /** The readable source of the link, e.g. "catalog-info.yaml in acme/payments". */
   location: z.string().min(1).max(2000),
   /** A browsable URL for the source, when the location is a URL. */
-  sourceUrl: z.string().max(2000).optional(),
+  sourceUrl: z
+    .string()
+    .max(2000)
+    .refine((url) => isAllowedWidgetLink({ url }), {
+      message: "A link source URL must use an http(s) or mailto scheme.",
+    })
+    .optional(),
   ignored: z.boolean(),
   ignoredBy: z.string().min(1).max(256).optional(),
   ignoredAt: z.iso.datetime().optional(),

@@ -1727,7 +1727,11 @@ export const authContract = {
     operationType: "query",
     userType: "service",
     access: [],
-    serviceScope: ["notification"],
+    // `notification` resolves channel recipients; `backstage` reads the
+    // Checkstack side of the directory/same-IdP identity mapping (plan v2,
+    // decision 10). Both are pinned by a test (`auth-service-scope.test.ts`),
+    // because a mocked RPC client bypasses this allowlist.
+    serviceScope: ["notification", "backstage"],
   })
     .input(
       z.object({

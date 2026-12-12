@@ -4,6 +4,7 @@ import {
   BackstageApi,
   BACKSTAGE_REJECTED_TAB_LABEL,
   BACKSTAGE_REJECT_LINK_LABEL,
+  isAllowedLinkSourceUrl,
   suggestionReasonLabel,
   type EntityLinkClaim,
   type SuggestedEntityLink,
@@ -144,7 +145,7 @@ function ReviewBody({
               <TableCell className="font-mono text-xs">{claim.entityRef}</TableCell>
               <TableCell>{claim.systemName}</TableCell>
               <TableCell className="text-muted-foreground">
-                {claim.sourceUrl ? (
+                {claim.sourceUrl && isAllowedLinkSourceUrl({ url: claim.sourceUrl }) ? (
                   <a
                     href={claim.sourceUrl}
                     target="_blank"

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { BackstageGroupEntity } from "@checkstack/backstage-common";
 
-import { applyTeamSync, previewTeamSync, type TeamSyncAuthPort, type TeamSyncCatalogPort } from "./team-sync";
+import { applyTeamSync, previewTeamSync, teamSyncAuditDetails, type TeamSyncAuthPort, type TeamSyncCatalogPort } from "./team-sync";
 import type { BackstageTeamSyncStore, ManagedTeam } from "./team-sync-store";
 
 function fakeStore(seed: { managed?: ManagedTeam[]; added?: Record<string, string[]> } = {}) {
@@ -162,5 +162,30 @@ describe("team sync service", () => {
       options: { createTeamPerGroup: true },
     });
     expect(plan.orphanTeamIds).toEqual(["t1"]);
+  });
+});
+
+describe("teamSyncAuditDetails", () => {
+  it("names the provider and every count, for the manual and automatic paths", () => {
+    const details = teamSyncAuditDetails({
+      providerId: "prov-1",
+      result: {
+        created: 1,
+        updated: 2,
+        added: 3,
+        removed: 4,
+        orphanTeamIds: ["t9"],
+        unresolvedMembers: [{ teamName: "Payments", userRef: "user:default/jane" }],
+      },
+    });
+    expect(details).toMatchObject({
+      providerId: "prov-1",
+      created: 1,
+      updated: 2,
+      added: 3,
+      removed: 4,
+      orphanTeamIds: ["t9"],
+    });
+    expect(String(details.detail)).toContain("prov-1");
   });
 });

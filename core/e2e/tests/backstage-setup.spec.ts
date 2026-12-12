@@ -1,7 +1,11 @@
 import { createServer, type Server } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { Client } from "pg";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { setDarkAndSettle, setLight } from "./support/theme";
+import { ADMIN_USER } from "./support/auth";
 
 /**
  * Browser verification for the Backstage setup page: the import preview, the
@@ -21,7 +25,19 @@ const CATALOG_PORT = 18_712;
 const TARGET = `http://127.0.0.1:${CATALOG_PORT}/${NS}`;
 const PROVIDER_NAME = `Backstage smoke ${NS}`;
 
-const CATALOG = {
+const CATALOG: {
+  items: Array<{
+    apiVersion: string;
+    kind: string;
+    metadata: {
+      name: string;
+      namespace: string;
+      title?: string;
+      annotations?: Record<string, string>;
+    };
+    spec?: { members: string[] };
+  }>;
+} = {
   items: [
     {
       apiVersion: "backstage.io/v1alpha1",
@@ -193,6 +209,65 @@ async function chooseProvider(page: Page): Promise<void> {
     .click();
 }
 
+/** The harness's e2e database URL: `DATABASE_URL` from the env or the repo `.env`. */
+function e2eDatabaseUrl(): string {
+  const base = process.env.DATABASE_URL ?? readEnvDatabaseUrl();
+  if (!base) {
+    throw new Error("No DATABASE_URL: run the e2e harness or keep DATABASE_URL in the repo .env.");
+  }
+  const url = new URL(base);
+  url.pathname = `/${process.env.CHECKSTACK_E2E_DB_NAME ?? "checkstack_e2e"}`;
+  return url.toString();
+}
+
+function readEnvDatabaseUrl(): string | undefined {
+  let dir = process.cwd();
+  for (let depth = 0; depth < 6; depth += 1) {
+    const candidate = path.join(dir, ".env");
+    if (existsSync(candidate)) {
+      const text = readFileSync(candidate, "utf8");
+      for (const raw of text.split("\n")) {
+        const line = raw.trim();
+        const withoutExport = line.startsWith("export ") ? line.slice(7).trim() : line;
+        if (!withoutExport.startsWith("DATABASE_URL=")) continue;
+        return withoutExport.slice("DATABASE_URL=".length).trim().replaceAll(/^["']|["']$/g, "");
+      }
+      return undefined;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return undefined;
+}
+
+/**
+ * The admin's Checkstack sign-in account id for the `credential` provider. The
+ * identity mapping matches a Backstage user's directory key to this account id;
+ * reading it here lets the regression prove the Checkstack side is really
+ * consulted (B1) without seeding anything.
+ */
+async function credentialAccountId(): Promise<string> {
+  const client = new Client({ connectionString: e2eDatabaseUrl() });
+  await client.connect();
+  try {
+    const res = await client.query<{ account_id: string }>(
+      `SELECT a.account_id FROM "account" a
+         JOIN "user" u ON u.id = a.user_id
+        WHERE u.email = $1 AND a.provider_id = 'credential'
+        LIMIT 1`,
+      [ADMIN_USER.email],
+    );
+    const accountId = res.rows[0]?.account_id;
+    if (accountId === undefined) {
+      throw new Error("No credential account for the admin user.");
+    }
+    return accountId;
+  } finally {
+    await client.end();
+  }
+}
+
 test.describe("backstage setup", () => {
   test("previews the import, syncs teams and dry-runs the identity mapping", async ({
     page,
@@ -309,6 +384,27 @@ test.describe("backstage setup", () => {
     await main.getByRole("button", { name: "Run dry run", exact: true }).click();
     await expect(main.getByText("0 match", { exact: true })).toBeVisible({ timeout: NAV });
 
+    // Regression (B1): the Checkstack side of the mapping is really consulted.
+    // Before the fix the `backstage` service was refused by `listUserIdentityFacts`
+    // and the refusal was swallowed as "no accounts", so a real account could
+    // never match. Point the catalog user's directory key at the admin's REAL
+    // Checkstack credential account and expect one match.
+    const accountId = await credentialAccountId();
+    CATALOG.items[3]!.metadata.annotations!["backstage.io/ldap-dn"] = accountId;
+    const direct = await orpc<{ counts: { matched: number; noAccount: number } }>({
+      page,
+      plugin: "backstage",
+      proc: "previewIdentityMapping",
+      input: {
+        providerId: created.id,
+        method: "directory",
+        backstageKey: "backstage.io/ldap-dn",
+        checkstackProvider: "credential",
+      },
+    });
+    expect(direct.counts.matched).toBe(1);
+    expect(direct.counts.noAccount).toBe(0);
+
     // A real sync names the created systems by their DISPLAY name (the entity
     // title), never the folded provenance key.
     await orpc({ page, plugin: "gitops", proc: "triggerSync", input: { providerId: created.id } });
@@ -324,5 +420,25 @@ test.describe("backstage setup", () => {
     await expect.poll(systemNames, { timeout: 60_000 }).toContain("Payments API");
     const names = await systemNames();
     expect(names.some((name) => name.startsWith("backstage-backstage-"))).toBe(false);
+
+    // Regression (M2): the AUTOMATIC team sync the post-sync hook runs is
+    // audited with the system actor, exactly like the manual apply, so a
+    // catalog sync never changes membership without an audit trail.
+    await expect
+      .poll(
+        async () => {
+          const audit = await orpc<{ events: Array<{ action: string; actorId: string }> }>({
+            page,
+            plugin: "auth",
+            proc: "getIdentityAuditLog",
+            input: { limit: 50 },
+          });
+          return audit.events.some(
+            (event) => event.action === "team-sync-applied" && event.actorId === "service:backstage",
+          );
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true);
   });
 });

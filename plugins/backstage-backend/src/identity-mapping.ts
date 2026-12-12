@@ -1,6 +1,7 @@
 import {
   planDirectoryMatches,
   type BackstageIdentityMatchMethod,
+  type DirectoryMatch,
   type IdentityMappingPreview,
 } from "@checkstack/backstage-common";
 
@@ -79,4 +80,20 @@ export async function previewIdentityMapping({
     unmatchedBackstage: plan.unmatchedBackstage,
     summary: identityMappingSummary(counts),
   };
+}
+
+/**
+ * Keep only the client-supplied matches the plan would ALSO call a 1:1 match.
+ * Enforces "ambiguous never links" at write time: a match whose (userRef,
+ * userId) pair the matcher would call ambiguous is dropped, never vouched.
+ */
+export function filterMatchesAgainstPlan({
+  matches,
+  plan,
+}: {
+  matches: readonly DirectoryMatch[];
+  plan: { matched: readonly DirectoryMatch[] };
+}): DirectoryMatch[] {
+  const allowed = new Set(plan.matched.map((match) => `${match.userRef}\u0000${match.userId}`));
+  return matches.filter((match) => allowed.has(`${match.userRef}\u0000${match.userId}`));
 }

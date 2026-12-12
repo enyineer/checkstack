@@ -9,6 +9,16 @@ import type { BackstageLinkRow } from "./service";
 export interface BackstageLinkStore {
   /** Insert or refresh a reported annotation link (never un-ignores it). */
   upsert(args: { entityRef: string; systemId: string; location: string }): Promise<void>;
+  /**
+   * Insert or refresh an IMPORT-created link (provenance `imported`). A row
+   * that already exists (an annotation claim, or an earlier import) only has
+   * its location + time refreshed; its provenance and ignore state are kept.
+   */
+  upsertImported(args: {
+    entityRef: string;
+    systemId: string;
+    location: string;
+  }): Promise<void>;
   listForEntities(entityRefs: readonly string[]): Promise<BackstageLinkRow[]>;
   listAll(): Promise<BackstageLinkRow[]>;
   get(args: {
@@ -47,11 +57,23 @@ export function createBackstageLinkStore({
     async upsert({ entityRef, systemId, location }) {
       await db
         .insert(schema.backstageEntityLinks)
-        .values({ entityRef, systemId, location })
+        .values({ entityRef, systemId, location, provenance: "annotation" })
         .onConflictDoUpdate({
           target: [schema.backstageEntityLinks.entityRef, schema.backstageEntityLinks.systemId],
-          // Refresh the location + time; never touch `ignored`, so a report
-          // cannot resurrect a rejected claim.
+          // Refresh the location + time; an annotation claim wins over an
+          // imported row. Never touch `ignored`, so a report cannot resurrect a
+          // rejected claim.
+          set: { location, reportedAt: new Date(), provenance: "annotation" },
+        });
+    },
+    async upsertImported({ entityRef, systemId, location }) {
+      await db
+        .insert(schema.backstageEntityLinks)
+        .values({ entityRef, systemId, location, provenance: "imported" })
+        .onConflictDoUpdate({
+          target: [schema.backstageEntityLinks.entityRef, schema.backstageEntityLinks.systemId],
+          // Refresh the location + time only: an existing annotation claim (or a
+          // previous import) keeps its provenance and ignore state.
           set: { location, reportedAt: new Date() },
         });
     },

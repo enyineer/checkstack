@@ -110,6 +110,20 @@ describe("buildEntityLinkResolution", () => {
       },
     ]);
   });
+
+  it("emits the imported provenance for an import-created link", () => {
+    const resolution = buildEntityLinkResolution({
+      entityRefs: [],
+      storedLinks: [row({ provenance: "imported" })],
+      systems: [{ id: "sys_1", name: "Payments API" }],
+    });
+    expect(resolution.links[0]).toMatchObject({
+      entityRef: "component:default/payments-api",
+      systemId: "sys_1",
+      provenance: "imported",
+      verified: true,
+    });
+  });
 });
 
 describe("toClaim", () => {

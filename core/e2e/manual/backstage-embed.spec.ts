@@ -249,11 +249,12 @@ test("the annotated entity renders live Checkstack data after Connect", async ({
   ).toBeVisible({ timeout: NAV });
 
   // The link header states the REAL link (not "not linked"), with its readable
-  // source.
+  // source. The link is stored by the annotation-link reporter reading the
+  // smoke app's catalog, so the source is the catalog file the entity came from.
   const linkBar = page.getByTestId("cs-link-bar");
   await expect(linkBar).toContainText("Linked to", { timeout: NAV });
   await expect(linkBar).not.toContainText("not linked");
-  await expect(linkBar).toContainText("catalog-info.yaml in acme/checkout");
+  await expect(linkBar).toContainText(".yaml");
 
   // Every default widget a domain contributes renders on the tab: health, the
   // health checks list, open problems, incidents, maintenance and the SLO budget.

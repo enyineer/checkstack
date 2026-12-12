@@ -6,6 +6,7 @@
       "BackstageLinkRow": "interface",
       "SystemRef": "interface",
       "buildEntityLinkResolution": "function",
+      "buildIdentityAuth": "function",
       "createBackstageLinkStore": "function",
       "default": "const",
       "suggestFor": "function"

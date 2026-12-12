@@ -7,6 +7,7 @@ import { authAccess } from "@checkstack/auth-common";
 import { z } from "zod";
 
 import { backstageEntityRefSchema, checkstackSystemIdSchema } from "./entity-ref";
+import { linkLocationSchema } from "./link-source";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   entityLinkClaimSchema,
@@ -46,7 +47,7 @@ export const backstageContract = {
       z.object({
         entityRef: backstageEntityRefSchema,
         systemId: checkstackSystemIdSchema,
-        location: z.string().min(1).max(2000),
+        location: linkLocationSchema,
       }),
     )
     .output(z.object({ stored: z.boolean() })),
@@ -159,7 +160,7 @@ export const backstageContract = {
       z.object({
         entityRef: backstageEntityRefSchema,
         systemId: checkstackSystemIdSchema,
-        location: z.string().min(1).max(2000),
+        location: linkLocationSchema,
       }),
     )
     .output(entityLinkClaimSchema),
@@ -223,6 +224,13 @@ export const backstageContract = {
    * and return what a sync would create, update and orphan, without writing
    * anything. Reads the provider's source as a service, so an admin does not
    * need the GitOps provider rule.
+   *
+   * This is a DELIBERATE, documented privilege widening: the Backstage setup
+   * page is already admin-gated (`authAccess.teams.manage`) and the preview is
+   * read-only (it never writes), so requiring `gitops.provider.read` as well
+   * would only couple the Backstage setup to the GitOps admin rule. A team
+   * admin can read the catalog a Backstage provider points at; they cannot
+   * change it. See the integration docs.
    */
   previewImport: proc({
     userType: "user",
@@ -373,6 +381,15 @@ export const backstageContract = {
          * provider"). Defaults to `directory`.
          */
         method: backstageIdentityMatchMethodSchema.default("directory"),
+        /**
+         * The Backstage user annotation key and the Checkstack sign-in provider
+         * the matches came from. When both are given, the handler RE-RUNS the
+         * plan and drops any match the matcher would call ambiguous, so
+         * "ambiguous never links" holds at write time and not only in the dry
+         * run. Optional for backward compatibility.
+         */
+        backstageKey: z.string().min(1).max(2000).optional(),
+        checkstackProvider: z.string().min(1).max(128).optional(),
         matches: z.array(directoryMatchSchema).min(1).max(1000),
       }),
     )

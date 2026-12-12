@@ -111,6 +111,7 @@ export function createEmbedRouter({
       for (const provider of providers) {
         const resolution = await provider.resolve({
           entityRefs: [input.entityRef],
+          surface: widget.surface,
           environment: input.environment,
           userClient,
           rpcClient: rpcClient,
@@ -147,6 +148,10 @@ export function createEmbedRouter({
     async ({ input, context }) => {
       // The contract scopes this as a `listFilter`; read the caller's scope so
       // the middleware resolves it before the provider runs (see `rlac.md`).
+      // The returned SYSTEMS are actually scoped by the provider's USER-scoped
+      // client (it reads the catalog AS the caller). This read only satisfies
+      // the middleware; a future provider that forgot the user client would not
+      // be caught here, so every provider MUST scope to the caller itself.
       readScopeOf({ context });
       const userClient = createUserScopedRpcClient({
         internalUrl,

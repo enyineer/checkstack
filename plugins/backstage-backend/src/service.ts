@@ -132,7 +132,7 @@ export function buildEntityLinkResolution({
       entityRef: row.entityRef,
       systemId: row.systemId,
       systemName: readable.get(row.systemId) ?? row.systemId,
-      provenance: "annotation",
+      provenance: row.provenance === "imported" ? "imported" : "annotation",
       verified: true,
       environment: "production",
       source: source.text,
@@ -174,7 +174,12 @@ export function toClaim({
     entityRef: row.entityRef,
     systemId: row.systemId,
     systemName,
-    provenance: row.provenance === "suggestion" ? "suggestion" : "annotation",
+    provenance:
+      row.provenance === "suggestion"
+        ? "suggestion"
+        : row.provenance === "imported"
+          ? "imported"
+          : "annotation",
     location: source.text,
     ...(source.href ? { sourceUrl: source.href } : {}),
     ignored: row.ignored,

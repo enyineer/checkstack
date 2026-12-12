@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 
-import { describeLinkSource } from "./link-source";
+import {
+  describeLinkSource,
+  isAllowedLinkLocation,
+  isAllowedLinkSourceUrl,
+  linkLocationSchema,
+} from "./link-source";
 
 describe("describeLinkSource", () => {
   it("names the file in its repository on GitHub, with the link", () => {
@@ -59,5 +64,33 @@ describe("describeLinkSource", () => {
     expect(describeLinkSource({ location: "github:acme/payments" })).toEqual({
       text: "github:acme/payments",
     });
+  });
+
+  it("never builds an href for a javascript: or data: location", () => {
+    expect(describeLinkSource({ location: "url:javascript:alert(1)" }).href).toBeUndefined();
+    expect(
+      describeLinkSource({ location: "url:data:text/html,<script>alert(1)</script>" }).href,
+    ).toBeUndefined();
+  });
+});
+
+describe("link location scheme allow-list", () => {
+  it("rejects a url: location with a non-http(s)/mailto scheme", () => {
+    expect(isAllowedLinkLocation({ location: "url:javascript:alert(1)" })).toBe(false);
+    expect(isAllowedLinkLocation({ location: "url:data:text/html,x" })).toBe(false);
+    expect(linkLocationSchema.safeParse("url:javascript:alert(1)").success).toBe(false);
+  });
+
+  it("accepts an http(s)/mailto url: location and a file:/pseudo one", () => {
+    expect(isAllowedLinkLocation({ location: "url:https://github.com/a/b/c.yaml" })).toBe(true);
+    expect(isAllowedLinkLocation({ location: "url:mailto:team@acme.dev" })).toBe(true);
+    expect(isAllowedLinkLocation({ location: "file:catalog/payments.yaml" })).toBe(true);
+    expect(isAllowedLinkLocation({ location: "review:accepted" })).toBe(true);
+    expect(linkLocationSchema.safeParse("url:https://github.com/a/b/c.yaml").success).toBe(true);
+  });
+
+  it("guards a rendered source URL with the same allow-list", () => {
+    expect(isAllowedLinkSourceUrl({ url: "javascript:alert(1)" })).toBe(false);
+    expect(isAllowedLinkSourceUrl({ url: "https://github.com/a/b/c.yaml" })).toBe(true);
   });
 });

@@ -99,11 +99,14 @@ per `CHECKSTACK_EMBED_THEME` and the screenshots land as `<name>-light.png` /
    `checkstack.tokenEncryptionSecret`; its backend `baseUrl` must be a LOOPBACK
    host (`http://localhost:17117`) because Checkstack's DCR accepts an `http`
    redirect URI only on loopback.
-2. Checkstack running and SEEDED, with MCP OAuth and dynamic client
-   registration enabled (`auth.setMcpOAuthSettings`), and a
-   `plugin_backstage.backstage_entity_links` row for the entity under test.
-   Checkstack needs a BUILT frontend (`bun run --filter @checkstack/frontend
-   build`): the consent page is served from it.
+2. Checkstack running and SEEDED, with MCP OAuth and dynamic client registration
+   enabled (`auth.setMcpOAuthSettings`), a catalog system for the entity under
+   test, and a `backstage` GitOps provider pointing at the smoke app's catalog.
+   The annotation-link reporter reads that catalog (as the provider's service
+   account) and stores the link for the entity under test; NO
+   `plugin_backstage.backstage_entity_links` row is seeded by hand. Checkstack
+   needs a BUILT frontend (`bun run --filter @checkstack/frontend build`): the
+   consent page is served from it.
 3. Checkstack's DCR rate limit is per IP; the smoke backend re-registers a client
    on every boot when its database is not persisted. Raise
    `dcrRateLimitMax` (or give the smoke backend a file-backed database) if you

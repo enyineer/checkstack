@@ -24,15 +24,21 @@ import { buildBackstageGuidance } from "./ai/guidance";
 import { createBackstageEntityLinkProvider } from "./entity-link-provider";
 import {
   createBackstageImportProviderType,
+  readBackstageAnnotatedEntities,
   readBackstageGroups,
   readBackstageUserKeys,
 } from "./import-provider";
 import { createBackstageRouter } from "./router";
+import {
+  reportProviderLinks,
+  type AnnotationReporterPort,
+} from "./reporter";
 import * as schema from "./schema";
-import { createBackstageLinkStore } from "./store";
+import { createBackstageLinkStore, type BackstageLinkStore } from "./store";
 import {
   applyTeamSync as applyTeamSyncService,
   previewTeamSync as previewTeamSyncService,
+  teamSyncAuditDetails,
   type TeamSyncAuthPort,
   type TeamSyncCatalogPort,
 } from "./team-sync";
@@ -149,24 +155,23 @@ function buildIdentityCatalog(gitops: GitOpsClient): IdentityMappingCatalogPort 
 }
 
 /** The Checkstack side of the identity mapping: account ids per provider. */
-function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort {
+export function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort {
   return {
     listAccountKeys: async (providerId) => {
       const entries: Array<{ userId: string; key: string }> = [];
       let afterId: string | undefined;
       for (;;) {
-        let page: Awaited<ReturnType<AuthClient["listUserIdentityFacts"]>>;
-        try {
-          page = await auth.listUserIdentityFacts({
-            providerId,
-            ...(afterId === undefined ? {} : { afterId }),
-            limit: 1000,
-          });
-        } catch {
-          // An unknown sign-in provider has no accounts to match: an empty side
-          // is the correct dry-run answer, not an error.
-          return entries;
-        }
+        // Never swallow a failure here: `listUserIdentityFacts` answers an
+        // UNKNOWN provider with users that simply have no account id (the
+        // empty side is the correct dry-run answer), but a refusal of the
+        // `backstage` service scope must surface loudly - swallowing it would
+        // silently match the Checkstack side against nothing. The scope is
+        // pinned by `auth-service-scope.test.ts`.
+        const page = await auth.listUserIdentityFacts({
+          providerId,
+          ...(afterId === undefined ? {} : { afterId }),
+          limit: 1000,
+        });
         for (const user of page.users) {
           if (user.accountId !== undefined) {
             entries.push({ userId: user.id, key: user.accountId });
@@ -177,6 +182,42 @@ function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort {
       }
       return entries;
     },
+  };
+}
+
+/**
+ * The annotation-link reporter the schedule and the post-sync hook share. The
+ * catalog is read as the import's service account (`getProviderRuntimeConfig`);
+ * the annotation links go through the same store path `reportEntityLink` uses,
+ * and the import-created systems' links carry the `imported` provenance.
+ */
+function buildAnnotationReporter({
+  gitops,
+  store,
+}: {
+  gitops: GitOpsClient;
+  store: BackstageLinkStore;
+}): AnnotationReporterPort {
+  return {
+    readAnnotatedEntities: async (providerId) => {
+      const runtime = await gitops.getProviderRuntimeConfig({ providerId });
+      return readBackstageAnnotatedEntities({
+        target: runtime.target,
+        ...(runtime.authToken === null ? {} : { authToken: runtime.authToken }),
+      });
+    },
+    upsertAnnotationLink: (link) => store.upsert(link),
+    readImportedLinks: async (providerId) => {
+      const { items } = await gitops.listProvenance({ providerId, limit: 500 });
+      return items
+        .filter((item) => item.kind === "System" && item.status !== "error")
+        .map((item) => ({
+          entityRef: item.filePath,
+          systemId: item.entityId,
+          location: item.sourceUrl === null ? "import:backstage" : `url:${item.sourceUrl}`,
+        }));
+    },
+    upsertImportedLink: (link) => store.upsertImported(link),
   };
 }
 
@@ -281,6 +322,31 @@ export default createBackendPlugin({
           aiGuidance.register(section);
         }
 
+        // The annotation-link reporter (plan v2, decision 1): read the catalog
+        // as the import's service account and store the annotation links, so a
+        // real deployment (no browser session) still resolves them. Runs on a
+        // schedule here and after every catalog sync (the post-sync hook).
+        const annotationReporter = buildAnnotationReporter({ gitops, store });
+        env.registerJob({
+          id: "report-links",
+          intervalSeconds: 300,
+          run: async ({ logger: jobLogger }) => {
+            const providers = await gitops.listProviders();
+            const backstageProviders = providers.filter(
+              (provider) => provider.type === "backstage",
+            );
+            for (const provider of backstageProviders) {
+              const report = await reportProviderLinks({
+                port: annotationReporter,
+                providerId: provider.id,
+              });
+              jobLogger.debug(
+                `Backstage link report: provider ${provider.id} annotation=${report.annotation} imported=${report.imported}`,
+              );
+            }
+          },
+        });
+
         logger.debug("✅ Backstage backend initialized.");
       },
       afterPluginsReady: async ({
@@ -291,16 +357,30 @@ export default createBackendPlugin({
       }) => {
         const db = database as SafeDatabase<typeof schema>;
         const teamStore = createBackstageTeamSyncStore({ db });
+        const linkStore = createBackstageLinkStore({ db });
+        const annotationReporter = buildAnnotationReporter({ gitops, store: linkStore });
         const teamAuth = buildTeamAuth(auth);
         const teamCatalog = buildTeamCatalog({ gitops, notification });
-        // The import sync worker's post-sync hook: keep the teams in step after
-        // a Backstage catalog sync (plan v2, decision 3). Runs once per provider
-        // across pods (work-queue mode).
+        // The import sync worker's post-sync hook: report the catalog's
+        // annotation links (and the import-created links) and keep the teams in
+        // step after a Backstage catalog sync (plan v2, decisions 1 and 3). Runs
+        // once per provider across pods (work-queue mode).
         onHook(
           gitopsHooks.providerSyncCompleted,
           async ({ providerId }) => {
             const runtime = await gitops.getProviderRuntimeConfig({ providerId });
             if (runtime.type !== "backstage") return;
+
+            // A catalog change re-reads the annotations and the import links, so
+            // a link appears (or refreshes) as soon as the catalog does.
+            const report = await reportProviderLinks({
+              port: annotationReporter,
+              providerId,
+            });
+            logger.debug(
+              `Backstage link report: provider ${providerId} annotation=${report.annotation} imported=${report.imported}`,
+            );
+
             const options = await teamSyncOptionsOf(gitops, providerId);
             if (!options.createTeamPerGroup) return;
             const plan = await previewTeamSyncService({
@@ -315,6 +395,14 @@ export default createBackendPlugin({
               store: teamStore,
               auth: teamAuth,
               providerId,
+            });
+            // Audit the AUTOMATIC apply exactly like the manual one, with the
+            // system actor: an ordinary catalog sync must never change team
+            // membership without an audit trail (plan v2, decision 3).
+            await auth.recordIdentityAuditEvent({
+              actorId: "service:backstage",
+              action: "team-sync-applied",
+              details: teamSyncAuditDetails({ providerId, result }),
             });
             logger.debug(
               `Backstage team sync: provider ${providerId} created=${result.created} updated=${result.updated} added=${result.added} removed=${result.removed}`,

@@ -18,11 +18,13 @@ import type { BackstageLinkStore } from "./store";
 import {
   applyTeamSync as applyTeamSyncService,
   previewTeamSync as previewTeamSyncService,
+  teamSyncAuditDetails,
   type TeamSyncAuthPort,
   type TeamSyncCatalogPort,
 } from "./team-sync";
 import type { BackstageTeamSyncStore } from "./team-sync-store";
 import {
+  filterMatchesAgainstPlan,
   previewIdentityMapping as previewIdentityMappingService,
   type IdentityMappingAuthPort,
   type IdentityMappingCatalogPort,
@@ -214,16 +216,7 @@ export function createBackstageRouter({
     await identity.recordAuditEvent({
       actorId,
       action: "team-sync-applied",
-      details: {
-        providerId: input.providerId,
-        created: result.created,
-        updated: result.updated,
-        added: result.added,
-        removed: result.removed,
-        orphanTeamIds: result.orphanTeamIds,
-        unresolvedMembers: result.unresolvedMembers,
-        detail: `Applied the Backstage team sync for provider ${input.providerId}: ${result.created} created, ${result.updated} updated, +${result.added}/-${result.removed} members.`,
-      },
+      details: teamSyncAuditDetails({ providerId: input.providerId, result }),
     });
     return result;
   });
@@ -249,9 +242,27 @@ export function createBackstageRouter({
           : (context.user?.id ?? "unknown");
       const matchedByPrefix =
         input.method === "same-idp" ? "backstage-same-idp" : "backstage-directory";
+
+      // Re-validate the client-supplied matches against the plan, so "ambiguous
+      // never links" holds at WRITE time and not only in the dry run: a key the
+      // matcher would call ambiguous (present more than once on either side) is
+      // dropped, never vouched.
+      let matches = input.matches;
+      if (input.backstageKey !== undefined && input.checkstackProvider !== undefined) {
+        const plan = await previewIdentityMappingService({
+          catalog: identity.catalog,
+          auth: identity.auth,
+          providerId: input.providerId,
+          method: input.method,
+          backstageKey: input.backstageKey,
+          checkstackProvider: input.checkstackProvider,
+        });
+        matches = filterMatchesAgainstPlan({ matches: input.matches, plan });
+      }
+
       let confirmed = 0;
       let skipped = 0;
-      for (const match of input.matches) {
+      for (const match of matches) {
         const result = await identity.vouch({
           userId: match.userId,
           userRef: match.userRef,
