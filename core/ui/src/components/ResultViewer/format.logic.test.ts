@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  displayNumber,
   base64ToBytes,
   formatBytes,
   hexPreview,
@@ -101,5 +102,15 @@ describe("truncationNotice", () => {
 describe("toLines", () => {
   it("splits CRLF and LF", () => {
     expect(toLines("a\r\nb\nc")).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("displayNumber", () => {
+  it("drops floating-point noise but keeps real digits", () => {
+    expect(displayNumber(407.3999999999995)).toBe("407.4");
+    expect(displayNumber(0.1 + 0.2)).toBe("0.3");
+    expect(displayNumber(74.07)).toBe("74.07");
+    expect(displayNumber(1234567)).toBe("1234567");
+    expect(displayNumber(0.000123456)).toBe("0.000123456");
   });
 });

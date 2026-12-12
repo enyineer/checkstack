@@ -26,7 +26,7 @@ import {
   suggestOperator,
   type ResultHighlight,
 } from "./highlights.logic";
-import { truncateInline } from "./format.logic";
+import { displayNumber, truncateInline } from "./format.logic";
 import type { ResultPick } from "./types";
 import { PickableValue } from "./PickPopover";
 
@@ -71,6 +71,7 @@ const TYPE_CLASS: Record<TreeRow["type"], string> = {
 function scalarText(value: unknown): string {
   if (typeof value === "string") return JSON.stringify(value);
   if (value === undefined) return "undefined";
+  if (typeof value === "number") return displayNumber(value);
   return JSON.stringify(value) ?? String(value);
 }
 

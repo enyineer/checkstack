@@ -159,3 +159,14 @@ export function truncationNotice({
 export function toLines(text: string): string[] {
   return text.replaceAll("\r\n", "\n").split("\n");
 }
+
+/**
+ * A number as the result viewer shows it: JSON-like (no grouping, so it reads
+ * like the raw payload), without binary floating-point noise. A computed
+ * percentile such as `407.3999999999995` shows as `407.4`; 12 significant
+ * digits keep every real digit a metric carries. Pure.
+ */
+export function displayNumber(value: number): string {
+  if (!Number.isFinite(value) || Number.isInteger(value)) return JSON.stringify(value) ?? String(value);
+  return String(Number(value.toPrecision(12)));
+}

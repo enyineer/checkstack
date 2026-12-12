@@ -112,10 +112,22 @@ const lazyComponentCache = new Map<
   { load: LazyLoader; component: ComponentType<ContributionProps> }
 >();
 
+// The same `load` function always yields the same component, whatever the id.
+// Two routes that render one page (a list and the list with a row selected)
+// pass one shared `load`, so moving between them keeps the page mounted - and
+// its pagination, date range and scroll - instead of remounting a fresh copy.
+const lazyComponentByLoad = new WeakMap<
+  LazyLoader,
+  ComponentType<ContributionProps>
+>();
+
 /**
  * Return a stable component that lazily loads `load` and renders it inside a
  * Suspense + error boundary. Safe to call on every render: memoised by `id`
- * while `load` is the same function, rebuilt when it changes.
+ * while `load` is the same function, rebuilt when it changes. Calls that pass
+ * the SAME `load` function (under any id) share one component, so React keeps
+ * the rendered page when navigation moves between their routes; the first
+ * call's fallbacks and error label apply.
  */
 export function getLazyContribution({
   id,
@@ -129,6 +141,11 @@ export function getLazyContribution({
   if (cached?.load === load) {
     return cached.component;
   }
+  const shared = lazyComponentByLoad.get(load);
+  if (shared) {
+    lazyComponentCache.set(id, { load, component: shared });
+    return shared;
+  }
 
   const Lazy = React.lazy(load);
   const Wrapped: ComponentType<ContributionProps> = (props) => (
@@ -141,5 +158,6 @@ export function getLazyContribution({
   Wrapped.displayName = `LazyContribution(${id})`;
 
   lazyComponentCache.set(id, { load, component: Wrapped });
+  lazyComponentByLoad.set(load, Wrapped);
   return Wrapped;
 }

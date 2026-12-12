@@ -86,6 +86,16 @@ export { sectionAnchor } from "./components/editor/editor-sections.logic";
 export { useHealthCheckData } from "./hooks";
 export { useStrategySchemas } from "./auto-charts/useStrategySchemas";
 
+/**
+ * One loader for the run history and the run history with a run selected: the
+ * shell shares a page between routes that pass the same `load`, so opening a
+ * run keeps the list's page, date range and scroll instead of remounting it.
+ */
+const loadHistoryDetailPage = () =>
+  import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
+    default: m.HealthCheckHistoryDetailPage,
+  }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   // `/healthcheck/config?tab=configure` -> Settings > Platform > Health checks.
@@ -162,20 +172,14 @@ export default createFrontendPlugin({
     },
     {
       route: healthcheckRoutes.routes.historyDetail,
-      load: () =>
-        import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
-          default: m.HealthCheckHistoryDetailPage,
-        })),
+      load: loadHistoryDetailPage,
       // Same manager gate as the history list; the per-configuration data
       // procs authorize the (configuration, system) pair server-side.
       gate: managerGate,
     },
     {
       route: healthcheckRoutes.routes.historyRun,
-      load: () =>
-        import("./pages/HealthCheckHistoryDetailPage").then((m) => ({
-          default: m.HealthCheckHistoryDetailPage,
-        })),
+      load: loadHistoryDetailPage,
       // Same manager gate as the detail route - a team manager can open a run.
       gate: managerGate,
     },

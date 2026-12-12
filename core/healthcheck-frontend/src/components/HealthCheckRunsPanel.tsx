@@ -1,5 +1,6 @@
 import React from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { z } from "zod";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { QueryErrorState, usePagination, usePaginationSync } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
@@ -22,6 +23,15 @@ import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
  * system), which is what the backend's handler-side scope of
  * `getDetailedHistory` authorizes.
  */
+const PAGE_PARAM = "page";
+const PageParamSchema = z.coerce.number().int().min(1);
+
+/** The 1-based page in `?page=`, or 1 when it is missing or not a page. */
+function pageFromParam(raw: string | null): number {
+  const parsed = PageParamSchema.safeParse(raw ?? undefined);
+  return parsed.success ? parsed.data : 1;
+}
+
 export const HealthCheckRunsPanel: React.FC<{
   /** Only the runs of this check (the check's own Runs page). */
   configurationId?: string;
@@ -29,7 +39,22 @@ export const HealthCheckRunsPanel: React.FC<{
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
   const navigate = useNavigate();
-  const pagination = usePagination({ defaultLimit: 25 });
+  // The page lives in the URL, so Back from an opened run returns to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlPage = pageFromParam(searchParams.get(PAGE_PARAM));
+  const pagination = usePagination({ defaultLimit: 25, defaultPage: urlPage });
+  React.useEffect(() => {
+    if (pagination.page === urlPage) return;
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (pagination.page === 1) next.delete(PAGE_PARAM);
+        else next.set(PAGE_PARAM, String(pagination.page));
+        return next;
+      },
+      { replace: true },
+    );
+  }, [pagination.page, urlPage, setSearchParams]);
   // Names for the run rows' environment chips, resolved from EVERY
   // environment in the instance so an unassigned-but-existing environment
   // still shows its name.

@@ -63,6 +63,16 @@ const loadSettingsPage = () =>
     default: m.AutomationSettingsPage,
   }));
 
+/**
+ * One loader for creating and editing an automation: the shell shares a page
+ * between routes that pass the same `load`, so saving a new automation moves
+ * to its edit URL without remounting the editor.
+ */
+const loadAutomationEditPage = () =>
+  import("./pages/AutomationEditPage").then((m) => ({
+    default: m.AutomationEditPage,
+  }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   tour: { contribution: automationTourContribution },
@@ -105,19 +115,13 @@ export default createFrontendPlugin({
     },
     {
       route: automationRoutes.routes.createBlank,
-      load: () =>
-        import("./pages/AutomationEditPage").then((m) => ({
-          default: m.AutomationEditPage,
-        })),
+      load: loadAutomationEditPage,
       // Team-scoped: a team with an automation creator grant may reach create.
       gate: { procedure: automationContract.createAutomation },
     },
     {
       route: automationRoutes.routes.edit,
-      load: () =>
-        import("./pages/AutomationEditPage").then((m) => ({
-          default: m.AutomationEditPage,
-        })),
+      load: loadAutomationEditPage,
       // Team-scoped: a team manager of an automation may reach its edit page
       // (the page + backend enforce the per-instance manage grant).
       gate: { procedure: automationContract.getAutomation },

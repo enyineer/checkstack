@@ -20,6 +20,17 @@ describe("getLazyContribution", () => {
     );
   });
 
+  it("shares one component across ids that pass the same loader, so moving between their routes keeps the page mounted", () => {
+    const load = loaderFor({ text: "shared page" });
+    const list = getLazyContribution({ id: "/runs", load });
+    const selected = getLazyContribution({ id: "/runs/:runId", load });
+    expect(selected).toBe(list);
+    // A different loader under another id is still its own component.
+    expect(
+      getLazyContribution({ id: "/other", load: loaderFor({ text: "x" }) }),
+    ).not.toBe(list);
+  });
+
   it("loads the new code when a reinstalled plugin registers a new loader under the same id", async () => {
     const First = getLazyContribution({
       id: "/widget",

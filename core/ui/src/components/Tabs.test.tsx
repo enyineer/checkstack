@@ -1,12 +1,31 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it, mock, jest } from "bun:test";
 import { act, fireEvent, render } from "@testing-library/react";
-import { scrollLeftToReveal, Tabs } from "./Tabs";
+import { scrollEdges, scrollLeftToReveal, Tabs, wheelToStripScroll } from "./Tabs";
 
 const items = [
   { id: "one", label: "One", icon: <svg data-testid="icon-one" /> },
   { id: "two", label: "Two" },
 ];
+
+describe("tab strip overflow", () => {
+  it("reports which ends hide tabs", () => {
+    expect(scrollEdges({ scrollLeft: 0, scrollWidth: 300, clientWidth: 300 })).toEqual({ start: false, end: false });
+    expect(scrollEdges({ scrollLeft: 0, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: false, end: true });
+    expect(scrollEdges({ scrollLeft: 150, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: true, end: true });
+    expect(scrollEdges({ scrollLeft: 300, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: true, end: false });
+  });
+
+  it("turns a vertical wheel into a sideways scroll only while the strip can move", () => {
+    const both = { start: true, end: true };
+    expect(wheelToStripScroll({ deltaX: 0, deltaY: 40, edges: both })).toBe(40);
+    expect(wheelToStripScroll({ deltaX: 0, deltaY: -40, edges: both })).toBe(-40);
+    // At the end the page scrolls instead.
+    expect(wheelToStripScroll({ deltaX: 0, deltaY: 40, edges: { start: true, end: false } })).toBeUndefined();
+    // A trackpad's sideways swipe is left to the browser.
+    expect(wheelToStripScroll({ deltaX: 30, deltaY: 5, edges: both })).toBeUndefined();
+  });
+});
 
 describe("Tabs", () => {
   it("changes the tab on click", () => {

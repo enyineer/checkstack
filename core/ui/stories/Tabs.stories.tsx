@@ -38,3 +38,28 @@ const InteractiveTabs = () => {
 export const Basic: Story = {
   render: () => <InteractiveTabs />,
 };
+
+const manyItems: TabItem[] = [
+  { id: "window", label: "Window metrics" },
+  { id: "post", label: "schwifty POST /api/trpc/[trpc] latency", count: { problems: 1 } },
+  { id: "get", label: "schwifty GET /api/trpc/[trpc] latency" },
+  { id: "put", label: "schwifty PUT /api/trpc/[trpc] latency" },
+  { id: "delete", label: "schwifty DELETE /api/trpc/[trpc] latency" },
+];
+
+const OverflowingTabs = () => {
+  const [active, setActive] = useState("post");
+  return (
+    <div className="w-[560px] rounded-lg border border-border bg-card p-3">
+      <Tabs items={manyItems} activeTab={active} onTabChange={setActive} />
+    </div>
+  );
+};
+
+/**
+ * More tabs than fit: chevrons appear at a hidden end, and the mouse wheel
+ * scrolls the strip sideways.
+ */
+export const Overflowing: Story = {
+  render: () => <OverflowingTabs />,
+};

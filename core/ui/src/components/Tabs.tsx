@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { CountPill } from "./status/CountPill";
@@ -68,6 +69,49 @@ export function scrollLeftToReveal({
   return scrollLeft;
 }
 
+/**
+ * Which ends of a horizontally scrolling strip have hidden content. A 1px
+ * tolerance absorbs sub-pixel layout rounding. Pure.
+ */
+export function scrollEdges({
+  scrollLeft,
+  scrollWidth,
+  clientWidth,
+}: {
+  scrollLeft: number;
+  scrollWidth: number;
+  clientWidth: number;
+}): { start: boolean; end: boolean } {
+  return {
+    start: scrollLeft > 1,
+    end: scrollLeft + clientWidth < scrollWidth - 1,
+  };
+}
+
+/**
+ * The horizontal scroll a mouse wheel turn should apply to the strip, or
+ * `undefined` to leave the event to the page: a trackpad's own sideways swipe
+ * already scrolls the strip, and a vertical turn only scrolls it while there
+ * is room in that direction (so the page scrolls once the strip hits its end).
+ * Pure.
+ */
+export function wheelToStripScroll({
+  deltaX,
+  deltaY,
+  edges,
+}: {
+  deltaX: number;
+  deltaY: number;
+  edges: { start: boolean; end: boolean };
+}): number | undefined {
+  if (Math.abs(deltaX) >= Math.abs(deltaY) || deltaY === 0) return undefined;
+  if (deltaY > 0 ? !edges.end : !edges.start) return undefined;
+  return deltaY;
+}
+
+/** How far one press of a strip chevron moves: most of the visible width. */
+const STRIP_PAGE_FRACTION = 0.8;
+
 export const Tabs: React.FC<TabsProps> = ({
   items,
   activeTab,
@@ -123,6 +167,60 @@ export const Tabs: React.FC<TabsProps> = ({
     });
   }, [activeTab]);
 
+  // Overflow: chevrons at a hidden end, and a vertical wheel scrolls the strip
+  // sideways (the scrollbar is hidden, so a mouse had no way to reach the
+  // tabs past the edge).
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const updateEdges = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const next = scrollEdges({
+      scrollLeft: list.scrollLeft,
+      scrollWidth: list.scrollWidth,
+      clientWidth: list.clientWidth,
+    });
+    setEdges((previous) =>
+      previous.start === next.start && previous.end === next.end ? previous : next,
+    );
+  }, []);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    updateEdges();
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateEdges);
+    observer?.observe(list);
+    // A non-passive listener: `preventDefault` keeps the page from also
+    // scrolling while the wheel moves the strip.
+    const onWheel = (event: WheelEvent) => {
+      const delta = wheelToStripScroll({
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        edges: scrollEdges({
+          scrollLeft: list.scrollLeft,
+          scrollWidth: list.scrollWidth,
+          clientWidth: list.clientWidth,
+        }),
+      });
+      if (delta === undefined) return;
+      event.preventDefault();
+      list.scrollLeft += delta;
+    };
+    list.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer?.disconnect();
+      list.removeEventListener("wheel", onWheel);
+    };
+  }, [updateEdges, items.length]);
+  const scrollStrip = (direction: -1 | 1) => {
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollBy({
+      left: direction * list.clientWidth * STRIP_PAGE_FRACTION,
+      behavior: isLowPower ? "auto" : "smooth",
+    });
+  };
+
   const selectTab = (tabId: string) => {
     if (!isLowPower) {
       setFlashId(tabId);
@@ -169,7 +267,7 @@ export const Tabs: React.FC<TabsProps> = ({
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={cn("relative flex min-w-0 items-stretch", className)}>
       {/* One horizontal strip at every width: it scrolls sideways on a
           narrow screen instead of stacking into a vertical list that pushes
           the page down (UX critic M14). The baseline is a separate 1px line
@@ -179,9 +277,13 @@ export const Tabs: React.FC<TabsProps> = ({
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border"
       />
+      {edges.start && (
+        <StripScrollButton direction={-1} onClick={() => scrollStrip(-1)} />
+      )}
       <div
         ref={listRef}
-        className="flex gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={updateEdges}
+        className="flex min-w-0 flex-1 gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label="Tabs"
       >
@@ -261,9 +363,38 @@ export const Tabs: React.FC<TabsProps> = ({
           );
         })}
       </div>
+      {edges.end && (
+        <StripScrollButton direction={1} onClick={() => scrollStrip(1)} />
+      )}
     </div>
   );
 };
+
+/**
+ * A chevron at a hidden end of the tab strip. Outside the tab list (it is not
+ * a tab) and out of the tab order: the arrow keys already move between tabs.
+ */
+const StripScrollButton: React.FC<{ direction: -1 | 1; onClick: () => void }> = ({
+  direction,
+  onClick,
+}) => (
+  <button
+    type="button"
+    tabIndex={-1}
+    onClick={onClick}
+    aria-label={direction < 0 ? "Scroll tabs left" : "Scroll tabs right"}
+    className={cn(
+      "relative z-10 flex shrink-0 items-center px-1 text-muted-foreground hover:text-foreground",
+      direction < 0 ? "border-r border-border" : "border-l border-border",
+    )}
+  >
+    {direction < 0 ? (
+      <ChevronLeft className="size-4" aria-hidden="true" />
+    ) : (
+      <ChevronRight className="size-4" aria-hidden="true" />
+    )}
+  </button>
+);
 
 export interface TabPanelProps {
   id: string;

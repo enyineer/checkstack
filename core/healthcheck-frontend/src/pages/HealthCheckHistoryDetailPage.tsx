@@ -52,7 +52,7 @@ import {
   cn,
   type DateRange,
 } from "@checkstack/ui";
-import { useParams, useNavigate } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { MousePointerClick } from "lucide-react";
 import { type HealthCheckRunDetailed } from "../components/HealthCheckRunsTable";
 import { RunHistoryList } from "../components/RunHistoryList";
@@ -263,26 +263,32 @@ const HealthCheckHistoryDetailPageContent = () => {
     }),
   });
 
+  // Opening or closing a run keeps the query string: the filters live there.
+  const { search } = useLocation();
   const selectRun = useCallback(
     (nextRunId: string) => {
-      navigate(
-        resolveRoute(healthcheckRoutes.routes.historyRun, {
+      navigate({
+        pathname: resolveRoute(healthcheckRoutes.routes.historyRun, {
           systemId: systemId ?? "",
           configId: configurationId ?? "",
           runId: nextRunId,
         }),
-      );
+        search,
+      });
     },
-    [navigate, systemId, configurationId],
+    [navigate, systemId, configurationId, search],
   );
 
   // Handler to dismiss the highlighted run
   const dismissHighlightedRun = () => {
     navigate(
-      resolveRoute(healthcheckRoutes.routes.historyDetail, {
-        systemId: systemId ?? "",
-        configId: configurationId ?? "",
-      }),
+      {
+        pathname: resolveRoute(healthcheckRoutes.routes.historyDetail, {
+          systemId: systemId ?? "",
+          configId: configurationId ?? "",
+        }),
+        search,
+      },
       { replace: true },
     );
   };
