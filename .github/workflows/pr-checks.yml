@@ -171,6 +171,12 @@ jobs:
         if: success() || failure()
         run: bun run generate:docs-index:check 2>&1 | tee -a "$OUT"
 
+      # The embed platform's widget layout JSON Schema is generated from
+      # core/embed-common and pinned by a sha256. Run `bun run generate:embed-schema`.
+      - name: Embed widget layout schema is up to date
+        if: success() || failure()
+        run: bun run generate:embed-schema:check 2>&1 | tee -a "$OUT"
+
       # The About page's platform release version is baked in from
       # core/release/package.json. Run `bun run generate:release-version`.
       - name: Generated release version is up to date

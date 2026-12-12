@@ -2,16 +2,23 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
   configValidationError,
+  decrypt,
   encrypt,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
 import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
 import { describeProviderTypes, type GitOpsProviderTypeRegistry } from "./provider-types";
+import {
+  publicProviderConfig,
+  resolveProviderConfig,
+  serializeProviderConfig,
+} from "./provider-config";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
@@ -19,6 +26,7 @@ import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
 import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
 import type { AccessRule } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   filterVisibleEntityIds,
   isProvenanceRowVisible,
@@ -44,6 +52,8 @@ export interface GitOpsRouterDeps {
   providerTypes: GitOpsProviderTypeRegistry;
   /** Central Secrets platform resolver (service-only). */
   secretResolver: SecretResolverService;
+  /** Logger handed to a provider type's preview run. */
+  logger: Logger;
   /** A provider was deleted (its "GitOps sync failing" problems go with it). */
   onProviderDeleted?: (args: { providerId: string }) => Promise<void>;
 }
@@ -54,6 +64,7 @@ export const createGitOpsRouter = ({
   kindRegistry,
   providerTypes,
   secretResolver,
+  logger,
   onProviderDeleted,
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
@@ -70,13 +81,23 @@ export const createGitOpsRouter = ({
   type ProviderMeta = {
     type: string;
     baseUrl: string | null;
+    target: string;
+    config: Record<string, unknown>;
   };
 
   const buildProviderLookup = async (): Promise<Map<string, ProviderMeta>> => {
     const providers = await db.select().from(schema.providers);
     const map = new Map<string, ProviderMeta>();
     for (const p of providers) {
-      map.set(p.id, { type: p.type, baseUrl: p.baseUrl });
+      const type = providerTypes.get(p.type);
+      map.set(p.id, {
+        type: p.type,
+        baseUrl: p.baseUrl,
+        target: p.target,
+        // The type-specific config with secret fields dropped: safe to pass to
+        // a deep-link builder. An uninstalled type contributes no config.
+        config: type ? publicProviderConfig({ type, config: p.config }) : {},
+      });
     }
     return map;
   };
@@ -89,6 +110,8 @@ export const createGitOpsRouter = ({
     const sourceUrl = provider
       ? (providerTypes.get(provider.type)?.sourceUrl?.({
           baseUrl: provider.baseUrl,
+          target: provider.target,
+          config: provider.config,
           repository: row.repository,
           filePath: row.filePath,
         }) ?? null)
@@ -203,19 +226,25 @@ export const createGitOpsRouter = ({
 
   const listProviders = os.listProviders.handler(async () => {
     const rows = await db.select().from(schema.providers);
-    return rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      target: r.target,
-      pathPattern: r.pathPattern,
-      baseUrl: r.baseUrl,
-      hasAuthToken: r.authToken !== null && r.authToken !== "",
-      syncInterval: r.syncInterval,
-      deletionPolicy: r.deletionPolicy,
-      lastSyncAt: r.lastSyncAt,
-      lastSyncError: r.lastSyncError,
-      createdAt: r.createdAt,
-    }));
+    return rows.map((r) => {
+      const type = providerTypes.get(r.type);
+      return {
+        id: r.id,
+        type: r.type,
+        target: r.target,
+        pathPattern: r.pathPattern,
+        baseUrl: r.baseUrl,
+        hasAuthToken: r.authToken !== null && r.authToken !== "",
+        syncInterval: r.syncInterval,
+        deletionPolicy: r.deletionPolicy,
+        config: type
+          ? publicProviderConfig({ type, config: r.config })
+          : {},
+        lastSyncAt: r.lastSyncAt,
+        lastSyncError: r.lastSyncError,
+        createdAt: r.createdAt,
+      };
+    });
   });
 
   /** Validate a config against its provider type's form (every issue at once). */
@@ -229,15 +258,24 @@ export const createGitOpsRouter = ({
           .join(", ")}.`,
       });
     }
-    const parsed = parseProviderConfig({ form: providerType.configForm, config });
+    const parsed = parseProviderConfig({
+      form: providerType.configForm,
+      config,
+      ...(providerType.secretFields === undefined
+        ? {}
+        : { secretFields: providerType.secretFields }),
+    });
     if (!parsed.ok) {
       throw configValidationError({ what: `${providerType.label} provider config`, issues: parsed.issues });
     }
-    return parsed;
+    return { providerType, ...parsed };
   };
 
   const createProvider = os.createProvider.handler(async ({ input }) => {
-    const { value, token } = parseConfig({ type: input.type, config: input.config });
+    const { providerType, value, token, extra, secrets } = parseConfig({
+      type: input.type,
+      config: input.config,
+    });
     const id = uuidv4();
     await db.insert(schema.providers).values({
       id,
@@ -248,6 +286,12 @@ export const createGitOpsRouter = ({
       authToken: token.action === "replace" ? encrypt(token.token) : null,
       syncInterval: value.syncInterval,
       deletionPolicy: value.deletionPolicy,
+      config: serializeProviderConfig({
+        type: providerType,
+        extra,
+        secrets,
+        existing: undefined,
+      }),
     });
 
     // Schedule recurring sync for the new provider
@@ -272,7 +316,10 @@ export const createGitOpsRouter = ({
     }
 
     // The whole config is replaced; only the token is kept when omitted.
-    const { value, token } = parseConfig({ type: current.type, config: input.config });
+    const { providerType, value, token, extra, secrets } = parseConfig({
+      type: current.type,
+      config: input.config,
+    });
     await db
       .update(schema.providers)
       .set({
@@ -282,6 +329,12 @@ export const createGitOpsRouter = ({
         baseUrl: value.baseUrl ?? null,
         syncInterval: value.syncInterval,
         deletionPolicy: value.deletionPolicy,
+        config: serializeProviderConfig({
+          type: providerType,
+          extra,
+          secrets,
+          existing: current.config,
+        }),
         ...(token.action === "keep"
           ? {}
           : { authToken: token.action === "replace" ? encrypt(token.token) : null }),
@@ -541,12 +594,121 @@ export const createGitOpsRouter = ({
 
   // ─── Build Router ────────────────────────────────────────────────────
 
+  /**
+   * A dry run of a provider sync (plan v2): run the provider type's own
+   * `preview` with the same runtime config (and decrypted secrets) a real sync
+   * uses, so an admin sees what a sync would create, update and orphan without
+   * anything being written. The plan is the type's own JSON; a type without a
+   * preview reports `supported: false`.
+   */
+  const previewProviderSync = os.previewProviderSync.handler(async ({ input }) => {
+    const [provider] = await db
+      .select()
+      .from(schema.providers)
+      .where(eq(schema.providers.id, input.providerId));
+    if (!provider) {
+      throw notFound("Provider", { id: input.providerId });
+    }
+    const providerType = providerTypes.get(provider.type);
+    if (!providerType) {
+      return {
+        supported: false,
+        ok: false,
+        plan: null,
+        error: `Provider type "${provider.type}" is not installed.`,
+      };
+    }
+    if (!providerType.preview) {
+      return {
+        supported: false,
+        ok: false,
+        plan: null,
+        error: `${providerType.label} has no preview.`,
+      };
+    }
+
+    let authToken: string | undefined;
+    if (provider.authToken) {
+      try {
+        authToken = decrypt(provider.authToken);
+      } catch {
+        return {
+          supported: true,
+          ok: false,
+          plan: null,
+          error: "The stored access token could not be read. Save it again.",
+        };
+      }
+    }
+    const config = resolveProviderConfig({ type: providerType, config: provider.config });
+    const managed = await db
+      .select({ entityName: schema.provenance.entityName })
+      .from(schema.provenance)
+      .where(eq(schema.provenance.providerId, provider.id));
+
+    try {
+      const plan = await providerType.preview({
+        target: provider.target,
+        pathPattern: provider.pathPattern,
+        ...(authToken === undefined ? {} : { authToken }),
+        ...(provider.baseUrl === null ? {} : { baseUrl: provider.baseUrl }),
+        config,
+        managedEntityNames: managed.map((row) => row.entityName),
+        logger,
+      });
+      return { supported: true, ok: true, plan, error: null };
+    } catch (error) {
+      return {
+        supported: true,
+        ok: false,
+        plan: null,
+        error: extractErrorMessage(error),
+      };
+    }
+  });
+
+  /**
+   * A provider's runtime config with secrets decrypted (service only), for a
+   * provider's own post-sync work (for example the Backstage team sync reading
+   * the catalog). A user-facing preview runs inside GitOps instead.
+   */
+  const getProviderRuntimeConfig = os.getProviderRuntimeConfig.handler(async ({ input }) => {
+    const [provider] = await db
+      .select()
+      .from(schema.providers)
+      .where(eq(schema.providers.id, input.providerId));
+    if (!provider) {
+      throw notFound("Provider", { id: input.providerId });
+    }
+    const providerType = providerTypes.get(provider.type);
+    let authToken: string | null = null;
+    if (provider.authToken) {
+      try {
+        authToken = decrypt(provider.authToken);
+      } catch {
+        authToken = null;
+      }
+    }
+    return {
+      type: provider.type,
+      target: provider.target,
+      pathPattern: provider.pathPattern,
+      baseUrl: provider.baseUrl,
+      config: providerType
+        ? resolveProviderConfig({ type: providerType, config: provider.config })
+        : {},
+      authToken,
+    };
+  });
+
   return os.router({
     getProvenance,
     listProvenance,
     listSyncedProvenance,
     listProviderTypes,
     listProviders,
+    previewProviderSync,
+    getProviderRuntimeConfig,
     createProvider,
     updateProvider,
     deleteProvider,

@@ -6,6 +6,7 @@
       "EntityKindDefinition": "type",
       "EntityKindExtensionDefinition": "interface",
       "EntityKindRegistry": "interface",
+      "GitOpsProviderPreviewArgs": "interface",
       "GitOpsProviderType": "interface",
       "GitOpsProviderTypeExtensionPoint": "interface",
       "InternalEntityKindRegistry": "type",

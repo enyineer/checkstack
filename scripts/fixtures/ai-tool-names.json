@@ -417,6 +417,21 @@
     "automation_validateDefinition": {
       "effect": "read"
     },
+    "backstage_acceptSuggestedLink": {
+      "effect": "mutate"
+    },
+    "backstage_getLinkReviewEntry": {
+      "effect": "read"
+    },
+    "backstage_listLinkReview": {
+      "effect": "read"
+    },
+    "backstage_rejectEntityLink": {
+      "effect": "mutate"
+    },
+    "backstage_restoreEntityLink": {
+      "effect": "mutate"
+    },
     "cache_getConfiguration": {
       "effect": "read"
     },
@@ -586,6 +601,24 @@
       "effect": "read"
     },
     "dependency_updateDependency": {
+      "effect": "mutate"
+    },
+    "embed_getSurfaces": {
+      "effect": "read"
+    },
+    "embed_listWidgets": {
+      "effect": "read"
+    },
+    "embed_listWidgetTypes": {
+      "effect": "read"
+    },
+    "embed_resolveEntityLinks": {
+      "effect": "read"
+    },
+    "embed_resolveWidgetData": {
+      "effect": "read"
+    },
+    "embed_setSurfaces": {
       "effect": "mutate"
     },
     "gitops_confirmOrphanDeletion": {
@@ -1476,6 +1509,9 @@
     "statuspage_listWidgetTypes": {
       "effect": "read"
     },
+    "statuspage_previewStatusPage": {
+      "effect": "read"
+    },
     "statuspage_propose": {
       "effect": "mutate"
     },
@@ -1787,6 +1823,11 @@
     "automation.toggleAutomation": "automation_toggleAutomation",
     "automation.updateAutomation": "automation_update",
     "automation.validateDefinition": "automation_validateDefinition",
+    "backstage.acceptSuggestedLink": "backstage_acceptSuggestedLink",
+    "backstage.getLinkReviewEntry": "backstage_getLinkReviewEntry",
+    "backstage.listLinkReview": "backstage_listLinkReview",
+    "backstage.rejectEntityLink": "backstage_rejectEntityLink",
+    "backstage.restoreEntityLink": "backstage_restoreEntityLink",
     "cache.getConfiguration": "cache_getConfiguration",
     "cache.getPlugins": "cache_getPlugins",
     "cache.getRuntimeStats": "cache_getRuntimeStats",
@@ -1843,6 +1884,12 @@
     "dependency.listDependencies": "dependency_list",
     "dependency.listSystemDependencies": "dependency_listSystemDependencies",
     "dependency.updateDependency": "dependency_updateDependency",
+    "embed.getSurfaces": "embed_getSurfaces",
+    "embed.listWidgets": "embed_listWidgets",
+    "embed.listWidgetTypes": "embed_listWidgetTypes",
+    "embed.resolveEntityLinks": "embed_resolveEntityLinks",
+    "embed.resolveWidgetData": "embed_resolveWidgetData",
+    "embed.setSurfaces": "embed_setSurfaces",
     "gitops.confirmOrphanDeletion": "gitops_confirmOrphanDeletion",
     "gitops.createProvider": "gitops_createProvider",
     "gitops.deleteProvider": "gitops_deleteProvider",
@@ -2137,6 +2184,7 @@
     "statuspage.listStatusPageSubscribers": "statuspage_listStatusPageSubscribers",
     "statuspage.listSystemReferences": "statuspage_listSystemReferences",
     "statuspage.listWidgetTypes": "statuspage_listWidgetTypes",
+    "statuspage.previewStatusPage": "statuspage_previewStatusPage",
     "statuspage.publishStatusPage": "statuspage_publishStatusPage",
     "statuspage.removeCustomDomain": "statuspage_removeCustomDomain",
     "statuspage.setCustomDomain": "statuspage_setCustomDomain",

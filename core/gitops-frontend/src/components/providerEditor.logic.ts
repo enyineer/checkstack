@@ -14,11 +14,15 @@ export interface EditableProvider {
   hasAuthToken: boolean;
   syncInterval: number;
   deletionPolicy: string;
+  /** The provider's type-specific config (allow-list, team defaults). */
+  config?: Record<string, unknown>;
 }
 
 /**
  * The config form value an opening editor starts from (a new provider starts
- * empty; the form fills in its schema defaults).
+ * empty; the form fills in its schema defaults). The type-specific config
+ * (for example a Backstage allow-list) is merged in, so editing a provider
+ * shows every field its type declares.
  */
 export function providerInitialConfig({
   provider,
@@ -27,6 +31,7 @@ export function providerInitialConfig({
 }): Record<string, unknown> {
   if (!provider) return {};
   return {
+    ...provider.config,
     target: provider.target,
     pathPattern: provider.pathPattern,
     syncInterval: provider.syncInterval,

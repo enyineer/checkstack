@@ -36,6 +36,8 @@ import {
 } from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerMaintenanceEmbedWidgets } from "./embed-widget";
 import { inArray, ilike } from "drizzle-orm";
 import {
   createSystemAccessResolver,
@@ -149,6 +151,7 @@ export default createBackendPlugin({
         registerMaintenanceStatusWidgets(
           env.getExtensionPoint(statusWidgetTypeExtensionPoint),
         );
+        registerMaintenanceEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // ─── Automation Platform: entity + artifact type ───────────────────
         // Buffered behind the extension point until automation-backend's

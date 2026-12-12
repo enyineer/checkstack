@@ -2055,7 +2055,10 @@
                     "link-request-approved-by-owner",
                     "link-request-reported-not-me",
                     "admin-set-password-removed",
-                    "email-deduplicated"
+                    "email-deduplicated",
+                    "channel-identity-vouched",
+                    "channel-identity-disconnected",
+                    "team-sync-applied"
                   ],
                   "type": "string"
                 },
@@ -4766,6 +4769,66 @@
           "effectiveCapabilities",
           "affected",
           "warnings"
+        ],
+        "type": "object"
+      }
+    },
+    "recordIdentityAuditEvent": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "email-marked-verified",
+              "link-request-approved",
+              "link-request-denied",
+              "sign-in-method-connected",
+              "linked-invited-user",
+              "password-login-re-enabled",
+              "link-request-approved-by-owner",
+              "link-request-reported-not-me",
+              "admin-set-password-removed",
+              "email-deduplicated",
+              "channel-identity-vouched",
+              "channel-identity-disconnected",
+              "team-sync-applied"
+            ],
+            "type": "string"
+          },
+          "actorId": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "targetUserId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorId",
+          "action",
+          "details"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "recorded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recorded"
         ],
         "type": "object"
       }

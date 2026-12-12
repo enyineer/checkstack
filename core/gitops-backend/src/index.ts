@@ -240,6 +240,7 @@ export default createBackendPlugin({
           kindRegistry,
           providerTypes,
           secretResolver,
+          logger,
           onProviderDeleted: async ({ providerId }) => {
             await syncProblems.deleteForSubject({ providerId });
           },
@@ -344,6 +345,11 @@ export default createBackendPlugin({
             providerTypes,
             secretStore,
             locks: createSyncLocks({ advisoryLock }),
+            onProviderSynced: async (providerId) => {
+              // Best-effort: a provider's own post-sync work (the Backstage team
+              // sync) subscribes in work-queue mode.
+              void emitHook(gitopsHooks.providerSyncCompleted, { providerId });
+            },
             onSyncOutcome: createGitopsSyncProblemReporter({
               handle: syncProblems,
               loadProvider: async (providerId) => {
@@ -369,7 +375,7 @@ export default createBackendPlugin({
 });
 
 export { gitopsHooks } from "./hooks";
-export type { GitOpsProviderType } from "./provider-types";
+export type { GitOpsProviderType, GitOpsProviderPreviewArgs } from "./provider-types";
 export {
   validateKindDocs,
   type KindDocsProblem,

@@ -25,6 +25,7 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-backend": "workspace:*",
+    "@checkstack/embed-backend": "workspace:*",
     "@checkstack/gitops-backend": "workspace:*",
     "@checkstack/gitops-common": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",

@@ -1,0 +1,1965 @@
+{
+  "$defs": {
+    "WidgetLayoutNode": {
+      "oneOf": [
+        {
+          "properties": {
+            "accent": {
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "children": {
+              "items": {
+                "$ref": "#/$defs/WidgetLayoutNode"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "density": {
+              "enum": [
+                "compact",
+                "comfortable"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "stack",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "children"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "children": {
+              "items": {
+                "$ref": "#/$defs/WidgetLayoutNode"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "density": {
+              "enum": [
+                "compact",
+                "comfortable"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "row",
+              "type": "string"
+            },
+            "wrap": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "children"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "columns": {
+              "items": {
+                "properties": {
+                  "children": {
+                    "items": {
+                      "$ref": "#/$defs/WidgetLayoutNode"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "width": {
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "children"
+                ],
+                "type": "object"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "type": "array"
+            },
+            "density": {
+              "enum": [
+                "compact",
+                "comfortable"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "columns",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "columns"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "children": {
+              "items": {
+                "$ref": "#/$defs/WidgetLayoutNode"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "columns": {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "density": {
+              "enum": [
+                "compact",
+                "comfortable"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "grid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "columns",
+            "children"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "children": {
+              "items": {
+                "$ref": "#/$defs/WidgetLayoutNode"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "collapsible": {
+              "type": "boolean"
+            },
+            "density": {
+              "enum": [
+                "compact",
+                "comfortable"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "section",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "children"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "divider",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "thresholds": {
+              "description": "Conditional tones, first match wins.",
+              "items": {
+                "properties": {
+                  "op": {
+                    "enum": [
+                      "lt",
+                      "lte",
+                      "gt",
+                      "gte",
+                      "eq",
+                      "neq"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "value",
+                  "tone"
+                ],
+                "type": "object"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "stat",
+              "type": "string"
+            },
+            "unit": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "label",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "thresholds": {
+              "description": "Conditional tones, first match wins.",
+              "items": {
+                "properties": {
+                  "op": {
+                    "enum": [
+                      "lt",
+                      "lte",
+                      "gt",
+                      "gte",
+                      "eq",
+                      "neq"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "value",
+                  "tone"
+                ],
+                "type": "object"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "bigNumber",
+              "type": "string"
+            },
+            "unit": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "badge",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "The status tone the dot renders.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "statusDot",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "tone"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "description": "Icon name from the host's icon set.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "icon",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "markdown": {
+              "description": "Sanitised markdown (no raw HTML).",
+              "maxLength": 8000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "markdown"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "properties": {
+                  "key": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "value": {
+                    "properties": {
+                      "fallback": {
+                        "description": "Text shown when the path resolves to nothing.",
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "description": "How to render the bound value. Defaults to \"raw\".",
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "keyValue",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "items"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "items": {
+              "description": "Binding to an array of `{ title, subtitle?, tone?, href? }`.",
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "maxItems": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "list",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "items"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "columns": {
+              "items": {
+                "properties": {
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "format": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "key": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "label"
+                ],
+                "type": "object"
+              },
+              "maxItems": 12,
+              "minItems": 1,
+              "type": "array"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "maxRows": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "rows": {
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "table",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "columns",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "max": {
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "thresholds": {
+              "description": "Conditional tones, first match wins.",
+              "items": {
+                "properties": {
+                  "op": {
+                    "enum": [
+                      "lt",
+                      "lte",
+                      "gt",
+                      "gte",
+                      "eq",
+                      "neq"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "op",
+                  "value",
+                  "tone"
+                ],
+                "type": "object"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "progress",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "data": {
+              "description": "Binding to an array of numbers, oldest first.",
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "sparkline",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "data": {
+              "description": "Binding to a series of `{ at, value }` points.",
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "series": {
+              "items": {
+                "properties": {
+                  "key": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "label"
+                ],
+                "type": "object"
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "timeSeries",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "data": {
+              "description": "Binding to a list of `{ label, value, tone? }` bars.",
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "bar",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "data": {
+              "description": "Binding to a list of `{ label, value }` cells.",
+              "properties": {
+                "fallback": {
+                  "description": "Text shown when the path resolves to nothing.",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How to render the bound value. Defaults to \"raw\".",
+                  "enum": [
+                    "raw",
+                    "number",
+                    "percent",
+                    "bytes",
+                    "duration",
+                    "relative-time",
+                    "absolute-time"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path into the widget's own data source, e.g. \"problems[0].severity\".",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "scale": {
+              "description": "Tone scale, low to high.",
+              "items": {
+                "enum": [
+                  "neutral",
+                  "info",
+                  "success",
+                  "warning",
+                  "danger"
+                ],
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 2,
+              "type": "array"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "heatStrip",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "accent": {
+              "description": "Semantic accent token.",
+              "enum": [
+                "neutral",
+                "brand",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "alignment": {
+              "description": "Content alignment.",
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ],
+              "type": "string"
+            },
+            "emphasis": {
+              "description": "Relative emphasis.",
+              "enum": [
+                "subtle",
+                "default",
+                "strong"
+              ],
+              "type": "string"
+            },
+            "href": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size": {
+              "description": "Size step from the host scale.",
+              "enum": [
+                "sm",
+                "md",
+                "lg",
+                "xl"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "tone": {
+              "description": "Semantic status tone.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "const": "link",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text",
+            "href"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "empty": {
+      "properties": {
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tone": {
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "error": {
+      "properties": {
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tone": {
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "loading": {
+      "properties": {
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tone": {
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "root": {
+      "$ref": "#/$defs/WidgetLayoutNode"
+    },
+    "version": {
+      "const": 1,
+      "description": "The layout vocabulary version. Current: 1.",
+      "type": "number"
+    }
+  },
+  "required": [
+    "version",
+    "root"
+  ],
+  "type": "object"
+}

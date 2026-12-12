@@ -384,7 +384,8 @@
    "telemetry.source.reconcile-requested"
   ],
   "core/gitops-backend/src/hooks.ts": [
-   "gitops.sync.eventRecorded"
+   "gitops.sync.eventRecorded",
+   "gitops.sync.providerCompleted"
   ],
   "core/auth-backend/src/hooks.ts": [
    "auth.config.reload-requested",

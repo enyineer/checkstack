@@ -148,6 +148,20 @@ export const IdentityAuditActionSchema = z.enum([
    * user's address (a later case variant of an existing one).
    */
   "email-deduplicated",
+  /**
+   * An administrator vouched a personal-channel identity (for example a
+   * Backstage user mapped to a Checkstack account by a directory key): the
+   * admin-mapped link, not proof by the person.
+   */
+  "channel-identity-vouched",
+  /** A personal-channel identity link was removed (a disconnect). */
+  "channel-identity-disconnected",
+  /**
+   * An administrator applied a directory (Backstage) team sync: the teams it
+   * created/updated and the members it added or removed. One entry per apply,
+   * with the acting admin.
+   */
+  "team-sync-applied",
 ]);
 export type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 

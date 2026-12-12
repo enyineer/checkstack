@@ -20,6 +20,7 @@ import {
   AccountLinkRequestSchema,
   BoundLinkIntentSchema,
   ConfirmLinkCodeResultSchema,
+  IdentityAuditActionSchema,
   IdentityAuditEventSchema,
   LinkedSignInMethodSchema,
   LinkRequestStatusSchema,
@@ -1276,6 +1277,32 @@ export const authContract = {
     )
     .output(z.object({ events: z.array(IdentityAuditEventSchema) })),
 
+  /**
+   * Record an identity audit event (service only). A plugin that changes an
+   * identity through its own store (for example a Backstage admin-mapped link)
+   * writes the same audit trail here, so it shows up in
+   * `getIdentityAuditLog` with everything else.
+   */
+  recordIdentityAuditEvent: proc({
+    docs: {
+      summary: "Record an identity audit event (service only)",
+      description:
+        "Backend-to-backend call that appends one identity change to the durable audit trail: the actor, the action, the target user and free-form details.",
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        actorId: z.string().min(1).max(256),
+        action: IdentityAuditActionSchema,
+        targetUserId: z.string().min(1).max(255).optional(),
+        details: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .output(z.object({ recorded: z.boolean() })),
+
   // --------------------------------------------------------------------------
   // Approve a link request yourself with a code (browser flow of the waiting
   // page). The pending sign-in is identified by an HttpOnly cookie that only
@@ -1700,7 +1727,11 @@ export const authContract = {
     operationType: "query",
     userType: "service",
     access: [],
-    serviceScope: ["notification"],
+    // `notification` resolves channel recipients; `backstage` reads the
+    // Checkstack side of the directory/same-IdP identity mapping (plan v2,
+    // decision 10). Both are pinned by a test (`auth-service-scope.test.ts`),
+    // because a mocked RPC client bypasses this allowlist.
+    serviceScope: ["notification", "backstage"],
   })
     .input(
       z.object({

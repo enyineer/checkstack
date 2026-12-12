@@ -244,6 +244,10 @@ export const RESERVED_MOUNTS = {
     "api-docs",
     "auth",
     "automation",
+    // Settings > Organization > Backstage links (the link review).
+    "backstage",
+    // Settings > Organization > Embeds (the embed widget surface toggles).
+    "embed",
     "gitops",
     // Settings > Platform > Health checks (platform notification defaults).
     "healthcheck",

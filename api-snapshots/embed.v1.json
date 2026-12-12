@@ -1,0 +1,2357 @@
+{
+  "pluginId": "embed",
+  "procedures": {
+    "getSurfaces": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entityCard": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "entitySection": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "home": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "entitySection",
+          "entityCard",
+          "home"
+        ],
+        "type": "object"
+      }
+    },
+    "listWidgetTypes": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "ownerPluginId": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "surface": {
+              "enum": [
+                "entity-section",
+                "entity-card",
+                "home"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "surface",
+            "title",
+            "ownerPluginId"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
+    "listWidgets": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "environment": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "surface": {
+            "enum": [
+              "entity-section",
+              "entity-card",
+              "home"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "surface"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "$defs": {
+          "WidgetLayoutNode": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "children": {
+                    "items": {
+                      "$ref": "#/$defs/WidgetLayoutNode"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "density": {
+                    "enum": [
+                      "compact",
+                      "comfortable"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "stack",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "children"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "children": {
+                    "items": {
+                      "$ref": "#/$defs/WidgetLayoutNode"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "density": {
+                    "enum": [
+                      "compact",
+                      "comfortable"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "row",
+                    "type": "string"
+                  },
+                  "wrap": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "children"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "columns": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "children": {
+                          "items": {
+                            "$ref": "#/$defs/WidgetLayoutNode"
+                          },
+                          "maxItems": 50,
+                          "type": "array"
+                        },
+                        "width": {
+                          "maximum": 12,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "children"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 12,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "density": {
+                    "enum": [
+                      "compact",
+                      "comfortable"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "columns",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "columns"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "children": {
+                    "items": {
+                      "$ref": "#/$defs/WidgetLayoutNode"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "columns": {
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "density": {
+                    "enum": [
+                      "compact",
+                      "comfortable"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "grid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "columns",
+                  "children"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "children": {
+                    "items": {
+                      "$ref": "#/$defs/WidgetLayoutNode"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "collapsible": {
+                    "type": "boolean"
+                  },
+                  "density": {
+                    "enum": [
+                      "compact",
+                      "comfortable"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "section",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "title",
+                  "children"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "divider",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "thresholds": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "op": {
+                          "enum": [
+                            "lt",
+                            "lte",
+                            "gt",
+                            "gte",
+                            "eq",
+                            "neq"
+                          ],
+                          "type": "string"
+                        },
+                        "tone": {
+                          "enum": [
+                            "neutral",
+                            "info",
+                            "success",
+                            "warning",
+                            "danger"
+                          ],
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "op",
+                        "value",
+                        "tone"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "stat",
+                    "type": "string"
+                  },
+                  "unit": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "value": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "type",
+                  "label",
+                  "value"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "thresholds": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "op": {
+                          "enum": [
+                            "lt",
+                            "lte",
+                            "gt",
+                            "gte",
+                            "eq",
+                            "neq"
+                          ],
+                          "type": "string"
+                        },
+                        "tone": {
+                          "enum": [
+                            "neutral",
+                            "info",
+                            "success",
+                            "warning",
+                            "danger"
+                          ],
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "op",
+                        "value",
+                        "tone"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "bigNumber",
+                    "type": "string"
+                  },
+                  "unit": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "value": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "type",
+                  "value"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "badge",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "statusDot",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "tone"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "icon",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "name"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "markdown": {
+                    "maxLength": 8000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "text",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "markdown"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "tone": {
+                          "enum": [
+                            "neutral",
+                            "info",
+                            "success",
+                            "warning",
+                            "danger"
+                          ],
+                          "type": "string"
+                        },
+                        "value": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "fallback": {
+                              "maxLength": 2000,
+                              "type": "string"
+                            },
+                            "format": {
+                              "enum": [
+                                "raw",
+                                "number",
+                                "percent",
+                                "bytes",
+                                "duration",
+                                "relative-time",
+                                "absolute-time"
+                              ],
+                              "type": "string"
+                            },
+                            "path": {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "path"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "keyValue",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "items"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": {
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "list",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "items"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "columns": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "alignment": {
+                          "enum": [
+                            "start",
+                            "center",
+                            "end"
+                          ],
+                          "type": "string"
+                        },
+                        "format": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        "key": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 12,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "maxRows": {
+                    "maximum": 50,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "rows": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "table",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "columns",
+                  "rows"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "max": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "thresholds": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "op": {
+                          "enum": [
+                            "lt",
+                            "lte",
+                            "gt",
+                            "gte",
+                            "eq",
+                            "neq"
+                          ],
+                          "type": "string"
+                        },
+                        "tone": {
+                          "enum": [
+                            "neutral",
+                            "info",
+                            "success",
+                            "warning",
+                            "danger"
+                          ],
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "op",
+                        "value",
+                        "tone"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "progress",
+                    "type": "string"
+                  },
+                  "value": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "type",
+                  "value"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "sparkline",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "series": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "tone": {
+                          "enum": [
+                            "neutral",
+                            "info",
+                            "success",
+                            "warning",
+                            "danger"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "timeSeries",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "bar",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fallback": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "raw",
+                          "number",
+                          "percent",
+                          "bytes",
+                          "duration",
+                          "relative-time",
+                          "absolute-time"
+                        ],
+                        "type": "string"
+                      },
+                      "path": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "type": "object"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "scale": {
+                    "items": {
+                      "enum": [
+                        "neutral",
+                        "info",
+                        "success",
+                        "warning",
+                        "danger"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "heatStrip",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accent": {
+                    "enum": [
+                      "neutral",
+                      "brand",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "alignment": {
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "type": "string"
+                  },
+                  "emphasis": {
+                    "enum": [
+                      "subtle",
+                      "default",
+                      "strong"
+                    ],
+                    "type": "string"
+                  },
+                  "href": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": [
+                      "sm",
+                      "md",
+                      "lg",
+                      "xl"
+                    ],
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "neutral",
+                      "info",
+                      "success",
+                      "warning",
+                      "danger"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "link",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "text",
+                  "href"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "appliesTo": {
+              "additionalProperties": false,
+              "properties": {
+                "entityKinds": {
+                  "items": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                "entityRefPattern": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "environment": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "layout": {
+              "additionalProperties": false,
+              "properties": {
+                "empty": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "tone": {
+                      "enum": [
+                        "neutral",
+                        "info",
+                        "success",
+                        "warning",
+                        "danger"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "error": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "tone": {
+                      "enum": [
+                        "neutral",
+                        "info",
+                        "success",
+                        "warning",
+                        "danger"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "loading": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "maxLength": 2000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "tone": {
+                      "enum": [
+                        "neutral",
+                        "info",
+                        "success",
+                        "warning",
+                        "danger"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "root": {
+                  "$ref": "#/$defs/WidgetLayoutNode"
+                },
+                "version": {
+                  "const": 1,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "version",
+                "root"
+              ],
+              "type": "object"
+            },
+            "surface": {
+              "enum": [
+                "entity-section",
+                "entity-card",
+                "home"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "surface",
+            "title",
+            "appliesTo",
+            "layout",
+            "environment"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
+    "resolveEntityLinks": {
+      "input": {
+        "properties": {
+          "entityRefs": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "environment": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRefs"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "entityRef": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "environment": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "provenance": {
+              "enum": [
+                "annotation",
+                "imported",
+                "suggestion"
+              ],
+              "type": "string"
+            },
+            "source": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "sourceUrl": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "systemId": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "systemName": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "verified": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "entityRef",
+            "systemId",
+            "systemName",
+            "provenance",
+            "verified",
+            "environment"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
+    "resolveWidgetData": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "environment": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "widgetId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "widgetId",
+          "entityRef"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "freshAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "hiddenCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "openUrl": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "widgetId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "widgetId",
+          "data",
+          "freshAt",
+          "openUrl",
+          "truncated"
+        ],
+        "type": "object"
+      }
+    },
+    "setSurfaces": {
+      "input": {
+        "properties": {
+          "entityCard": {
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "entitySection": {
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "home": {
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entityCard": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "entitySection": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "home": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "entitySection",
+          "entityCard",
+          "home"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

@@ -368,6 +368,7 @@ describe.skipIf(!isIntegrationEnabled())(
           kindRegistry: world.kindRegistry,
           providerTypes: createDefaultProviderTypeRegistry(),
           secretResolver: {} as never,
+          logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
         });
 
       it("listProvenance pages over readable objects only, with a matching total", async () => {

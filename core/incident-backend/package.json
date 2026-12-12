@@ -23,6 +23,7 @@
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/embed-backend": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
     "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",

@@ -26,6 +26,7 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
+    "@checkstack/embed-backend": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",

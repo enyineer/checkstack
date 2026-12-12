@@ -8,9 +8,19 @@ import {
   type ProviderTypeInfo,
 } from "@checkstack/gitops-common";
 import type { z } from "zod";
-import type { Scraper } from "./scrapers/types";
+import type { Scraper, ScraperOptions } from "./scrapers/types";
 import { githubScraper } from "./scrapers/github-scraper";
 import { gitlabScraper } from "./scrapers/gitlab-scraper";
+
+/**
+ * The input of a provider type's `preview`: the same resolved runtime config a
+ * sync run gets, plus the entity names this provider already manages, so the
+ * type can compute a create / update / orphan plan without writing anything.
+ */
+export interface GitOpsProviderPreviewArgs extends ScraperOptions {
+  /** Entity names (folded) this provider already owns, from its provenance. */
+  managedEntityNames: readonly string[];
+}
 
 /**
  * A repository provider type: how to read manifest files from one kind of
@@ -29,10 +39,36 @@ export interface GitOpsProviderType {
    * `baseUrl` and `authToken`): build it with `gitProviderConfigForm`.
    */
   configForm: FormDefinition;
+  /**
+   * Config field names that hold a SECRET and must be encrypted at rest. The
+   * `authToken` column is the shared secret; a type with another secret field
+   * names it here so the platform encrypts it in the provider's JSON config
+   * (plan v2, decision 3), rather than special-casing one field name.
+   */
+  secretFields?: readonly string[];
   /** Reads the manifest files. */
   scraper: Scraper;
-  /** Link to a file in the host's web UI, shown next to synced entities. */
-  sourceUrl?: (args: { baseUrl: string | null; repository: string; filePath: string }) => string | null;
+  /**
+   * An optional dry run (plan v2): read the source and return a readable,
+   * type-specific plan of what a sync would create, update and orphan, without
+   * writing anything. `gitops.previewProviderSync` runs it with the same
+   * runtime config (and decrypted secrets) a real sync uses, so a preview never
+   * needs a secret to leave the GitOps plugin.
+   */
+  preview?: (args: GitOpsProviderPreviewArgs) => Promise<Record<string, unknown>>;
+  /**
+   * Link to a file in the host's web UI, shown next to synced entities. The
+   * provider's `target` and its non-secret JSON `config` are passed so a type
+   * whose host is not derivable from `repository` (for example a Backstage
+   * catalog) can build the deep link from its configured base URL.
+   */
+  sourceUrl?: (args: {
+    baseUrl: string | null;
+    target: string;
+    config: Record<string, unknown>;
+    repository: string;
+    filePath: string;
+  }) => string | null;
 }
 
 export interface GitOpsProviderTypeRegistry {

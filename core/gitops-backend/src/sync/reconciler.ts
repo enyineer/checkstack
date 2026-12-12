@@ -38,6 +38,8 @@ interface ReconcileProviderParams {
   pathPattern: string;
   authToken?: string;
   baseUrl?: string;
+  /** The provider's type-specific config, with secret fields decrypted. */
+  config?: Record<string, unknown>;
   deletionPolicy: "orphan" | "auto";
   db: Db;
   logger: Logger;
@@ -79,6 +81,7 @@ export async function reconcileProvider(
     pathPattern,
     authToken,
     baseUrl,
+    config,
     deletionPolicy,
     db,
     logger,
@@ -106,6 +109,7 @@ export async function reconcileProvider(
       pathPattern,
       authToken,
       baseUrl,
+      config,
       logger,
       fetch: fetchFn,
     });

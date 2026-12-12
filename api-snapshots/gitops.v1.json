@@ -614,6 +614,64 @@
         ]
       }
     },
+    "getProviderRuntimeConfig": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pathPattern": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "target",
+          "pathPattern",
+          "baseUrl",
+          "config",
+          "authToken"
+        ],
+        "type": "object"
+      }
+    },
     "listKinds": {
       "input": null,
       "operationType": "query",
@@ -1212,6 +1270,13 @@
                 }
               ]
             },
+            "config": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
             "createdAt": {},
             "deletionPolicy": {
               "enum": [
@@ -1273,6 +1338,7 @@
             "hasAuthToken",
             "syncInterval",
             "deletionPolicy",
+            "config",
             "lastSyncAt",
             "lastSyncError",
             "createdAt"
@@ -1393,6 +1459,60 @@
         "required": [
           "items",
           "truncated"
+        ],
+        "type": "object"
+      }
+    },
+    "previewProviderSync": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supported",
+          "ok",
+          "plan",
+          "error"
         ],
         "type": "object"
       }

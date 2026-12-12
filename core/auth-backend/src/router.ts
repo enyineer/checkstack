@@ -82,6 +82,7 @@ import {
   createLinkIntent as createLinkIntentRow,
   decideLinkRequests,
   listIdentityAuditEvents,
+  recordIdentityAudit,
   listLinkRequests,
   markEmailsVerified,
   hasAdminSetPassword,
@@ -2003,6 +2004,19 @@ export const createAuthRouter = (
         limit: input?.limit ?? 100,
       }),
     }),
+  );
+
+  const recordIdentityAuditEvent = os.recordIdentityAuditEvent.handler(
+    async ({ input }) => {
+      await recordIdentityAudit({
+        runner: internalDb,
+        actorId: input.actorId,
+        action: input.action,
+        targetUserId: input.targetUserId,
+        details: input.details,
+      });
+      return { recorded: true };
+    },
   );
 
   // Approve a link request yourself with a code. The browser flow is keyed by
@@ -4286,6 +4300,7 @@ export const createAuthRouter = (
     listAccountLinkRequests,
     decideAccountLinkRequests,
     getIdentityAuditLog,
+    recordIdentityAuditEvent,
     createSession,
     getPendingLinkByCode,
     sendLinkCode,

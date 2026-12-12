@@ -6,6 +6,7 @@ import {
   integer,
   index,
   uniqueIndex,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -38,6 +39,14 @@ export const providers = pgTable("providers", {
   deletionPolicy: deletionPolicyEnum("deletion_policy")
     .notNull()
     .default("orphan"),
+  /**
+   * Type-specific config beyond the shared columns (plan v2, decision 3): a
+   * provider type may declare extra config fields (for example the Backstage
+   * namespace/kind allow-list) that the shared columns cannot hold. A secret
+   * field among them is stored encrypted. Existing providers and stored rows
+   * migrate unchanged (`config` is null).
+   */
+  config: jsonb("config"),
   lastSyncAt: timestamp("last_sync_at"),
   lastSyncError: text("last_sync_error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

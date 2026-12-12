@@ -1,0 +1,25 @@
+{
+  "package": "@checkstack/embed-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "EmbedWidgetDefinition": "interface",
+      "EmbedWidgetRegistration": "type",
+      "EmbedWidgetResolveContext": "interface",
+      "EmbedWidgetSpec": "interface",
+      "EntityLinkProvider": "interface",
+      "EntityLinkProviderExtensionPoint": "interface",
+      "EntityLinkResolution": "interface",
+      "EntityLinkResolveArgs": "interface",
+      "RegisteredWidget": "interface",
+      "WidgetExtensionPoint": "interface",
+      "WidgetRegistry": "interface",
+      "createWidgetRegistry": "function",
+      "default": "const",
+      "defineEmbedWidget": "function",
+      "entityLinkProviderExtensionPoint": "const",
+      "widgetExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

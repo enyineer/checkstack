@@ -116,6 +116,8 @@ import { assignedChecksFromHealthCheckApi } from "./check-assignment";
 import { createSloTriageSource } from "./triage-source";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { sloTourContribution } from "@checkstack/slo-common";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerSloEmbedWidgets } from "./embed-widget";
 
 // =============================================================================
 // Integration Event Payload Schemas
@@ -400,6 +402,7 @@ export default createBackendPlugin({
           writes: objectiveWrites,
         });
         rpc.registerRouter(router, sloContract);
+        registerSloEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Resolve/search SLO objectives by name for the Teams admin UI (team
         // grants are stored as opaque slo.slo:<objectiveId> rows). The

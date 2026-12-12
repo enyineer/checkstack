@@ -11,6 +11,8 @@ import {
   aiSystemScopeExtensionPoint,
 } from "@checkstack/ai-backend";
 import { buildCatalogGuidance } from "./ai/guidance";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerCatalogEmbedWidgets } from "./embed-widget";
 import { systemHubExtensionPoint } from "./system-hub/extension-point";
 import { createSystemHubRegistry } from "./system-hub/registry";
 import { createSystemHubService } from "./system-hub/hub-service";
@@ -496,6 +498,7 @@ export default createBackendPlugin({
           platformClientsFor,
         });
         rpc.registerRouter(catalogRouter, catalogContract);
+        registerCatalogEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Catalog owns the "system" and "group" follow targets: users follow
         // a group (covering its systems) or a single system. The notification

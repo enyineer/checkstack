@@ -62,6 +62,8 @@ import {
   statusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
+import { registerHealthcheckEmbedWidgets } from "./embed-widget";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
 import {
   createBackendPlugin,
   coreServices,
@@ -208,6 +210,14 @@ export default createBackendPlugin({
         // registers it — so the status-page platform never depends on healthcheck.
         registerHealthcheckStatusWidgets(
           env.getExtensionPoint(statusWidgetTypeExtensionPoint),
+        );
+
+        // Embed widgets owned by healthcheck (the entity-card Health summary
+        // and the home Recent runs strip). Buffered behind the extension point
+        // until embed-backend registers it, so the embed platform never depends
+        // on healthcheck.
+        registerHealthcheckEmbedWidgets(
+          env.getExtensionPoint(widgetExtensionPoint),
         );
 
         // ─── Automation Platform: triggers + artifact type ─────────────────

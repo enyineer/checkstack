@@ -35,6 +35,9 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../embed-backend"
+    },
+    {
       "path": "../incident-common"
     },
     {

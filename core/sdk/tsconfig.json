@@ -6,6 +6,9 @@
   ],
   "references": [
     {
+      "path": "../../plugins/backstage-common"
+    },
+    {
       "path": "../ai-common"
     },
     {
@@ -40,6 +43,9 @@
     },
     {
       "path": "../dependency-common"
+    },
+    {
+      "path": "../embed-common"
     },
     {
       "path": "../gitops-common"

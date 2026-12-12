@@ -52,6 +52,7 @@ export {
   provenanceEventSchema,
   provenanceEventOutcomeSchema,
   deletionPolicySchema,
+  DELETION_POLICIES,
   type Provenance,
   type ProvenanceEvent,
   type ProvenanceEventOutcome,

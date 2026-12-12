@@ -2486,6 +2486,48 @@
         "type": "array"
       }
     },
+    "listChannelIdentities": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "identities": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "address": {},
+                "userId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userId",
+                "address"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "identities"
+        ],
+        "type": "object"
+      }
+    },
     "listMyChatAccounts": {
       "input": null,
       "operationType": "query",
@@ -4901,6 +4943,53 @@
         },
         "required": [
           "upserted"
+        ],
+        "type": "object"
+      }
+    },
+    "vouchChannelIdentity": {
+      "input": {
+        "properties": {
+          "address": {},
+          "matchedBy": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "userId",
+          "address"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "reason"
         ],
         "type": "object"
       }

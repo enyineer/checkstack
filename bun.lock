@@ -684,6 +684,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
@@ -905,6 +906,7 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
@@ -1125,6 +1127,57 @@
         "zod": "^4.2.1",
       },
     },
+    "core/embed-backend": {
+      "name": "@checkstack/embed-backend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+        "@orpc/server": "^1.13.4",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "typescript": "^5.7.2",
+        "zod": "^4.2.1",
+      },
+    },
+    "core/embed-common": {
+      "name": "@checkstack/embed-common",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/embed-frontend": {
+      "name": "@checkstack/embed-frontend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/eslint-plugin": {
       "name": "@checkstack/eslint-plugin",
       "version": "0.0.0",
@@ -1305,6 +1358,7 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-backend": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -1443,6 +1497,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/incident-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -1720,6 +1775,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -2076,6 +2132,7 @@
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/tips-backend": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -2482,12 +2539,14 @@
         "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
+        "@checkstack/backstage-common": "workspace:*",
         "@checkstack/cache-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/dependency-common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/incident-common": "workspace:*",
@@ -2712,6 +2771,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-backend": "workspace:*",
         "@checkstack/dependency-common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-backend": "workspace:*",
@@ -3542,6 +3602,70 @@
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "typescript": "^5.7.2",
+      },
+    },
+    "plugins/backstage-backend": {
+      "name": "@checkstack/backstage-backend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/backstage-common": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+        "@checkstack/gitops-backend": "workspace:*",
+        "@checkstack/gitops-common": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.7.2",
+      },
+    },
+    "plugins/backstage-common": {
+      "name": "@checkstack/backstage-common",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+        "@checkstack/gitops-common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "typescript": "^5.7.2",
+      },
+    },
+    "plugins/backstage-frontend": {
+      "name": "@checkstack/backstage-frontend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/backstage-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
       },
     },
     "plugins/cache-memory-backend": {
@@ -4533,6 +4657,12 @@
 
     "@checkstack/backend-api": ["@checkstack/backend-api@workspace:core/backend-api"],
 
+    "@checkstack/backstage-backend": ["@checkstack/backstage-backend@workspace:plugins/backstage-backend"],
+
+    "@checkstack/backstage-common": ["@checkstack/backstage-common@workspace:plugins/backstage-common"],
+
+    "@checkstack/backstage-frontend": ["@checkstack/backstage-frontend@workspace:plugins/backstage-frontend"],
+
     "@checkstack/cache-api": ["@checkstack/cache-api@workspace:core/cache-api"],
 
     "@checkstack/cache-backend": ["@checkstack/cache-backend@workspace:core/cache-backend"],
@@ -4588,6 +4718,12 @@
     "@checkstack/drizzle-helper": ["@checkstack/drizzle-helper@workspace:core/drizzle-helper"],
 
     "@checkstack/e2e": ["@checkstack/e2e@workspace:core/e2e"],
+
+    "@checkstack/embed-backend": ["@checkstack/embed-backend@workspace:core/embed-backend"],
+
+    "@checkstack/embed-common": ["@checkstack/embed-common@workspace:core/embed-common"],
+
+    "@checkstack/embed-frontend": ["@checkstack/embed-frontend@workspace:core/embed-frontend"],
 
     "@checkstack/eslint-plugin": ["@checkstack/eslint-plugin@workspace:core/eslint-plugin"],
 

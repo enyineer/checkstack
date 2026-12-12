@@ -36,6 +36,12 @@ export interface ScraperOptions {
   authToken?: string;
   /** Custom API base URL for enterprise/on-prem installations. */
   baseUrl?: string;
+  /**
+   * The provider's type-specific config (plan v2, decision 3): the JSON
+   * `config` column with its secret fields decrypted. A Backstage provider
+   * reads its namespace/kind allow-list here.
+   */
+  config?: Record<string, unknown>;
   /** Logger for diagnostic output. */
   logger: Logger;
   /** Optional fetch override (defaults to global fetch). Used for testing. */

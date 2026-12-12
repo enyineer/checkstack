@@ -11,11 +11,13 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
 import { ApiDocsApi } from "@checkstack/api-docs-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { AutomationApi } from "@checkstack/automation-common";
+import { BackstageApi } from "@checkstack/backstage-common";
 import { CacheApi } from "@checkstack/cache-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { CommandApi } from "@checkstack/command-common";
 import { DashboardsApi } from "@checkstack/dashboards-common";
 import { DependencyApi } from "@checkstack/dependency-common";
+import { EmbedApi } from "@checkstack/embed-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { IncidentApi } from "@checkstack/incident-common";
@@ -235,7 +237,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "pickResources" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -606,6 +608,11 @@ export interface CheckstackClient {
      */
     previewRoleChange: InferClient<typeof AuthApi>["previewRoleChange"];
     /**
+     * Record an identity audit event (service only).
+     * Side effects: Writes data.
+     */
+    recordIdentityAuditEvent: InferClient<typeof AuthApi>["recordIdentityAuditEvent"];
+    /**
      * Record one failed login attempt for a subject (auth strategies only).
      * Side effects: Increments the shared failed-attempt counter for the subject and may start a lockout.
      */
@@ -904,6 +911,62 @@ export interface CheckstackClient {
      */
     validateDefinition: InferClient<typeof AutomationApi>["validateDefinition"];
   };
+  backstage: Omit<InferClient<typeof BackstageApi>, "acceptSuggestedLink" | "applyTeamSync" | "confirmIdentityMapping" | "getLinkReviewEntry" | "listImportProviders" | "listLinkReview" | "previewIdentityMapping" | "previewImport" | "previewTeamSync" | "rejectEntityLink" | "reportEntityLink" | "restoreEntityLink"> & {
+    /**
+     * Accept a suggested component-to-system link..
+     * Side effects: Writes data.
+     */
+    acceptSuggestedLink: InferClient<typeof BackstageApi>["acceptSuggestedLink"];
+    /**
+     * Apply the Backstage group to Checkstack team sync..
+     * Side effects: Writes data.
+     */
+    applyTeamSync: InferClient<typeof BackstageApi>["applyTeamSync"];
+    /**
+     * Confirm Backstage to Checkstack identity matches (bulk)..
+     * Side effects: Writes data.
+     */
+    confirmIdentityMapping: InferClient<typeof BackstageApi>["confirmIdentityMapping"];
+    /**
+     * Get one component-to-system link claim..
+     */
+    getLinkReviewEntry: InferClient<typeof BackstageApi>["getLinkReviewEntry"];
+    /**
+     * List the Backstage import providers on this instance..
+     */
+    listImportProviders: InferClient<typeof BackstageApi>["listImportProviders"];
+    /**
+     * List the component-to-system links a Backstage system manager reviews..
+     */
+    listLinkReview: InferClient<typeof BackstageApi>["listLinkReview"];
+    /**
+     * Preview the Backstage to Checkstack directory-key identity mapping (dry run)..
+     */
+    previewIdentityMapping: InferClient<typeof BackstageApi>["previewIdentityMapping"];
+    /**
+     * Preview a Backstage catalog import (dry run)..
+     */
+    previewImport: InferClient<typeof BackstageApi>["previewImport"];
+    /**
+     * Preview the Backstage group to Checkstack team sync (dry run)..
+     */
+    previewTeamSync: InferClient<typeof BackstageApi>["previewTeamSync"];
+    /**
+     * Reject a component-to-system annotation link..
+     * Side effects: Writes data.
+     */
+    rejectEntityLink: InferClient<typeof BackstageApi>["rejectEntityLink"];
+    /**
+     * Report a component-to-system annotation link from a Backstage catalog..
+     * Side effects: Writes data.
+     */
+    reportEntityLink: InferClient<typeof BackstageApi>["reportEntityLink"];
+    /**
+     * Restore a rejected component-to-system link..
+     * Side effects: Writes data.
+     */
+    restoreEntityLink: InferClient<typeof BackstageApi>["restoreEntityLink"];
+  };
   cache: Omit<InferClient<typeof CacheApi>, "getConfiguration" | "getPlugins" | "getRuntimeStats" | "listEntries" | "updateConfiguration"> & {
     /**
      * Get the active cache backend and its configuration, with secrets redacted.
@@ -1196,7 +1259,34 @@ export interface CheckstackClient {
      */
     updateDependency: InferClient<typeof DependencyApi>["updateDependency"];
   };
-  gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviderTypes" | "listProviders" | "listSyncedProvenance" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
+  embed: Omit<InferClient<typeof EmbedApi>, "getSurfaces" | "listWidgetTypes" | "listWidgets" | "resolveEntityLinks" | "resolveWidgetData" | "setSurfaces"> & {
+    /**
+     * Get which host surfaces show embed widgets and which widgets are off on each.
+     */
+    getSurfaces: InferClient<typeof EmbedApi>["getSurfaces"];
+    /**
+     * List every embed widget registered on this instance..
+     */
+    listWidgetTypes: InferClient<typeof EmbedApi>["listWidgetTypes"];
+    /**
+     * List the widgets a host surface shows for an entity..
+     */
+    listWidgets: InferClient<typeof EmbedApi>["listWidgets"];
+    /**
+     * Resolve the Checkstack systems a set of host entities is linked to..
+     */
+    resolveEntityLinks: InferClient<typeof EmbedApi>["resolveEntityLinks"];
+    /**
+     * Resolve one widget's data for the signed-in viewer..
+     */
+    resolveWidgetData: InferClient<typeof EmbedApi>["resolveWidgetData"];
+    /**
+     * Turn embed widgets on or off per surface, or switch individual widgets off.
+     * Side effects: Writes data.
+     */
+    setSurfaces: InferClient<typeof EmbedApi>["setSurfaces"];
+  };
+  gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "getProviderRuntimeConfig" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviderTypes" | "listProviders" | "listSyncedProvenance" | "previewProviderSync" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
     /**
      * Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted.
      * Side effects: Removes or irreversibly changes stored data.
@@ -1230,6 +1320,10 @@ export interface CheckstackClient {
      */
     getProvenance: InferClient<typeof GitOpsApi>["getProvenance"];
     /**
+     * Resolve a provider's runtime config, with secrets (service only).
+     */
+    getProviderRuntimeConfig: InferClient<typeof GitOpsApi>["getProviderRuntimeConfig"];
+    /**
      * List the entity kinds that can be written in a GitOps manifest (System, Healthcheck, SLO, ...): one short row per kind with the plugin that owns it, a one-line summary, the kinds it depends on and….
      */
     listKinds: InferClient<typeof GitOpsApi>["listKinds"];
@@ -1253,6 +1347,10 @@ export interface CheckstackClient {
      * Bulk-list which entities are managed by GitOps (for editor lock indicators).
      */
     listSyncedProvenance: InferClient<typeof GitOpsApi>["listSyncedProvenance"];
+    /**
+     * Preview what a repository sync would do without writing anything: read the provider's source and return a create / update / orphan plan.
+     */
+    previewProviderSync: InferClient<typeof GitOpsApi>["previewProviderSync"];
     /**
      * Resolve a GitOps secret by name to its value (service only).
      */
@@ -1990,7 +2088,7 @@ export interface CheckstackClient {
      */
     unstar: InferClient<typeof NavigationApi>["unstar"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
     /**
      * Claim the chat account of a team channel click for the signed-in user.
      * Side effects: Records the claim for 15 minutes; a later claim on the same chat account replaces it.
@@ -2106,6 +2204,10 @@ export interface CheckstackClient {
      * List the kinds of notifications (alert types) users can follow, such as incidents, maintenance or health status, and the resource types each can be followed on.
      */
     listAlertTypes: InferClient<typeof NotificationApi>["listAlertTypes"];
+    /**
+     * List a personal channel's active identities (service only).
+     */
+    listChannelIdentities: InferClient<typeof NotificationApi>["listChannelIdentities"];
     /**
      * List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.
      */
@@ -2283,6 +2385,11 @@ export interface CheckstackClient {
      * Side effects: Stores the resources so people can follow them by name.
      */
     upsertNotificationResources: InferClient<typeof NotificationApi>["upsertNotificationResources"];
+    /**
+     * Vouch a channel identity for a user (service only).
+     * Side effects: Writes data.
+     */
+    vouchChannelIdentity: InferClient<typeof NotificationApi>["vouchChannelIdentity"];
   };
   pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "previewInstall" | "previewUninstall" | "uninstall"> & {
     /**
@@ -3066,11 +3173,13 @@ const checkstackPlugins = {
   "api-docs": ApiDocsApi,
   auth: AuthApi,
   automation: AutomationApi,
+  backstage: BackstageApi,
   cache: CacheApi,
   catalog: CatalogApi,
   command: CommandApi,
   dashboards: DashboardsApi,
   dependency: DependencyApi,
+  embed: EmbedApi,
   gitops: GitOpsApi,
   healthcheck: HealthCheckApi,
   incident: IncidentApi,

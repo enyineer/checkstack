@@ -21,4 +21,17 @@ export const gitopsHooks = {
     }),
     bestEffort: true,
   }),
+  /**
+   * A provider's sync finished without error. A provider's own post-sync work
+   * (for example the Backstage team sync reading the catalog again) subscribes
+   * in work-queue mode so it runs once per provider, not once per pod.
+   */
+  providerSyncCompleted: defineHook({
+    id: "gitops.sync.providerCompleted",
+    payload: z.object({
+      /** The provider whose sync completed. */
+      providerId: z.string(),
+    }),
+    bestEffort: true,
+  }),
 } as const;

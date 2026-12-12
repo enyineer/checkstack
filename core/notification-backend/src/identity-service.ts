@@ -1444,6 +1444,71 @@ export function createIdentityService(deps: IdentityServiceDeps) {
   const strategiesWithDirectory = () =>
     personalStrategies().filter((s) => s.personal.directory !== undefined);
 
+  // ── Service API (another plugin resolving / vouching identities) ──────
+
+  /** Every ACTIVE identity of a channel, for another plugin to resolve. */
+  const listActiveIdentities = async ({
+    strategyId,
+  }: {
+    strategyId: string;
+  }): Promise<Array<{ userId: string; address: unknown }>> => {
+    requirePersonal(strategyId);
+    const rows = await store.listForStrategy({ strategyId });
+    return rows
+      .filter((row) => row.status === "active")
+      .map((row) => ({ userId: row.userId, address: row.address }));
+  };
+
+  /**
+   * Vouch a channel identity for a user (an admin-mapped link, NOT proof by the
+   * person): stores an active `vouched` row, the same store a proven sign-in
+   * uses. Refused when the address is already an active identity of another
+   * user, so two people never share one address.
+   */
+  const vouchIdentity = async ({
+    userId,
+    strategyId,
+    address,
+    matchedBy,
+  }: {
+    userId: string;
+    strategyId: string;
+    address: unknown;
+    matchedBy?: string;
+  }): Promise<{ ok: boolean; reason: string | null }> => {
+    const strategy = requirePersonal(strategyId);
+    const parsed = strategy.personal.address.safeParse(address);
+    if (!parsed.success) return { ok: false, reason: "not-an-address" };
+    const addressKey = personalAddressKey({ personal: strategy.personal, address: parsed.data });
+    const holders = await store.activeHolders({
+      strategyId,
+      addressKey,
+      exceptUserId: userId,
+    });
+    if (holders.length > 0) return { ok: false, reason: "address-taken" };
+    const now = clock();
+    await store.upsert({
+      row: {
+        userId,
+        strategyQualifiedId: strategyId,
+        status: "active",
+        address: parsed.data,
+        addressKey,
+        source: "vouched",
+        matchedBy: matchedBy ?? null,
+        displayName: null,
+        reason: null,
+        vouched: true,
+        snoozedUntil: null,
+        promptedAt: null,
+        verifiedAt: now,
+        checkedAt: now,
+      },
+      now,
+    });
+    return { ok: true, reason: null };
+  };
+
   return {
     personalStrategies,
     ensureLegacyImported,
@@ -1462,6 +1527,8 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     probeAfterSave,
     syncDirectory,
     invite,
+    listActiveIdentities,
+    vouchIdentity,
     strategiesWithDirectory,
     pruneSignIns: () => store.pruneSignIns({ now: clock() }),
     removeUser: ({ userId }: { userId: string }) => store.removeAllOfUser({ userId }),

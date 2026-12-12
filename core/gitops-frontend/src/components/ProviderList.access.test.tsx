@@ -30,6 +30,7 @@ const provider = {
   hasAuthToken: true,
   syncInterval: 300,
   deletionPolicy: "orphan" as const,
+  config: {},
   lastSyncAt: null,
   lastSyncError: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),

@@ -33,7 +33,15 @@ describe("provider type registry", () => {
   it("links a synced file to the host's web UI", () => {
     const registry = createDefaultProviderTypeRegistry();
     const link = (id: string) =>
-      registry.get(id)?.sourceUrl?.({ baseUrl: null, repository: "acme/infra", filePath: "a.yaml" });
+      registry
+        .get(id)
+        ?.sourceUrl?.({
+          baseUrl: null,
+          target: "acme/infra",
+          config: {},
+          repository: "acme/infra",
+          filePath: "a.yaml",
+        });
     expect(link("github")).toBe("https://github.com/acme/infra/blob/HEAD/a.yaml");
     expect(link("gitlab")).toBe("https://gitlab.com/acme/infra/-/blob/HEAD/a.yaml");
   });
