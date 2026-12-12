@@ -97,6 +97,10 @@ describe("old-shape stored configs still load", () => {
       const isTelemetrySource = "signals" in definition;
       if (!isWidget && !isTelemetrySource) continue;
       const config = (definition as { config?: unknown }).config;
+      // Embed widgets carry a `dtoSchema` too, but they store no config: their
+      // declaration is data-free (id, surface, layout). Only a definition with a
+      // STORED config has to be versioned, so skip the config-less ones.
+      if (config === undefined) continue;
       expect(isVersionedLike(config)).toBe(true);
       if (!isVersionedLike(config)) continue;
       // The config stays at v1: a stored bare config is a valid v1 value.

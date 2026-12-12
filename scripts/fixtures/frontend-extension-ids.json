@@ -91,6 +91,7 @@
       "automation.tour"
     ]
   },
+  "backstage": {},
   "cache": {},
   "catalog": {
     "automation.entity-links": [
@@ -203,6 +204,7 @@
       "dependency.tour"
     ]
   },
+  "embed": {},
   "gitops": {
     "problems.evidence": [
       "problems.evidence.gitops.sync-failing"
