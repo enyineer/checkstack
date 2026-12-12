@@ -77,13 +77,15 @@ function statusKindFromHealth(
   }
 }
 
-/** A bounded list of `{ title, subtitle?, tone }` rows the layout renders. */
+/** A bounded list of `{ badge, title, tone }` rows the layout renders. */
 const healthSummarySchema = z.object({
   items: z
     .array(
       z.object({
+        /** The status word, rendered as the toned badge. */
+        badge: z.string().min(1).max(200),
+        /** The detail line under the badge, e.g. "2 of 3 checks passing". */
         title: z.string().min(1).max(200),
-        subtitle: z.string().min(1).max(200).optional(),
         tone: widgetToneSchema,
       }),
     )
@@ -108,8 +110,8 @@ async function resolveHealthSummary({
     return {
       items: [
         {
-          title: "No linked system",
-          subtitle: "Link this component to a Checkstack system to see its health.",
+          badge: "No linked system",
+          title: "Link this component to a Checkstack system to see its health.",
           tone: "neutral",
         },
       ],
@@ -141,8 +143,8 @@ async function resolveHealthSummary({
     return {
       items: [
         {
-          title: "No data",
-          subtitle: "No health source answered for the linked system.",
+          badge: "No data",
+          title: "No health source answered for the linked system.",
           tone: "neutral",
         },
       ],
@@ -152,14 +154,14 @@ async function resolveHealthSummary({
   const checks = worst.entry.checkStatuses;
   const total = checks.length;
   const passing = checks.filter((check) => check.status === "healthy").length;
-  const subtitle =
+  const title =
     total === 0 ? "No checks configured" : `${passing} of ${total} checks passing`;
 
   return {
     items: [
       {
-        title: STATUS_WORD[worst.kind],
-        subtitle,
+        badge: STATUS_WORD[worst.kind],
+        title,
         tone: TONE_BY_STATUS[worst.kind],
       },
     ],
@@ -178,12 +180,12 @@ const healthCardWidget = defineEmbedWidget({
   },
   layout: {
     version: 1,
+    // The status IS the toned badge (rendered from the item's `badge` + `tone`),
+    // never a neutral "Health" badge above a separate status line.
     root: {
-      type: "stack",
-      children: [
-        { type: "badge", text: "Health", tone: "neutral" },
-        { type: "list", items: { path: "items" }, maxItems: 1 },
-      ],
+      type: "list",
+      items: { path: "items" },
+      maxItems: 1,
     },
     empty: { title: "No health data", text: "No health checks answered for the linked system." },
   },
@@ -208,12 +210,12 @@ const healthSectionWidget = defineEmbedWidget({
   },
   layout: {
     version: 1,
+    // The status IS the toned badge (rendered from the item's `badge` + `tone`),
+    // never a neutral "Health" badge above a separate status line.
     root: {
-      type: "stack",
-      children: [
-        { type: "badge", text: "Health", tone: "neutral" },
-        { type: "list", items: { path: "items" }, maxItems: 1 },
-      ],
+      type: "list",
+      items: { path: "items" },
+      maxItems: 1,
     },
     empty: { title: "No health data", text: "No health checks answered for the linked systems." },
   },

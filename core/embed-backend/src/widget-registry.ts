@@ -16,19 +16,13 @@ import {
  * A domain plugin contributes a widget through {@link widgetExtensionPoint};
  * the embed platform answers `embed.listWidgets` / `embed.resolveWidgetData`
  * from this registry. Modelled on the status-page `defineWidgetType` (plan v2,
- * decision 6): a widget carries a STRICT `dtoSchema` allow-list, a per-viewer
- * server-side `resolve`, and the resources it binds (for the per-system authz
- * check). The declaration itself (id, surface, layout, dataSource) is the
- * frozen, data-free part; the resolver is never sent to the host.
+ * decision 6): a widget carries a STRICT `dtoSchema` allow-list and a per-viewer
+ * server-side `resolve`. The per-system authz check is driven by the entity-link
+ * provider's `boundSystemIds` / `readableSystemIds` split (see
+ * `resolveWidgetData`), never by a widget-declared binding. The declaration
+ * itself (id, surface, layout, dataSource) is the frozen, data-free part; the
+ * resolver is never sent to the host.
  */
-
-/** A resource a widget binds to, for the per-system authz check. */
-export interface BoundResource {
-  /** Qualified resource type, e.g. "catalog.system". */
-  resourceType: string;
-  /** The resource id. */
-  resourceId: string;
-}
 
 /**
  * What a widget's `resolve` is handed. The resolver runs server-side AS the
@@ -54,8 +48,6 @@ export interface EmbedWidgetResolveContext {
 export interface EmbedWidgetDefinition extends WidgetDeclaration {
   /** The public output shape (the allow-list) `resolve` returns. */
   dtoSchema: z.ZodType<unknown>;
-  /** Resources this widget references (drives the per-system authz check). */
-  boundResources(declaration: WidgetDeclaration): BoundResource[];
   /** Resolve the DTO from the viewer's readable systems. */
   resolve(args: { context: EmbedWidgetResolveContext }): Promise<unknown>;
 }
@@ -98,8 +90,6 @@ export interface EmbedWidgetSpec<TDto> {
   layout: WidgetDeclaration["layout"];
   /** The public output shape (the allow-list) `resolve` returns. */
   dtoSchema: z.ZodType<TDto>;
-  /** See {@link EmbedWidgetDefinition.boundResources}. Default: none. */
-  boundResources?(declaration: WidgetDeclaration): BoundResource[];
   /** See {@link EmbedWidgetDefinition.resolve}. */
   resolve(args: { context: EmbedWidgetResolveContext }): Promise<NoInfer<TDto>>;
 }
@@ -128,7 +118,6 @@ export function defineEmbedWidget<TDto>(
 ): EmbedWidgetRegistration {
   const {
     dtoSchema,
-    boundResources,
     resolve,
     ...declaration
   } = spec;
@@ -138,7 +127,6 @@ export function defineEmbedWidget<TDto>(
     ...declaration,
     [embedWidgetBrand]: true,
     dtoSchema: dtoSchema as z.ZodType<unknown>,
-    boundResources: boundResources ?? (() => []),
     resolve: async ({ context }) => resolve({ context }),
   };
 }

@@ -74,23 +74,29 @@ describe("healthcheck embed widgets", () => {
     });
     const dto = (await widget("healthcheck.health").resolve({
       context: { systemIds: ["sys1"], rpcClient: rpc, environment: "production" },
-    })) as { items: Array<{ title: string; subtitle?: string; tone: string }> };
+    })) as { items: Array<{ badge: string; title: string; tone: string }> };
 
     expect(dto.items).toHaveLength(1);
-    expect(dto.items[0]?.title).toBe("Degraded");
-    expect(dto.items[0]?.subtitle).toBe("2 of 3 checks passing");
+    expect(dto.items[0]?.badge).toBe("Degraded");
+    expect(dto.items[0]?.title).toBe("2 of 3 checks passing");
     expect(dto.items[0]?.tone).toBe("warning");
     for (const raw of RAW_ENUMS) {
       expect(JSON.stringify(dto)).not.toContain(`"${raw}"`);
     }
   });
 
+  it("renders the status as the toned badge, not a stray 'Health' badge", () => {
+    const layout = JSON.stringify(widget("healthcheck.health").layout);
+    expect(layout).not.toContain('"Health"');
+    expect(widget("healthcheck.health").layout.root).toMatchObject({ type: "list" });
+  });
+
   it("health shows No data when no health source answered", async () => {
     const rpc = fakeRpc({ statuses: {} });
     const dto = (await widget("healthcheck.healthSection").resolve({
       context: { systemIds: ["sys1"], rpcClient: rpc, environment: "production" },
-    })) as { items: Array<{ title: string; tone: string }> };
-    expect(dto.items[0]?.title).toBe("No data");
+    })) as { items: Array<{ badge: string; tone: string }> };
+    expect(dto.items[0]?.badge).toBe("No data");
     expect(dto.items[0]?.tone).toBe("neutral");
   });
 
@@ -98,8 +104,8 @@ describe("healthcheck embed widgets", () => {
     const rpc = fakeRpc({ statuses: {} });
     const dto = (await widget("healthcheck.health").resolve({
       context: { systemIds: [], rpcClient: rpc, environment: "production" },
-    })) as { items: Array<{ title: string }> };
-    expect(dto.items[0]?.title).toBe("No linked system");
+    })) as { items: Array<{ badge: string }> };
+    expect(dto.items[0]?.badge).toBe("No linked system");
   });
 
   it("checks renders each check with a human result", async () => {
