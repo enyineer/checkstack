@@ -30,7 +30,7 @@ Four presets and the Anonymous role are built in. The presets are computed from 
 |------|----------------|
 | Admin (`admin`) | Everything: users, roles and teams, secrets, publishing status pages, integrations, GitOps, notifications and platform settings. Holds the wildcard `*` rule. |
 | Editor (`editor`) | Everything Responder can do, plus creating and changing configuration: systems, health checks, SLOs, dashboards, automations, streams and status pages. Cannot publish status pages, manage users, roles or secrets, or change platform settings. |
-| Responder (`responder`) | Everything Viewer can do, plus acting on existing things: acknowledge issues, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns. |
+| Responder (`responder`) | Everything Viewer can do, plus acting on existing things: acknowledge problems, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns. |
 | Viewer (`viewer`) | Can see systems and what runs on them: health, incidents, maintenance, SLOs, dashboards, status pages, logs, metrics and traces. Cannot change anything, and cannot see users, roles, teams or platform settings. This is the default for new users, users created by an admin and first-time external logins (SAML, LDAP, GitHub). |
 | Anonymous (`anonymous`) | Logged-out visitors. See [Guest access](#guest-access). |
 
@@ -69,7 +69,7 @@ Manage it under **Settings > Organization > Teams and access > Guest access** (`
 
 The page marks the current preset and lists what a guest sees today, by area. If none of the presets fits, choose capabilities yourself: the matrix then offers only guest-safe capabilities. To **preview as guest**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.
 
-A guest whose Anonymous role holds **View issues** sees Home's "Needs attention" list with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
+A guest whose Anonymous role holds **View problems** sees Home's "Needs attention" list with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
 
 ## Teams own systems
 

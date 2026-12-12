@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
 import {
@@ -11,10 +11,8 @@ import {
   statusKindStyles,
 } from "@checkstack/ui";
 import type { SeverityCounts } from "../logic/triageProblems";
+import { ALL_UP, fleetHealthCaption } from "../logic/fleetHealth.logic";
 import { resolveProblemToneStyle } from "./problemToneStyles";
-
-/** The all-clear headline, in the glossary word ("Up"), never "healthy". */
-const ALL_UP = `All systems ${STATUS_WORD.up.toLowerCase()}`;
 
 /** One segment of the composition bar (worst-first). */
 interface BarSegment {
@@ -61,21 +59,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
   onToneSelect,
   isLowPower,
 }) => {
-  const { caption, tone } = useMemo<{
-    caption: string;
-    tone: StatusOrNeutral;
-  }>(() => {
-    if (problemsCount === 0) {
-      return { caption: ALL_UP, tone: "up" };
-    }
-    if (counts.error > 0) {
-      return { caption: "Critical issues active", tone: "down" };
-    }
-    if (counts.warn > 0) {
-      return { caption: "Degraded performance", tone: "degraded" };
-    }
-    return { caption: "Worth a look", tone: "neutral" };
-  }, [problemsCount, counts.error, counts.warn]);
+  const { caption, tone } = fleetHealthCaption({ problemsCount, counts });
 
   const segments: BarSegment[] = [
     { key: "error", label: "critical", count: counts.error, status: "down" },

@@ -445,7 +445,7 @@ export const PRESET_ROLES: readonly PresetRole[] = [
     level: "operate",
     title: "Responder",
     description:
-      "Everything a Viewer can do, plus acting on existing things: acknowledge issues, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns.",
+      "Everything a Viewer can do, plus acting on existing things: acknowledge problems, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns.",
   },
   {
     id: "editor",

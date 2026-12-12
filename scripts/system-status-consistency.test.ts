@@ -16,20 +16,28 @@ import {
   computeSystemIssues,
   type SourceDrafts,
 } from "../core/triage-backend/src/aggregate.ts";
-import { verdictsFromGroups } from "../core/triage-common/src/index.ts";
+import {
+  verdictsFromGroups,
+  groupTone,
+  countGroupsByTone,
+  resolveSystemStatus,
+  TRIAGE_TONE_BUCKETS,
+} from "../core/triage-common/src/index.ts";
 import {
   applyStatusSource,
   mergeSituation,
 } from "../core/catalog-backend/src/system-hub/merge.logic.ts";
 import { buildSystemsTableRows } from "../core/catalog-frontend/src/components/systems/systemsTable.logic.ts";
 import { resolveBannerStatus } from "../core/catalog-frontend/src/components/system-hub/outageBanner.logic.ts";
+import { buildSystemHealthFrame } from "../core/dashboards-backend/src/core-widget-readers.ts";
+import { problemsFromGroups } from "../core/dashboard-frontend/src/logic/triageProblems.ts";
 // The kinds the owning plugins really contribute, so a change to their
 // folding / demotion declarations is caught here too.
 import { CHECK_TRIAGE_KIND } from "../core/healthcheck-backend/src/triage/issue-source.ts";
 import { INCIDENT_TRIAGE_KIND } from "../core/incident-backend/src/triage-source.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { statusKindOrUndefined } from "../core/common/src/index.ts";
+import { statusKindOrUndefined, statusKindSchema } from "../core/common/src/index.ts";
 import {
   BUILTIN_WIDGET_IDS,
   deriveOverallStatus,
@@ -155,8 +163,29 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
     }),
   });
 
+  const group = groups.find((g) => g.systemId === SYSTEM);
+  const homeTone = group ? groupTone({ group }) : undefined;
+  const dashboardTone = problemsFromGroups({ groups })[0]?.worstTone;
+  const widgetFrame = buildSystemHealthFrame({ groups, systemCount: 1 }).frame;
+  // The widget's row status is a data-frame cell (string | number | null);
+  // parse it back into the Porcelain vocabulary.
+  const widgetCell =
+    widgetFrame.kind === "table" ? widgetFrame.rows[0]?.status : undefined;
+  const widgetRowStatus = statusKindSchema.safeParse(widgetCell);
+
   return {
-    home: groups.find((g) => g.systemId === SYSTEM)?.status ?? HEALTH_KIND[scenario.health],
+    // The Home table row badge and the summary count read the SAME status:
+    // the row from the group's verdict, the summary bucket from `groupTone`.
+    homeRow: group?.status ?? undefined,
+    homeSummary: homeTone
+      ? statusKindOrUndefined(TRIAGE_TONE_BUCKETS[homeTone].status)
+      : undefined,
+    // The dashboard's System health widget: its table row status and the
+    // bucket its fleet-health legend counts the system in.
+    dashboardWidgetRow: widgetRowStatus.success ? widgetRowStatus.data : undefined,
+    dashboardWidgetTone: dashboardTone
+      ? statusKindOrUndefined(TRIAGE_TONE_BUCKETS[dashboardTone].status)
+      : undefined,
     systemsList: row?.status,
     systemPage: situation.status,
     systemHeader: resolveBannerStatus({
@@ -207,6 +236,38 @@ describe("one system status on every surface", () => {
       });
     });
   }
+
+  it("counts a major incident with no health checks as degraded, never critical", () => {
+    // The Home one-status bug: a system with only a major incident (no checks)
+    // showed "1 critical, 0 degraded" in the summary while its row read
+    // "Degraded" and the dashboard widget said "1 Critical". The major
+    // incident's severity is `error`, but its status is `degraded`, and every
+    // surface must read the status.
+    const sources: SourceDrafts[] = [incident("error", "degraded")];
+    const issues = computeSystemIssues({ sources }).get(SYSTEM) ?? [];
+    const { groups } = buildGroups({
+      issuesBySystem: new Map([[SYSTEM, issues]]),
+      globalFingerprints: new Map(),
+      describe: new Map(),
+      acks: new Map(),
+      snoozes: new Map(),
+      now: NOW,
+      includeSnoozed: true,
+      includeAcknowledged: true,
+    });
+    const group = groups.find((g) => g.systemId === SYSTEM);
+    if (!group) throw new Error("expected a group");
+    // No health source answered, so the verdict IS the resolved status.
+    expect(resolveSystemStatus({ issueStatus: group.status })).toBe("degraded");
+    // The summary bucket and the dashboard tone agree with the row badge.
+    expect(groupTone({ group })).toBe("warn");
+    expect(countGroupsByTone({ groups })).toEqual({ error: 0, warn: 1, info: 0 });
+    expect(problemsFromGroups({ groups })[0]?.worstTone).toBe("warn");
+    const widgetFrame = buildSystemHealthFrame({ groups, systemCount: 1 }).frame;
+    expect(
+      widgetFrame.kind === "table" ? widgetFrame.rows[0]?.status : undefined,
+    ).toBe("degraded");
+  });
 
   it("an open incident on the status page counts with the app's status", () => {
     // The incidents widget's `impact` (what the page banner rolls up) is the

@@ -23,6 +23,9 @@ import type { Page } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
+// Screenshots are captured light-theme at 1440x900.
+test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+
 const NAV_TIMEOUT = 30_000;
 
 /**
@@ -70,6 +73,14 @@ test.describe("home on a fresh install", () => {
     await expect(page.locator("body")).not.toContainText(
       "This page failed to load",
     );
+
+    // The all-clear Home: nothing needs attention. Captured for the docs
+    // screenshots (light theme, 1440x900, the harness viewport).
+    await page.screenshot({
+      path: process.env.SHOTS_DIR
+        ? `${process.env.SHOTS_DIR}/home-all-clear.png`
+        : undefined,
+    });
   });
 
   test("an old ?view=dashboard link still opens Home", async ({ page }) => {

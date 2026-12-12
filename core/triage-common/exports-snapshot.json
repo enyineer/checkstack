@@ -139,6 +139,7 @@
       "severityToTone": "function",
       "signalStatusKind": "function",
       "sinceFromGroups": "function",
+      "statusTone": "function",
       "toneToSeverity": "function",
       "triageAccess": "const",
       "triageCapabilities": "const",

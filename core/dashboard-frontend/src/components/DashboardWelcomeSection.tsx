@@ -49,7 +49,7 @@ const HomeNotices: React.FC<{ showWelcomeTip: boolean }> = ({
       {/*
         Guests see only what an admin granted to the Anonymous role (nothing by
         default), so Home would otherwise be an empty page with no way forward.
-        A guest who may View issues sees the triage list instead.
+        A guest who may View problems sees the triage list instead.
       */}
       {showGuestSignInCard({
         sessionLoading,

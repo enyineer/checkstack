@@ -10,8 +10,8 @@ import {
   summaryCounts,
 } from "./home-table.logic";
 
-const critical = makeGroup({ systemId: "a", worstSeverity: "critical" });
-const failing = makeGroup({ systemId: "b", worstSeverity: "error" });
+const critical = makeGroup({ systemId: "a", worstSeverity: "critical", status: "down" });
+const failing = makeGroup({ systemId: "b", worstSeverity: "error", status: "down" });
 const degraded = makeGroup({ systemId: "c", worstSeverity: "warn", status: "degraded" });
 const watch = makeGroup({ systemId: "d", worstSeverity: "info", status: null });
 
@@ -25,6 +25,17 @@ describe("summaryCounts", () => {
       { tone: "error", count: 2, word: "critical" },
       { tone: "warn", count: 1, word: "degraded" },
       { tone: "info", count: 1, word: "watch" },
+    ]);
+  });
+
+  it("counts a major incident (severity error, status degraded) as degraded", () => {
+    const major = makeGroup({ systemId: "e", worstSeverity: "error", status: "degraded" });
+    expect(
+      summaryCounts({ groups: [major] }).map(({ tone, count }) => ({ tone, count })),
+    ).toEqual([
+      { tone: "error", count: 0 },
+      { tone: "warn", count: 1 },
+      { tone: "info", count: 0 },
     ]);
   });
 

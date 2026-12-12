@@ -93,7 +93,7 @@ Rules `defineTourChapter` enforces (a mistake fails when the module loads, in yo
 - The id is `<pluginId>.<key>` in lowercase kebab-case.
 - Levels are unique and ascend (`view`, `operate`, `edit`, `admin`). Levels are cumulative: a person sees the steps of every level up to the highest they can use. The first level holds the chapter's core steps (2 to 4); each higher level lists only the steps it ADDS (1 to 4), so a higher level never hides what the chapter is for. A step id repeated in a higher level replaces that step's text in place; use it sparingly.
 - A chapter has at most 8 steps across all levels, with unique kebab-case step ids.
-- Each level's `promise` still covers the chapter's core purpose and names what the level adds (for example "See what needs attention, and acknowledge or snooze issues"). The panel shows no level label; it shows a "You can view" badge only when a person can just read a chapter that offers more.
+- Each level's `promise` still covers the chapter's core purpose and names what the level adds (for example "See what needs attention, and acknowledge or snooze problems"). The panel shows no level label; it shows a "You can view" badge only when a person can just read a chapter that offers more.
 - `stepsAtLevel({ chapter, level })` returns the cumulative steps with the level that introduced each one.
 - No em dashes in text. Write in the words of the audience (a viewer reads "follow", an editor reads "build").
 - `since` is the product version that introduced the chapter; bump `version` when you rewrite one, so people who saw the old text are offered the update.
