@@ -9,5 +9,8 @@ import { definePluginMetadata } from "@checkstack/common";
  */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "triage",
-  title: "Issues",
+  // The feature name, shown as the capability group heading in Settings > Teams
+  // and access. Never "Issues": the glossary calls these "problems", and a
+  // "Problems" plugin already owns its own group.
+  title: "Triage",
 });
