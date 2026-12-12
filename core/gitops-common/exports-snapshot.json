@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "CHECKSTACK_API_VERSION": "const",
+      "CHECKSTACK_API_VERSION_ALIASES": "const",
       "DEFAULT_APPLY_DOCS": "const",
       "DEFAULT_PATH_PATTERN": "const",
       "DEFAULT_SYNC_INTERVAL_SECONDS": "const",
@@ -79,6 +80,7 @@
       "gitopsSyncFailingProblem": "const",
       "gitopsSyncHealthAlertType": "const",
       "gitopsTourContribution": "const",
+      "isKnownApiVersion": "function",
       "kindApplyDocsSchema": "const",
       "kindDeprecationSchema": "const",
       "kindDescriptionSchema": "const",
@@ -93,6 +95,7 @@
       "manifestIssueSchema": "const",
       "manifestReferenceResolutionSchema": "const",
       "manifestValidationResultSchema": "const",
+      "normalizeApiVersion": "function",
       "parseProviderConfig": "function",
       "pluginMetadata": "const",
       "projectKindForAi": "function",
