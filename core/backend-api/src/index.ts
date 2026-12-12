@@ -91,6 +91,8 @@ export * from "./guarded-fetch";
 export * from "./user-rpc-client";
 export * from "./instance-runtime";
 export * from "./platform-info";
+export * from "./external-fetch";
+export * from "./egress-proxy-env";
 export * from "./unhandled-error-sink";
 export * from "./secrets-service";
 export * from "./settings-service";

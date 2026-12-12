@@ -420,10 +420,28 @@
     "backstage_acceptSuggestedLink": {
       "effect": "mutate"
     },
+    "backstage_applyTeamSync": {
+      "effect": "mutate"
+    },
+    "backstage_confirmIdentityMapping": {
+      "effect": "mutate"
+    },
     "backstage_getLinkReviewEntry": {
       "effect": "read"
     },
+    "backstage_listImportProviders": {
+      "effect": "read"
+    },
     "backstage_listLinkReview": {
+      "effect": "read"
+    },
+    "backstage_previewIdentityMapping": {
+      "effect": "read"
+    },
+    "backstage_previewImport": {
+      "effect": "read"
+    },
+    "backstage_previewTeamSync": {
       "effect": "read"
     },
     "backstage_rejectEntityLink": {
@@ -655,6 +673,9 @@
       "effect": "read"
     },
     "gitops_listProviderTypes": {
+      "effect": "read"
+    },
+    "gitops_previewProviderSync": {
       "effect": "read"
     },
     "gitops_triggerSync": {
@@ -1257,6 +1278,12 @@
     "notification_updateTeamChannel": {
       "effect": "mutate"
     },
+    "outbound-proxy_getOutboundProxySettings": {
+      "effect": "read"
+    },
+    "outbound-proxy_updateOutboundProxySettings": {
+      "effect": "mutate"
+    },
     "pluginmanager_install": {
       "effect": "mutate"
     },
@@ -1686,6 +1713,18 @@
     "triage_unsnoozeSystem": {
       "effect": "mutate"
     },
+    "updates_checkNow": {
+      "effect": "mutate"
+    },
+    "updates_getStatus": {
+      "effect": "read"
+    },
+    "updates_getUpdatesSettings": {
+      "effect": "read"
+    },
+    "updates_updateUpdatesSettings": {
+      "effect": "mutate"
+    },
     "usage-reporting_getLastReport": {
       "effect": "read"
     },
@@ -1824,8 +1863,14 @@
     "automation.updateAutomation": "automation_update",
     "automation.validateDefinition": "automation_validateDefinition",
     "backstage.acceptSuggestedLink": "backstage_acceptSuggestedLink",
+    "backstage.applyTeamSync": "backstage_applyTeamSync",
+    "backstage.confirmIdentityMapping": "backstage_confirmIdentityMapping",
     "backstage.getLinkReviewEntry": "backstage_getLinkReviewEntry",
+    "backstage.listImportProviders": "backstage_listImportProviders",
     "backstage.listLinkReview": "backstage_listLinkReview",
+    "backstage.previewIdentityMapping": "backstage_previewIdentityMapping",
+    "backstage.previewImport": "backstage_previewImport",
+    "backstage.previewTeamSync": "backstage_previewTeamSync",
     "backstage.rejectEntityLink": "backstage_rejectEntityLink",
     "backstage.restoreEntityLink": "backstage_restoreEntityLink",
     "cache.getConfiguration": "cache_getConfiguration",
@@ -1902,6 +1947,7 @@
     "gitops.listProvenanceEvents": "gitops_listProvenanceEvents",
     "gitops.listProviders": "gitops_listProviders",
     "gitops.listProviderTypes": "gitops_listProviderTypes",
+    "gitops.previewProviderSync": "gitops_previewProviderSync",
     "gitops.triggerSync": "gitops_triggerSync",
     "gitops.updateProvider": "gitops_updateProvider",
     "gitops.validateManifest": "gitops_validateManifest",
@@ -2099,6 +2145,8 @@
     "notification.updateChannelIdentitySettings": "notification_updateChannelIdentitySettings",
     "notification.updateDeliveryStrategy": "notification_updateDeliveryStrategy",
     "notification.updateTeamChannel": "notification_updateTeamChannel",
+    "outbound-proxy.getOutboundProxySettings": "outbound-proxy_getOutboundProxySettings",
+    "outbound-proxy.updateOutboundProxySettings": "outbound-proxy_updateOutboundProxySettings",
     "pluginmanager.install": "pluginmanager_install",
     "pluginmanager.list": "pluginmanager_list",
     "pluginmanager.listEvents": "pluginmanager_listEvents",
@@ -2243,6 +2291,10 @@
     "triage.snoozeSystem": "triage_snoozeSystem",
     "triage.unacknowledgeSystem": "triage_unacknowledgeSystem",
     "triage.unsnoozeSystem": "triage_unsnoozeSystem",
+    "updates.checkNow": "updates_checkNow",
+    "updates.getStatus": "updates_getStatus",
+    "updates.getUpdatesSettings": "updates_getUpdatesSettings",
+    "updates.updateUpdatesSettings": "updates_updateUpdatesSettings",
     "usage-reporting.getLastReport": "usage-reporting_getLastReport",
     "usage-reporting.getStatus": "usage-reporting_getStatus",
     "usage-reporting.previewReport": "usage-reporting_previewReport"

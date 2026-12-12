@@ -50,6 +50,7 @@
     "@checkstack/metricstream-common": "workspace:*",
     "@checkstack/navigation-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
+    "@checkstack/outbound-proxy-common": "workspace:*",
     "@checkstack/pluginmanager-common": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/queue-common": "workspace:*",
@@ -63,6 +64,7 @@
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
+    "@checkstack/updates-common": "workspace:*",
     "@checkstack/usage-reporting-common": "workspace:*",
     "@orpc/client": "1.15.0",
     "@orpc/openapi-client": "^1.14.3"

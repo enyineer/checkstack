@@ -253,6 +253,15 @@
       "path": "./core/otlp-wire"
     },
     {
+      "path": "./core/outbound-proxy-backend"
+    },
+    {
+      "path": "./core/outbound-proxy-common"
+    },
+    {
+      "path": "./core/outbound-proxy-frontend"
+    },
+    {
       "path": "./core/pluginmanager-common"
     },
     {
@@ -416,6 +425,15 @@
     },
     {
       "path": "./core/ui"
+    },
+    {
+      "path": "./core/updates-backend"
+    },
+    {
+      "path": "./core/updates-common"
+    },
+    {
+      "path": "./core/updates-frontend"
     },
     {
       "path": "./core/usage-ingest"

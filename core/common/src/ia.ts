@@ -256,6 +256,8 @@ export const RESERVED_MOUNTS = {
     "metricstream",
     "navigation",
     "notification",
+    // Settings > Platform > Outbound proxy (the public-internet egress proxy).
+    "outbound-proxy",
     "pluginmanager",
     "problems",
     "queue",
@@ -266,6 +268,8 @@ export const RESERVED_MOUNTS = {
     "theme",
     "tracestream",
     "triage",
+    // Settings > Platform > Updates (the update check and outbound proxy).
+    "updates",
     "usage-reporting",
   ],
 } as const satisfies Readonly<Record<string, readonly string[]>>;

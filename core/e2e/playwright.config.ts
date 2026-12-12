@@ -4,6 +4,7 @@ import {
   ADMIN_STORAGE_STATE,
   MEMBER_STORAGE_STATE,
 } from "./tests/support/auth";
+import { UPDATES_STUB_URL } from "./tests/support/updates-stub";
 
 /**
  * App-wide end-to-end tests (authenticated), BOOT-ONCE model.
@@ -44,6 +45,13 @@ import {
  * to one already on 3100. `start-e2e-server.ts` reads the same variable.
  */
 const E2E_PORT = process.env.CHECKSTACK_E2E_PORT ?? "3100";
+
+/**
+ * Point the update check at the spec's local stub (see
+ * `tests/support/updates-stub.ts`) so no e2e run ever reaches GitHub. Set here,
+ * before the webServer spawns, so the backend inherits it.
+ */
+process.env.CHECKSTACK_UPDATE_CHECK_URL = UPDATES_STUB_URL;
 
 export default createPlaywrightConfig({
   baseURL: `http://localhost:${E2E_PORT}`,

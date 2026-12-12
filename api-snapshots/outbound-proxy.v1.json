@@ -1,0 +1,47 @@
+{
+  "pluginId": "outbound-proxy",
+  "procedures": {
+    "getOutboundProxySettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "noProxy": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "updateOutboundProxySettings": {
+      "input": {
+        "properties": {
+          "noProxy": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "proxyUrl": {
+            "maxLength": 2048,
+            "pattern": "^https?:\\/\\/\\S+$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "noProxy": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@checkstack/usage-reporting-common": "workspace:*",
+    "@checkstack/outbound-proxy-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "drizzle-orm": "^0.45.0",

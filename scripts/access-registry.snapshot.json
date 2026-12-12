@@ -72,6 +72,7 @@
     "navigation.findability.manage",
     "notification.notification.manage",
     "notification.notification.operate",
+    "outbound-proxy.settings.manage",
     "pluginmanager.plugin.manage",
     "pluginmanager.plugin.read",
     "problems.settings.manage",
@@ -101,6 +102,7 @@
     "triage.issues.read",
     "triage.wall-link.manage",
     "triage.wall.read",
+    "updates.settings.manage",
     "usage-reporting.settings.manage"
   ],
   "resourceTypes": [
