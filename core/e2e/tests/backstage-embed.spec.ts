@@ -3,6 +3,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { setDarkAndSettle, setLight } from "./support/theme";
 
 /**
  * Browser verification for the embed and Backstage settings pages (phase P1a),
@@ -201,9 +202,9 @@ test.describe("embed and backstage settings", () => {
     ).toBeVisible();
     await shot({ page, name: "bs-backstage-claims" });
     // The same surface in dark theme.
-    await page.emulateMedia({ colorScheme: "dark" });
+    await setDarkAndSettle(page);
     await shot({ page, name: "bs-backstage-claims-dark" });
-    await page.emulateMedia({ colorScheme: "light" });
+    await setLight(page);
 
     // Suggestions: a readable system whose name matches an unlinked entity.
     await page.getByRole("button", { name: "Suggested", exact: true }).click();
@@ -219,9 +220,9 @@ test.describe("embed and backstage settings", () => {
     await expect(ignoredRow).toBeVisible({ timeout: NAV });
     await expect(ignoredRow.getByText("e2e", { exact: true })).toBeVisible();
     await shot({ page, name: "bs-backstage-rejected" });
-    await page.emulateMedia({ colorScheme: "dark" });
+    await setDarkAndSettle(page);
     await shot({ page, name: "bs-backstage-rejected-dark" });
-    await page.emulateMedia({ colorScheme: "light" });
+    await setLight(page);
   });
 
   test("rejecting a claim moves it to the ignored list, and restoring returns it", async ({

@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { setDarkAndSettle, setLight } from "./support/theme";
 
 /**
  * Browser verification for the Backstage setup page: the import preview, the
@@ -126,25 +127,6 @@ async function shotSection({
   if (!dir) return;
   await page.getByRole("main").getByRole("region", { name: section }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${dir}/${name}.png` });
-}
-
-/**
- * Switch the page to dark and WAIT for the theme to settle. The app applies the
- * dark class in an effect and the table rows animate `color`, so a screenshot
- * (or a contrast check) taken immediately can catch a half-applied theme with
- * light-mode text on a dark background. Waiting for `html.dark` plus the
- * transition makes both deterministic.
- */
-async function setDarkAndSettle(page: Page): Promise<void> {
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
-  await page.waitForTimeout(300);
-}
-
-async function setLight(page: Page): Promise<void> {
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.waitForFunction(() => document.documentElement.classList.contains("light"));
-  await page.waitForTimeout(300);
 }
 
 /** Parse an `rgb(...)`/`rgba(...)` computed colour into its channels. */
