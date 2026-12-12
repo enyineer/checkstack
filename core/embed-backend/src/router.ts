@@ -56,11 +56,17 @@ function toggleFor({
 }
 
 /** The "Open in Checkstack" deep link for the resolved systems. */
-function openUrlFor({ systemIds }: { systemIds: readonly string[] }): string {
+function openUrlFor({
+  systemIds,
+  providers,
+}: {
+  systemIds: readonly string[];
+  providers: readonly EntityLinkProvider[];
+}): string {
+  const provider = providers[0];
   const first = systemIds[0];
-  return first === undefined
-    ? "/systems"
-    : `/systems/${encodeURIComponent(first)}`;
+  if (provider === undefined) return "/";
+  return provider.urlFor(first === undefined ? {} : { systemId: first });
 }
 
 export function createEmbedRouter({
@@ -99,9 +105,10 @@ export function createEmbedRouter({
       });
       // Resolve the host entity to systems AS the caller. A host may have
       // several providers; the links and the readability split are merged.
+      const providers = entityLinkProviders();
       let boundSystemIds: string[] = [];
       let readableSystemIds: string[] = [];
-      for (const provider of entityLinkProviders()) {
+      for (const provider of providers) {
         const resolution = await provider.resolve({
           entityRefs: [input.entityRef],
           environment: input.environment,
@@ -123,7 +130,7 @@ export function createEmbedRouter({
               environment: input.environment,
             },
           }),
-        openUrl: openUrlFor,
+        openUrl: ({ systemIds }) => openUrlFor({ systemIds, providers }),
       });
       if (!result.ok) {
         // A viewer who may read none of the linked systems is denied, never

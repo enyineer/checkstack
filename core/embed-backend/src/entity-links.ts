@@ -47,6 +47,13 @@ export interface EntityLinkProvider {
   id: string;
   /** Resolve the links for the given host entity refs, scoped to the caller. */
   resolve(args: EntityLinkResolveArgs): Promise<EntityLinkResolution>;
+  /**
+   * A deep link into Checkstack for a resolved system (else the systems list),
+   * built from the catalog's route data. The platform owns the "Open in
+   * Checkstack" envelope but must not import the catalog (dependencies flow
+   * specific to general), so the domain provider supplies the URL.
+   */
+  urlFor(args: { systemId?: string }): string;
 }
 
 /** The handle a host plugin receives from {@link entityLinkProviderExtensionPoint}. */
