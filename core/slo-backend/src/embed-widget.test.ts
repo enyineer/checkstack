@@ -54,11 +54,23 @@ describe("slo embed widgets", () => {
     expect(dto.items[0]?.tone).toBe("success");
   });
 
-  it("says No objective when the linked systems define none", async () => {
+  it("returns an empty payload, never a 100% budget, when the linked systems define no objective", async () => {
+    const rpc = rpcWith({ systems: {} });
+    for (const id of ["slo.budget", "slo.budgetHome"]) {
+      const dto = (await widget(id).resolve({
+        context: { systemIds: ["sys1"], rpcClient: rpc, environment: "production" },
+      })) as { remainingPercent: number | null; items: unknown[] };
+      expect(dto.remainingPercent).toBeNull();
+      expect(dto.items).toEqual([]);
+    }
+  });
+
+  it("returns an empty payload when no system is linked", async () => {
     const rpc = rpcWith({ systems: {} });
     const dto = (await widget("slo.budget").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, environment: "production" },
-    })) as { items: Array<{ title: string }> };
-    expect(dto.items[0]?.title).toBe("No objective");
+      context: { systemIds: [], rpcClient: rpc, environment: "production" },
+    })) as { remainingPercent: number | null; items: unknown[] };
+    expect(dto.remainingPercent).toBeNull();
+    expect(dto.items).toEqual([]);
   });
 });

@@ -16,7 +16,8 @@ import {
  */
 
 const budgetSchema = z.object({
-  remainingPercent: z.number().min(0).max(100),
+  /** Null when the linked systems define no objective (renders the empty state). */
+  remainingPercent: z.number().min(0).max(100).nullable(),
   items: z
     .array(
       z.object({
@@ -24,16 +25,18 @@ const budgetSchema = z.object({
         tone: z.enum(["neutral", "info", "success", "warning", "danger"]),
       }),
     )
-    .min(1)
     .max(1),
 });
+
+/** No objective: every field empty, so hosts render the widget's empty state, never "100%". */
+const noObjective = (): z.infer<typeof budgetSchema> => ({ remainingPercent: null, items: [] });
 
 async function resolveBudget(
   rpcClient: RpcClient,
   systemIds: readonly string[],
 ): Promise<z.infer<typeof budgetSchema>> {
   if (systemIds.length === 0) {
-    return { remainingPercent: 100, items: [{ title: "No objective", tone: "neutral" }] };
+    return noObjective();
   }
   const { systems } = await rpcClient
     .forPlugin(SloApi)
@@ -48,14 +51,15 @@ async function resolveBudget(
       if (status.isBreaching) breaching = true;
     }
   }
+  if (!hasObjective) {
+    return noObjective();
+  }
   return {
     remainingPercent: Math.round(remaining * 10) / 10,
     items: [
-      hasObjective
-        ? breaching
-          ? { title: "Breaching", tone: "danger" }
-          : { title: "Within budget", tone: "success" }
-        : { title: "No objective", tone: "neutral" },
+      breaching
+        ? { title: "Breaching", tone: "danger" }
+        : { title: "Within budget", tone: "success" },
     ],
   };
 }

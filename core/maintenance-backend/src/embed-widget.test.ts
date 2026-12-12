@@ -67,4 +67,13 @@ describe("maintenance embed widgets", () => {
     })) as { windows: Array<{ system: string }> };
     expect(dto.windows[0]?.system).toBe("checkout-api");
   });
+
+  it("returns no windows when no system is linked", async () => {
+    for (const id of ["maintenance.forEntity", "maintenance.upcomingHome"]) {
+      const dto = (await widget(id).resolve({
+        context: { systemIds: [], rpcClient: rpc, environment: "production" },
+      })) as { windows: unknown[] };
+      expect(dto.windows).toEqual([]);
+    }
+  });
 });

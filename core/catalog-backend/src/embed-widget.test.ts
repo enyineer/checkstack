@@ -40,4 +40,16 @@ describe("catalog mySystems embed widget", () => {
     ]);
     expect(JSON.stringify(dto)).not.toContain("sys1");
   });
+
+  it("returns no systems when none is linked", async () => {
+    const rpc = {
+      forPlugin: () => ({
+        listSystems: async () => ({ systems: [{ id: "sys1", name: "checkout-api" }] }),
+      }),
+    } as unknown as RpcClient;
+    const dto = (await widget().resolve({
+      context: { systemIds: [], rpcClient: rpc, environment: "production" },
+    })) as { systems: unknown[] };
+    expect(dto.systems).toEqual([]);
+  });
 });
