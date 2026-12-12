@@ -1,0 +1,457 @@
+{
+  "pluginId": "backstage",
+  "procedures": {
+    "acceptSuggestedLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId",
+          "location"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ignored": {
+            "type": "boolean"
+          },
+          "ignoredAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "ignoredBy": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "provenance": {
+            "enum": [
+              "annotation",
+              "imported",
+              "suggestion"
+            ],
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemName": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId",
+          "systemName",
+          "provenance",
+          "location",
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "getLinkReviewEntry": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "entityRef": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "ignored": {
+                "type": "boolean"
+              },
+              "ignoredAt": {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              "ignoredBy": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "location": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "provenance": {
+                "enum": [
+                  "annotation",
+                  "imported",
+                  "suggestion"
+                ],
+                "type": "string"
+              },
+              "systemId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "systemName": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "entityRef",
+              "systemId",
+              "systemName",
+              "provenance",
+              "location",
+              "ignored"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "listLinkReview": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entityRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ignored": {
+                  "type": "boolean"
+                },
+                "ignoredAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "type": "string"
+                },
+                "ignoredBy": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "location": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "provenance": {
+                  "enum": [
+                    "annotation",
+                    "imported",
+                    "suggestion"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entityRef",
+                "systemId",
+                "systemName",
+                "provenance",
+                "location",
+                "ignored"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "ignored": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entityRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ignored": {
+                  "type": "boolean"
+                },
+                "ignoredAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "type": "string"
+                },
+                "ignoredBy": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "location": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "provenance": {
+                  "enum": [
+                    "annotation",
+                    "imported",
+                    "suggestion"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entityRef",
+                "systemId",
+                "systemName",
+                "provenance",
+                "location",
+                "ignored"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entityRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "same-repo-url",
+                    "similar-name"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entityRef",
+                "systemId",
+                "systemName",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "claims",
+          "suggestions",
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "rejectEntityLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ignored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "reportEntityLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId",
+          "location"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "stored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stored"
+        ],
+        "type": "object"
+      }
+    },
+    "restoreEntityLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restored"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

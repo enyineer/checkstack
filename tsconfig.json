@@ -439,6 +439,9 @@
       "path": "./plugins/auth-saml-backend"
     },
     {
+      "path": "./plugins/backstage-backend"
+    },
+    {
       "path": "./plugins/backstage-common"
     },
     {

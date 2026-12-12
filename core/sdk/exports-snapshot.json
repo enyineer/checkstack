@@ -9,6 +9,7 @@
       "ApiDocsApi": "const",
       "AuthApi": "const",
       "AutomationApi": "const",
+      "BackstageApi": "const",
       "CacheApi": "const",
       "CatalogApi": "const",
       "CheckstackClient": "interface",

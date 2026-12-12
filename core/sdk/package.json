@@ -33,6 +33,7 @@
     "@checkstack/api-docs-common": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
+    "@checkstack/backstage-common": "workspace:*",
     "@checkstack/cache-common": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/command-common": "workspace:*",

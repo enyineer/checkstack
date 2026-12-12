@@ -8,6 +8,9 @@
       "path": "../../core/auth-common"
     },
     {
+      "path": "../../core/catalog-common"
+    },
+    {
       "path": "../../core/common"
     }
   ]

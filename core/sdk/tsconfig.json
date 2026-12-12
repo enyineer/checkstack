@@ -6,6 +6,9 @@
   ],
   "references": [
     {
+      "path": "../../plugins/backstage-common"
+    },
+    {
       "path": "../ai-common"
     },
     {

@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/backstage-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "BackstageLinkRow": "interface",
+      "SystemRef": "interface",
+      "buildEntityLinkResolution": "function",
+      "createBackstageLinkStore": "function",
+      "default": "const",
+      "suggestFor": "function"
+    }
+  },
+  "patterns": []
+}

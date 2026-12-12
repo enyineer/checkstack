@@ -11,6 +11,7 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
 import { ApiDocsApi } from "@checkstack/api-docs-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { AutomationApi } from "@checkstack/automation-common";
+import { BackstageApi } from "@checkstack/backstage-common";
 import { CacheApi } from "@checkstack/cache-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { CommandApi } from "@checkstack/command-common";
@@ -904,6 +905,36 @@ export interface CheckstackClient {
      * Validate a drafted automation definition against the live trigger, action and artifact registries and return any errors.
      */
     validateDefinition: InferClient<typeof AutomationApi>["validateDefinition"];
+  };
+  backstage: Omit<InferClient<typeof BackstageApi>, "acceptSuggestedLink" | "getLinkReviewEntry" | "listLinkReview" | "rejectEntityLink" | "reportEntityLink" | "restoreEntityLink"> & {
+    /**
+     * Accept a suggested component-to-system link..
+     * Side effects: Writes data.
+     */
+    acceptSuggestedLink: InferClient<typeof BackstageApi>["acceptSuggestedLink"];
+    /**
+     * Get one component-to-system link claim..
+     */
+    getLinkReviewEntry: InferClient<typeof BackstageApi>["getLinkReviewEntry"];
+    /**
+     * List the component-to-system links a Backstage system manager reviews..
+     */
+    listLinkReview: InferClient<typeof BackstageApi>["listLinkReview"];
+    /**
+     * Reject (ignore) a component-to-system annotation link..
+     * Side effects: Writes data.
+     */
+    rejectEntityLink: InferClient<typeof BackstageApi>["rejectEntityLink"];
+    /**
+     * Report a component-to-system annotation link from a Backstage catalog..
+     * Side effects: Writes data.
+     */
+    reportEntityLink: InferClient<typeof BackstageApi>["reportEntityLink"];
+    /**
+     * Restore a rejected component-to-system link..
+     * Side effects: Writes data.
+     */
+    restoreEntityLink: InferClient<typeof BackstageApi>["restoreEntityLink"];
   };
   cache: Omit<InferClient<typeof CacheApi>, "getConfiguration" | "getPlugins" | "getRuntimeStats" | "listEntries" | "updateConfiguration"> & {
     /**
@@ -3094,6 +3125,7 @@ const checkstackPlugins = {
   "api-docs": ApiDocsApi,
   auth: AuthApi,
   automation: AutomationApi,
+  backstage: BackstageApi,
   cache: CacheApi,
   catalog: CatalogApi,
   command: CommandApi,

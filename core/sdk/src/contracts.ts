@@ -13,6 +13,7 @@ export { AnomalyApi } from "@checkstack/anomaly-common";
 export { ApiDocsApi } from "@checkstack/api-docs-common";
 export { AuthApi } from "@checkstack/auth-common";
 export { AutomationApi } from "@checkstack/automation-common";
+export { BackstageApi } from "@checkstack/backstage-common";
 export { CacheApi } from "@checkstack/cache-common";
 export { CatalogApi } from "@checkstack/catalog-common";
 export { CommandApi } from "@checkstack/command-common";

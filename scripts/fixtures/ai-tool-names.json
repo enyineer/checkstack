@@ -417,6 +417,21 @@
     "automation_validateDefinition": {
       "effect": "read"
     },
+    "backstage_acceptSuggestedLink": {
+      "effect": "mutate"
+    },
+    "backstage_getLinkReviewEntry": {
+      "effect": "read"
+    },
+    "backstage_listLinkReview": {
+      "effect": "read"
+    },
+    "backstage_rejectEntityLink": {
+      "effect": "mutate"
+    },
+    "backstage_restoreEntityLink": {
+      "effect": "mutate"
+    },
     "cache_getConfiguration": {
       "effect": "read"
     },
@@ -1808,6 +1823,11 @@
     "automation.toggleAutomation": "automation_toggleAutomation",
     "automation.updateAutomation": "automation_update",
     "automation.validateDefinition": "automation_validateDefinition",
+    "backstage.acceptSuggestedLink": "backstage_acceptSuggestedLink",
+    "backstage.getLinkReviewEntry": "backstage_getLinkReviewEntry",
+    "backstage.listLinkReview": "backstage_listLinkReview",
+    "backstage.rejectEntityLink": "backstage_rejectEntityLink",
+    "backstage.restoreEntityLink": "backstage_restoreEntityLink",
     "cache.getConfiguration": "cache_getConfiguration",
     "cache.getPlugins": "cache_getPlugins",
     "cache.getRuntimeStats": "cache_getRuntimeStats",

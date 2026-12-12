@@ -8,7 +8,7 @@ export function buildProblemsGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "problems",
-      title: "Problems: what went wrong and when",
+      title: "Problems",
       body: [
         "A problem is a durable record of one thing going wrong (a failing health check, an anomaly, a breached SLO, a disconnected satellite, ...). It keeps the evidence of what happened after the live data is gone, and every notification links to its permalink.",
         "To answer \"what is wrong\" or \"what happened last night\", call {{tool:problems.listProblems}}. Without arguments it returns the problems that are not over (open, recovering, flapping). For the past, pass states [\"closed\"] (or all four) and a since time. Narrow by kindIds from {{tool:problems.listProblemKinds}} and by systemIds (UUIDs from {{tool:catalog.listSystems}}, never names). An environmentId also includes problems not tied to an environment.",

@@ -2521,6 +2521,7 @@
         "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
+        "@checkstack/backstage-common": "workspace:*",
         "@checkstack/cache-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/command-common": "workspace:*",
@@ -3585,11 +3586,35 @@
         "typescript": "^5.7.2",
       },
     },
+    "plugins/backstage-backend": {
+      "name": "@checkstack/backstage-backend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/backstage-common": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.7.2",
+      },
+    },
     "plugins/backstage-common": {
       "name": "@checkstack/backstage-common",
       "version": "0.0.1",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "zod": "^4.2.1",
       },
@@ -4588,6 +4613,8 @@
     "@checkstack/backend": ["@checkstack/backend@workspace:core/backend"],
 
     "@checkstack/backend-api": ["@checkstack/backend-api@workspace:core/backend-api"],
+
+    "@checkstack/backstage-backend": ["@checkstack/backstage-backend@workspace:plugins/backstage-backend"],
 
     "@checkstack/backstage-common": ["@checkstack/backstage-common@workspace:plugins/backstage-common"],
 

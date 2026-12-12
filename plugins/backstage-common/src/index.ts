@@ -54,3 +54,15 @@ export {
   type BackstageLinkIgnoreEntry,
   type BackstageLinkProvenance,
 } from "./link";
+export {
+  entityLinkClaimSchema,
+  linkReviewSchema,
+  suggestedEntityLinkSchema,
+  suggestionReasonLabel,
+  type EntityLinkClaim,
+  type LinkReview,
+  type SuggestedEntityLink,
+} from "./review";
+export { backstageContract, BackstageApi } from "./rpc-contract";
+export { backstageLinksSettingsPage } from "./settings";
+export { backstageRoutes } from "./routes";
