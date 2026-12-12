@@ -119,6 +119,28 @@ Every route takes a required `gate`: one serializable value that guards the page
 
 `chrome` controls the shell around the page: `"app"` (default, sidebar and header), `"minimal"` (sign-in, sign-up and onboarding: only the brand mark above the page, which renders in the same `<main>` the skip link targets; `core/frontend/src/minimal-chrome.test.ts` keeps every auth-flow route on it) or `"none"` (no shell at all, for kiosk and public views).
 
+### One page on several routes
+
+When two routes render the same page (a list, and the same list with a row
+selected), pass them ONE shared `load` function. The shell builds one page
+component per distinct `load`, so moving between the routes keeps the page
+mounted, with its pagination, date range and scroll. Two inline loaders make
+React remount the page on every click. `scripts/shared-page-loader.test.ts`
+fails when two routes load the same page export inline.
+
+```tsx
+const loadHistoryPage = () =>
+  import("./pages/HistoryPage").then((m) => ({ default: m.HistoryPage }));
+
+routes: [
+  { route: myRoutes.routes.history, load: loadHistoryPage, gate },
+  { route: myRoutes.routes.historyRun, load: loadHistoryPage, gate },
+],
+```
+
+Navigating between them, keep the query string (`navigate({ pathname, search })`)
+when it holds the page's filters.
+
 ## Sidebar navigation
 
 The sidebar is built from the IA, not from plugin-chosen groups. A route appears in the sidebar when its `ia` is a listed `parent` placement and its gate admits the caller. Its section is the IA node (`Systems`, `Monitors`, `Incidents`, `Explore`, `Automations`, `Settings: Personal`, `Settings: Organization`, `Settings: Platform`), its label is `ia.label`, its icon is `ia.icon` and its position is `ia.order`. There is no separate `nav` object.
