@@ -29,9 +29,12 @@ import { setDarkAndSettle, setLight } from "./support/theme";
 test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
-const CATALOG_PORT = 18_733;
-const TARGET = `http://127.0.0.1:${CATALOG_PORT}/${NS}`;
 const PROVIDER_NAME = `Backstage links ${NS}`;
+/** The stub catalog's port, bound at `beforeAll` (ephemeral, so parallel runs never collide). */
+let catalogPort = 0;
+function target(): string {
+  return `http://127.0.0.1:${catalogPort}/${NS}`;
+}
 
 const PAYMENTS_SYSTEM = `Payments ${NS}`;
 const SEARCH_SYSTEM = `Search ${NS}`;
@@ -68,7 +71,12 @@ test.beforeAll(async () => {
     res.writeHead(404);
     res.end();
   });
-  await new Promise<void>((resolve) => catalogServer.listen(CATALOG_PORT, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => catalogServer.listen(0, "127.0.0.1", resolve));
+  const address = catalogServer.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("stub catalog did not bind a TCP port");
+  }
+  catalogPort = address.port;
 });
 
 test.afterAll(async () => {
@@ -123,7 +131,7 @@ async function createProvider({ page }: { page: Page }): Promise<string> {
     input: {
       type: "backstage",
       config: {
-        target: TARGET,
+        target: target(),
         displayName: PROVIDER_NAME,
         pathPattern: "catalog",
         syncInterval: 300,
@@ -186,6 +194,10 @@ async function linkEntry({
 }
 
 test.describe("embed and backstage settings", () => {
+  // The stub catalog and the created entities are shared module state, so the
+  // tests run serially in one worker (and the stub binds one ephemeral port).
+  test.describe.configure({ mode: "serial" });
+
   test("the Embeds page shows every host surface and its widgets", async ({ page }) => {
     await page.goto("/settings/embeds", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Embeds", level: 1 })).toBeVisible({
@@ -226,7 +238,17 @@ test.describe("embed and backstage settings", () => {
         {
           apiVersion: "backstage.io/v1alpha1",
           kind: "Component",
-          metadata: { name: `search-${NS}`, namespace: "default" },
+          metadata: {
+            name: `search-${NS}`,
+            namespace: "default",
+            // Linked to the PAYMENTS system, so the review knows the entity; its
+            // name still matches the SEARCH system, which is the suggestion.
+            annotations: {
+              "checkstack.dev/system-id": paymentsSystemId,
+              "backstage.io/managed-by-location":
+                "url:https://github.com/acme/search/catalog-info.yaml",
+            },
+          },
         },
         {
           apiVersion: "backstage.io/v1alpha1",
@@ -256,6 +278,15 @@ test.describe("embed and backstage settings", () => {
     const ledgerSystemId = await systemIdByName({ page, name: LEDGER_SYSTEM });
     const imported = await linkEntry({ page, entityRef: IMPORT_REF, systemId: ledgerSystemId });
     expect(imported.provenance).toBe("imported");
+
+    // The search entity is linked to PAYMENTS too (so the review knows it), which
+    // is what makes it eligible for a name suggestion against the SEARCH system.
+    const suggestClaim = await linkEntry({
+      page,
+      entityRef: SUGGEST_REF,
+      systemId: paymentsSystemId,
+    });
+    expect(suggestClaim.provenance).toBe("annotation");
 
     await page.goto("/settings/backstage-links", { timeout: NAV });
     await expect(

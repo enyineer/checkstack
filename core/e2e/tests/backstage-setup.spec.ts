@@ -21,8 +21,7 @@ test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
 const NAV = 30_000;
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 6)}`;
-const CATALOG_PORT = 18_712;
-const TARGET = `http://127.0.0.1:${CATALOG_PORT}/${NS}`;
+
 const PROVIDER_NAME = `Backstage smoke ${NS}`;
 
 const CATALOG: {
@@ -77,6 +76,11 @@ const CATALOG: {
 };
 
 let catalogServer: Server;
+/** The stub catalog's port, bound at `beforeAll` (ephemeral, so parallel runs never collide). */
+let catalogPort = 0;
+function target(): string {
+  return `http://127.0.0.1:${catalogPort}/${NS}`;
+}
 
 test.beforeAll(async () => {
   catalogServer = createServer((req, res) => {
@@ -89,8 +93,13 @@ test.beforeAll(async () => {
     res.end();
   });
   await new Promise<void>((resolve) =>
-    catalogServer.listen(CATALOG_PORT, "127.0.0.1", resolve),
+    catalogServer.listen(0, "127.0.0.1", resolve),
   );
+  const address = catalogServer.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("stub catalog did not bind a TCP port");
+  }
+  catalogPort = address.port;
 });
 
 test.afterAll(async () => {
@@ -252,8 +261,8 @@ async function credentialAccountId(): Promise<string> {
   await client.connect();
   try {
     const res = await client.query<{ account_id: string }>(
-      `SELECT a.account_id FROM "account" a
-         JOIN "user" u ON u.id = a.user_id
+      `SELECT a.account_id FROM plugin_auth."account" a
+         JOIN plugin_auth."user" u ON u.id = a.user_id
         WHERE u.email = $1 AND a.provider_id = 'credential'
         LIMIT 1`,
       [ADMIN_USER.email],
@@ -279,7 +288,7 @@ test.describe("backstage setup", () => {
       input: {
         type: "backstage",
         config: {
-          target: TARGET,
+          target: target(),
           displayName: PROVIDER_NAME,
           pathPattern: "catalog",
           syncInterval: 300,
