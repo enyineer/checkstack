@@ -65,6 +65,16 @@ export const backstageImportProviderForm = defineForm(
       .trim()
       .min(1)
       .max(2000),
+    displayName: field
+      .text({
+        label: "Provider name",
+        description:
+          "A name admins read in the provider picker on the Backstage setup page, instead of the raw URL.",
+        placeholder: "Backstage (production)",
+        section: "connection",
+      })
+      .max(200)
+      .optional(),
     authToken: field
       .secret({
         label: "Catalog service-account token",
@@ -155,6 +165,16 @@ export const backstageImportProviderForm = defineForm(
         section: "teams",
       })
       .max(128)
+      .optional(),
+    groupTeamMap: field
+      .keyValue({
+        label: "Group to team map",
+        description:
+          "Map a Backstage owner group to an existing Checkstack team id. Takes precedence over the per-group team and the fallback.",
+        keyLabel: "Backstage group ref (group:default/payments)",
+        valueLabel: "Checkstack team id",
+        section: "teams",
+      })
       .optional(),
   }),
   {
@@ -276,8 +296,25 @@ export function catalogEntitySourceRef({
 }
 
 /**
+ * The DISPLAY name an imported system gets: the entity's `metadata.title`,
+ * else its `metadata.name` (for example "payments-api"). The stable provenance
+ * identity stays separate (the folded entity name, see
+ * {@link foldBackstageEntityName}), so renaming an entity's title renames the
+ * system in place while the import still recognizes the entity.
+ */
+export function backstageSystemDisplayName({
+  entity,
+}: {
+  entity: BackstageCatalogEntity;
+}): string {
+  return entity.metadata.title ?? entity.metadata.name;
+}
+
+/**
  * The System manifest the import synthesizes for one entity, as JSON (a subset
- * of YAML, so the GitOps document parser reads it unchanged).
+ * of YAML, so the GitOps document parser reads it unchanged). `metadata.name`
+ * is the STABLE provenance identity (the folded entity name); `metadata.title`
+ * is the display name people see ({@link backstageSystemDisplayName}).
  */
 export function buildBackstageSystemManifest({
   entity,
@@ -290,7 +327,7 @@ export function buildBackstageSystemManifest({
     kind: "System",
     metadata: {
       name: foldBackstageEntityName({ sourceRef }),
-      title: entity.metadata.title ?? entity.metadata.name,
+      title: backstageSystemDisplayName({ entity }),
       ...(entity.metadata.description === undefined
         ? {}
         : { description: entity.metadata.description }),
@@ -339,7 +376,13 @@ export function backstageCatalogUrlFromRef({
 /** One planned change in the import's dry run. */
 export const backstageImportPlanEntrySchema = z.object({
   entityRef: backstageEntityRefSchema,
+  /** The DISPLAY name the system gets (the entity's title, else its name). */
   systemName: z.string().min(1).max(256),
+  /**
+   * The STABLE provenance identity (the folded entity name). Shown as secondary
+   * text; it is what a re-sync recognizes the entity by, never the display name.
+   */
+  systemKey: z.string().min(1).max(256),
   action: z.enum(["create", "update"]),
   /** A line people read, e.g. "Create system payments-api from component:default/payments-api". */
   summary: z.string().min(1).max(500),
@@ -389,16 +432,18 @@ export function planBackstageImport({
   for (const entity of entities) {
     if (!isEntityImported({ entity, namespaces, kinds })) continue;
     const sourceRef = catalogEntitySourceRef({ entity });
-    const systemName = foldBackstageEntityName({ sourceRef });
-    if (seen.has(systemName)) continue;
-    seen.add(systemName);
+    const systemKey = foldBackstageEntityName({ sourceRef });
+    if (seen.has(systemKey)) continue;
+    seen.add(systemKey);
+    const systemName = backstageSystemDisplayName({ entity });
     const entityRef = catalogEntityRef({ entity });
-    const action = managed.has(systemName) ? "update" : "create";
+    const action = managed.has(systemKey) ? "update" : "create";
     const sourceUrl =
       baseUrl === undefined ? undefined : backstageEntityCatalogUrl({ target: baseUrl, entity });
     const entry: BackstageImportPlanEntry = {
       entityRef,
       systemName,
+      systemKey,
       action,
       summary: `${action === "create" ? "Create" : "Update"} system ${systemName} from ${entityRef}`,
       ...(sourceUrl === undefined ? {} : { sourceUrl }),

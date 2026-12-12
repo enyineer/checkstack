@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   backstageImportExtrasSchema,
   backstageImportProviderForm,
+  backstageSystemDisplayName,
   buildBackstageSystemManifest,
   catalogEntitySourceRef,
   foldBackstageEntityName,
@@ -101,6 +102,15 @@ describe("buildBackstageSystemManifest", () => {
       }),
     );
   });
+
+  it("names the system from the entity title, else its name", () => {
+    expect(backstageSystemDisplayName({ entity: entity() })).toBe("Payments API");
+    expect(
+      backstageSystemDisplayName({
+        entity: entity({ metadata: { name: "payments-api", namespace: "default" } }),
+      }),
+    ).toBe("payments-api");
+  });
 });
 
 describe("planBackstageImport (dry run)", () => {
@@ -130,6 +140,16 @@ describe("planBackstageImport (dry run)", () => {
     ]);
     expect(plan.orphan).toEqual(["backstage-default-component-gone-000000"]);
     expect(plan.create[0]?.summary).toContain("Create system");
+    // The display name comes from the entity, the stable key stays the folded id.
+    expect(plan.update[0]?.systemName).toBe("payments-api");
+    expect(plan.update[0]?.systemKey).toBe(
+      foldBackstageEntityName({
+        sourceRef: catalogEntitySourceRef({
+          entity: entity({ metadata: { name: "payments-api", namespace: "default" } }),
+        }),
+      }),
+    );
+    expect(plan.update[0]?.summary).toContain("payments-api");
   });
 
   it("ignores an entity outside the allow-list", () => {
@@ -148,7 +168,7 @@ describe("backstage import provider form", () => {
     const json = backstageImportProviderForm.toJsonSchema() as {
       properties: Record<string, unknown>;
     };
-    for (const key of ["target", "authToken", "syncInterval", "deletionPolicy", "namespaces", "kinds"]) {
+    for (const key of ["target", "authToken", "syncInterval", "deletionPolicy", "namespaces", "kinds", "groupTeamMap"]) {
       expect(json.properties).toHaveProperty(key);
     }
   });
@@ -166,5 +186,14 @@ describe("backstage import provider form", () => {
       kinds: ["component"],
     });
     expect(withExtra).not.toHaveProperty("catalogUrl");
+  });
+
+  it("carries the admin group-to-team map in the extras", () => {
+    const parsed = backstageImportExtrasSchema.parse({
+      namespaces: ["default"],
+      kinds: ["component"],
+      groupTeamMap: { "group:default/payments": "team-1" },
+    });
+    expect(parsed.groupTeamMap).toEqual({ "group:default/payments": "team-1" });
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   BACKSTAGE_IMPORT_SECRET_FIELDS,
   backstageImportConfigSchema,
+  backstageProviderName,
   isBackstageImportSecretField,
 } from "./index";
 
@@ -48,5 +49,26 @@ describe("import secret fields", () => {
     expect(BACKSTAGE_IMPORT_SECRET_FIELDS).toContain("authToken");
     expect(isBackstageImportSecretField({ field: "authToken" })).toBe(true);
     expect(isBackstageImportSecretField({ field: "catalogUrl" })).toBe(false);
+  });
+});
+
+describe("backstageProviderName", () => {
+  it("uses the configured display name when present", () => {
+    expect(
+      backstageProviderName({
+        config: { displayName: "Backstage (production)" },
+        target: "https://backstage.example.com",
+      }),
+    ).toBe("Backstage (production)");
+  });
+
+  it("falls back to the catalog host, never the raw URL", () => {
+    expect(
+      backstageProviderName({
+        config: {},
+        target: "http://127.0.0.1:18712/abc",
+      }),
+    ).toBe("127.0.0.1:18712");
+    expect(backstageProviderName({ config: null, target: "not a url" })).toBe("not a url");
   });
 });

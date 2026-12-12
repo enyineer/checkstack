@@ -2057,7 +2057,8 @@
                     "admin-set-password-removed",
                     "email-deduplicated",
                     "channel-identity-vouched",
-                    "channel-identity-disconnected"
+                    "channel-identity-disconnected",
+                    "team-sync-applied"
                   ],
                   "type": "string"
                 },
@@ -4788,7 +4789,8 @@
               "admin-set-password-removed",
               "email-deduplicated",
               "channel-identity-vouched",
-              "channel-identity-disconnected"
+              "channel-identity-disconnected",
+              "team-sync-applied"
             ],
             "type": "string"
           },

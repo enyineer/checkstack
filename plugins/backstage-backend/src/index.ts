@@ -15,6 +15,7 @@ import {
   backstageImportExtrasSchema,
   backstageImportPlanSchema,
   backstageContract,
+  backstageProviderName,
   pluginMetadata,
   type TeamSyncOptions,
 } from "@checkstack/backstage-common";
@@ -127,6 +128,9 @@ async function teamSyncOptionsOf(
     ...(extras.fallbackTeamId === undefined
       ? {}
       : { fallbackTeamId: extras.fallbackTeamId }),
+    ...(extras.groupTeamMap === undefined
+      ? {}
+      : { groupTeamMap: extras.groupTeamMap }),
   };
 }
 
@@ -216,7 +220,14 @@ export default createBackendPlugin({
                 const providers = await gitops.listProviders();
                 return providers
                   .filter((provider) => provider.type === "backstage")
-                  .map((provider) => ({ id: provider.id, target: provider.target }));
+                  .map((provider) => ({
+                    id: provider.id,
+                    name: backstageProviderName({
+                      config: provider.config,
+                      target: provider.target,
+                    }),
+                    target: provider.target,
+                  }));
               },
               previewImport: async (providerId) => {
                 const result = await gitops.previewProviderSync({ providerId });
@@ -240,12 +251,12 @@ export default createBackendPlugin({
                   address: { entityRef: userRef },
                   matchedBy,
                 }),
-              recordAudit: async ({ actorId, userId, userRef, detail }) => {
+              recordAuditEvent: async ({ actorId, action, targetUserId, details }) => {
                 await auth.recordIdentityAuditEvent({
                   actorId,
-                  action: "channel-identity-vouched",
-                  targetUserId: userId,
-                  details: { userRef, detail },
+                  action,
+                  ...(targetUserId === undefined ? {} : { targetUserId }),
+                  details,
                 });
               },
             },

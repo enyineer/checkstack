@@ -36,9 +36,9 @@ const BACKSTAGE_IMPORT_INSTRUCTION = [
 ].join("\n");
 
 const BACKSTAGE_SETUP_INSTRUCTION = [
-  "List the Backstage import providers with {{tool:backstage.listImportProviders}}, then preview what a sync would do with {{tool:backstage.previewImport}} (create/update/orphan, with a deep link per entity); it writes nothing.",
-  "The team sync creates one Checkstack team per Backstage owner group: preview the plan with {{tool:backstage.previewTeamSync}} and apply it with {{tool:backstage.applyTeamSync}}. It never removes a member a person added by hand.",
-  "Map Backstage users to Checkstack accounts by a directory key with {{tool:backstage.previewIdentityMapping}} (a Backstage annotation and a Checkstack sign-in provider's account id): an ambiguous key never links. Confirm the matches with {{tool:backstage.confirmIdentityMapping}}; each becomes an admin-mapped (vouched) link, not proof by the person.",
+  "List the Backstage import providers with {{tool:backstage.listImportProviders}} (id, name and catalog URL), then preview what a sync would do with {{tool:backstage.previewImport}} (create/update/orphan, with a deep link per entity); it writes nothing. An imported system's display name is the entity's title (else its name); the stable folded key is separate.",
+  "The team sync creates one Checkstack team per Backstage owner group: preview the plan with {{tool:backstage.previewTeamSync}} (each entry names how its team was chosen and lists the members with no Checkstack account) and apply it with {{tool:backstage.applyTeamSync}}. It never removes a member a person added by hand, and every apply is audited.",
+  "Map Backstage users to Checkstack accounts with {{tool:backstage.previewIdentityMapping}}: pass method `directory` for a directory key (a Backstage annotation and a Checkstack sign-in provider's account id) or `same-idp` when both sides share the sign-in provider. An ambiguous key never links. Confirm the matches with {{tool:backstage.confirmIdentityMapping}}; each becomes an admin-mapped (vouched) link, not proof by the person.",
 ].join("\n");
 
 /** Guidance sections the Backstage plugin contributes. */

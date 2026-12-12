@@ -18,6 +18,59 @@ export const BACKSTAGE_IDENTITY_LINK_METHODS = ["oauth", "same-idp", "directory"
 export const backstageIdentityLinkMethodSchema = z.enum(BACKSTAGE_IDENTITY_LINK_METHODS);
 export type BackstageIdentityLinkMethod = z.infer<typeof backstageIdentityLinkMethodSchema>;
 
+/**
+ * How the admin's bulk dry run matches users (plan v2, decision 10):
+ * - `directory`: by a stable directory key the admin picks on each side (LDAP
+ *   DN, uid, objectGUID), the "Directory key" method;
+ * - `same-idp`: by the shared sign-in provider's subject, the "Same SSO"
+ *   method. Both sides sign in through the same provider, so the provider's
+ *   user id is the key.
+ * Either way the match is a vouched (admin-mapped) link, never proof by the
+ * person; only the OAuth "Connect" flow is proof.
+ */
+export const BACKSTAGE_IDENTITY_MATCH_METHODS = ["directory", "same-idp"] as const;
+export const backstageIdentityMatchMethodSchema = z.enum(BACKSTAGE_IDENTITY_MATCH_METHODS);
+export type BackstageIdentityMatchMethod = z.infer<typeof backstageIdentityMatchMethodSchema>;
+
+/**
+ * Known Backstage User entity annotation keys that carry a sign-in subject for
+ * the "Same SSO" method. An admin picks one (or `metadata.name`); a user
+ * without the key is skipped. Kept as a picker list so an admin does not type a
+ * free-text key.
+ */
+export const BACKSTAGE_SAME_IDP_SUBJECT_KEYS = [
+  "backstage.io/oidc-sub",
+  "backstage.io/saml-subject",
+  "backstage.io/user-id",
+  "metadata.name",
+] as const;
+
+/**
+ * Known Backstage User entity annotation keys for the "Directory key" method
+ * (LDAP and other directory providers). The picker offers these plus
+ * `metadata.name`.
+ */
+export const BACKSTAGE_DIRECTORY_KEY_OPTIONS = [
+  "backstage.io/ldap-dn",
+  "backstage.io/ldap-uid",
+  "backstage.io/objectGUID",
+  "backstage.io/oidc-sub",
+  "backstage.io/saml-subject",
+  "metadata.name",
+] as const;
+
+/**
+ * The default Backstage user key for a match method: the subject key for
+ * "Same SSO", the LDAP DN for a directory key.
+ */
+export function defaultBackstageKeyForMethod({
+  method,
+}: {
+  method: BackstageIdentityMatchMethod;
+}): string {
+  return method === "same-idp" ? "backstage.io/oidc-sub" : "backstage.io/ldap-dn";
+}
+
 /** The label the UI and docs use for a vouched (admin-mapped) link. */
 export const BACKSTAGE_VOUCHED_LABEL = "linked by admin mapping";
 
@@ -197,6 +250,8 @@ export type IdentityMappingCounts = z.infer<typeof identityMappingCountsSchema>;
 
 /** The admin's directory-key mapping dry run. */
 export const identityMappingPreviewSchema = z.object({
+  /** Which method produced the matches ("directory" or "same-idp"). */
+  method: backstageIdentityMatchMethodSchema,
   counts: identityMappingCountsSchema,
   matched: z.array(directoryMatchSchema),
   ambiguous: z.array(ambiguousDirectoryKeySchema),

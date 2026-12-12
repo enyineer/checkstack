@@ -129,6 +129,29 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "unresolvedMembers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "teamName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "teamName",
+                "userRef"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "updated": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -140,7 +163,8 @@
           "updated",
           "added",
           "removed",
-          "orphanTeamIds"
+          "orphanTeamIds",
+          "unresolvedMembers"
         ],
         "type": "object"
       }
@@ -177,6 +201,13 @@
             "maxItems": 1000,
             "minItems": 1,
             "type": "array"
+          },
+          "method": {
+            "enum": [
+              "directory",
+              "same-idp"
+            ],
+            "type": "string"
           },
           "providerId": {
             "maxLength": 255,
@@ -310,6 +341,10 @@
             "id": {
               "type": "string"
             },
+            "name": {
+              "maxLength": 200,
+              "type": "string"
+            },
             "target": {
               "maxLength": 2000,
               "type": "string"
@@ -317,6 +352,7 @@
           },
           "required": [
             "id",
+            "name",
             "target"
           ],
           "type": "object"
@@ -516,6 +552,13 @@
             "minLength": 1,
             "type": "string"
           },
+          "method": {
+            "enum": [
+              "directory",
+              "same-idp"
+            ],
+            "type": "string"
+          },
           "providerId": {
             "maxLength": 255,
             "minLength": 1,
@@ -623,6 +666,13 @@
             },
             "type": "array"
           },
+          "method": {
+            "enum": [
+              "directory",
+              "same-idp"
+            ],
+            "type": "string"
+          },
           "summary": {
             "maxLength": 500,
             "minLength": 1,
@@ -638,6 +688,7 @@
           }
         },
         "required": [
+          "method",
           "counts",
           "matched",
           "ambiguous",
@@ -705,6 +756,11 @@
                           "minLength": 1,
                           "type": "string"
                         },
+                        "systemKey": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
                         "systemName": {
                           "maxLength": 256,
                           "minLength": 1,
@@ -714,6 +770,7 @@
                       "required": [
                         "entityRef",
                         "systemName",
+                        "systemKey",
                         "action",
                         "summary"
                       ],
@@ -760,6 +817,11 @@
                           "minLength": 1,
                           "type": "string"
                         },
+                        "systemKey": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
                         "systemName": {
                           "maxLength": 256,
                           "minLength": 1,
@@ -769,6 +831,7 @@
                       "required": [
                         "entityRef",
                         "systemName",
+                        "systemKey",
                         "action",
                         "summary"
                       ],
@@ -854,6 +917,20 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "mappedTeamId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mappingSource": {
+                  "enum": [
+                    "map",
+                    "name",
+                    "fallback",
+                    "new"
+                  ],
+                  "type": "string"
+                },
                 "removeMembers": {
                   "items": {
                     "maxLength": 128,
@@ -890,6 +967,7 @@
                 "groupRef",
                 "teamName",
                 "action",
+                "mappingSource",
                 "addMembers",
                 "removeMembers",
                 "unresolvedMembers",

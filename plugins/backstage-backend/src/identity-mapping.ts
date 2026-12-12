@@ -1,5 +1,6 @@
 import {
   planDirectoryMatches,
+  type BackstageIdentityMatchMethod,
   type IdentityMappingPreview,
 } from "@checkstack/backstage-common";
 
@@ -43,12 +44,14 @@ export async function previewIdentityMapping({
   catalog,
   auth,
   providerId,
+  method,
   backstageKey,
   checkstackProvider,
 }: {
   catalog: IdentityMappingCatalogPort;
   auth: IdentityMappingAuthPort;
   providerId: string;
+  method: BackstageIdentityMatchMethod;
   backstageKey: string;
   checkstackProvider: string;
 }): Promise<IdentityMappingPreview> {
@@ -69,6 +72,7 @@ export async function previewIdentityMapping({
     ambiguous: plan.ambiguous.length,
   };
   return {
+    method,
     counts,
     matched: plan.matched,
     ambiguous: plan.ambiguous,

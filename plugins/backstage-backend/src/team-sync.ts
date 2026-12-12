@@ -6,6 +6,7 @@ import {
   type CheckstackTeam,
   type TeamSyncOptions,
   type TeamSyncPlan,
+  type UnresolvedTeamMember,
 } from "@checkstack/backstage-common";
 
 import type { BackstageTeamSyncStore, ManagedTeam } from "./team-sync-store";
@@ -47,6 +48,7 @@ export interface TeamSyncApplyResult {
   added: number;
   removed: number;
   orphanTeamIds: string[];
+  unresolvedMembers: UnresolvedTeamMember[];
 }
 
 /** The Checkstack teams the import manages, as the plan reads them. */
@@ -138,6 +140,9 @@ export async function applyTeamSync({
     added: 0,
     removed: 0,
     orphanTeamIds: plan.orphanTeamIds,
+    unresolvedMembers: plan.teams.flatMap((entry) =>
+      entry.unresolvedMembers.map((userRef) => ({ teamName: entry.teamName, userRef })),
+    ),
   };
   for (const entry of plan.teams) {
     let teamId = entry.teamId;

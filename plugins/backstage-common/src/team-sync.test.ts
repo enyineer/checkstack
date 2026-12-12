@@ -85,6 +85,44 @@ describe("planTeamSync (dry run)", () => {
     expect(plan.teams[0]?.teamId).toBe("t7");
   });
 
+  it("uses the admin group-to-team map first and reports the mapping source", () => {
+    const plan = planTeamSync({
+      groups: [group({ groupRef: "group:default/payments" })],
+      teams: [team({ id: "t9", name: "Finance" })],
+      options: {
+        createTeamPerGroup: true,
+        groupTeamMap: { "group:default/payments": "t9" },
+      },
+    });
+    expect(plan.teams[0]?.teamId).toBe("t9");
+    expect(plan.teams[0]?.teamName).toBe("Finance");
+    expect(plan.teams[0]?.mappingSource).toBe("map");
+    expect(plan.teams[0]?.mappedTeamId).toBe("t9");
+  });
+
+  it("reports the mapping source for name, fallback and new teams", () => {
+    const byName = planTeamSync({
+      groups: [group()],
+      teams: [team({ id: "t7" })],
+      options: { createTeamPerGroup: true },
+    });
+    expect(byName.teams[0]?.mappingSource).toBe("name");
+
+    const byFallback = planTeamSync({
+      groups: [group()],
+      teams: [team({ id: "t9", name: "Other" })],
+      options: { createTeamPerGroup: false, fallbackTeamId: "t9" },
+    });
+    expect(byFallback.teams[0]?.mappingSource).toBe("fallback");
+
+    const byNew = planTeamSync({
+      groups: [group()],
+      teams: [],
+      options: { createTeamPerGroup: true },
+    });
+    expect(byNew.teams[0]?.mappingSource).toBe("new");
+  });
+
   it("summarizes the plan in one readable line", () => {
     const plan = planTeamSync({
       groups: [group()],

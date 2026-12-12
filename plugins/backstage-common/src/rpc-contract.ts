@@ -13,6 +13,7 @@ import {
   linkReviewSchema,
 } from "./review";
 import {
+  backstageIdentityMatchMethodSchema,
   directoryMatchSchema,
   identityMappingConfirmResultSchema,
   identityMappingPreviewSchema,
@@ -188,9 +189,9 @@ export const backstageContract = {
     .output(entityLinkClaimSchema.nullable()),
 
   /**
-   * The Backstage import providers on this instance (id + catalog URL), so an
-   * admin picks one before previewing a team sync or an identity mapping. A
-   * Backstage-only view of `gitops.listProviders`.
+   * The Backstage import providers on this instance (id + readable name +
+   * catalog URL), so an admin picks one before previewing a team sync or an
+   * identity mapping. A Backstage-only view of `gitops.listProviders`.
    */
   listImportProviders: proc({
     userType: "user",
@@ -199,15 +200,22 @@ export const backstageContract = {
     docs: {
       summary: "List the Backstage import providers on this instance.",
       description:
-        "The providers of type `backstage`, with their catalog URL, for the setup page (team sync, identity mapping, import preview).",
+        "The providers of type `backstage`, with a readable name (the configured provider name, else the catalog host) and the catalog URL, for the setup page (team sync, identity mapping, import preview).",
     },
     ai: {
       effect: "read",
       description:
-        "List the Backstage import providers on this instance (id and catalog URL), to pass to {{tool:backstage.previewTeamSync}}, {{tool:backstage.previewIdentityMapping}} or {{tool:gitops.previewProviderSync}}.",
+        "List the Backstage import providers on this instance (id, name and catalog URL), to pass to {{tool:backstage.previewTeamSync}}, {{tool:backstage.previewIdentityMapping}} or {{tool:gitops.previewProviderSync}}.",
     },
   }).output(
-    z.array(z.object({ id: z.string(), target: z.string().max(2000) })),
+    z.array(
+      z.object({
+        id: z.string(),
+        /** A name admins read, e.g. "Backstage (production)". */
+        name: z.string().max(200),
+        target: z.string().max(2000),
+      }),
+    ),
   ),
 
   /**
@@ -312,12 +320,18 @@ export const backstageContract = {
     ai: {
       effect: "read",
       description:
-        "Preview the identity mapping for a Backstage import provider: match Backstage users to Checkstack accounts by a directory key (a Backstage annotation and a Checkstack sign-in provider's account id) and return the counts (matched, no account, ambiguous) plus the matches. An ambiguous key never links. Nothing is written; confirm with {{tool:backstage.confirmIdentityMapping}}.",
+        "Preview the identity mapping for a Backstage import provider: pass method `directory` (a Backstage user annotation and a Checkstack sign-in provider's account id) or `same-idp` (both sides share the sign-in provider). Returns the counts (matched, no account, ambiguous) plus the matches. An ambiguous key never links. Nothing is written; confirm with {{tool:backstage.confirmIdentityMapping}}.",
     },
   })
     .input(
       z.object({
         providerId: z.string().min(1).max(255),
+        /**
+         * The match method: `directory` (a key the admin picks on each side) or
+         * `same-idp` (the shared sign-in provider's subject). Defaults to
+         * `directory`.
+         */
+        method: backstageIdentityMatchMethodSchema.default("directory"),
         /** The Backstage User annotation key, e.g. `backstage.io/ldap-dn`. */
         backstageKey: z.string().min(1).max(2000),
         /** The Checkstack sign-in provider id whose account id is matched, e.g. `ldap`. */
@@ -353,6 +367,12 @@ export const backstageContract = {
     .input(
       z.object({
         providerId: z.string().min(1).max(255),
+        /**
+         * The method that produced the matches; it labels the stored link
+         * ("matched by a directory key" vs "matched by the same sign-in
+         * provider"). Defaults to `directory`.
+         */
+        method: backstageIdentityMatchMethodSchema.default("directory"),
         matches: z.array(directoryMatchSchema).min(1).max(1000),
       }),
     )

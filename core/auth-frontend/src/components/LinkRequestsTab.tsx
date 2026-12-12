@@ -54,6 +54,7 @@ const AUDIT_LABEL: Record<IdentityAuditAction, string> = {
   "email-deduplicated": "Renamed a duplicate email address (case variant)",
   "channel-identity-vouched": "Vouched a channel identity for a user",
   "channel-identity-disconnected": "Disconnected a channel identity",
+  "team-sync-applied": "Applied a directory team sync",
 };
 
 /**

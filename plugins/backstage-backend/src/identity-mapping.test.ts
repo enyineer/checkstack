@@ -26,14 +26,29 @@ describe("identity mapping dry run", () => {
         { userRef: "user:default/ghost", key: "uid=ghost,ou=people,dc=acme" },
       ]),
       providerId: "p1",
+      method: "directory",
       auth: auth([{ userId: "u-jane", key: "UID=JANE,OU=PEOPLE,DC=ACME" }]),
       backstageKey: "backstage.io/ldap-dn",
       checkstackProvider: "ldap",
     });
     expect(preview.counts).toEqual({ matched: 1, noAccount: 1, ambiguous: 0 });
+    expect(preview.method).toBe("directory");
     expect(preview.matched[0]).toMatchObject({ userRef: "user:default/jane", userId: "u-jane" });
     expect(preview.unmatchedBackstage).toEqual(["user:default/ghost"]);
     expect(preview.summary).toBe("1 matched, 1 with no account, 0 ambiguous");
+  });
+
+  it("labels a same-IdP dry run and matches the shared provider subject", async () => {
+    const preview = await previewIdentityMapping({
+      catalog: catalog([{ userRef: "user:default/jane", key: "sub-123" }]),
+      providerId: "p1",
+      method: "same-idp",
+      auth: auth([{ userId: "u-jane", key: "sub-123" }]),
+      backstageKey: "backstage.io/oidc-sub",
+      checkstackProvider: "oidc",
+    });
+    expect(preview.method).toBe("same-idp");
+    expect(preview.matched[0]).toMatchObject({ userRef: "user:default/jane", userId: "u-jane" });
   });
 
   it("never links a key present more than once on either side", async () => {
@@ -43,6 +58,7 @@ describe("identity mapping dry run", () => {
         { userRef: "user:default/b", key: "uid=bob,ou=people,dc=acme" },
       ]),
       providerId: "p1",
+      method: "directory",
       auth: auth([
         { userId: "u1", key: "uid=bob,ou=people,dc=acme" },
         { userId: "u2", key: "uid=bob,ou=people,dc=acme" },

@@ -156,6 +156,12 @@ export const IdentityAuditActionSchema = z.enum([
   "channel-identity-vouched",
   /** A personal-channel identity link was removed (a disconnect). */
   "channel-identity-disconnected",
+  /**
+   * An administrator applied a directory (Backstage) team sync: the teams it
+   * created/updated and the members it added or removed. One entry per apply,
+   * with the acting admin.
+   */
+  "team-sync-applied",
 ]);
 export type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 

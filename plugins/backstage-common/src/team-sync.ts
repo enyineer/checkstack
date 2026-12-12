@@ -53,6 +53,14 @@ export const teamSyncPlanEntrySchema = z.object({
   teamId: z.string().min(1).max(128).optional(),
   /** `create` for a new team, `update` for an existing one. */
   action: z.enum(["create", "update"]),
+  /**
+   * How the target team was chosen: `map` (the admin's group-to-team mapping),
+   * `name` (an existing team with the group's name), `fallback` (the configured
+   * fallback team) or `new` (a team created per group).
+   */
+  mappingSource: z.enum(["map", "name", "fallback", "new"]),
+  /** The admin-mapped Checkstack team id, when `mappingSource` is `map`. */
+  mappedTeamId: z.string().min(1).max(128).optional(),
   /** Members to add (Backstage-sourced). */
   addMembers: z.array(z.string().min(1).max(128)),
   /** Members to remove: only ones the import added, never a manual member. */
@@ -74,6 +82,13 @@ export const teamSyncPlanSchema = z.object({
 });
 export type TeamSyncPlan = z.infer<typeof teamSyncPlanSchema>;
 
+/** One Backstage member a sync could not resolve to a Checkstack account. */
+export const unresolvedTeamMemberSchema = z.object({
+  teamName: z.string().min(1).max(200),
+  userRef: backstageEntityRefSchema,
+});
+export type UnresolvedTeamMember = z.infer<typeof unresolvedTeamMemberSchema>;
+
 /** What an applied team sync did. */
 export const teamSyncApplyResultSchema = z.object({
   created: z.number().int(),
@@ -81,6 +96,8 @@ export const teamSyncApplyResultSchema = z.object({
   added: z.number().int(),
   removed: z.number().int(),
   orphanTeamIds: z.array(z.string().min(1).max(128)),
+  /** Backstage members that resolved to no Checkstack account (never added). */
+  unresolvedMembers: z.array(unresolvedTeamMemberSchema),
 });
 export type TeamSyncApplyResult = z.infer<typeof teamSyncApplyResultSchema>;
 
@@ -119,11 +136,15 @@ export function planTeamSync({
   for (const group of groups) {
     const mappedId = mapping[group.groupRef];
     let existing = mappedId === undefined ? undefined : teamsById.get(mappedId);
+    let mappingSource: TeamSyncPlanEntry["mappingSource"] =
+      existing === undefined ? "new" : "map";
     if (existing === undefined && options.createTeamPerGroup) {
       existing = teamsByName.get(group.teamName);
+      if (existing !== undefined) mappingSource = "name";
     }
     if (existing === undefined && !options.createTeamPerGroup && options.fallbackTeamId !== undefined) {
       existing = teamsById.get(options.fallbackTeamId);
+      if (existing !== undefined) mappingSource = "fallback";
     }
 
     const teamId = existing?.id;
@@ -150,6 +171,8 @@ export function planTeamSync({
       teamName: existing?.name ?? group.teamName,
       ...(existing === undefined ? {} : { teamId: existing.id }),
       action: existing === undefined ? "create" : "update",
+      mappingSource,
+      ...(mappingSource === "map" && mappedId !== undefined ? { mappedTeamId: mappedId } : {}),
       addMembers,
       removeMembers,
       unresolvedMembers: group.unresolvedMembers,

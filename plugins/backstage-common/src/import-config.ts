@@ -37,6 +37,12 @@ export const backstageImportConfigSchema = z.object({
     .url()
     .max(2000)
     .describe("Base URL of the Backstage catalog API."),
+  displayName: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("A name the admin reads in a provider picker, instead of the raw catalog URL."),
   authToken: z
     .string()
     .min(1)
@@ -68,6 +74,12 @@ export const backstageImportConfigSchema = z.object({
     .max(128)
     .optional()
     .describe("Team imported systems go to when per-group teams are off or the group is unknown."),
+  groupTeamMap: z
+    .record(z.string().min(1).max(256), z.string().min(1).max(128))
+    .optional()
+    .describe(
+      "Admin mapping from a Backstage group ref (e.g. group:default/payments) to an existing Checkstack team id. Takes precedence over the per-group team and the fallback.",
+    ),
   syncIntervalSeconds: z
     .number()
     .int()
@@ -77,3 +89,29 @@ export const backstageImportConfigSchema = z.object({
     .describe("Seconds between catalog reads."),
 });
 export type BackstageImportConfig = z.infer<typeof backstageImportConfigSchema>;
+
+/** The host of a catalog URL, or the raw value when it does not parse. */
+function hostOf({ url }: { url: string }): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * The name a provider picker shows for a Backstage import provider: the
+ * configured `displayName`, else the catalog URL's host (never the raw URL,
+ * which the picker shows as secondary text).
+ */
+export function backstageProviderName({
+  config,
+  target,
+}: {
+  config?: Record<string, unknown> | null;
+  target: string;
+}): string {
+  const parsed = config === undefined || config === null ? undefined : config["displayName"];
+  if (typeof parsed === "string" && parsed.trim() !== "") return parsed.trim();
+  return hostOf({ url: target });
+}

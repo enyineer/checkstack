@@ -4,6 +4,7 @@ import {
   implementContract,
   readScopeOf,
 } from "@checkstack/backend-api";
+import type { IdentityAuditAction } from "@checkstack/auth-common";
 import {
   backstageContract,
   type BackstageImportPlan,
@@ -34,8 +35,8 @@ export interface BackstageTeamSyncServices {
   store: BackstageTeamSyncStore;
   auth: TeamSyncAuthPort;
   catalog: TeamSyncCatalogPort;
-  /** The Backstage import providers (id + catalog URL). */
-  listProviders(): Promise<Array<{ id: string; target: string }>>;
+  /** The Backstage import providers (id + readable name + catalog URL). */
+  listProviders(): Promise<Array<{ id: string; name: string; target: string }>>;
   /** Preview a provider's import (dry run). */
   previewImport(providerId: string): Promise<{
     ok: boolean;
@@ -56,12 +57,12 @@ export interface BackstageIdentityServices {
     userRef: string;
     matchedBy: string;
   }): Promise<{ ok: boolean; reason: string | null }>;
-  /** Write one identity audit entry. */
-  recordAudit(args: {
+  /** Append one identity audit entry (the existing audit log, no parallel log). */
+  recordAuditEvent(args: {
     actorId: string;
-    userId: string;
-    userRef: string;
-    detail: string;
+    action: IdentityAuditAction;
+    targetUserId?: string;
+    details: Record<string, unknown>;
   }): Promise<void>;
 }
 
@@ -190,7 +191,7 @@ export function createBackstageRouter({
     }),
   );
 
-  const applyTeamSync = os.applyTeamSync.handler(async ({ input }) => {
+  const applyTeamSync = os.applyTeamSync.handler(async ({ input, context }) => {
     const plan = await previewTeamSyncService({
       store: teamSync.store,
       auth: teamSync.auth,
@@ -198,12 +199,33 @@ export function createBackstageRouter({
       providerId: input.providerId,
       options: await teamSync.optionsFor(input.providerId),
     });
-    return applyTeamSyncService({
+    const result = await applyTeamSyncService({
       plan,
       store: teamSync.store,
       auth: teamSync.auth,
       providerId: input.providerId,
     });
+    // Audit every apply with the acting admin (the existing identity audit log,
+    // no parallel log): who ran the sync, for which provider and what it did.
+    const actorId =
+      context.user?.type === "service"
+        ? `service:${context.user.pluginId ?? "unknown"}`
+        : (context.user?.id ?? "unknown");
+    await identity.recordAuditEvent({
+      actorId,
+      action: "team-sync-applied",
+      details: {
+        providerId: input.providerId,
+        created: result.created,
+        updated: result.updated,
+        added: result.added,
+        removed: result.removed,
+        orphanTeamIds: result.orphanTeamIds,
+        unresolvedMembers: result.unresolvedMembers,
+        detail: `Applied the Backstage team sync for provider ${input.providerId}: ${result.created} created, ${result.updated} updated, +${result.added}/-${result.removed} members.`,
+      },
+    });
+    return result;
   });
 
   // ─── Identity mapping (plan v2, decision 10) ─────────────────────────
@@ -213,6 +235,7 @@ export function createBackstageRouter({
       catalog: identity.catalog,
       auth: identity.auth,
       providerId: input.providerId,
+      method: input.method,
       backstageKey: input.backstageKey,
       checkstackProvider: input.checkstackProvider,
     }),
@@ -224,23 +247,33 @@ export function createBackstageRouter({
         context.user?.type === "service"
           ? `service:${context.user.pluginId ?? "unknown"}`
           : (context.user?.id ?? "unknown");
+      const matchedByPrefix =
+        input.method === "same-idp" ? "backstage-same-idp" : "backstage-directory";
       let confirmed = 0;
       let skipped = 0;
       for (const match of input.matches) {
         const result = await identity.vouch({
           userId: match.userId,
           userRef: match.userRef,
-          matchedBy: `backstage-directory:${match.key}`.slice(0, 500),
+          matchedBy: `${matchedByPrefix}:${match.key}`.slice(0, 500),
         });
         if (!result.ok) {
           skipped += 1;
           continue;
         }
-        await identity.recordAudit({
+        await identity.recordAuditEvent({
           actorId,
-          userId: match.userId,
-          userRef: match.userRef,
-          detail: `Vouched the Backstage user ${match.userRef} for this account by a directory key (provider ${input.providerId}).`,
+          action: "channel-identity-vouched",
+          targetUserId: match.userId,
+          details: {
+            userRef: match.userRef,
+            method: input.method,
+            providerId: input.providerId,
+            detail:
+              input.method === "same-idp"
+                ? `Vouched the Backstage user ${match.userRef} for this account by the shared sign-in provider (provider ${input.providerId}).`
+                : `Vouched the Backstage user ${match.userRef} for this account by a directory key (provider ${input.providerId}).`,
+          },
         });
         confirmed += 1;
       }
