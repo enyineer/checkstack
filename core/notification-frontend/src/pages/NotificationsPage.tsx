@@ -23,7 +23,7 @@ import {
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { type InferClient } from "@checkstack/common";
+import { countLabel, type InferClient } from "@checkstack/common";
 import { NotificationSubjects } from "../components/NotificationSubjects";
 import {
   isThreadCollapsed,
@@ -325,7 +325,7 @@ export const NotificationsPage = () => {
                                 variant="secondary"
                                 className="text-[10px] cursor-pointer hover:bg-accent"
                               >
-                                +{group.count - 1} updates
+                                +{countLabel({ count: group.count - 1, singular: "update" })}
                                 {isExpanded ? (
                                   <ChevronUp className="ml-0.5 h-3 w-3" />
                                 ) : (

@@ -12,6 +12,7 @@ import {
   type GetDocOutput,
   type ListDocsInput,
   type ListDocsOutput } from "@checkstack/ai-common";
+import { countLabel } from "@checkstack/common";
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { rankDocs, isStrongTopHit, type RankedDocHit } from "./rank-docs";
 import type { RegisteredAiTool } from "../tool-registry";
@@ -247,7 +248,7 @@ export function createGetDocTool({
       if (offset > entry.content.length) {
         throw new Error(
           `Offset ${offset} is past the end of "${entry.slug}" ` +
-            `(${entry.content.length} characters). Use a nextOffset from a ` +
+            `(${countLabel({ count: entry.content.length, singular: "character" })}). Use a nextOffset from a ` +
             "previous getDoc result, or omit offset to read from the start.",
         );
       }

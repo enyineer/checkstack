@@ -15,6 +15,7 @@ import type {
   TestResultMessage,
 } from "@checkstack/satellite-common";
 import type { SandboxPolicy } from "@checkstack/backend-api";
+import { countLabel } from "@checkstack/common";
 import { ResultBuffer } from "./result-buffer";
 
 interface ManifestEntryWire {
@@ -405,7 +406,7 @@ export class SatelliteClient {
     switch (msg.type) {
       case "authenticated": {
         this.config.logger?.info(
-          `Authenticated as ${msg.satelliteId}, received ${msg.assignments.length} assignments`,
+          `Authenticated as ${msg.satelliteId}, received ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.connected = true;
         this.reconnectAttempt = 0;
@@ -438,7 +439,7 @@ export class SatelliteClient {
 
       case "config_updated": {
         this.config.logger?.info(
-          `Config updated: ${msg.assignments.length} assignments`,
+          `Config updated: ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.config.onAssignments(msg.assignments);
         if (msg.scriptPackagesLockfileHash !== undefined) {

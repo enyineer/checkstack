@@ -1,5 +1,6 @@
 import React from "react";
 import type { ResultVerdict } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { cn, statusKindStyles } from "@checkstack/ui";
 import { format } from "date-fns";
 import type { StripRow } from "./run-viewer.logic";
@@ -44,8 +45,8 @@ export const LocationTimeStrip: React.FC<LocationTimeStripProps> = ({
     <section className="rounded-md border border-border bg-card p-3" aria-label="Runs by location">
       <p className="mb-2 text-xs text-muted-foreground">
         {failingLocations === 0
-          ? `All ${rows.length} locations passing now`
-          : `${failingLocations} of ${rows.length} locations failing now`}
+          ? `All ${countLabel({ count: rows.length, singular: "location" })} passing now`
+          : `${failingLocations} of ${countLabel({ count: rows.length, singular: "location" })} failing now`}
       </p>
       <div className="space-y-1">
         {rows.map((row) => (

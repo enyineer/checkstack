@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import type { WallSnapshot, WallTile } from "@checkstack/triage-common";
+import { countLabel } from "@checkstack/common";
 import {
   HeartbeatStrip,
   KpiValue,
@@ -159,7 +160,7 @@ export const WallView: React.FC<{
       )}
       {snapshot.truncated && (
         <p className="text-sm text-muted-foreground">
-          Showing the first {snapshot.tiles.length} systems, problems first.
+          Showing the first {countLabel({ count: snapshot.tiles.length, singular: "system" })}, problems first.
         </p>
       )}
     </div>

@@ -23,6 +23,7 @@ import {
 import {
   isAccessRuleSatisfied,
   isRuleGranted,
+  countLabel,
   extractErrorMessage,
   teamRolesSatisfying,
   type CapabilityDefinition,
@@ -1647,7 +1648,7 @@ export const createAuthRouter = (
 
         if (rolesToAdd.length > 0) {
           context.logger.info(
-            `Added ${rolesToAdd.length} roles for external user: ${email}`,
+            `Added ${countLabel({ count: rolesToAdd.length, singular: "role" })} for external user: ${email}`,
           );
         }
         if (rolesToRemove.length > 0) {

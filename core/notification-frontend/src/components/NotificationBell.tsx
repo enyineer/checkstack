@@ -22,7 +22,7 @@ import {
   QueryErrorState,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   NotificationApi,
   notificationRoutes,
@@ -201,7 +201,7 @@ export const NotificationBell = () => {
                 variant="secondary"
                 className="text-[10px] h-5 cursor-pointer hover:bg-accent"
               >
-                +{group.count - 1} updates
+                +{countLabel({ count: group.count - 1, singular: "update" })}
                 {isExpanded ? (
                   <ChevronUp className="ml-0.5 h-3 w-3" />
                 ) : (

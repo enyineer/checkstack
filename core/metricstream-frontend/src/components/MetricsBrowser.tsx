@@ -12,9 +12,9 @@ import {
   EmptyState,
   QueryBoundary,
   Skeleton,
-  formatNumber,
   formatRelativeTime,
 } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import { Gauge } from "lucide-react";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { useDebouncedValue } from "@checkstack/ui";
@@ -90,7 +90,7 @@ export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
                         {metric.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {formatNumber(metric.seriesCount)} series · last seen{" "}
+                        {countLabel({ count: metric.seriesCount, singular: "series", plural: "series" })} series · last seen{" "}
                         {formatRelativeTime(metric.lastSeenAt)}
                       </span>
                     </span>

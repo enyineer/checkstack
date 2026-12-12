@@ -26,6 +26,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   BACKEND_PLUGIN_TYPES,
+  countLabel,
   type AccessRule,
   type InstanceAccess,
 } from "@checkstack/common";
@@ -260,7 +261,7 @@ export function registerPlugin({
       .filter((rule) => !known.has(rule.id));
     deps.registeredAccessRules.push(...prefixed);
     rootLogger.debug(
-      `   -> Registered ${prefixed.length} access rules for ${pluginId}`,
+      `   -> Registered ${countLabel({ count: prefixed.length, singular: "access rule" })} for ${pluginId}`,
     );
   };
   const resources = createResourceRegistrar({
@@ -378,7 +379,7 @@ export function registerPlugin({
       resources.noteDeclaredCapabilities(capabilities);
       deps.registeredCapabilities.push(...capabilities);
       rootLogger.debug(
-        `   -> Registered ${capabilities.length} capabilities for ${pluginId}`,
+        `   -> Registered ${countLabel({ count: capabilities.length, singular: "capability", plural: "capabilities" })} for ${pluginId}`,
       );
     },
     registerRouter: (
@@ -1264,7 +1265,7 @@ export function validateContractInstanceAccess({
         if (ruleCount !== 1) {
           validationErrors.push(
             `Plugin "${pluginId}" procedure "${procedureName}" declares instanceAccess ` +
-              `{ by: "listFilter" } with ${ruleCount} access rules; it needs exactly one ` +
+              `{ by: "listFilter" } with ${countLabel({ count: ruleCount, singular: "access rule" })}; it needs exactly one ` +
               `(the handler receives a single read scope).`,
           );
         }

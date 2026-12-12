@@ -1,4 +1,5 @@
 import { usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   Card,
   CardContent,
@@ -117,7 +118,7 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
           footer={
             droppedDatapoints > 0 ? (
               <span className="text-xs text-muted-foreground tabular-nums">
-                {formatNumber(droppedDatapoints)} datapoints dropped
+                {countLabel({ count: droppedDatapoints, singular: "datapoint" })} dropped
               </span>
             ) : undefined
           }

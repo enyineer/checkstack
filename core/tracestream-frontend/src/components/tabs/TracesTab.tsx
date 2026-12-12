@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   DurationInput,
   Input,
@@ -18,7 +19,6 @@ import {
   cn,
   formatSpanDuration,
   formatRelativeTime,
-  formatNumber,
   type DateRange,
   QueryBoundary,
 } from "@checkstack/ui";
@@ -434,7 +434,7 @@ function TraceSummaryRow({
             {trace.rootServiceName ?? "unknown service"}
           </span>
           <span className="tabular-nums">
-            {formatNumber(trace.spanCount)} spans
+            {countLabel({ count: trace.spanCount, singular: "span" })}
           </span>
           <span className="tabular-nums">
             {formatRelativeTime(trace.startTs)}

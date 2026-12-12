@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { countLabel } from "@checkstack/common";
 import { cn, focusRing } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
 import { VirtualList } from "../VirtualList";
@@ -138,12 +139,12 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
         className,
       )}
       role="group"
-      aria-label={`Trace waterfall, ${tree.spanCount} spans over ${formatMs(tree.totalMs)}`}
+      aria-label={`Trace waterfall, ${countLabel({ count: tree.spanCount, singular: "span" })} over ${formatMs(tree.totalMs)}`}
     >
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
         <span className="text-xs text-muted-foreground tabular-nums">
-          {tree.spanCount} spans · {formatMs(tree.totalMs)}
+          {countLabel({ count: tree.spanCount, singular: "span" })} · {formatMs(tree.totalMs)}
         </span>
         {allParentIds.length > 0 && (
           <button

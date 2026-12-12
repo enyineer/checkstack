@@ -1,4 +1,5 @@
 import { replaceAiToolPlaceholders } from "./ai-exposure";
+import { countLabel } from "./count-label";
 import type {
   ProcedureDocs,
   ProcedureDocsError,
@@ -235,7 +236,7 @@ export function auditProcedureDocs({
       problems.push("`docs.summary` must be a non-empty string");
     } else if (record.summary.length > MAX_SUMMARY_LENGTH) {
       problems.push(
-        `\`docs.summary\` is ${record.summary.length} characters; keep it under ${MAX_SUMMARY_LENGTH} (one line)`,
+        `\`docs.summary\` is ${countLabel({ count: record.summary.length, singular: "character" })}; keep it under ${MAX_SUMMARY_LENGTH} (one line)`,
       );
     } else if (record.summary.includes("{{tool:")) {
       problems.push("`docs.summary` must be plain text (no {{tool:...}} placeholders)");

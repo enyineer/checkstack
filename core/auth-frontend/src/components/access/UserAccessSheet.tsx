@@ -8,6 +8,7 @@ import {
   SheetTitle,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
 import { useCapabilityCatalog } from "../../hooks/useCapabilityCatalog";
 import { ExplainAccessDialog } from "../ExplainAccessLink";
@@ -122,7 +123,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
               <p className="mb-3 text-xs text-muted-foreground">
                 {summary.everything
                   ? "Everything: the Admin role holds every capability."
-                  : `${summary.totalCapabilities} capabilities across ${summary.groups.length} features.`}
+                  : `${countLabel({ count: summary.totalCapabilities, singular: "capability", plural: "capabilities" })} across ${countLabel({ count: summary.groups.length, singular: "feature" })}.`}
               </p>
               <ul className="flex flex-col gap-3">
                 {summary.groups.map((group) => (

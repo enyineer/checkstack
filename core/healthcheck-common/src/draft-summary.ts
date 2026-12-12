@@ -5,6 +5,7 @@
  */
 import {
   OPERATOR_LABELS,
+  countLabel,
   formatDuration,
   isAssertionGroup,
   normalizeAssertionSet,
@@ -214,7 +215,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     lines.push(
       input.systemNames.length === 0
         ? "It is not assigned to a system, so it will not run until you assign one."
-        : `It runs on ${input.systemNames.length === 1 ? input.systemNames[0] : `${input.systemNames.length} systems`}, for ${environments}.`,
+        : `It runs on ${input.systemNames.length === 1 ? input.systemNames[0] : countLabel({ count: input.systemNames.length, singular: "system" })}, for ${environments}.`,
     );
   }
 

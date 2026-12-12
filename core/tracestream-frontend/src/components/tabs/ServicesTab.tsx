@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   Accordion,
   AccordionItem,
@@ -11,7 +12,6 @@ import {
   Skeleton,
   EmptyState,
   QueryErrorState,
-  formatNumber,
   formatRelativeTime,
 } from "@checkstack/ui";
 import { Network } from "lucide-react";
@@ -95,7 +95,7 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
                   </span>
                 </span>
                 <Badge variant="secondary">
-                  {formatNumber(service.operationCount)} ops
+                  {countLabel({ count: service.operationCount, singular: "op" })}
                 </Badge>
               </AccordionTrigger>
               <AccordionContent>

@@ -7,6 +7,7 @@ import {
   type NotificationPolicy,
   type StateThresholds,
 } from "@checkstack/healthcheck-common";
+import { countLabel } from "@checkstack/common";
 
 /** One model-actionable validation issue: where it is and how to fix it. */
 export interface AssignmentOptionIssue {
@@ -151,7 +152,7 @@ export function describeStateThresholds({
   stateThresholds: StateThresholds;
 }): string {
   if (stateThresholds.mode === "window") {
-    return `window of the last ${stateThresholds.windowSize} runs: degraded at ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy at ${stateThresholds.unhealthy.minFailureCount}`;
+    return `window of the last ${countLabel({ count: stateThresholds.windowSize, singular: "run" })}: degraded at ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy at ${stateThresholds.unhealthy.minFailureCount}`;
   }
   return `consecutive: degraded after ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy after ${stateThresholds.unhealthy.minFailureCount}`;
 }

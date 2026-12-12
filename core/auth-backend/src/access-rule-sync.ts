@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { PRESET_ROLES } from "@checkstack/common";
+import { PRESET_ROLES, countLabel } from "@checkstack/common";
 import * as schema from "./schema";
 import type { AuthCache } from "./auth-cache";
 import {
@@ -126,7 +126,7 @@ export async function syncAccessRulesToDb({
   /** The capability registry, to see what the Anonymous role already holds. */
   getCapabilities?: CapabilityRegistryProvider;
 }) {
-  logger.debug(`🔑 Syncing ${accessRules.length} access rules to database...`);
+  logger.debug(`🔑 Syncing ${countLabel({ count: accessRules.length, singular: "access rule" })} to database...`);
 
   for (const rule of accessRules) {
     const existing = await database

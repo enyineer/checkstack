@@ -23,7 +23,7 @@
  * cannot exhaust memory.
  */
 
-import { field } from "@checkstack/common";
+import { countLabel, field } from "@checkstack/common";
 import { z } from "zod";
 import { type Logger, secret, Versioned } from "@checkstack/backend-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
@@ -236,7 +236,7 @@ export async function executePrometheusPull({
   });
   if (parsed.seriesCount > seriesCount) {
     ctx.logger.warn(
-      `metricstream: prometheus scrape exposed ${parsed.seriesCount} series, ` +
+      `metricstream: prometheus scrape exposed ${countLabel({ count: parsed.seriesCount, singular: "series", plural: "series" })}, ` +
         `capped to ${seriesCount} (maxSeries ${maxSeries})`,
     );
   }

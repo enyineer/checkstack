@@ -1,7 +1,7 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import { sloHooks } from "./hooks";
 
 /** The weekly digest, as the `slo.weekly.digest` hook carries it. */
@@ -106,6 +106,6 @@ export async function runWeeklyDigest(deps: {
   }
 
   logger.info(
-    `Weekly digest emitted: ${objectives.length} objectives, ${breachingCount} breaching, ${atRiskCount} at risk, ${healthyCount} healthy`,
+    `Weekly digest emitted: ${countLabel({ count: objectives.length, singular: "objective" })}, ${breachingCount} breaching, ${atRiskCount} at risk, ${healthyCount} healthy`,
   );
 }

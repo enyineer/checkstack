@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
+import { STATUS_WORD, countLabel, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   CatalogApi,
   catalogRoutes,
@@ -104,7 +104,7 @@ function ImpactChip({
 function scopeSummary(dependency: Dependency): string {
   const cells = dependency.healthCheckRules ?? [];
   if (cells.length === 0) return "Any check, any env";
-  return cells.length === 1 ? "1 scope" : `${cells.length} scopes`;
+  return countLabel({ count: cells.length, singular: "scope" });
 }
 
 /** A single neighbour row: health dot, linked name, scope, impact chip. */

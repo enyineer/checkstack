@@ -2,6 +2,7 @@ import {
   usePluginClient,
   type QueryProcedureOutput,
 } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   Card,
   CardContent,
@@ -104,7 +105,7 @@ function OverviewBody({
             <StatTile
               label="Traces (24h)"
               value={formatNumber(totals?.traces ?? 0)}
-              footer={`${formatNumber(totals?.spans ?? 0)} spans`}
+              footer={countLabel({ count: totals?.spans ?? 0, singular: "span" })}
             />
             <StatTile
               label="Error traces (24h)"

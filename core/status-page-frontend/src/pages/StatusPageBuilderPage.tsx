@@ -56,7 +56,7 @@ import {
 } from "@checkstack/frontend-api";
 import { Link } from "react-router";
 import { useEditorForm } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageRoutes,
@@ -1074,7 +1074,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                     <p>
                       {invalidBlockCount === 1
                         ? "1 block has"
-                        : `${invalidBlockCount} blocks have`}{" "}
+                        : `${countLabel({ count: invalidBlockCount, singular: "block" })} have`}{" "}
                       settings to fix. Each problem is shown on its block.
                     </p>
                   )}

@@ -1,5 +1,6 @@
 import { usePluginClient } from "@checkstack/frontend-api";
-import { Badge, Skeleton, formatNumber } from "@checkstack/ui";
+import { Badge, Skeleton } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import {
   MetricstreamApi,
   type MetricSeriesInfo,
@@ -95,7 +96,7 @@ export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
         )}
         {seriesRead.state === "ready" && seriesRead.data.series.length >= 20 && (
           <p className="mt-1 text-xs text-muted-foreground">
-            Showing the first {formatNumber(20)} series.
+            Showing the first {countLabel({ count: 20, singular: "series", plural: "series" })}.
           </p>
         )}
       </div>

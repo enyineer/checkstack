@@ -1,4 +1,5 @@
 import { Alert, AlertDescription } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import type { StreamScopeResult } from "@checkstack/telemetry-common";
 
 /**
@@ -25,7 +26,7 @@ export function SignalsScopeNotice({
     <Alert variant="warning">
       <AlertDescription>
         {scope.truncated &&
-          `Showing the first ${streamCount} streams of this selection. Add a system or stream filter to narrow it. `}
+          `Showing the first ${countLabel({ count: streamCount, singular: "stream" })} of this selection. Add a system or stream filter to narrow it. `}
         {deniedCount > 0 &&
           `${deniedCount} selected ${deniedCount === 1 ? "stream is" : "streams are"} hidden because you cannot read ${deniedCount === 1 ? "it" : "them"}.`}
       </AlertDescription>

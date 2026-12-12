@@ -1,4 +1,5 @@
 import { CatalogApi } from "@checkstack/catalog-common";
+import { countLabel } from "@checkstack/common";
 import type { TableFrame } from "@checkstack/dashboards-common";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
 import type { TriageGroup } from "@checkstack/triage-common";
@@ -49,7 +50,7 @@ export function buildSystemHealthFrame({
         columns: STATUS_COLUMNS,
         rows: [
           {
-            system: `All ${systemCount} systems`,
+            system: `All ${countLabel({ count: systemCount, singular: "system" })}`,
             status: "up",
             issues: 0,
           },

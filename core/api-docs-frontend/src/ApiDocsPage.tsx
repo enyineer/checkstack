@@ -45,7 +45,7 @@ import {
 } from "./filter.logic";
 import { useCallerAccess } from "./use-caller-access";
 import { accessKindForUserType } from "./apiDocsStatus.logic";
-import { trimTrailingSlashes } from "@checkstack/common";
+import { countLabel, trimTrailingSlashes } from "@checkstack/common";
 
 type View = "overview" | "endpoints";
 
@@ -188,7 +188,7 @@ function OverviewView({
         <CardContent className="space-y-3">
           <CopyableValue value={`${trimTrailingSlashes(baseUrl)}/rest`} label="REST base URL" />
           <p className="text-sm text-muted-foreground">
-            {overview.totals.endpoints} endpoints in {overview.plugins.length} plugins;{" "}
+            {countLabel({ count: overview.totals.endpoints, singular: "endpoint" })} in {countLabel({ count: overview.plugins.length, singular: "plugin" })};{" "}
             {overview.totals.external} accept an application key
             {overview.totals.deprecated > 0 ? `; ${overview.totals.deprecated} deprecated` : ""}. The
             machine-readable{" "}
@@ -457,7 +457,7 @@ export function ApiDocsPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground" aria-live="polite">
-                {filtered.length} of {endpoints.length} endpoints
+                {filtered.length} of {countLabel({ count: endpoints.length, singular: "endpoint" })}
                 {filters.mineOnly
                   ? " you can call: global rules and team grants both count."
                   : "."}
@@ -496,7 +496,7 @@ export function ApiDocsPage() {
                               </code>
                             </span>
                             <span className="text-xs text-muted-foreground tabular-nums">
-                              {group.endpoints.length} endpoints
+                              {countLabel({ count: group.endpoints.length, singular: "endpoint" })}
                             </span>
                           </button>
                         </h3>

@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import {
   useApi,
@@ -154,7 +154,7 @@ export function TraceStreamListPage() {
           summary.errorTraces24h > 0 ? (
             <StatusBadge
               status="degraded"
-              label={`${formatNumber(summary.errorTraces24h)} errors`}
+              label={countLabel({ count: summary.errorTraces24h, singular: "error" })}
             />
           ) : (
             <span className="text-sm text-muted-foreground">-</span>

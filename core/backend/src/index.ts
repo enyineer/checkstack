@@ -39,6 +39,7 @@ import {
   DEV_PERSONA_ENV,
   devPersonaSchema,
   FRONTEND_PLUGIN_TYPES,
+  countLabel,
   extractErrorMessage,
   flattenAccessRules,
   hasFrontendPart,
@@ -966,7 +967,7 @@ const init = async () => {
     });
 
     rootLogger.info(
-      `📦 Tarball uploaded: ${pluginName}@${version} (artifactId=${artifactId}, ${bytes.byteLength} bytes)`,
+      `📦 Tarball uploaded: ${pluginName}@${version} (artifactId=${artifactId}, ${countLabel({ count: bytes.byteLength, singular: "byte" })})`,
     );
 
     return c.json({

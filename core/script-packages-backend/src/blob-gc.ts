@@ -3,7 +3,7 @@ import type {
   ManifestEntry,
 } from "@checkstack/script-packages-common";
 import { DEFAULT_BLOB_GC_GRACE_MS } from "@checkstack/script-packages-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 
 /**
  * Blob garbage collection: prune content-addressed blobs no longer referenced
@@ -129,7 +129,7 @@ export async function runBlobGc({
       bytesReclaimed += blob.sizeBytes;
       deps.logger?.debug(
         `Blob GC: deleted ${blob.integrity} from "${blob.backend}" ` +
-          `(${blob.sizeBytes} bytes).`,
+          `(${countLabel({ count: blob.sizeBytes, singular: "byte" })}).`,
       );
     } catch (error) {
       // A single failed delete must not abort the whole pass; the blob is

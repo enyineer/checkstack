@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import {
   resolveRoute,
+  countLabel,
   formatDuration,
 } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -159,7 +160,7 @@ export function LinkedToPatternPanel({
             label={severityBandLabel(pattern.band)}
           />
           <span className="numeric">
-            {formatNumber(pattern.totalCount)} lines
+            {countLabel({ count: pattern.totalCount, singular: "line" })}
           </span>
           <Link
             to={resolveRoute(logstreamRoutes.routes.detail, {
@@ -237,7 +238,7 @@ export function LinkedToPatternPanel({
                 style: "compact",
                 fractional: true,
               })} ·{" "}
-              {formatNumber(traceMatch.summary.spanCount)} spans
+              {countLabel({ count: traceMatch.summary.spanCount, singular: "span" })}
               {traceMatch.summary.hasError
                 ? ` · ${traceMatch.summary.errorSpanCount} failing`
                 : ""}{" "}

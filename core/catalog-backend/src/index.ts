@@ -79,6 +79,7 @@ import {
 } from "./triage-scope";
 import {
   type InferClient,
+  countLabel,
   extractErrorMessage } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { searchCatalogSystems } from "./system-search";
@@ -733,7 +734,7 @@ async function bootstrapNotificationTargets(
     }
 
     logger.debug(
-      `Bootstrapped notification targets: ${systems.length} systems, ${groups.length} groups, ${memberships.length} parent edges`,
+      `Bootstrapped notification targets: ${countLabel({ count: systems.length, singular: "system" })}, ${countLabel({ count: groups.length, singular: "group" })}, ${countLabel({ count: memberships.length, singular: "parent edge" })}`,
     );
   } catch (error) {
     logger.debug(

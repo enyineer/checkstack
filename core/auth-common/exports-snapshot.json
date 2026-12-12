@@ -17,6 +17,8 @@
       "AccountSession": "type",
       "AccountSessionKind": "type",
       "AuthApi": "const",
+      "BOOTSTRAP_CONNECT_REFUSED_CODE": "const",
+      "BOOTSTRAP_CONNECT_REFUSED_MESSAGE": "const",
       "BoundLinkIntent": "type",
       "BoundLinkIntentSchema": "const",
       "CapabilityCatalog": "type",

@@ -11,7 +11,7 @@ import type {
   Logger,
 } from "@checkstack/backend-api";
 import type { EventBus as IEventBus } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR, extractErrorMessage } from "@checkstack/common";
+import { SYSTEM_ACTOR, countLabel, extractErrorMessage } from "@checkstack/common";
 
 export type HookListener<T> = (
   payload: T,
@@ -384,7 +384,7 @@ export class EventBus implements IEventBus {
     }
 
     this.logger.debug(
-      `Emitted local hook: ${hook.id} (${registrations.length} listeners)`
+      `Emitted local hook: ${hook.id} (${countLabel({ count: registrations.length, singular: "listener" })})`
     );
   }
 

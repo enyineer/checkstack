@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { catalogAccess } from "@checkstack/catalog-common";
 import {
   deriveMaintenanceSignals,
@@ -145,7 +145,7 @@ export function deriveMaintenanceSoonTasks({
       detail:
         m.systemIds.length === 1
           ? "Affects 1 system"
-          : `Affects ${m.systemIds.length} systems`,
+          : `Affects ${countLabel({ count: m.systemIds.length, singular: "system" })}`,
       dueAt: new Date(m.startAt).toISOString(),
       href: resolveRoute(maintenanceRoutes.routes.detail, {
         maintenanceId: m.id,
@@ -203,7 +203,7 @@ export function deriveUpcomingMaintenanceTasks({
       detail:
         affected.length === 1
           ? "Affects 1 system"
-          : `Affects ${affected.length} systems`,
+          : `Affects ${countLabel({ count: affected.length, singular: "system" })}`,
       dueAt: new Date(m.startAt).toISOString(),
       systemId: affected[0],
       href: resolveRoute(maintenanceRoutes.routes.detail, {

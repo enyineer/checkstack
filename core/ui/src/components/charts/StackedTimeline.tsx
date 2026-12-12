@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { format } from "date-fns";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
 import {
@@ -137,7 +138,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
         value: String(bar.counts[tone] ?? 0),
         tone,
       })),
-    footer: `${bar.total} runs`,
+    footer: countLabel({ count: bar.total, singular: "run" }),
   });
 
   const presentTones = useMemo(

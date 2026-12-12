@@ -1,4 +1,5 @@
 import type { OptionsResolver, ResolverOption } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import {
   defineOptionsResolverExtension,
   type OptionsResolverMetadata,
@@ -41,7 +42,7 @@ export function streamToOption(stream: StreamForPicker): ResolverOption {
  */
 export function metricNameToOption(metric: MetricNameInfo): ResolverOption {
   const unit = metric.unit ? ` ${metric.unit}` : "";
-  const label = `${metric.name} (${metric.type}${unit}, ${metric.seriesCount} series)`;
+  const label = `${metric.name} (${metric.type}${unit}, ${countLabel({ count: metric.seriesCount, singular: "series", plural: "series" })})`;
   return { value: metric.name, label };
 }
 

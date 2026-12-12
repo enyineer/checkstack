@@ -17,7 +17,7 @@ import {
   formatDate,
   formatRelativeTime,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   secretsRoutes,
   type SecretListItem,
@@ -227,7 +227,7 @@ export function UsedByCell({
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label={`Show all ${names.all.length} items using this secret`}
+              aria-label={`Show all ${countLabel({ count: names.all.length, singular: "item" })} using this secret`}
               className="rounded border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-hover"
             >
               +{names.more} more

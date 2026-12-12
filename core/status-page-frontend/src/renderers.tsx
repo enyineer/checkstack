@@ -17,6 +17,7 @@ import {
   getDisplayIntlZone,
 } from "@checkstack/ui";
 import type { StatusOrNeutral } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
@@ -331,7 +332,7 @@ const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ data, la
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          All {data.systems.length} systems operational.
+          All {countLabel({ count: data.systems.length, singular: "system" })} operational.
         </p>
       )}
     </Section>

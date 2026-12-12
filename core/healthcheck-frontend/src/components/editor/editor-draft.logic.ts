@@ -12,6 +12,7 @@ import type {
   HealthCheckStrategyDto,
   StrategyTemplateDto,
 } from "@checkstack/healthcheck-common";
+import { countLabel } from "@checkstack/common";
 
 /** Everything the page's ONE Save writes to the check itself. */
 export interface EditorDraft {
@@ -229,12 +230,8 @@ export function withDerivedName(draft: EditorDraft): EditorDraft {
 
 // --- Cost line --------------------------------------------------------------
 
-function formatCount(n: number): string {
-  return n.toLocaleString("en-US");
-}
-
 function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
+  return countLabel({ count: n, singular: word });
 }
 
 /** Runs a day at an interval (0 for a non-positive interval). */
@@ -268,7 +265,7 @@ export function runCost({
 }
 
 /**
- * "About 8,640 runs a day (3 environments x 2 locations)". `systems` is the
+ * "About 8640 runs a day (3 environments x 2 locations)". `systems` is the
  * environment slices and locations each assigned system runs; without systems
  * the line is per environment and location.
  */
@@ -280,6 +277,6 @@ export function describeRunCost({
   systems: ReadonlyArray<{ environmentSlices: number; locations: number }>;
 }): string {
   const cost = runCost({ intervalSeconds, systems });
-  if (!cost) return `About ${formatCount(runsPerDay(intervalSeconds))} runs a day per environment and location.`;
-  return `About ${formatCount(cost.runsPerDay)} runs a day (${cost.breakdown}).`;
+  if (!cost) return `About ${plural(runsPerDay(intervalSeconds), "run")} a day per environment and location.`;
+  return `About ${plural(cost.runsPerDay, "run")} a day (${cost.breakdown}).`;
 }

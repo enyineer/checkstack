@@ -11,7 +11,7 @@ import {
   buildSearchRequest,
   buildTransitionRequest,
 } from "./jira-requests";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 
 /**
  * Per-request timeout for every call to the Jira REST API. Without it an
@@ -436,7 +436,7 @@ export function createJiraClient(options: JiraClientOptions) {
       }
 
       logger.debug(
-        `Found ${fieldList.length} fields for project ${projectKey}, issueType ${issueTypeId}`,
+        `Found ${countLabel({ count: fieldList.length, singular: "field" })} for project ${projectKey}, issueType ${issueTypeId}`,
       );
 
       return fieldList.map((meta) => ({

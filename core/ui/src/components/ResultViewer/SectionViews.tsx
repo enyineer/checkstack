@@ -11,6 +11,7 @@ import type {
   ResultStreamSection,
   ResultValueSection,
 } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { XMLBuilder } from "fast-xml-parser";
 import { cn } from "../../utils";
 import { VirtualList } from "../VirtualList";
@@ -541,7 +542,7 @@ function BinaryView({
       <p className="text-xs text-muted-foreground">
         Binary content ({section.contentType ?? "unknown type"},{" "}
         {formatBytes(section.byteLength)}). It is not rendered as text. First{" "}
-        {Math.min(256, section.byteLength)} bytes:
+        {countLabel({ count: Math.min(256, section.byteLength), singular: "byte" })}:
       </p>
       <pre
         aria-label="Hex preview"

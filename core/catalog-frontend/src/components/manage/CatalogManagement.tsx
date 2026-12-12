@@ -14,7 +14,7 @@ import {
   pluginMetadata as catalogPluginMetadata,
 } from "@checkstack/catalog-common";
 import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
-import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, docsPath } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   useConfirm,
@@ -382,8 +382,11 @@ export const CatalogManagement = ({
       return;
     }
     void confirmDelete({
-      title: `Delete ${ids.length} systems`,
-      description: `Are you sure you want to delete these ${ids.length} systems? This will remove them from all groups as well.`,
+      title: `Delete ${countLabel({ count: ids.length, singular: "system" })}`,
+      description:
+        ids.length === 1
+          ? "Are you sure you want to delete this system? This will remove it from all groups as well."
+          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "system" })}? This will remove them from all groups as well.`,
       onConfirm: () => {
         for (const id of ids) deleteSystemMutation.mutate({ id });
       },
@@ -406,8 +409,11 @@ export const CatalogManagement = ({
       return;
     }
     void confirmDelete({
-      title: `Delete ${ids.length} groups`,
-      description: `Are you sure you want to delete these ${ids.length} groups? This action cannot be undone.`,
+      title: `Delete ${countLabel({ count: ids.length, singular: "group" })}`,
+      description:
+        ids.length === 1
+          ? "Are you sure you want to delete this group? This action cannot be undone."
+          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "group" })}? This action cannot be undone.`,
       onConfirm: () => {
         for (const id of ids) deleteGroupMutation.mutate({ id });
       },
@@ -458,8 +464,11 @@ export const CatalogManagement = ({
       return;
     }
     void confirmDelete({
-      title: `Delete ${ids.length} environments`,
-      description: `Are you sure you want to delete these ${ids.length} environments? This will remove them from all systems.`,
+      title: `Delete ${countLabel({ count: ids.length, singular: "environment" })}`,
+      description:
+        ids.length === 1
+          ? "Are you sure you want to delete this environment? This will remove it from all systems."
+          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "environment" })}? This will remove them from all systems.`,
       onConfirm: () => {
         for (const id of ids) deleteEnvironmentMutation.mutate({ environmentId: id });
       },

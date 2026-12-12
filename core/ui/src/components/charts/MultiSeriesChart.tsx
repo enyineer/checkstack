@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useRef, useState } from "react";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { formatMetricUnitValue } from "../../formatting/metric-unit";
 import {
@@ -386,7 +387,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
 
   const description =
     ariaLabel ??
-    `${kind === "bars" ? "Bar" : kind === "area" ? "Area" : "Line"} chart of ${series.length} series: ${series
+    `${kind === "bars" ? "Bar" : kind === "area" ? "Area" : "Line"} chart of ${countLabel({ count: series.length, singular: "series", plural: "series" })}: ${series
       .slice(0, 5)
       .map((s) => s.label)
       .join(", ")}${series.length > 5 ? ` and ${series.length - 5} more` : ""}`;
