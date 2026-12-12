@@ -145,7 +145,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
           steps={[
             "Open the Catalog and add the systems you want to monitor.",
             "Group related systems together (e.g. one group per team).",
-            "Attach health checks so the dashboard surfaces issues the moment they appear.",
+            "Attach health checks so the dashboard surfaces problems the moment they appear.",
           ]}
           actions={
             showCreate ? (

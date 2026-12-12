@@ -30,7 +30,7 @@ export const CORE_WIDGET_WALL_NOTES: Readonly<Record<string, string>> = {
 const STATUS_COLUMNS: TableFrame["columns"] = [
   { key: "system", label: "System", type: "string" },
   { key: "status", label: "Status", type: "status" },
-  { key: "issues", label: "Issues", type: "number", unit: "count" },
+  { key: "issues", label: "Problems", type: "number", unit: "count" },
 ];
 
 /** PURE: the status list of the systems that need attention (or an all-clear row). */

@@ -39,12 +39,12 @@ export const triageTourContribution = defineTourContribution({
     {
       level: "operate",
       gate: triageContract.acknowledgeSystem,
-      promise: "See what needs attention, and acknowledge or snooze issues so the team knows who has them.",
+      promise: "See what needs attention, and acknowledge or snooze problems so the team knows who has them.",
       steps: [
 {
         id: "acknowledge",
-        title: "Acknowledge an issue",
-        text: "Open a row to see its issues, then acknowledge the system to tell the team you are looking at it. Snooze it when you know about it and need quiet for a while.",
+        title: "Acknowledge a problem",
+        text: "Open a row to see its problems, then acknowledge the system to tell the team you are looking at it. Snooze it when you know about it and need quiet for a while.",
         anchor: navAnchor(IaNodes.home),
       },
 {

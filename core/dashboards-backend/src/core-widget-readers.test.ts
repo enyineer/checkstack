@@ -52,6 +52,14 @@ describe("buildSystemHealthFrame", () => {
     ]);
     expect(JSON.stringify(frame)).not.toContain("SECRET");
   });
+
+  it("labels its count column with the Problems glossary, never 'Issues'", () => {
+    const { frame } = buildSystemHealthFrame({ groups: [group({})], systemCount: 1 });
+    if (frame.kind !== "table") throw new Error("expected a table frame");
+    const labels = frame.columns.map((column) => column.label);
+    expect(labels).toEqual(["System", "Status", "Problems"]);
+    expect(labels.filter((label) => /\bissues?\b/i.test(label))).toEqual([]);
+  });
 });
 
 describe("systemHealthWidgetReader", () => {
