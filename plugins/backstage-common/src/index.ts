@@ -138,5 +138,5 @@ export {
   type SuggestedEntityLink,
 } from "./review";
 export { backstageContract, BackstageApi } from "./rpc-contract";
-export { backstageLinksSettingsPage } from "./settings";
+export { backstageLinksSettingsPage, backstageSetupSettingsPage } from "./settings";
 export { backstageRoutes } from "./routes";

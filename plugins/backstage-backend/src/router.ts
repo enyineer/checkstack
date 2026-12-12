@@ -6,6 +6,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   backstageContract,
+  type BackstageImportPlan,
   type LinkReview,
   type TeamSyncOptions,
 } from "@checkstack/backstage-common";
@@ -33,6 +34,14 @@ export interface BackstageTeamSyncServices {
   store: BackstageTeamSyncStore;
   auth: TeamSyncAuthPort;
   catalog: TeamSyncCatalogPort;
+  /** The Backstage import providers (id + catalog URL). */
+  listProviders(): Promise<Array<{ id: string; target: string }>>;
+  /** Preview a provider's import (dry run). */
+  previewImport(providerId: string): Promise<{
+    ok: boolean;
+    plan: BackstageImportPlan | null;
+    error: string | null;
+  }>;
   /** The sync options of a provider (from its config). */
   optionsFor(providerId: string): Promise<TeamSyncOptions>;
 }
@@ -163,6 +172,14 @@ export function createBackstageRouter({
 
   // ─── Team sync (plan v2, decision 3) ─────────────────────────────────
 
+  const listImportProviders = os.listImportProviders.handler(async () =>
+    teamSync.listProviders(),
+  );
+
+  const previewImport = os.previewImport.handler(async ({ input }) =>
+    teamSync.previewImport(input.providerId),
+  );
+
   const previewTeamSync = os.previewTeamSync.handler(async ({ input }) =>
     previewTeamSyncService({
       store: teamSync.store,
@@ -238,6 +255,8 @@ export function createBackstageRouter({
     restoreEntityLink,
     acceptSuggestedLink,
     getLinkReviewEntry,
+    listImportProviders,
+    previewImport,
     previewTeamSync,
     applyTeamSync,
     previewIdentityMapping,

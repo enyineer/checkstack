@@ -13,6 +13,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import {
   BACKSTAGE_CHANNEL_STRATEGY_ID,
   backstageImportExtrasSchema,
+  backstageImportPlanSchema,
   backstageContract,
   pluginMetadata,
   type TeamSyncOptions,
@@ -150,11 +151,18 @@ function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort {
       const entries: Array<{ userId: string; key: string }> = [];
       let afterId: string | undefined;
       for (;;) {
-        const page = await auth.listUserIdentityFacts({
-          providerId,
-          ...(afterId === undefined ? {} : { afterId }),
-          limit: 1000,
-        });
+        let page: Awaited<ReturnType<AuthClient["listUserIdentityFacts"]>>;
+        try {
+          page = await auth.listUserIdentityFacts({
+            providerId,
+            ...(afterId === undefined ? {} : { afterId }),
+            limit: 1000,
+          });
+        } catch {
+          // An unknown sign-in provider has no accounts to match: an empty side
+          // is the correct dry-run answer, not an error.
+          return entries;
+        }
         for (const user of page.users) {
           if (user.accountId !== undefined) {
             entries.push({ userId: user.id, key: user.accountId });
@@ -204,6 +212,22 @@ export default createBackendPlugin({
               store: teamStore,
               auth: buildTeamAuth(auth),
               catalog: buildTeamCatalog({ gitops, notification }),
+              listProviders: async () => {
+                const providers = await gitops.listProviders();
+                return providers
+                  .filter((provider) => provider.type === "backstage")
+                  .map((provider) => ({ id: provider.id, target: provider.target }));
+              },
+              previewImport: async (providerId) => {
+                const result = await gitops.previewProviderSync({ providerId });
+                if (!result.ok || result.plan === null) {
+                  return { ok: false, plan: null, error: result.error };
+                }
+                const parsed = backstageImportPlanSchema.safeParse(result.plan);
+                return parsed.success
+                  ? { ok: true, plan: parsed.data, error: null }
+                  : { ok: false, plan: null, error: "The preview returned an unexpected shape." };
+              },
               optionsFor: (providerId) => teamSyncOptionsOf(gitops, providerId),
             },
             identity: {

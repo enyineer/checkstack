@@ -18,6 +18,7 @@ import {
   identityMappingPreviewSchema,
 } from "./identity";
 import { teamSyncApplyResultSchema, teamSyncPlanSchema } from "./team-sync";
+import { backstageImportPlanSchema } from "./import-provider";
 
 /**
  * The Backstage glue contract on the Checkstack side: reporting an annotation
@@ -187,6 +188,59 @@ export const backstageContract = {
     .output(entityLinkClaimSchema.nullable()),
 
   /**
+   * The Backstage import providers on this instance (id + catalog URL), so an
+   * admin picks one before previewing a team sync or an identity mapping. A
+   * Backstage-only view of `gitops.listProviders`.
+   */
+  listImportProviders: proc({
+    userType: "user",
+    access: [authAccess.teams.manage],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "List the Backstage import providers on this instance.",
+      description:
+        "The providers of type `backstage`, with their catalog URL, for the setup page (team sync, identity mapping, import preview).",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List the Backstage import providers on this instance (id and catalog URL), to pass to {{tool:backstage.previewTeamSync}}, {{tool:backstage.previewIdentityMapping}} or {{tool:gitops.previewProviderSync}}.",
+    },
+  }).output(
+    z.array(z.object({ id: z.string(), target: z.string().max(2000) })),
+  ),
+
+  /**
+   * Preview a Backstage catalog import (plan v2, decision 3): read the catalog
+   * and return what a sync would create, update and orphan, without writing
+   * anything. Reads the provider's source as a service, so an admin does not
+   * need the GitOps provider rule.
+   */
+  previewImport: proc({
+    userType: "user",
+    access: [authAccess.teams.manage],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Preview a Backstage catalog import (dry run).",
+      description:
+        "Reads a Backstage import provider's catalog and returns what a sync would create, update and orphan, with a per-entry deep link. Nothing is written.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Preview the Backstage catalog import for a provider: what a sync would create, update and orphan, with a per-entry deep link. Find the provider id with {{tool:backstage.listImportProviders}}. Nothing is written; a real sync is {{tool:gitops.triggerSync}}.",
+    },
+  })
+    .input(z.object({ providerId: z.string().min(1).max(255) }))
+    .output(
+      z.object({
+        ok: z.boolean(),
+        plan: backstageImportPlanSchema.nullable(),
+        error: z.string().nullable(),
+      }),
+    ),
+
+  /**
    * Preview the Backstage owner-group to Checkstack team sync (plan v2,
    * decision 3): read the catalog groups and the managed teams and return the
    * create/update/add/remove plan without writing anything. A member a person
@@ -196,6 +250,8 @@ export const backstageContract = {
     userType: "user",
     access: [authAccess.teams.manage],
     instanceAccess: { by: "global" },
+    // A mutation only so an on-demand dry run is not a cacheable query.
+    operationType: "mutation",
     docs: {
       summary: "Preview the Backstage group to Checkstack team sync (dry run).",
       description:
@@ -246,6 +302,8 @@ export const backstageContract = {
     userType: "user",
     access: [authAccess.users.manage],
     instanceAccess: { by: "global" },
+    // A mutation only so an on-demand dry run is not a cacheable query.
+    operationType: "mutation",
     docs: {
       summary: "Preview the Backstage to Checkstack directory-key identity mapping (dry run).",
       description:
