@@ -4835,6 +4835,18 @@ export const DOCS_INDEX: readonly DocsIndexEntry[] = [
     "truncated": false
   },
   {
+    "slug": "user-guide/guides/updates-and-outbound-proxy",
+    "title": "Updates and outbound proxy",
+    "description": "Keep Checkstack up to date, choose the release line, and route its outbound calls to the public internet through a proxy.",
+    "headings": [
+      "The daily update check",
+      "Admin notifications",
+      "The outbound proxy"
+    ],
+    "content": "Checkstack can tell you when a newer release is available, and it can route the few calls it makes to the public internet through a proxy. This guide covers the daily update check, the release line and admin notifications (on **Settings > Platform > Updates**, `/settings/updates`), and the outbound proxy for update checks and usage reports (on **Settings > Platform > Outbound proxy**, `/settings/outbound-proxy`).\n\nYou need the `updates.settings.manage` access rule for the update check and the `outbound-proxy.settings.manage` rule for the proxy. Both are part of the administrator role.\n\n## The daily update check\n\nOnce a day, Checkstack asks GitHub for the releases of `enyineer/checkstack`. It compares the newest release on the chosen line with the version you are running and shows the result on the Updates page: **Up to date**, or **1.0.1 is available** with a link to the release notes.\n\n- **Check for updates** - the daily check on or off. It is on by default; turn it off to stop the check entirely.\n- **Release line** - which releases count. **Stable** considers released versions only (`v1.0.1`). **Release candidates (beta)** also considers prereleases (`v1.0.0-rc.7`).\n- **Notify admins** - send one notification to platform admins when a newer release is available. A version is notified at most once, however often the check runs.\n\nClick **Check now** to run the check immediately, for example after changing the release line. An unparsable running version shows as **Unknown** rather than a false \"update available\".\n\nThe check sends nothing about your instance: it is a plain request for a public list of releases. That is why `DO_NOT_TRACK=1` does not affect it. To turn the check off from the environment instead, set:\n\n```env\nCHECKSTACK_UPDATE_CHECK=off\n```\n\nWhen this variable is set, the page shows \"Turned off by the server configuration\" and **Check now** is disabled.\n\n## Admin notifications\n\nWhen a newer release is available and **Notify admins** is on, every user holding the `updates.settings.manage` rule (platform admins) receives one in-app notification, titled `Checkstack <version> is available`, with a link to the release notes. Like any alert type, it appears in **Settings > Personal > Notifications** (or **Profile > Notifications**) where each person can follow or mute it.\n\n## The outbound proxy\n\n**Settings > Platform > Outbound proxy** configures how Checkstack reaches the public internet. It applies to the update check and to usage reports (when you opted in to usage reporting). It does not affect calls to internal services. The proxy belongs to neither feature, so it has its own page; the Updates page links to it.\n\n- **Proxy URL** - the proxy for outbound calls. The URL often carries credentials, so it is stored encrypted and never shown again; leave the field empty to keep the current value.\n- **Bypass proxy for** - a comma-separated list of hosts or domains that connect directly, without the proxy, for example `localhost, .internal`.\n\nIf no proxy is set here, Checkstack falls back to the standard environment variables, so a proxy configured for the whole container also works:\n\n```env\nHTTPS_PROXY=http://proxy.internal:3128\nHTTP_PROXY=http://proxy.internal:3128\nNO_PROXY=localhost,.internal\n```\n\n> [!NOTE]\n> A proxy set in the page wins over the environment. The **Bypass proxy for** list exempts hosts from the proxy set in the page; the environment fallback uses the standard `NO_PROXY` list.",
+    "truncated": false
+  },
+  {
     "slug": "user-guide/guides/wall-links",
     "title": "Wall links for TVs and dashboards",
     "description": "Create a read-only wall link that shows Home or one dashboard on a TV without signing in, and learn what a dashboard wall shows and what it hides.",
@@ -5541,4 +5553,4 @@ export const DOCS_INDEX: readonly DocsIndexEntry[] = [
 ];
 
 /** A content hash of the source tree, so a CI check can detect drift. */
-export const DOCS_INDEX_HASH = "34f60c8f3bc5d6fe8167d9bdd55ebb36a9e5e0cb409efe8edf7a4828a5eb535c";
+export const DOCS_INDEX_HASH = "8a58fc90d1539c944f04182138c82b10d20b732c0dd21093ffd50c56da0dd67c";

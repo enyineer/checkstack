@@ -25,6 +25,7 @@ const GOVERNANCE: Record<string, { by: "resolver"; registeredIn: string } | { by
   queueTarget: { by: "resolver", registeredIn: "core/queue-backend/src/notification-access.ts" },
   scriptPackagesTarget: { by: "resolver", registeredIn: "core/script-packages-backend/src/notification-access.ts" },
   telemetrySourceTarget: { by: "resolver", registeredIn: "core/telemetry-backend/src/notification-access.ts" },
+  updatesTarget: { by: "resolver", registeredIn: "core/updates-backend/src/notification-access.ts" },
   incidentTarget: { by: "parents", parent: "catalog.system" },
   maintenanceTarget: { by: "parents", parent: "catalog.system" },
   healthCheckTarget: { by: "parents", parent: "catalog.system" },

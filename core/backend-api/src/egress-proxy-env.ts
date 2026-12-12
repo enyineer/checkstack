@@ -24,7 +24,11 @@ function envValue({ env, name }: { env: ProxyEnv; name: string }): string {
   return (env[name] ?? env[name.toLowerCase()] ?? "").trim();
 }
 
-/** True when `NO_PROXY` exempts `hostname[:port]` from the proxy. */
+/**
+ * True when `NO_PROXY` (or an explicit `noProxy` list) exempts
+ * `hostname[:port]` from the proxy. Entries match a host exactly or as a
+ * parent domain (`.internal` matches `x.internal` and `internal`).
+ */
 function noProxyMatches({
   noProxy,
   hostname,
@@ -59,6 +63,31 @@ function noProxyMatches({
   return false;
 }
 
+/** The port a URL implies when it has none. */
+function defaultPort(url: URL): string {
+  if (url.port !== "") return url.port;
+  return url.protocol === "https:" ? "443" : "80";
+}
+
+/**
+ * True when an explicit no-proxy list exempts `url` from the proxy. The same
+ * matching as `NO_PROXY`: entries match a host exactly or as a parent domain
+ * (`.internal` matches `x.internal`).
+ */
+export function noProxyExempts({
+  noProxy,
+  url,
+}: {
+  noProxy: string;
+  url: URL;
+}): boolean {
+  return noProxyMatches({
+    noProxy,
+    hostname: url.hostname,
+    port: defaultPort(url),
+  });
+}
+
 /**
  * True when the environment routes `url` through an egress proxy (and
  * `NO_PROXY` does not exempt it).
@@ -77,11 +106,5 @@ export function proxyEnvAppliesTo({
       ? httpsProxy !== "" || httpProxy !== ""
       : httpProxy !== "";
   if (!proxied) return false;
-  const port =
-    url.port === "" ? (url.protocol === "https:" ? "443" : "80") : url.port;
-  return !noProxyMatches({
-    noProxy: envValue({ env, name: "NO_PROXY" }),
-    hostname: url.hostname,
-    port,
-  });
+  return !noProxyExempts({ noProxy: envValue({ env, name: "NO_PROXY" }), url });
 }

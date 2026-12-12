@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { createExternalFetch } from "@checkstack/backend-api";
 import { runDailyReport, type SendFetch } from "./report-job";
 import { createHarness, TEST_NOW } from "./testing/harness";
 
@@ -95,5 +96,32 @@ describe("daily usage report job", () => {
       return { ok: true, status: 200 };
     });
     expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("sends the report through the external fetch with no Authorization header", async () => {
+    // Regression: the report goes to a PUBLIC endpoint, so it must NOT carry
+    // the internal service JWT that `coreServices.fetch` adds. The job is wired
+    // to `createExternalFetch`, which adds no Checkstack auth header.
+    const { run, ready } = setup({ level: "basic" });
+    await ready();
+    let headers: Headers | undefined;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      headers = new Headers(init?.headers);
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    try {
+      const result = await run(
+        createExternalFetch({
+          userAgent: "checkstack-usage-report/test",
+          env: {},
+        }),
+      );
+      expect(result).toEqual({ outcome: "sent", status: "ok" });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect(headers?.get("authorization")).toBeNull();
+    expect(headers?.get("user-agent")).toBe("checkstack-usage-report/test");
   });
 });

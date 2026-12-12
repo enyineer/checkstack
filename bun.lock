@@ -2090,6 +2090,56 @@
         "typescript": "^5.0.0",
       },
     },
+    "core/outbound-proxy-backend": {
+      "name": "@checkstack/outbound-proxy-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/outbound-proxy-common": "workspace:*",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.3.5",
+        "@types/node": "^26.2.0",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/outbound-proxy-common": {
+      "name": "@checkstack/outbound-proxy-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/outbound-proxy-frontend": {
+      "name": "@checkstack/outbound-proxy-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/outbound-proxy-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "@orpc/client": "1.15.0",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/pluginmanager-common": {
       "name": "@checkstack/pluginmanager-common",
       "version": "0.4.0",
@@ -2556,6 +2606,7 @@
         "@checkstack/metricstream-common": "workspace:*",
         "@checkstack/navigation-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@checkstack/outbound-proxy-common": "workspace:*",
         "@checkstack/pluginmanager-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/queue-common": "workspace:*",
@@ -2569,6 +2620,7 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
+        "@checkstack/updates-common": "workspace:*",
         "@checkstack/usage-reporting-common": "workspace:*",
         "@orpc/client": "1.15.0",
         "@orpc/openapi-client": "^1.14.3",
@@ -3451,6 +3503,65 @@
         "vite": "^8.0.16",
       },
     },
+    "core/updates-backend": {
+      "name": "@checkstack/updates-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/notification-backend": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "@checkstack/outbound-proxy-common": "workspace:*",
+        "@checkstack/updates-common": "workspace:*",
+        "@orpc/server": "1.15.0",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.3.5",
+        "@types/node": "^26.2.0",
+        "typescript": "^5.0.0",
+      },
+    },
+    "core/updates-common": {
+      "name": "@checkstack/updates-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/updates-frontend": {
+      "name": "@checkstack/updates-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/about-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/outbound-proxy-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "@checkstack/updates-common": "workspace:*",
+        "@orpc/client": "1.15.0",
+        "lucide-react": "^1.17.0",
+        "react": "19.2.7",
+        "react-router": "^8.5.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/usage-ingest": {
       "name": "@checkstack/usage-ingest",
       "version": "0.0.0",
@@ -3472,6 +3583,7 @@
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/outbound-proxy-common": "workspace:*",
         "@checkstack/usage-reporting-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
@@ -4867,6 +4979,12 @@
 
     "@checkstack/otlp-wire": ["@checkstack/otlp-wire@workspace:core/otlp-wire"],
 
+    "@checkstack/outbound-proxy-backend": ["@checkstack/outbound-proxy-backend@workspace:core/outbound-proxy-backend"],
+
+    "@checkstack/outbound-proxy-common": ["@checkstack/outbound-proxy-common@workspace:core/outbound-proxy-common"],
+
+    "@checkstack/outbound-proxy-frontend": ["@checkstack/outbound-proxy-frontend@workspace:core/outbound-proxy-frontend"],
+
     "@checkstack/pluginmanager-common": ["@checkstack/pluginmanager-common@workspace:core/pluginmanager-common"],
 
     "@checkstack/pluginmanager-frontend": ["@checkstack/pluginmanager-frontend@workspace:core/pluginmanager-frontend"],
@@ -4990,6 +5108,12 @@
     "@checkstack/tsconfig": ["@checkstack/tsconfig@workspace:core/tsconfig"],
 
     "@checkstack/ui": ["@checkstack/ui@workspace:core/ui"],
+
+    "@checkstack/updates-backend": ["@checkstack/updates-backend@workspace:core/updates-backend"],
+
+    "@checkstack/updates-common": ["@checkstack/updates-common@workspace:core/updates-common"],
+
+    "@checkstack/updates-frontend": ["@checkstack/updates-frontend@workspace:core/updates-frontend"],
 
     "@checkstack/usage-ingest": ["@checkstack/usage-ingest@workspace:core/usage-ingest"],
 

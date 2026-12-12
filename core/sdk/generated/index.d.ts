@@ -25,6 +25,7 @@ import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { MetricstreamApi } from "@checkstack/metricstream-common";
 import type { NavigationApi } from "@checkstack/navigation-common";
 import type { NotificationApi } from "@checkstack/notification-common";
+import type { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 import type { PluginManagerApi } from "@checkstack/pluginmanager-common";
 import type { ProblemsApi } from "@checkstack/problems-common";
 import type { QueueApi } from "@checkstack/queue-common";
@@ -38,6 +39,7 @@ import type { ThemeApi } from "@checkstack/theme-common";
 import type { TipsApi } from "@checkstack/tips-common";
 import type { TracestreamApi } from "@checkstack/tracestream-common";
 import type { TriageApi } from "@checkstack/triage-common";
+import type { UpdatesApi } from "@checkstack/updates-common";
 import type { UsageReportingApi } from "@checkstack/usage-reporting-common";
 
 export interface CheckstackClient {
@@ -63,6 +65,7 @@ export interface CheckstackClient {
   metricstream: InferClient<typeof MetricstreamApi>;
   navigation: InferClient<typeof NavigationApi>;
   notification: InferClient<typeof NotificationApi>;
+  "outbound-proxy": InferClient<typeof OutboundProxyApi>;
   pluginmanager: InferClient<typeof PluginManagerApi>;
   problems: InferClient<typeof ProblemsApi>;
   queue: InferClient<typeof QueueApi>;
@@ -76,6 +79,7 @@ export interface CheckstackClient {
   tips: InferClient<typeof TipsApi>;
   tracestream: InferClient<typeof TracestreamApi>;
   triage: InferClient<typeof TriageApi>;
+  updates: InferClient<typeof UpdatesApi>;
   "usage-reporting": InferClient<typeof UsageReportingApi>;
 }
 
@@ -110,6 +114,7 @@ export { MaintenanceApi } from "@checkstack/maintenance-common";
 export { MetricstreamApi } from "@checkstack/metricstream-common";
 export { NavigationApi } from "@checkstack/navigation-common";
 export { NotificationApi } from "@checkstack/notification-common";
+export { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 export { PluginManagerApi } from "@checkstack/pluginmanager-common";
 export { ProblemsApi } from "@checkstack/problems-common";
 export { QueueApi } from "@checkstack/queue-common";
@@ -123,6 +128,7 @@ export { ThemeApi } from "@checkstack/theme-common";
 export { TipsApi } from "@checkstack/tips-common";
 export { TracestreamApi } from "@checkstack/tracestream-common";
 export { TriageApi } from "@checkstack/triage-common";
+export { UpdatesApi } from "@checkstack/updates-common";
 export { UsageReportingApi } from "@checkstack/usage-reporting-common";
 
 // Script-authoring helpers (also available under the per-subpath exports).

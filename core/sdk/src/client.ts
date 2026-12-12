@@ -27,6 +27,7 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { NavigationApi } from "@checkstack/navigation-common";
 import { NotificationApi } from "@checkstack/notification-common";
+import { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 import { PluginManagerApi } from "@checkstack/pluginmanager-common";
 import { ProblemsApi } from "@checkstack/problems-common";
 import { QueueApi } from "@checkstack/queue-common";
@@ -40,6 +41,7 @@ import { ThemeApi } from "@checkstack/theme-common";
 import { TipsApi } from "@checkstack/tips-common";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import { TriageApi } from "@checkstack/triage-common";
+import { UpdatesApi } from "@checkstack/updates-common";
 import { UsageReportingApi } from "@checkstack/usage-reporting-common";
 
 /**
@@ -2391,6 +2393,17 @@ export interface CheckstackClient {
      */
     vouchChannelIdentity: InferClient<typeof NotificationApi>["vouchChannelIdentity"];
   };
+  "outbound-proxy": Omit<InferClient<typeof OutboundProxyApi>, "getOutboundProxySettings" | "updateOutboundProxySettings"> & {
+    /**
+     * Get the outbound proxy settings for calls to the public internet: the proxy URL (never returned) and the no-proxy list that bypasses it.
+     */
+    getOutboundProxySettings: InferClient<typeof OutboundProxyApi>["getOutboundProxySettings"];
+    /**
+     * Change the outbound proxy for calls to the public internet (update checks and usage reports): set the proxy URL and the no-proxy list.
+     * Side effects: Writes data.
+     */
+    updateOutboundProxySettings: InferClient<typeof OutboundProxyApi>["updateOutboundProxySettings"];
+  };
   pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "previewInstall" | "previewUninstall" | "uninstall"> & {
     /**
      * Install a plugin or bundle from a source and load it on all instances.
@@ -3122,6 +3135,26 @@ export interface CheckstackClient {
      */
     unsnoozeSystem: InferClient<typeof TriageApi>["unsnoozeSystem"];
   };
+  updates: Omit<InferClient<typeof UpdatesApi>, "checkNow" | "getStatus" | "getUpdatesSettings" | "updateUpdatesSettings"> & {
+    /**
+     * Check GitHub now for a newer Checkstack release.
+     * Side effects: Calls GitHub for the releases of enyineer/checkstack, stores the result and, when a newer release is available and admin notifications are on, sends one notification to platform admins.
+     */
+    checkNow: InferClient<typeof UpdatesApi>["checkNow"];
+    /**
+     * Get the update check status: the running Checkstack version, the release line in use (stable or release candidates), whether the daily update check is on and whether the environment forces it, and….
+     */
+    getStatus: InferClient<typeof UpdatesApi>["getStatus"];
+    /**
+     * Get the update check settings: whether this instance checks GitHub for a newer Checkstack release, which release line counts (stable or release candidates), and whether admins are notified.
+     */
+    getUpdatesSettings: InferClient<typeof UpdatesApi>["getUpdatesSettings"];
+    /**
+     * Change the update check settings: turn the daily check on or off, choose the release line (stable or release candidates), and turn admin notifications on or off.
+     * Side effects: Writes data.
+     */
+    updateUpdatesSettings: InferClient<typeof UpdatesApi>["updateUpdatesSettings"];
+  };
   "usage-reporting": Omit<InferClient<typeof UsageReportingApi>, "getLastReport" | "getStatus" | "previewReport" | "recordClientErrors" | "recordUiEvents" | "setLevel"> & {
     /**
      * Get the last usage report that was sent (or attempted), with when it was sent and whether it succeeded.
@@ -3189,6 +3222,7 @@ const checkstackPlugins = {
   metricstream: MetricstreamApi,
   navigation: NavigationApi,
   notification: NotificationApi,
+  "outbound-proxy": OutboundProxyApi,
   pluginmanager: PluginManagerApi,
   problems: ProblemsApi,
   queue: QueueApi,
@@ -3202,6 +3236,7 @@ const checkstackPlugins = {
   tips: TipsApi,
   tracestream: TracestreamApi,
   triage: TriageApi,
+  updates: UpdatesApi,
   "usage-reporting": UsageReportingApi,
 };
 

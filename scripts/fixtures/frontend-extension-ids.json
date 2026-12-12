@@ -405,6 +405,7 @@
       "notification.tour"
     ]
   },
+  "outbound-proxy": {},
   "pluginmanager": {},
   "problems": {
     "tips.tour.chapters": [
@@ -557,6 +558,11 @@
     ],
     "tips.tour.chapters": [
       "triage.tour"
+    ]
+  },
+  "updates": {
+    "plugin.about.sections": [
+      "updates.about.update-available"
     ]
   },
   "usage-reporting": {

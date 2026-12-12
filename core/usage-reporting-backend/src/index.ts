@@ -1,9 +1,15 @@
 import fs from "node:fs";
-import { createBackendPlugin, coreServices, onUnhandledError } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  createExternalFetch,
+  onUnhandledError,
+} from "@checkstack/backend-api";
 import {
   pluginMetadata,
   usageReportingCapabilities,
   usageReportingContract } from "@checkstack/usage-reporting-common";
+import { outboundProxySettings } from "@checkstack/outbound-proxy-common";
 import * as schema from "./schema";
 import { parseUsageReportingEnv } from "./env";
 import {
@@ -22,7 +28,7 @@ import {
 import { fingerprintError } from "./fingerprint";
 import { createUsageRecorder } from "./recorder";
 import { createStopAndFlush } from "./stop-and-flush";
-import { runDailyReport } from "./report-job";
+import { runDailyReport, SEND_TIMEOUT_MS } from "./report-job";
 import { dailyReportJob } from "./jobs";
 import { createUsageReportingRouter } from "./router";
 import { createUsageReportingService } from "./service";
@@ -69,7 +75,7 @@ export default createBackendPlugin({
         database: coreServices.database,
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        fetch: coreServices.fetch,
+        settings: coreServices.settings,
         queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         platformInfo: coreServices.platformInfo,
@@ -79,7 +85,7 @@ export default createBackendPlugin({
         database,
         rpc,
         logger,
-        fetch,
+        settings,
         queueManager,
         cacheManager,
         platformInfo,
@@ -176,10 +182,19 @@ export default createBackendPlugin({
         env.registerJob({
           ...dailyReportJob,
           run: async ({ logger: jobLogger }) => {
+            // The report goes to a public endpoint, so it MUST use the external
+            // fetch (no internal service JWT) with the configured outbound
+            // proxy. The proxy settings are read per run so a change applies.
+            const proxy = await settings.get(outboundProxySettings);
             const result = await runDailyReport({
               store,
               service,
-              fetch: (input, init) => fetch.fetch(input, init),
+              fetch: createExternalFetch({
+                proxyUrl: proxy.proxyUrl,
+                noProxy: proxy.noProxy,
+                userAgent: `checkstack-usage-report/${platformInfo.releaseVersion}`,
+                timeoutMs: SEND_TIMEOUT_MS,
+              }),
               endpoint: usageEnv.endpoint,
               isSecondaryInstance: secondary,
               log: (message) => jobLogger.debug(message),

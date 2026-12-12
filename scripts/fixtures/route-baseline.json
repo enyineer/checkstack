@@ -934,6 +934,26 @@
       }
     },
     {
+      "id": "outbound-proxy.settings",
+      "path": "/settings/outbound-proxy",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings.platform"
+      }
+    },
+    {
+      "id": "outbound-proxy.settingsSection",
+      "path": "/settings/outbound-proxy/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.platform"
+      }
+    },
+    {
       "id": "pluginmanager.events",
       "path": "/settings/plugins/events",
       "legacy": [
@@ -1314,6 +1334,26 @@
       "listed": false,
       "placement": {
         "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "updates.settings",
+      "path": "/settings/updates",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings.platform"
+      }
+    },
+    {
+      "id": "updates.settingsSection",
+      "path": "/settings/updates/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.platform"
       }
     },
     {

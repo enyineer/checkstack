@@ -31,6 +31,10 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "telemetry",
   "usage-reporting",
   "problems",
+  // The update check and the outbound proxy for calls to the public internet.
+  // Platform mechanisms: usage-reporting and updates depend on the proxy.
+  "updates",
+  "outbound-proxy",
   // The generic embed widget platform: it owns the versioned widget vocabulary
   // and the read procedures any host (Backstage, a dashboard, an external
   // embed) resolves against. Domain plugins contribute widgets to it.

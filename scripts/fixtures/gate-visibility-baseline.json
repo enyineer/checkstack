@@ -7307,6 +7307,22 @@
         226
       ]
     },
+    "outbound-proxy.settings": {
+      "route": [
+        226
+      ],
+      "nav": [
+        226
+      ]
+    },
+    "outbound-proxy.settingsSection": {
+      "route": [
+        226
+      ],
+      "nav": [
+        226
+      ]
+    },
     "pluginmanager.installed": {
       "route": [
         72,
@@ -10431,6 +10447,22 @@
         226
       ]
     },
+    "updates.settings": {
+      "route": [
+        226
+      ],
+      "nav": [
+        226
+      ]
+    },
+    "updates.settingsSection": {
+      "route": [
+        226
+      ],
+      "nav": [
+        226
+      ]
+    },
     "usage-reporting.settings": {
       "route": [
         100,
@@ -11836,6 +11868,9 @@
       225,
       226
     ],
+    "outbound-proxy/proxy": [
+      226
+    ],
     "plugins/installed": [
       72,
       173,
@@ -12580,6 +12615,9 @@
       94,
       195,
       224,
+      226
+    ],
+    "updates/update-check": [
       226
     ],
     "usage-reporting/last-report": [

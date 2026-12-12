@@ -75,6 +75,9 @@
       "path": "../notification-common"
     },
     {
+      "path": "../outbound-proxy-common"
+    },
+    {
       "path": "../pluginmanager-common"
     },
     {
@@ -112,6 +115,9 @@
     },
     {
       "path": "../triage-common"
+    },
+    {
+      "path": "../updates-common"
     },
     {
       "path": "../usage-reporting-common"
