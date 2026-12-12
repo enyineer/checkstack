@@ -10,7 +10,7 @@ import {
   type RpcClient,
   type NotificationPayload,
   type ErasedNotificationSendContext,
-  Logger,
+  type Logger,
   signOAuthState,
   implementContract,
   notFound,
@@ -49,7 +49,7 @@ import { createTeamChannelService, type TeamChannelService } from "./team-channe
 import { createTeamChannelHandlers } from "./team-channel-router";
 import type { SignalService } from "@checkstack/signal-common";
 import type { NotificationCache } from "./cache";
-import { SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import {
   getUserNotifications,

@@ -104,8 +104,7 @@ describe("topics and scope", () => {
     );
   });
 
-  it("sends one inbox entry per thread (scope = thread key) and returns a thread root", async () => {
-    const { strategy, bodies } = capturing();
+  it("sends one inbox entry per thread (scope = thread key) and returns a thread root", async () => {    const { strategy, bodies } = capturing();
     const result = await strategy.send(
       makeContext("https://bs.example.com", {
         alertType: "healthcheck.system-health",
@@ -130,6 +129,44 @@ describe("topics and scope", () => {
     const result = await strategy.send({ ...ctx, contact: "not a ref!" });
     expect(result.success).toBe(false);
     expect(bodies).toHaveLength(0);
+  });
+});
+
+/**
+ * Backstage's notifications email processor drops a message when its topic is
+ * in `excludedTopics`, by exact, case-sensitive array membership (no wildcard):
+ * `plugins/notifications-backend/src/service/router.ts`, `filterProcessors`,
+ * `filters.excludedTopics.includes(payload.topic)`; the list is read verbatim
+ * from `filter.excludedTopics` in `plugins/notifications-common/src/filters.ts`.
+ * This mirrors that check so the topic strings we document stay exact.
+ */
+describe("Backstage email excludedTopics", () => {
+  const emailed = ({ topic, excludedTopics }: { topic: string; excludedTopics: string[] }) =>
+    !excludedTopics.includes(topic);
+  const alert = (alertType: string, event: "start" | "update" | "resolve") =>
+    topicFor({ notification: { title: "t", importance: "info", type: "notification", alertType, thread: { event, key: "k" } } });
+
+  it("excludes in-between updates with the documented checkstack.update", () => {
+    expect(alert("healthcheck.health", "update")).toBe("checkstack.update");
+    expect(emailed({ topic: "checkstack.update", excludedTopics: ["checkstack.update"] })).toBe(false);
+    // The first alert and the recovery keep the alert's own topic: still emailed.
+    expect(alert("healthcheck.health", "start")).toBe("checkstack.healthcheck.health");
+    expect(alert("healthcheck.health", "resolve")).toBe("checkstack.healthcheck.health");
+    expect(emailed({ topic: "checkstack.healthcheck.health", excludedTopics: ["checkstack.update"] })).toBe(true);
+  });
+
+  it("uses the registered alert type ids, so the documented topics are exact", () => {
+    expect(alert("incident.incidents", "start")).toBe("checkstack.incident.incidents");
+    expect(alert("maintenance.maintenance", "start")).toBe("checkstack.maintenance.maintenance");
+    // A code or test message has no alert type: its own type.
+    expect(topicFor({ notification: { title: "t", importance: "info", type: "verification" } })).toBe(
+      "checkstack.verification",
+    );
+  });
+
+  it("treats checkstack.* as a literal, not a pattern (matching is exact)", () => {
+    expect(emailed({ topic: "checkstack.healthcheck.health", excludedTopics: ["checkstack.*"] })).toBe(true);
+    expect(emailed({ topic: "checkstack.update", excludedTopics: ["checkstack.*"] })).toBe(true);
   });
 });
 
