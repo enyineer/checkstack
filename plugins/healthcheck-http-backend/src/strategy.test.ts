@@ -1031,6 +1031,22 @@ describe("HTTP proxy (real proxy server)", () => {
   ]);
   const localUrl = (path: string) => `http://127.0.0.1:${originPort}${path}`;
 
+  // Bun's fetch honours NO_PROXY even for an explicit `proxy`, and the origin
+  // here is 127.0.0.1: a shell that exempts localhost would make every request
+  // bypass the fixture proxy. Clear it for this block only.
+  const savedNoProxy = {
+    upper: process.env.NO_PROXY,
+    lower: process.env.no_proxy,
+  };
+  beforeAll(() => {
+    delete process.env.NO_PROXY;
+    delete process.env.no_proxy;
+  });
+  afterAll(() => {
+    if (savedNoProxy.upper !== undefined) process.env.NO_PROXY = savedNoProxy.upper;
+    if (savedNoProxy.lower !== undefined) process.env.no_proxy = savedNoProxy.lower;
+  });
+
   beforeAll(async () => {
     origin = http.createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/plain" });
