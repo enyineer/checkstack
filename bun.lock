@@ -1136,7 +1136,7 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/embed-common": "workspace:*",
-        "@orpc/server": "^1.13.4",
+        "@orpc/server": "1.15.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
