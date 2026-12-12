@@ -3609,6 +3609,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/backstage-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -3617,6 +3618,7 @@
         "@checkstack/embed-common": "workspace:*",
         "@checkstack/gitops-backend": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },

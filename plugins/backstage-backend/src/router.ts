@@ -7,18 +7,61 @@ import {
 import {
   backstageContract,
   type LinkReview,
+  type TeamSyncOptions,
 } from "@checkstack/backstage-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 
 import { canonicalEntityRef, suggestFor, toClaim } from "./service";
 import type { BackstageLinkStore } from "./store";
+import {
+  applyTeamSync as applyTeamSyncService,
+  previewTeamSync as previewTeamSyncService,
+  type TeamSyncAuthPort,
+  type TeamSyncCatalogPort,
+} from "./team-sync";
+import type { BackstageTeamSyncStore } from "./team-sync-store";
+import {
+  previewIdentityMapping as previewIdentityMappingService,
+  type IdentityMappingAuthPort,
+  type IdentityMappingCatalogPort,
+} from "./identity-mapping";
 
 const os = implementContract(backstageContract);
+
+/** The team-sync wiring the router calls. */
+export interface BackstageTeamSyncServices {
+  store: BackstageTeamSyncStore;
+  auth: TeamSyncAuthPort;
+  catalog: TeamSyncCatalogPort;
+  /** The sync options of a provider (from its config). */
+  optionsFor(providerId: string): Promise<TeamSyncOptions>;
+}
+
+/** The identity-mapping wiring the router calls. */
+export interface BackstageIdentityServices {
+  catalog: IdentityMappingCatalogPort;
+  auth: IdentityMappingAuthPort;
+  /** Vouch one Backstage user for a Checkstack user (the personal-identity store). */
+  vouch(args: {
+    userId: string;
+    userRef: string;
+    matchedBy: string;
+  }): Promise<{ ok: boolean; reason: string | null }>;
+  /** Write one identity audit entry. */
+  recordAudit(args: {
+    actorId: string;
+    userId: string;
+    userRef: string;
+    detail: string;
+  }): Promise<void>;
+}
 
 export interface BackstageRouterDeps {
   store: BackstageLinkStore;
   /** Loopback base URL for the user-scoped RPC client. */
   internalUrl: string;
+  teamSync: BackstageTeamSyncServices;
+  identity: BackstageIdentityServices;
 }
 
 function ignoredByOf(user: { type: string; id?: string; pluginId?: string } | undefined): string {
@@ -26,7 +69,12 @@ function ignoredByOf(user: { type: string; id?: string; pluginId?: string } | un
   return user.type === "service" ? `service:${user.pluginId ?? "unknown"}` : (user.id ?? "unknown");
 }
 
-export function createBackstageRouter({ store, internalUrl }: BackstageRouterDeps) {
+export function createBackstageRouter({
+  store,
+  internalUrl,
+  teamSync,
+  identity,
+}: BackstageRouterDeps) {
   const reportEntityLink = os.reportEntityLink.handler(async ({ input }) => {
     await store.upsert({
       entityRef: canonicalEntityRef({ entityRef: input.entityRef }),
@@ -113,6 +161,76 @@ export function createBackstageRouter({ store, internalUrl }: BackstageRouterDep
     return row ? toClaim({ row, systemName: row.systemId }) : null;
   });
 
+  // ─── Team sync (plan v2, decision 3) ─────────────────────────────────
+
+  const previewTeamSync = os.previewTeamSync.handler(async ({ input }) =>
+    previewTeamSyncService({
+      store: teamSync.store,
+      auth: teamSync.auth,
+      catalog: teamSync.catalog,
+      providerId: input.providerId,
+      options: await teamSync.optionsFor(input.providerId),
+    }),
+  );
+
+  const applyTeamSync = os.applyTeamSync.handler(async ({ input }) => {
+    const plan = await previewTeamSyncService({
+      store: teamSync.store,
+      auth: teamSync.auth,
+      catalog: teamSync.catalog,
+      providerId: input.providerId,
+      options: await teamSync.optionsFor(input.providerId),
+    });
+    return applyTeamSyncService({
+      plan,
+      store: teamSync.store,
+      auth: teamSync.auth,
+      providerId: input.providerId,
+    });
+  });
+
+  // ─── Identity mapping (plan v2, decision 10) ─────────────────────────
+
+  const previewIdentityMapping = os.previewIdentityMapping.handler(async ({ input }) =>
+    previewIdentityMappingService({
+      catalog: identity.catalog,
+      auth: identity.auth,
+      providerId: input.providerId,
+      backstageKey: input.backstageKey,
+      checkstackProvider: input.checkstackProvider,
+    }),
+  );
+
+  const confirmIdentityMapping = os.confirmIdentityMapping.handler(
+    async ({ input, context }) => {
+      const actorId =
+        context.user?.type === "service"
+          ? `service:${context.user.pluginId ?? "unknown"}`
+          : (context.user?.id ?? "unknown");
+      let confirmed = 0;
+      let skipped = 0;
+      for (const match of input.matches) {
+        const result = await identity.vouch({
+          userId: match.userId,
+          userRef: match.userRef,
+          matchedBy: `backstage-directory:${match.key}`.slice(0, 500),
+        });
+        if (!result.ok) {
+          skipped += 1;
+          continue;
+        }
+        await identity.recordAudit({
+          actorId,
+          userId: match.userId,
+          userRef: match.userRef,
+          detail: `Vouched the Backstage user ${match.userRef} for this account by a directory key (provider ${input.providerId}).`,
+        });
+        confirmed += 1;
+      }
+      return { confirmed, skipped };
+    },
+  );
+
   return {
     reportEntityLink,
     listLinkReview,
@@ -120,5 +238,9 @@ export function createBackstageRouter({ store, internalUrl }: BackstageRouterDep
     restoreEntityLink,
     acceptSuggestedLink,
     getLinkReviewEntry,
+    previewTeamSync,
+    applyTeamSync,
+    previewIdentityMapping,
+    confirmIdentityMapping,
   };
 }

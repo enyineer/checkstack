@@ -37,6 +37,12 @@ interface SyncWorkerDeps {
   onSyncOutcome?: GitopsSyncOutcomeReporter;
   /** Cluster-wide sync locks (Postgres advisory locks, see `sync-locks.ts`). */
   locks: SyncLocks;
+  /**
+   * Called after a sync run that finished without error, so a provider's own
+   * post-sync work can run (for example the Backstage team sync). Best-effort:
+   * a failure is logged, never fails the sync.
+   */
+  onProviderSynced?: (providerId: string) => Promise<void>;
 }
 
 /**
@@ -47,6 +53,16 @@ export function createSyncWorker(
   deps: SyncWorkerDeps,
 ): WorkerDefinition<SyncJobPayload> {
   const { db, logger, kindRegistry, providerTypes, secretStore, onSyncOutcome, locks } = deps;
+  const notifySynced = async (providerId: string) => {
+    if (!deps.onProviderSynced) return;
+    try {
+      await deps.onProviderSynced(providerId);
+    } catch (error) {
+      logger.warn(
+        `GitOps sync: post-sync work for provider ${providerId} failed: ${String(error)}`,
+      );
+    }
+  };
   const reportOutcome = async (outcome: { providerId: string; error: string | null }) => {
     if (!onSyncOutcome) return;
     try {
@@ -90,6 +106,7 @@ export function createSyncWorker(
             `orphaned=${result.orphaned} deleted=${result.deleted} errors=${result.errors}`,
         );
         await reportOutcome({ providerId, error: null });
+        await notifySynced(providerId);
       } catch (error) {
         logger.error(
           `GitOps sync: failed for provider ${providerId}: ${error}`,

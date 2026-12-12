@@ -379,4 +379,50 @@ export const identityProcedures = {
   })
     .input(z.object({ strategyId: StrategyIdInput }))
     .output(z.object({ invited: z.number() })),
+
+  /**
+   * Every active identity of a channel (service only): another plugin (for
+   * example Backstage) resolves an address to a Checkstack user with it.
+   */
+  listChannelIdentities: proc({
+    docs: {
+      summary: "List a personal channel's active identities (service only)",
+      description:
+        "Backend-to-backend call returning every ACTIVE identity of a channel as a `{ userId, address }` pair, so another plugin can resolve an address (for example a Backstage user ref) to a Checkstack user.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ strategyId: StrategyIdInput }))
+    .output(
+      z.object({
+        identities: z.array(z.object({ userId: z.string(), address: z.unknown() })),
+      }),
+    ),
+
+  /**
+   * Vouch a channel identity for a user (service only). Stores an active
+   * `vouched` row (an admin-mapped link, never proof by the person); refused
+   * when the address already belongs to another user.
+   */
+  vouchChannelIdentity: proc({
+    docs: {
+      summary: "Vouch a channel identity for a user (service only)",
+      description:
+        "Backend-to-backend call that stores an admin-confirmed (`vouched`) identity for a channel: the same personal-identity store a proven sign-in uses, so notifications start working with no second step. Refused when the address is already another user's active identity.",
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        strategyId: StrategyIdInput,
+        userId: z.string().min(1).max(255),
+        address: z.unknown(),
+        matchedBy: z.string().max(500).optional(),
+      }),
+    )
+    .output(z.object({ ok: z.boolean(), reason: z.string().nullable() })),
 };

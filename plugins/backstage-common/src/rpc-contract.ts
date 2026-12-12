@@ -3,6 +3,7 @@ import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
+import { authAccess } from "@checkstack/auth-common";
 import { z } from "zod";
 
 import { backstageEntityRefSchema, checkstackSystemIdSchema } from "./entity-ref";
@@ -11,6 +12,12 @@ import {
   entityLinkClaimSchema,
   linkReviewSchema,
 } from "./review";
+import {
+  directoryMatchSchema,
+  identityMappingConfirmResultSchema,
+  identityMappingPreviewSchema,
+} from "./identity";
+import { teamSyncApplyResultSchema, teamSyncPlanSchema } from "./team-sync";
 
 /**
  * The Backstage glue contract on the Checkstack side: reporting an annotation
@@ -178,6 +185,120 @@ export const backstageContract = {
       }),
     )
     .output(entityLinkClaimSchema.nullable()),
+
+  /**
+   * Preview the Backstage owner-group to Checkstack team sync (plan v2,
+   * decision 3): read the catalog groups and the managed teams and return the
+   * create/update/add/remove plan without writing anything. A member a person
+   * added by hand is never planned for removal.
+   */
+  previewTeamSync: proc({
+    userType: "user",
+    access: [authAccess.teams.manage],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Preview the Backstage group to Checkstack team sync (dry run).",
+      description:
+        "Reads the Backstage owner groups of an import provider and the Checkstack teams the import manages, and returns what a sync would create, update, add and remove. Nothing is written.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Preview the team sync for a Backstage import provider: what a sync would create, update, add and remove, with the members it could not resolve. Find the provider id with {{tool:gitops.listProviders}} (type backstage). Nothing is written; apply with {{tool:backstage.applyTeamSync}}.",
+    },
+  })
+    .input(z.object({ providerId: z.string().min(1).max(255) }))
+    .output(teamSyncPlanSchema),
+
+  /**
+   * Apply the Backstage group to Checkstack team sync. Creates the planned
+   * teams, adds the planned members and removes only the members the import
+   * itself added; a manually added member is never removed. Audited.
+   */
+  applyTeamSync: proc({
+    userType: "user",
+    access: [authAccess.teams.manage],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Apply the Backstage group to Checkstack team sync.",
+      description:
+        "Creates the teams the import manages and keeps their membership in step. A member a person added by hand is never removed; only members the import added. Preview first with previewTeamSync.",
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Apply the Backstage team sync for a provider: create the teams and add/remove the members a sync would. It never removes a manually added member. Preview the plan first with {{tool:backstage.previewTeamSync}} and confirm before applying.",
+      preview: {
+        summary: "Sync Checkstack teams from the Backstage import provider {input.providerId}.",
+      },
+    },
+  })
+    .input(z.object({ providerId: z.string().min(1).max(255) }))
+    .output(teamSyncApplyResultSchema),
+
+  /**
+   * The directory-key mapping dry run (plan v2, decision 10): match Backstage
+   * users to Checkstack accounts by a stable directory key on each side. A key
+   * present exactly once on each side matches; one present more than once is
+   * ambiguous and NEVER links. Nothing is written.
+   */
+  previewIdentityMapping: proc({
+    userType: "user",
+    access: [authAccess.users.manage],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Preview the Backstage to Checkstack directory-key identity mapping (dry run).",
+      description:
+        "Reads a Backstage catalog annotation and a Checkstack sign-in provider's account id and returns how many users match, how many are ambiguous and how many have no account. An ambiguous key never links.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Preview the identity mapping for a Backstage import provider: match Backstage users to Checkstack accounts by a directory key (a Backstage annotation and a Checkstack sign-in provider's account id) and return the counts (matched, no account, ambiguous) plus the matches. An ambiguous key never links. Nothing is written; confirm with {{tool:backstage.confirmIdentityMapping}}.",
+    },
+  })
+    .input(
+      z.object({
+        providerId: z.string().min(1).max(255),
+        /** The Backstage User annotation key, e.g. `backstage.io/ldap-dn`. */
+        backstageKey: z.string().min(1).max(2000),
+        /** The Checkstack sign-in provider id whose account id is matched, e.g. `ldap`. */
+        checkstackProvider: z.string().min(1).max(128),
+      }),
+    )
+    .output(identityMappingPreviewSchema),
+
+  /**
+   * Confirm a set of directory-key matches: store each as a vouched (admin
+   * mapped) personal identity in the same store a proven sign-in uses, and
+   * write one identity audit entry per link. A match whose address already
+   * belongs to another user is skipped.
+   */
+  confirmIdentityMapping: proc({
+    userType: "user",
+    access: [authAccess.users.manage],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Confirm Backstage to Checkstack identity matches (bulk).",
+      description:
+        "Stores each confirmed match as an admin-mapped (vouched) link in the personal-identity store and writes an identity audit entry per link. It is not proof by the person: the label is 'linked by admin mapping'. Preview first with previewIdentityMapping.",
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Confirm Backstage to Checkstack identity matches in bulk: store each as an admin-mapped (vouched) link and audit it. It is not proof by the person. Get the matches from {{tool:backstage.previewIdentityMapping}} and confirm before applying.",
+      preview: {
+        summary: "Link {input.matches} Backstage users to Checkstack accounts.",
+      },
+    },
+  })
+    .input(
+      z.object({
+        providerId: z.string().min(1).max(255),
+        matches: z.array(directoryMatchSchema).min(1).max(1000),
+      }),
+    )
+    .output(identityMappingConfirmResultSchema),
 };
 
 /** Client definition for type-safe `usePluginClient` usage. */

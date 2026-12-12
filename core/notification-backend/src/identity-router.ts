@@ -193,5 +193,18 @@ export function createIdentityHandlers({
     inviteToChannel: os.inviteToChannel.handler(async ({ input }) => ({
       invited: await service().invite({ strategyId: input.strategyId }),
     })),
+
+    listChannelIdentities: os.listChannelIdentities.handler(async ({ input }) => ({
+      identities: await service().listActiveIdentities({ strategyId: input.strategyId }),
+    })),
+
+    vouchChannelIdentity: os.vouchChannelIdentity.handler(async ({ input }) =>
+      service().vouchIdentity({
+        userId: input.userId,
+        strategyId: input.strategyId,
+        address: input.address,
+        ...(input.matchedBy === undefined ? {} : { matchedBy: input.matchedBy }),
+      }),
+    ),
   };
 }

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
-import { planTeamSync, type BackstageTeamGroup, type CheckstackTeam } from "./team-sync";
+import {
+  buildTeamGroups,
+  normalizeMemberRef,
+  planTeamSync,
+  type BackstageTeamGroup,
+  type CheckstackTeam,
+} from "./team-sync";
 
 function group(overrides: Partial<BackstageTeamGroup> = {}): BackstageTeamGroup {
   return {
@@ -67,5 +73,63 @@ describe("planTeamSync (dry run)", () => {
       options: { createTeamPerGroup: true },
     });
     expect(plan.orphanTeamIds).toEqual(["t2"]);
+  });
+
+  it("names the existing team id on an update entry", () => {
+    const plan = planTeamSync({
+      groups: [group()],
+      teams: [team({ id: "t7" })],
+      options: { createTeamPerGroup: true },
+    });
+    expect(plan.teams[0]?.action).toBe("update");
+    expect(plan.teams[0]?.teamId).toBe("t7");
+  });
+
+  it("summarizes the plan in one readable line", () => {
+    const plan = planTeamSync({
+      groups: [group()],
+      teams: [],
+      options: { createTeamPerGroup: true },
+    });
+    expect(plan.summary).toBe("1 team, 2 members to add, 0 to remove");
+  });
+});
+
+describe("buildTeamGroups (catalog to groups)", () => {
+  const resolve = (userRef: string) => ({ "user:default/jane": "u-jane", "user:default/bob": "u-bob" })[userRef];
+
+  it("canonicalizes member refs and resolves them to user ids", () => {
+    expect(normalizeMemberRef({ ref: "jane" })).toBe("user:default/jane");
+    expect(normalizeMemberRef({ ref: "default/bob" })).toBe("user:default/bob");
+    expect(normalizeMemberRef({ ref: "user:other/x" })).toBe("user:other/x");
+  });
+
+  it("builds groups with resolved and unresolved members, ignoring non-groups", () => {
+    const groups = buildTeamGroups({
+      resolveUserId: resolve,
+      entities: [
+        {
+          kind: "Group",
+          metadata: { name: "payments", namespace: "default", title: "Payments" },
+          spec: { members: ["jane", "user:default/bob", "user:default/ghost"] },
+        },
+        { kind: "Component", metadata: { name: "payments-api", namespace: "default" } },
+      ],
+    });
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({
+      groupRef: "group:default/payments",
+      teamName: "Payments",
+      memberUserIds: ["u-bob", "u-jane"],
+      unresolvedMembers: ["user:default/ghost"],
+    });
+  });
+
+  it("falls back to the group name when it has no title", () => {
+    const groups = buildTeamGroups({
+      resolveUserId: resolve,
+      entities: [{ kind: "group", metadata: { name: "finance", namespace: "default" } }],
+    });
+    expect(groups[0]).toMatchObject({ teamName: "finance", memberUserIds: [], unresolvedMembers: [] });
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { backstageEntityRefSchema } from "./entity-ref";
+import { backstageEntityRefSchema, formatBackstageEntityRef, parseBackstageEntityRef } from "./entity-ref";
 
 /**
  * Team sync (plan v2, decision 3): map Backstage groups to Checkstack teams.
@@ -49,6 +49,8 @@ export type CheckstackTeam = z.infer<typeof checkstackTeamSchema>;
 export const teamSyncPlanEntrySchema = z.object({
   groupRef: backstageEntityRefSchema,
   teamName: z.string().min(1).max(200),
+  /** The existing Checkstack team this entry updates (absent when creating). */
+  teamId: z.string().min(1).max(128).optional(),
   /** `create` for a new team, `update` for an existing one. */
   action: z.enum(["create", "update"]),
   /** Members to add (Backstage-sourced). */
@@ -67,8 +69,20 @@ export const teamSyncPlanSchema = z.object({
   teams: z.array(teamSyncPlanEntrySchema),
   /** Teams the import manages that no current group maps to. */
   orphanTeamIds: z.array(z.string().min(1).max(128)),
+  /** A line people read, e.g. "2 teams, 3 members to add, 1 to remove". */
+  summary: z.string().min(1).max(500),
 });
 export type TeamSyncPlan = z.infer<typeof teamSyncPlanSchema>;
+
+/** What an applied team sync did. */
+export const teamSyncApplyResultSchema = z.object({
+  created: z.number().int(),
+  updated: z.number().int(),
+  added: z.number().int(),
+  removed: z.number().int(),
+  orphanTeamIds: z.array(z.string().min(1).max(128)),
+});
+export type TeamSyncApplyResult = z.infer<typeof teamSyncApplyResultSchema>;
 
 /** Options the import config carries into the sync. */
 export interface TeamSyncOptions {
@@ -134,6 +148,7 @@ export function planTeamSync({
     entries.push({
       groupRef: group.groupRef,
       teamName: existing?.name ?? group.teamName,
+      ...(existing === undefined ? {} : { teamId: existing.id }),
       action: existing === undefined ? "create" : "update",
       addMembers,
       removeMembers,
@@ -147,5 +162,76 @@ export function planTeamSync({
     .map((team) => team.id)
     .toSorted();
 
-  return { teams: entries, orphanTeamIds };
+  const addTotal = entries.reduce((sum, entry) => sum + entry.addMembers.length, 0);
+  const removeTotal = entries.reduce((sum, entry) => sum + entry.removeMembers.length, 0);
+  const summary =
+    `${entries.length} team${entries.length === 1 ? "" : "s"}, ` +
+    `${addTotal} member${addTotal === 1 ? "" : "s"} to add, ` +
+    `${removeTotal} to remove` +
+    (orphanTeamIds.length > 0 ? `, ${orphanTeamIds.length} orphan` : "");
+
+  return { teams: entries, orphanTeamIds, summary };
+}
+
+/**
+ * A Backstage Group entity as the team sync reads it: its name and its member
+ * user refs (usually `user:default/<name>` or a bare name).
+ */
+export const backstageGroupEntitySchema = z.object({
+  kind: z.string().min(1).max(64),
+  metadata: z.object({
+    name: z.string().min(1).max(256),
+    namespace: z.string().min(1).max(128).default("default"),
+    title: z.string().max(500).optional(),
+  }),
+  spec: z
+    .object({ members: z.array(z.string().min(1).max(512)).max(10_000).optional() })
+    .optional(),
+});
+export type BackstageGroupEntity = z.infer<typeof backstageGroupEntitySchema>;
+
+/** Canonicalize a group member ref: a bare name is `user:default/<name>`. */
+export function normalizeMemberRef({ ref }: { ref: string }): string {
+  const trimmed = ref.trim();
+  if (trimmed.includes(":")) {
+    const parsed = parseBackstageEntityRef({ ref: trimmed });
+    return parsed ? formatBackstageEntityRef({ ref: parsed }) : trimmed;
+  }
+  const slash = trimmed.includes("/") ? trimmed : `default/${trimmed}`;
+  return `user:${slash}`;
+}
+
+/**
+ * Build the team sync's groups from the catalog's Group entities. A member ref
+ * is resolved to a Checkstack user id by `resolveUserId`; one that resolves to
+ * nobody is reported as unresolved and never added. Groups without members are
+ * still planned (so an empty group still creates its team).
+ */
+export function buildTeamGroups({
+  entities,
+  resolveUserId,
+}: {
+  entities: readonly BackstageGroupEntity[];
+  resolveUserId: (userRef: string) => string | undefined;
+}): BackstageTeamGroup[] {
+  const groups: BackstageTeamGroup[] = [];
+  for (const entity of entities) {
+    if (entity.kind.toLowerCase() !== "group") continue;
+    const groupRef = `group:${entity.metadata.namespace}/${entity.metadata.name}`;
+    const memberUserIds: string[] = [];
+    const unresolvedMembers: string[] = [];
+    for (const member of entity.spec?.members ?? []) {
+      const userRef = normalizeMemberRef({ ref: member });
+      const userId = resolveUserId(userRef);
+      if (userId === undefined) unresolvedMembers.push(userRef);
+      else memberUserIds.push(userId);
+    }
+    groups.push({
+      groupRef,
+      teamName: entity.metadata.title ?? entity.metadata.name,
+      memberUserIds: [...new Set(memberUserIds)].toSorted(),
+      unresolvedMembers: [...new Set(unresolvedMembers)].toSorted(),
+    });
+  }
+  return groups.toSorted((a, b) => a.groupRef.localeCompare(b.groupRef));
 }

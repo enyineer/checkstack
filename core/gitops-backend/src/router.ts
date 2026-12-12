@@ -667,6 +667,40 @@ export const createGitOpsRouter = ({
     }
   });
 
+  /**
+   * A provider's runtime config with secrets decrypted (service only), for a
+   * provider's own post-sync work (for example the Backstage team sync reading
+   * the catalog). A user-facing preview runs inside GitOps instead.
+   */
+  const getProviderRuntimeConfig = os.getProviderRuntimeConfig.handler(async ({ input }) => {
+    const [provider] = await db
+      .select()
+      .from(schema.providers)
+      .where(eq(schema.providers.id, input.providerId));
+    if (!provider) {
+      throw notFound("Provider", { id: input.providerId });
+    }
+    const providerType = providerTypes.get(provider.type);
+    let authToken: string | null = null;
+    if (provider.authToken) {
+      try {
+        authToken = decrypt(provider.authToken);
+      } catch {
+        authToken = null;
+      }
+    }
+    return {
+      type: provider.type,
+      target: provider.target,
+      pathPattern: provider.pathPattern,
+      baseUrl: provider.baseUrl,
+      config: providerType
+        ? resolveProviderConfig({ type: providerType, config: provider.config })
+        : {},
+      authToken,
+    };
+  });
+
   return os.router({
     getProvenance,
     listProvenance,
@@ -674,6 +708,7 @@ export const createGitOpsRouter = ({
     listProviderTypes,
     listProviders,
     previewProviderSync,
+    getProviderRuntimeConfig,
     createProvider,
     updateProvider,
     deleteProvider,

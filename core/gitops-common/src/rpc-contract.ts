@@ -381,6 +381,34 @@ export const gitopsContract = {
     .input(z.object({ name: ResourceIdSchema.describe("Secret name.") }))
     .output(z.object({ value: z.string() })),
 
+  /**
+   * A provider's runtime config with its secrets decrypted (service only). Used
+   * by a provider's own post-sync work that needs to read the source again
+   * (for example the Backstage team sync reading the catalog), so a secret
+   * never has to leave the GitOps plugin through a user-facing procedure.
+   */
+  getProviderRuntimeConfig: proc({
+    docs: {
+      summary: "Resolve a provider's runtime config, with secrets (service only)",
+      description:
+        "Backend-to-backend call returning the provider's target, base URL, path pattern, type-specific config and decrypted access token. A user-facing preview runs inside GitOps (`previewProviderSync`); this is only for a provider's own post-sync work.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ providerId: ResourceIdSchema.describe("Provider id.") }))
+    .output(
+      z.object({
+        type: z.string(),
+        target: z.string(),
+        pathPattern: z.string(),
+        baseUrl: z.string().nullable(),
+        config: z.record(z.string(), z.unknown()),
+        authToken: z.string().nullable(),
+      }),
+    ),
+
   // ═══════════════════════════════════════════════════════════════════════════
   // KIND REGISTRY (browsing)
   // ═══════════════════════════════════════════════════════════════════════════

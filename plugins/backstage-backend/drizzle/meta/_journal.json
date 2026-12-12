@@ -8,6 +8,13 @@
       "when": 1797044225139,
       "tag": "0000_simple_rumiko_fujikawa",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797049306517,
+      "tag": "0001_white_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

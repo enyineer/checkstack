@@ -345,6 +345,11 @@ export default createBackendPlugin({
             providerTypes,
             secretStore,
             locks: createSyncLocks({ advisoryLock }),
+            onProviderSynced: async (providerId) => {
+              // Best-effort: a provider's own post-sync work (the Backstage team
+              // sync) subscribes in work-queue mode.
+              void emitHook(gitopsHooks.providerSyncCompleted, { providerId });
+            },
             onSyncOutcome: createGitopsSyncProblemReporter({
               handle: syncProblems,
               loadProvider: async (providerId) => {

@@ -3,13 +3,16 @@ import {
   BACKSTAGE_IMPORT_SECRET_FIELDS,
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
+  backstageGroupEntitySchema,
   backstageImportExtrasSchema,
   backstageImportProviderForm,
+  backstageUserEntitySchema,
   buildBackstageSystemManifest,
   catalogEntityRef,
   isEntityImported,
   planBackstageImport,
   type BackstageCatalogEntity,
+  type BackstageGroupEntity,
 } from "@checkstack/backstage-common";
 
 /**
@@ -51,8 +54,8 @@ function entitiesOf({ body }: { body: unknown }): unknown[] {
   return [];
 }
 
-/** Read and parse the catalog entities an API response carries. */
-async function readCatalogEntities({
+/** Read the raw catalog items and the trimmed base URL. */
+async function readCatalogItems({
   target,
   authToken,
   fetchFn,
@@ -60,7 +63,7 @@ async function readCatalogEntities({
   target: string;
   authToken?: string;
   fetchFn: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
-}): Promise<{ base: string; entities: BackstageCatalogEntity[] }> {
+}): Promise<{ base: string; items: unknown[] }> {
   const base = trimTrailingSlashes({ value: target });
   const url = `${base}/api/catalog/entities`;
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -71,12 +74,90 @@ async function readCatalogEntities({
     throw new Error(`Backstage catalog read failed: HTTP ${response.status} from ${url}`);
   }
   const body: unknown = await response.json();
+  return { base, items: entitiesOf({ body }) };
+}
+
+/** Read and parse the catalog entities an API response carries. */
+async function readCatalogEntities({
+  target,
+  authToken,
+  fetchFn,
+}: {
+  target: string;
+  authToken?: string;
+  fetchFn: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
+}): Promise<{ base: string; entities: BackstageCatalogEntity[] }> {
+  const { base, items } = await readCatalogItems({ target, authToken, fetchFn });
   const entities: BackstageCatalogEntity[] = [];
-  for (const item of entitiesOf({ body })) {
+  for (const item of items) {
     const parsed = backstageCatalogEntitySchema.safeParse(item);
     if (parsed.success) entities.push(parsed.data);
   }
   return { base, entities };
+}
+
+/**
+ * Read the catalog's Group entities, for the team sync (plan v2, decision 3).
+ * Reads only the fields the sync needs (name, title, member user refs).
+ */
+export async function readBackstageGroups({
+  target,
+  authToken,
+  fetchFn,
+}: {
+  target: string;
+  authToken?: string;
+  fetchFn?: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
+}): Promise<BackstageGroupEntity[]> {
+  const { items } = await readCatalogItems({
+    target,
+    ...(authToken === undefined ? {} : { authToken }),
+    fetchFn: fetchFn ?? fetch,
+  });
+  const groups: BackstageGroupEntity[] = [];
+  for (const item of items) {
+    const parsed = backstageGroupEntitySchema.safeParse(item);
+    if (parsed.success) groups.push(parsed.data);
+  }
+  return groups;
+}
+
+/**
+ * Read the catalog's User entities and their directory key (plan v2, decision
+ * 10), for the identity mapping: the admin picks an annotation key (or
+ * `metadata.name`) on the Backstage side. A user without the key is skipped.
+ */
+export async function readBackstageUserKeys({
+  target,
+  authToken,
+  key,
+  fetchFn,
+}: {
+  target: string;
+  authToken?: string;
+  key: string;
+  fetchFn?: NonNullable<GitOpsProviderPreviewArgs["fetch"]> | typeof fetch;
+}): Promise<Array<{ userRef: string; key: string }>> {
+  const { items } = await readCatalogItems({
+    target,
+    ...(authToken === undefined ? {} : { authToken }),
+    fetchFn: fetchFn ?? fetch,
+  });
+  const entries: Array<{ userRef: string; key: string }> = [];
+  for (const item of items) {
+    const parsed = backstageUserEntitySchema.safeParse(item);
+    if (!parsed.success || parsed.data.kind.toLowerCase() !== "user") continue;
+    const value =
+      key === "metadata.name"
+        ? parsed.data.metadata.name
+        : parsed.data.metadata.annotations?.[key];
+    if (typeof value !== "string" || value.trim() === "") continue;
+    entries.push({
+      userRef: `user:${parsed.data.metadata.namespace}/${parsed.data.metadata.name}`,
+      key: value,
+    });
+  }
+  return entries;
 }
 
 /** The Backstage import provider's scraper. */

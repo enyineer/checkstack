@@ -20,6 +20,7 @@ import {
   AccountLinkRequestSchema,
   BoundLinkIntentSchema,
   ConfirmLinkCodeResultSchema,
+  IdentityAuditActionSchema,
   IdentityAuditEventSchema,
   LinkedSignInMethodSchema,
   LinkRequestStatusSchema,
@@ -1275,6 +1276,32 @@ export const authContract = {
         .optional(),
     )
     .output(z.object({ events: z.array(IdentityAuditEventSchema) })),
+
+  /**
+   * Record an identity audit event (service only). A plugin that changes an
+   * identity through its own store (for example a Backstage admin-mapped link)
+   * writes the same audit trail here, so it shows up in
+   * `getIdentityAuditLog` with everything else.
+   */
+  recordIdentityAuditEvent: proc({
+    docs: {
+      summary: "Record an identity audit event (service only)",
+      description:
+        "Backend-to-backend call that appends one identity change to the durable audit trail: the actor, the action, the target user and free-form details.",
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        actorId: z.string().min(1).max(256),
+        action: IdentityAuditActionSchema,
+        targetUserId: z.string().min(1).max(255).optional(),
+        details: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .output(z.object({ recorded: z.boolean() })),
 
   // --------------------------------------------------------------------------
   // Approve a link request yourself with a code (browser flow of the waiting

@@ -21,6 +21,15 @@ export type BackstageIdentityLinkMethod = z.infer<typeof backstageIdentityLinkMe
 /** The label the UI and docs use for a vouched (admin-mapped) link. */
 export const BACKSTAGE_VOUCHED_LABEL = "linked by admin mapping";
 
+/**
+ * The qualified id of the Backstage notification channel's personal identity
+ * strategy (`<pluginId>.<strategyId>`), where a Backstage user ref
+ * (`user:<ns>/<name>`) is a person's address. A proven link lives here as an
+ * active `login` row; a vouched link as an active `vouched` row. Pinned by a
+ * test so a rename cannot silently disconnect the identity wiring.
+ */
+export const BACKSTAGE_CHANNEL_STRATEGY_ID = "notification-backstage.backstage";
+
 /** Whether a link method is proof by the person (only the OAuth connect is). */
 export function isProvenIdentityLink({
   method,
@@ -74,6 +83,20 @@ export const backstageDirectoryEntrySchema = z.object({
   userRef: backstageEntityRefSchema,
   key: z.string().min(1).max(2000),
 });
+
+/**
+ * A Backstage User entity as the directory mapping reads it: its ref and its
+ * directory-key annotation (or its name). The admin picks the key on each side.
+ */
+export const backstageUserEntitySchema = z.object({
+  kind: z.string().min(1).max(64),
+  metadata: z.object({
+    name: z.string().min(1).max(256),
+    namespace: z.string().min(1).max(128).default("default"),
+    annotations: z.record(z.string(), z.string()).optional(),
+  }),
+});
+export type BackstageUserEntity = z.infer<typeof backstageUserEntitySchema>;
 
 /** A confirmed 1:1 directory match. */
 export const directoryMatchSchema = z.object({
@@ -160,6 +183,37 @@ export function planDirectoryMatches({
     unmatchedCheckstack,
   };
 }
+
+/** The directory-key dry run's counts, as the admin reads them. */
+export const identityMappingCountsSchema = z.object({
+  /** Keys present exactly once on each side: these link. */
+  matched: z.number().int(),
+  /** Keys present more than once on either side: never linked. */
+  ambiguous: z.number().int(),
+  /** Backstage users with no Checkstack account on the key. */
+  noAccount: z.number().int(),
+});
+export type IdentityMappingCounts = z.infer<typeof identityMappingCountsSchema>;
+
+/** The admin's directory-key mapping dry run. */
+export const identityMappingPreviewSchema = z.object({
+  counts: identityMappingCountsSchema,
+  matched: z.array(directoryMatchSchema),
+  ambiguous: z.array(ambiguousDirectoryKeySchema),
+  unmatchedBackstage: z.array(backstageEntityRefSchema),
+  /** A line people read, e.g. "412 matched, 37 with no account, 2 ambiguous". */
+  summary: z.string().min(1).max(500),
+});
+export type IdentityMappingPreview = z.infer<typeof identityMappingPreviewSchema>;
+
+/** The result of confirming a set of directory-key matches. */
+export const identityMappingConfirmResultSchema = z.object({
+  /** Links stored (a vouched personal identity + an audit entry). */
+  confirmed: z.number().int(),
+  /** Matches skipped because the address already belonged to someone else. */
+  skipped: z.number().int(),
+});
+export type IdentityMappingConfirmResult = z.infer<typeof identityMappingConfirmResultSchema>;
 
 /** One identity audit-log entry. */
 export const backstageIdentityAuditEntrySchema = z.object({
