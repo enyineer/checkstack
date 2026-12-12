@@ -195,7 +195,7 @@ interface ProblemKindHandle<TKey, TEvidence> {
 Call `deleteForSubject({ queueId })` when the subject is deleted. Problems of a deleted system are deleted for you: the catalog contributes its system deletions through `provideSystemDeletions`.
 
 > [!IMPORTANT]
-> Pass `idempotencyKey` to `notifyFollowers`. The dispatcher marks a message sent only after `notify` returns; if the process dies in between, the retry carries the same key and the notification backend sends nothing twice. External sinks of status pages are not deduplicated this way yet.
+> Pass `idempotencyKey` to `notifyFollowers`. The dispatcher marks a message sent only after `notify` returns; if the process dies in between, the retry carries the same key and the notification backend sends nothing twice. The key also dedupes the external status-page sinks and, when one of them fails, `notifyFollowers` throws after the in-app deliveries so the outbox retry reaches only the sinks that did not deliver.
 
 ## Render the evidence
 

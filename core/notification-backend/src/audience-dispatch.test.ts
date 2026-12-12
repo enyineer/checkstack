@@ -4,22 +4,35 @@ import { deliverToAudienceSinksOnce, type AudienceDispatchClaims } from "./audie
 import type { NotificationAudienceEvent, NotificationAudienceSink } from "./audience";
 
 /** Claims shared like the Postgres table: one set for every "pod". */
-function sharedClaims(): Pick<AudienceDispatchClaims, "claim"> {
+function sharedClaims(): Pick<AudienceDispatchClaims, "claim" | "release"> {
   const seen = new Set<string>();
+  const keyOf = ({
+    resourceType,
+    idempotencyKey,
+  }: {
+    resourceType: string;
+    idempotencyKey: string;
+  }) => `${resourceType}|${idempotencyKey}`;
   return {
-    claim: async ({ idempotencyKey }) => {
-      if (seen.has(idempotencyKey)) return false;
-      seen.add(idempotencyKey);
+    claim: async (args) => {
+      const key = keyOf(args);
+      if (seen.has(key)) return false;
+      seen.add(key);
       return true;
+    },
+    release: async (args) => {
+      seen.delete(keyOf(args));
     },
   };
 }
 
-function recordingSink(): NotificationAudienceSink & { events: NotificationAudienceEvent[] } {
+function recordingSink(
+  resourceType = "catalog.system",
+): NotificationAudienceSink & { events: NotificationAudienceEvent[] } {
   const events: NotificationAudienceEvent[] = [];
   return {
     events,
-    resourceType: "catalog.system",
+    resourceType,
     deliver: async (event) => {
       events.push(event);
     },
@@ -64,6 +77,97 @@ describe("deliverToAudienceSinksOnce", () => {
     expect(sink.events).toHaveLength(4);
   });
 
+  it("a failed send is released, so a retry with the same key attempts it again", async () => {
+    const claims = sharedClaims();
+    const logger = createMockLogger();
+    const events: NotificationAudienceEvent[] = [];
+    let fail = true;
+    const sink: NotificationAudienceSink = {
+      resourceType: "catalog.system",
+      deliver: async (sinkEvent) => {
+        if (fail) throw new Error("smtp down");
+        events.push(sinkEvent);
+      },
+    };
+    const first = await deliverToAudienceSinksOnce({
+      sinks: [sink],
+      event,
+      affected,
+      idempotencyKey: "evt-1",
+      claims,
+      logger,
+    });
+    expect(first.delivered).toBe(true);
+    // The failed sink is REPORTED (its claim was released) so the caller can
+    // retry the fan-out instead of treating the send as done.
+    expect(first.failed).toEqual(["catalog.system"]);
+    expect(events).toHaveLength(0);
+
+    fail = false;
+    const retry = await deliverToAudienceSinksOnce({
+      sinks: [sink],
+      event,
+      affected,
+      idempotencyKey: "evt-1",
+      claims,
+      logger,
+    });
+    expect(retry.delivered).toBe(true);
+    expect(retry.failed).toEqual([]);
+    expect(events).toHaveLength(1);
+
+    // Once delivered, a further retry is a no-op.
+    const after = await deliverToAudienceSinksOnce({
+      sinks: [sink],
+      event,
+      affected,
+      idempotencyKey: "evt-1",
+      claims,
+      logger,
+    });
+    expect(after.delivered).toBe(false);
+    expect(after.failed).toEqual([]);
+    expect(events).toHaveLength(1);
+  });
+
+  it("per sink: a delivered sink is not resent while a failed sink is retried", async () => {
+    const claims = sharedClaims();
+    const logger = createMockLogger();
+    const delivered = recordingSink("a.type");
+    let fail = true;
+    const flaky = recordingSink("b.type");
+    flaky.deliver = async (sinkEvent) => {
+      if (fail) throw new Error("boom");
+      flaky.events.push(sinkEvent);
+    };
+
+    const first = await deliverToAudienceSinksOnce({
+      sinks: [delivered, flaky],
+      event,
+      affected,
+      idempotencyKey: "evt-1",
+      claims,
+      logger,
+    });
+    expect(delivered.events).toHaveLength(1);
+    expect(flaky.events).toHaveLength(0);
+    // Only the sink whose send threw is reported, never the one that delivered.
+    expect(first.failed).toEqual(["b.type"]);
+
+    fail = false;
+    const retry = await deliverToAudienceSinksOnce({
+      sinks: [delivered, flaky],
+      event,
+      affected,
+      idempotencyKey: "evt-1",
+      claims,
+      logger,
+    });
+    expect(delivered.events).toHaveLength(1);
+    expect(flaky.events).toHaveLength(1);
+    expect(retry.failed).toEqual([]);
+  });
+
   it("a failing claim skips the sinks rather than risk a double send", async () => {
     const sink = recordingSink();
     const result = await deliverToAudienceSinksOnce({
@@ -75,6 +179,7 @@ describe("deliverToAudienceSinksOnce", () => {
         claim: async () => {
           throw new Error("db down");
         },
+        release: async () => {},
       },
       logger: createMockLogger(),
     });
@@ -112,6 +217,7 @@ describe("deliverToAudienceSinksOnce", () => {
           claimed += 1;
           return true;
         },
+        release: async () => {},
       },
       logger: createMockLogger(),
     });

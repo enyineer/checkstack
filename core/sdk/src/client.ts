@@ -2141,7 +2141,7 @@ export interface CheckstackClient {
     markAsRead: InferClient<typeof NotificationApi>["markAsRead"];
     /**
      * Notify everyone who follows what a notification is about.
-     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the registered audience sinks.
+     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the registered audience sinks. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.
      */
     notifyFollowers: InferClient<typeof NotificationApi>["notifyFollowers"];
     /**
