@@ -12,14 +12,18 @@ Checkstack imports a Backstage catalog through a GitOps provider of type `backst
 | Field | Meaning |
 | --- | --- |
 | Backstage URL | Base URL of the Backstage catalog API. |
+| Provider name | A name admins read in the provider picker, instead of the raw URL. |
 | Catalog service-account token | A read-only token. Stored encrypted, never returned. |
 | Namespaces | Only entities in these namespaces may create systems. |
 | Kinds | Only entities of these kinds may create systems. |
 | Create a team per owner group | Create one Checkstack team per Backstage owner group (default on). |
 | Fallback team | Team imported systems go to when per-group teams are off or the group is unknown. |
+| Group to team map | Map a Backstage owner group ref to an existing Checkstack team id. Takes precedence over the per-group team and the fallback. |
 | Sync every | How often Checkstack reads the catalog. |
 
-An entity creates a system only when it carries the annotation `checkstack.dev/import: "true"` and is inside the namespace and kind allow-list. Checkstack then owns the system and records the link as provenance. Provenance is keyed by a folded, regex-valid entity name derived from `backstage:<namespace>/<kind>/<name>`, so it never collides with a Git-hosted manifest.
+An entity creates a system only when it carries the annotation `checkstack.dev/import: "true"` and is inside the namespace and kind allow-list. Checkstack then owns the system and records the link as provenance.
+
+The system's DISPLAY name is the entity's `metadata.title`, else its `metadata.name` (for example "payments-api"). The stable provenance identity is separate: it is keyed by a folded, regex-valid entity name derived from `backstage:<namespace>/<kind>/<name>`, so it never collides with a Git-hosted manifest. Renaming an entity's title renames the system in place; the import still recognizes the entity by its folded key.
 
 A system whose entity disappears is handled like any other provider: it is orphaned for review, or deleted, according to the provider's deletion policy. The provider reads the catalog as a read-only service account; it never writes back to Backstage (the link lives in Checkstack provenance and the Backstage plugin resolves it at render time).
 
@@ -33,7 +37,7 @@ When "Create a team per owner group" is on, Checkstack creates one team per Back
 
 The sync is provenance-tracked: a team the import created is marked as managed by the Backstage import. It never removes a member a person added by hand, only members the import itself added. A team the import manages that no group maps to any more is reported as an orphan.
 
-`backstage.previewTeamSync` is the dry run: it reads the catalog groups and the managed teams and returns the create, update, add and remove plan, with the members it could not resolve to a Checkstack user. `backstage.applyTeamSync` applies the plan (create the teams, add and remove the members a sync would); it never removes a manually added member and it reports orphan teams rather than deleting them. The import sync worker also runs the sync after each catalog sync through the `gitops.sync.providerCompleted` hook, so the teams stay in step without an admin acting.
+`backstage.previewTeamSync` is the dry run: it reads the catalog groups and the managed teams and returns the create, update, add and remove plan. Each entry names how its target team was chosen (the admin's group-to-team map, an existing team with the group's name, the fallback team, or a new team), and lists the group members it could not resolve to a Checkstack user. `backstage.applyTeamSync` applies the plan (create the teams, add and remove the members a sync would); it never removes a manually added member, it reports orphan teams rather than deleting them, and it returns the unresolved members so the admin sees who has no Checkstack account yet. Every apply writes one identity audit entry (`team-sync-applied`) with the acting admin. The import sync worker also runs the sync after each catalog sync through the `gitops.sync.providerCompleted` hook, so the teams stay in step without an admin acting.
 
 ## Link a Backstage user to a Checkstack account
 
@@ -41,20 +45,20 @@ The "Connect Checkstack" OAuth login is the proof. It records a proven link in t
 
 Two other ways to link exist, and neither is proof by the person:
 
-- Same identity provider: when both sides sign in through the same IdP, Checkstack can link by the IdP subject (`iss` and `sub`, never email).
-- Directory key: an admin maps a stable directory key on each side (for example an LDAP DN or uid annotation in Backstage to a Checkstack directory attribute), with normalization for case and spacing.
+- Same SSO (`method: "same-idp"`): when both sides sign in through the same sign-in provider, match by the provider's user id (the subject, never email). Pick the Backstage user key that carries the subject (for example `backstage.io/oidc-sub`) and the Checkstack sign-in provider.
+- Directory key (`method: "directory"`): map a stable directory key on each side (for example an LDAP DN or uid annotation in Backstage to a Checkstack sign-in provider's account id), with normalization for case and spacing.
 
-Both create an admin-confirmed vouched link, labelled "linked by admin mapping". A directory-key match is a dry run first: `backstage.previewIdentityMapping` matches a Backstage user annotation against a Checkstack sign-in provider's account id and returns the counts an admin reads ("412 matched, 37 with no account, 2 ambiguous"). A key that maps to more than one account on either side is ambiguous and never links. `backstage.confirmIdentityMapping` confirms the matches in bulk: each match is stored as an active `vouched` identity in the personal-identity store (the Backstage channel), so the link works exactly like a proven one for delivery, and each is written to the identity audit log.
+Both create an admin-confirmed vouched link, labelled "linked by admin mapping". Both are a dry run first: `backstage.previewIdentityMapping` takes the method, the Backstage user key and the Checkstack sign-in provider, and returns the counts an admin reads ("412 matched, 37 with no account, 2 ambiguous"). A key that maps to more than one account on either side is ambiguous and never links. `backstage.confirmIdentityMapping` confirms the matches in bulk: each match is stored as an active `vouched` identity in the personal-identity store (the Backstage channel), so the link works exactly like a proven one for delivery, and each is written to the identity audit log.
 
-Every link decision is written to an identity audit log (the connect, the vouched mapping, the bulk confirmation and the disconnect). The bulk confirmation uses the existing `auth.getIdentityAuditLog` trail with the actions `channel-identity-vouched` and `channel-identity-disconnected`.
+Every link decision is written to an identity audit log (the connect, the vouched mapping, the bulk confirmation and the disconnect). The bulk confirmation uses the existing `auth.getIdentityAuditLog` trail with the actions `channel-identity-vouched` and `channel-identity-disconnected`; a team sync apply uses `team-sync-applied`.
 
 ## The admin setup page
 
 Settings > Organization > Backstage setup gathers the three admin surfaces, each gated on the procedure it writes:
 
-- Import preview: choose a Backstage provider and see the import plan.
-- Team sync: preview the plan and apply it.
-- Identity matching: run the directory-key dry run and confirm the matches.
+- Import preview: choose a Backstage provider (by name, with its URL as secondary text) and see the import plan. Each row shows the system's display name and, below it, the stable folded key.
+- Team sync: preview the plan (target, add, remove and the unresolved members with the reason) and apply it. The status of each action is reported inline, one line per section, so results never overlap.
+- Identity matching: choose a method (Connect button, Same SSO or Directory key), pick the Backstage user key and the Checkstack sign-in provider, run the dry run and confirm the matches. A count chip is neutral at zero and only takes a tone once the count is non-zero.
 
 Every section has an AI tool, so an agent can discover, understand, propose and apply the same change.
 
