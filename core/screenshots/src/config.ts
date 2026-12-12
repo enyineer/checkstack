@@ -21,11 +21,11 @@ export const BASE_URL = `http://localhost:${BACKEND_PORT}`;
 
 /**
  * The origin the screenshots show: the backend's BASE_URL and the browser's
- * address. It uses a reserved `.example` name that never resolves; the capturer
+ * address. It uses a reserved `.invalid` name that never resolves; the capturer
  * routes every request for it to the local backend, so no shot shows a
  * localhost URL and nothing leaves the machine.
  */
-export const PUBLIC_ORIGIN = process.env.SHOTS_PUBLIC_ORIGIN ?? "https://checkstack.acme.example";
+export const PUBLIC_ORIGIN = process.env.SHOTS_PUBLIC_ORIGIN ?? "https://checkstack.acme.invalid";
 
 /** Instance namespace that isolates shared redis keys from a dev instance. */
 export const INSTANCE_NAMESPACE = process.env.SHOTS_INSTANCE_NAMESPACE ?? "screenshots";
