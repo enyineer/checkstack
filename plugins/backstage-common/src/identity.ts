@@ -1,0 +1,175 @@
+import { z } from "zod";
+
+import { backstageEntityRefSchema } from "./entity-ref";
+
+/**
+ * Identity linking (plan v2, decision 10).
+ *
+ * The "Connect Checkstack" OAuth login is the proof: it records a PROVEN link
+ * (the same personal identity store a notification channel uses). A same-IdP
+ * subject match or a directory-key match is NOT proven: it creates an
+ * admin-confirmed `vouched` link, labelled "linked by admin mapping", and an
+ * ambiguous key never links. Every decision is written to an identity audit
+ * log. The pure matcher below is the dry run an admin confirms in bulk.
+ */
+
+/** How a Backstage user was linked to a Checkstack account. */
+export const BACKSTAGE_IDENTITY_LINK_METHODS = ["oauth", "same-idp", "directory"] as const;
+export const backstageIdentityLinkMethodSchema = z.enum(BACKSTAGE_IDENTITY_LINK_METHODS);
+export type BackstageIdentityLinkMethod = z.infer<typeof backstageIdentityLinkMethodSchema>;
+
+/** The label the UI and docs use for a vouched (admin-mapped) link. */
+export const BACKSTAGE_VOUCHED_LABEL = "linked by admin mapping";
+
+/** Whether a link method is proof by the person (only the OAuth connect is). */
+export function isProvenIdentityLink({
+  method,
+}: {
+  method: BackstageIdentityLinkMethod;
+}): boolean {
+  return method === "oauth";
+}
+
+/** The words a person reads for a link method. */
+export function identityLinkLabel({
+  method,
+}: {
+  method: BackstageIdentityLinkMethod;
+}): string {
+  return method === "oauth" ? "connected" : BACKSTAGE_VOUCHED_LABEL;
+}
+
+/**
+ * Normalize a directory key before matching: trim, lowercase and collapse inner
+ * whitespace. A DN keeps its attribute order; only case and spacing are
+ * canonicalized, so two spellings of the same DN match and two different DNs do
+ * not.
+ */
+export function normalizeDirectoryKey({ key }: { key: string }): string {
+  return key.trim().toLowerCase().replaceAll(/\s+/g, " ");
+}
+
+/** Group entries by their normalized directory key. */
+function groupByNormalizedKey<T extends { key: string }>(
+  entries: readonly T[],
+): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const entry of entries) {
+    const normalized = normalizeDirectoryKey({ key: entry.key });
+    const list = map.get(normalized) ?? [];
+    list.push(entry);
+    map.set(normalized, list);
+  }
+  return map;
+}
+
+/** One Checkstack account side of a directory match. */
+export const checkstackDirectoryEntrySchema = z.object({
+  userId: z.string().min(1).max(128),
+  key: z.string().min(1).max(2000),
+});
+
+/** One Backstage user side of a directory match. */
+export const backstageDirectoryEntrySchema = z.object({
+  userRef: backstageEntityRefSchema,
+  key: z.string().min(1).max(2000),
+});
+
+/** A confirmed 1:1 directory match. */
+export const directoryMatchSchema = z.object({
+  userRef: backstageEntityRefSchema,
+  userId: z.string().min(1).max(128),
+  key: z.string().min(1).max(2000),
+});
+export type DirectoryMatch = z.infer<typeof directoryMatchSchema>;
+
+/** A key that maps to more than one account on either side: never auto-links. */
+export const ambiguousDirectoryKeySchema = z.object({
+  key: z.string().min(1).max(2000),
+  userRefs: z.array(backstageEntityRefSchema),
+  userIds: z.array(z.string().min(1).max(128)),
+});
+export type AmbiguousDirectoryKey = z.infer<typeof ambiguousDirectoryKeySchema>;
+
+/** The directory-key dry run: N matched, M ambiguous, K unmatched. */
+export const directoryMatchPlanSchema = z.object({
+  matched: z.array(directoryMatchSchema),
+  ambiguous: z.array(ambiguousDirectoryKeySchema),
+  unmatchedBackstage: z.array(backstageEntityRefSchema),
+  unmatchedCheckstack: z.array(z.string().min(1).max(128)),
+});
+export type DirectoryMatchPlan = z.infer<typeof directoryMatchPlanSchema>;
+
+/**
+ * Match two sides by their normalized directory keys. A key present exactly
+ * once on each side is a match; a key present more than once on either side is
+ * ambiguous and NEVER links; the rest are unmatched. The caller shows the counts
+ * ("412 matched, 3 ambiguous") and the admin confirms the matches in bulk.
+ */
+export function planDirectoryMatches({
+  checkstack,
+  backstage,
+}: {
+  checkstack: readonly z.infer<typeof checkstackDirectoryEntrySchema>[];
+  backstage: readonly z.infer<typeof backstageDirectoryEntrySchema>[];
+}): DirectoryMatchPlan {
+  const checkstackByKey = groupByNormalizedKey(checkstack);
+  const backstageByKey = groupByNormalizedKey(backstage);
+
+  const matched: DirectoryMatch[] = [];
+  const ambiguous: AmbiguousDirectoryKey[] = [];
+  const matchedBackstage = new Set<string>();
+  const matchedCheckstack = new Set<string>();
+
+  for (const [key, backstageEntries] of backstageByKey) {
+    const checkstackEntries = checkstackByKey.get(key) ?? [];
+    if (checkstackEntries.length === 0) continue;
+    if (backstageEntries.length > 1 || checkstackEntries.length > 1) {
+      ambiguous.push({
+        key,
+        userRefs: backstageEntries.map((entry) => entry.userRef).toSorted(),
+        userIds: checkstackEntries.map((entry) => entry.userId).toSorted(),
+      });
+      continue;
+    }
+    const backstageEntry = backstageEntries[0];
+    const checkstackEntry = checkstackEntries[0];
+    if (backstageEntry === undefined || checkstackEntry === undefined) continue;
+    matched.push({
+      userRef: backstageEntry.userRef,
+      userId: checkstackEntry.userId,
+      key,
+    });
+    matchedBackstage.add(backstageEntry.userRef);
+    matchedCheckstack.add(checkstackEntry.userId);
+  }
+
+  const unmatchedBackstage = backstage
+    .map((entry) => entry.userRef)
+    .filter((ref) => !matchedBackstage.has(ref))
+    .toSorted();
+  const unmatchedCheckstack = checkstack
+    .map((entry) => entry.userId)
+    .filter((id) => !matchedCheckstack.has(id))
+    .toSorted();
+
+  return {
+    matched: matched.toSorted((a, b) => a.userRef.localeCompare(b.userRef)),
+    ambiguous: ambiguous.toSorted((a, b) => a.key.localeCompare(b.key)),
+    unmatchedBackstage,
+    unmatchedCheckstack,
+  };
+}
+
+/** One identity audit-log entry. */
+export const backstageIdentityAuditEntrySchema = z.object({
+  at: z.iso.datetime(),
+  /** The actor: a person id, or `service:backstage` for an OAuth connect. */
+  actor: z.string().min(1).max(256),
+  action: z.enum(["oauth-connect", "same-idp-vouch", "directory-confirm", "disconnect"]),
+  method: backstageIdentityLinkMethodSchema.optional(),
+  userRef: backstageEntityRefSchema.optional(),
+  userId: z.string().min(1).max(128).optional(),
+  detail: z.string().max(2000).optional(),
+});
+export type BackstageIdentityAuditEntry = z.infer<typeof backstageIdentityAuditEntrySchema>;
