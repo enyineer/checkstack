@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../../core/auth-common"
+    },
+    {
       "path": "../../core/common"
     },
     {
