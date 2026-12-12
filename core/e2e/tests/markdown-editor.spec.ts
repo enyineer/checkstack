@@ -26,6 +26,20 @@ const SYSTEM_NAME = `Markdown E2E System-${NS}`;
 const MAINTENANCE_TITLE = `Database upgrade-${NS}`;
 const INCIDENT_TITLE = `Checkout degraded-${NS}`;
 
+/**
+ * Search terms that identify THIS run's records and nothing else.
+ *
+ * The e2e database is shared by every spec running in parallel, so a
+ * human-readable substring like "Database" matches a dozen other runs' records.
+ * The picker offers at most five results per record type (`limitPerType` in
+ * `searchMentions`), so with enough parallel runs this spec's own record is
+ * pushed clean off the list and the picker looks broken when it is not. These
+ * carry the namespaced suffix, which is unique per run, and stay whitespace-free
+ * because a mention query may not contain whitespace.
+ */
+const MAINTENANCE_QUERY = `upgrade-${NS}`;
+const INCIDENT_QUERY = `degraded-${NS}`;
+
 const NAV = 30_000;
 
 /**
@@ -193,7 +207,7 @@ test.describe("markdown editor", () => {
     await description.press("#");
     // Human-paced: the trigger state is synced from key events, so
     // machine-speed input can leave it behind and insert over a stale range.
-    await description.pressSequentially("Database", { delay: 25 });
+    await description.pressSequentially(MAINTENANCE_QUERY, { delay: 25 });
 
     // The picker is a portal, so it is NOT inside the dialog's subtree in the
     // accessibility tree sense - query it from the page, not from `dialog`.
@@ -275,7 +289,7 @@ test.describe("markdown editor", () => {
     await message.fill("Caused by ");
     // The picker triggers on a `#` that starts a word.
     await message.press("#");
-    await message.pressSequentially("Database");
+    await message.pressSequentially(MAINTENANCE_QUERY);
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -397,6 +411,17 @@ test.describe("markdown editor", () => {
     // Only meaningful with something to move to.
     test.skip(optionCount < 2, "needs at least two mentionable records");
 
+    // The picker must START on the first suggestion. The popover can open UNDER
+    // a cursor the author has not moved (they left it on the button that opened
+    // the form), and the browser fires `mouseenter` on the option that lands
+    // under it. Honouring that `mouseenter` moved the highlight onto a record
+    // nobody pointed at, so ArrowDown then stepped from there and Enter inserted
+    // the wrong record - which is exactly how this test failed about one run in
+    // three under load. The stationary-pointer case itself is pinned
+    // deterministically in `MarkdownEditor.mentionPicker.test.tsx`, because
+    // Playwright cannot deliver a `mouseenter` without moving the mouse.
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
+
     // Read the option TITLES from their label span. `textContent()` on the
     // option would concatenate the title and the description with no separator,
     // and only the title is inserted into the document.
@@ -420,6 +445,69 @@ test.describe("markdown editor", () => {
     await expect(message).not.toHaveValue(new RegExp(escapeRegex(firstTitle)));
   });
 
+  /**
+   * The change capture for the mention picker, kept apart from the keyboard test
+   * above on purpose: that one runs at the DEFAULT viewport, where the popover
+   * can open under the cursor the form left behind (the geometry that produced
+   * the flake). Resizing it would move the popover and quietly defuse the guard.
+   *
+   * Nothing here mutates data, so it sits anywhere in the chain after the
+   * incident exists.
+   */
+  test("captures the mention picker with the first option highlighted", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openIncidentDetail(page);
+
+    const message = await openUpdateForm(page);
+    // Capture the SETTLED state. The popover fades in over 150ms and the option
+    // rows transition their colour, so a screenshot taken mid-flight shows the
+    // page bleeding through the list with the highlight still in transit (and
+    // Playwright's screenshot does not fast-forward either). This is a capture
+    // concern only - the assertions below run against the real component.
+    await page.addStyleTag({
+      content:
+        "* { transition: none !important; animation: none !important; }",
+    });
+    await message.fill("See ");
+    await message.press("#");
+
+    const suggestions = page.getByRole("listbox", {
+      name: "Mention suggestions",
+    });
+    await expect(suggestions).toBeVisible({ timeout: NAV });
+
+    const options = suggestions.getByRole("option");
+    test.skip(
+      (await options.count()) < 2,
+      "needs at least two mentionable records",
+    );
+
+    // Park the pointer off the list. At this viewport the popover opens above
+    // the field, under the cursor the form left behind, and its hover tint would
+    // otherwise read as the highlight in the capture.
+    await page.mouse.move(0, 0);
+
+    // The picker opens on the first suggestion.
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
+    await page.screenshot({
+      path: process.env.SHOTS_DIR
+        ? `${process.env.SHOTS_DIR}/mention-picker-first-option-highlighted.png`
+        : undefined,
+    });
+
+    // And ArrowDown moves it to the next one.
+    await message.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "false");
+    await page.screenshot({
+      path: process.env.SHOTS_DIR
+        ? `${process.env.SHOTS_DIR}/mention-picker-second-option-highlighted.png`
+        : undefined,
+    });
+  });
+
   test("a posted mention renders as a link and appears in Referenced items", async ({
     page,
   }) => {
@@ -428,7 +516,7 @@ test.describe("markdown editor", () => {
     const message = await openUpdateForm(page);
     await message.fill("Related to ");
     await message.press("#");
-    await message.pressSequentially("Database");
+    await message.pressSequentially(MAINTENANCE_QUERY);
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -489,7 +577,7 @@ test.describe("markdown editor", () => {
     await message.press("#");
     // Human-paced: the picker's trigger state is synced from key events, so
     // machine-speed input can leave it behind and insert over a stale range.
-    await message.pressSequentially("Checkout", { delay: 25 });
+    await message.pressSequentially(INCIDENT_QUERY, { delay: 25 });
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -538,7 +626,7 @@ test.describe("markdown editor", () => {
     const message = await openUpdateForm(page);
     await message.fill("Recurrence of ");
     await message.press("#");
-    await message.pressSequentially("Checkout", { delay: 25 });
+    await message.pressSequentially(INCIDENT_QUERY, { delay: 25 });
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
