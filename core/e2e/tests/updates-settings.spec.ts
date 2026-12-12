@@ -39,6 +39,18 @@ async function shot({ page, name }: { page: Page; name: string }): Promise<void>
   await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
+/**
+ * Capture the dark variant, then switch back. Documentation only: switching
+ * themes waits for the whole page to repaint, which times out on CI runners
+ * and asserts nothing, so it runs only when screenshots are requested.
+ */
+async function darkShot({ page, name }: { page: Page; name: string }): Promise<void> {
+  if (!process.env.SHOTS_DIR) return;
+  await setDarkAndSettle(page);
+  await shot({ page, name });
+  await setLight(page);
+}
+
 /** Open the Updates page and run a check, then wait for the section. */
 async function openUpdatesAndCheck(page: Page): Promise<void> {
   await page.goto("/settings/updates", { waitUntil: "load" });
@@ -73,13 +85,7 @@ test("the update check reports an available release and links the release notes"
   ).toBeVisible();
 
   await shot({ page, name: "updates-settings-available-light" });
-  // The dark capture is documentation only: switching themes waits for the
-  // whole page to repaint, which is slow on CI runners and asserts nothing.
-  if (process.env.SHOTS_DIR) {
-    await setDarkAndSettle(page);
-    await shot({ page, name: "updates-settings-available-dark" });
-    await setLight(page);
-  }
+  await darkShot({ page, name: "updates-settings-available-dark" });
 });
 
 test("the update check reports up to date when the running version is newest", async ({
@@ -124,9 +130,7 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
   );
 
   await shot({ page, name: "outbound-proxy-configured-light" });
-  await setDarkAndSettle(page);
-  await shot({ page, name: "outbound-proxy-configured-dark" });
-  await setLight(page);
+  await darkShot({ page, name: "outbound-proxy-configured-dark" });
 });
 
 test("the About page shows the update-available line", async ({ page }) => {
