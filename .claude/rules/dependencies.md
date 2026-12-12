@@ -84,6 +84,16 @@ system?"), put the check in the OWNING plugin's `*-common` (e.g.
 `catalog-common`'s `assertCatalogResourcesReadable`) and call it from the
 contributor — never reach back up into the platform.
 
+## Shared settings have their own owner
+
+A setting several plugins read is never owned by one of its consumers: a
+consumer would then depend on a sibling feature just to read configuration,
+and the setting would sit under that feature's settings page. Give the setting
+a small platform plugin of its own (contract, `defineSettings`, settings page),
+add it to `SHARED_SETTING_OWNERS` in `scripts/settings-ownership.test.ts`, and
+let each consumer depend on that plugin's `*-common`. See `ia-placement.md`
+rule 3a.
+
 ## Checks
 
 - After adding/removing any `@checkstack/*` dependency, run

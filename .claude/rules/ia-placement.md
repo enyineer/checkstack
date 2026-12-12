@@ -42,6 +42,15 @@ group, a second nav entry, or a hard-coded path.
    team capability, never a read rule (a read-only caller sees no such page;
    `check:manage-capabilities` enforces it). A page every signed-in user can open
    belongs in Personal, not Platform.
+3a. **A setting has exactly one owner.** A setting more than one plugin needs
+   (an outbound proxy used by the update check AND usage reporting) is owned by
+   a plugin of its own (e.g. `outbound-proxy`), listed in
+   `SHARED_SETTING_OWNERS`, with its own settings page named after the setting,
+   never by one of its consumers and never as a section on a consumer's page.
+   Test: "if plugin A were removed, would plugin B lose a setting it needs?" If
+   yes, the setting is misplaced. When a request says "for X and Y", name the
+   owning package in the plan before building. `scripts/settings-ownership.test.ts`
+   fails when a plugin uses another plugin's `defineSettings` definition.
 4. **Sentence-case glossary labels** ("Health checks", not "Health Checks").
    The same thing has the same name everywhere. A route carries no label, group
    or icon outside `ia`.
