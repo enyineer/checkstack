@@ -11,11 +11,16 @@ import {
 } from "./chat-state";
 import { readChatStream } from "./stream-parser";
 
-/** Generate a client-side message id (crypto.randomUUID is widely available). */
+/**
+ * Generate a client-side message id. `crypto.randomUUID` needs a secure
+ * context (it is missing on plain-HTTP LAN origins); `getRandomValues` is
+ * available everywhere, so it is the CSPRNG fallback.
+ */
 function newId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const cryptoApi: Crypto = globalThis.crypto;
+  if (typeof cryptoApi.randomUUID === "function") return cryptoApi.randomUUID();
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /**

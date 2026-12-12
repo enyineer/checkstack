@@ -201,7 +201,7 @@ async function sendOne({
   });
   await h.delivery.sendToUserChannels({
     userId,
-    notificationId: `n-${Math.random()}`,
+    notificationId: `n-${crypto.randomUUID()}`,
     notification: { title: "Incident", body: "b", importance },
     preparedConfigs: h.prepared,
     qualifiedAction: undefined,

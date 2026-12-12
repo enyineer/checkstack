@@ -47,7 +47,8 @@ test.beforeEach(async ({ context }) => {
         configurable: true,
         value: () =>
           `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx`.replaceAll(/[xy]/g, (ch) => {
-            const r = Math.floor(Math.random() * 16);
+            // CSPRNG only, never a non-cryptographic generator.
+            const r = (c.getRandomValues(new Uint8Array(1))[0] ?? 0) & 0xF;
             const v = ch === "x" ? r : (r & 0x3) | 0x8;
             return v.toString(16);
           }),

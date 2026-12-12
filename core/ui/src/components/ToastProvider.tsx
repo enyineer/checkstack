@@ -87,7 +87,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
       variant?: ToastVariant;
       duration?: number;
     }) => {
-      const id = `toast-${Date.now()}-${Math.random()}`;
+      const id = `toast-${crypto.randomUUID()}`;
       const newToast: ToastItem = { id, message, variant, duration };
       setToasts((prev) => [...prev, newToast]);
     },
