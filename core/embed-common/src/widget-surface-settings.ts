@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { defineSettings } from "@checkstack/common";
+import { defineSettings, field } from "@checkstack/common";
 
-import { embedAccess } from "./access";
+import { embedAccess, embedResourceTypes } from "./access";
 import { WIDGET_DATA_LIMITS } from "./limits";
 
 /**
@@ -20,12 +20,17 @@ import { WIDGET_DATA_LIMITS } from "./limits";
 
 /** Whether a surface shows widgets, and which widgets are off on it. */
 export const embedSurfaceToggleSchema = z.object({
-  enabled: z
-    .boolean()
+  enabled: field
+    .boolean({ label: "Show widgets" })
     .default(true)
     .describe("Whether this host surface shows any widgets."),
-  disabledWidgetIds: z
-    .array(z.string().min(1).max(WIDGET_DATA_LIMITS.maxIdLength))
+  disabledWidgetIds: field
+    .resource({
+      type: embedResourceTypes.widget,
+      action: "manage",
+      label: "Widgets to hide",
+      multiple: true,
+    })
     .max(WIDGET_DATA_LIMITS.maxArrayItems * 5)
     .default([])
     .describe(

@@ -502,7 +502,7 @@ export const widgetLayoutSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["root"],
-        message: `Layout has ${size.nodes} nodes, exceeding the maximum of ${WIDGET_LAYOUT_LIMITS.maxNodes}.`,
+        message: `Layout exceeds the maximum node count of ${WIDGET_LAYOUT_LIMITS.maxNodes} (found ${size.nodes}).`,
       });
     }
   });

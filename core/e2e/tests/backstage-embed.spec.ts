@@ -160,22 +160,19 @@ test.describe("embed and backstage settings", () => {
       page.getByRole("heading", { name: "Embeds", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    // The three surfaces are the sections, each with its own toggle.
-    for (const surface of ["Entity sections", "Entity cards", "Home page"]) {
-      await expect(
-        page.getByRole("region", { name: surface }),
-      ).toBeVisible({ timeout: NAV });
-    }
-
-    // The default widgets come from the owning domain plugins. Scope to the
-    // page body: the sidebar carries links with the same words.
+    // The three surfaces render as form groups with a "Show widgets" switch,
+    // and each carries a multi-select of the widgets to hide.
     const body = page.getByRole("main");
-    await expect(body.getByText("Incidents", { exact: true })).toBeVisible();
-    await expect(body.getByText("Health", { exact: true })).toBeVisible();
-    await expect(body.getByText("My systems", { exact: true })).toBeVisible();
+    await expect(body.getByRole("region", { name: "Surfaces" })).toBeVisible({
+      timeout: NAV,
+    });
+    for (const surface of ["Entity section", "Entity card", "Home"]) {
+      await expect(body.getByText(surface, { exact: true })).toBeVisible();
+    }
+    await expect(body.getByRole("switch", { name: "Show widgets" })).toHaveCount(3);
     await expect(
-      body.getByText("Your dashboards", { exact: true }),
-    ).toBeVisible();
+      body.getByRole("combobox", { name: "Widgets to hide" }),
+    ).toHaveCount(3);
 
     await shot({ page, name: "bs-embeds-settings" });
   });
