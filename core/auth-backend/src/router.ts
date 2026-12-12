@@ -83,11 +83,11 @@ import {
   listIdentityAuditEvents,
   listLinkRequests,
   markEmailsVerified,
-  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
   hasAdminSetPassword,
   takeOverBootstrapAccount,
 } from "./account-linking-store";
 import {
+  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
   IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
   isPlaceholderEmail,
   LINK_INTENT_INVALID_MESSAGE,

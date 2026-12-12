@@ -44,6 +44,22 @@ export const LINK_REQUEST_PENDING_CODE = "link_request_pending";
 /** better-auth's own code when it refuses to link an OAuth account. */
 export const ACCOUNT_NOT_LINKED_CODE = "account_not_linked";
 
+/**
+ * Error code the OAuth callback redirects with (`/auth/error?error=<code>`)
+ * when a Connect is refused because the account is still on its
+ * administrator-set password. The session may be whoever knew that password,
+ * so it may not attach an identity that would survive the real person's
+ * takeover.
+ */
+export const BOOTSTRAP_CONNECT_REFUSED_CODE = "bootstrap_connect_refused";
+
+/**
+ * User-facing text for {@link BOOTSTRAP_CONNECT_REFUSED_CODE}. Shared so the
+ * backend refuses with the same words the error page shows.
+ */
+export const BOOTSTRAP_CONNECT_REFUSED_MESSAGE =
+  "An administrator set this account's password. Sign in with this sign-in method from the sign-in page instead (an administrator approves the link), so the password set for you is retired.";
+
 /** User-facing text for {@link LINK_REQUEST_PENDING_CODE}. */
 export const LINK_REQUEST_PENDING_MESSAGE =
   "An account with this email address already exists, so this sign-in is waiting for administrator approval. " +

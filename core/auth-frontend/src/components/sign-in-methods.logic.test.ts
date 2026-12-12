@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { BOOTSTRAP_CONNECT_REFUSED_CODE } from "@checkstack/auth-common";
 import {
   connectRedirectUrl,
   authErrorChrome,
@@ -76,6 +77,16 @@ describe("describeAuthError", () => {
 
   it("explains better-auth's account_not_linked refusal", () => {
     expect(describeAuthError({ error: "account_not_linked" }).suggestConnect).toBe(true);
+  });
+
+  it("explains a Connect refused for an account on its administrator-set password", () => {
+    const view = describeAuthError({ error: BOOTSTRAP_CONNECT_REFUSED_CODE });
+    expect(view.title).toBe("Connect not allowed yet");
+    expect(view.message).toContain("administrator set this account's password");
+    // The advice is "sign in from the sign-in page", not "connect from
+    // settings" (which would loop straight back to the same refusal).
+    expect(view.suggestConnect).toBe(false);
+    expect(view.linkPending).toBe(false);
   });
 
   it("recognizes the underscored message a SAML redirect sends", () => {
