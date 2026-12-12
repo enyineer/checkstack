@@ -260,10 +260,12 @@ env.getExtensionPoint(notificationAudienceExtensionPoint).register({
     await notifySubscribers({ title, body, systemIds: resourceIds });
   },
 });
-``` With an `idempotencyKey` the fan-out happens at most once per key:
-the key is claimed in `notification_audience_dispatches` before any sink runs,
-so a retried call on any pod emails nobody twice (claims are pruned with the
-team delivery rows). See
+``` With an `idempotencyKey` the fan-out happens at most once per (sink, key):
+each sink claims its own (resource type, key) in
+`notification_audience_dispatches` before it runs, so a retried call on any pod
+emails nobody twice. A send that fails releases its claim, so a later retry
+attempts it again instead of losing it (claims are pruned with the team
+delivery rows). See
 [Status pages](/checkstack/developer-guide/architecture/status-pages/#anonymous-email-subscriptions).
 
 ## Frontend

@@ -753,18 +753,23 @@ export const notificationIdentitySignIns = pgTable(
 );
 
 /**
- * One external-audience fan-out (status page subscribers, ...) per
- * idempotency key. `notifyFollowers` claims the key BEFORE calling the sinks,
- * so a retried dispatch with the same key reaches no sink twice, on any pod.
- * Rows are pruned after the team delivery retention window.
+ * One external-audience fan-out (status page subscribers, ...) per (sink,
+ * idempotency key). A sink is identified by the `resourceType` it declares, so
+ * two sinks that share a key still each claim once. `notifyFollowers` claims
+ * (resource type, key) BEFORE calling that sink, so a retried dispatch with the
+ * same key reaches no sink twice, on any pod. A failed send releases its claim
+ * so a later retry attempts it again instead of marking it done. Rows are
+ * pruned after the team delivery retention window.
  */
 export const notificationAudienceDispatches = pgTable(
   "notification_audience_dispatches",
   {
-    idempotencyKey: text("idempotency_key").primaryKey(),
+    resourceType: text("resource_type").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
+    pk: primaryKey({ columns: [t.resourceType, t.idempotencyKey] }),
     createdIdx: index("notification_audience_dispatches_created_idx").on(t.createdAt),
   }),
 );
