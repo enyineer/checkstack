@@ -10,6 +10,7 @@
  * countLabel({ count: 1, singular: "run" }); // "1 run"
  * countLabel({ count: 3, singular: "run" }); // "3 runs"
  * countLabel({ count: 2, singular: "series", plural: "series" }); // "2 series"
+ * countLabel({ count: 8640, singular: "run" }); // "8,640 runs"
  * ```
  */
 export function countLabel({
@@ -23,5 +24,5 @@ export function countLabel({
   /** The plural noun; defaults to `singular + "s"`. */
   plural?: string;
 }): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+  return `${count.toLocaleString("en-US")} ${count === 1 ? singular : plural}`;
 }

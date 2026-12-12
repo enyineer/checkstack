@@ -24,3 +24,9 @@ describe("countLabel", () => {
     );
   });
 });
+
+describe("countLabel thousands", () => {
+  it("groups thousands so large counts stay readable", () => {
+    expect(countLabel({ count: 8640, singular: "run" })).toBe("8,640 runs");
+  });
+});

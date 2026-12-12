@@ -265,7 +265,7 @@ export function runCost({
 }
 
 /**
- * "About 8640 runs a day (3 environments x 2 locations)". `systems` is the
+ * "About 8,640 runs a day (3 environments x 2 locations)". `systems` is the
  * environment slices and locations each assigned system runs; without systems
  * the line is per environment and location.
  */

@@ -192,11 +192,11 @@ describe("run cost", () => {
     expect(runsPerDay(60)).toBe(1440);
     expect(runsPerDay(0)).toBe(0);
     expect(describeRunCost({ intervalSeconds: 60, systems: [] })).toBe(
-      "About 1440 runs a day per environment and location.",
+      "About 1,440 runs a day per environment and location.",
     );
     expect(
       describeRunCost({ intervalSeconds: 60, systems: [{ environmentSlices: 3, locations: 2 }] }),
-    ).toBe("About 8640 runs a day (3 environments x 2 locations).");
+    ).toBe("About 8,640 runs a day (3 environments x 2 locations).");
     expect(
       describeRunCost({
         intervalSeconds: 60,
@@ -205,7 +205,7 @@ describe("run cost", () => {
           { environmentSlices: 2, locations: 2 },
         ],
       }),
-    ).toBe("About 7200 runs a day (across 2 systems).");
+    ).toBe("About 7,200 runs a day (across 2 systems).");
   });
 });
 
